@@ -2,28 +2,135 @@
 
 This repo is for exploring ways to automatically inject tracers into customer processes.
 
-There are two methods being explored: using eBPF and using LD_PRELOAD.
+There are two methods being explored in this repo: using eBPF and using LD_PRELOAD. Another approach using binfmt_misc has been proposed by Pawel and an early POC can be found at https://github.com/DataDog/apm-cli-poc .
 
-The eBPF approach is still not-functional.
+The eBPF approach is still not-functional. It may never be.
 
-The LD_PRELOAD approach needs testing and review, but might be close to an alpha stage, possibly an RFC should be written.
+The LD_PRELOAD approach needs testing and review, but is close to an alpha stage. The RFC will be written soon.
 
 Both approaches are Linux-only at this time.
 
-To set up:
+## LD_PRELOAD Set-up
 
-0. Create a Linux instance.
-1. Install a datadog agent on it.
-2. Download the Java tracer library and put it in `/tmp`
-3. `git clone` this project.
-4. `cd ld_preload`
-5. `gcc -std=c99 -o launcher.preload.so -shared launcher.preload.c -Wall -Wfatal-errors -fPIC -g -ldl`
-6. you can launch a shell with `LD_PRELOAD=./launcher.preload.so sh` and run `java` and `ls` commands, see the injection happening
-7. alternatively, you can edit `/etc/ld.so.preload`, add the full path to `launcher.preload.so` to it. Close your current shell and launch a new session.
+0. Create a Linux instance. You will need to make sure that `gcc`, `docker`, `docker-compose`, `vim`, and maybe some other tools are installed. If a step complains, `apt install`/`yum install` the missing component.
+1. Install a datadog agent on it with `DD_AGENT_MAJOR_VERSION=7 DD_API_KEY=YOUR_API_KEY DD_SITE="datadoghq.com" bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script.sh)"`
+2. Edit `/etc/datadog-agent/datadog.yaml` to enable the Unix domain socket for APM:
+```yaml
+   apm_config:
+     enabled: true
+     receiver_socket: /tmp/ddog/apm.socket
+```
+3. `mkdir -p /tmp/ddog & cd /tmp/ddog`
+4. Download the Java tracer library with `wget -O dd-java-agent.jar https://dtdg.co/latest-java-tracer`
+5. Install the node tracer library:
+```shell
+npm init -y
+npm install dd-trace
+```
+6. `cd ~`
+7. `git clone` this project (you might have done this already).
+8. `cd ld_preload`
+9. `gcc -std=c99 -o launcher.preload.so -shared launcher.preload.c -Wall -Wfatal-errors -fPIC -g -ldl`
+10. `cp launcher.preload.so /tmp/ddog`
+11. `sudo vim /etc/ld.so.preload` and add `/tmp/ddog/launcher.preload.so` 
+12. exit your shell and re-load it
+13. `sudo service datadog-agent restart`
 
-TODO:
-1. Test with the datadog agent and a non-trivial Java process
-2. Get this C code reviewed
-3. Get an RFC written to gather feeback
-4. Figure out how to integrate this with the datadog agent so the .so is installed by it.
+If you look in the `/tmp/ddog` directory you should now see:
+
+```shell
+apm.socket
+dd-java-agent.jar
+launcher.preload.so
+node_modules
+package-lock.json
+package.json
+```
+
+You can now run any Java or Node apps directly on this host and they will be automatically instrumented with tracing.
+
+As a test, `ls` is also automatically instrumented. The launcher adds a `-l` parameter to `ls`.
+
+Automatic instrumentation of Java and Node is disabled by setting the environment variable `DD_NO_AUTO_TRACE=Y` .
+
+### Docker support
+
+In order to automatically instrument apps running within docker containers on the same host as the agent, you need to 
+mount two things when the images are launched. For docker-compose, add the following lines to each service:
+
+```yaml
+    volumes: 
+      - /etc/ld.so.preload:/etc/ld.so.preload
+      - /tmp/ddog:/tmp/ddog
+```
+
+For example, the configuration for the sample tomcat application (see below) is:
+
+```yaml
+  tomcat:
+    container_name: tomcat
+    build:
+      context: .
+      dockerfile: Dockerfile.tomcat
+    command: /home/apache-tomcat-9.0.63/bin/catalina.sh run
+    volumes: 
+      - /etc/ld.so.preload:/etc/ld.so.preload
+      - /tmp/ddog:/tmp/ddog
+    ports:
+      - "8080:8080"
+    depends_on:
+      - db
+```
+
+and the sample node application is:
+
+```yaml
+  node:
+    container_name: node
+    restart: always
+    build:
+      context: .
+      dockerfile: Dockerfile.node
+    volumes: 
+      - /etc/ld.so.preload:/etc/ld.so.preload
+      - /tmp/ddog:/tmp/ddog
+    ports:
+      - "4000:4000"
+    depends_on:
+      - db
+      - tomcat
+```
+
+If you are using docker directly, add -v flags:
+
+```shell
+docker run -v /etc/ld.so.preload:/etc/ld.so.preload -v /tmp/ddog:/tmp/ddog ...
+```
+
+### Mac OS support
+
+This is untested, but in theory, you should be able to get this to work by compiling with `clang` and setting the `DYLD_INSERT_LIBRARIES` environment variable:
+
+```shell
+set env DYLD_INSERT_LIBRARIES /tmp/ddog/launcher.preload.dylib
+```
+
+This is currently untested.
+
+## Sample Applications
+
+The github repo https://github.com/DataDog/launcher_sample_apps has sample Java and node applications, Dockerfiles, and a docker-compose file to
+run the sample apps and a small postgres database. You can build and run these apps either directly on the host or in docker.
+
+## TODO
+1. Get this C code reviewed and rewritten, maybe in Rust.
+2. Enable/disable shared lib stderr output via an environment variable.
+3. Write a Makefile.
+4. Get an RFC written to gather feedback
 5. Add additional languages/configurations
+6. Figure out how to integrate this with the datadog agent so the .so is installed by it.
+7. Figure out why profiling isn't profiling (is this a docker-only problem?). Also no logs.
+8. Port to Windows.
+9. Confirm/fix on Mac OS.
+10. See if these techniques work with ECS.
+11. See if we can get these techniques to work with the datadog-agent in a docker container.
