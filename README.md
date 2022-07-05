@@ -20,7 +20,7 @@ Both approaches are Linux-only at this time.
      enabled: true
      receiver_socket: /tmp/ddog/apm.socket
 ```
-3. `mkdir -p /tmp/ddog & cd /tmp/ddog`
+3. `mkdir -p /tmp/ddog && cd /tmp/ddog`
 4. Download the Java tracer library with `wget -O dd-java-agent.jar https://dtdg.co/latest-java-tracer`
 5. Install the node tracer library:
 ```shell
