@@ -13,6 +13,26 @@ Both approaches are Linux-only at this time.
 ## LD_PRELOAD Set-up
 
 0. Create a Linux instance. You will need to make sure that `gcc`, `docker`, `docker-compose`, `vim`, and maybe some other tools are installed. If a step complains, `apt install`/`yum install` the missing component.
+Docker install instructions for Ubuntu (from https://docs.docker.com/engine/install/ubuntu/):
+```shell
+sudo apt-get update
+sudo apt-get install \
+    ca-certificates \
+    curl \
+    gnupg \
+    lsb-release
+sudo mkdir -p /etc/apt/keyrings
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+echo \
+  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu \
+  $(lsb_release -cs) stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+sudo apt-get update
+sudo apt-get install docker-ce docker-ce-cli containerd.io docker-compose-plugin
+sudo groupadd docker
+sudo usermod -aG docker $USER
+```
+(log in and out to have the docker group addition take hold)
+
 1. Install a datadog agent on it with `DD_AGENT_MAJOR_VERSION=7 DD_API_KEY=YOUR_API_KEY DD_SITE="datadoghq.com" bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script.sh)"`
 2. Edit `/etc/datadog-agent/datadog.yaml` to enable the Unix domain socket for APM:
 ```yaml
@@ -26,6 +46,11 @@ Both approaches are Linux-only at this time.
 ```shell
 npm init -y
 npm install dd-trace
+```
+If node is not installed, you'll need to do the following:
+```shell
+curl -sL https://deb.nodesource.com/setup_16.x | sudo -E bash -
+sudo apt install nodejs
 ```
 6. `cd ~`
 7. `git clone` this project (you might have done this already).
