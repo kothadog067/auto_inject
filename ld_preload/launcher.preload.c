@@ -9,7 +9,8 @@
 typedef ssize_t (*execve_func_t)(const char* filename, char* const argv[], char* const envp[]);
 static execve_func_t old_execve = NULL;
 static const char* java_lib = "-javaagent:/tmp/ddog/dd-java-agent.jar";
-static const char* no_trace_flag = "DD_NO_AUTO_TRACE=Y";
+static const char* no_instrument_flag = "DD_AUTO_INSTRUMENT=";
+static const char* disable_instrument = "DD_AUTO_INSTRUMENT=N";
 
 int arr_len(char* const arr[]) {
     int arr_len = 0;
@@ -17,6 +18,13 @@ int arr_len(char* const arr[]) {
         arr_len++;
     }
     return arr_len;
+}
+
+const char *suffix_after_prefix(const char *pre, const char *str) {
+    if (strncmp(pre, str, strlen(pre)) != 0) {
+        return NULL;
+    }
+    return &str[strlen(pre)];
 }
 
 int execve(const char* filename, char* const argv[], char* const envp[]) {
@@ -29,9 +37,17 @@ int execve(const char* filename, char* const argv[], char* const envp[]) {
 
     // check envp for no trace
     for (int i = 0;i< env_len;i++) {
-        if (strcmp(envp[i], no_trace_flag) == 0) {
-            fprintf(stderr, "flag set, not instrumenting\n");
-            return old_execve(filename, argv, envp);
+        const char* no_trace_val = suffix_after_prefix(no_instrument_flag, envp[i]);
+        if (no_trace_val != NULL) {
+            //check if it's N, n, FALSE, false, or 0
+            if (strcmp("N", no_trace_val) == 0 ||
+                strcmp("n", no_trace_val) == 0 ||
+                strcmp("FALSE", no_trace_val) == 0 ||
+                strcmp("false", no_trace_val) == 0 ||
+                strcmp("0", no_trace_val) == 0) {
+                fprintf(stderr, "flag set, not instrumenting\n");
+                return old_execve(filename, argv, envp);
+            }
         }
     }
 
@@ -54,20 +70,17 @@ int execve(const char* filename, char* const argv[], char* const envp[]) {
     if (strcmp(last_token, "java") == 0) {
         fprintf(stderr, "java, instrumenting\n");
         // put in all the Datadog params for Java (service and env can be read from a config file, maybe?)
-        extra_vals = malloc(7 * sizeof(char*));
+        extra_vals = malloc(2 * sizeof(char*));
         extra_vals[0] = strdup(java_lib);
-        extra_vals[1] = strdup("-Ddd.profiling.enabled=true");
-        extra_vals[2] = strdup("-XX:FlightRecorderOptions=stackdepth=256");
-        extra_vals[3] = strdup("-Ddd.logs.injection=true");
-        extra_vals[4] = strdup("-Ddd.trace.sample.rate=1");
-        // TODO make up a service name from the incoming command line
-        extra_vals[5] = strdup("-Ddd.service=my-java-app");
-        extra_vals[6] = strdup("-Ddd.env=dev");
-        num_extra_vals = 7;
+        extra_vals[1] = strdup("-XX:FlightRecorderOptions=stackdepth=256");
+        num_extra_vals = 2;
 
-        extra_envp = malloc(1 * sizeof(char*));
+        extra_envp = malloc(4 * sizeof(char*));
         extra_envp[0] = "DD_TRACE_AGENT_URL=unix:///tmp/ddog/apm.socket";
-        num_extra_envp = 1;
+        extra_envp[1] = "DD_LOGS_INJECTION=true";
+        extra_envp[2] = "DD_TRACE_SAMPLE_RATE=1";
+        extra_envp[3] = "DD_PROFILING_ENABLED=true";
+        num_extra_envp = 4;
     }
     if (strcmp(last_token, "node") == 0 || strcmp(last_token, "nodemon") == 0) {
         fprintf(stderr, "node, instrumenting\n");
@@ -77,15 +90,12 @@ int execve(const char* filename, char* const argv[], char* const envp[]) {
         extra_vals[1] = strdup("/tmp/ddog/node_modules/dd-trace/init");
         num_extra_vals = 2;
 
-        extra_envp = malloc(6 * sizeof(char*));
+        extra_envp = malloc(4 * sizeof(char*));
         extra_envp[0] = "DD_TRACE_AGENT_URL=unix:/tmp/ddog/apm.socket";
-        extra_envp[1] = "DD_ENV=dev";
-        // TODO make up a service name from the incoming command line
-        extra_envp[2] = "DD_SERVICE=my-node-app";
-        extra_envp[3] = "DD_LOGS_INJECTION=true";
-        extra_envp[4] = "DD_TRACE_SAMPLE_RATE=1";
-        extra_envp[5] = "DD_PROFILING_ENABLED=true";
-        num_extra_envp = 6;
+        extra_envp[1] = "DD_LOGS_INJECTION=true";
+        extra_envp[2] = "DD_TRACE_SAMPLE_RATE=1";
+        extra_envp[3] = "DD_PROFILING_ENABLED=true";
+        num_extra_envp = 4;
     }
     if (strcmp(last_token, "ls") == 0) {
         fprintf(stderr, "ls, instrumenting\n");
@@ -124,7 +134,7 @@ int execve(const char* filename, char* const argv[], char* const envp[]) {
         }
     }
     // put the no trace flag at the end of out_envp
-    out_envp[env_len+num_extra_envp] = strdup(no_trace_flag);
+    out_envp[env_len+num_extra_envp] = strdup(disable_instrument);
     out_envp[env_len+num_extra_envp + 1 ] = NULL;
 
     // print out_argv and out_envp

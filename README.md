@@ -76,7 +76,8 @@ You can now run any Java or Node apps directly on this host and they will be aut
 
 As a test, `ls` is also automatically instrumented. The launcher adds a `-l` parameter to `ls`.
 
-Automatic instrumentation of Java and Node is disabled by setting the environment variable `DD_NO_AUTO_TRACE=Y` .
+Automatic instrumentation of Java and Node is disabled by setting the environment variable `DD_AUTO_INSTRUMENT=N` . Other
+valid values to disable automatic instrumentation are `n`, `FALSE`, `false`, and `0`.
 
 ### Docker support
 
@@ -85,8 +86,8 @@ mount two things when the images are launched. For docker-compose, add the follo
 
 ```yaml
     volumes: 
-      - /etc/ld.so.preload:/etc/ld.so.preload
-      - /tmp/ddog:/tmp/ddog
+      - /tmp/ddog/ld.so.preload:/etc/ld.so.preload:ro
+      - /tmp/ddog:/tmp/ddog:ro
 ```
 
 For example, the configuration for the sample tomcat application (see below) is:
@@ -99,8 +100,8 @@ For example, the configuration for the sample tomcat application (see below) is:
       dockerfile: Dockerfile.tomcat
     command: /home/apache-tomcat-9.0.63/bin/catalina.sh run
     volumes: 
-      - /etc/ld.so.preload:/etc/ld.so.preload
-      - /tmp/ddog:/tmp/ddog
+      - /tmp/ddog/ld.so.preload:/etc/ld.so.preload:ro
+      - /tmp/ddog:/tmp/ddog:ro
     ports:
       - "8080:8080"
     depends_on:
@@ -117,8 +118,8 @@ and the sample node application is:
       context: .
       dockerfile: Dockerfile.node
     volumes: 
-      - /etc/ld.so.preload:/etc/ld.so.preload
-      - /tmp/ddog:/tmp/ddog
+      - /tmp/ddog/ld.so.preload:/etc/ld.so.preload:ro
+      - /tmp/ddog:/tmp/ddog:ro
     ports:
       - "4000:4000"
     depends_on:
@@ -129,7 +130,7 @@ and the sample node application is:
 If you are using docker directly, add -v flags:
 
 ```shell
-docker run -v /etc/ld.so.preload:/etc/ld.so.preload -v /tmp/ddog:/tmp/ddog ...
+docker run -v /tmp/ddog/ld.so.preload:/etc/ld.so.preload -v /tmp/ddog:/tmp/ddog ...
 ```
 
 ### Mac OS support
@@ -152,9 +153,11 @@ run the sample apps and a small postgres database. You can build and run these a
 2. Enable/disable shared lib stderr output via an environment variable.
 3. Write a Makefile.
 4. Get an RFC written to gather feedback
+   1. RFC written
 5. Add additional languages/configurations
 6. Figure out how to integrate this with the datadog agent so the .so is installed by it.
 7. Figure out why profiling isn't profiling (is this a docker-only problem?). Also no logs.
+   1. Profiling is working, logs remains to be investigated
 8. Port to Windows.
 9. Confirm/fix on Mac OS.
 10. See if these techniques work with ECS.
