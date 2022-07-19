@@ -8,7 +8,7 @@
 
 typedef ssize_t (*execve_func_t)(const char* filename, char* const argv[], char* const envp[]);
 static execve_func_t old_execve = NULL;
-static const char* java_lib = "-javaagent:/tmp/ddog/dd-java-agent.jar";
+static const char* java_lib = "-javaagent:/opt/datadog/inject/dd-java-agent.jar";
 static const char* no_instrument_flag = "DD_AUTO_INSTRUMENT=";
 static const char* disable_instrument = "DD_AUTO_INSTRUMENT=N";
 
@@ -76,7 +76,7 @@ int execve(const char* filename, char* const argv[], char* const envp[]) {
         num_extra_vals = 2;
 
         extra_envp = malloc(4 * sizeof(char*));
-        extra_envp[0] = "DD_TRACE_AGENT_URL=unix:///tmp/ddog/apm.socket";
+        extra_envp[0] = "DD_TRACE_AGENT_URL=unix:///opt/ddog/apm.socket";
         extra_envp[1] = "DD_LOGS_INJECTION=true";
         extra_envp[2] = "DD_TRACE_SAMPLE_RATE=1";
         extra_envp[3] = "DD_PROFILING_ENABLED=true";
@@ -87,11 +87,11 @@ int execve(const char* filename, char* const argv[], char* const envp[]) {
         // put in all the Datadog params for node (service and env can be read from a config file, maybe?)
         extra_vals = malloc(2 * sizeof(char*));
         extra_vals[0] = strdup("--require");
-        extra_vals[1] = strdup("/tmp/ddog/node_modules/dd-trace/init");
+        extra_vals[1] = strdup("/opt/ddog/node_modules/dd-trace/init");
         num_extra_vals = 2;
 
         extra_envp = malloc(4 * sizeof(char*));
-        extra_envp[0] = "DD_TRACE_AGENT_URL=unix:/tmp/ddog/apm.socket";
+        extra_envp[0] = "DD_TRACE_AGENT_URL=unix:/opt/ddog/apm.socket";
         extra_envp[1] = "DD_LOGS_INJECTION=true";
         extra_envp[2] = "DD_TRACE_SAMPLE_RATE=1";
         extra_envp[3] = "DD_PROFILING_ENABLED=true";
