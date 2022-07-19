@@ -52,14 +52,23 @@ If node is not installed, you'll need to do the following:
 curl -sL https://deb.nodesource.com/setup_16.x | sudo -E bash -
 sudo apt install nodejs
 ```
-6. `cd ~`
-7. `git clone` this project (you might have done this already).
-8. `cd ld_preload`
-9. `gcc -std=c99 -o launcher.preload.so -shared launcher.preload.c -Wall -Wfatal-errors -fPIC -g -ldl`
-10. `cp launcher.preload.so /tmp/ddog`
-11. `sudo vim /etc/ld.so.preload` and add `/tmp/ddog/launcher.preload.so` 
-12. exit your shell and re-load it
-13. `sudo service datadog-agent restart`
+6. Install the .net core tracer library:
+   1. Go to https://github.com/DataDog/dd-trace-dotnet/releases and download the appropriate installer for your platform
+   2. Run the installation process for your platform:
+      - Debian or Ubuntu:
+      `sudo dpkg -i ./datadog-dotnet-apm_<TRACER_VERSION>_amd64.deb && /opt/datadog/createLogPath.sh`
+      - CentOS or Fedora: `sudo rpm -Uvh datadog-dotnet-apm<TRACER_VERSION>-1.x86_64.rpm && /opt/datadog/createLogPath.sh`
+      - Alpine or other musl-based distributions: `sudo tar -C /opt/datadog -xzf datadog-dotnet-apm<TRACER_VERSION>-musl.tar.gz && sh /opt/datadog/createLogPath.sh`
+      - Other distributions: `sudo tar -C /opt/datadog -xzf datadog-dotnet-apm<TRACER_VERSION>-tar.gz && /opt/datadog/createLogPath.sh`
+
+7. `cd ~`
+8. `git clone` this project (you might have done this already).
+9. `cd ld_preload`
+10. `gcc -std=c99 -o launcher.preload.so -shared launcher.preload.c -Wall -Wfatal-errors -fPIC -g -ldl`
+11. `cp launcher.preload.so /tmp/ddog`
+12. `sudo vim /etc/ld.so.preload` and add `/tmp/ddog/launcher.preload.so` 
+13. exit your shell and re-load it
+14. `sudo service datadog-agent restart`
 
 If you look in the `/tmp/ddog` directory you should now see:
 
