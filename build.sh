@@ -6,15 +6,15 @@ gcc -std=c99 -o launcher.preload.so -shared launcher.preload.c -Wall -Wfatal-err
 
 cd ..
 
-mkdir -p ddog
+mkdir -p inject
 
 # copy over preload library
-cp ld_preload/launcher.preload.so ddog
+cp ld_preload/launcher.preload.so inject
 
 # copy cover the ld.so.preload file
-cp ld.so.preload ddog
+cp ld.so.preload inject
 
-cd ddog || exit
+cd inject || exit
 
 # download java tracer
 wget -O dd-java-agent.jar https://dtdg.co/latest-java-tracer
@@ -23,8 +23,14 @@ wget -O dd-java-agent.jar https://dtdg.co/latest-java-tracer
 npm init -y
 npm install dd-trace
 
-# copy the ddog directory to /tmp
+# copy the inject directory to /opt/datadog/inject
 cd ..
 
-rm -rf /tmp/ddog
-cp -r ddog /tmp
+sudo rm -rf /opt/datadog/inject
+sudo mkdir -p /opt/datadog/inject
+sudo cp -r inject /opt/datadog
+if id dd-agent &>/dev/null; then
+  sudo chown -R dd-agent:dd-agent /opt/datadog
+else
+  echo 'user dd-agent not present; run "sudo chown -R dd-agent:dd-agent /opt/datadog" when it is'
+fi
