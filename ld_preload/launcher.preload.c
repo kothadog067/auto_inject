@@ -100,13 +100,14 @@ int execve(const char* filename, char* const argv[], char* const envp[]) {
     if (strcmp(last_token, "dotnet") == 0) {
         fprintf(stderr, "dotnet, instrumenting\n");
 
-        extra_envp = malloc(5 * sizeof(char*));
+        extra_envp = malloc(6 * sizeof(char*));
         extra_envp[0] = "CORECLR_ENABLE_PROFILING=1";
         extra_envp[1] = "CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}";
         extra_envp[2] = "CORECLR_PROFILER_PATH=/opt/datadog/Datadog.Trace.ClrProfiler.Native.so";
         extra_envp[3] = "DD_DOTNET_TRACER_HOME=/opt/datadog";
-        extra_envp[4] = "DD_TRACE_AGENT_URL=unix:///tmp/ddog/apm.socket";
-        num_extra_envp = 5;
+        extra_envp[4] = "DD_TRACE_AGENT_URL=unix:///opt/datadog/inject/apm.socket";
+        extra_envp[5] = "DD_TRACE_SAMPLE_RATE=1";
+        num_extra_envp = 6;
     }
     if (strcmp(last_token, "ls") == 0) {
         fprintf(stderr, "ls, instrumenting\n");
