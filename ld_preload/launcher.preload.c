@@ -135,8 +135,7 @@ int execve(const char* filename, char* const argv[], char* const envp[]) {
     for (int i = 1;i<arg_len;i++) {
         out_argv[i+num_extra_vals] = strdup(argv[i]);
     }
-    out_argv[arg_len + num_extra_vals + 1] = NULL;
-
+    out_argv[arg_len +num_extra_vals] = NULL;
     // copy values over to out_envp
     for (int i = 0;i<env_len;i++) {
         out_envp[i] = strdup(envp[i]);
@@ -147,11 +146,11 @@ int execve(const char* filename, char* const argv[], char* const envp[]) {
         }
     }
     // put the no trace flag at the end of out_envp
-    out_envp[env_len+num_extra_envp + 1] = strdup(disable_instrument);
-    out_envp[env_len+num_extra_envp + 2 ] = NULL;
+    out_envp[env_len+num_extra_envp] = strdup(disable_instrument);
+    out_envp[env_len+num_extra_envp + 1 ] = NULL;
 
     // print out_argv and out_envp
-    for (int i = 0;i< arg_len +num_extra_vals+2;i++) {
+    for (int i = 0;i< arg_len +num_extra_vals+1;i++) {
         fprintf(stderr, "%d %s\n", i, out_argv[i]);
     }
 
