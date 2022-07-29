@@ -47,48 +47,86 @@ Docker install instructions for Ubuntu (from https://docs.docker.com/engine/inst
      enabled: true
      receiver_socket: /opt/datadog/inject/apm.socket
 ```
-3. Make the directory where the tracer library will be injected from:
 
-```bash 
-    sudo mkdir -p /opt/datadog/inject && cd /opt/datadog/inject
-```
-4. Make the directory accessible by the agent by giving it permission. Future calls will need sudo to access the `/opt/datadog/inject` directory for manual installs but it will be accessible by the agent for tracing and more.
+3. Clone this repo if not done already:
 
 ```bash
-    sudo chown dd-agent -R /opt/datadog/inject 
-``` 
-
-5. Download the Java tracer library with `sudo wget -O dd-java-agent.jar https://dtdg.co/latest-java-tracer`
-6. Install the node tracer library:
-
-```shell
-    sudo npm init -y
-    sudo npm install dd-trace
+    cd ~
+    git clone https://github.com/DataDog/auto_inject.git
 ```
+
+4. Build the preload library:
+```bash
+    # build preload library
+    cd ld_preload || exit
+    gcc -std=c99 -o launcher.preload.so -shared launcher.preload.c -Wall -Wfatal-errors -fPIC -g -ldl
+    cd ..
+```
+
+5. Create an inject directory and copy over the shared library and the ld.so.preload file we're going to use to point to our shared library:
+
+```bash
+    mkdir -p inject
+    
+    # copy over preload library
+    cp ld_preload/launcher.preload.so inject
+    
+    # copy cover the ld.so.preload file
+    cp ld.so.preload inject
+    
+    cd inject || exit
+```
+
+6. Download the Java tracer:
+
+```bash
+    curl -Lo dd-java-agent.jar https://dtdg.co/latest-java-tracer
+```
+
+7. Download the node tracer:
+
+```bash
+    npm init -y
+    npm install dd-trace
+```
+
 If node is not installed, you'll need to do the following:
 
 ```shell
     curl -sL https://deb.nodesource.com/setup_16.x | sudo -E bash -
     sudo apt install nodejs
 ```
-7. Clone this repo if not done already. Compile library C code and put in inject folder 
 
-```shell
-    cd ~
-    git clone https://github.com/DataDog/auto_inject.git
-    cd ld_preload
-    gcc -std=c99 -o launcher.preload.so -shared launcher.preload.c -Wall -Wfatal-errors -fPIC -g -ldl
-    sudo cp launcher.preload.so /opt/datadog/inject
+8. Download the .net tracer:
+    1. Go to https://github.com/DataDog/dd-trace-dotnet/releases and download the appropriate installer for your platform
+    2. Run the installation process for your platform:
+        - Debian or Ubuntu:
+          `sudo dpkg -i ./datadog-dotnet-apm_<TRACER_VERSION>_amd64.deb && /opt/datadog/createLogPath.sh`
+        - CentOS or Fedora: `sudo rpm -Uvh datadog-dotnet-apm<TRACER_VERSION>-1.x86_64.rpm && /opt/datadog/createLogPath.sh`
+        - Alpine or other musl-based distributions: `sudo tar -C /opt/datadog -xzf datadog-dotnet-apm<TRACER_VERSION>-musl.tar.gz && sh /opt/datadog/createLogPath.sh`
+        - Other distributions: `sudo tar -C /opt/datadog -xzf datadog-dotnet-apm<TRACER_VERSION>-tar.gz && /opt/datadog/createLogPath.sh`
+
+9. Make the directory where the tracer library will be injected from:
+
+```bash 
+    cd ..
+    
+    sudo rm -rf /opt/datadog/inject
+    sudo mkdir -p /opt/datadog/inject
 ```
 
-12. Open preload file and add the location of the library (
-    `/opt/datadog/inject/launcher.preload.so`) in it.
+10. Copy over our inject directory and fix the permissions on it so that it's owned by dd-agent:
 
-```shell
-    sudo vim /etc/ld.so.preload 
-``` 
-13. Exit your shell and re-load it
-14. Restart datadog agent to see effects
+```bash
+      sudo cp -r inject /opt/datadog
+      if id dd-agent &>/dev/null; then
+        sudo chown -R dd-agent:dd-agent /opt/datadog
+      else
+        echo 'user dd-agent not present; run "sudo chown -R dd-agent:dd-agent /opt/datadog" when it is'
+      fi
+```
+
+11. Restart datadog agent to see effects
 
 ```shell
     sudo service datadog-agent restart
@@ -105,17 +143,26 @@ If you look in the `/opt/datadog/inject` directory (with permissions) you should
     package.json
 ```
 
-You can now run any Java or Node apps directly on this host and they will be automatically instrumented with tracing.
+### Local Service support ###
+*If* you want to instrument Java, Node, or .NET apps running directly on this host, copy the `/opt/datadog/inject/ld.so.preload` file to `/etc/ld.so.preload`:
+
+```shell
+    sudo cp /opt/datadog/inject/ld.so.preload /etc/ld.so.preload
+```
+
+Then log out and log back in again. You can now run any Java or Node apps directly on this host and they will be automatically instrumented with tracing.
 
 As a test, `ls` is also automatically instrumented. The launcher adds a `-l` parameter to `ls`.
 
-Automatic instrumentation of Java and Node is disabled by setting the environment variable `DD_AUTO_INSTRUMENT=N` . Other
+Automatic instrumentation is disabled by setting the environment variable `DD_AUTO_INSTRUMENT=N` . Other
 valid values to disable automatic instrumentation are `n`, `FALSE`, `false`, and `0`.
 
 ### Docker support ###
 
-In order to automatically instrument apps running within docker containers on the same host as the agent, you need to 
-mount two things when the images are launched. For docker-compose, add the following lines to each service:
+*If* you want to automatically instrument apps running within docker containers on the same host as the agent, you need to 
+mount two things when the images are launched. 
+
+For docker-compose, add the following lines to each service:
 
 ```yaml
     volumes: 
@@ -182,16 +229,11 @@ The github repo https://github.com/DataDog/launcher_sample_apps has sample Java 
 run the sample apps and a small postgres database. You can build and run these apps either directly on the host or in docker.
 
 ## TODO
-1. Get this C code reviewed and rewritten, maybe in Rust.
-2. Enable/disable shared lib stderr output via an environment variable.
-3. Write a Makefile.
-4. Get an RFC written to gather feedback
-   1. RFC written
-5. Add additional languages/configurations
-6. Figure out how to integrate this with the datadog agent so the .so is installed by it.
-7. Figure out why profiling isn't profiling (is this a docker-only problem?). Also no logs.
-   1. Profiling is working, logs remains to be investigated
-8. Port to Windows.
-9. Confirm/fix on Mac OS.
-10. See if these techniques work with ECS.
-11. See if we can get these techniques to work with the datadog-agent in a docker container.
+1. Enable/disable shared lib stderr output via an environment variable.
+2. Write a Makefile.
+3. Add additional languages/configurations
+4. Figure out how to integrate this with the datadog agent so the .so is installed by it.
+5. Port to Windows.
+6. Confirm/fix on Mac OS.
+7. See if these techniques work with ECS.
+8. See if we can get these techniques to work with the datadog-agent in a docker container.
