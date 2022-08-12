@@ -1,0 +1,18 @@
+FROM datadog/agent:7
+
+# copy in the preload lib, java tracer, node tracer, built by the shell script
+RUN mkdir -p /ddog
+RUN mkdir -p /tmp/ddog
+
+ADD ddog/ /ddog/
+
+# specify environment variables
+ENV DD_APM_RECEIVER_SOCKET /tmp/ddog/apm.socket
+ARG DD_API_KEY
+ENV DD_API_KEY=${DD_API_KEY}
+
+# copy in script that copies to /tmp/ddog and then launches dd-agent
+ADD startup.sh /bin/startup.sh
+
+# launch dd-agent
+CMD ["/bin/startup.sh"]

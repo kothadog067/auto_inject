@@ -37,3 +37,11 @@ if id dd-agent &>/dev/null; then
 else
   echo 'user dd-agent not present; run "sudo chown -R dd-agent:dd-agent /opt/datadog" when it is'
 fi
+
+# build updated datadog-agent docker image
+# first copy the contents of /opt/datadog into ddog/
+# copy back here instead of using the inject directory because of .net tracer
+cd docker_image || exit
+sudo rm -rf ddog
+sudo cp -r /opt/datadog ddog
+docker build -f Dockerfile.agent -t dd-agent-inject:latest .
