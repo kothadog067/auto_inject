@@ -25,8 +25,8 @@ npm install dd-trace
 
 # download .net tracer (assume debian/ubuntu x64)
 cd ..
-curl -Lo https://github.com/DataDog/dd-trace-dotnet/releases/download/v2.12.0/datadog-dotnet-apm_2.12.0_amd64.deb
-sudo dpkg -i ./datadog-dotnet-apm_2.12.0_amd64.deb && /opt/datadog/createLogPath.sh
+curl -LO https://github.com/DataDog/dd-trace-dotnet/releases/download/v2.12.0/datadog-dotnet-apm_2.12.0_amd64.deb
+sudo dpkg -i ./datadog-dotnet-apm_2.12.0_amd64.deb && sudo /opt/datadog/createLogPath.sh
 
 # copy the inject directory to /opt/datadog/inject
 sudo rm -rf /opt/datadog/inject
