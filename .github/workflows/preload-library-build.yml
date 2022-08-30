@@ -1,0 +1,42 @@
+name: Build preload library
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Set up GCC
+        uses: egor-tensin/setup-gcc@v1
+        with:
+          version: latest
+          platform: x64
+
+      - name: Build
+        run: |
+          cd ld_preload
+          gcc -std=c99 -o launcher.preload.so -shared launcher.preload.c -Wall -Wfatal-errors -fPIC -g -ldl
+          cd ..
+
+      - name: Add artifacts to temp folder
+        run: |
+          mkdir -p inject
+          cp ld_preload/launcher.preload.so inject
+          cp ld.so.preload inject
+          tar -cf inject.tar inject
+
+      - name: Release Artifact
+        uses: "marvinpinto/action-automatic-releases@latest"
+        if: ${{ !env.ACT }}
+        with:
+          repo_token: "${{ secrets.GITHUB_TOKEN }}"
+          prerelease: true
+          draft: false
+          title: APM Preload Library
+          automatic_release_tag: latest
+          files: |
+            inject.tar
