@@ -7,12 +7,18 @@ RUN mkdir -p /tmp/ddog
 ADD ddog/ /ddog/
 
 # specify environment variables
-ENV DD_APM_RECEIVER_SOCKET /tmp/ddog/apm.socket
+# we create the socket in the tmp directory, because that's what's mounted and shared
+ENV DD_APM_RECEIVER_SOCKET /tmp/ddog/inject/apm.socket
 ARG DD_API_KEY
 ENV DD_API_KEY=${DD_API_KEY}
+ENV DD_AUTO_INSTRUMENT=N
 
-# copy in script that copies to /tmp/ddog and then launches dd-agent
-ADD startup.sh /bin/startup.sh
+# Add the startup.sh script that copies from /ddog to /tmp/ddog and calls /bin/entrypoint.sh
+# We have to do this so that we can associate /opt/datadog in the host file system with /tmp/ddog
+# And then we copy the contents of /ddog into /tmp/ddog, which duplicates them into /opt/datadog
+
+ADD startup.sh /startup.sh
 
 # launch dd-agent
-CMD ["/bin/startup.sh"]
+CMD ["/startup.sh"]
+
