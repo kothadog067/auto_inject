@@ -18,6 +18,7 @@ func my_execve(filename *C.char, argv **C.char, argvLen C.int, envp **C.char, en
 	fmt.Fprintln(os.Stderr, "in my_execve", filenameString, argvSlice, envpSlice)
 
 	updates, err := Parser(filenameString, argvSlice)
+	fmt.Fprintf(os.Stderr, "%#v\n", updates)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return -1
@@ -27,6 +28,7 @@ func my_execve(filename *C.char, argv **C.char, argvLen C.int, envp **C.char, en
 	filenameString = updates.FileName
 	envpSlice = append(envpSlice, updates.Envs...)
 
+	fmt.Fprintln(os.Stderr, "Sending...", filenameString, argvSlice, envpSlice)
 	if err := syscall.Exec(filenameString, argvSlice, envpSlice); err != nil {
 		return -1
 	}
