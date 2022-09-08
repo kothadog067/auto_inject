@@ -1,0 +1,41 @@
+name: Build Go preload library
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Set up Go
+        uses: actions/setup-go@v3
+        with:
+          go-version: 1.19
+          cache: true
+
+      - name: Build
+        run: |
+          cd preload_go
+          make
+
+      - name: Add artifacts to temp folder
+        run: |
+          mkdir -p go_inject
+          cp preload_go/launcher.preload.so go_inject
+          cp ld.so.preload go_inject
+          tar -cf go_inject.tar go_inject
+
+      - name: Release Artifact
+        uses: "marvinpinto/action-automatic-releases@latest"
+        if: ${{ !env.ACT }}
+        with:
+          repo_token: "${{ secrets.GITHUB_TOKEN }}"
+          prerelease: true
+          draft: false
+          title: APM Go Preload Library
+          automatic_release_tag: latest
+          files: |
+            go_inject.tar
