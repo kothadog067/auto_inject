@@ -37,6 +37,6 @@ jobs:
           prerelease: true
           draft: false
           title: APM Go Preload Library
-          automatic_release_tag: latest
+          automatic_release_tag: latest-go
           files: |
             go_inject.tar
