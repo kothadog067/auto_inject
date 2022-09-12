@@ -6,6 +6,7 @@
 #include <ctype.h>
 #include <stdlib.h>
 #include <uuid/uuid.h>
+#include <sys/wait.h>
 
 #ifndef UUID_STR_LEN
     #define UUID_STR_LEN 36
