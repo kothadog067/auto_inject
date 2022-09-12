@@ -26,6 +26,7 @@ jobs:
         run: |
           mkdir -p go_inject
           cp preload_go/launcher.preload.so go_inject
+          cp preload_go/process go_inject
           cp ld.so.preload go_inject
           tar -cf go_inject.tar go_inject
 

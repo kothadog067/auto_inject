@@ -1,52 +1,60 @@
 package main
 
-// extern int execve(const char* filename, char* const argv[], char* const envp[]);
-// #cgo LDFLAGS: -ldl
-import "C"
 import (
+	"bufio"
 	"fmt"
 	"os"
-	"syscall"
-	"unsafe"
+	"strconv"
 )
 
-//export my_execve
-func my_execve(filename *C.char, argv **C.char, argvLen C.int, envp **C.char, envpLen C.int) C.int {
-	argvSlice := makeStringSlice(argv, argvLen)
-	envpSlice := makeStringSlice(envp, envpLen)
-	filenameString := C.GoString(filename)
-	fmt.Fprintln(os.Stderr, "in my_execve", filenameString, argvSlice, envpSlice)
+func main() {
+	inEnvp := os.Environ()
+	if len(os.Args) < 3 {
+		fmt.Fprintln(os.Stderr, "should have at least 2 args (guid, filename); exiting")
+		os.Exit(1)
+	}
+	guid := os.Args[1]
+	inFilename := os.Args[2]
+	inArgs := os.Args[3:]
 
-	updates, err := Parser(filenameString, argvSlice)
+	fmt.Fprintln(os.Stderr, "in process", guid, inFilename, inArgs, inEnvp)
+
+	updates, err := Parser(inFilename, inArgs)
 	fmt.Fprintf(os.Stderr, "%#v\n", updates)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		return -1
+		return
 	}
 
-	argvSlice = updates.Args
-	filenameString = updates.FileName
-	envpSlice = append(envpSlice, updates.Envs...)
+	outArgs := updates.Args
+	outFilename := updates.FileName
+	outEnvp := append(inEnvp, updates.Envs...)
 
-	fmt.Fprintln(os.Stderr, "Sending...", filenameString, argvSlice, envpSlice)
-	if err := syscall.Exec(filenameString, argvSlice, envpSlice); err != nil {
-		return -1
-	}
-	return 0
+	// write output file
+	writeFile(guid, outFilename, outArgs, outEnvp)
 }
 
-func makeStringSlice(in **C.char, inLen C.int) []string {
-	fmt.Fprintln(os.Stderr, "in makeStringSlice")
-	fmt.Fprintln(os.Stderr, in, inLen)
-	inSlice := unsafe.Slice(in, int(inLen))
-	var out []string
-	for _, v := range inSlice {
-		s := C.GoString(v)
-		fmt.Fprintln(os.Stderr, v, s)
-		out = append(out, s)
+func writeFile(guid string, outFilename string, outArgs []string, outEnvp []string) {
+	file, err := os.Create("/tmp/dd_process_info_" + guid)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return
 	}
-	fmt.Fprintln(os.Stderr, "exiting makeStringSlice")
-	return out
+	defer file.Close()
+	w := bufio.NewWriter(file)
+	w.WriteString(outFilename)
+	w.WriteRune('\n')
+	w.WriteString(strconv.Itoa(len(outArgs)))
+	w.WriteRune('\n')
+	for _, v := range outArgs {
+		w.WriteString(v)
+		w.WriteRune('\n')
+	}
+	w.WriteString(strconv.Itoa(len(outEnvp)))
+	w.WriteRune('\n')
+	for _, v := range outEnvp {
+		w.WriteString(v)
+		w.WriteRune('\n')
+	}
+	w.Flush()
 }
-
-func main() {}
