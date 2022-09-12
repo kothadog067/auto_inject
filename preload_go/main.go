@@ -13,9 +13,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "should have at least 2 args (guid, filename); exiting")
 		os.Exit(1)
 	}
-	guid := os.Args[1]
-	inFilename := os.Args[2]
-	inArgs := os.Args[3:]
+	fmt.Fprintf(os.Stderr, "%#v\n", os.Args)
+	guid := os.Args[0]
+	inFilename := os.Args[1]
+	inArgs := os.Args[2:]
 
 	fmt.Fprintln(os.Stderr, "in process", guid, inFilename, inArgs, inEnvp)
 
@@ -28,7 +29,8 @@ func main() {
 
 	outArgs := updates.Args
 	outFilename := updates.FileName
-	outEnvp := append(inEnvp, updates.Envs...)
+	outEnvp := append(inEnvp, "DD_AUTO_INSTRUMENT=N")
+	outEnvp = append(outEnvp, updates.Envs...)
 
 	// write output file
 	writeFile(guid, outFilename, outArgs, outEnvp)
