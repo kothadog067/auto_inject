@@ -9,7 +9,7 @@
 #include <sys/wait.h>
 
 #ifndef UUID_STR_LEN
-    #define UUID_STR_LEN 37
+#define UUID_STR_LEN 37
 #endif
 
 typedef ssize_t (*execve_func_t)(const char* filename, char* const argv[], char* const envp[]);
@@ -66,28 +66,29 @@ int execve(const char* filename, char* const argv[], char* const envp[]) {
     char *guid = uuid(out);
 
     // vars to store values in
-    char *out_filename;
-    char **out_argv;
-    char **out_envp;
+    char *out_filename = (char*)filename;
+    char **out_argv = (char**)argv;
+    char **out_envp = (char**)envp;
 
     // fork to run Go program to do the processing
     if (fork() == 0) {
             // Call in a child process
             fprintf(stderr, "calling go processor\n");
             int cmd_line_len = arr_len(argv);
-            char **go_argv = malloc((cmd_line_len + 3) * sizeof(char*)); // include filename and uuid +1 for NULL
+            char **go_argv = calloc((cmd_line_len + 3) , sizeof(char*)); // include filename and uuid +1 for NULL
 
             go_argv[0] = strdup(guid);
             go_argv[1] = strdup(filename);
             for (int i =0;i<cmd_line_len;i++) {
                 go_argv[i+2] = strdup(argv[i]);
             }
-            go_argv[cmd_line_len+3] = 0;
             old_execve("/opt/datadog/inject/process", go_argv, envp);
             fprintf(stderr, "done with go process\n");
             return 0;
     }
+    fprintf(stderr,"waiting...\n");
     wait(NULL);
+    fprintf(stderr,"done waiting!\n");
     // now read the file
     /*
     format:
@@ -107,6 +108,7 @@ int execve(const char* filename, char* const argv[], char* const envp[]) {
 
     FILE *fp = fopen(out_file, "r");
     if (fp == NULL) {
+	    fprintf(stderr,"error reading file\n");
         exit(EXIT_FAILURE);
     }
     char *line = NULL;
