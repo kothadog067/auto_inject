@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"os"
 	"strings"
 )
 
@@ -98,12 +97,12 @@ type ConfigUpdates struct {
 type LangProcessor func(args []string, singleString bool) ([]string, []string)
 
 func Parser(filename string, args []string) (c ConfigUpdates, err error) {
-	fmt.Fprintf(os.Stderr, "Args passed in to Parser: %v %#v\n", filename, args)
+	//fmt.Fprintf(os.Stderr, "Args passed in to Parser: %v %#v\n", filename, args)
 	defer func() {
-		fmt.Fprintf(os.Stderr, "exiting Parser with : %#v %#v\n", c, err)
+		//fmt.Fprintf(os.Stderr, "exiting Parser with : %#v %#v\n", c, err)
 	}()
 	oi := findOffset(args)
-	fmt.Fprintf(os.Stderr, "offset: %#v\n", oi)
+	//fmt.Fprintf(os.Stderr, "offset: %#v\n", oi)
 	if oi.pos == -1 {
 		// if we don't find a known process name, mount the preload library and the tracer libraries and hope for the best.
 		return ConfigUpdates{

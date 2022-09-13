@@ -13,15 +13,15 @@ func main() {
 		fmt.Fprintln(os.Stderr, "should have at least 2 args (guid, filename); exiting")
 		os.Exit(1)
 	}
-	fmt.Fprintf(os.Stderr, "%#v\n", os.Args)
+	//fmt.Fprintf(os.Stderr, "%#v\n", os.Args)
 	guid := os.Args[0]
 	inFilename := os.Args[1]
 	inArgs := os.Args[2:]
 
-	fmt.Fprintln(os.Stderr, "in process", guid, inFilename, inArgs, inEnvp)
+	//fmt.Fprintln(os.Stderr, "in process", guid, inFilename, inArgs, inEnvp)
 
 	updates, err := Parser(inFilename, inArgs)
-	fmt.Fprintf(os.Stderr, "%#v\n", updates)
+	//fmt.Fprintf(os.Stderr, "%#v\n", updates)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return
