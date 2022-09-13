@@ -65,11 +65,6 @@ int execve(const char* filename, char* const argv[], char* const envp[]) {
     char out[UUID_STR_LEN]={0};
     char *guid = uuid(out);
 
-    // vars to store values in
-    char *out_filename = (char*)filename;
-    char **out_argv = (char**)argv;
-    char **out_envp = (char**)envp;
-
     // fork to run Go program to do the processing
     if (fork() == 0) {
             // Call in a child process
@@ -84,6 +79,12 @@ int execve(const char* filename, char* const argv[], char* const envp[]) {
             }
             old_execve("/opt/datadog/inject/process", go_argv, envp);
             fprintf(stderr, "done with go process\n");
+
+            // free up go_argv memory
+            for (int i = 0;i<cmd_line_len+3;i++) {
+                free(go_argv[i]);
+            }
+            free(go_argv);
             return 0;
     }
     fprintf(stderr,"waiting...\n");
@@ -111,6 +112,7 @@ int execve(const char* filename, char* const argv[], char* const envp[]) {
 	    fprintf(stderr,"error reading file\n");
         exit(EXIT_FAILURE);
     }
+
     char *line = NULL;
     size_t len = 0;
     ssize_t read;
@@ -118,7 +120,7 @@ int execve(const char* filename, char* const argv[], char* const envp[]) {
     read = getline(&line, &len, fp);
     // convert last byte in line to 0 so it can be used as a string
     line[read-1] = 0;
-    out_filename = strdup(line);
+    char *out_filename = strdup(line);
     // read the number of args
     read = getline(&line, &len, fp);
     // convert last byte in line to 0 so it can be used as a string
@@ -126,14 +128,13 @@ int execve(const char* filename, char* const argv[], char* const envp[]) {
     int num_args = atoi(line);
 
     // read the args
-    out_argv = calloc((num_args+1) , sizeof(char*));
+    char **out_argv = calloc((num_args+1) , sizeof(char*));
     for (int i = 0;i<num_args;i++) {
         read = getline(&line, &len, fp);
         // convert last byte in line to 0 so it can be used as a string
         line[read-1] = 0;
         out_argv[i] = strdup(line);
     }
-    out_argv[num_args] = NULL;
 
     // read the number of env_vars
     read = getline(&line, &len, fp);
@@ -142,14 +143,13 @@ int execve(const char* filename, char* const argv[], char* const envp[]) {
     int num_envp = atoi(line);
 
     // read the env vars
-    out_envp = calloc((num_envp+1) , sizeof(char*));
+    char **out_envp = calloc((num_envp+1) , sizeof(char*));
     for (int i = 0;i<num_envp;i++) {
         read = getline(&line, &len, fp);
         // convert last byte in line to 0 so it can be used as a string
         line[read-1] = 0;
         out_envp[i] = strdup(line);
     }
-    out_envp[num_envp] = NULL;
 
     fclose(fp);
     if (line) {
@@ -161,6 +161,16 @@ int execve(const char* filename, char* const argv[], char* const envp[]) {
 
 
 	int result = old_execve(out_filename, out_argv, out_envp);
+	// free up the memory from the execve call (maybe not needed?)
+	free(out_filename);
+	for (int i =0;i<num_args;i++) {
+	    free(out_argv[i]);
+	}
+	free(out_argv);
+    for (int i =0;i<num_envp;i++) {
+        free(out_envp[i]);
+    }
+	free(out_envp);
 	return result;
 }
 
