@@ -4,8 +4,8 @@ package main
 // #cgo LDFLAGS: -ldl
 import "C"
 import (
-	"fmt"
-	"os"
+	//	"fmt"
+	//"os"
 	"syscall"
 	"unsafe"
 )
@@ -15,7 +15,7 @@ func my_execve(filename *C.char, argv **C.char, argvLen C.int, envp **C.char, en
 	argvSlice := makeStringSlice(argv, argvLen)
 	envpSlice := makeStringSlice(envp, envpLen)
 	filenameString := C.GoString(filename)
-	fmt.Fprintln(os.Stderr, "in my_execve", filenameString, argvSlice, envpSlice)
+	//fmt.Fprintln(os.Stderr, "in my_execve", filenameString, argvSlice, envpSlice)
 
 	if err := syscall.Exec(filenameString, argvSlice, envpSlice); err != nil {
 		return -1
@@ -24,16 +24,16 @@ func my_execve(filename *C.char, argv **C.char, argvLen C.int, envp **C.char, en
 }
 
 func makeStringSlice(in **C.char, inLen C.int) []string {
-	fmt.Fprintln(os.Stderr, "in makeStringSlice")
-	fmt.Fprintln(os.Stderr, in, inLen)
+	//fmt.Fprintln(os.Stderr, "in makeStringSlice")
+	//fmt.Fprintln(os.Stderr, in, inLen)
 	inSlice := unsafe.Slice(in, int(inLen))
 	var out []string
 	for _, v := range inSlice {
 		s := C.GoString(v)
-		fmt.Fprintln(os.Stderr, v, s)
+		//fmt.Fprintln(os.Stderr, v, s)
 		out = append(out, s)
 	}
-	fmt.Fprintln(os.Stderr, "exiting makeStringSlice")
+	//fmt.Fprintln(os.Stderr, "exiting makeStringSlice")
 	return out
 }
 
