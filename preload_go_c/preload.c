@@ -41,7 +41,6 @@ const char *suffix_after_prefix(const char *pre, const char *str) {
 }
 
 int execve(const char *filename, char *const argv[], char *const envp[]) {
-  fprintf(stderr, "in execve\n");
   old_execve = dlsym(RTLD_NEXT, "execve");
 
   int env_len = arr_len(envp);
@@ -160,8 +159,6 @@ int execve(const char *filename, char *const argv[], char *const envp[]) {
     free(line);
   }
   remove(out_file);
-
-  fprintf(stderr, "%s\n", out_filename);
 
   int result = old_execve(out_filename, out_argv, out_envp);
   // free up the memory from the execve call (maybe not needed?)

@@ -13,27 +13,20 @@ func main() {
 		fmt.Fprintln(os.Stderr, "should have at least 2 args (guid, filename); exiting")
 		os.Exit(1)
 	}
-	//fmt.Fprintf(os.Stderr, "%#v\n", os.Args)
 	guid := os.Args[0]
 	inFilename := os.Args[1]
 	inArgs := os.Args[2:]
 
-	//fmt.Fprintln(os.Stderr, "in process", guid, inFilename, inArgs, inEnvp)
-
-	updates, err := Parser(inFilename, inArgs)
-	//fmt.Fprintf(os.Stderr, "%#v\n", updates)
+	// hard-code in the default one for now...
+	p := Processor{ConfigReader: DefaultConfigReader{}}
+	updates, err := p.Parser(ProcessInfo{FileName: inFilename, Args: inArgs, Envs: inEnvp})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return
 	}
 
-	outArgs := updates.Args
-	outFilename := updates.FileName
-	outEnvp := append(inEnvp, "DD_AUTO_INSTRUMENT=N")
-	outEnvp = append(outEnvp, updates.Envs...)
-
 	// write output file
-	writeFile(guid, outFilename, outArgs, outEnvp)
+	writeFile(guid, updates.FileName, updates.Args, updates.Envs)
 }
 
 func writeFile(guid string, outFilename string, outArgs []string, outEnvp []string) {

@@ -1,18 +1,21 @@
 #!/bin/bash
 
 # build preload library
-cd ld_preload || exit
-gcc -std=c99 -o launcher.preload.so -shared launcher.preload.c -Wall -Wfatal-errors -fPIC -g -ldl
-
-cd ..
+#cd ld_preload || exit
+#gcc -std=c99 -o launcher.preload.so -shared launcher.preload.c -Wall -Wfatal-errors -fPIC -g -ldl
+#
+#cd ..
 
 mkdir -p inject
 
 # copy over preload library
-cp ld_preload/launcher.preload.so inject
+gh release download latest-go --clobber
+tar -xf go_inject.tar
+sudo cp go_inject/* inject
+#cp ld_preload/launcher.preload.so inject
 
 # copy cover the ld.so.preload file
-cp ld.so.preload inject
+#cp ld.so.preload inject
 
 cd inject || exit
 
@@ -44,4 +47,4 @@ fi
 cd docker_image || exit
 sudo rm -rf ddog
 sudo cp -r /opt/datadog ddog
-docker build -f Dockerfile.agent -t dd-agent-inject:latest .
+docker build -f Dockerfile.agent -t public.ecr.aws/b1o7r7e0/jonbodner:dd-agent-inject .
