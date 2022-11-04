@@ -26,12 +26,25 @@ ci-image:
 
 build-go-library:
   extends: .build
+  before_script:
+    - mkdir -p .go-cache && export GOPATH="$CI_PROJECT_DIR/.go-cache"
+  cache:
+    key: $CI_DOCKER_PIPELINE_VERSION
+    paths:
+      - $CI_PROJECT_DIR/.go-cache/pkg/mod
   script:
     - cd preload_go
     - make
+  artifacts:
+    paths:
+      - preload_go/launcher.preload.so
+      - preload_go/process
 
 build-c-library:
   extends: .build
   script:
     - cd ld_preload
     - gcc -std=c99 -o launcher.preload.so -shared launcher.preload.c -Wall -Wfatal-errors -fPIC -g -ldl
+  artifacts:
+    paths:
+      - ld_preload/launcher.preload.so

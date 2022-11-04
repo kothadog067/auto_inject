@@ -9,4 +9,8 @@ ENV GOPATH=/go
 
 RUN clean-apt install \
     make \
-    gcc
+    gcc \
+    libc-dev \
+    uuid-dev
+
+USER dog
