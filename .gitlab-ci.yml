@@ -7,6 +7,7 @@ variables:
 stages:
   - manual-images
   - build
+  - release
 
 # Create the image that other build steps will use
 # After building a new image, update CI_DOCKER_PIPELINE_VERSION with the pipeline id
@@ -48,3 +49,15 @@ build-c-library:
   artifacts:
     paths:
       - ld_preload/launcher.preload.so
+
+release-libraries:
+  stage: release
+  tags: ["runner:main"]
+  image: $CI_DOCKER_IMAGE
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      when: on_success
+    - when: manual
+      allow_failure: true
+  script:
+    - echo "Do release"
