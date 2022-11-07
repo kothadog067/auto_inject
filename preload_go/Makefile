@@ -1,12 +1,12 @@
 .DEFAULT_GOAL := build
 
-.PHONY: build vet test clean fmt
+.PHONY: build generate vet test clean fmt
 
-build: test
+build: generate test
 	gcc -std=c99 -o launcher.preload.so -shared ../preload_go_c/preload.c -Wall -Wfatal-errors -fPIC -g -ldl -luuid
 	go build -o process
 
-test: fmt vet
+test: generate fmt vet
 	go test ./... -cover
 
 vet:
@@ -17,3 +17,6 @@ fmt:
 
 clean:
 	go clean
+
+generate:
+	go generate ./...

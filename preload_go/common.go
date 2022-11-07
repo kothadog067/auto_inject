@@ -1,0 +1,32 @@
+package preload_go
+
+import (
+	"fmt"
+	"strings"
+)
+
+// mergeMaps merges two maps, the values in the second map take precedence in case the same keys exist in both maps.
+func mergeEnvs(old, new map[string]string) map[string]string {
+	for k, v := range new {
+		old[k] = v
+	}
+	return old
+}
+
+func envSliceToMap(envs []string) map[string]string {
+	m := make(map[string]string, len(envs))
+	for _, env := range envs {
+		if i := strings.Index(env, "="); i >= 0 {
+			m[env[:i]] = env[i+1:]
+		}
+	}
+	return m
+}
+
+func envMapToSlice(envs map[string]string) []string {
+	s := make([]string, 0, len(envs))
+	for k, v := range envs {
+		s = append(s, fmt.Sprintf("%s=%s", k, v))
+	}
+	return s
+}

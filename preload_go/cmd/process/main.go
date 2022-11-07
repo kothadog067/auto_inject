@@ -2,12 +2,21 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"fmt"
+	"github.com/datadog/preload_go"
 	"os"
 	"strconv"
 )
 
+// bucketURLEnv refers to the env var that the user should
+// define to pull config from a blob store bucket
+const bucketURLEnv = "DD_CONFIG_BUCKET_URL"
+
+//go:generate go run ../deny_builder
+
 func main() {
+	ctx := context.Background()
 	inEnvp := os.Environ()
 	if len(os.Args) < 3 {
 		fmt.Fprintln(os.Stderr, "should have at least 2 args (guid, filename); exiting")
@@ -17,9 +26,22 @@ func main() {
 	inFilename := os.Args[1]
 	inArgs := os.Args[2:]
 
-	// hard-code in the default one for now...
-	p := Processor{ConfigReader: DefaultConfigReader{}}
-	updates, err := p.Parser(ProcessInfo{FileName: inFilename, Args: inArgs, Envs: inEnvp})
+	// check to see if the inFilename is on the deny list
+	if preload_go.Deny(inFilename) {
+		// write output file and exit
+		writeFile(guid, inFilename, inArgs, inEnvp)
+		os.Exit(0)
+	}
+
+	// hard-code the default config reader for now
+	var cr preload_go.ConfigReader = preload_go.DefaultConfigReader{}
+	// check to see if we have a URL for the storage bucket in an env var. If so, use that config reader.
+	if server, exists := os.LookupEnv(bucketURLEnv); exists {
+		cr = preload_go.BucketConfigReader{Url: server}
+	}
+
+	p := preload_go.Processor{ConfigReader: cr}
+	updates, err := p.Parser(ctx, preload_go.ProcessInfo{FileName: inFilename, Args: inArgs, Envs: inEnvp})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return

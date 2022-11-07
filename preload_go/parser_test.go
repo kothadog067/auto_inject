@@ -1,16 +1,22 @@
-package main
+package preload_go
 
 import (
+	"context"
 	"errors"
-	"github.com/google/go-cmp/cmp"
+	"reflect"
 	"testing"
+
+	"github.com/google/go-cmp/cmp"
 )
 
-func TestFindName(t *testing.T) {
+func TestFindEnvAndService(t *testing.T) {
 	// stub test, doesn't do anything yet
-	n, err := FindName(ProcessInfo{})
-	if n != "" {
-		t.Error("expected no name, got ", n)
+	e, s, err := FindEnvAndService(ProcessInfo{})
+	if e != "" {
+		t.Error("expected no env, got ", e)
+	}
+	if s != "" {
+		t.Error("expected no name, got ", s)
 	}
 	if err != nil {
 		t.Error("expected no error, got ", err)
@@ -18,56 +24,129 @@ func TestFindName(t *testing.T) {
 }
 
 type TestConfigReader struct {
-	getConfig func(name string, pi ProcessInfo) (ProcessInfoResult, error)
+	getConfig func(env, service string) (Config, error)
 }
 
-func (tcr TestConfigReader) GetConfig(name string, pi ProcessInfo) (ProcessInfoResult, error) {
-	return tcr.getConfig(name, pi)
+func (tcr TestConfigReader) GetConfig(ctx context.Context, env, service string) (Config, error) {
+	return tcr.getConfig(env, service)
 }
 
 func TestProcessor_Parser(t *testing.T) {
 	p := Processor{ConfigReader: TestConfigReader{}}
 	data := []struct {
 		testName string
-		f        func(name string, pi ProcessInfo) (ProcessInfoResult, error)
-		name     string
+		f        func(env, service string) (Config, error)
 		pi       ProcessInfo
 		pir      ProcessInfoResult
 		errMsg   string
 	}{
 		{
-			testName: "golden_path",
-			f: func(name string, pi ProcessInfo) (ProcessInfoResult, error) {
-				return ProcessInfoResult{
-					ProcessInfo: pi,
-					Found:       true,
-				}, nil
+			testName: "unmanaged_service",
+			f: func(env, service string) (Config, error) {
+				return Config{}, nil
 			},
-			name:   "tfunc",
 			pi:     ProcessInfo{"tfunc", []string{"a", "b"}, []string{"x=y"}},
-			pir:    ProcessInfoResult{ProcessInfo: ProcessInfo{"tfunc", []string{"a", "b"}, []string{"x=y"}}, Found: true},
+			pir:    ProcessInfoResult{ProcessInfo: ProcessInfo{"tfunc", []string{"a", "b"}, []string{"x=y"}}, Found: false},
 			errMsg: "",
 		},
 		{
-			testName: "error",
-			f: func(name string, pi ProcessInfo) (ProcessInfoResult, error) {
-				return ProcessInfoResult{}, errors.New("error")
+			testName: "config_error",
+			f: func(env, service string) (Config, error) {
+				return Config{}, errors.New("error")
 			},
-			name:   "tfunc",
 			pi:     ProcessInfo{"tfunc", []string{"a", "b"}, []string{"x=y"}},
 			pir:    ProcessInfoResult{},
-			errMsg: "error",
+			errMsg: "error loading config: error",
+		},
+		{
+			testName: "unknown_language",
+			f: func(env, service string) (Config, error) {
+				return Config{
+					Language: "rust",
+				}, nil
+			},
+			pi:     ProcessInfo{"tfunc", []string{"a", "b"}, []string{"x=y"}},
+			pir:    ProcessInfoResult{},
+			errMsg: "unknown language rust",
+		},
+		{
+			testName: "java",
+			f: func(env, service string) (Config, error) {
+				return Config{
+					TracingEnabled:   true,
+					Language:         "java",
+					LogsInjection:    true,
+					TraceSampleRate:  nil,
+					ProfilingEnabled: true,
+				}, nil
+			},
+			pi: ProcessInfo{
+				FileName: "java",
+				Args:     []string{"java", "-jar", "Foo.jar"},
+				Envs:     nil,
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "java",
+					Args: []string{
+						"java", "-javaagent:/opt/datadog/inject/dd-java-agent.jar",
+						"-XX:FlightRecorderOptions=stackdepth=256", "-jar", "Foo.jar",
+					},
+					Envs: []string{
+						"DD_TRACE_AGENT_URL=unix:///opt/datadog/inject/apm.socket",
+						"DD_LOGS_INJECTION=true", "DD_PROFILING_ENABLED=true",
+					},
+				},
+				Found: true,
+			},
+			errMsg: "",
+		},
+		{
+			testName: "dotnet_undetected",
+			f: func(env, service string) (Config, error) {
+				return Config{
+					TracingEnabled:   true,
+					Language:         "dotnet",
+					LogsInjection:    true,
+					TraceSampleRate:  nil,
+					ProfilingEnabled: true,
+				}, nil
+			},
+			pi: ProcessInfo{
+				FileName: "myproc",
+				Args:     []string{"myproc"},
+				Envs:     []string{"FOO=BAR"},
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "myproc",
+					Args: []string{
+						"myproc",
+					},
+					Envs: []string{
+						"DD_DOTNET_TRACER_HOME=/opt/datadog",
+						"DD_TRACE_AGENT_URL=unix:///opt/datadog/inject/apm.socket",
+						"DD_LOGS_INJECTION=true",
+						"CORECLR_ENABLE_PROFILING=1",
+						"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
+						"CORECLR_PROFILER_PATH=/opt/datadog/Datadog.Trace.ClrProfiler.Native.so",
+						"FOO=BAR",
+					},
+				},
+				Found: true,
+			},
+			errMsg: "",
 		},
 	}
 	for _, d := range data {
 		t.Run(d.testName, func(t *testing.T) {
 			p.ConfigReader = TestConfigReader{d.f}
-			result, err := p.Parser(d.pi)
+			result, err := p.Parser(context.Background(), d.pi)
 			var errMsg string
 			if err != nil {
 				errMsg = err.Error()
 			}
-			if diff := cmp.Diff(result, d.pir); diff != "" {
+			if diff := cmp.Diff(result, d.pir, cmp.Comparer(pirComparator)); diff != "" {
 				t.Error(diff)
 			}
 			if diff := cmp.Diff(errMsg, d.errMsg); diff != "" {
@@ -75,4 +154,21 @@ func TestProcessor_Parser(t *testing.T) {
 			}
 		})
 	}
+}
+
+func pirComparator(a ProcessInfoResult, b ProcessInfoResult) bool {
+	// take care of the easy stuff
+	if !reflect.DeepEqual(a.Args, b.Args) || a.FileName != b.FileName || a.Found != b.Found {
+		return false
+	}
+	// compare env (add all to set, then remove all from set)
+	am := map[string]bool{}
+	for _, v := range a.Envs {
+		am[v] = true
+	}
+	bm := map[string]bool{}
+	for _, v := range b.Envs {
+		bm[v] = true
+	}
+	return reflect.DeepEqual(am, bm)
 }
