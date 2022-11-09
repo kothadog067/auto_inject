@@ -2,9 +2,6 @@ package preload_go
 
 import (
 	"context"
-	"fmt"
-	"github.com/minio/minio-go/v7"
-	"log"
 	"os"
 	"testing"
 	"time"
@@ -12,6 +9,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 	_ "gocloud.dev/blob/fileblob"
+	_ "gocloud.dev/blob/s3blob"
 )
 
 func Test_downloadFromBucket(t *testing.T) {
@@ -278,43 +276,36 @@ func fileModTime(name string) time.Time {
 
 func TestUploadLocalTestConfigs(t *testing.T) {
 	time.After(5 * time.Second)
-	ctx := context.Background()
-	endpoint := ":9000"
 
-	// Initialize minio client object.
-	minioClient, err := minio.New(endpoint, &minio.Options{})
-	if err != nil {
-		log.Fatalln(err)
+	tests := []struct {
+		name         string
+		inputURL     string
+		inputEnv     string
+		inputService string
+		expected     Config
+		wantErr      bool
+	}{
+		{
+			name:         "found",
+			inputURL:     "s3://preload?endpoint=minio:9000&disableSSL=true&s3ForcePathStyle=true",
+			inputEnv:     "dev",
+			inputService: "test-svc",
+			expected: Config{
+				TraceSampleRate: floatp(0.5),
+			},
+			wantErr: false,
+		},
 	}
 
-	// Make a new bucket called mymusic.
-	bucketName := "preload"
-	//location := "us-east-1"
-
-	err = minioClient.MakeBucket(ctx, bucketName, minio.MakeBucketOptions{})
-	if err != nil {
-		// Check to see if we already own this bucket (which happens if you run this twice)
-		exists, errBucketExists := minioClient.BucketExists(ctx, bucketName)
-		if errBucketExists == nil && exists {
-			log.Printf("We already own %s\n", bucketName)
-		} else {
-			log.Fatalln(err)
-		}
-	} else {
-		log.Printf("Successfully created %s\n", bucketName)
+	bcr := BucketConfigReader{Url: tests[0].inputURL}
+	actualConfig, err := bcr.GetConfig(context.TODO(), tests[0].inputEnv, tests[0].inputService)
+	if (err != nil) != tests[0].wantErr {
+		t.Errorf("BucketConfigReader.GetConfig() error = %v, wantErr %v", err, tests[0].wantErr)
+		return
 	}
-
-	// Upload the zip file
-	objectName := "test-svc.yaml"
-	filePath := "../testdata/dev/test-svc.yaml"
-	contentType := "text/yaml"
-
-	// Upload the zip file with FPutObject
-	info, err := minioClient.FPutObject(ctx, bucketName, objectName, filePath, minio.PutObjectOptions{ContentType: contentType})
-	if err != nil {
-		log.Fatalln(err)
+	less := func(a, b string) bool { return a < b }
+	if diff := cmp.Diff(actualConfig, tests[0].expected, cmpopts.SortSlices(less)); diff != "" {
+		t.Error(diff)
 	}
-
-	fmt.Println("Successfully uploaded object: ", info)
 
 }
