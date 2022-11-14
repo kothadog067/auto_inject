@@ -10,7 +10,7 @@ test: generate fmt vet
 	go test ./... -cover
 
 test_minio:
-	./do
+	sh ./ci/minio.sh
 	go test -tags minio
 
 vet:
