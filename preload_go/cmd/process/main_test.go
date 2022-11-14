@@ -1,12 +1,13 @@
 package main
 
 import (
-	"github.com/google/go-cmp/cmp"
-	"github.com/google/uuid"
 	"os"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/google/go-cmp/cmp"
+	"github.com/google/uuid"
 )
 
 func Test_writeFile(t *testing.T) {

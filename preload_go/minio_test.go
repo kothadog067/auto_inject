@@ -6,11 +6,12 @@ package preload_go
 import (
 	"context"
 	"fmt"
+	"testing"
+
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 	_ "gocloud.dev/blob/fileblob"
 	_ "gocloud.dev/blob/s3blob"
-	"testing"
 )
 
 func TestUploadLocalTestConfigs(t *testing.T) {

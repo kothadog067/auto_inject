@@ -3,11 +3,12 @@ package preload_go
 import (
 	"context"
 	"fmt"
+	"net/url"
+
 	"gocloud.dev/blob"
 	_ "gocloud.dev/blob/azureblob"
 	_ "gocloud.dev/blob/gcsblob"
 	_ "gocloud.dev/blob/s3blob"
-	"net/url"
 )
 
 // BucketConfigReader implements the ConfigReader interface.

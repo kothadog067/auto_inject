@@ -4,9 +4,10 @@ import (
 	"bufio"
 	"context"
 	"fmt"
-	"github.com/datadog/preload_go"
 	"os"
 	"strconv"
+
+	"github.com/datadog/preload_go"
 )
 
 // bucketURLEnv refers to the env var that the user should
