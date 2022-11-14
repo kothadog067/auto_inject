@@ -9,6 +9,10 @@ build: generate test
 test: generate fmt vet
 	go test ./... -cover
 
+test_minio:
+	./do
+	go test -tags minio
+
 vet:
 	go vet ./...
 
