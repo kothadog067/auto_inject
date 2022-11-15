@@ -9,6 +9,12 @@ build: generate test
 test: generate fmt vet
 	go test ./... -cover
 
+test_minio:
+	./tests/scripts/start-minio.sh
+	go test -tags minio
+	docker rm -f minio_client
+	docker rm -f minio
+
 vet:
 	go vet ./...
 
