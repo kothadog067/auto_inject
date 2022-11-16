@@ -1,6 +1,3 @@
-#mkdir -p ./minio/data
-#cp ./testdata/dev/test-svc.yaml ./minio/data/
-
 # Start the minio server
 docker run -d  --name=minio -p 9000:9000 -p 9090:9090 minio/minio server ./minio/data --console-address ":9090"
 
