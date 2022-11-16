@@ -1,0 +1,24 @@
+name: Preload tests
+on: [ push ]
+jobs:
+  preload-library-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+        with:
+          repository: 'DataDog/auto_inject'
+      - name: Checkout Go
+        uses: actions/setup-go@v3
+        with:
+          go-version: '1.19.3'
+      - run: ls -la
+      - run: sudo apt-get install -y make
+      - name:
+        run: cd preload_go/ && make -f Makefile
+#      - name: Run minio script separately
+#        run: |
+#          cd preload_go/ && ./tests/scripts/start-minio.sh
+#          go test -tags minio
+#          docker rm -f minio_client
+#          docker rm -f minio
+#        shell: bash
