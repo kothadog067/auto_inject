@@ -17,6 +17,7 @@ import (
 func TestUploadLocalTestConfigs(t *testing.T) {
 	t.Setenv("AWS_ACCESS_KEY", "minioadmin")
 	t.Setenv("AWS_SECRET_KEY", "minioadmin")
+	t.Setenv("AWS_REGION", "us-west-2")
 	tests := []struct {
 		name         string
 		inputURL     string

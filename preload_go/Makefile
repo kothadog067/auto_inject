@@ -12,8 +12,7 @@ test: generate fmt vet
 test_minio:
 	./tests/scripts/start-minio.sh
 	go test -tags minio
-	docker rm -f minio_client
-	docker rm -f minio
+	./tests/scripts/stop-minio.sh
 
 vet:
 	go vet ./...
