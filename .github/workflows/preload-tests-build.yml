@@ -1,4 +1,4 @@
-name: Preload tests
+name: Integration Test minio
 on: [ push ]
 jobs:
   preload-library-tests:
@@ -12,4 +12,4 @@ jobs:
         with:
           go-version: '1.19.3'
       - name:
-        run: cd preload_go/ && make -f Makefile
+        run: cd preload_go/ && make -f Makefile test_minio test

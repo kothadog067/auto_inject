@@ -2,7 +2,7 @@
 
 .PHONY: build generate vet test clean fmt
 
-build: generate test test_minio
+build: generate test
 	gcc -std=c99 -o launcher.preload.so -shared ../preload_go_c/preload.c -Wall -Wfatal-errors -fPIC -g -ldl -luuid
 	go build -o process
 
