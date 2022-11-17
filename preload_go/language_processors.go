@@ -1,6 +1,23 @@
 package preload_go
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
+
+func checkAddVal[T int | string | bool](s []string, key string, value *T) []string {
+	if value != nil {
+		s = append(s, fmt.Sprintf("%s=%v", key, *value))
+	}
+	return s
+}
+
+func checkAddFloat(s []string, key string, value *float64) []string {
+	if value != nil {
+		s = append(s, fmt.Sprintf("%s=%.2f", key, *value))
+	}
+	return s
+}
 
 type DotNet struct{}
 
@@ -16,23 +33,61 @@ func (DotNet) Configuration(config Config) ([]string, []string) {
 	var outArgs []string
 	var outEnv []string
 
-	if config.LogsInjection {
-		outEnv = append(outEnv, "DD_LOGS_INJECTION=true")
+	//if config.ProfilingEnabled {
+	//	outEnv = append(outEnv, "CORECLR_ENABLE_PROFILING=1",
+	//		"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
+	//		"CORECLR_PROFILER_PATH=/opt/datadog/Datadog.Trace.ClrProfiler.Native.so",
+	//}
+
+	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.Tracing)
+	outEnv = checkAddVal(outEnv, "DD_LOGS_INJECTION", config.LogInjection)
+	// config.HealthMetrics not supported in .net
+	outEnv = checkAddVal(outEnv, "DD_RUNTIME_METRICS_ENABLED", config.RuntimeMetrics)
+
+	outEnv = checkAddFloat(outEnv, "DD_TRACE_SAMPLE_RATE", config.TracingSamplingRate)
+	outEnv = checkAddVal(outEnv, "DD_TRACE_RATE_LIMIT", config.TracingRateLimit)
+
+	if config.TracingTags != nil {
+		outEnv = append(outEnv, fmt.Sprintf("DD_TAGS=%s", strings.Join(config.TracingTags, ",")))
 	}
-	if config.TraceSampleRate != nil {
-		outEnv = append(outEnv, fmt.Sprintf("DD_TRACE_SAMPLE_RATE=%.2f", *config.TraceSampleRate))
+	if config.TracingServiceMapping != nil {
+		outEnv = append(outEnv, fmt.Sprintf("DD_TRACE_SERVICE_MAPPING=%s", buildTraceServiceMapping(config.TracingServiceMapping)))
 	}
 
-	if config.ProfilingEnabled {
-		outEnv = append(outEnv, "CORECLR_ENABLE_PROFILING=1",
-			"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
-			"CORECLR_PROFILER_PATH=/opt/datadog/Datadog.Trace.ClrProfiler.Native.so",
-		)
+	// config.TracingAgentTimeout not supported in .net
+
+	if config.TracingHeaderTags != nil {
+		outEnv = append(outEnv, fmt.Sprintf("DD_TRACE_HEADER_TAGS=%s", buildTraceHeaderTags(config.TracingHeaderTags)))
 	}
 
-	//TODO other fields
+	outEnv = checkAddVal(outEnv, "DD_TRACE_PARTIAL_FLUSH_MIN_SPANS", config.TracingPartialFlushMinSpans)
+	outEnv = checkAddVal(outEnv, "DD_TRACE_DEBUG", config.TracingDebug)
+
+	// config.TracingLogLevel not supported in .net
+
+	if config.AdditionalEnvironmentVariables != nil {
+		for _, v := range config.AdditionalEnvironmentVariables {
+			outEnv = append(outEnv, fmt.Sprintf("%s=%s", v.Key, v.Value))
+		}
+	}
 
 	return outArgs, outEnv
+}
+
+func buildTraceHeaderTags(entries []TracingHeaderTagEntry) string {
+	temp := make([]string, 0, len(entries))
+	for _, v := range entries {
+		temp = append(temp, fmt.Sprintf("%s:%s", v.Header, v.TagName))
+	}
+	return strings.Join(temp, ", ")
+}
+
+func buildTraceServiceMapping(entries []TracingServiceMapEntry) string {
+	temp := make([]string, 0, len(entries))
+	for _, v := range entries {
+		temp = append(temp, fmt.Sprintf("%s:%s", v.FromKey, v.ToName))
+	}
+	return strings.Join(temp, ", ")
 }
 
 type Python struct{}
@@ -66,18 +121,36 @@ func (Node) Configuration(config Config) ([]string, []string) {
 	var outArgs []string
 	var outEnv []string
 
-	if config.LogsInjection {
-		outEnv = append(outEnv, "DD_LOGS_INJECTION=true")
+	//if config.ProfilingEnabled {
+	//	outEnv = append(outEnv, "DD_PROFILING_ENABLED=true")
+	//}
+
+	outEnv = checkAddVal(outEnv, "DD_TRACING_ENABLED", config.Tracing)
+	outEnv = checkAddVal(outEnv, "DD_LOGS_INJECTION", config.LogInjection)
+	// config.HealthMetrics not supported in node.js
+	outEnv = checkAddVal(outEnv, "DD_RUNTIME_METRICS_ENABLED", config.RuntimeMetrics)
+	outEnv = checkAddFloat(outEnv, "DD_TRACE_SAMPLE_RATE", config.TracingSamplingRate)
+	outEnv = checkAddVal(outEnv, "DD_TRACE_RATE_LIMIT", config.TracingRateLimit)
+
+	if config.TracingTags != nil {
+		outEnv = append(outEnv, fmt.Sprintf("DD_TAGS=%s", strings.Join(config.TracingTags, ",")))
 	}
-	if config.TraceSampleRate != nil {
-		outEnv = append(outEnv, fmt.Sprintf("DD_TRACE_SAMPLE_RATE=%.2f", *config.TraceSampleRate))
+	if config.TracingServiceMapping != nil {
+		outEnv = append(outEnv, fmt.Sprintf("DD_SERVICE_MAPPING=%s", buildTraceServiceMapping(config.TracingServiceMapping)))
 	}
 
-	if config.ProfilingEnabled {
-		outEnv = append(outEnv, "DD_PROFILING_ENABLED=true")
-	}
+	// config.TracingAgentTimeout not supported in node.js
+	// config.TracingHeaderTags not supported in node.js
 
-	//TODO other fields
+	outEnv = checkAddVal(outEnv, "DD_TRACE_PARTIAL_FLUSH_MIN_SPANS", config.TracingPartialFlushMinSpans)
+	outEnv = checkAddVal(outEnv, "DD_TRACE_DEBUG", config.TracingDebug)
+	outEnv = checkAddVal(outEnv, "DD_TRACE_LOG_LEVEL", config.TracingLogLevel)
+
+	if config.AdditionalEnvironmentVariables != nil {
+		for _, v := range config.AdditionalEnvironmentVariables {
+			outEnv = append(outEnv, fmt.Sprintf("%s=%s", v.Key, v.Value))
+		}
+	}
 
 	return outArgs, outEnv
 }
@@ -93,19 +166,44 @@ func (Java) Configuration(config Config) ([]string, []string) {
 	var outArgs []string
 	var outEnv []string
 
-	if config.LogsInjection {
-		outEnv = append(outEnv, "DD_LOGS_INJECTION=true")
+	//if config.ProfilingEnabled {
+	//	outArgs = append(outArgs, "-XX:FlightRecorderOptions=stackdepth=256")
+	//	outEnv = append(outEnv, "DD_PROFILING_ENABLED=true")
+	//}
+
+	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.Tracing)
+	outEnv = checkAddVal(outEnv, "DD_LOGS_INJECTION", config.LogInjection)
+	outEnv = checkAddVal(outEnv, "DD_TRACE_HEALTH_METRICS_ENABLED", config.HealthMetrics)
+	// config.RuntimeMetrics not supported in Java
+
+	outEnv = checkAddFloat(outEnv, "DD_TRACE_SAMPLE_RATE", config.TracingSamplingRate)
+
+	// config.TracingRateLimit not supported in Java
+
+	if config.TracingTags != nil {
+		outEnv = append(outEnv, fmt.Sprintf("DD_TAGS=%s", strings.Join(config.TracingTags, ",")))
 	}
-	if config.TraceSampleRate != nil {
-		outEnv = append(outEnv, fmt.Sprintf("DD_TRACE_SAMPLE_RATE=%.2f", *config.TraceSampleRate))
+	if config.TracingServiceMapping != nil {
+		outEnv = append(outEnv, fmt.Sprintf("DD_SERVICE_MAPPING=%s", buildTraceServiceMapping(config.TracingServiceMapping)))
 	}
 
-	if config.ProfilingEnabled {
-		outArgs = append(outArgs, "-XX:FlightRecorderOptions=stackdepth=256")
-		outEnv = append(outEnv, "DD_PROFILING_ENABLED=true")
+	outEnv = checkAddVal(outEnv, "DD_TRACE_AGENT_TIMEOUT", config.TracingAgentTimeout)
+
+	if config.TracingHeaderTags != nil {
+		outEnv = append(outEnv, fmt.Sprintf("DD_TRACE_HEADER_TAGS=%s", buildTraceHeaderTags(config.TracingHeaderTags)))
 	}
 
-	//TODO other fields
+	outEnv = checkAddVal(outEnv, "DD_TRACE_PARTIAL_FLUSH_MIN_SPANS", config.TracingPartialFlushMinSpans)
+
+	// config.TracingDebug not supported in Java
+
+	// config.TracingDebug not supported in Java
+
+	if config.AdditionalEnvironmentVariables != nil {
+		for _, v := range config.AdditionalEnvironmentVariables {
+			outEnv = append(outEnv, fmt.Sprintf("%s=%s", v.Key, v.Value))
+		}
+	}
 
 	return outArgs, outEnv
 }

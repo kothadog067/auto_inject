@@ -9,10 +9,17 @@ type DefaultConfigReader struct{}
 func (dcr DefaultConfigReader) GetConfig(_ context.Context, _, _ string) (Config, error) {
 	rate := 1.0
 	return Config{
-		TracingEnabled:   true,
-		Language:         "",
-		LogsInjection:    true,
-		TraceSampleRate:  &rate,
-		ProfilingEnabled: true,
+		Version:                        1,
+		ServiceLanguage:                "java",
+		Tracing:                        boolP(true),
+		LogInjection:                   boolP(true),
+		HealthMetrics:                  boolP(true),
+		RuntimeMetrics:                 boolP(true),
+		TracingSamplingRate:            &rate,
+		TracingRateLimit:               intP(1),
+		TracingTags:                    []string{"DD_INJECTION:true"},
+		TracingServiceMapping:          nil,
+		TracingHeaderTags:              nil,
+		AdditionalEnvironmentVariables: nil,
 	}, nil
 }

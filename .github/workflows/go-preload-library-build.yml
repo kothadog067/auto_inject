@@ -21,6 +21,7 @@ jobs:
         run: |
           cd preload_go
           make
+          ./process
 
       - name: Add artifacts to temp folder
         run: |

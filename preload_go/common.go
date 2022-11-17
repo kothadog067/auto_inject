@@ -30,3 +30,15 @@ func envMapToSlice(envs map[string]string) []string {
 	}
 	return s
 }
+
+func boolP(b bool) *bool {
+	return &b
+}
+
+func intP(i int) *int {
+	return &i
+}
+
+func stringP(s string) *string {
+	return &s
+}

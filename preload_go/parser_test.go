@@ -62,7 +62,7 @@ func TestProcessor_Parser(t *testing.T) {
 			testName: "unknown_language",
 			f: func(env, service string) (Config, error) {
 				return Config{
-					Language: "rust",
+					ServiceLanguage: "rust",
 				}, nil
 			},
 			pi:     ProcessInfo{"tfunc", []string{"a", "b"}, []string{"x=y"}},
@@ -73,11 +73,11 @@ func TestProcessor_Parser(t *testing.T) {
 			testName: "java",
 			f: func(env, service string) (Config, error) {
 				return Config{
-					TracingEnabled:   true,
-					Language:         "java",
-					LogsInjection:    true,
-					TraceSampleRate:  nil,
-					ProfilingEnabled: true,
+					Tracing:             boolP(true),
+					ServiceLanguage:     "java",
+					LogInjection:        boolP(true),
+					TracingSamplingRate: nil,
+					//ProfilingEnabled: true,
 				}, nil
 			},
 			pi: ProcessInfo{
@@ -90,11 +90,12 @@ func TestProcessor_Parser(t *testing.T) {
 					FileName: "java",
 					Args: []string{
 						"java", "-javaagent:/opt/datadog/inject/dd-java-agent.jar",
-						"-XX:FlightRecorderOptions=stackdepth=256", "-jar", "Foo.jar",
+						"-jar", "Foo.jar",
 					},
 					Envs: []string{
+						"DD_LOGS_INJECTION=true",
 						"DD_TRACE_AGENT_URL=unix:///opt/datadog/inject/apm.socket",
-						"DD_LOGS_INJECTION=true", "DD_PROFILING_ENABLED=true",
+						"DD_TRACE_ENABLED=true",
 					},
 				},
 				Found: true,
@@ -105,17 +106,19 @@ func TestProcessor_Parser(t *testing.T) {
 			testName: "dotnet_undetected",
 			f: func(env, service string) (Config, error) {
 				return Config{
-					TracingEnabled:   true,
-					Language:         "dotnet",
-					LogsInjection:    true,
-					TraceSampleRate:  nil,
-					ProfilingEnabled: true,
+					Tracing:             boolP(true),
+					ServiceLanguage:     "dotnet",
+					LogInjection:        boolP(true),
+					TracingSamplingRate: nil,
+					//ProfilingEnabled: true,
 				}, nil
 			},
 			pi: ProcessInfo{
 				FileName: "myproc",
 				Args:     []string{"myproc"},
-				Envs:     []string{"FOO=BAR"},
+				Envs: []string{
+					"FOO=BAR",
+				},
 			},
 			pir: ProcessInfoResult{
 				ProcessInfo: ProcessInfo{
@@ -124,13 +127,11 @@ func TestProcessor_Parser(t *testing.T) {
 						"myproc",
 					},
 					Envs: []string{
+						"FOO=BAR",
+						"DD_TRACE_ENABLED=true",
+						"DD_LOGS_INJECTION=true",
 						"DD_DOTNET_TRACER_HOME=/opt/datadog",
 						"DD_TRACE_AGENT_URL=unix:///opt/datadog/inject/apm.socket",
-						"DD_LOGS_INJECTION=true",
-						"CORECLR_ENABLE_PROFILING=1",
-						"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
-						"CORECLR_PROFILER_PATH=/opt/datadog/Datadog.Trace.ClrProfiler.Native.so",
-						"FOO=BAR",
 					},
 				},
 				Found: true,

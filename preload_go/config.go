@@ -6,29 +6,42 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Config is the configuration of the libraries
-// The config format and structure haven't been decided yet.
-// This is just an example, it supposes that the file format is Yaml and the config structure is flat
-// TODO: Update this struct once we agree on the config structure
+// Config holds the tracer properties managed by Local and Remote Config
 type Config struct {
-	TracingEnabled   bool     `yaml:"tracing_enabled"`
-	Language         string   `yaml:"language"`
-	LogsInjection    bool     `yaml:"log_injection_enabled"`
-	TraceSampleRate  *float64 `yaml:"sampling_rate"`
-	ProfilingEnabled bool     `yaml:"profiling_enabled"`
+	Version         int    `yaml:"version" json:"version"` //config schema version, not config version
+	ServiceLanguage string `yaml:"service_language" json:"service_language"`
 
-	/*
-		TraceSampleRate       string `yaml:"trace_sample_rate,omitempty"`
-		TraceSamplingRules    string `yaml:"trace_sampling_rules,omitempty"`
-		TraceRateLimit        string `yaml:"trace_rate_limits,omitempty"`
-		RuntimeMetricsEnabled string `yaml:"runtime_metrics_enabled,omitempty"`
-		LogsInjection         string `yaml:"logs_injection,omitempty"`
-		ProfilingEnabled      string `yaml:"profiling_enabled,omitempty"`
-		Tags                  string `yaml:"tags,omitempty"`
-		ServiceMapping        string `yaml:"service_mapping,omitempty"`
-		TraceDebug            string `yaml:"trace_debug,omitempty"`
-		TraceLogLevel         string `yaml:"trace_log_level,omitempty"`
-	*/
+	Tracing        *bool `yaml:"tracing_enabled" json:"tracing_enabled"`
+	LogInjection   *bool `yaml:"log_injection_enabled"`
+	HealthMetrics  *bool `yaml:"health_metrics_enabled" json:"health_metrics_enabled"`
+	RuntimeMetrics *bool `yaml:"runtime_metrics_enabled" json:"runtime_metrics_enabled"`
+
+	TracingSamplingRate         *float64                 `yaml:"tracing_sampling_rate" json:"tracing_sampling_rate"`
+	TracingRateLimit            *int                     `yaml:"tracing_rate_limit" json:"tracing_rate_limit"`
+	TracingTags                 []string                 `yaml:"tracing_tags" json:"tracing_tags"`
+	TracingServiceMapping       []TracingServiceMapEntry `yaml:"tracing_service_mapping" json:"tracing_service_mapping"`
+	TracingAgentTimeout         *int                     `yaml:"tracing_agent_timeout" json:"tracing_agent_timeout"`
+	TracingHeaderTags           []TracingHeaderTagEntry  `yaml:"tracing_header_tags" json:"tracing_header_tags"`
+	TracingPartialFlushMinSpans *int                     `yaml:"tracing_partial_flush_min_spans" json:"tracing_partial_flush_min_spans"`
+	TracingDebug                *bool                    `yaml:"tracing_debug" json:"tracing_debug"`
+	TracingLogLevel             *string                  `yaml:"tracing_log_level" json:"tracing_log_level"`
+
+	AdditionalEnvironmentVariables []AdditionalEnvironmentVariable `yaml:"additional_environment_variables" json:"additional_environment_variables"`
+}
+
+type AdditionalEnvironmentVariable struct {
+	Key   string `yaml:"key" json:"key"`
+	Value string `yaml:"value" json:"value"`
+}
+
+type TracingHeaderTagEntry struct {
+	Header  string `yaml:"header" json:"header"`
+	TagName string `yaml:"tag_name" json:"tag_name"`
+}
+
+type TracingServiceMapEntry struct {
+	FromKey string `yaml:"from_key" json:"from_key"`
+	ToName  string `yaml:"to_name" json:"to_name"`
 }
 
 // ConfigFile contains the content and the metadata of a configuration file

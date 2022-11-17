@@ -54,7 +54,7 @@ int execve(const char *filename, char *const argv[], char *const envp[]) {
           strcmp("FALSE", no_trace_val) == 0 ||
           strcmp("false", no_trace_val) == 0 ||
           strcmp("0", no_trace_val) == 0) {
-        fprintf(stderr, "flag set, not instrumenting\n");
+        //fprintf(stderr, "flag set, not instrumenting\n");
         return old_execve(filename, argv, envp);
       }
     }
@@ -67,7 +67,7 @@ int execve(const char *filename, char *const argv[], char *const envp[]) {
   // fork to run Go program to do the processing
   if (fork() == 0) {
     // Call in a child process
-    fprintf(stderr, "calling go processor\n");
+    //fprintf(stderr, "calling go processor\n");
     int cmd_line_len = arr_len(argv);
     char **go_argv =
         calloc((cmd_line_len + 3),
@@ -79,7 +79,7 @@ int execve(const char *filename, char *const argv[], char *const envp[]) {
       go_argv[i + 2] = strdup(argv[i]);
     }
     old_execve("/opt/datadog/inject/process", go_argv, envp);
-    fprintf(stderr, "done with go process\n");
+    //fprintf(stderr, "done with go process\n");
 
     // free up go_argv memory
     for (int i = 0; i < cmd_line_len + 3; i++) {
@@ -88,9 +88,9 @@ int execve(const char *filename, char *const argv[], char *const envp[]) {
     free(go_argv);
     return 0;
   }
-  fprintf(stderr, "waiting...\n");
+  //fprintf(stderr, "waiting...\n");
   wait(NULL);
-  fprintf(stderr, "done waiting!\n");
+  //fprintf(stderr, "done waiting!\n");
   // now read the file
   /*
   format:
@@ -112,7 +112,7 @@ int execve(const char *filename, char *const argv[], char *const envp[]) {
 
   FILE *fp = fopen(out_file, "r");
   if (fp == NULL) {
-    fprintf(stderr, "error reading file\n");
+    fprintf(stderr, "error reading file %s\n", out_file);
     exit(EXIT_FAILURE);
   }
 

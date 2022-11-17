@@ -23,7 +23,7 @@ func Test_downloadFromBucket(t *testing.T) {
 			name:          "found",
 			inputURL:      "file://./testdata",
 			inputFilePath: "dev/test-svc.yaml",
-			expected:      ConfigFile{Content: []byte("sampling_rate: 0.5\n"), LastUpdate: fileModTime("./testdata/dev/test-svc.yaml")},
+			expected:      ConfigFile{Content: []byte("tracing_sampling_rate: 0.5\n"), LastUpdate: fileModTime("./testdata/dev/test-svc.yaml")},
 			wantErr:       false,
 		},
 		{
@@ -76,7 +76,7 @@ func TestBucketConfigReader_GetConfig(t *testing.T) {
 			inputEnv:     "dev",
 			inputService: "test-svc",
 			expected: Config{
-				TraceSampleRate: floatp(0.5),
+				TracingSamplingRate: floatp(0.5),
 			},
 			wantErr: false,
 		},
@@ -86,7 +86,7 @@ func TestBucketConfigReader_GetConfig(t *testing.T) {
 			inputEnv:     "dev",
 			inputService: "test-svc",
 			expected: Config{
-				TraceSampleRate: floatp(0.5),
+				TracingSamplingRate: floatp(0.5),
 			},
 			wantErr: false,
 		},

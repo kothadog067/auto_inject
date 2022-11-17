@@ -26,7 +26,7 @@ func process(ctx context.Context, env, service string, pi ProcessInfo, cr Config
 	oi := findOffset(pi.Args)
 
 	var lp LangProcessor
-	langName := config.Language
+	langName := config.ServiceLanguage
 	if oi.name != "" && oi.name != langName {
 		langName = oi.name
 	}
