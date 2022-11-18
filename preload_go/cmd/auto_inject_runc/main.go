@@ -1,0 +1,78 @@
+package main
+
+import (
+	"fmt"
+	"github.com/datadog/preload_go/docker"
+	"github.com/opencontainers/runtime-spec/specs-go"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
+	"os"
+	"strings"
+)
+
+func main() {
+	printVersion := hasVersionFlag(os.Args)
+	if printVersion {
+		fmt.Printf("%v version %v\n", "Datadog Container Runtime", fmt.Sprintf("v0.0.1\nspec: %v\n", specs.Version))
+		os.Exit(0)
+	}
+
+	cfg := docker.GetConfig()
+
+	logger, err := configureLogger(cfg)
+	if err != nil {
+		// logger isn't set up yet, just kill the process
+		fmt.Fprintf(os.Stderr, "invalid logger config; exiting: %+v", err)
+		os.Exit(1)
+	}
+
+	defer logger.Sync() // flushes buffer, if any
+	logger.Debug("starting runc wrapper")
+	logger.Debug("arguments", zap.Strings("args", os.Args))
+	defer logger.Debug("exiting runc wrapper")
+
+	p := docker.Processor{
+		Logger:         logger,
+		Args:           os.Args,
+		Runtimes:       cfg.Runtimes,
+		AutoInstrument: cfg.AutoInstrument,
+		Configurator:   docker.ConfiguratorFunc(docker.Default),
+	}
+
+	if err := p.Run(); err != nil {
+		logger.Error("error", zap.Error(err))
+	}
+}
+
+func configureLogger(cfg docker.Config) (*zap.Logger, error) {
+	logCfg := zap.NewProductionConfig()
+	if realLevel, err := zapcore.ParseLevel(cfg.LogLevel); err != nil {
+		// logger isn't set up yet
+		fmt.Fprintf(os.Stderr, "invalid log level in config: %s; ignoring: %+v", cfg.LogLevel, err)
+	} else {
+		logCfg.Level = zap.NewAtomicLevelAt(realLevel)
+	}
+	logCfg.OutputPaths = cfg.OutputPaths
+
+	return logCfg.Build()
+}
+
+func hasVersionFlag(args []string) bool {
+	for i := 0; i < len(args); i++ {
+		param := args[i]
+
+		parts := strings.SplitN(param, "=", 2)
+		trimmed := strings.TrimLeft(parts[0], "-")
+		// If this is not a flag we continue
+		if parts[0] == trimmed {
+			continue
+		}
+
+		// Check the version flag
+		if trimmed == "version" {
+			return true
+		}
+	}
+
+	return false
+}

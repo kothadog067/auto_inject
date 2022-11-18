@@ -1,0 +1,9 @@
+{
+  "default-runtime": "dd-shim",
+  "runtimes": {
+    "dd-shim": {
+      "path": "/usr/local/bin/auto_inject_runc"
+    }
+  }
+}
+

@@ -7,6 +7,7 @@ build: build-go
 
 build-go: generate test
 	go build ./cmd/process
+	go build ./cmd/auto_inject_runc
 
 test: generate fmt vet
 	go test ./... -cover
@@ -26,4 +27,4 @@ clean:
 	go clean
 
 generate:
-	go generate ./...
+	go generate ./cmd/process

@@ -1,0 +1,41 @@
+name: Build runc shim
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Set up Go
+        uses: actions/setup-go@v3
+        with:
+          go-version: 1.19
+          cache: true
+
+      - name: Build
+        run: make
+
+      - name: Add artifacts to temp folder
+        run: |
+          mkdir docker-shim
+          cp auto_inject_runc docker-shim
+          cp daemon.json docker-shim
+          cp install.sh docker-shim
+          tar -cf docker-shim.tar docker-shim
+
+      - name: Release Artifact
+        uses: "marvinpinto/action-automatic-releases@latest"
+        if: ${{ !env.ACT }}
+        with:
+          repo_token: "${{ secrets.GITHUB_TOKEN }}"
+          prerelease: true
+          draft: false
+          title: APM Auto-Injection Docker Shim
+          automatic_release_tag: latest
+          files: |
+            docker-shim.tar
+
