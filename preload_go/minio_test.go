@@ -32,7 +32,7 @@ func TestUploadLocalTestConfigs(t *testing.T) {
 			inputEnv:     "dev",
 			inputService: "test-svc",
 			expected: Config{
-				TraceSampleRate: floatp(0.5),
+				TracingSamplingRate: floatp(0.5),
 			},
 			wantErr: false,
 		},
@@ -42,7 +42,7 @@ func TestUploadLocalTestConfigs(t *testing.T) {
 			inputEnv:     "dev",
 			inputService: "test-svc",
 			expected: Config{
-				TraceSampleRate: floatp(0.5),
+				TracingSamplingRate: floatp(0.5),
 			},
 			wantErr: false,
 		},

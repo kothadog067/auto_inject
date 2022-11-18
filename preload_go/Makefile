@@ -2,9 +2,11 @@
 
 .PHONY: build generate vet test clean fmt
 
-build: generate test
+build: build-go
 	gcc -std=c99 -o launcher.preload.so -shared ../preload_go_c/preload.c -Wall -Wfatal-errors -fPIC -g -ldl -luuid
-	go build -o process
+
+build-go: generate test
+	go build ./cmd/process
 
 test: generate fmt vet
 	go test ./... -cover
