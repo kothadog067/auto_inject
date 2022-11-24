@@ -9,7 +9,7 @@ import (
 	"text/template"
 )
 
-//go:embed deny.txt
+//go:embed deny_list/deny.txt
 var denyList string
 
 //go:embed deny.go.template
