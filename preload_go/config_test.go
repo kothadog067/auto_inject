@@ -1,6 +1,7 @@
 package preload_go
 
 import (
+	"github.com/google/go-cmp/cmp"
 	"testing"
 )
 
@@ -75,5 +76,37 @@ func TestConfig_ToEnvs(t *testing.T) {
 						}
 			*/
 		})
+	}
+}
+
+func TestAdditionalVariables(t *testing.T) {
+	lang := "go"
+	blocklistedVars = map[string]struct{}{
+		"DD_service": struct{}{},
+		"DD_ENV":     struct{}{},
+	}
+
+	inConfig := Config{
+		ServiceLanguage: lang,
+		AdditionalEnvironmentVariables: []AdditionalEnvironmentVariable{
+			// are blocklisted, should be removed
+			{"DD_service", "Val"},
+			{"DD_ENV", "Val"},
+			// no DD_ prefix, , should be removed
+			{"PATH", "Val"},
+			{"go_property", "Val"},
+			// has the prefix, isn't blocklisted, should not be removed
+			{"DD_GO_PROPERTY", "Val"},
+		}}
+	excludeBlockListed(&inConfig)
+
+	expected := Config{
+		ServiceLanguage: lang,
+		AdditionalEnvironmentVariables: []AdditionalEnvironmentVariable{
+			{"DD_GO_PROPERTY", "Val"},
+		}}
+
+	if diff := cmp.Diff(inConfig, expected); diff != "" {
+		t.Error(diff)
 	}
 }
