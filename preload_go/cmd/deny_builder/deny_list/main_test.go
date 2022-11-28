@@ -1,7 +1,8 @@
 package main
 
 import (
-	"reflect"
+	"github.com/google/go-cmp/cmp"
+	"strings"
 	"testing"
 )
 
@@ -45,8 +46,9 @@ func Test_initDenyList(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := initDenyList(tt.path)
-			if !reflect.DeepEqual(got, tt.want) {
-				t.Errorf("initDenyList() = %v, want %v", got, tt.want)
+			realWant := strings.Join(tt.want, "\n")
+			if diff := cmp.Diff(got, realWant); diff != "" {
+				t.Error(diff)
 			}
 		})
 	}
