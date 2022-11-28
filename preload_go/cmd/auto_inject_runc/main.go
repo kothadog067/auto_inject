@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/datadog/preload_go"
 	"github.com/datadog/preload_go/docker"
 	"github.com/opencontainers/runtime-spec/specs-go"
 	"go.uber.org/zap"
@@ -36,7 +37,9 @@ func main() {
 		Args:           os.Args,
 		Runtimes:       cfg.Runtimes,
 		AutoInstrument: cfg.AutoInstrument,
-		Configurator:   docker.ConfiguratorFunc(docker.Default),
+		Configurator: docker.DefaultConfigurator{
+			CR: preload_go.DefaultConfigReader{},
+		},
 	}
 
 	if err := p.Run(); err != nil {

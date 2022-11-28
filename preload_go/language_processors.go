@@ -1,6 +1,7 @@
 package preload_go
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -153,6 +154,28 @@ func (Node) Configuration(config Config) ([]string, []string) {
 	}
 
 	return outArgs, outEnv
+}
+
+var ErrSkipInjection = errors.New("skip injection -- unable to adjust offset")
+
+type NPM struct {
+	Node
+}
+
+func (NPM) Adjust(args []string) (int, error) {
+	if len(args) < 2 {
+		return 0, ErrSkipInjection
+	}
+	switch args[1] {
+	case "start":
+		return 1, nil
+	case "run":
+		if len(args) < 3 {
+			return 0, ErrSkipInjection
+		}
+		return 2, nil
+	}
+	return 0, ErrSkipInjection
 }
 
 type Java struct{}

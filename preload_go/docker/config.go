@@ -74,14 +74,14 @@ var (
 )
 
 const (
-	AutoInstrument = "DD_AUTO_INSTRUMENT"
-	OutputPaths    = "DD_OUTPUT_PATHS"
-	LogLevel       = "DD_LOG_LEVEL"
-	Runtimes       = "DD_RUNTIMES"
+	AutoInject  = "DD_AUTO_INJECT"
+	OutputPaths = "DD_OUTPUT_PATHS"
+	LogLevel    = "DD_LOG_LEVEL"
+	Runtimes    = "DD_RUNTIMES"
 )
 
 func autoInstrument(cfg *Config) {
-	if flag, ok := os.LookupEnv(AutoInstrument); ok {
+	if flag, ok := os.LookupEnv(AutoInject); ok {
 		cfg.AutoInstrument = !FalseFlags[strings.ToLower(flag)]
 	}
 }

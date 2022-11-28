@@ -10,7 +10,7 @@ func (dcr DefaultConfigReader) GetConfig(_ context.Context, _, _ string) (Config
 	rate := 1.0
 	return Config{
 		Version:                        1,
-		ServiceLanguage:                "java",
+		ServiceLanguage:                "",
 		Tracing:                        boolP(true),
 		LogInjection:                   boolP(true),
 		HealthMetrics:                  boolP(true),

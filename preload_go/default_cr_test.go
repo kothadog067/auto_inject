@@ -177,6 +177,233 @@ func Test_process(t *testing.T) {
 			errMsg: "",
 		},
 		{
+			name: "node_single",
+			pi: ProcessInfo{
+				FileName: "sh",
+				Args:     []string{"sh", "-c", "node index.js"},
+				Envs:     nil,
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "sh",
+					Args:     []string{"sh", "-c", "node --require /opt/datadog/inject/node_modules/dd-trace/init index.js"},
+					Envs: []string{
+						"DD_RUNTIME_METRICS_ENABLED=true",
+						"DD_TRACE_SAMPLE_RATE=1.00",
+						"DD_TRACE_RATE_LIMIT=1",
+						"DD_TAGS=DD_INJECTION:true",
+						"DD_TRACE_AGENT_URL=unix:///opt/datadog/inject/apm.socket",
+						"DD_TRACING_ENABLED=true",
+						"DD_LOGS_INJECTION=true",
+					},
+				},
+				Found: true,
+			},
+			errMsg: "",
+		},
+		{
+			name: "npm_start",
+			pi: ProcessInfo{
+				FileName: "npm",
+				Args:     []string{"npm", "start"},
+				Envs:     nil,
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "npm",
+					Args:     []string{"npm", "start", "--require", "/opt/datadog/inject/node_modules/dd-trace/init"},
+					Envs: []string{
+						"DD_RUNTIME_METRICS_ENABLED=true",
+						"DD_TRACE_SAMPLE_RATE=1.00",
+						"DD_TRACE_RATE_LIMIT=1",
+						"DD_TAGS=DD_INJECTION:true",
+						"DD_TRACE_AGENT_URL=unix:///opt/datadog/inject/apm.socket",
+						"DD_TRACING_ENABLED=true",
+						"DD_LOGS_INJECTION=true",
+					},
+				},
+				Found: true,
+			},
+			errMsg: "",
+		},
+		{
+			name: "npm_start_single",
+			pi: ProcessInfo{
+				FileName: "sh",
+				Args:     []string{"sh", "-c", "npm start"},
+				Envs:     nil,
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "sh",
+					Args:     []string{"sh", "-c", "npm start --require /opt/datadog/inject/node_modules/dd-trace/init"},
+					Envs: []string{
+						"DD_RUNTIME_METRICS_ENABLED=true",
+						"DD_TRACE_SAMPLE_RATE=1.00",
+						"DD_TRACE_RATE_LIMIT=1",
+						"DD_TAGS=DD_INJECTION:true",
+						"DD_TRACE_AGENT_URL=unix:///opt/datadog/inject/apm.socket",
+						"DD_TRACING_ENABLED=true",
+						"DD_LOGS_INJECTION=true",
+					},
+				},
+				Found: true,
+			},
+			errMsg: "",
+		},
+		{
+			name: "npm_run",
+			pi: ProcessInfo{
+				FileName: "npm",
+				Args:     []string{"npm", "run", "foo"},
+				Envs:     nil,
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "npm",
+					Args:     []string{"npm", "run", "foo", "--require", "/opt/datadog/inject/node_modules/dd-trace/init"},
+					Envs: []string{
+						"DD_RUNTIME_METRICS_ENABLED=true",
+						"DD_TRACE_SAMPLE_RATE=1.00",
+						"DD_TRACE_RATE_LIMIT=1",
+						"DD_TAGS=DD_INJECTION:true",
+						"DD_TRACE_AGENT_URL=unix:///opt/datadog/inject/apm.socket",
+						"DD_TRACING_ENABLED=true",
+						"DD_LOGS_INJECTION=true",
+					},
+				},
+				Found: true,
+			},
+			errMsg: "",
+		},
+		{
+			name: "npm_run_single",
+			pi: ProcessInfo{
+				FileName: "sh",
+				Args:     []string{"sh", "-c", "npm run foo"},
+				Envs:     nil,
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "sh",
+					Args:     []string{"sh", "-c", "npm run foo --require /opt/datadog/inject/node_modules/dd-trace/init"},
+					Envs: []string{
+						"DD_RUNTIME_METRICS_ENABLED=true",
+						"DD_TRACE_SAMPLE_RATE=1.00",
+						"DD_TRACE_RATE_LIMIT=1",
+						"DD_TAGS=DD_INJECTION:true",
+						"DD_TRACE_AGENT_URL=unix:///opt/datadog/inject/apm.socket",
+						"DD_TRACING_ENABLED=true",
+						"DD_LOGS_INJECTION=true",
+					},
+				},
+				Found: true,
+			},
+			errMsg: "",
+		},
+		{
+			name: "npm_test",
+			pi: ProcessInfo{
+				FileName: "npm",
+				Args:     []string{"npm", "test"},
+				Envs:     nil,
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "npm",
+					Args:     []string{"npm", "test"},
+					Envs:     nil,
+				},
+				Found: false,
+			},
+			errMsg: "skip injection -- unable to adjust offset",
+		},
+		{
+			name: "npm_test_single",
+			pi: ProcessInfo{
+				FileName: "sh",
+				Args:     []string{"sh", "-c", "npm test"},
+				Envs:     nil,
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "sh",
+					Args:     []string{"sh", "-c", "npm test"},
+					Envs:     nil,
+				},
+				Found: false,
+			},
+			errMsg: "skip injection -- unable to adjust offset",
+		},
+		{
+			name: "npm_run_no_script",
+			pi: ProcessInfo{
+				FileName: "npm",
+				Args:     []string{"npm", "run"},
+				Envs:     nil,
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "npm",
+					Args:     []string{"npm", "run"},
+					Envs:     nil,
+				},
+				Found: false,
+			},
+			errMsg: "skip injection -- unable to adjust offset",
+		},
+		{
+			name: "npm_run_no_script_single",
+			pi: ProcessInfo{
+				FileName: "sh",
+				Args:     []string{"sh", "-c", "npm run"},
+				Envs:     nil,
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "sh",
+					Args:     []string{"sh", "-c", "npm run"},
+					Envs:     nil,
+				},
+				Found: false,
+			},
+			errMsg: "skip injection -- unable to adjust offset",
+		},
+		{
+			name: "npm_only",
+			pi: ProcessInfo{
+				FileName: "npm",
+				Args:     []string{"npm"},
+				Envs:     nil,
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "npm",
+					Args:     []string{"npm"},
+					Envs:     nil,
+				},
+				Found: false,
+			},
+			errMsg: "skip injection -- unable to adjust offset",
+		},
+		{
+			name: "npm_only_single",
+			pi: ProcessInfo{
+				FileName: "sh",
+				Args:     []string{"sh", "-c", "npm"},
+				Envs:     nil,
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "sh",
+					Args:     []string{"sh", "-c", "npm"},
+					Envs:     nil,
+				},
+				Found: false,
+			},
+			errMsg: "skip injection -- unable to adjust offset",
+		},
+		{
 			name: "dotnet",
 			pi: ProcessInfo{
 				FileName: "dotnet",
@@ -224,7 +451,7 @@ func Test_process(t *testing.T) {
 	cr := DefaultConfigReader{}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			pir, err := process(context.Background(), "", "", d.pi, cr)
+			pir, err := Process(context.Background(), "", "", d.pi, cr)
 			var errMsg string
 			if err != nil {
 				errMsg = err.Error()

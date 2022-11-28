@@ -36,7 +36,7 @@ type BucketConfigReader struct {
 	Url string
 }
 
-// GetConfig pulls the configuration for a service from a bucket and applies it to the corresponding process.
+// GetConfig pulls the configuration for a service from a bucket and applies it to the corresponding Process.
 func (bcr BucketConfigReader) GetConfig(ctx context.Context, env, service string) (Config, error) {
 	filePath, err := url.JoinPath(env, service+".yaml") // TODO: we're not sure yet whether the file format will be Yaml
 	if err != nil {

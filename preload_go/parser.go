@@ -26,7 +26,7 @@ type Processor struct {
 	ConfigReader ConfigReader
 }
 
-// Parser finds the configuration for the launched process. It takes in a ProcessInfo that contains the
+// Parser finds the configuration for the launched Process. It takes in a ProcessInfo that contains the
 // original filename, args, and envvars and returns a ProcessInfo that has the configuration that should
 // run. The returned ProcessInfo is complete; it should entirely replace the passed-in ProcessInfo.
 func (p Processor) Parser(ctx context.Context, pi ProcessInfo) (ProcessInfoResult, error) {
@@ -35,7 +35,7 @@ func (p Processor) Parser(ctx context.Context, pi ProcessInfo) (ProcessInfoResul
 	if err != nil {
 		return ProcessInfoResult{}, fmt.Errorf("error in parser finding service name and env: %w", err)
 	}
-	pir, err := process(ctx, env, service, pi, p.ConfigReader)
+	pir, err := Process(ctx, env, service, pi, p.ConfigReader)
 	return pir, err
 }
 

@@ -1,6 +1,7 @@
 package docker
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"github.com/datadog/preload_go/docker/internal/lookup"
@@ -23,6 +24,8 @@ type Processor struct {
 }
 
 func (p Processor) Run() error {
+	ctx := context.Background()
+
 	realRuntime, err := p.FindRealRuntime()
 	if err != nil {
 		return err
@@ -47,7 +50,7 @@ func (p Processor) Run() error {
 		return err
 	}
 
-	spec, err = p.Process(spec)
+	spec, err = p.Process(ctx, spec)
 	if err != nil {
 		return err
 	}
@@ -129,11 +132,11 @@ func loadFrom(reader io.Reader) (specs.Spec, error) {
 	return spec, nil
 }
 
-func (p Processor) Process(spec specs.Spec) (specs.Spec, error) {
+func (p Processor) Process(ctx context.Context, spec specs.Spec) (specs.Spec, error) {
 	// check to see if this container has injecting turned off
 	for _, v := range spec.Process.Env {
 		key, val, _ := strings.Cut(v, "=")
-		if key == AutoInstrument {
+		if key == AutoInject {
 			if FalseFlags[strings.ToLower(val)] {
 				p.Logger.Debug("Auto-injection disabled in container environment variable")
 				return spec, nil
@@ -141,7 +144,7 @@ func (p Processor) Process(spec specs.Spec) (specs.Spec, error) {
 		}
 	}
 	p.Logger.Debug("initial arguments", zap.Any("args", spec.Process.Args))
-	configUpdate, err := p.Configurator.Config(spec.Process.Args)
+	configUpdate, err := p.Configurator.Config(ctx, spec.Process.Args, spec.Process.Env)
 	if err != nil {
 		return spec, errors.Wrap(err, "error in Process -- detectLanguageAndInstrument")
 	}
@@ -161,7 +164,7 @@ type ConfigUpdates struct {
 }
 
 type Configurator interface {
-	Config(args []string) (ConfigUpdates, error)
+	Config(ctx context.Context, args []string, envVars []string) (ConfigUpdates, error)
 }
 
 func (p Processor) SaveConfig(configPath string, spec specs.Spec) error {

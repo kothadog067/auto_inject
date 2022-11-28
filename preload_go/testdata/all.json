@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "service_language": "json",
+  "tracing_enabled": true,
+  "log_injection_enabled": true,
+  "health_metrics_enabled": true,
+  "runtime_metrics_enabled": true,
+  "tracing_sampling_rate": 1.0,
+  "tracing_rate_limit": 1,
+  "tracing_tags": ["a=b", "foo"],
+  "tracing_service_mapping": [
+    { "from_key": "mysql", "to_name": "super_db"},
+    { "from_key": "postgres", "to_name": "my_pg"}
+  ],
+  "tracing_agent_timeout": 1,
+  "tracing_header_tags": [
+    {"header": "HEADER", "tag_name":"tag"}
+  ],
+  "tracing_partial_flush_min_spans": 1,
+  "tracing_debug": true,
+  "tracing_log_level": "debug",
+  "additional_environment_variables": [
+    {"key":"FOO", "value":"BAR"}
+  ]
+}

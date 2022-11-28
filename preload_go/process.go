@@ -16,7 +16,11 @@ type LangProcessor interface {
 	Configuration(config Config) ([]string, []string)
 }
 
-func process(ctx context.Context, env, service string, pi ProcessInfo, cr ConfigReader) (ProcessInfoResult, error) {
+type Adjuster interface {
+	Adjust(args []string) (int, error)
+}
+
+func Process(ctx context.Context, env, service string, pi ProcessInfo, cr ConfigReader) (ProcessInfoResult, error) {
 	config, err := cr.GetConfig(ctx, env, service)
 	if err != nil {
 		return ProcessInfoResult{}, fmt.Errorf("error loading config: %w", err)
@@ -30,7 +34,7 @@ func process(ctx context.Context, env, service string, pi ProcessInfo, cr Config
 	if oi.name != "" && oi.name != langName {
 		langName = oi.name
 	}
-	// if we can't figure out a language, we can't process, so let's just return without an error, but
+	// if we can't figure out a language, we can't Process, so let's just return without an error, but
 	// with found set to false
 	if langName == "" {
 		return ProcessInfoResult{
@@ -47,6 +51,8 @@ func process(ctx context.Context, env, service string, pi ProcessInfo, cr Config
 		lp = Python{}
 	case "dotnet":
 		lp = DotNet{}
+	case "npm":
+		lp = NPM{}
 	default:
 		return ProcessInfoResult{}, fmt.Errorf("unknown language %s", langName)
 	}
@@ -63,7 +69,13 @@ func process(ctx context.Context, env, service string, pi ProcessInfo, cr Config
 		newArgs = pi.Args
 	} else {
 		var replaceArgs []string
-		replaceArgs, additionalEnvs = buildArgsAndEnv(pi.Args[oi.pos:], oi.singleString, config, lp)
+		replaceArgs, additionalEnvs, err = buildArgsAndEnv(pi.Args[oi.pos:], oi.singleString, config, lp)
+		if err != nil {
+			return ProcessInfoResult{
+				ProcessInfo: pi,
+				Found:       false,
+			}, err
+		}
 		newArgs = append(pi.Args[:oi.pos], replaceArgs...)
 	}
 
@@ -90,7 +102,7 @@ func process(ctx context.Context, env, service string, pi ProcessInfo, cr Config
 	}, nil
 }
 
-func buildArgsAndEnv(args []string, singleString bool, config Config, lp LangProcessor) ([]string, []string) {
+func buildArgsAndEnv(args []string, singleString bool, config Config, lp LangProcessor) ([]string, []string, error) {
 	var outEnv []string
 	var newArgs []string
 
@@ -104,20 +116,38 @@ func buildArgsAndEnv(args []string, singleString bool, config Config, lp LangPro
 	newArgs = append(newArgs, configArgs...)
 
 	var outArgs []string
+	var inArgs []string
+	reMerge := false
 	if singleString {
-		// args should only be length 1, want to insert the additional parameters after the first space
-		startString := args[0]
-		proc, rest, _ := strings.Cut(startString, " ")
-		newArgsStr := strings.Join(newArgs, " ")
-		endString := strings.Join([]string{proc, newArgsStr, rest}, " ")
-		outArgs = []string{endString}
+		reMerge = true
+		// args should only be length 1
+		inArgs = strings.Split(args[0], " ")
 	} else {
-		outArgs = make([]string, 0, len(args)+2)
-		outArgs = append(outArgs, args[0])
-		outArgs = append(outArgs, newArgs...)
-		outArgs = append(outArgs, args[1:]...)
+		inArgs = args
 	}
-	return outArgs, outEnv
+	additionalOffset := 0
+	if doAdjust, ok := lp.(Adjuster); ok {
+		var err error
+		additionalOffset, err = doAdjust.Adjust(inArgs)
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+	outArgs = make([]string, 0, len(inArgs)+len(newArgs))
+	outArgs = append(outArgs, inArgs[:additionalOffset+1]...)
+	outArgs = append(outArgs, newArgs...)
+	outArgs = append(outArgs, inArgs[additionalOffset+1:]...)
+	if reMerge {
+		outString := strings.Join(outArgs, " ")
+		outArgs = []string{outString}
+	}
+
+	if reMerge {
+		outString := strings.Join(outArgs, " ")
+		outArgs = []string{outString}
+	}
+
+	return outArgs, outEnv, nil
 }
 
 /*
@@ -163,7 +193,7 @@ Args passed in to DoNothing: []string{"/sbin/docker-init", "--", "docker-entrypo
 	- python/python3
 	- node/nodemon
 */
-// returns position, name of process, and a bool (true == make into a single string)
+// returns position, name of Process, and a bool (true == make into a single string)
 type offsetInfo struct {
 	pos          int
 	name         string
@@ -191,12 +221,12 @@ func findOffset(args []string) offsetInfo {
 		default:
 			// get just the first part, in case we're in a sh -c multi-part string
 			procName, _, _ := strings.Cut(v, " ")
-			// now get just the process name, in case the whole path was specified
+			// now get just the Process name, in case the whole path was specified
 			procParts := strings.Split(procName, "/")
 			procName = procParts[len(procParts)-1]
 
 			switch procName {
-			case "java", "node", "nodemon", "python", "python3", "dotnet":
+			case "java", "node", "nodemon", "python", "python3", "dotnet", "npm":
 				return offsetInfo{pos: i, name: procName, singleString: singleString}
 			}
 		}

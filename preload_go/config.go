@@ -12,7 +12,7 @@ type Config struct {
 	ServiceLanguage string `yaml:"service_language" json:"service_language"`
 
 	Tracing        *bool `yaml:"tracing_enabled" json:"tracing_enabled"`
-	LogInjection   *bool `yaml:"log_injection_enabled"`
+	LogInjection   *bool `yaml:"log_injection_enabled" json:"log_injection_enabled"`
 	HealthMetrics  *bool `yaml:"health_metrics_enabled" json:"health_metrics_enabled"`
 	RuntimeMetrics *bool `yaml:"runtime_metrics_enabled" json:"runtime_metrics_enabled"`
 
