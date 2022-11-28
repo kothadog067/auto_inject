@@ -64,6 +64,9 @@ func (cf ConfigFile) ToConfig() (Config, error) {
 }
 
 func excludeBlockListed(c *Config) {
+	if len(c.AdditionalEnvironmentVariables) == 0 {
+		return
+	}
 	addVars := []AdditionalEnvironmentVariable{}
 	for i, env := range c.AdditionalEnvironmentVariables {
 		if !strings.HasPrefix(env.Key, "DD_") {
@@ -74,5 +77,7 @@ func excludeBlockListed(c *Config) {
 		}
 		addVars = append(addVars, c.AdditionalEnvironmentVariables[i])
 	}
-	c.AdditionalEnvironmentVariables = addVars
+	if addVars != nil {
+		c.AdditionalEnvironmentVariables = addVars
+	}
 }
