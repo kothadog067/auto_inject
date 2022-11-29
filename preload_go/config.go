@@ -59,25 +59,26 @@ var blocklistedVars = map[string]struct{}{}
 func (cf ConfigFile) ToConfig() (Config, error) {
 	config := Config{}
 	err := yaml.Unmarshal(cf.Content, &config)
-	excludeBlockListed(&config)
-	return config, err
+	if err != nil {
+		return Config{}, err
+	}
+	config.AdditionalEnvironmentVariables = excludeBlockListed(config.AdditionalEnvironmentVariables)
+	return config, nil
 }
 
-func excludeBlockListed(c *Config) {
-	if len(c.AdditionalEnvironmentVariables) == 0 {
-		return
+func excludeBlockListed(vars []AdditionalEnvironmentVariable) []AdditionalEnvironmentVariable {
+	if len(vars) == 0 {
+		return vars
 	}
-	addVars := []AdditionalEnvironmentVariable{}
-	for i, env := range c.AdditionalEnvironmentVariables {
+	addVars := make([]AdditionalEnvironmentVariable, 0, len(vars))
+	for _, env := range vars {
 		if !strings.HasPrefix(env.Key, "DD_") {
 			continue
 		}
 		if _, ok := blocklistedVars[env.Key]; ok {
 			continue
 		}
-		addVars = append(addVars, c.AdditionalEnvironmentVariables[i])
+		addVars = append(addVars, env)
 	}
-	if addVars != nil {
-		c.AdditionalEnvironmentVariables = addVars
-	}
+	return addVars
 }

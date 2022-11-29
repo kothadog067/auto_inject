@@ -79,34 +79,28 @@ func TestConfig_ToEnvs(t *testing.T) {
 	}
 }
 
-func TestAdditionalVariables(t *testing.T) {
-	lang := "go"
+func TestExcludeBlockListed(t *testing.T) {
 	blocklistedVars = map[string]struct{}{
-		"DD_service": struct{}{},
-		"DD_ENV":     struct{}{},
+		"DD_service": {},
+		"DD_ENV":     {},
 	}
 
-	inConfig := Config{
-		ServiceLanguage: lang,
-		AdditionalEnvironmentVariables: []AdditionalEnvironmentVariable{
-			// are blocklisted, should be removed
-			{"DD_service", "Val"},
-			{"DD_ENV", "Val"},
-			// no DD_ prefix, , should be removed
-			{"PATH", "Val"},
-			{"go_property", "Val"},
-			// has the prefix, isn't blocklisted, should not be removed
-			{"DD_GO_PROPERTY", "Val"},
-		}}
-	excludeBlockListed(&inConfig)
+	inVars := excludeBlockListed([]AdditionalEnvironmentVariable{
+		// are blocklisted, should be removed
+		{"DD_service", "Val"},
+		{"DD_ENV", "Val"},
+		// no DD_ prefix, should be removed
+		{"PATH", "Val"},
+		{"go_property", "Val"},
+		// has the prefix, isn't blocklisted, should not be removed
+		{"DD_GO_PROPERTY", "Val"},
+	})
 
-	expected := Config{
-		ServiceLanguage: lang,
-		AdditionalEnvironmentVariables: []AdditionalEnvironmentVariable{
-			{"DD_GO_PROPERTY", "Val"},
-		}}
+	expected := []AdditionalEnvironmentVariable{
+		{"DD_GO_PROPERTY", "Val"},
+	}
 
-	if diff := cmp.Diff(inConfig, expected); diff != "" {
+	if diff := cmp.Diff(inVars, expected); diff != "" {
 		t.Error(diff)
 	}
 }
