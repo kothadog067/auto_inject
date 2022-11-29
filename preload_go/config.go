@@ -1,6 +1,7 @@
 package preload_go
 
 import (
+	"strings"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -50,9 +51,34 @@ type ConfigFile struct {
 	LastUpdate time.Time
 }
 
+// TODO(shevchenko): to be expanded in the future in case there are any
+// Datadog specific env variables that we don't want overridden
+var blocklistedVars = map[string]struct{}{}
+
 // ToConfig parses the content of the config file
 func (cf ConfigFile) ToConfig() (Config, error) {
 	config := Config{}
 	err := yaml.Unmarshal(cf.Content, &config)
-	return config, err
+	if err != nil {
+		return Config{}, err
+	}
+	config.AdditionalEnvironmentVariables = excludeBlockListed(config.AdditionalEnvironmentVariables)
+	return config, nil
+}
+
+func excludeBlockListed(vars []AdditionalEnvironmentVariable) []AdditionalEnvironmentVariable {
+	if len(vars) == 0 {
+		return vars
+	}
+	addVars := make([]AdditionalEnvironmentVariable, 0, len(vars))
+	for _, env := range vars {
+		if !strings.HasPrefix(env.Key, "DD_") {
+			continue
+		}
+		if _, ok := blocklistedVars[env.Key]; ok {
+			continue
+		}
+		addVars = append(addVars, env)
+	}
+	return addVars
 }
