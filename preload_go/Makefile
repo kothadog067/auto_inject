@@ -28,3 +28,6 @@ clean:
 
 generate:
 	go generate ./cmd/process
+
+deny_list:
+	go run cmd/deny_builder/deny_list/main.go -file cmd/deny_builder/deny_list/deny.txt

@@ -9,7 +9,7 @@ import (
 	"text/template"
 )
 
-//go:embed deny.txt
+//go:embed deny_list/deny.txt
 var denyList string
 
 //go:embed deny.go.template
@@ -19,7 +19,7 @@ func main() {
 	names := strings.Split(strings.TrimSpace(denyList), "\n")
 	t := template.Must(template.New("deny").Parse(denyTemplate))
 	var b bytes.Buffer
-	err := t.Execute(&b, map[string]interface{}{"Names": names})
+	err := t.Execute(&b, map[string]interface{}{"Names": names, "NamesString": denyList, "Use": 1})
 	if err != nil {
 		log.Fatalln("while running template:", err)
 	}
