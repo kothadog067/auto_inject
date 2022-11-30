@@ -2,7 +2,10 @@ package preload_go
 
 import (
 	"context"
+	"errors"
 	"github.com/google/go-cmp/cmp"
+	"math/rand"
+	"os"
 	"testing"
 )
 
@@ -401,4 +404,111 @@ func TestDocumentConfigReader_GetConfig(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestLimitFileLength(t *testing.T) {
+	// create temp file with junk in it
+	tempDir := t.TempDir()
+	tempFile, err := os.CreateTemp(tempDir, "big_file")
+	if err != nil {
+		t.Fatal(err)
+	}
+	//write out a file with 500K bytes
+	data := make([]byte, 500_000)
+	rand.Read(data)
+	tempFile.Write(data)
+	tempFile.Close()
+
+	// read it back, make sure it's identical and only MAX_FILE_SIZE
+	inData, err := readFile(tempFile.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(inData) != maxFileSize {
+		t.Error("expected 10K bytes only, got: ", len(inData))
+	}
+	if diff := cmp.Diff(data[:maxFileSize], inData); diff != "" {
+		t.Error(diff)
+	}
+}
+
+type ConfigReaderTester struct {
+	Config Config
+	Err    error
+}
+
+func (crt ConfigReaderTester) GetConfig(_ context.Context, _, _ string) (Config, error) {
+	return crt.Config, crt.Err
+}
+
+func TestMultiConfigReader_GetConfig(t *testing.T) {
+	data := []struct {
+		name    string
+		configs []ConfigReader
+		output  Config
+		errMsg  string
+	}{
+		{
+			name: "first_works",
+			configs: []ConfigReader{
+				ConfigReaderTester{
+					Config: Config{Version: 1},
+					Err:    nil,
+				},
+				ConfigReaderTester{
+					Config: Config{},
+					Err:    errors.New("nope"),
+				},
+			},
+			output: Config{Version: 1},
+			errMsg: "",
+		},
+		{
+			name: "second_works",
+			configs: []ConfigReader{
+				ConfigReaderTester{
+					Config: Config{},
+					Err:    errors.New("nope"),
+				},
+				ConfigReaderTester{
+					Config: Config{Version: 1},
+					Err:    nil,
+				},
+			},
+			output: Config{Version: 1},
+			errMsg: "",
+		},
+		{
+			name: "neither_works",
+			configs: []ConfigReader{
+				ConfigReaderTester{
+					Config: Config{},
+					Err:    errors.New("nope"),
+				},
+				ConfigReaderTester{
+					Config: Config{},
+					Err:    errors.New("nope2"),
+				},
+			},
+			output: Config{},
+			errMsg: "nope\nnope2\nno valid config",
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			mcr := MultiConfigReader{CRs: d.configs}
+			config, err := mcr.GetConfig(context.Background(), "", "")
+			var errMsg string
+			if err != nil {
+				errMsg = err.Error()
+			}
+			if diff := cmp.Diff(config, d.output); diff != "" {
+				t.Error(diff)
+			}
+			if diff := cmp.Diff(errMsg, d.errMsg); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
+
 }

@@ -219,7 +219,7 @@ func findOffset(args []string) offsetInfo {
 			skipUntil = "-c"
 			singleString = true
 		default:
-			// get just the first part, in case we're in a sh -c multi-part string
+			// get just the first part, in case we're in a sh -c multipart string
 			procName, _, _ := strings.Cut(v, " ")
 			// now get just the Process name, in case the whole path was specified
 			procParts := strings.Split(procName, "/")

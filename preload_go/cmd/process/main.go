@@ -41,8 +41,7 @@ func main() {
 		cr = preload_go.BucketConfigReader{Url: server}
 	} else {
 		cr = preload_go.MultiConfigReader{
-			Logger: logger,
-			CRs:    []preload_go.ConfigReader{preload_go.DocumentConfigReader{}, preload_go.DefaultConfigReader{}},
+			CRs: []preload_go.ConfigReader{preload_go.DocumentConfigReader{}, preload_go.DefaultConfigReader{}},
 		}
 	}
 
