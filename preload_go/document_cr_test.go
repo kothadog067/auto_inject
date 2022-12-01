@@ -2,6 +2,7 @@ package preload_go
 
 import (
 	"context"
+	_ "embed"
 	"errors"
 	"github.com/google/go-cmp/cmp"
 	"math/rand"
@@ -286,32 +287,31 @@ additional_environment_variables:
 	}
 }
 
+//go:embed testdata/dd_config.yaml
+var sampleContent string
+
 func TestDocumentConfigReader_GetConfig(t *testing.T) {
 	data := []struct {
-		name     string
-		dir      string
-		filename string
-		cfg      Config
-		errMsg   string
+		name   string
+		path   string
+		cfg    Config
+		errMsg string
 	}{
 		{
-			name:     "missing",
-			dir:      "testdata",
-			filename: "missing",
-			cfg:      Config{},
-			errMsg:   "file does not exist",
+			name:   "missing",
+			path:   "testdata/missing",
+			cfg:    Config{},
+			errMsg: "file does not exist",
 		},
 		{
-			name:     "missing_suffix",
-			dir:      "testdata",
-			filename: "missing.json",
-			cfg:      Config{},
-			errMsg:   "open testdata/missing.json: no such file or directory",
+			name:   "missing_suffix",
+			path:   "testdata/missing.json",
+			cfg:    Config{},
+			errMsg: "open testdata/missing.json: no such file or directory",
 		},
 		{
-			name:     "all.json",
-			dir:      "testdata",
-			filename: "all.json",
+			name: "all.json",
+			path: "testdata/all.json",
 			cfg: Config{
 				Version:             1,
 				ServiceLanguage:     "json",
@@ -352,9 +352,8 @@ func TestDocumentConfigReader_GetConfig(t *testing.T) {
 			errMsg: "",
 		},
 		{
-			name:     "default_name",
-			dir:      "testdata",
-			filename: "",
+			name: "default",
+			path: "",
 			cfg: Config{
 				Version:         1,
 				ServiceLanguage: "json",
@@ -385,11 +384,20 @@ func TestDocumentConfigReader_GetConfig(t *testing.T) {
 			errMsg: "",
 		},
 	}
+	// creating a default file for testing
+	f, err := os.Create("dd_config.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		os.Remove(f.Name())
+	})
+	f.WriteString(sampleContent)
+	f.Close()
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			dcr := DocumentConfigReader{
-				Dir:      d.dir,
-				Filename: d.filename,
+				Path: d.path,
 			}
 			cfg, err := dcr.GetConfig(context.Background(), "", "")
 			var errMsg string
@@ -511,4 +519,38 @@ func TestMultiConfigReader_GetConfig(t *testing.T) {
 		})
 	}
 
+}
+
+func TestBuildConfigReader(t *testing.T) {
+	data := []struct {
+		name string
+		in   string
+		out  ConfigReader
+	}{
+		{"off", "OFF", nil},
+		{"empty", "", nil},
+		{"unknown", "WRONG!", nil},
+		{"remote", "REMOTE", nil},
+		{"basic", "BASIC", DefaultConfigReader{}},
+		{"s3", "BLOB:https://server/path", BucketConfigReader{Url: "https://server/path"}},
+		{"local", "LOCAL:/tmp/file.yaml", DocumentConfigReader{Path: "/tmp/file.yaml"}},
+		{"multi_invalid", "REMOTE;POTATO;OFF", nil},
+		{"multi", "REMOTE;BLOB:https://server/path;LOCAL:/tmp/file.yaml;POTATO;BASIC;OFF",
+			MultiConfigReader{
+				CRs: []ConfigReader{
+					BucketConfigReader{Url: "https://server/path"},
+					DocumentConfigReader{Path: "/tmp/file.yaml"},
+					DefaultConfigReader{},
+				},
+			},
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			cr := BuildConfigReader(d.in)
+			if diff := cmp.Diff(cr, d.out); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
 }

@@ -11,29 +11,25 @@ import (
 )
 
 type DocumentConfigReader struct {
-	Dir      string
-	Filename string
+	Path string
 }
 
 const maxFileSize = 100 * 1024 // 100K
 
 // GetConfig pulls the configuration for a service from local disk and applies it to the corresponding Process.
 func (dcr DocumentConfigReader) GetConfig(ctx context.Context, env, service string) (Config, error) {
-	dir := dcr.Dir
-	var err error
+	var fullPath = dcr.Path
 	var config Config
-	if dir == "" {
+	var err error
+	if fullPath == "" {
+		var dir string
 		dir, err = os.Getwd()
 		if err != nil {
 			return config, err
 		}
-	}
-	filename := dcr.Filename
-	if filename == "" {
-		filename = "dd_config"
+		fullPath = dir + string(os.PathSeparator) + "dd_config"
 	}
 
-	fullPath := dir + string(os.PathSeparator) + filename
 	var data []byte
 	// if there's already a .json, .yaml, or .yml extension on the filename, load it up and marshal it properly
 	if strings.HasSuffix(fullPath, ".json") || strings.HasSuffix(fullPath, ".yml") || strings.HasSuffix(fullPath, ".yaml") {
@@ -97,4 +93,40 @@ func (mcr MultiConfigReader) GetConfig(ctx context.Context, env, service string)
 	}
 	me = multierr.Append(me, ErrNoConfig)
 	return Config{}, me
+}
+
+func BuildConfigReader(location string) ConfigReader {
+	parts := strings.Split(location, ";")
+	if len(parts) > 1 {
+		mcr := MultiConfigReader{}
+		for _, v := range parts {
+			config := BuildConfigReader(v)
+			if config != nil {
+				mcr.CRs = append(mcr.CRs, config)
+			}
+		}
+		if len(mcr.CRs) == 0 {
+			return nil
+		}
+		return mcr
+	}
+	key, url, _ := strings.Cut(parts[0], ":")
+	switch key {
+	case "REMOTE":
+		// not currently supported, just return nil
+		// keep separate case for the future
+		return nil
+	case "OFF":
+		return nil
+	case "BASIC":
+		return DefaultConfigReader{}
+	case "BLOB":
+		return BucketConfigReader{Url: url}
+	case "LOCAL":
+		return DocumentConfigReader{
+			Path: url,
+		}
+	default:
+		return nil
+	}
 }

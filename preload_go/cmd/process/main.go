@@ -4,15 +4,24 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"github.com/datadog/preload_go"
 	"os"
 	"strconv"
-
-	"github.com/datadog/preload_go"
 )
 
-// bucketURLEnv refers to the env var that the user should
-// define to pull config from a blob store bucket
-const bucketURLEnv = "DD_CONFIG_BUCKET_URL"
+// configSource is the env var that specifies where the config should be loaded from.
+//
+// The valid values are:
+//
+//   - REMOTE - load from remote config (not implemented yet)
+//   - BLOB:URL - load from a blob store located at URL
+//   - LOCAL:PATH - load from a local file located at PATH
+//   - BASIC - use hard-coded default values
+//   - OFF - (default) do nothing
+//
+// Values can be separated by semicolons to indicate multiple possible locations. The first one that
+// returns without an error will be used. Configuration is never merged across configuration sources.
+const configSource = "DD_CONFIG_SOURCES"
 
 //go:generate go run ../deny_builder
 
@@ -31,18 +40,23 @@ func main() {
 	// check to see if the inFilename is on the deny list
 	if preload_go.Deny(inFilename) {
 		// write output file and exit
-		writeFile(guid, inFilename, inArgs, inEnvp)
+		err := writeFile(guid, inFilename, inArgs, inEnvp)
+		if err != nil {
+			logger.Log("error when writing file", map[string]any{"err": err})
+			os.Exit(1)
+		}
 		os.Exit(0)
 	}
 
-	var cr preload_go.ConfigReader
-	// check to see if we have a URL for the storage bucket in an env var. If so, use that config reader.
-	if server, exists := os.LookupEnv(bucketURLEnv); exists {
-		cr = preload_go.BucketConfigReader{Url: server}
-	} else {
-		cr = preload_go.MultiConfigReader{
-			CRs: []preload_go.ConfigReader{preload_go.DocumentConfigReader{}, preload_go.DefaultConfigReader{}},
+	cr := preload_go.BuildConfigReader(os.Getenv(configSource))
+	if cr == nil {
+		// write output file and exit
+		err := writeFile(guid, inFilename, inArgs, inEnvp)
+		if err != nil {
+			logger.Log("error when writing file", map[string]any{"err": err})
+			os.Exit(1)
 		}
+		os.Exit(0)
 	}
 
 	p := preload_go.Processor{ConfigReader: cr}
@@ -55,6 +69,7 @@ func main() {
 	err = writeFile(guid, updates.FileName, updates.Args, updates.Envs)
 	if err != nil {
 		logger.Log("error when writing file", map[string]any{"err": err})
+		os.Exit(1)
 	}
 }
 
