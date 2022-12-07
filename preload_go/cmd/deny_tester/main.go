@@ -2,8 +2,9 @@ package main
 
 import (
 	"fmt"
-	"github.com/datadog/preload_go"
 	"os"
+
+	"github.com/datadog/preload_go"
 )
 
 func main() {

@@ -18,6 +18,7 @@ package oci
 
 import (
 	"fmt"
+
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go/docker/internal/lookup"

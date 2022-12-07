@@ -1,10 +1,11 @@
 package docker
 
 import (
-	"github.com/google/go-cmp/cmp"
 	"io"
 	"os"
 	"testing"
+
+	"github.com/google/go-cmp/cmp"
 )
 
 func TestGetConfig(t *testing.T) {

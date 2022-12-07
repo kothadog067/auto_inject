@@ -3,8 +3,9 @@ package preload_go
 import (
 	"context"
 	"fmt"
-	"go.uber.org/zap"
 	"strings"
+
+	"go.uber.org/zap"
 )
 
 type LangProcessor interface {
