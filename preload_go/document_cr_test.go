@@ -5,6 +5,7 @@ import (
 	_ "embed"
 	"errors"
 	"github.com/google/go-cmp/cmp"
+	"go.uber.org/zap"
 	"math/rand"
 	"os"
 	"testing"
@@ -414,6 +415,19 @@ func TestDocumentConfigReader_GetConfig(t *testing.T) {
 	}
 }
 
+func Test_readFileMissing(t *testing.T) {
+	inData, err := readFile("/does/not/exist")
+	if err == nil {
+		t.Error("expected error, got none")
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		t.Error("expected ErrNotExist, got:", err)
+	}
+	if inData != nil {
+		t.Error("expected nil data, got:", inData)
+	}
+}
+
 func TestLimitFileLength(t *testing.T) {
 	// create temp file with junk in it
 	tempDir := t.TempDir()
@@ -427,13 +441,13 @@ func TestLimitFileLength(t *testing.T) {
 	tempFile.Write(data)
 	tempFile.Close()
 
-	// read it back, make sure it's identical and only MAX_FILE_SIZE
+	// read it back, make sure it's identical and only maxFileSize
 	inData, err := readFile(tempFile.Name())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(inData) != maxFileSize {
-		t.Error("expected 10K bytes only, got: ", len(inData))
+		t.Error("expected ", maxFileSize, " bytes only, got: ", len(inData))
 	}
 	if diff := cmp.Diff(data[:maxFileSize], inData); diff != "" {
 		t.Error(diff)
@@ -545,9 +559,10 @@ func TestBuildConfigReader(t *testing.T) {
 			},
 		},
 	}
+	logger := zap.NewNop()
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			cr := BuildConfigReader(d.in)
+			cr := BuildConfigReader(logger, d.in)
 			if diff := cmp.Diff(cr, d.out); diff != "" {
 				t.Error(diff)
 			}

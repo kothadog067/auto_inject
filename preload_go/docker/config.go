@@ -1,8 +1,10 @@
 package docker
 
 import (
+	"errors"
+	"fmt"
+	"gopkg.in/yaml.v3"
 	"os"
-	"strings"
 )
 
 const (
@@ -10,59 +12,52 @@ const (
 	runcExecutableName       = "runc"
 )
 
-type configOpt func(*Config)
-
 // Config stores the config options for the Datadog Container Runtime
 type Config struct {
-	// AutoInstrument specifies whether the shim should do anything. False == just call runc
-	AutoInstrument bool
+	// AutoInject specifies whether the shim should do anything. False == just call runc
+	AutoInject bool `yaml:"auto_inject"`
 	// LogLevel defines the logging level for the application
-	LogLevel string
+	LogLevel string `yaml:"log_level"`
 	// Runtimes defines the candidates for the low-level runtime
-	Runtimes []string
+	Runtimes []string `yaml:"runtimes"`
 	// OutputPaths defines the places where logs are written. Can be specified as "stdout", "stderr", or a file path (absolute or relative)
-	OutputPaths []string
+	OutputPaths []string `yaml:"output_paths"`
+	// ConfigSources holds the ordered list of from where configurations can be loaded
+	ConfigSources string `yaml:"config_sources"`
 }
 
 // GetDefaultConfig defines the default values for the config
 func GetDefaultConfig() Config {
-	c := Config{
-		AutoInstrument: true,
-		LogLevel:       "debug",
-		OutputPaths:    []string{"stderr", "/tmp/dd-shim.log"},
+	return Config{
+		AutoInject:  true,
+		LogLevel:    "info",
+		OutputPaths: []string{"stderr"},
 		Runtimes: []string{
 			dockerRuncExecutableName,
 			runcExecutableName,
 		},
+		ConfigSources: "OFF",
 	}
-
-	return c
 }
 
-func GetConfig() Config {
+func GetConfig(location string) Config {
 	cfg := GetDefaultConfig()
-	for _, v := range []configOpt{autoInstrument, runtimes, logLevel, outputPaths} {
-		v(&cfg)
+	// load from config file located in /etc/datadog-agent/inject/docker_config.yaml
+	f, err := os.Open(location)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			fmt.Fprintf(os.Stderr, "using default autoinject settings\n")
+		} else {
+			fmt.Fprintf(os.Stderr, "error finding autoinject config: %v\n", err)
+		}
+		return cfg
+	}
+	defer f.Close()
+	err = yaml.NewDecoder(f).Decode(&cfg)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error loading autoinject config: %v\n", err)
 	}
 	return cfg
-}
-
-func outputPaths(cfg *Config) {
-	if flag, ok := os.LookupEnv(OutputPaths); ok {
-		cfg.OutputPaths = strings.Split(flag, ",")
-	}
-}
-
-func logLevel(cfg *Config) {
-	if flag, ok := os.LookupEnv(LogLevel); ok {
-		cfg.LogLevel = flag
-	}
-}
-
-func runtimes(cfg *Config) {
-	if flag, ok := os.LookupEnv(Runtimes); ok {
-		cfg.Runtimes = strings.Split(flag, ",")
-	}
 }
 
 var (
@@ -72,16 +67,3 @@ var (
 		"0":     true,
 	}
 )
-
-const (
-	AutoInject  = "DD_AUTO_INJECT"
-	OutputPaths = "DD_OUTPUT_PATHS"
-	LogLevel    = "DD_LOG_LEVEL"
-	Runtimes    = "DD_RUNTIMES"
-)
-
-func autoInstrument(cfg *Config) {
-	if flag, ok := os.LookupEnv(AutoInject); ok {
-		cfg.AutoInstrument = !FalseFlags[strings.ToLower(flag)]
-	}
-}

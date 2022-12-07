@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/jonbodner/multierr"
+	"go.uber.org/zap"
 	"gopkg.in/yaml.v3"
 	"io"
 	"os"
@@ -95,12 +96,13 @@ func (mcr MultiConfigReader) GetConfig(ctx context.Context, env, service string)
 	return Config{}, me
 }
 
-func BuildConfigReader(location string) ConfigReader {
+func BuildConfigReader(logger *zap.Logger, location string) ConfigReader {
+	logger.Debug("parsing config", zap.String("config_string", location))
 	parts := strings.Split(location, ";")
 	if len(parts) > 1 {
 		mcr := MultiConfigReader{}
 		for _, v := range parts {
-			config := BuildConfigReader(v)
+			config := BuildConfigReader(logger, v)
 			if config != nil {
 				mcr.CRs = append(mcr.CRs, config)
 			}
@@ -111,22 +113,28 @@ func BuildConfigReader(location string) ConfigReader {
 		return mcr
 	}
 	key, url, _ := strings.Cut(parts[0], ":")
-	switch key {
+	switch strings.ToUpper(key) {
 	case "REMOTE":
+		logger.Debug("remote is currently unimplemented")
 		// not currently supported, just return nil
 		// keep separate case for the future
 		return nil
 	case "OFF":
+		logger.Debug("disabled config found")
 		return nil
 	case "BASIC":
+		logger.Debug("basic config found")
 		return DefaultConfigReader{}
 	case "BLOB":
+		logger.Debug("blob config found", zap.String("url", url))
 		return BucketConfigReader{Url: url}
 	case "LOCAL":
+		logger.Debug("local config found", zap.String("path", url))
 		return DocumentConfigReader{
 			Path: url,
 		}
 	default:
+		logger.Debug("invalid config found", zap.String("config_name", key))
 		return nil
 	}
 }

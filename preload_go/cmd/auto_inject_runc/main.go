@@ -12,19 +12,22 @@ import (
 )
 
 func main() {
+	exitCode := 0
+	defer os.Exit(exitCode) // runs last
 	printVersion := hasVersionFlag(os.Args)
 	if printVersion {
 		fmt.Printf("%v version %v\n", "Datadog Container Runtime", fmt.Sprintf("v0.0.1\nspec: %v\n", specs.Version))
-		os.Exit(0)
+		return
 	}
 
-	cfg := docker.GetConfig()
+	cfg := docker.GetConfig("/etc/datadog-agent/inject/docker_config.yaml")
 
 	logger, err := configureLogger(cfg)
 	if err != nil {
 		// logger isn't set up yet, just kill the process
 		fmt.Fprintf(os.Stderr, "invalid logger config; exiting: %+v", err)
-		os.Exit(1)
+		exitCode = 1
+		return
 	}
 
 	defer logger.Sync() // flushes buffer, if any
@@ -32,14 +35,29 @@ func main() {
 	logger.Debug("arguments", zap.Strings("args", os.Args))
 	defer logger.Debug("exiting runc wrapper")
 
+	cr := preload_go.BuildConfigReader(logger, cfg.ConfigSources)
+
 	p := docker.Processor{
-		Logger:         logger,
-		Args:           os.Args,
-		Runtimes:       cfg.Runtimes,
-		AutoInstrument: cfg.AutoInstrument,
+		Logger:     logger,
+		Args:       os.Args,
+		Runtimes:   cfg.Runtimes,
+		AutoInject: cfg.AutoInject,
 		Configurator: docker.DefaultConfigurator{
-			CR: preload_go.DefaultConfigReader{},
+			Cfg:    cfg,
+			CR:     cr,
+			Logger: logger,
 		},
+	}
+
+	if cr == nil {
+		logger.Debug("no valid config; exiting")
+		err := p.Skip()
+		if err != nil {
+			logger.Debug("error starting real runtime", zap.Error(err))
+			exitCode = 1
+			return
+		}
+		return
 	}
 
 	if err := p.Run(); err != nil {

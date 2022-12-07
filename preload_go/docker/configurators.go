@@ -5,7 +5,8 @@ import (
 	"fmt"
 	"github.com/datadog/preload_go"
 	"github.com/opencontainers/runtime-spec/specs-go"
-	"os"
+	"go.uber.org/zap"
+	"strings"
 )
 
 type ConfiguratorFunc func(context.Context, []string, []string) (ConfigUpdates, error)
@@ -40,22 +41,24 @@ func Preload(args []string) (ConfigUpdates, error) {
 }
 
 type DefaultConfigurator struct {
-	CR preload_go.ConfigReader
+	Cfg    Config
+	CR     preload_go.ConfigReader
+	Logger *zap.Logger
 }
 
 func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars []string) (ConfigUpdates, error) {
-	fmt.Fprintf(os.Stderr, "Args passed in to Placeholder: %#v\n", args)
+	d.Logger.Debug("Args passed in to Placeholder", zap.Strings("args", args))
 	pi := preload_go.ProcessInfo{
 		FileName: "",
 		Args:     args,
 		Envs:     envVars,
 	}
-	env, service, err := preload_go.FindEnvAndService(pi)
+	env, service, err := preload_go.FindEnvAndService(d.Logger, pi)
 	if err != nil {
 		return ConfigUpdates{}, err
 	}
 
-	pir, err := preload_go.Process(ctx, env, service, pi, d.CR)
+	pir, err := preload_go.Process(ctx, env, service, pi, d.CR, d.Logger)
 	if err != nil {
 		return ConfigUpdates{}, err
 	}
@@ -78,13 +81,17 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 					Options:     []string{"bind", "ro"},
 				},
 			},
+			AdditionalEnvs: []string{
+				fmt.Sprintf("DD_CONFIG_SOURCES=%s", d.Cfg.ConfigSources),
+				fmt.Sprintf("DD_INJECT_DEBUG=%v", strings.EqualFold(d.Cfg.LogLevel, "debug")),
+				fmt.Sprintf("DD_OUTPUT_PATHS=%s", strings.Join(d.Cfg.OutputPaths, ",")),
+			},
 		}, nil
 	}
 
 	// if we instrument, then we don't need to mount the preload library, just the tracing libraries!
 	return ConfigUpdates{
-		NewArgs: pir.Args,
-		// eventually, we will get these env vars from config
+		NewArgs:        pir.Args,
 		AdditionalEnvs: pir.Envs,
 		AdditionalMounts: []specs.Mount{
 			{
@@ -97,8 +104,8 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 	}, nil
 }
 
-func DoNothing(args []string) (ConfigUpdates, error) {
-	fmt.Fprintf(os.Stderr, "Args passed in to DoNothing: %#v\n", args)
+func DoNothing(logger *zap.Logger, args []string) (ConfigUpdates, error) {
+	logger.Debug("Args passed in to DoNothing", zap.Strings("args", args))
 
 	return ConfigUpdates{
 		NewArgs:          args,

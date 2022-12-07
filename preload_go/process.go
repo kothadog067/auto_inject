@@ -3,6 +3,7 @@ package preload_go
 import (
 	"context"
 	"fmt"
+	"go.uber.org/zap"
 	"strings"
 )
 
@@ -20,23 +21,27 @@ type Adjuster interface {
 	Adjust(args []string) (int, error)
 }
 
-func Process(ctx context.Context, env, service string, pi ProcessInfo, cr ConfigReader) (ProcessInfoResult, error) {
+func Process(ctx context.Context, env, service string, pi ProcessInfo, cr ConfigReader, logger *zap.Logger) (ProcessInfoResult, error) {
 	config, err := cr.GetConfig(ctx, env, service)
 	if err != nil {
 		return ProcessInfoResult{}, fmt.Errorf("error loading config: %w", err)
 	}
-	// todo if the config is not found, register the service
 
 	oi := findOffset(pi.Args)
+	logger.Debug("offset info found", zap.Any("oi", oi))
 
 	var lp LangProcessor
 	langName := config.ServiceLanguage
 	if oi.name != "" && oi.name != langName {
+		logger.Debug("overriding config language",
+			zap.String("config_val", config.ServiceLanguage),
+			zap.String("found_val", oi.name))
 		langName = oi.name
 	}
 	// if we can't figure out a language, we can't Process, so let's just return without an error, but
 	// with found set to false
 	if langName == "" {
+		logger.Debug("cannot detect language")
 		return ProcessInfoResult{
 			ProcessInfo: pi,
 			Found:       false,

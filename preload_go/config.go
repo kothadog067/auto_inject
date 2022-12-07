@@ -17,16 +17,18 @@ type Config struct {
 	HealthMetrics  *bool `yaml:"health_metrics_enabled" json:"health_metrics_enabled"`
 	RuntimeMetrics *bool `yaml:"runtime_metrics_enabled" json:"runtime_metrics_enabled"`
 
-	TracingSamplingRate         *float64                 `yaml:"tracing_sampling_rate" json:"tracing_sampling_rate"`
-	TracingRateLimit            *int                     `yaml:"tracing_rate_limit" json:"tracing_rate_limit"`
-	TracingTags                 []string                 `yaml:"tracing_tags" json:"tracing_tags"`
-	TracingServiceMapping       []TracingServiceMapEntry `yaml:"tracing_service_mapping" json:"tracing_service_mapping"`
-	TracingAgentTimeout         *int                     `yaml:"tracing_agent_timeout" json:"tracing_agent_timeout"`
-	TracingHeaderTags           []TracingHeaderTagEntry  `yaml:"tracing_header_tags" json:"tracing_header_tags"`
-	TracingPartialFlushMinSpans *int                     `yaml:"tracing_partial_flush_min_spans" json:"tracing_partial_flush_min_spans"`
-	TracingDebug                *bool                    `yaml:"tracing_debug" json:"tracing_debug"`
-	TracingLogLevel             *string                  `yaml:"tracing_log_level" json:"tracing_log_level"`
-
+	TracingSamplingRate            *float64                        `yaml:"tracing_sampling_rate" json:"tracing_sampling_rate"`
+	TracingRateLimit               *int                            `yaml:"tracing_rate_limit" json:"tracing_rate_limit"`
+	TracingTags                    []string                        `yaml:"tracing_tags" json:"tracing_tags"`
+	TracingServiceMapping          []TracingServiceMapEntry        `yaml:"tracing_service_mapping" json:"tracing_service_mapping"`
+	TracingAgentTimeout            *int                            `yaml:"tracing_agent_timeout" json:"tracing_agent_timeout"`
+	TracingHeaderTags              []TracingHeaderTagEntry         `yaml:"tracing_header_tags" json:"tracing_header_tags"`
+	TracingPartialFlushMinSpans    *int                            `yaml:"tracing_partial_flush_min_spans" json:"tracing_partial_flush_min_spans"`
+	TracingDebug                   *bool                           `yaml:"tracing_debug" json:"tracing_debug"`
+	TracingLogLevel                *string                         `yaml:"tracing_log_level" json:"tracing_log_level"`
+	TracingMethods                 []string                        `yaml:"tracing_methods" json:"tracing_methods"`
+	TracingPropagationStyleInject  []string                        `yaml:"tracing_propagation_style_inject" json:"tracing_propagation_style_inject"`
+	TracingPropagationStyleExtract []string                        `yaml:"tracing_propagation_style_extract" json:"tracing_propagation_style_extract"`
 	AdditionalEnvironmentVariables []AdditionalEnvironmentVariable `yaml:"additional_environment_variables" json:"additional_environment_variables"`
 }
 

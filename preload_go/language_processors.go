@@ -20,6 +20,13 @@ func checkAddFloat(s []string, key string, value *float64) []string {
 	return s
 }
 
+func checkAddStringSlice(s []string, key string, value []string, sep string) []string {
+	if value != nil {
+		s = append(s, fmt.Sprintf("%s=%s", key, strings.Join(value, sep)))
+	}
+	return s
+}
+
 type DotNet struct{}
 
 func (DotNet) LanguageSupport() ([]string, []string) {
@@ -48,9 +55,9 @@ func (DotNet) Configuration(config Config) ([]string, []string) {
 	outEnv = checkAddFloat(outEnv, "DD_TRACE_SAMPLE_RATE", config.TracingSamplingRate)
 	outEnv = checkAddVal(outEnv, "DD_TRACE_RATE_LIMIT", config.TracingRateLimit)
 
-	if config.TracingTags != nil {
-		outEnv = append(outEnv, fmt.Sprintf("DD_TAGS=%s", strings.Join(config.TracingTags, ",")))
-	}
+	config.TracingTags = append(config.TracingTags, "DD_INJECTION:true")
+	outEnv = checkAddStringSlice(outEnv, "DD_TAGS", config.TracingTags, ",")
+
 	if config.TracingServiceMapping != nil {
 		outEnv = append(outEnv, fmt.Sprintf("DD_TRACE_SERVICE_MAPPING=%s", buildTraceServiceMapping(config.TracingServiceMapping)))
 	}
@@ -65,6 +72,10 @@ func (DotNet) Configuration(config Config) ([]string, []string) {
 	outEnv = checkAddVal(outEnv, "DD_TRACE_DEBUG", config.TracingDebug)
 
 	// config.TracingLogLevel not supported in .net
+
+	outEnv = checkAddStringSlice(outEnv, "DD_TRACE_METHODS", config.TracingMethods, ";")
+	outEnv = checkAddStringSlice(outEnv, "DD_PROPAGATION_STYLE_INJECT", config.TracingPropagationStyleInject, ",")
+	outEnv = checkAddStringSlice(outEnv, "DD_PROPAGATION_STYLE_EXTRACT", config.TracingPropagationStyleExtract, ",")
 
 	if config.AdditionalEnvironmentVariables != nil {
 		for _, v := range config.AdditionalEnvironmentVariables {
@@ -133,9 +144,9 @@ func (Node) Configuration(config Config) ([]string, []string) {
 	outEnv = checkAddFloat(outEnv, "DD_TRACE_SAMPLE_RATE", config.TracingSamplingRate)
 	outEnv = checkAddVal(outEnv, "DD_TRACE_RATE_LIMIT", config.TracingRateLimit)
 
-	if config.TracingTags != nil {
-		outEnv = append(outEnv, fmt.Sprintf("DD_TAGS=%s", strings.Join(config.TracingTags, ",")))
-	}
+	config.TracingTags = append(config.TracingTags, "DD_INJECTION:true")
+	outEnv = checkAddStringSlice(outEnv, "DD_TAGS", config.TracingTags, ",")
+
 	if config.TracingServiceMapping != nil {
 		outEnv = append(outEnv, fmt.Sprintf("DD_SERVICE_MAPPING=%s", buildTraceServiceMapping(config.TracingServiceMapping)))
 	}
@@ -146,6 +157,10 @@ func (Node) Configuration(config Config) ([]string, []string) {
 	outEnv = checkAddVal(outEnv, "DD_TRACE_PARTIAL_FLUSH_MIN_SPANS", config.TracingPartialFlushMinSpans)
 	outEnv = checkAddVal(outEnv, "DD_TRACE_DEBUG", config.TracingDebug)
 	outEnv = checkAddVal(outEnv, "DD_TRACE_LOG_LEVEL", config.TracingLogLevel)
+
+	// config.TracingMethods not supported in node.js
+	// config.TracingPropagationStyleInject not supported in node.js
+	// config.TracingPropagationStyleExtract not supported in node.js
 
 	if config.AdditionalEnvironmentVariables != nil {
 		for _, v := range config.AdditionalEnvironmentVariables {
@@ -203,9 +218,9 @@ func (Java) Configuration(config Config) ([]string, []string) {
 
 	// config.TracingRateLimit not supported in Java
 
-	if config.TracingTags != nil {
-		outEnv = append(outEnv, fmt.Sprintf("DD_TAGS=%s", strings.Join(config.TracingTags, ",")))
-	}
+	config.TracingTags = append(config.TracingTags, "DD_INJECTION:true")
+	outEnv = checkAddStringSlice(outEnv, "DD_TAGS", config.TracingTags, ",")
+
 	if config.TracingServiceMapping != nil {
 		outEnv = append(outEnv, fmt.Sprintf("DD_SERVICE_MAPPING=%s", buildTraceServiceMapping(config.TracingServiceMapping)))
 	}
@@ -220,7 +235,10 @@ func (Java) Configuration(config Config) ([]string, []string) {
 
 	// config.TracingDebug not supported in Java
 
-	// config.TracingDebug not supported in Java
+	outEnv = checkAddStringSlice(outEnv, "DD_TRACE_METHODS", config.TracingMethods, ";")
+
+	// config.TracingPropagationStyleInject not supported in Java
+	// config.TracingPropagationStyleExtract not supported in Java
 
 	if config.AdditionalEnvironmentVariables != nil {
 		for _, v := range config.AdditionalEnvironmentVariables {

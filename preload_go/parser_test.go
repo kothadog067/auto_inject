@@ -3,6 +3,7 @@ package preload_go
 import (
 	"context"
 	"errors"
+	"go.uber.org/zap"
 	"reflect"
 	"testing"
 
@@ -10,8 +11,9 @@ import (
 )
 
 func TestFindEnvAndService(t *testing.T) {
+	logger := zap.NewNop()
 	// stub test, doesn't do anything yet
-	e, s, err := FindEnvAndService(ProcessInfo{})
+	e, s, err := FindEnvAndService(logger, ProcessInfo{})
 	if e != "" {
 		t.Error("expected no env, got ", e)
 	}
@@ -32,7 +34,8 @@ func (tcr TestConfigReader) GetConfig(ctx context.Context, env, service string) 
 }
 
 func TestProcessor_Parser(t *testing.T) {
-	p := Processor{ConfigReader: TestConfigReader{}}
+	logger := zap.NewNop()
+	p := Processor{ConfigReader: TestConfigReader{}, Logger: logger}
 	data := []struct {
 		testName string
 		f        func(env, service string) (Config, error)
@@ -96,6 +99,7 @@ func TestProcessor_Parser(t *testing.T) {
 						"DD_LOGS_INJECTION=true",
 						"DD_TRACE_AGENT_URL=unix:///opt/datadog/inject/apm.socket",
 						"DD_TRACE_ENABLED=true",
+						"DD_TAGS=DD_INJECTION:true",
 					},
 				},
 				Found: true,
@@ -132,6 +136,7 @@ func TestProcessor_Parser(t *testing.T) {
 						"DD_LOGS_INJECTION=true",
 						"DD_DOTNET_TRACER_HOME=/opt/datadog",
 						"DD_TRACE_AGENT_URL=unix:///opt/datadog/inject/apm.socket",
+						"DD_TAGS=DD_INJECTION:true",
 					},
 				},
 				Found: true,

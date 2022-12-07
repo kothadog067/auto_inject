@@ -16,11 +16,19 @@ import (
 )
 
 type Processor struct {
-	Logger         *zap.Logger
-	Args           []string
-	Runtimes       []string
-	AutoInstrument bool
-	Configurator   Configurator
+	Logger       *zap.Logger
+	Args         []string
+	Runtimes     []string
+	AutoInject   bool
+	Configurator Configurator
+}
+
+func (p Processor) Skip() error {
+	realRuntime, err := p.FindRealRuntime()
+	if err != nil {
+		return err
+	}
+	return p.RunRealRuntime(realRuntime)
 }
 
 func (p Processor) Run() error {
@@ -31,8 +39,8 @@ func (p Processor) Run() error {
 		return err
 	}
 
-	if !p.AutoInstrument {
-		p.Logger.Debug("instrumenting disabled")
+	if !p.AutoInject {
+		p.Logger.Debug("injection disabled")
 		return p.RunRealRuntime(realRuntime)
 	}
 	if !oci.HasCreateSubcommand(p.Args) {
@@ -131,6 +139,13 @@ func loadFrom(reader io.Reader) (specs.Spec, error) {
 
 	return spec, nil
 }
+
+const (
+	// AutoInject is an environment variable that indicates if host-based injection should be disabled.
+	// It is used by the C preload library and can be set inside a docker container to {0, false, n}
+	// to block injection into the container.
+	AutoInject = "DD_AUTO_INJECT"
+)
 
 func (p Processor) Process(ctx context.Context, spec specs.Spec) (specs.Spec, error) {
 	// check to see if this container has injecting turned off

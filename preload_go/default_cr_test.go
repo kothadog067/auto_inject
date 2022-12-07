@@ -2,6 +2,7 @@ package preload_go
 
 import (
 	"context"
+	"go.uber.org/zap"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -449,9 +450,10 @@ func Test_process(t *testing.T) {
 	}
 	// test with default cr
 	cr := DefaultConfigReader{}
+	logger := zap.NewNop()
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			pir, err := Process(context.Background(), "", "", d.pi, cr)
+			pir, err := Process(context.Background(), "", "", d.pi, cr, logger)
 			var errMsg string
 			if err != nil {
 				errMsg = err.Error()

@@ -17,7 +17,7 @@ func (dcr DefaultConfigReader) GetConfig(_ context.Context, _, _ string) (Config
 		RuntimeMetrics:                 boolP(true),
 		TracingSamplingRate:            &rate,
 		TracingRateLimit:               intP(1),
-		TracingTags:                    []string{"DD_INJECTION:true"},
+		TracingTags:                    nil,
 		TracingServiceMapping:          nil,
 		TracingHeaderTags:              nil,
 		AdditionalEnvironmentVariables: nil,

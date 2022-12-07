@@ -5,72 +5,147 @@ import (
 	"context"
 	"fmt"
 	"github.com/datadog/preload_go"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
 	"os"
 	"strconv"
+	"strings"
 )
 
-// configSource is the env var that specifies where the config should be loaded from.
-//
-// The valid values are:
-//
-//   - REMOTE - load from remote config (not implemented yet)
-//   - BLOB:URL - load from a blob store located at URL
-//   - LOCAL:PATH - load from a local file located at PATH
-//   - BASIC - use hard-coded default values
-//   - OFF - (default) do nothing
-//
-// Values can be separated by semicolons to indicate multiple possible locations. The first one that
-// returns without an error will be used. Configuration is never merged across configuration sources.
-const configSource = "DD_CONFIG_SOURCES"
+const (
+	// configSources is the env var that specifies where the config should be loaded from.
+	//
+	// The valid values are:
+	//
+	//   - REMOTE - load from remote config (not implemented yet)
+	//   - BLOB:URL - load from a blob store located at URL
+	//   - LOCAL:PATH - load from a local file located at PATH
+	//   - BASIC - use hard-coded default values
+	//   - OFF - (default) do nothing
+	//
+	// Values can be separated by semicolons to indicate multiple possible locations. The first one that
+	// returns without an error will be used. Configuration is never merged across configuration sources.
+	configSources = "DD_CONFIG_SOURCES"
+	debugFlag     = "DD_INJECT_DEBUG"
+	outputPaths   = "DD_OUTPUT_PATHS"
+)
 
 //go:generate go run ../deny_builder
 
 func main() {
+	exitCode := 0           // default state
+	defer os.Exit(exitCode) // runs last
 	ctx := context.Background()
 	inEnvp := os.Environ()
-	logger := PrintLogger{}
-	if len(os.Args) < 3 {
-		logger.Log("should have at least 2 args (guid, filename); exiting", map[string]any{})
-		os.Exit(1)
+
+	cfg := getConfig()
+
+	logger, err := configureLogger(cfg)
+
+	if err != nil {
+		// logger isn't set up yet, just kill the process
+		fmt.Fprintf(os.Stderr, "invalid logger config; exiting: %+v", err)
+		exitCode = 1
+		return
+	}
+
+	defer logger.Sync() // flushes buffer, if any
+	logger.Debug("starting process")
+	defer logger.Debug("exiting process")
+
+	if len(os.Args) < 2 {
+		logger.Error("should have at least 2 args (guid, filename); exiting")
+		exitCode = 1
+		return
 	}
 	guid := os.Args[0]
 	inFilename := os.Args[1]
 	inArgs := os.Args[2:]
 
+	logger.Debug("arguments", zap.String("inFilename", inFilename), zap.Strings("args", inArgs), zap.Strings("envs", inEnvp))
+
 	// check to see if the inFilename is on the deny list
 	if preload_go.Deny(inFilename) {
+		logger.Debug("not injecting; on deny list")
 		// write output file and exit
 		err := writeFile(guid, inFilename, inArgs, inEnvp)
 		if err != nil {
-			logger.Log("error when writing file", map[string]any{"err": err})
-			os.Exit(1)
+			logger.Error("error when writing file", zap.Error(err))
+			exitCode = 1
+			return
 		}
-		os.Exit(0)
+		return
 	}
 
-	cr := preload_go.BuildConfigReader(os.Getenv(configSource))
+	cr := preload_go.BuildConfigReader(logger, os.Getenv(configSources))
 	if cr == nil {
+		logger.Debug("not instrumenting; no valid config specified")
 		// write output file and exit
 		err := writeFile(guid, inFilename, inArgs, inEnvp)
 		if err != nil {
-			logger.Log("error when writing file", map[string]any{"err": err})
-			os.Exit(1)
+			logger.Error("error when writing file", zap.Error(err))
+			exitCode = 1
+			return
 		}
-		os.Exit(0)
+		return
 	}
 
-	p := preload_go.Processor{ConfigReader: cr}
+	p := preload_go.Processor{Logger: logger, ConfigReader: cr}
 	updates, err := p.Parser(ctx, preload_go.ProcessInfo{FileName: inFilename, Args: inArgs, Envs: inEnvp})
 	if err != nil {
-		logger.Log("error when parsing", map[string]any{"err": err})
+		logger.Error("error when parsing", zap.Error(err))
+		// write output file and exit
+		err = writeFile(guid, inFilename, inArgs, inEnvp)
+		if err != nil {
+			logger.Error("error when writing file", zap.Error(err))
+		}
+		exitCode = 1
+		return
 	}
 
 	// write output file
 	err = writeFile(guid, updates.FileName, updates.Args, updates.Envs)
 	if err != nil {
-		logger.Log("error when writing file", map[string]any{"err": err})
-		os.Exit(1)
+		logger.Error("error when writing file", zap.Error(err))
+		exitCode = 1
 	}
+}
+
+type EnvConfig struct {
+	LogLevel    zapcore.Level
+	OutputPaths []string
+}
+
+var positive = map[string]bool{
+	"TRUE": true,
+	"true": true,
+	"1":    true,
+	"Y":    true,
+	"y":    true,
+}
+
+func getConfig() EnvConfig {
+	logLevel := zap.InfoLevel
+	if val, ok := os.LookupEnv(debugFlag); ok {
+		if positive[val] {
+			logLevel = zap.DebugLevel
+		}
+	}
+	paths := []string{"stderr"}
+	if val, ok := os.LookupEnv(outputPaths); ok {
+		paths = strings.Split(val, ",")
+	}
+	return EnvConfig{
+		LogLevel:    logLevel,
+		OutputPaths: paths,
+	}
+}
+
+func configureLogger(cfg EnvConfig) (*zap.Logger, error) {
+	logCfg := zap.NewProductionConfig()
+	logCfg.Level = zap.NewAtomicLevelAt(cfg.LogLevel)
+	logCfg.OutputPaths = cfg.OutputPaths
+	return logCfg.Build()
 }
 
 func writeFile(guid string, outFilename string, outArgs []string, outEnvp []string) error {
@@ -96,10 +171,4 @@ func writeFile(guid string, outFilename string, outArgs []string, outEnvp []stri
 	}
 	w.Flush()
 	return nil
-}
-
-type PrintLogger struct{}
-
-func (pl PrintLogger) Log(message string, fields map[string]any) {
-	fmt.Fprintf(os.Stderr, "%s: %v\n", message, fields)
 }
