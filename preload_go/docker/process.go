@@ -4,15 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"os"
+	"strings"
+	"syscall"
+
 	"github.com/datadog/preload_go/docker/internal/lookup"
 	"github.com/datadog/preload_go/docker/internal/oci"
 	"github.com/opencontainers/runtime-spec/specs-go"
 	"github.com/pkg/errors"
 	"go.uber.org/zap"
-	"io"
-	"os"
-	"strings"
-	"syscall"
 )
 
 type Processor struct {

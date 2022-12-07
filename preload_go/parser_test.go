@@ -3,9 +3,10 @@ package preload_go
 import (
 	"context"
 	"errors"
-	"go.uber.org/zap"
 	"reflect"
 	"testing"
+
+	"go.uber.org/zap"
 
 	"github.com/google/go-cmp/cmp"
 )

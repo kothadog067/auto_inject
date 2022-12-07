@@ -18,8 +18,9 @@ package oci
 
 import (
 	"fmt"
-	"go.uber.org/zap"
 	"os"
+
+	"go.uber.org/zap"
 )
 
 // pathRuntime wraps the path that a binary and defines the semantics for how to exec into it.

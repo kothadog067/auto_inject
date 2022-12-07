@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"github.com/cilium/ebpf/btf"
 	"log"
 	"os"
 	"os/exec"
@@ -10,6 +9,8 @@ import (
 	"strconv"
 	"sync"
 	"syscall"
+
+	"github.com/cilium/ebpf/btf"
 
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/link"

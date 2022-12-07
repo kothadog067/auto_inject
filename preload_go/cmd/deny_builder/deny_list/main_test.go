@@ -1,9 +1,10 @@
 package main
 
 import (
-	"github.com/google/go-cmp/cmp"
 	"strings"
 	"testing"
+
+	"github.com/google/go-cmp/cmp"
 )
 
 func Test_initDenyList(t *testing.T) {

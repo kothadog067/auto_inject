@@ -2,8 +2,9 @@ package preload_go
 
 import (
 	"context"
-	"go.uber.org/zap"
 	"testing"
+
+	"go.uber.org/zap"
 
 	"github.com/google/go-cmp/cmp"
 )

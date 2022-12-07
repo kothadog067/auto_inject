@@ -18,9 +18,10 @@ package lookup
 
 import (
 	"fmt"
+	"os"
+
 	"github.com/pkg/errors"
 	"go.uber.org/zap"
-	"os"
 )
 
 // NewDirectoryLocator creates a Locator that can be used to find directories at the specified root. A logger

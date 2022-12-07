@@ -3,10 +3,11 @@ package docker
 import (
 	"context"
 	"fmt"
+	"strings"
+
 	"github.com/datadog/preload_go"
 	"github.com/opencontainers/runtime-spec/specs-go"
 	"go.uber.org/zap"
-	"strings"
 )
 
 type ConfiguratorFunc func(context.Context, []string, []string) (ConfigUpdates, error)

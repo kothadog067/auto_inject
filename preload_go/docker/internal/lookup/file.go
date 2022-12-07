@@ -18,9 +18,10 @@ package lookup
 
 import (
 	"fmt"
-	"go.uber.org/zap"
 	"os"
 	"path/filepath"
+
+	"go.uber.org/zap"
 )
 
 // file can be used to locate file (or file-like elements) at a specified set of

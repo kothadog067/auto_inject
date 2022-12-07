@@ -3,12 +3,13 @@ package preload_go
 import (
 	"context"
 	"errors"
-	"github.com/jonbodner/multierr"
-	"go.uber.org/zap"
-	"gopkg.in/yaml.v3"
 	"io"
 	"os"
 	"strings"
+
+	"github.com/jonbodner/multierr"
+	"go.uber.org/zap"
+	"gopkg.in/yaml.v3"
 )
 
 type DocumentConfigReader struct {

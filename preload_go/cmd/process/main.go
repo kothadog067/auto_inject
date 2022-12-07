@@ -4,12 +4,13 @@ import (
 	"bufio"
 	"context"
 	"fmt"
-	"github.com/datadog/preload_go"
-	"go.uber.org/zap"
-	"go.uber.org/zap/zapcore"
 	"os"
 	"strconv"
 	"strings"
+
+	"github.com/datadog/preload_go"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
 )
 
 const (

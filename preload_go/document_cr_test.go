@@ -4,11 +4,12 @@ import (
 	"context"
 	_ "embed"
 	"errors"
-	"github.com/google/go-cmp/cmp"
-	"go.uber.org/zap"
 	"math/rand"
 	"os"
 	"testing"
+
+	"github.com/google/go-cmp/cmp"
+	"go.uber.org/zap"
 )
 
 func Test_yamlProcessor(t *testing.T) {
