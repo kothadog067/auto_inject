@@ -1,9 +1,11 @@
 /bin/bash
 
-#building for arm64/linux and running in a docker container
+# building for arm64/linux and running in a docker container 
+# This script is for running for with host injection inside of a docker container on an M1 Mac
+# It does NOT support docker injection (docker injection will NOT work on a Mac)
 
-#on an M1 Mac:
-#docker run -it ubuntu:20.04
+# on an M1 Mac:
+# docker run -it ubuntu:20.04
 
 # install what you need
 apt update
