@@ -61,7 +61,6 @@ npm install dd-trace
 cd ..
 curl -LO https://github.com/DataDog/dd-trace-dotnet/releases/download/v2.12.0/datadog-dotnet-apm_2.12.0_arm64.deb
 dpkg -i ./datadog-dotnet-apm_2.12.0_arm64.deb && /opt/datadog/createLogPath.sh
-sudo rm -rf /opt/datadog/inject
 rm -rf /opt/datadog/inject
 mkdir -p /opt/datadog/inject
 cp -r inject /opt/datadog
