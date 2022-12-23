@@ -6,7 +6,7 @@ import (
 
 type DefaultConfigReader struct{}
 
-func (dcr DefaultConfigReader) GetConfig(_ context.Context, _, _ string) (Config, error) {
+func (dcr DefaultConfigReader) GetConfig(_ context.Context, _ ConfigProps) (Config, error) {
 	rate := 1.0
 	return Config{
 		Version:                        1,

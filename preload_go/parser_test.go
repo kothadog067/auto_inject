@@ -6,20 +6,26 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/datadog/preload_go/telemetry"
+
 	"go.uber.org/zap"
 
 	"github.com/google/go-cmp/cmp"
 )
 
-func TestFindEnvAndService(t *testing.T) {
+func TestUSM_FindEnvAndService(t *testing.T) {
 	logger := zap.NewNop()
+	u := USMConfigPropsFinder{Logger: logger}
 	// stub test, doesn't do anything yet
-	e, s, err := FindEnvAndService(logger, ProcessInfo{})
-	if e != "" {
-		t.Error("expected no env, got ", e)
+	props, err := u.FindEnvAndService(ProcessInfo{})
+	if props.Env != "" {
+		t.Error("expected no env, got ", props.Env)
 	}
-	if s != "" {
-		t.Error("expected no name, got ", s)
+	if props.Service != "" {
+		t.Error("expected no service, got ", props.Service)
+	}
+	if props.Version != "" {
+		t.Error("expected no service version, got ", props.Version)
 	}
 	if err != nil {
 		t.Error("expected no error, got ", err)
@@ -27,26 +33,39 @@ func TestFindEnvAndService(t *testing.T) {
 }
 
 type TestConfigReader struct {
-	getConfig func(env, service string) (Config, error)
+	getConfig func(props ConfigProps) (Config, error)
 }
 
-func (tcr TestConfigReader) GetConfig(ctx context.Context, env, service string) (Config, error) {
-	return tcr.getConfig(env, service)
+func (tcr TestConfigReader) GetConfig(ctx context.Context, props ConfigProps) (Config, error) {
+	return tcr.getConfig(props)
 }
 
 func TestProcessor_Parser(t *testing.T) {
 	logger := zap.NewNop()
-	p := Processor{ConfigReader: TestConfigReader{}, Logger: logger}
+	cle := NewCommandLineEvaluator(logger, "", telemetry.Docker)
+	// set up placeholder installation locations for testing
+	// put in placeholder install locations
+	tempDir := t.TempDir()
+	replacementLocations := map[string]string{}
+	for k := range cle.InstallationLocations {
+		replacementLocations[k] = tempDir
+	}
+	cle.InstallationLocations = replacementLocations
+	p := Processor{ConfigReader: TestConfigReader{}, Logger: logger, CLE: cle,
+		ConfigPropsFinder: USMConfigPropsFinder{
+			Logger: logger,
+		},
+	}
 	data := []struct {
 		testName string
-		f        func(env, service string) (Config, error)
+		f        func(props ConfigProps) (Config, error)
 		pi       ProcessInfo
 		pir      ProcessInfoResult
 		errMsg   string
 	}{
 		{
 			testName: "unmanaged_service",
-			f: func(env, service string) (Config, error) {
+			f: func(props ConfigProps) (Config, error) {
 				return Config{}, nil
 			},
 			pi:     ProcessInfo{"tfunc", []string{"a", "b"}, []string{"x=y"}},
@@ -55,7 +74,7 @@ func TestProcessor_Parser(t *testing.T) {
 		},
 		{
 			testName: "config_error",
-			f: func(env, service string) (Config, error) {
+			f: func(props ConfigProps) (Config, error) {
 				return Config{}, errors.New("error")
 			},
 			pi:     ProcessInfo{"tfunc", []string{"a", "b"}, []string{"x=y"}},
@@ -64,7 +83,7 @@ func TestProcessor_Parser(t *testing.T) {
 		},
 		{
 			testName: "unknown_language",
-			f: func(env, service string) (Config, error) {
+			f: func(props ConfigProps) (Config, error) {
 				return Config{
 					ServiceLanguage: "rust",
 				}, nil
@@ -75,7 +94,7 @@ func TestProcessor_Parser(t *testing.T) {
 		},
 		{
 			testName: "java",
-			f: func(env, service string) (Config, error) {
+			f: func(props ConfigProps) (Config, error) {
 				return Config{
 					Tracing:             boolP(true),
 					ServiceLanguage:     "java",
@@ -100,7 +119,7 @@ func TestProcessor_Parser(t *testing.T) {
 						"DD_LOGS_INJECTION=true",
 						"DD_TRACE_AGENT_URL=unix:///opt/datadog/inject/apm.socket",
 						"DD_TRACE_ENABLED=true",
-						"DD_TAGS=DD_INJECTION:true",
+						"DD_TAGS=_dd.injection.mode:docker",
 					},
 				},
 				Found: true,
@@ -109,7 +128,7 @@ func TestProcessor_Parser(t *testing.T) {
 		},
 		{
 			testName: "dotnet_undetected",
-			f: func(env, service string) (Config, error) {
+			f: func(props ConfigProps) (Config, error) {
 				return Config{
 					Tracing:             boolP(true),
 					ServiceLanguage:     "dotnet",
@@ -137,7 +156,7 @@ func TestProcessor_Parser(t *testing.T) {
 						"DD_LOGS_INJECTION=true",
 						"DD_DOTNET_TRACER_HOME=/opt/datadog",
 						"DD_TRACE_AGENT_URL=unix:///opt/datadog/inject/apm.socket",
-						"DD_TAGS=DD_INJECTION:true",
+						"DD_TAGS=_dd.injection.mode:docker",
 					},
 				},
 				Found: true,

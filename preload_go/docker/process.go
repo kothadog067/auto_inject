@@ -9,6 +9,11 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/datadog/preload_go"
+	"github.com/docker/docker/api/types"
+	"github.com/docker/docker/api/types/filters"
+	"github.com/docker/docker/client"
+
 	"github.com/datadog/preload_go/docker/internal/lookup"
 	"github.com/datadog/preload_go/docker/internal/oci"
 	"github.com/opencontainers/runtime-spec/specs-go"
@@ -168,7 +173,26 @@ func (p Processor) Process(ctx context.Context, spec specs.Spec) (specs.Spec, er
 	p.Logger.Debug("config updates", zap.Any("updates", configUpdate))
 	spec.Process.Args = configUpdate.NewArgs
 	spec.Process.Env = append(spec.Process.Env, configUpdate.AdditionalEnvs...)
-	spec.Mounts = append(spec.Mounts, configUpdate.AdditionalMounts...)
+	// only add in a mount if it isn't already in the list (avoid rewriting a read-write mount to a read-only mount)
+	type mountKey struct {
+		Source      string
+		Destination string
+	}
+	m := map[mountKey]bool{}
+	for _, v := range spec.Mounts {
+		m[mountKey{
+			Source:      v.Source,
+			Destination: v.Destination,
+		}] = true
+	}
+	for _, v := range configUpdate.AdditionalMounts {
+		if !m[mountKey{
+			Source:      v.Source,
+			Destination: v.Destination,
+		}] {
+			spec.Mounts = append(spec.Mounts, v)
+		}
+	}
 
 	return spec, nil
 }
@@ -214,4 +238,88 @@ func (p Processor) RunRealRuntime(realRuntime string) error {
 	// syscall.Exec is not expected to return. This is an error state regardless of whether
 	// err is nil or not.
 	return fmt.Errorf("unexpected return from exec '%v'", args[0])
+}
+
+type ConfigPropsFinder struct {
+	Logger          *zap.Logger
+	ContainerID     string
+	Env             string
+	ContainerLoader ContainerLoader
+}
+
+func (cpf ConfigPropsFinder) FindEnvAndService(pi preload_go.ProcessInfo) (preload_go.ConfigProps, error) {
+	/*
+		Rules:
+		1. If the environment variables DD_ENV, DD_SERVICE, and DD_VERSION are specified in the image, they will be used.
+		2. If the DD_ENV variable is not specified in the image, the value of the env field in the configuration file is used.
+		3. If DD_SERVICE and DD_VERSION are not specified in the image, the values for service and version will be read
+		   from the name of the image for the container. For example, an image with the name dd-agent:7
+		   will have a service set to dd-agent and a version set to 7.
+		3a. If only DD_SERVICE is set, version will remain unset.
+	*/
+	var env, service, version string
+	for _, v := range pi.Envs {
+		if strings.HasPrefix(v, "DD_ENV=") {
+			_, env, _ = strings.Cut(v, "=")
+		}
+		if strings.HasPrefix(v, "DD_SERVICE=") {
+			_, service, _ = strings.Cut(v, "=")
+		}
+		if strings.HasPrefix(v, "DD_VERSION=") {
+			_, version, _ = strings.Cut(v, "=")
+		}
+	}
+	if env == "" {
+		env = cpf.Env
+	}
+	if service == "" {
+		imageNameVersion, err := cpf.getImageInfo()
+		if err != nil {
+			cpf.Logger.Error("error reading image info from docker", zap.Error(err))
+			return preload_go.ConfigProps{}, err
+		}
+		cpf.Logger.Debug("image id for container", zap.String("container id", cpf.ContainerID), zap.String("image id", imageNameVersion))
+		service, version, _ = strings.Cut(imageNameVersion, ":")
+	}
+	return preload_go.ConfigProps{
+		Env:     env,
+		Service: service,
+		Version: version,
+	}, nil
+}
+
+type ContainerLoader func(ctx context.Context, containerID string) ([]types.Container, error)
+
+func DockerLoadContainer(ctx context.Context, containerID string) ([]types.Container, error) {
+	cli, err := client.NewClientWithOpts(client.WithAPIVersionNegotiation())
+	if err != nil {
+		return nil, err
+	}
+	defer cli.Close()
+
+	containers, err := cli.ContainerList(ctx, types.ContainerListOptions{
+		All:     true,
+		Filters: filters.NewArgs(filters.KeyValuePair{Key: "id", Value: containerID}),
+	})
+	return containers, err
+}
+
+func (cpf ConfigPropsFinder) getImageInfo() (string, error) {
+	cpf.Logger.Debug("in getImageInfo")
+	ctx := context.Background()
+	containers, err := cpf.ContainerLoader(ctx, cpf.ContainerID)
+
+	if err != nil {
+		return "", err
+	}
+
+	// should only be 1, since ids should be unique
+	if len(containers) == 0 {
+		return "", fmt.Errorf("no container found for id %s", cpf.ContainerID)
+	}
+	if len(containers) > 1 {
+		cpf.Logger.Warn("multiple containers with same id", zap.String("id", cpf.ContainerID))
+	}
+
+	return containers[0].Image, nil
 }

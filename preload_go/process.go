@@ -3,7 +3,10 @@ package preload_go
 import (
 	"context"
 	"fmt"
+	"os"
 	"strings"
+
+	"github.com/datadog/preload_go/telemetry"
 
 	"go.uber.org/zap"
 )
@@ -16,53 +19,116 @@ type LangProcessor interface {
 	// Configuration takes in the loaded [Config] and converts the configuration to the command
 	// line arguments and environment variables for this language
 	Configuration(config Config) ([]string, []string)
+
+	// Names returns a slice of the names of the launching process
+	Names() []string
+
+	// InstallationLocation returns the location where the tracer library is installed on the host file system
+	InstallationLocation() string
+	Version() string
 }
 
 type Adjuster interface {
 	Adjust(args []string) (int, error)
 }
 
-func Process(ctx context.Context, env, service string, pi ProcessInfo, cr ConfigReader, logger *zap.Logger) (ProcessInfoResult, error) {
-	config, err := cr.GetConfig(ctx, env, service)
+type CommandLineEvaluator struct {
+	Logger    *zap.Logger
+	Languages map[string]LangProcessor
+	// InstallationLocations is used to check in the file system to see if a tracer is installed.
+	// Use this instead of directly calling LangProcessor.InstallationLocation so that it can
+	// be overriden for tests
+	InstallationLocations map[string]string
+	MS                    telemetry.MetricSender
+	Platform              telemetry.Platform
+}
+
+func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, platform telemetry.Platform) CommandLineEvaluator {
+	cle := CommandLineEvaluator{
+		Logger:                logger,
+		Languages:             map[string]LangProcessor{},
+		InstallationLocations: map[string]string{},
+		MS: telemetry.MetricSender{
+			Client: telemetry.NewClient(telemetry.ClientConfig{URL: telemetryURL}),
+		},
+		Platform: platform,
+	}
+	for _, lp := range []LangProcessor{Java{}, Node{}, Python{}, DotNet{}, NPM{}, MVN{}} {
+		for _, name := range lp.Names() {
+			cle.Languages[name] = lp
+			cle.InstallationLocations[name] = lp.InstallationLocation()
+		}
+	}
+	return cle
+}
+
+func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, pi ProcessInfo, cr ConfigReader) (_ ProcessInfoResult, err error) {
+	si := telemetry.ServiceInfo{
+		Service: props.Service,
+		Env:     props.Env,
+		Version: props.Version,
+	}
+	var ti telemetry.TracerInfo
+	defer func() {
+		f := cle.MS.Success
+		if err != nil {
+			f = cle.MS.Failure
+		}
+		// make sure the required fields are populated with at least UNKNOWN
+		if ti.Language == "" {
+			ti.Language = "UNKNOWN"
+		}
+		if ti.TracerVersion == "" {
+			ti.TracerVersion = "UNKNOWN"
+		}
+		if ti.LanguageVersion == "" {
+			ti.LanguageVersion = "UNKNOWN"
+		}
+		if si.Service == "" {
+			si.Service = "UNKNOWN"
+		}
+		err2 := f(ctx, cle.Platform, si, ti)
+		if err2 != nil {
+			// log telemetry errors, don't stop processes from being instrumented
+			cle.Logger.Error("error sending telemetry", zap.Error(err2))
+		} else {
+			cle.Logger.Debug("telemetry sent!", zap.Any("ServiceInfo", si), zap.Any("TracerInfo", ti))
+		}
+	}()
+	config, err := cr.GetConfig(ctx, props)
 	if err != nil {
 		return ProcessInfoResult{}, fmt.Errorf("error loading config: %w", err)
 	}
 
 	oi := findOffset(pi.Args)
-	logger.Debug("offset info found", zap.Any("oi", oi))
+	cle.Logger.Debug("offset info found", zap.Any("oi", oi))
 
-	var lp LangProcessor
 	langName := config.ServiceLanguage
 	if oi.name != "" && oi.name != langName {
-		logger.Debug("overriding config language",
+		cle.Logger.Debug("overriding config language",
 			zap.String("config_val", config.ServiceLanguage),
 			zap.String("found_val", oi.name))
 		langName = oi.name
 	}
+
+	ti.Language = langName
 	// if we can't figure out a language, we can't Process, so let's just return without an error, but
 	// with found set to false
 	if langName == "" {
-		logger.Debug("cannot detect language")
+		cle.Logger.Debug("cannot detect language")
 		return ProcessInfoResult{
 			ProcessInfo: pi,
 			Found:       false,
 		}, nil
 	}
-	switch langName {
-	case "java":
-		lp = Java{}
-	case "node", "nodemon":
-		lp = Node{}
-	case "python", "python3":
-		lp = Python{}
-	case "dotnet":
-		lp = DotNet{}
-	case "npm":
-		lp = NPM{}
-	default:
+	lp, ok := cle.Languages[langName]
+	if !ok {
 		return ProcessInfoResult{}, fmt.Errorf("unknown language %s", langName)
 	}
-
+	ti.TracerVersion = lp.Version()
+	if !IsInstalled(cle.InstallationLocations[langName]) {
+		return ProcessInfoResult{}, fmt.Errorf("language support not installed: %s", langName)
+	}
 	var newArgs []string
 	var additionalEnvs []string
 	if oi.pos == -1 {
@@ -90,8 +156,18 @@ func Process(ctx context.Context, env, service string, pi ProcessInfo, cr Config
 	for _, v := range pi.Envs {
 		m[v] = true
 	}
+	var hasSpanTag bool
 	for _, v := range additionalEnvs {
+		// mark spans with a tag to indicate they were injected and how they were injected
+		if strings.HasPrefix(v, "DD_TAGS=") {
+			v = fmt.Sprintf("%s,_dd.injection.mode:%s", v, cle.Platform)
+			hasSpanTag = true
+		}
+
 		m[v] = true
+	}
+	if !hasSpanTag {
+		m[fmt.Sprintf(`DD_TAGS=_dd.injection.mode:%s`, cle.Platform)] = true
 	}
 	outEnvp := make([]string, 0, len(m))
 	for k := range m {
@@ -106,6 +182,15 @@ func Process(ctx context.Context, env, service string, pi ProcessInfo, cr Config
 		},
 		Found: true,
 	}, nil
+}
+
+func IsInstalled(path string) bool {
+	// check to see if path exists
+	// (or at least there is no error when stating it).
+	if _, err := os.Stat(path); err == nil {
+		return true
+	}
+	return false
 }
 
 func buildArgsAndEnv(args []string, singleString bool, config Config, lp LangProcessor) ([]string, []string, error) {

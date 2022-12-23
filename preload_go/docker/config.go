@@ -25,6 +25,8 @@ type Config struct {
 	OutputPaths []string `yaml:"output_paths"`
 	// ConfigSources holds the ordered list of from where configurations can be loaded
 	ConfigSources string `yaml:"config_sources"`
+	// Env is the environment (analog of DD_ENV)
+	Env string `yaml:"env"`
 }
 
 // GetDefaultConfig defines the default values for the config

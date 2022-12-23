@@ -19,14 +19,20 @@ type ProcessInfoResult struct {
 }
 
 type ConfigReader interface {
-	GetConfig(ctx context.Context, env, service string) (Config, error)
+	GetConfig(ctx context.Context, props ConfigProps) (Config, error)
 }
 
-type RCConfigReader struct{}
+type ConfigProps struct {
+	Env     string
+	Service string
+	Version string
+}
 
 type Processor struct {
-	ConfigReader ConfigReader
-	Logger       *zap.Logger
+	ConfigReader      ConfigReader
+	Logger            *zap.Logger
+	CLE               CommandLineEvaluator
+	ConfigPropsFinder ConfigPropsFinder
 }
 
 // Parser finds the configuration for the launched Process. It takes in a ProcessInfo that contains the
@@ -34,18 +40,33 @@ type Processor struct {
 // run. The returned ProcessInfo is complete; it should entirely replace the passed-in ProcessInfo.
 func (p Processor) Parser(ctx context.Context, pi ProcessInfo) (ProcessInfoResult, error) {
 	// look up env+service from filename, args, envp
-	env, service, err := FindEnvAndService(p.Logger, pi)
+	props, err := p.ConfigPropsFinder.FindEnvAndService(pi)
 	if err != nil {
 		return ProcessInfoResult{}, fmt.Errorf("error in parser finding service name and env: %w", err)
 	}
-	pir, err := Process(ctx, env, service, pi, p.ConfigReader, p.Logger)
+	pir, err := p.CLE.Process(ctx, props, pi, p.ConfigReader)
 	return pir, err
+}
+
+type USMConfigPropsFinder struct {
+	Logger  *zap.Logger
+	Env     string
+	Service string
+	Version string
 }
 
 // FindEnvAndService
 // share this with USM functionality so the names match in service catalog
 // TODO
-func FindEnvAndService(logger *zap.Logger, pi ProcessInfo) (string, string, error) {
-	logger.Debug("findEnvAndService currently unimplemented")
-	return "", "", nil
+func (u USMConfigPropsFinder) FindEnvAndService(pi ProcessInfo) (ConfigProps, error) {
+	u.Logger.Debug("FindEnvAndService currently reads DD_ENV, DD_SERVICE, and DD_VERSION only")
+	return ConfigProps{
+		Env:     u.Env,
+		Service: u.Service,
+		Version: u.Version,
+	}, nil
+}
+
+type ConfigPropsFinder interface {
+	FindEnvAndService(pi ProcessInfo) (ConfigProps, error)
 }

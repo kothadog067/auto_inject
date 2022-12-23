@@ -401,7 +401,7 @@ func TestDocumentConfigReader_GetConfig(t *testing.T) {
 			dcr := DocumentConfigReader{
 				Path: d.path,
 			}
-			cfg, err := dcr.GetConfig(context.Background(), "", "")
+			cfg, err := dcr.GetConfig(context.Background(), ConfigProps{})
 			var errMsg string
 			if err != nil {
 				errMsg = err.Error()
@@ -460,8 +460,33 @@ type ConfigReaderTester struct {
 	Err    error
 }
 
-func (crt ConfigReaderTester) GetConfig(_ context.Context, _, _ string) (Config, error) {
+func (crt ConfigReaderTester) GetConfig(_ context.Context, _ ConfigProps) (Config, error) {
 	return crt.Config, crt.Err
+}
+
+func TestMultiConfigReader_ConfigPaths(t *testing.T) {
+	mcr := MultiConfigReader{CRs: []ConfigReader{
+		BucketConfigReader{Url: "s3://my_bucket"},
+		DefaultConfigReader{},
+		DocumentConfigReader{Path: "/etc/ddog/config.yaml"},
+		DefaultConfigReader{},
+		DocumentConfigReader{Path: "/etc/ddoc/configs/{env}/{service}-{version}.yml"},
+	}}
+	expected := []string{
+		"/etc/ddog/config.yaml",
+		"/etc/ddoc/configs/dev/dd-agent-7.yml",
+	}
+	paths, err := mcr.ConfigPaths(ConfigProps{
+		Env:     "dev",
+		Service: "dd-agent",
+		Version: "7",
+	})
+	if err != nil {
+		t.Error(err)
+	}
+	if diff := cmp.Diff(paths, expected); diff != "" {
+		t.Error(diff)
+	}
 }
 
 func TestMultiConfigReader_GetConfig(t *testing.T) {
@@ -520,7 +545,7 @@ func TestMultiConfigReader_GetConfig(t *testing.T) {
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			mcr := MultiConfigReader{CRs: d.configs}
-			config, err := mcr.GetConfig(context.Background(), "", "")
+			config, err := mcr.GetConfig(context.Background(), ConfigProps{})
 			var errMsg string
 			if err != nil {
 				errMsg = err.Error()

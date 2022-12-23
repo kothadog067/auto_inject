@@ -10,21 +10,34 @@ import (
 	"go.uber.org/zap"
 )
 
-type ConfiguratorFunc func(context.Context, []string, []string) (ConfigUpdates, error)
-
-func (cf ConfiguratorFunc) Config(ctx context.Context, args []string, envVars []string) (ConfigUpdates, error) {
-	return cf(ctx, args, envVars)
+type DefaultConfigurator struct {
+	Cfg               Config
+	CR                preload_go.ConfigReader
+	Logger            *zap.Logger
+	CLE               preload_go.CommandLineEvaluator
+	ConfigPropsFinder preload_go.ConfigPropsFinder
 }
 
-// Preload does nothing other than mount the injection volumes to let preloading work
-func Preload(args []string) (ConfigUpdates, error) {
-	// just add mounts
-	// - /opt/datadog/inject/ld.so.preload:/etc/ld.so.preload:ro
-	// - /opt/datadog:/opt/datadog:ro
-	return ConfigUpdates{
-		NewArgs:        args,
-		AdditionalEnvs: nil,
-		AdditionalMounts: []specs.Mount{
+func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars []string) (ConfigUpdates, error) {
+	d.Logger.Debug("Args passed in to Placeholder", zap.Strings("args", args))
+	pi := preload_go.ProcessInfo{
+		FileName: "",
+		Args:     args,
+		Envs:     envVars,
+	}
+	props, err := d.ConfigPropsFinder.FindEnvAndService(pi)
+	if err != nil {
+		return ConfigUpdates{}, err
+	}
+
+	pir, err := d.CLE.Process(ctx, props, pi, d.CR)
+	if err != nil {
+		return ConfigUpdates{}, err
+	}
+
+	if !pir.Found {
+		// if we don't find a known process name, mount the preload library and the tracer libraries and hope for the best.
+		injectMounts := []specs.Mount{
 			{
 				Destination: "/etc/ld.so.preload",
 				Type:        "none",
@@ -37,63 +50,26 @@ func Preload(args []string) (ConfigUpdates, error) {
 				Source:      "/opt/datadog",
 				Options:     []string{"bind", "ro"},
 			},
-		},
-	}, nil
-}
-
-type DefaultConfigurator struct {
-	Cfg    Config
-	CR     preload_go.ConfigReader
-	Logger *zap.Logger
-}
-
-func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars []string) (ConfigUpdates, error) {
-	d.Logger.Debug("Args passed in to Placeholder", zap.Strings("args", args))
-	pi := preload_go.ProcessInfo{
-		FileName: "",
-		Args:     args,
-		Envs:     envVars,
-	}
-	env, service, err := preload_go.FindEnvAndService(d.Logger, pi)
-	if err != nil {
-		return ConfigUpdates{}, err
-	}
-
-	pir, err := preload_go.Process(ctx, env, service, pi, d.CR, d.Logger)
-	if err != nil {
-		return ConfigUpdates{}, err
-	}
-
-	if !pir.Found {
-		// if we don't find a known process name, mount the preload library and the tracer libraries and hope for the best.
+		}
+		// need to create a mount for each potential config path on local disk.
+		injectMounts = append(injectMounts, d.buildLocalDocMounts(props)...)
+		additionalEnvs := []string{
+			fmt.Sprintf("DD_CONFIG_SOURCES=%s", d.Cfg.ConfigSources),
+			fmt.Sprintf("DD_INJECT_DEBUG=%v", strings.EqualFold(d.Cfg.LogLevel, "debug")),
+			fmt.Sprintf("DD_OUTPUT_PATHS=%s", strings.Join(d.Cfg.OutputPaths, ",")),
+		}
+		additionalEnvs = append(additionalEnvs, maybeAddVars(props, envVars)...)
 		return ConfigUpdates{
-			NewArgs: args,
-			AdditionalMounts: []specs.Mount{
-				{
-					Destination: "/etc/ld.so.preload",
-					Type:        "none",
-					Source:      "/opt/datadog/inject/ld.so.preload",
-					Options:     []string{"bind", "ro"},
-				},
-				{
-					Destination: "/opt/datadog",
-					Type:        "none",
-					Source:      "/opt/datadog",
-					Options:     []string{"bind", "ro"},
-				},
-			},
-			AdditionalEnvs: []string{
-				fmt.Sprintf("DD_CONFIG_SOURCES=%s", d.Cfg.ConfigSources),
-				fmt.Sprintf("DD_INJECT_DEBUG=%v", strings.EqualFold(d.Cfg.LogLevel, "debug")),
-				fmt.Sprintf("DD_OUTPUT_PATHS=%s", strings.Join(d.Cfg.OutputPaths, ",")),
-			},
+			NewArgs:          args,
+			AdditionalMounts: injectMounts,
+			AdditionalEnvs:   additionalEnvs,
 		}, nil
 	}
 
 	// if we instrument, then we don't need to mount the preload library, just the tracing libraries!
 	return ConfigUpdates{
 		NewArgs:        pir.Args,
-		AdditionalEnvs: pir.Envs,
+		AdditionalEnvs: append(pir.Envs, maybeAddVars(props, pir.Envs)...),
 		AdditionalMounts: []specs.Mount{
 			{
 				Destination: "/opt/datadog",
@@ -105,12 +81,64 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 	}, nil
 }
 
-func DoNothing(logger *zap.Logger, args []string) (ConfigUpdates, error) {
-	logger.Debug("Args passed in to DoNothing", zap.Strings("args", args))
+func (d DefaultConfigurator) buildLocalDocMounts(props preload_go.ConfigProps) []specs.Mount {
+	var paths []string
+	switch cr := d.CR.(type) {
+	case interface {
+		ConfigPath(props preload_go.ConfigProps) (string, error)
+	}:
+		path, err := cr.ConfigPath(props)
+		if err != nil {
+			d.Logger.Warn("unable to add additional paths", zap.Error(err))
+			return nil
+		}
+		paths = []string{path}
+	case interface {
+		ConfigPaths(props preload_go.ConfigProps) ([]string, error)
+	}:
+		var err error
+		paths, err = cr.ConfigPaths(props)
+		if err != nil {
+			d.Logger.Warn("unable to add additional paths", zap.Error(err))
+			return nil
+		}
+	default:
+		return nil
+	}
+	var out []specs.Mount
+	for _, path := range paths {
+		out = append(out, specs.Mount{
+			Destination: path,
+			Type:        "none",
+			Source:      path,
+			Options:     []string{"bind", "ro"},
+		})
+	}
+	return out
+}
 
-	return ConfigUpdates{
-		NewArgs:          args,
-		AdditionalEnvs:   nil,
-		AdditionalMounts: nil,
-	}, nil
+func maybeAddVars(props preload_go.ConfigProps, vars []string) []string {
+	var hasEnv, hasService, hasVersion bool
+	for _, v := range vars {
+		if strings.HasPrefix(v, "DD_ENV=") {
+			hasEnv = true
+		}
+		if strings.HasPrefix(v, "DD_SERVICE=") {
+			hasService = true
+		}
+		if strings.HasPrefix(v, "DD_VERSION=") {
+			hasVersion = true
+		}
+	}
+	var out []string
+	if !hasEnv && props.Env != "" {
+		out = append(out, "DD_ENV="+props.Env)
+	}
+	if !hasService && props.Service != "" {
+		out = append(out, "DD_SERVICE="+props.Service)
+	}
+	if !hasVersion && props.Version != "" {
+		out = append(out, "DD_VERSION="+props.Version)
+	}
+	return out
 }

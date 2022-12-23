@@ -19,17 +19,11 @@ type DocumentConfigReader struct {
 const maxFileSize = 100 * 1024 // 100K
 
 // GetConfig pulls the configuration for a service from local disk and applies it to the corresponding Process.
-func (dcr DocumentConfigReader) GetConfig(ctx context.Context, env, service string) (Config, error) {
-	var fullPath = dcr.Path
+func (dcr DocumentConfigReader) GetConfig(ctx context.Context, props ConfigProps) (Config, error) {
 	var config Config
-	var err error
-	if fullPath == "" {
-		var dir string
-		dir, err = os.Getwd()
-		if err != nil {
-			return config, err
-		}
-		fullPath = dir + string(os.PathSeparator) + "dd_config"
+	fullPath, err := dcr.ConfigPath(props)
+	if err != nil {
+		return config, err
 	}
 
 	var data []byte
@@ -55,6 +49,25 @@ func (dcr DocumentConfigReader) GetConfig(ctx context.Context, env, service stri
 		return config, os.ErrNotExist
 	}
 	return yamlProcessor(data)
+}
+
+func (dcr DocumentConfigReader) ConfigPath(props ConfigProps) (string, error) {
+	var fullPath = dcr.Path
+	var err error
+	if fullPath == "" {
+		var dir string
+		dir, err = os.Getwd()
+		if err != nil {
+			return "", err
+		}
+		fullPath = dir + string(os.PathSeparator) + "dd_config"
+	}
+
+	// do variable substitution
+	fullPath = strings.ReplaceAll(fullPath, "{env}", props.Env)
+	fullPath = strings.ReplaceAll(fullPath, "{service}", props.Service)
+	fullPath = strings.ReplaceAll(fullPath, "{version}", props.Version)
+	return fullPath, nil
 }
 
 func readFile(fullPath string) ([]byte, error) {
@@ -83,10 +96,10 @@ type MultiConfigReader struct {
 
 var ErrNoConfig = errors.New("no valid config")
 
-func (mcr MultiConfigReader) GetConfig(ctx context.Context, env, service string) (Config, error) {
+func (mcr MultiConfigReader) GetConfig(ctx context.Context, props ConfigProps) (Config, error) {
 	var me error
 	for _, v := range mcr.CRs {
-		config, err := v.GetConfig(ctx, env, service)
+		config, err := v.GetConfig(ctx, props)
 		// return if there's no error
 		if err == nil {
 			return config, nil
@@ -95,6 +108,20 @@ func (mcr MultiConfigReader) GetConfig(ctx context.Context, env, service string)
 	}
 	me = multierr.Append(me, ErrNoConfig)
 	return Config{}, me
+}
+
+func (mcr MultiConfigReader) ConfigPaths(props ConfigProps) ([]string, error) {
+	var out []string
+	for _, v := range mcr.CRs {
+		if dcr, ok := v.(DocumentConfigReader); ok {
+			path, err := dcr.ConfigPath(props)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, path)
+		}
+	}
+	return out, nil
 }
 
 func BuildConfigReader(logger *zap.Logger, location string) ConfigReader {

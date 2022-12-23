@@ -5,6 +5,8 @@ import (
 	"os"
 	"strings"
 
+	"github.com/datadog/preload_go/telemetry"
+
 	"github.com/datadog/preload_go"
 	"github.com/datadog/preload_go/docker"
 	"github.com/opencontainers/runtime-spec/specs-go"
@@ -36,8 +38,9 @@ func main() {
 	logger.Debug("arguments", zap.Strings("args", os.Args))
 	defer logger.Debug("exiting runc wrapper")
 
+	id := os.Args[len(os.Args)-1]
 	cr := preload_go.BuildConfigReader(logger, cfg.ConfigSources)
-
+	cle := preload_go.NewCommandLineEvaluator(logger, "http://localhost/telemetry/proxy/api/v2/apmtelemetry", telemetry.Docker)
 	p := docker.Processor{
 		Logger:     logger,
 		Args:       os.Args,
@@ -47,6 +50,13 @@ func main() {
 			Cfg:    cfg,
 			CR:     cr,
 			Logger: logger,
+			CLE:    cle,
+			ConfigPropsFinder: docker.ConfigPropsFinder{
+				Logger:          logger,
+				ContainerID:     id,
+				Env:             cfg.Env,
+				ContainerLoader: docker.DockerLoadContainer,
+			},
 		},
 	}
 

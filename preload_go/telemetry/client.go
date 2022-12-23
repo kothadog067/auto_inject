@@ -1,0 +1,231 @@
+// Unless explicitly stated otherwise all files in this repository are licensed
+// under the Apache License Version 2.0.
+// This product includes software developed at Datadog (https://www.datadoghq.com/).
+// Copyright 2022 Datadog, Inc.
+
+// Package telemetry implements a client for sending telemetry information to
+// Datadog regarding usage of an APM library such as tracing or profiling.
+package telemetry
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"sync/atomic"
+	"time"
+
+	"github.com/datadog/preload_go/telemetry/internal"
+	"github.com/datadog/preload_go/telemetry/internal/osinfo"
+	"github.com/google/uuid"
+)
+
+type Client struct {
+	// URL for the Datadog agent telemetry endpoint
+	URL string
+
+	Client *http.Client
+}
+
+type ClientConfig struct {
+	URL string
+}
+
+// URL path is "telemetry/proxy/api/v2/apmtelemetry"
+
+func NewClient(config ClientConfig) *Client {
+	return &Client{
+		URL: config.URL,
+		Client: &http.Client{
+			// We copy the transport to avoid using the default one, as it might be
+			// augmented with tracing, and we don't want these calls to be recorded.
+			// See https://golang.org/pkg/net/http/#DefaultTransport .
+			Transport: &http.Transport{
+				Proxy: http.ProxyFromEnvironment,
+				DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+					d := &net.Dialer{
+						Timeout:   30 * time.Second,
+						KeepAlive: 30 * time.Second,
+					}
+					return d.DialContext(ctx, "unix", "/opt/datadog/inject/apm.socket")
+				},
+				MaxIdleConns:          100,
+				IdleConnTimeout:       90 * time.Second,
+				TLSHandshakeTimeout:   10 * time.Second,
+				ExpectContinueTimeout: 1 * time.Second,
+			},
+			Timeout: 5 * time.Second,
+		},
+	}
+}
+
+type metricKind string
+
+var (
+	metricKindCount metricKind = "count"
+)
+
+type metric struct {
+	name  string
+	kind  metricKind
+	value float64
+	// Unix timestamp
+	ts     float64
+	tags   []string
+	common bool
+}
+
+// makeMetric adds the value to a count with the given name and tags. If the metric
+// is not language-specific, common should be set to true
+func makeMetric(name string, value float64, tags []string, common bool) metric {
+	m := metric{
+		name:   name,
+		kind:   metricKindCount,
+		tags:   append([]string(nil), tags...),
+		common: common,
+		value:  value,
+		ts:     float64(time.Now().Unix()),
+	}
+	return m
+}
+
+// buildMetricRequest sends any outstanding telemetry messages and aggregated metrics to be
+// sent to the backend. Requests are sent in the background. Should be called
+// with c.mu locked
+func (ms *MetricSender) buildMetricRequest(m metric, si ServiceInfo, ti TracerInfo) *Request {
+	r := ms.newRequest(si, ti)
+	payload := &Metrics{
+		Namespace:   "tracers",
+		LibLanguage: ti.Language,
+		LibVersion:  ti.TracerVersion,
+	}
+	s := Series{
+		Metric: m.name,
+		Type:   string(m.kind),
+		Tags:   m.tags,
+		Common: m.common,
+	}
+	s.Points = [][2]float64{{m.ts, m.value}}
+	payload.Series = append(payload.Series, s)
+	r.Payload = payload
+	return r
+}
+
+type ServiceInfo struct {
+	Service string
+	Env     string
+	Version string
+}
+
+type TracerInfo struct {
+	Language        string
+	TracerVersion   string
+	LanguageVersion string
+}
+
+// newRequests populates a request with the common fields shared by all requests
+// sent through this Client
+func (ms *MetricSender) newRequest(si ServiceInfo, ti TracerInfo) *Request {
+	seqID := atomic.AddInt64(&ms.seqID, 1)
+	hostname, _ := os.Hostname()
+	return &Request{
+		APIVersion:  "v1",
+		RequestType: RequestTypeGenerateMetrics,
+		TracerTime:  time.Now().Unix(),
+		RuntimeID:   uuid.New().String(),
+		SeqID:       seqID,
+		Application: Application{
+			ServiceName:     si.Service,
+			Env:             si.Env,
+			ServiceVersion:  si.Version,
+			TracerVersion:   ti.TracerVersion,
+			LanguageName:    ti.Language,
+			LanguageVersion: ti.LanguageVersion,
+		},
+		Host: Host{
+			Hostname:    hostname,
+			ContainerID: internal.ContainerID(),
+			OS:          osinfo.OSName(),
+			OSVersion:   osinfo.OSVersion(),
+		},
+	}
+}
+
+// submit posts a telemetry request to the backend
+func (c *Client) submit(ctx context.Context, r *Request) error {
+	b, err := json.Marshal(r)
+	if err != nil {
+		return err
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.URL, bytes.NewReader(b))
+	if err != nil {
+		return err
+	}
+	req.Header = http.Header{
+		"Content-Type":              {"application/json"},
+		"DD-Telemetry-API-Version":  {"v1"},
+		"DD-Telemetry-Request-Type": {string(r.RequestType)},
+	}
+	req.ContentLength = int64(len(b))
+
+	resp, err := c.Client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusAccepted && resp.StatusCode != http.StatusOK {
+		return errBadStatus(resp.StatusCode)
+	}
+	return nil
+}
+
+type errBadStatus int
+
+func (e errBadStatus) Error() string { return fmt.Sprintf("bad HTTP response status %d", e) }
+
+/*
+https://github.com/DataDog/instrumentation-telemetry-api-docs/blob/main/GeneratedDocumentation/ApiDocs/v1/producing-telemetry.md#generate-metrics
+*/
+
+type MetricSender struct {
+	Client *Client
+	seqID  int64
+}
+
+// Success is called to report that a tracer injection was successful.
+func (ms *MetricSender) Success(ctx context.Context, platform Platform, si ServiceInfo, ti TracerInfo) error {
+	return ms.doSend(ctx, platform, si, ti, "success")
+}
+
+func (ms *MetricSender) doSend(ctx context.Context, platform Platform, si ServiceInfo, ti TracerInfo, status string) error {
+	m := makeMetric(
+		fmt.Sprintf("%s_lib_injection.%s", platform, status),
+		1,
+		[]string{
+			fmt.Sprintf("language:%s", ti.Language),
+			fmt.Sprintf("version:%s", ti.TracerVersion)},
+		true)
+	r := ms.buildMetricRequest(m, si, ti)
+	err := ms.Client.submit(ctx, r)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+// Failure is called to report that a tracer injection was unsuccessful.
+func (ms *MetricSender) Failure(ctx context.Context, platform Platform, si ServiceInfo, ti TracerInfo) error {
+	return ms.doSend(ctx, platform, si, ti, "failure")
+}
+
+type Platform string
+
+const (
+	Direct Platform = "host"
+	Docker Platform = "docker"
+	K8S    Platform = "k8s"
+)

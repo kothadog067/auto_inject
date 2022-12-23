@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/datadog/preload_go/telemetry"
+
 	"github.com/datadog/preload_go"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
@@ -29,6 +31,9 @@ const (
 	configSources = "DD_CONFIG_SOURCES"
 	debugFlag     = "DD_INJECT_DEBUG"
 	outputPaths   = "DD_OUTPUT_PATHS"
+	env           = "DD_ENV"
+	service       = "DD_SERVICE"
+	version       = "DD_VERSION"
 )
 
 //go:generate go run ../deny_builder
@@ -91,7 +96,18 @@ func main() {
 		return
 	}
 
-	p := preload_go.Processor{Logger: logger, ConfigReader: cr}
+	cle := preload_go.NewCommandLineEvaluator(logger, "http://localhost/telemetry/proxy/api/v2/apmtelemetry", telemetry.Direct)
+	p := preload_go.Processor{
+		Logger:       logger,
+		ConfigReader: cr,
+		CLE:          cle,
+		ConfigPropsFinder: preload_go.USMConfigPropsFinder{
+			Logger:  logger,
+			Env:     cfg.Env,
+			Service: cfg.Service,
+			Version: cfg.Version,
+		},
+	}
 	updates, err := p.Parser(ctx, preload_go.ProcessInfo{FileName: inFilename, Args: inArgs, Envs: inEnvp})
 	if err != nil {
 		logger.Error("error when parsing", zap.Error(err))
@@ -103,6 +119,7 @@ func main() {
 		exitCode = 1
 		return
 	}
+	logger.Debug("results", zap.Any("updates", updates))
 
 	// write output file
 	err = writeFile(guid, updates.FileName, updates.Args, updates.Envs)
@@ -115,6 +132,9 @@ func main() {
 type EnvConfig struct {
 	LogLevel    zapcore.Level
 	OutputPaths []string
+	Env         string
+	Service     string
+	Version     string
 }
 
 var positive = map[string]bool{
@@ -139,6 +159,9 @@ func getConfig() EnvConfig {
 	return EnvConfig{
 		LogLevel:    logLevel,
 		OutputPaths: paths,
+		Env:         os.Getenv(env),
+		Service:     os.Getenv(service),
+		Version:     os.Getenv(version),
 	}
 }
 

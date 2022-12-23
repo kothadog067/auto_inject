@@ -3,6 +3,7 @@ package preload_go
 import (
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 )
 
@@ -28,6 +29,21 @@ func checkAddStringSlice(s []string, key string, value []string, sep string) []s
 }
 
 type DotNet struct{}
+
+func (DotNet) Version() string {
+	data, _ := os.ReadFile("")
+	return string(data)
+}
+
+// Names returns a slice of the names of the launching process
+func (DotNet) Names() []string {
+	return []string{"dotnet"}
+}
+
+// InstallationLocation returns the location where the tracer library is installed on the host file system
+func (DotNet) InstallationLocation() string {
+	return "/opt/datadog/tracer/Datadog.Tracer.Native.so"
+}
 
 func (DotNet) LanguageSupport() ([]string, []string) {
 	return nil,
@@ -55,7 +71,6 @@ func (DotNet) Configuration(config Config) ([]string, []string) {
 	outEnv = checkAddFloat(outEnv, "DD_TRACE_SAMPLE_RATE", config.TracingSamplingRate)
 	outEnv = checkAddVal(outEnv, "DD_TRACE_RATE_LIMIT", config.TracingRateLimit)
 
-	config.TracingTags = append(config.TracingTags, "DD_INJECTION:true")
 	outEnv = checkAddStringSlice(outEnv, "DD_TAGS", config.TracingTags, ",")
 
 	if config.TracingServiceMapping != nil {
@@ -104,6 +119,21 @@ func buildTraceServiceMapping(entries []TracingServiceMapEntry) string {
 
 type Python struct{}
 
+func (Python) Version() string {
+	data, _ := os.ReadFile("")
+	return string(data)
+}
+
+// Names returns a slice of the names of the launching process
+func (Python) Names() []string {
+	return []string{"python", "python3"}
+}
+
+// InstallationLocation returns the location where the tracer library is installed on the host file system
+func (Python) InstallationLocation() string {
+	return "/opt/datadog/inject/does_not_exit"
+}
+
 // LanguageSupport TODO
 func (Python) LanguageSupport() ([]string, []string) {
 	/*
@@ -119,6 +149,21 @@ func (Python) Configuration(config Config) ([]string, []string) {
 }
 
 type Node struct{}
+
+func (Node) Version() string {
+	data, _ := os.ReadFile("")
+	return string(data)
+}
+
+// Names returns a slice of the names of the launching process
+func (Node) Names() []string {
+	return []string{"node", "nodemon"}
+}
+
+// InstallationLocation returns the location where the tracer library is installed on the host file system
+func (Node) InstallationLocation() string {
+	return "/opt/datadog/inject/node_modules/dd-trace/init.js"
+}
 
 func (Node) LanguageSupport() ([]string, []string) {
 	return []string{
@@ -144,7 +189,6 @@ func (Node) Configuration(config Config) ([]string, []string) {
 	outEnv = checkAddFloat(outEnv, "DD_TRACE_SAMPLE_RATE", config.TracingSamplingRate)
 	outEnv = checkAddVal(outEnv, "DD_TRACE_RATE_LIMIT", config.TracingRateLimit)
 
-	config.TracingTags = append(config.TracingTags, "DD_INJECTION:true")
 	outEnv = checkAddStringSlice(outEnv, "DD_TAGS", config.TracingTags, ",")
 
 	if config.TracingServiceMapping != nil {
@@ -177,6 +221,11 @@ type NPM struct {
 	Node
 }
 
+// Names returns a slice of the names of the launching process
+func (NPM) Names() []string {
+	return []string{"npm"}
+}
+
 func (NPM) Adjust(args []string) (int, error) {
 	if len(args) < 2 {
 		return 0, ErrSkipInjection
@@ -194,6 +243,21 @@ func (NPM) Adjust(args []string) (int, error) {
 }
 
 type Java struct{}
+
+func (Java) Version() string {
+	data, _ := os.ReadFile("")
+	return string(data)
+}
+
+// Names returns a slice of the names of the launching process
+func (Java) Names() []string {
+	return []string{"java"}
+}
+
+// InstallationLocation returns the location where the tracer library is installed on the host file system
+func (Java) InstallationLocation() string {
+	return "/opt/datadog/inject/dd-java-agent.jar"
+}
 
 func (Java) LanguageSupport() ([]string, []string) {
 	return []string{"-javaagent:/opt/datadog/inject/dd-java-agent.jar"},
@@ -218,7 +282,6 @@ func (Java) Configuration(config Config) ([]string, []string) {
 
 	// config.TracingRateLimit not supported in Java
 
-	config.TracingTags = append(config.TracingTags, "DD_INJECTION:true")
 	outEnv = checkAddStringSlice(outEnv, "DD_TAGS", config.TracingTags, ",")
 
 	if config.TracingServiceMapping != nil {
@@ -247,4 +310,29 @@ func (Java) Configuration(config Config) ([]string, []string) {
 	}
 
 	return outArgs, outEnv
+}
+
+type MVN struct {
+	Java
+}
+
+// Names returns a slice of the names of the launching process
+func (MVN) Names() []string {
+	return []string{"mvn"}
+}
+
+func (MVN) Adjust(args []string) (int, error) {
+	if len(args) < 2 {
+		return 0, ErrSkipInjection
+	}
+	switch args[1] {
+	case "spring-boot:run":
+		return 1, nil
+	}
+	return 0, ErrSkipInjection
+}
+
+func (MVN) LanguageSupport() ([]string, []string) {
+	return []string{`-Dspring-boot.run.jvmArguments="-javaagent:/opt/datadog/inject/dd-java-agent.jar"`},
+		[]string{"DD_TRACE_AGENT_URL=unix:///opt/datadog/inject/apm.socket"}
 }

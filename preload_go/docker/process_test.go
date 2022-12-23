@@ -1,0 +1,167 @@
+package docker
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/datadog/preload_go"
+	"github.com/docker/docker/api/types"
+	"github.com/google/go-cmp/cmp"
+	"go.uber.org/zap"
+)
+
+func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
+	logger := zap.NewNop()
+	containerIDGood := "ID123"
+	containerIDNone := "ID456"
+	containerIDMulti := "ID789"
+	containerIDError := "ERROR"
+	data := []struct {
+		name        string
+		env         string
+		containerID string
+		pi          preload_go.ProcessInfo
+		props       preload_go.ConfigProps
+		errMsg      string
+	}{
+		{
+			name:        "all_vals",
+			env:         "ignore",
+			containerID: containerIDGood,
+			pi: preload_go.ProcessInfo{
+				Envs: []string{
+					"DD_ENV=dev",
+					"DD_SERVICE=my_service",
+					"DD_VERSION=1.0",
+				},
+			},
+			props: preload_go.ConfigProps{
+				Env:     "dev",
+				Service: "my_service",
+				Version: "1.0",
+			},
+			errMsg: "",
+		},
+		{
+			name:        "no_env",
+			env:         "ignore",
+			containerID: containerIDGood,
+			pi: preload_go.ProcessInfo{
+				Envs: []string{
+					"DD_SERVICE=my_service",
+					"DD_VERSION=1.0",
+				},
+			},
+			props: preload_go.ConfigProps{
+				Env:     "ignore",
+				Service: "my_service",
+				Version: "1.0",
+			},
+			errMsg: "",
+		},
+		{
+			name:        "no_service",
+			env:         "ignore",
+			containerID: containerIDGood,
+			pi: preload_go.ProcessInfo{
+				Envs: []string{
+					"DD_ENV=dev",
+				},
+			},
+			props: preload_go.ConfigProps{
+				Env:     "dev",
+				Service: "dd-agent",
+				Version: "7",
+			},
+			errMsg: "",
+		},
+		{
+			name:        "error",
+			env:         "ignore",
+			containerID: containerIDError,
+			pi: preload_go.ProcessInfo{
+				Envs: []string{
+					"DD_ENV=dev",
+				},
+			},
+			props:  preload_go.ConfigProps{},
+			errMsg: "error found",
+		},
+		{
+			name:        "no_container",
+			env:         "ignore",
+			containerID: containerIDNone,
+			pi: preload_go.ProcessInfo{
+				Envs: []string{
+					"DD_ENV=dev",
+				},
+			},
+			props:  preload_go.ConfigProps{},
+			errMsg: "no container found for id ID456",
+		},
+		{
+			name:        "multi_container",
+			env:         "ignore",
+			containerID: containerIDMulti,
+			pi: preload_go.ProcessInfo{
+				Envs: []string{
+					"DD_ENV=dev",
+				},
+			},
+			props: preload_go.ConfigProps{
+				Env:     "dev",
+				Service: "dd-agent",
+				Version: "7",
+			},
+			errMsg: "",
+		},
+	}
+	containerLoader := func(ctx context.Context, containerID string) ([]types.Container, error) {
+		switch containerID {
+		case containerIDGood:
+			return []types.Container{
+				{
+					Image: "dd-agent:7",
+				},
+			}, nil
+		case containerIDNone:
+			return nil, nil
+		case containerIDMulti:
+			return []types.Container{
+				{
+					Image: "dd-agent:7",
+				},
+				{
+					Image: "java-tracer:1.5",
+				},
+			}, nil
+		}
+		return nil, errors.New("error found")
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			cpf := ConfigPropsFinder{
+				Logger:          logger,
+				ContainerID:     d.containerID,
+				Env:             d.env,
+				ContainerLoader: containerLoader,
+			}
+			props, err := cpf.FindEnvAndService(d.pi)
+			var errMsg string
+			if err != nil {
+				errMsg = err.Error()
+			}
+			if diff := cmp.Diff(props, d.props); diff != "" {
+				t.Error(diff)
+			}
+			if diff := cmp.Diff(errMsg, d.errMsg); diff != "" {
+				t.Error(errMsg)
+			}
+		})
+	}
+}
+
+func TestConfigPropsFinder_getImageInfo(t *testing.T) {
+
+}

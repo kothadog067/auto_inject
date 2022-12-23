@@ -110,7 +110,7 @@ func TestDotNet_Configuration(t *testing.T) {
 			name:   "empty",
 			in:     Config{},
 			outCmd: nil,
-			outEnv: []string{"DD_TAGS=DD_INJECTION:true"},
+			outEnv: nil,
 		},
 		{
 			name: "everything",
@@ -169,7 +169,7 @@ func TestDotNet_Configuration(t *testing.T) {
 				"DD_RUNTIME_METRICS_ENABLED=true",
 				"DD_TRACE_SAMPLE_RATE=1.00",
 				"DD_TRACE_RATE_LIMIT=50",
-				"DD_TAGS=tag=value,tag2,DD_INJECTION:true",
+				"DD_TAGS=tag=value,tag2",
 				"DD_TRACE_SERVICE_MAPPING=mysql:test-mysql, postgres:my-postgres",
 				"DD_TRACE_HEADER_TAGS=header1:tag1, header2:tag2",
 				"DD_TRACE_PARTIAL_FLUSH_MIN_SPANS=10",
@@ -208,7 +208,7 @@ func TestJava_Configuration(t *testing.T) {
 			name:   "empty",
 			in:     Config{},
 			outCmd: nil,
-			outEnv: []string{"DD_TAGS=DD_INJECTION:true"},
+			outEnv: nil,
 		},
 		{
 			name: "everything",
@@ -266,7 +266,7 @@ func TestJava_Configuration(t *testing.T) {
 				"DD_LOGS_INJECTION=true",
 				"DD_TRACE_HEALTH_METRICS_ENABLED=true",
 				"DD_TRACE_SAMPLE_RATE=1.00",
-				"DD_TAGS=tag=value,tag2,DD_INJECTION:true",
+				"DD_TAGS=tag=value,tag2",
 				"DD_SERVICE_MAPPING=mysql:test-mysql, postgres:my-postgres",
 				"DD_TRACE_AGENT_TIMEOUT=20",
 				"DD_TRACE_HEADER_TAGS=header1:tag1, header2:tag2",
@@ -290,6 +290,100 @@ func TestJava_Configuration(t *testing.T) {
 		})
 	}
 }
+func TestMVN_Configuration(t *testing.T) {
+	one := 1.0
+	data := []struct {
+		name   string
+		in     Config
+		outCmd []string
+		outEnv []string
+	}{
+		{
+			name:   "empty",
+			in:     Config{},
+			outCmd: nil,
+			outEnv: nil,
+		},
+		{
+			name: "everything",
+			in: Config{
+				Version:             1,
+				ServiceLanguage:     "java",
+				Tracing:             boolP(true),
+				LogInjection:        boolP(true),
+				HealthMetrics:       boolP(true),
+				RuntimeMetrics:      boolP(true),
+				TracingSamplingRate: &one,
+				TracingRateLimit:    intP(50),
+				TracingTags:         []string{"tag=value", "tag2"},
+				TracingServiceMapping: []TracingServiceMapEntry{
+					{
+						FromKey: "mysql",
+						ToName:  "test-mysql",
+					},
+					{
+						FromKey: "postgres",
+						ToName:  "my-postgres",
+					},
+				},
+				TracingAgentTimeout: intP(20),
+				TracingHeaderTags: []TracingHeaderTagEntry{
+					{
+						Header:  "header1",
+						TagName: "tag1",
+					},
+					{
+						Header:  "header2",
+						TagName: "tag2",
+					},
+				},
+				TracingPartialFlushMinSpans:    intP(10),
+				TracingDebug:                   boolP(true),
+				TracingLogLevel:                stringP("debug"),
+				TracingMethods:                 []string{"package.ClassName[method1,method2,...]", "AnonymousClass$1[call]", "package.ClassName[*]"},
+				TracingPropagationStyleInject:  []string{"Datadog", "B3", "W3C"},
+				TracingPropagationStyleExtract: []string{"Datadog", "B3", "W3C"},
+				AdditionalEnvironmentVariables: []AdditionalEnvironmentVariable{
+					{
+						Key:   "env1",
+						Value: "val1",
+					},
+					{
+						Key:   "env2",
+						Value: "val2",
+					},
+				},
+			},
+			outCmd: nil,
+			outEnv: []string{
+				"DD_TRACE_ENABLED=true",
+				"DD_LOGS_INJECTION=true",
+				"DD_TRACE_HEALTH_METRICS_ENABLED=true",
+				"DD_TRACE_SAMPLE_RATE=1.00",
+				"DD_TAGS=tag=value,tag2",
+				"DD_SERVICE_MAPPING=mysql:test-mysql, postgres:my-postgres",
+				"DD_TRACE_AGENT_TIMEOUT=20",
+				"DD_TRACE_HEADER_TAGS=header1:tag1, header2:tag2",
+				"DD_TRACE_PARTIAL_FLUSH_MIN_SPANS=10",
+				"DD_TRACE_METHODS=package.ClassName[method1,method2,...];AnonymousClass$1[call];package.ClassName[*]",
+				"env1=val1",
+				"env2=val2",
+			},
+		},
+	}
+	m := MVN{}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			outCmd, outEnv := m.Configuration(d.in)
+			if diff := cmp.Diff(outCmd, d.outCmd); diff != "" {
+				t.Error(diff)
+			}
+			if diff := cmp.Diff(outEnv, d.outEnv); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
+}
 
 func TestNode_Configuration(t *testing.T) {
 	one := 1.0
@@ -303,7 +397,7 @@ func TestNode_Configuration(t *testing.T) {
 			name:   "empty",
 			in:     Config{},
 			outCmd: nil,
-			outEnv: []string{"DD_TAGS=DD_INJECTION:true"},
+			outEnv: nil,
 		},
 		{
 			name: "everything",
@@ -362,7 +456,7 @@ func TestNode_Configuration(t *testing.T) {
 				"DD_RUNTIME_METRICS_ENABLED=true",
 				"DD_TRACE_SAMPLE_RATE=1.00",
 				"DD_TRACE_RATE_LIMIT=50",
-				"DD_TAGS=tag=value,tag2,DD_INJECTION:true",
+				"DD_TAGS=tag=value,tag2",
 				"DD_SERVICE_MAPPING=mysql:test-mysql, postgres:my-postgres",
 				"DD_TRACE_PARTIAL_FLUSH_MIN_SPANS=10",
 				"DD_TRACE_DEBUG=true",

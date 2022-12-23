@@ -99,7 +99,11 @@ func TestUploadLocalTestConfigs(t *testing.T) {
 	for i, tt := range tests {
 		t.Run(fmt.Sprint(i), func(t *testing.T) {
 			bcr := BucketConfigReader{tt.inputURL}
-			actualConfig, err := bcr.GetConfig(context.TODO(), tt.inputEnv, tt.inputService)
+			actualConfig, err := bcr.GetConfig(context.TODO(), ConfigProps{
+				Env:     tt.inputEnv,
+				Service: tt.inputService,
+				Version: "",
+			})
 			if (err != nil) != tt.wantErr {
 				t.Errorf("BucketConfigReader.GetConfig() error = %v, wantErr %v", err, tt.wantErr)
 				return

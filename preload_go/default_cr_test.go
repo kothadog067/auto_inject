@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 
+	"github.com/datadog/preload_go/telemetry"
+
 	"go.uber.org/zap"
 
 	"github.com/google/go-cmp/cmp"
@@ -98,7 +100,7 @@ func Test_findOffset(t *testing.T) {
 	}
 }
 
-func Test_process(t *testing.T) {
+func TestCLIEvaluator_Process(t *testing.T) {
 	data := []struct {
 		name   string
 		pi     ProcessInfo
@@ -122,7 +124,7 @@ func Test_process(t *testing.T) {
 						"DD_LOGS_INJECTION=true",
 						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
 						"DD_TRACE_SAMPLE_RATE=1.00",
-						"DD_TAGS=DD_INJECTION:true",
+						"DD_TAGS=_dd.injection.mode:docker",
 					},
 				},
 				Found: true,
@@ -146,7 +148,7 @@ func Test_process(t *testing.T) {
 						"DD_LOGS_INJECTION=true",
 						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
 						"DD_TRACE_SAMPLE_RATE=1.00",
-						"DD_TAGS=DD_INJECTION:true",
+						"DD_TAGS=_dd.injection.mode:docker",
 					},
 				},
 				Found: true,
@@ -168,10 +170,10 @@ func Test_process(t *testing.T) {
 						"DD_RUNTIME_METRICS_ENABLED=true",
 						"DD_TRACE_SAMPLE_RATE=1.00",
 						"DD_TRACE_RATE_LIMIT=1",
-						"DD_TAGS=DD_INJECTION:true",
 						"DD_TRACE_AGENT_URL=unix:///opt/datadog/inject/apm.socket",
 						"DD_TRACING_ENABLED=true",
 						"DD_LOGS_INJECTION=true",
+						"DD_TAGS=_dd.injection.mode:docker",
 					},
 				},
 				Found: true,
@@ -193,10 +195,10 @@ func Test_process(t *testing.T) {
 						"DD_RUNTIME_METRICS_ENABLED=true",
 						"DD_TRACE_SAMPLE_RATE=1.00",
 						"DD_TRACE_RATE_LIMIT=1",
-						"DD_TAGS=DD_INJECTION:true",
 						"DD_TRACE_AGENT_URL=unix:///opt/datadog/inject/apm.socket",
 						"DD_TRACING_ENABLED=true",
 						"DD_LOGS_INJECTION=true",
+						"DD_TAGS=_dd.injection.mode:docker",
 					},
 				},
 				Found: true,
@@ -218,10 +220,10 @@ func Test_process(t *testing.T) {
 						"DD_RUNTIME_METRICS_ENABLED=true",
 						"DD_TRACE_SAMPLE_RATE=1.00",
 						"DD_TRACE_RATE_LIMIT=1",
-						"DD_TAGS=DD_INJECTION:true",
 						"DD_TRACE_AGENT_URL=unix:///opt/datadog/inject/apm.socket",
 						"DD_TRACING_ENABLED=true",
 						"DD_LOGS_INJECTION=true",
+						"DD_TAGS=_dd.injection.mode:docker",
 					},
 				},
 				Found: true,
@@ -243,10 +245,10 @@ func Test_process(t *testing.T) {
 						"DD_RUNTIME_METRICS_ENABLED=true",
 						"DD_TRACE_SAMPLE_RATE=1.00",
 						"DD_TRACE_RATE_LIMIT=1",
-						"DD_TAGS=DD_INJECTION:true",
 						"DD_TRACE_AGENT_URL=unix:///opt/datadog/inject/apm.socket",
 						"DD_TRACING_ENABLED=true",
 						"DD_LOGS_INJECTION=true",
+						"DD_TAGS=_dd.injection.mode:docker",
 					},
 				},
 				Found: true,
@@ -268,10 +270,10 @@ func Test_process(t *testing.T) {
 						"DD_RUNTIME_METRICS_ENABLED=true",
 						"DD_TRACE_SAMPLE_RATE=1.00",
 						"DD_TRACE_RATE_LIMIT=1",
-						"DD_TAGS=DD_INJECTION:true",
 						"DD_TRACE_AGENT_URL=unix:///opt/datadog/inject/apm.socket",
 						"DD_TRACING_ENABLED=true",
 						"DD_LOGS_INJECTION=true",
+						"DD_TAGS=_dd.injection.mode:docker",
 					},
 				},
 				Found: true,
@@ -293,10 +295,10 @@ func Test_process(t *testing.T) {
 						"DD_RUNTIME_METRICS_ENABLED=true",
 						"DD_TRACE_SAMPLE_RATE=1.00",
 						"DD_TRACE_RATE_LIMIT=1",
-						"DD_TAGS=DD_INJECTION:true",
 						"DD_TRACE_AGENT_URL=unix:///opt/datadog/inject/apm.socket",
 						"DD_TRACING_ENABLED=true",
 						"DD_LOGS_INJECTION=true",
+						"DD_TAGS=_dd.injection.mode:docker",
 					},
 				},
 				Found: true,
@@ -421,10 +423,10 @@ func Test_process(t *testing.T) {
 						"DD_RUNTIME_METRICS_ENABLED=true",
 						"DD_TRACE_SAMPLE_RATE=1.00",
 						"DD_TRACE_RATE_LIMIT=1",
-						"DD_TAGS=DD_INJECTION:true",
 						"DD_DOTNET_TRACER_HOME=/opt/datadog",
 						"DD_TRACE_AGENT_URL=unix:///opt/datadog/inject/apm.socket",
 						"DD_TRACE_ENABLED=true",
+						"DD_TAGS=_dd.injection.mode:docker",
 					},
 				},
 				Found: true,
@@ -442,7 +444,9 @@ func Test_process(t *testing.T) {
 				ProcessInfo: ProcessInfo{
 					FileName: "python3",
 					Args:     []string{"python3", "app.py"},
-					Envs:     nil,
+					Envs: []string{
+						"DD_TAGS=_dd.injection.mode:docker",
+					},
 				},
 				Found: true,
 			},
@@ -452,9 +456,17 @@ func Test_process(t *testing.T) {
 	// test with default cr
 	cr := DefaultConfigReader{}
 	logger := zap.NewNop()
+	cle := NewCommandLineEvaluator(logger, "", telemetry.Docker)
+	// put in placeholder install locations
+	tempDir := t.TempDir()
+	replacementLocations := map[string]string{}
+	for k := range cle.InstallationLocations {
+		replacementLocations[k] = tempDir
+	}
+	cle.InstallationLocations = replacementLocations
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			pir, err := Process(context.Background(), "", "", d.pi, cr, logger)
+			pir, err := cle.Process(context.Background(), ConfigProps{}, d.pi, cr)
 			var errMsg string
 			if err != nil {
 				errMsg = err.Error()

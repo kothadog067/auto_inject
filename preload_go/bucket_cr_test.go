@@ -142,7 +142,11 @@ func TestBucketConfigReader_GetConfig(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			bcr := BucketConfigReader{Url: tt.inputURL}
-			actualConfig, err := bcr.GetConfig(context.TODO(), tt.inputEnv, tt.inputService)
+			actualConfig, err := bcr.GetConfig(context.TODO(), ConfigProps{
+				Env:     tt.inputEnv,
+				Service: tt.inputService,
+				Version: "",
+			})
 			if (err != nil) != tt.wantErr {
 				t.Errorf("BucketConfigReader.GetConfig() error = %v, wantErr %v", err, tt.wantErr)
 				return
