@@ -5,9 +5,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/datadog/preload_go"
 	"github.com/opencontainers/runtime-spec/specs-go"
 	"go.uber.org/zap"
+
+	"github.com/datadog/preload_go"
 )
 
 type DefaultConfigurator struct {

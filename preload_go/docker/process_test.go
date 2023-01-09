@@ -5,10 +5,11 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/datadog/preload_go"
 	"github.com/docker/docker/api/types"
 	"github.com/google/go-cmp/cmp"
 	"go.uber.org/zap"
+
+	"github.com/datadog/preload_go"
 )
 
 func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {

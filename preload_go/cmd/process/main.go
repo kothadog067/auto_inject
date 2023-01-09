@@ -10,9 +10,10 @@ import (
 
 	"github.com/datadog/preload_go/telemetry"
 
-	"github.com/datadog/preload_go"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
+
+	"github.com/datadog/preload_go"
 )
 
 const (

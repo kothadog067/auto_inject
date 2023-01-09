@@ -22,12 +22,16 @@ vet:
 
 fmt:
 	go fmt ./...
+	goimports -w -l -local github.com/datadog/preload_go .
 
 clean:
 	go clean
 
 generate:
 	go generate ./cmd/process
+
+install:
+	go install golang.org/x/tools/cmd/goimports@latest
 
 deny_list:
 	go run cmd/deny_builder/deny_list/main.go -file cmd/deny_builder/deny_list/deny.txt

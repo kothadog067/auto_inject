@@ -9,6 +9,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/DataDog/datadog-go/v5/statsd"
+
 	"github.com/google/go-cmp/cmp"
 )
 
@@ -39,6 +41,7 @@ func TestMetricSender_Success(t *testing.T) {
 		seqID:  0,
 	}
 	ms.Client.Client = server.Client()
+	ms.StatsClient = &statsd.NoOpClient{}
 	data := []struct {
 		name                string
 		f                   func(ctx context.Context, platform Platform, si ServiceInfo, ti TracerInfo) error

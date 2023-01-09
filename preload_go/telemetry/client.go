@@ -18,15 +18,15 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/datadog/preload_go/telemetry/internal"
 	"github.com/datadog/preload_go/telemetry/internal/osinfo"
-	"github.com/google/uuid"
 )
 
 type Client struct {
 	// URL for the Datadog agent telemetry endpoint
-	URL string
-
+	URL    string
 	Client *http.Client
 }
 
@@ -154,7 +154,7 @@ func (ms *MetricSender) newRequest(si ServiceInfo, ti TracerInfo) *Request {
 	}
 }
 
-// submit posts a telemetry request to the backend
+// submit posts a telemetry request to the backend. This is for internal DD metric tracking
 func (c *Client) submit(ctx context.Context, r *Request) error {
 	b, err := json.Marshal(r)
 	if err != nil {
@@ -191,9 +191,15 @@ func (e errBadStatus) Error() string { return fmt.Sprintf("bad HTTP response sta
 https://github.com/DataDog/instrumentation-telemetry-api-docs/blob/main/GeneratedDocumentation/ApiDocs/v1/producing-telemetry.md#generate-metrics
 */
 
+type StatClient interface {
+	Count(name string, value int64, tags []string, rate float64) error
+	Close() error
+}
+
 type MetricSender struct {
-	Client *Client
-	seqID  int64
+	Client      *Client
+	seqID       int64
+	StatsClient StatClient
 }
 
 // Success is called to report that a tracer injection was successful.
@@ -214,7 +220,17 @@ func (ms *MetricSender) doSend(ctx context.Context, platform Platform, si Servic
 	if err != nil {
 		return err
 	}
-	return nil
+	// send user-visible information about lib injection via the agent
+	err = ms.StatsClient.Count(fmt.Sprintf("datadog.apm.%s_lib_injection.%s", platform, status),
+		1,
+		[]string{
+			fmt.Sprintf("language:%s", ti.Language),
+			fmt.Sprintf("version:%s", ti.TracerVersion)},
+		1)
+	if err != nil {
+		return err
+	}
+	return ms.StatsClient.Close()
 }
 
 // Failure is called to report that a tracer injection was unsuccessful.

@@ -9,16 +9,18 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/datadog/preload_go"
 	"github.com/docker/docker/api/types"
 	"github.com/docker/docker/api/types/filters"
 	"github.com/docker/docker/client"
 
-	"github.com/datadog/preload_go/docker/internal/lookup"
-	"github.com/datadog/preload_go/docker/internal/oci"
+	"github.com/datadog/preload_go"
+
 	"github.com/opencontainers/runtime-spec/specs-go"
 	"github.com/pkg/errors"
 	"go.uber.org/zap"
+
+	"github.com/datadog/preload_go/docker/internal/lookup"
+	"github.com/datadog/preload_go/docker/internal/oci"
 )
 
 type Processor struct {

@@ -17,7 +17,7 @@ jobs:
       - name: goimports
         run: |
           go install golang.org/x/tools/cmd/goimports@latest
-          if [ "$(~/go/bin/goimports -e -l -local gopkg.in/DataDog/dd-trace-go.v1 . | wc -l)" -gt 0 ]; then
+          if [ "$(~/go/bin/goimports -e -l -local github.com/datadog/preload_go . | wc -l)" -gt 0 ]; then
             echo "Run '~/go/bin/goimports -w -l .' to format code."
             ~/go/bin/goimports -d -l .
             exit 1
@@ -39,4 +39,4 @@ jobs:
         with:
           go-version: '1.19.3'
       - name: Run unit tests
-        run: cd preload_go/ && make test
+        run: cd preload_go/ && make install && make test

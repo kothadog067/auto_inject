@@ -12,4 +12,4 @@ jobs:
         with:
           go-version: '1.19.3'
       - name: Run integration test
-        run: cd preload_go/ && make test_minio
+        run: cd preload_go/ && make install && make test_minio

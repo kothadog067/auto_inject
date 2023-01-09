@@ -6,10 +6,11 @@ import (
 
 	"github.com/datadog/preload_go/telemetry"
 
-	"github.com/datadog/preload_go"
 	"github.com/google/go-cmp/cmp"
 	"github.com/opencontainers/runtime-spec/specs-go"
 	"go.uber.org/zap"
+
+	"github.com/datadog/preload_go"
 )
 
 func TestDefaultConfigurator_Config(t *testing.T) {

@@ -20,6 +20,7 @@ jobs:
       - name: Build
         run: |
           cd preload_go
+          make install
           make
 
       - name: Add artifacts to temp folder

@@ -29,12 +29,14 @@ build-go-library:
   extends: .build
   before_script:
     - mkdir -p .go-cache && export GOPATH="$CI_PROJECT_DIR/.go-cache"
+    - export PATH=$PATH:$GOPATH/bin
   cache:
     key: $CI_DOCKER_PIPELINE_VERSION
     paths:
       - $CI_PROJECT_DIR/.go-cache/pkg/mod
   script:
     - cd preload_go
+    - make install
     - make
   artifacts:
     paths:
