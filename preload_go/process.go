@@ -47,7 +47,7 @@ type CommandLineEvaluator struct {
 func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, platform telemetry.Platform) CommandLineEvaluator {
 
 	var client telemetry.StatClient
-	client, err := statsd.New("unix:///opt/datadog/inject/dsd.socket", statsd.WithMaxMessagesPerPayload(1))
+	client, err := statsd.New("unix:///opt/datadog/apm/inject/run/dsd.socket", statsd.WithMaxMessagesPerPayload(1))
 	if err != nil {
 		logger.Warn("customer telemetry fail", zap.Error(err))
 		client = &statsd.NoOpClient{}
