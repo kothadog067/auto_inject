@@ -1,0 +1,6 @@
+---
+auto_inject: true
+log_level: info
+output_paths:
+  - stderr
+config_sources: BASIC

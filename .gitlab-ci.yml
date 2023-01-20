@@ -1,39 +1,57 @@
 variables:
   DOCKER_REGISTRY: registry.ddbuild.io
   CI_DOCKER_IMAGE_BASE: $DOCKER_REGISTRY/ci/auto_inject
-  CI_DOCKER_PIPELINE_VERSION: 10957889
-  CI_DOCKER_IMAGE: $CI_DOCKER_IMAGE_BASE:$CI_DOCKER_PIPELINE_VERSION
+  PROMOTION_TAG: current
+  AGENT_BUILDIMAGE_VERSION: v11651098-faf0544
+  S3_CP_OPTIONS: --region us-east-1 --sse AES256
+  S3_CP_CMD: aws s3 cp $S3_CP_OPTIONS
+  S3_RELEASE_ARTIFACTS_URI: s3://dd-release-artifacts/$CI_PROJECT_NAME/$CI_PIPELINE_ID
 
 stages:
   - manual-images
   - build
+  - package
+  - upload
   - release
 
-# Create the image that other build steps will use
-# After building a new image, update CI_DOCKER_PIPELINE_VERSION with the pipeline id
-ci-image:
+build-image:
+  stage: manual-images
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_PIPELINE_SOURCE == "push"
+      changes:
+        - gitlab/Dockerfile.*
+    - when: manual
+      allow_failure: true
+  tags: [ "runner:docker" ]
+  image: $DOCKER_REGISTRY/docker:20.10.13
+  parallel:
+    matrix:
+      - BUILD_NAME: [ gitlab, deb-x64, rpm-x64 ]
+  script:
+    - >
+      docker build 
+      --tag $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$CI_PIPELINE_ID 
+      --build-arg AGENT_BUILDIMAGE_VERSION=$AGENT_BUILDIMAGE_VERSION
+      --file gitlab/Dockerfile.$BUILD_NAME
+      .
+    - docker push --all-tags $CI_DOCKER_IMAGE_BASE/$BUILD_NAME
+
+promote-image:
   stage: manual-images
   when: manual
-  tags: ["runner:docker"]
+  tags: [ "runner:docker" ]
   image: $DOCKER_REGISTRY/docker:20.10.13
+  parallel:
+    matrix:
+      - BUILD_NAME: [ gitlab, deb-x64, rpm-x64 ]
   script:
-    - docker build --tag $CI_DOCKER_IMAGE_BASE:$CI_PIPELINE_ID --file Dockerfile.gitlab .
-    - docker push --all-tags $CI_DOCKER_IMAGE_BASE
+    - docker pull $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$CI_PIPELINE_ID
+    - docker tag $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$CI_PIPELINE_ID $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:current
+    - docker push $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:current
 
-.build:
+.build-library:
   stage: build
-  tags: ["runner:main"]
-  image: $CI_DOCKER_IMAGE
-
-build-go-library:
-  extends: .build
-  before_script:
-    - mkdir -p .go-cache && export GOPATH="$CI_PROJECT_DIR/.go-cache"
-    - export PATH=$PATH:$GOPATH/bin
-  cache:
-    key: $CI_DOCKER_PIPELINE_VERSION
-    paths:
-      - $CI_PROJECT_DIR/.go-cache/pkg/mod
+  tags: [ "runner:main" ]
   script:
     - cd preload_go
     - make install
@@ -42,19 +60,106 @@ build-go-library:
     paths:
       - preload_go/launcher.preload.so
       - preload_go/process
+      - preload_go/auto_inject_runc
 
-build-c-library:
-  extends: .build
-  script:
-    - cd ld_preload
-    - gcc -std=c99 -o launcher.preload.so -shared launcher.preload.c -Wall -Wfatal-errors -fPIC -g -ldl
+build-library-deb-x64:
+  extends: .build-library
+  image: $CI_DOCKER_IMAGE_BASE/deb-x64:$PROMOTION_TAG
+
+build-library-rpm-x64:
+  extends: .build-library
+  image: $CI_DOCKER_IMAGE_BASE/rpm-x64:$PROMOTION_TAG
+
+.package:
+  stage: package
+  tags: [ "runner:main" ]
+  image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
+  before_script:
+    - cd packaging
   artifacts:
     paths:
-      - ld_preload/launcher.preload.so
+      - packaging/*.deb
+      - packaging/*.rpm
+      - packaging/*.version
+
+package-auto-inject-deb-x64:
+  extends: .package
+  needs: [ build-library-deb-x64 ]
+  variables:
+    PACKAGE_TYPE: deb-x64
+  script:
+    - ./build_inject_packages.sh
+
+package-auto-inject-rpm-x64:
+  extends: .package
+  needs: [ build-library-rpm-x64 ]
+  variables:
+    PACKAGE_TYPE: rpm-x64
+  script:
+    - ./build_inject_packages.sh
+
+package-language:
+  extends: .package
+  needs: [ ]
+  parallel:
+    matrix:
+      - LANGUAGE_NAME: [ java, nodejs, dotnet ]
+        PACKAGE_TYPE: [ deb-x64, rpm-x64 ]
+  script:
+    - ./build_${LANGUAGE_NAME}_packages.sh
+
+package-meta-package:
+  extends: .package
+  needs: [ "package-language" ]
+  parallel:
+    matrix:
+      - PACKAGE_TYPE: [ deb-x64, rpm-x64 ]
+  script:
+    - ./build_meta_package.sh
+
+upload-packages-to-s3:
+  stage: upload
+  tags: [ "runner:main" ]
+  image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
+  script:
+    - cd packaging
+    - ls -l
+    - $S3_CP_CMD . $S3_RELEASE_ARTIFACTS_URI/deb/amd64/ --exclude "*" --include "*amd64.deb" --recursive
+    - $S3_CP_CMD . $S3_RELEASE_ARTIFACTS_URI/rpm/x86_64/ --exclude "*" --include "*x86_64.rpm" --recursive
+
+upload-packages-to-test-repo:
+  stage: upload
+  tags: [ "runner:main" ]
+  image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
+  script:
+    - export PACKAGECLOUD_TOKEN=$(aws ssm get-parameter --region us-east-1 --name ci.auto_inject.packagecloud_key --with-decryption --query "Parameter.Value" --out text)
+    - echo "Token length ${#PACKAGECLOUD_TOKEN}"
+    - cd packaging
+    - ls -l
+    - |+
+      for f in *.deb; do
+        # Always remove the existing package. Don't fail if it doesn't exist on the repo
+        [ -e "$f" ] && package_cloud yank randomanderson/autoinject_test/any/any "$f" || true
+        # Package cloud renames some packages to the "all" architecture
+        [ -e "$f" ] && package_cloud yank randomanderson/autoinject_test/any/any "${f/amd64/all}" || true
+      
+        # Upload new package
+        [ -e "$f" ] && package_cloud push randomanderson/autoinject_test/any/any "$f"
+      done
+    - |+
+      for f in *.rpm; do
+        # Always remove the existing package. Don't fail if it doesn't exist on the repo
+        [ -e "$f" ] && package_cloud yank randomanderson/autoinject_test/rpm_any/rpm_any "$f" || true
+        # Package cloud renames some packages to the "all" architecture
+        [ -e "$f" ] && package_cloud yank randomanderson/autoinject_test/rpm_any/rpm_any "${f/x86_64/noarch}" || true
+        # Upload new package
+        [ -e "$f" ] && package_cloud push randomanderson/autoinject_test/rpm_any/rpm_any "$f"
+      done
+
 
 release-libraries:
   stage: release
-  tags: ["runner:main"]
+  tags: [ "runner:main" ]
   image: $CI_DOCKER_IMAGE
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'

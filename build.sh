@@ -6,39 +6,47 @@
 #
 #cd ..
 
-mkdir -p inject
+mkdir -p apm/inject
 
 # copy over preload library
 gh release download latest-go --clobber
 tar -xf go_inject.tar
-sudo cp go_inject/* inject
+sudo cp go_inject/* apm/inject
 #cp ld_preload/launcher.preload.so inject
 
 # copy cover the ld.so.preload file
 #cp ld.so.preload inject
 
-cd inject || exit
+cd apm/inject || exit
+
+mkdir -p apm/library/java
 
 # download java tracer
-curl -Lo dd-java-agent.jar https://dtdg.co/latest-java-tracer
+curl -Lo apm/library/java/dd-java-agent.jar https://dtdg.co/latest-java-tracer
 
 # download node tracer
+mkdir -p apm/library/nodejs
+
+cd apm/library/nodejs || exit
+
 npm init -y
 npm install dd-trace
 
+cd ../../..
+
+# FIXME this package of .net puts the tracer in the incorrect path
 # download .net tracer (assume debian/ubuntu x64)
-cd ..
 curl -LO https://github.com/DataDog/dd-trace-dotnet/releases/download/v2.12.0/datadog-dotnet-apm_2.12.0_amd64.deb
 sudo dpkg -i ./datadog-dotnet-apm_2.12.0_amd64.deb && sudo /opt/datadog/createLogPath.sh
 
-# copy the inject directory to /opt/datadog/inject
-sudo rm -rf /opt/datadog/inject
-sudo mkdir -p /opt/datadog/inject
-sudo cp -r inject /opt/datadog
+# copy the inject directory to /opt/datadog/apm/inject
+sudo rm -rf /opt/datadog/apm
+sudo mkdir -p /opt/datadog/apm
+sudo cp -r apm /opt/datadog
 if id dd-agent &>/dev/null; then
-  sudo chown -R dd-agent:dd-agent /opt/datadog
+  sudo chown -R dd-agent:dd-agent /opt/datadog/apm
 else
-  echo 'user dd-agent not present; run "sudo chown -R dd-agent:dd-agent /opt/datadog" when it is'
+  echo 'user dd-agent not present; run "sudo chown -R dd-agent:dd-agent /opt/datadog/apm" when it is'
 fi
 
 # build updated datadog-agent docker image

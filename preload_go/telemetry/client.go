@@ -31,7 +31,8 @@ type Client struct {
 }
 
 type ClientConfig struct {
-	URL string
+	URL                  string
+	UnixDomainSocketPath string
 }
 
 // URL path is "telemetry/proxy/api/v2/apmtelemetry"
@@ -50,7 +51,7 @@ func NewClient(config ClientConfig) *Client {
 						Timeout:   30 * time.Second,
 						KeepAlive: 30 * time.Second,
 					}
-					return d.DialContext(ctx, "unix", "/opt/datadog/inject/apm.socket")
+					return d.DialContext(ctx, "unix", config.UnixDomainSocketPath)
 				},
 				MaxIdleConns:          100,
 				IdleConnTimeout:       90 * time.Second,

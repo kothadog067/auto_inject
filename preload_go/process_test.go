@@ -35,10 +35,10 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 			pir: ProcessInfoResult{
 				ProcessInfo: ProcessInfo{
 					FileName: "java",
-					Args:     []string{"java", "-javaagent:/opt/datadog/inject/dd-java-agent.jar", "-jar", "foo.jar"},
+					Args:     []string{"java", "-javaagent:" + LibrariesInstallBase + "/java/dd-java-agent.jar", "-jar", "foo.jar"},
 					Envs: []string{
 						"DD_TRACE_SAMPLE_RATE=1.00",
-						"DD_TRACE_AGENT_URL=unix:///opt/datadog/inject/apm.socket",
+						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 						"DD_TRACE_ENABLED=true", "DD_LOGS_INJECTION=true",
 						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
 						"DD_TAGS=_dd.injection.mode:docker",
@@ -66,10 +66,10 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 			pir: ProcessInfoResult{
 				ProcessInfo: ProcessInfo{
 					FileName: "java",
-					Args:     []string{"java", "-javaagent:/opt/datadog/inject/dd-java-agent.jar", "-jar", "foo.jar"},
+					Args:     []string{"java", "-javaagent:" + LibrariesInstallBase + "/java/dd-java-agent.jar", "-jar", "foo.jar"},
 					Envs: []string{
 						"DD_TRACE_SAMPLE_RATE=1.00",
-						"DD_TRACE_AGENT_URL=unix:///opt/datadog/inject/apm.socket",
+						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 						"DD_TRACE_ENABLED=true", "DD_LOGS_INJECTION=true",
 						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
 						"DD_TAGS=a:b,_dd.injection.mode:docker",

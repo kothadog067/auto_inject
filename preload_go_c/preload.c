@@ -97,7 +97,7 @@ int execve(const char *filename, char *const argv[], char *const envp[]) {
     for (int i = 0; i < cmd_line_len; i++) {
       go_argv[i + 2] = strdup(argv[i]);
     }
-    old_execve("/opt/datadog/inject/process", go_argv, envp);
+    old_execve("/opt/datadog/apm/inject/process", go_argv, envp);
     if (do_debug) {
         fprintf(stderr, "done with go process\n");
     }

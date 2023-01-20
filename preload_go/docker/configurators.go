@@ -42,13 +42,13 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 			{
 				Destination: "/etc/ld.so.preload",
 				Type:        "none",
-				Source:      "/opt/datadog/inject/ld.so.preload",
+				Source:      preload_go.BinaryInstallPath + "/ld.so.preload",
 				Options:     []string{"bind", "ro"},
 			},
 			{
-				Destination: "/opt/datadog",
+				Destination: preload_go.BaseApmPath,
 				Type:        "none",
-				Source:      "/opt/datadog",
+				Source:      preload_go.BaseApmPath,
 				Options:     []string{"bind", "ro"},
 			},
 		}
@@ -73,9 +73,9 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 		AdditionalEnvs: append(pir.Envs, maybeAddVars(props, pir.Envs)...),
 		AdditionalMounts: []specs.Mount{
 			{
-				Destination: "/opt/datadog",
+				Destination: preload_go.BaseApmPath,
 				Type:        "none",
-				Source:      "/opt/datadog",
+				Source:      preload_go.BaseApmPath,
 				Options:     []string{"bind", "ro"},
 			},
 		},

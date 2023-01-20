@@ -7,3 +7,6 @@ launcher.iml
 *.so
 ddog
 inject
+packaging/generated
+*.rpm
+*.deb

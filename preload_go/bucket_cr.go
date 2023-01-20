@@ -3,7 +3,6 @@ package preload_go
 import (
 	"context"
 	"fmt"
-	"net/url"
 
 	"gocloud.dev/blob"
 	_ "gocloud.dev/blob/azureblob"
@@ -38,10 +37,8 @@ type BucketConfigReader struct {
 
 // GetConfig pulls the configuration for a service from a bucket and applies it to the corresponding Process.
 func (bcr BucketConfigReader) GetConfig(ctx context.Context, props ConfigProps) (Config, error) {
-	filePath, err := url.JoinPath(props.Env, props.Service+".yaml") // TODO: we're not sure yet whether the file format will be Yaml
-	if err != nil {
-		return Config{}, fmt.Errorf("cannot build file path: %w", err)
-	}
+	filePath := props.Env + "/" + props.Service + ".yaml" // TODO: we're not sure yet whether the file format will be Yaml
+
 	configFile, err := downloadFromBucket(ctx, bcr.Url, filePath)
 	if err != nil {
 		return Config{}, fmt.Errorf("cannot download file: %w", err)

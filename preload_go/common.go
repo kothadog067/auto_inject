@@ -5,6 +5,14 @@ import (
 	"strings"
 )
 
+const (
+	BaseApmPath          string = "/opt/datadog/apm"
+	BinaryInstallPath    string = BaseApmPath + "/inject"
+	LibrariesInstallBase string = BaseApmPath + "/library"
+	UnixDomainSocketPath string = BinaryInstallPath + "/run/apm.socket"
+	DogstatsDSocketPath  string = BinaryInstallPath + "/run/dsd.socket"
+)
+
 // mergeMaps merges two maps, the values in the second map take precedence in case the same keys exist in both maps.
 func mergeEnvs(old, new map[string]string) map[string]string {
 	for k, v := range new {

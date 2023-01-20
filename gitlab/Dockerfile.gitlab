@@ -1,0 +1,19 @@
+FROM registry.ddbuild.io/base:focal
+
+USER root
+
+RUN clean-apt install \
+    binutils \
+    rpm \
+    jq \
+    rubygems \
+    default-jdk \
+    awscli \
+    ruby-full \
+    build-essential
+
+RUN gem install fpm package_cloud
+
+RUN curl -fsSL https://deb.nodesource.com/setup_14.x | bash - && apt-get install -y nodejs
+
+USER dog

@@ -42,26 +42,23 @@ func (DotNet) Names() []string {
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
 func (DotNet) InstallationLocation() string {
-	return "/opt/datadog/tracer/Datadog.Tracer.Native.so"
+	return LibrariesInstallBase + "/dotnet/Datadog.Trace.ClrProfiler.Native.so"
 }
 
 func (DotNet) LanguageSupport() ([]string, []string) {
 	return nil,
 		[]string{
-			"DD_DOTNET_TRACER_HOME=/opt/datadog",
-			"DD_TRACE_AGENT_URL=unix:///opt/datadog/inject/apm.socket",
+			"DD_DOTNET_TRACER_HOME=" + LibrariesInstallBase + "/dotnet",
+			"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
+			"CORECLR_ENABLE_PROFILING=1",
+			"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
+			"CORECLR_PROFILER_PATH=" + LibrariesInstallBase + "/dotnet/Datadog.Trace.ClrProfiler.Native.so",
 		}
 }
 
 func (DotNet) Configuration(config Config) ([]string, []string) {
 	var outArgs []string
 	var outEnv []string
-
-	//if config.ProfilingEnabled {
-	//	outEnv = append(outEnv, "CORECLR_ENABLE_PROFILING=1",
-	//		"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
-	//		"CORECLR_PROFILER_PATH=/opt/datadog/Datadog.Trace.ClrProfiler.Native.so",
-	//}
 
 	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.Tracing)
 	outEnv = checkAddVal(outEnv, "DD_LOGS_INJECTION", config.LogInjection)
@@ -162,15 +159,15 @@ func (Node) Names() []string {
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
 func (Node) InstallationLocation() string {
-	return "/opt/datadog/inject/node_modules/dd-trace/init.js"
+	return LibrariesInstallBase + "/nodejs/node_modules/dd-trace/init.js"
 }
 
 func (Node) LanguageSupport() ([]string, []string) {
 	return []string{
 			"--require",
-			"/opt/datadog/inject/node_modules/dd-trace/init",
+			LibrariesInstallBase + "/nodejs/node_modules/dd-trace/init",
 		}, []string{
-			"DD_TRACE_AGENT_URL=unix:///opt/datadog/inject/apm.socket",
+			"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 		}
 }
 
@@ -256,12 +253,12 @@ func (Java) Names() []string {
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
 func (Java) InstallationLocation() string {
-	return "/opt/datadog/inject/dd-java-agent.jar"
+	return LibrariesInstallBase + "/java/dd-java-agent.jar"
 }
 
 func (Java) LanguageSupport() ([]string, []string) {
-	return []string{"-javaagent:/opt/datadog/inject/dd-java-agent.jar"},
-		[]string{"DD_TRACE_AGENT_URL=unix:///opt/datadog/inject/apm.socket"}
+	return []string{"-javaagent:" + LibrariesInstallBase + "/java/dd-java-agent.jar"},
+		[]string{"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath}
 }
 
 func (Java) Configuration(config Config) ([]string, []string) {
@@ -333,6 +330,6 @@ func (MVN) Adjust(args []string) (int, error) {
 }
 
 func (MVN) LanguageSupport() ([]string, []string) {
-	return []string{`-Dspring-boot.run.jvmArguments="-javaagent:/opt/datadog/inject/dd-java-agent.jar"`},
-		[]string{"DD_TRACE_AGENT_URL=unix:///opt/datadog/inject/apm.socket"}
+	return []string{`-Dspring-boot.run.jvmArguments="-javaagent:" + LibrariesInstallBase + "/java/dd-java-agent.jar"`},
+		[]string{"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath}
 }
