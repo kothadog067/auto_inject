@@ -97,7 +97,12 @@ func main() {
 		return
 	}
 
-	cle := preload_go.NewCommandLineEvaluator(logger, "http://localhost/telemetry/proxy/api/v2/apmtelemetry", telemetry.Direct)
+	platform := telemetry.Direct
+	// check to see if the environment variable DD_INJECT_SENDER_TYPE is set. If so, use its value
+	if val, ok := os.LookupEnv("DD_INJECT_SENDER_TYPE"); ok {
+		platform = telemetry.Platform(val)
+	}
+	cle := preload_go.NewCommandLineEvaluator(logger, "http://localhost/telemetry/proxy/api/v2/apmtelemetry", platform)
 	p := preload_go.Processor{
 		Logger:       logger,
 		ConfigReader: cr,

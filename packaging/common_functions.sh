@@ -8,7 +8,7 @@ UNIX_DOMAIN_SOCKET_PATH="$UNIX_DOMAIN_SOCKET_PATH_DIR/apm.socket"
 DOGSTATSD_SOCKET_PATH="$UNIX_DOMAIN_SOCKET_PATH_DIR/dsd.socket"
 
 # Root user detection
-if [ "$(echo "$UID")" = "0" ]; then
+if [[ $UID = "0" ]]; then
     sudo_cmd=''
 else
     sudo_cmd='sudo'
@@ -21,8 +21,8 @@ function service_control() {
 
   # Service command discovery. Copied from https://github.com/DataDog/agent-linux-install-script/blob/f8471b2c27c4c7a98f16b851aedb70e9c4c54a1c/install_script.sh.template#LL791-L812C3
   service_cmd="service"
-  if [ "$SUSE11" == "yes" ]; then
-    service_cmd=`$sudo_cmd which service`
+  if [[ $SUSE11 = "yes" ]]; then
+    service_cmd=$($sudo_cmd which service)
   fi
 
   # Use /usr/sbin/service by default.
@@ -30,7 +30,7 @@ function service_control() {
   restart_cmd="$sudo_cmd $service_cmd $service_name restart"
   reload_cmd="$sudo_cmd $service_cmd $service_name reload"
 
-  if [[ `$sudo_cmd ps --no-headers -o comm 1 2>&1` == "systemd" ]] && command -v systemctl 2>&1; then
+  if [[ $($sudo_cmd ps --no-headers -o comm 1 2>&1) == "systemd" ]] && command -v systemctl 2>&1; then
     # Use systemd if systemctl binary exists and systemd is the init process
     restart_cmd="$sudo_cmd systemctl restart ${service_name}.service"
     reload_cmd="$sudo_cmd systemctl reload ${service_name}.service"
@@ -40,11 +40,11 @@ function service_control() {
     reload_cmd=$restart_cmd
   fi
 
-  if [ "restart" == "$action" ]; then
-    printf "\033[34m* Restarting %s...\n\033[0m\n" $service_name
+  if [[ "restart" = "$action" ]]; then
+    printf "\033[34m* Restarting %s...\n\033[0m\n" "$service_name"
     eval "$restart_cmd"
   else
-    printf "\033[34m* Reloading %s...\n\033[0m\n" $service_name
+    printf "\033[34m* Reloading %s...\n\033[0m\n" "$service_name"
     eval "$reload_cmd"
   fi
 

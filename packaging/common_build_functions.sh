@@ -10,7 +10,7 @@ function fpm_wrapper() {
 
   if [[ $PACKAGE_TYPE = deb* ]] ; then
       output_type="deb"
-      output_package="${output_name}_${output_version}_amd64.deb"
+      output_package="${output_name}_${output_version}-1_amd64.deb"
   else
       output_type="rpm"
       output_package="${output_name}-${output_version}-1.x86_64.rpm"
@@ -20,6 +20,7 @@ function fpm_wrapper() {
     --package "$output_package" \
     --output-type "$output_type" \
     --version "$output_version" \
+    --iteration 1 \
     --maintainer "Datadog Packages <package@datadoghq.com>" \
     --vendor "Datadog <package@datadoghq.com>" \
     --verbose \
