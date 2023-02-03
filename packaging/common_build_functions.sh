@@ -27,4 +27,49 @@ function fpm_wrapper() {
     --deb-recommends "datadog-signing-keys >= 1.2.0" \
     --rpm-rpmbuild-define  "_build_id_links none" \
     "${@:3}"
+
+  if [[ $PACKAGE_TYPE = deb* ]] ; then
+    # Sign deb package
+
+    # The debsigs package can't be used directly because the GPG keys require a passphase
+    # This roughly follows: https://gitlab.com/gitlab-org/omnibus/-/blob/8.2.1-stable/lib/omnibus/packagers/deb.rb#L438
+    mkdir -p deb-sign
+    cd deb-sign
+
+    # Extract package
+    ar x "../$output_package"
+
+    # Concatenate contents together
+    cat debian-binary control.tar.gz data.tar.gz > full-contents
+
+    # Sign contents
+    echo "$DEB_SIGNING_PASSPHRASE" | gpg --armor --sign --detach-sign --batch --no-tty \
+      --pinentry-mode loopback \
+      --passphrase-fd 0 \
+      --default-key "$DEB_GPG_KEY_FINGERPRINT" \
+      -o _gpgorigin \
+      full-contents
+
+    # Add signature back to original package
+    ar rc "../$output_package" _gpgorigin
+
+    cd ..
+    rm -rf deb-sign
+  else
+    # Sign rpm package
+    RPM_MACROS="
+%_signature gpg
+%_gpg_name $RPM_GPG_KEY_NAME
+%_gpg_path $HOME/.gnupg
+
+%__gpg_sign_cmd %{__gpg} \
+    gpg --force-v3-sigs --yes --no-tty --no-verbose --no-armor --batch \
+    --pinentry-mode loopback --digest-algo sha256 --no-secmem-warning \
+    --passphrase-file .rpmpassphrase \
+    -u \"%{_gpg_name}\" -sbo %{__signature_filename} \
+    %{__plaintext_filename}"
+
+    echo "$RPM_MACROS" > ~/.rpmmacros
+    rpm --addsign "$output_package"
+  fi
 }

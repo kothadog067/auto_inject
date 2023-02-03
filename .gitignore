@@ -10,3 +10,4 @@ inject
 packaging/generated
 *.rpm
 *.deb
+deb-sign
