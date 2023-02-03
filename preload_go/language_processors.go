@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"strings"
 )
 
@@ -123,26 +124,70 @@ func (Python) Version() string {
 
 // Names returns a slice of the names of the launching process
 func (Python) Names() []string {
-	return []string{"python", "python3"}
+	return []string{"python", "python3", "python2", "python3.11", "python3.10",
+		"python3.9", "python3.8", "python3.7", "python3.6", "python2.7"}
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
 func (Python) InstallationLocation() string {
-	return "/opt/datadog/inject/does_not_exit"
+	return LibrariesInstallBase + "/python"
 }
 
-// LanguageSupport TODO
+// LanguageSupport runs a pip install to install the Python ddtrace library
 func (Python) LanguageSupport() ([]string, []string) {
-	/*
-	   TODO need to fork, run pip install from the local wheel and then update the command line.
-	   (maybe check to see if it's already installed first before running pip install),
-	*/
-	return nil, nil
+	// TODO: neither argv[0] nor os.Executable() give the python executable
+	ex := "python"
+	// --no-index prevents network usage of PyPI
+	// --find-links tells PyPI to look at the given directory
+	// pip will pick the matching wheel binary from the directory
+	pipcmd := []string{"-m", "pip", "install", "--no-index", "--find-links", LibrariesInstallBase + "/python", "ddtrace"}
+	fmt.Printf("running %v %v\n", ex, pipcmd)
+	out, err := exec.Command(ex, pipcmd...).Output()
+	if err != nil {
+		fmt.Printf("failed to install ddtrace\n")
+	}
+
+	out, err = exec.Command(ex, "-c", "import ddtrace.bootstrap.sitecustomize as sc, os.path as op; print(op.abspath(op.dirname(sc.__file__)))").Output()
+	if err != nil {
+		fmt.Printf("failed to get ddtrace install directory\n")
+	}
+	fmt.Printf("Got ddtrace sitecustomize %v", string(out))
+
+	return nil, []string{
+		"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
+		"PYTHONPATH=" + string(out),
+	}
 }
 
-// Configuration TODO
 func (Python) Configuration(config Config) ([]string, []string) {
-	return nil, nil
+	var outArgs []string
+	var outEnv []string
+
+	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.Tracing)
+	outEnv = checkAddVal(outEnv, "DD_LOGS_INJECTION", config.LogInjection)
+	outEnv = checkAddVal(outEnv, "DD_RUNTIME_METRICS_ENABLED", config.RuntimeMetrics)
+	outEnv = checkAddFloat(outEnv, "DD_TRACE_SAMPLE_RATE", config.TracingSamplingRate)
+	outEnv = checkAddVal(outEnv, "DD_TRACE_RATE_LIMIT", config.TracingRateLimit)
+	outEnv = checkAddStringSlice(outEnv, "DD_TAGS", config.TracingTags, ",")
+	if config.TracingServiceMapping != nil {
+		outEnv = append(outEnv, fmt.Sprintf("DD_TRACE_SERVICE_MAPPING=%s", buildTraceServiceMapping(config.TracingServiceMapping)))
+	}
+	// config.TracingAgentTimeout not supported in .net
+	if config.TracingHeaderTags != nil {
+		outEnv = append(outEnv, fmt.Sprintf("DD_TRACE_HEADER_TAGS=%s", buildTraceHeaderTags(config.TracingHeaderTags)))
+	}
+	outEnv = checkAddVal(outEnv, "DD_TRACE_PARTIAL_FLUSH_MIN_SPANS", config.TracingPartialFlushMinSpans)
+	outEnv = checkAddVal(outEnv, "DD_TRACE_DEBUG", config.TracingDebug)
+	outEnv = checkAddStringSlice(outEnv, "DD_PROPAGATION_STYLE_INJECT", config.TracingPropagationStyleInject, ",")
+	outEnv = checkAddStringSlice(outEnv, "DD_PROPAGATION_STYLE_EXTRACT", config.TracingPropagationStyleExtract, ",")
+
+	if config.AdditionalEnvironmentVariables != nil {
+		for _, v := range config.AdditionalEnvironmentVariables {
+			outEnv = append(outEnv, fmt.Sprintf("%s=%s", v.Key, v.Value))
+		}
+	}
+
+	return outArgs, outEnv
 }
 
 type Node struct{}
