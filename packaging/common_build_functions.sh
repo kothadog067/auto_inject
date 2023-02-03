@@ -24,7 +24,7 @@ function fpm_wrapper() {
     --maintainer "Datadog Packages <package@datadoghq.com>" \
     --vendor "Datadog <package@datadoghq.com>" \
     --verbose \
-    --deb-recommends datadog-signing-keys \
+    --deb-recommends "datadog-signing-keys >= 1.2.0" \
     --rpm-rpmbuild-define  "_build_id_links none" \
     "${@:3}"
 }
