@@ -25,5 +25,6 @@ function fpm_wrapper() {
     --vendor "Datadog <package@datadoghq.com>" \
     --verbose \
     --deb-recommends datadog-signing-keys \
+    --rpm-rpmbuild-define  "_build_id_links none" \
     "${@:3}"
 }
