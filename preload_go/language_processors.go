@@ -46,7 +46,7 @@ func (DotNet) InstallationLocation() string {
 	return LibrariesInstallBase + "/dotnet/Datadog.Trace.ClrProfiler.Native.so"
 }
 
-func (DotNet) LanguageSupport() ([]string, []string) {
+func (DotNet) LanguageSupport(_ string) ([]string, []string) {
 	return nil,
 		[]string{
 			"DD_DOTNET_TRACER_HOME=" + LibrariesInstallBase + "/dotnet",
@@ -134,20 +134,20 @@ func (Python) InstallationLocation() string {
 }
 
 // LanguageSupport runs a pip install to install the Python ddtrace library
-func (Python) LanguageSupport() ([]string, []string) {
+func (Python) LanguageSupport(fileName string) ([]string, []string) {
 	// TODO: neither argv[0] nor os.Executable() give the python executable
-	ex := "python"
+	ex := fileName
 	// --no-index prevents network usage of PyPI
 	// --find-links tells PyPI to look at the given directory
 	// pip will pick the matching wheel binary from the directory
 	pipcmd := []string{"-m", "pip", "install", "--no-index", "--find-links", LibrariesInstallBase + "/python", "ddtrace"}
 	fmt.Printf("running %v %v\n", ex, pipcmd)
-	out, err := exec.Command(ex, pipcmd...).Output()
+	_, err := exec.Command(ex, pipcmd...).Output()
 	if err != nil {
 		fmt.Printf("failed to install ddtrace\n")
 	}
 
-	out, err = exec.Command(ex, "-c", "import ddtrace.bootstrap.sitecustomize as sc, os.path as op; print(op.abspath(op.dirname(sc.__file__)))").Output()
+	out, err := exec.Command(ex, "-c", "import ddtrace.bootstrap.sitecustomize as sc, os.path as op; print(op.abspath(op.dirname(sc.__file__)))").Output()
 	if err != nil {
 		fmt.Printf("failed to get ddtrace install directory\n")
 	}
@@ -207,7 +207,7 @@ func (Node) InstallationLocation() string {
 	return LibrariesInstallBase + "/nodejs/node_modules/dd-trace/init.js"
 }
 
-func (Node) LanguageSupport() ([]string, []string) {
+func (Node) LanguageSupport(_ string) ([]string, []string) {
 	return []string{
 			"--require",
 			LibrariesInstallBase + "/nodejs/node_modules/dd-trace/init",
@@ -301,7 +301,7 @@ func (Java) InstallationLocation() string {
 	return LibrariesInstallBase + "/java/dd-java-agent.jar"
 }
 
-func (Java) LanguageSupport() ([]string, []string) {
+func (Java) LanguageSupport(_ string) ([]string, []string) {
 	return []string{"-javaagent:" + LibrariesInstallBase + "/java/dd-java-agent.jar"},
 		[]string{"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath}
 }
@@ -374,7 +374,7 @@ func (MVN) Adjust(args []string) (int, error) {
 	return 0, ErrSkipInjection
 }
 
-func (MVN) LanguageSupport() ([]string, []string) {
+func (MVN) LanguageSupport(_ string) ([]string, []string) {
 	return []string{`-Dspring-boot.run.jvmArguments="-javaagent:" + LibrariesInstallBase + "/java/dd-java-agent.jar"`},
 		[]string{"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath}
 }

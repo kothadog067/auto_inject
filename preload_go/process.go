@@ -15,7 +15,7 @@ import (
 type LangProcessor interface {
 	// LanguageSupport returns a slice of command line arguments and a slice of environment variables
 	// that are needed to enable language support
-	LanguageSupport() (args []string, envs []string)
+	LanguageSupport(fileName string) (args []string, envs []string)
 
 	// Configuration takes in the loaded [Config] and converts the configuration to the command
 	// line arguments and environment variables for this language
@@ -83,26 +83,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		if err != nil {
 			f = cle.MS.Failure
 		}
-		// make sure the required fields are populated with at least UNKNOWN
-		if ti.Language == "" {
-			ti.Language = "UNKNOWN"
-		}
-		if ti.TracerVersion == "" {
-			ti.TracerVersion = "UNKNOWN"
-		}
-		if ti.LanguageVersion == "" {
-			ti.LanguageVersion = "UNKNOWN"
-		}
-		if si.Service == "" {
-			si.Service = "UNKNOWN"
-		}
-		err2 := f(ctx, cle.Platform, si, ti)
-		if err2 != nil {
-			// log telemetry errors, don't stop processes from being instrumented
-			cle.Logger.Error("error sending telemetry", zap.Error(err2))
-		} else {
-			cle.Logger.Debug("telemetry sent!", zap.Any("ServiceInfo", si), zap.Any("TracerInfo", ti))
-		}
+		cle.writeTelemetry(ctx, ti, si, f)
 	}()
 	config, err := cr.GetConfig(ctx, props)
 	if err != nil {
@@ -144,13 +125,13 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		// if this happens, we can set environment variables (based on the value set for the language property of the config),
 		// but we can't fix the command line. This allows us to support .NET processes that aren't started with the
 		// .net launcher and Go/C++ processes that are instrumented manually, but need to be configured.
-		_, lsEnv := lp.LanguageSupport()
+		_, lsEnv := lp.LanguageSupport(pi.FileName)
 		_, additionalEnvs = lp.Configuration(config)
 		additionalEnvs = append(additionalEnvs, lsEnv...)
 		newArgs = pi.Args
 	} else {
 		var replaceArgs []string
-		replaceArgs, additionalEnvs, err = buildArgsAndEnv(pi.Args[oi.pos:], oi.singleString, config, lp)
+		replaceArgs, additionalEnvs, err = buildArgsAndEnv(pi.FileName, pi.Args[oi.pos:], oi.singleString, config, lp)
 		if err != nil {
 			return ProcessInfoResult{
 				ProcessInfo: pi,
@@ -193,6 +174,31 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	}, nil
 }
 
+type reporter func(ctx context.Context, platform telemetry.Platform, si telemetry.ServiceInfo, ti telemetry.TracerInfo) error
+
+func (cle CommandLineEvaluator) writeTelemetry(ctx context.Context, ti telemetry.TracerInfo, si telemetry.ServiceInfo, f reporter) {
+	// make sure the required fields are populated with at least UNKNOWN
+	if ti.Language == "" {
+		ti.Language = "UNKNOWN"
+	}
+	if ti.TracerVersion == "" {
+		ti.TracerVersion = "UNKNOWN"
+	}
+	if ti.LanguageVersion == "" {
+		ti.LanguageVersion = "UNKNOWN"
+	}
+	if si.Service == "" {
+		si.Service = "UNKNOWN"
+	}
+	err2 := f(ctx, cle.Platform, si, ti)
+	if err2 != nil {
+		// log telemetry errors, don't stop processes from being instrumented
+		cle.Logger.Error("error sending telemetry", zap.Error(err2))
+	} else {
+		cle.Logger.Debug("telemetry sent!", zap.Any("ServiceInfo", si), zap.Any("TracerInfo", ti))
+	}
+}
+
 func IsInstalled(path string) bool {
 	// check to see if path exists
 	// (or at least there is no error when stating it).
@@ -202,11 +208,11 @@ func IsInstalled(path string) bool {
 	return false
 }
 
-func buildArgsAndEnv(args []string, singleString bool, config Config, lp LangProcessor) ([]string, []string, error) {
+func buildArgsAndEnv(fileName string, args []string, singleString bool, config Config, lp LangProcessor) ([]string, []string, error) {
 	var outEnv []string
 	var newArgs []string
 
-	lsArgs, lsEnv := lp.LanguageSupport()
+	lsArgs, lsEnv := lp.LanguageSupport(fileName)
 	configArgs, configEnv := lp.Configuration(config)
 
 	outEnv = append(outEnv, lsEnv...)
