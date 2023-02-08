@@ -165,21 +165,25 @@ func (Python) Configuration(config Config) ([]string, []string) {
 
 	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.Tracing)
 	outEnv = checkAddVal(outEnv, "DD_LOGS_INJECTION", config.LogInjection)
+	// note: this feature is still in beta (not documented in Python)
 	outEnv = checkAddVal(outEnv, "DD_RUNTIME_METRICS_ENABLED", config.RuntimeMetrics)
 	outEnv = checkAddFloat(outEnv, "DD_TRACE_SAMPLE_RATE", config.TracingSamplingRate)
 	outEnv = checkAddVal(outEnv, "DD_TRACE_RATE_LIMIT", config.TracingRateLimit)
 	outEnv = checkAddStringSlice(outEnv, "DD_TAGS", config.TracingTags, ",")
+	// note: python uses _SECONDS (contrary to other libraries)
+	outEnv = checkAddVal(outEnv, "DD_TRACE_AGENT_TIMEOUT_SECONDS", config.TracingAgentTimeout)
 	if config.TracingServiceMapping != nil {
-		outEnv = append(outEnv, fmt.Sprintf("DD_TRACE_SERVICE_MAPPING=%s", buildTraceServiceMapping(config.TracingServiceMapping)))
+		// python uses DD_SERVICE_MAPPING, not DD_TRACE_SERVICE_MAPPING
+		outEnv = append(outEnv, fmt.Sprintf("DD_SERVICE_MAPPING=%s", buildTraceServiceMapping(config.TracingServiceMapping)))
 	}
-	// config.TracingAgentTimeout not supported in .net
 	if config.TracingHeaderTags != nil {
 		outEnv = append(outEnv, fmt.Sprintf("DD_TRACE_HEADER_TAGS=%s", buildTraceHeaderTags(config.TracingHeaderTags)))
 	}
 	outEnv = checkAddVal(outEnv, "DD_TRACE_PARTIAL_FLUSH_MIN_SPANS", config.TracingPartialFlushMinSpans)
 	outEnv = checkAddVal(outEnv, "DD_TRACE_DEBUG", config.TracingDebug)
-	outEnv = checkAddStringSlice(outEnv, "DD_PROPAGATION_STYLE_INJECT", config.TracingPropagationStyleInject, ",")
-	outEnv = checkAddStringSlice(outEnv, "DD_PROPAGATION_STYLE_EXTRACT", config.TracingPropagationStyleExtract, ",")
+	// python uses DD_TRACE_* for these
+	outEnv = checkAddStringSlice(outEnv, "DD_TRACE_PROPAGATION_STYLE_INJECT", config.TracingPropagationStyleInject, ",")
+	outEnv = checkAddStringSlice(outEnv, "DD_TRACE_PROPAGATION_STYLE_EXTRACT", config.TracingPropagationStyleExtract, ",")
 
 	if config.AdditionalEnvironmentVariables != nil {
 		for _, v := range config.AdditionalEnvironmentVariables {
