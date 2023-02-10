@@ -135,7 +135,6 @@ func (Python) InstallationLocation() string {
 
 // LanguageSupport runs a pip install to install the Python ddtrace library
 func (Python) LanguageSupport(fileName string) ([]string, []string) {
-	// TODO: neither argv[0] nor os.Executable() give the python executable
 	ex := fileName
 	// --no-index prevents network usage of PyPI
 	// --find-links tells PyPI to look at the given directory

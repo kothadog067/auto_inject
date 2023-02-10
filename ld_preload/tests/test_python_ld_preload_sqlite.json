@@ -1,0 +1,25 @@
+[[
+  {
+    "name": "sqlite.query",
+    "service": "sqlite",
+    "resource": "SELECT 1",
+    "trace_id": 0,
+    "span_id": 1,
+    "parent_id": 0,
+    "type": "sql",
+    "meta": {
+      "_dd.p.dm": "-3",
+      "runtime-id": "b8214342206644e78ed74b9b59bcbda5"
+    },
+    "metrics": {
+      "_dd.measured": 1,
+      "_dd.rule_psr": 1.0,
+      "_dd.top_level": 1,
+      "_dd.tracer_kr": 1.0,
+      "_sampling_priority_v1": 2,
+      "db.rowcount": -1,
+      "system.pid": 45787
+    },
+    "duration": 70000,
+    "start": 1659479154093810000
+  }]]

@@ -15,6 +15,15 @@ cd ..
 curl -LO https://github.com/DataDog/dd-trace-dotnet/releases/download/v2.12.0/datadog-dotnet-apm_2.12.0_amd64.deb
 sudo dpkg -i ./datadog-dotnet-apm_2.12.0_amd64.deb && sudo /opt/datadog/createLogPath.sh
 
+# download python tracer (assume debian/ubuntu x64)
+./scripts/dl_wheels.py \
+        --python-version 3.9 \
+        --python-version 3.10 \
+        --ddtrace-version 1.7.4 \
+        --arch x86_64 \
+        --platform manylinux2014 \
+        --output-dir .
+
 # copy the inject directory to /opt/datadog/inject
 sudo rm -rf /opt/datadog/inject
 sudo mkdir -p /opt/datadog/inject

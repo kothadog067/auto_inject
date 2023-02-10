@@ -1,0 +1,69 @@
+name: Test ld_preload
+
+on:
+  push:
+
+jobs:
+  host_based:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        library: ["python"]
+    steps:
+      - uses: actions/checkout@v2
+      - uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+      - name: Setup /opt/datadog
+        run: |
+          mkdir -p /opt/datadog/apm/inject/run
+      - name: Run test agent
+        run: |
+          pip install ddapm-test-agent
+          # Start the test agent on 9126 to validate that the unix socket specified
+          # by the ld_preload hook is being used and not the default http://localhost:8126.
+          ddapm-test-agent \
+            --snapshot-dir=./ld_preload/tests \
+            --port 9126 \
+            --trace-uds-socket=/opt/datadog/apm/inject/run/apm.socket &
+      - name: Build and install Datadog hook
+        run: |
+          cd preload_go
+          go generate ./cmd/process
+          go build ./cmd/process
+          gcc -std=c99 -o launcher.preload.so -shared ../preload_go_c/preload.c -Wall -Wfatal-errors -fPIC -g -ldl -luuid
+          sudo cp process launcher.preload.so /opt/datadog/apm/inject
+          # - name: Install Datadog hook
+          #   run: sudo cp ld.so.preload /etc/
+
+      - name: Test Python
+        if: matrix.library == 'python'
+        run: |
+          mkdir -p /opt/datadog/apm/library/python
+          ./python/dl_wheels.py \
+              --python-version 3.9 \
+              --python-version 3.10 \
+              --arch x86_64 \
+              --platform manylinux2014  \
+              --platform musllinux_1_1 \
+              --ddtrace-version 1.7.4 \
+              --verbose \
+              --output-dir /opt/datadog/apm/library/python/
+
+          # Use test agent snapshotting
+          # https://github.com/datadog/dd-apm-test-agent#snapshot-testing
+          ddapm-test-agent-session-start \
+              --agent-url=http://localhost:9126 \
+              --test-session-token=test_python_ld_preload_sqlite
+
+          # Install the preload hook
+          sudo cp ld.so.preload /etc/
+          export DD_INJECT_DEBUG=y
+          export DD_CONFIG_SOURCES=basic
+          # Run an sqlite3 query which should get traced
+          bash -c "python -c 'import sqlite3 as sq; c = sq.connect(\":memory:\"); c.execute(\"SELECT 1\")'"
+
+          # Validate that the trace was submitted to the agent with the correct data.
+          ddapm-test-agent-snapshot \
+            --agent-url=http://localhost:9126 \
+            --test-session-token=test_python_ld_preload_sqlite
