@@ -16,7 +16,7 @@ const (
 // Config stores the config options for the Datadog Container Runtime
 type Config struct {
 	// AutoInject specifies whether the shim should do anything. False == just call runc
-	AutoInject bool `yaml:"auto_inject"`
+	AutoInject bool `yaml:"library_inject"`
 	// LogLevel defines the logging level for the application
 	LogLevel string `yaml:"log_level"`
 	// Runtimes defines the candidates for the low-level runtime

@@ -170,8 +170,8 @@ upload-packages-to-s3:
 
 upload-packages-to-test-repo:
   stage: upload
-#  rules:
-#    - when: never
+  rules:
+    - when: never
   tags: [ "runner:main" ]
   image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
   script:

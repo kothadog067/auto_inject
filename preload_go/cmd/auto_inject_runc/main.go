@@ -36,7 +36,6 @@ func main() {
 
 	defer logger.Sync() // flushes buffer, if any
 	logger.Debug("starting runc wrapper")
-	logger.Debug("arguments", zap.Strings("args", os.Args))
 	defer logger.Debug("exiting runc wrapper")
 
 	id := os.Args[len(os.Args)-1]

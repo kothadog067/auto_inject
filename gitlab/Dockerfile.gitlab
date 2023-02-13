@@ -12,7 +12,7 @@ RUN clean-apt install \
     ruby-full \
     build-essential
 
-RUN gem install fpm package_cloud
+RUN gem install fpm
 
 RUN curl -fsSL https://deb.nodesource.com/setup_14.x | bash - && apt-get install -y nodejs
 

@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/datadog/preload_go/security"
+
 	"github.com/datadog/preload_go/telemetry"
 
 	"go.uber.org/zap"
@@ -69,7 +71,7 @@ func main() {
 	inFilename := os.Args[1]
 	inArgs := os.Args[2:]
 
-	logger.Debug("arguments", zap.String("inFilename", inFilename), zap.Strings("args", inArgs), zap.Strings("envs", inEnvp))
+	logger.Debug("arguments", zap.String("inFilename", inFilename), zap.Strings("envs", security.FilterEnvs(inEnvp)))
 
 	// check to see if the inFilename is on the deny list
 	if preload_go.Deny(inFilename) {
@@ -125,7 +127,7 @@ func main() {
 		exitCode = 1
 		return
 	}
-	logger.Debug("results", zap.Any("updates", updates))
+	logger.Debug("results", zap.String("outFilename", updates.FileName), zap.Strings("envs", security.FilterEnvs(updates.Envs)))
 
 	// write output file
 	err = writeFile(guid, updates.FileName, updates.Args, updates.Envs)

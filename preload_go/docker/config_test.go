@@ -23,7 +23,7 @@ func TestGetConfig(t *testing.T) {
 			name: "all_settings_json",
 			file: `
 {
-	"auto_inject": true,
+	"library_inject": true,
 	"log_level": "debug",
 	"runtimes": ["asdf", "zxcv"],
 	"output_paths": ["qwerty"],
@@ -42,7 +42,7 @@ func TestGetConfig(t *testing.T) {
 			name: "all_settings_yaml",
 			file: `
 ---
-auto_inject: true
+library_inject: true
 log_level: debug
 runtimes:
 - asdf
@@ -63,7 +63,7 @@ config_sources: BASIC
 			name: "some_settings_yaml",
 			file: `
 ---
-auto_inject: true
+library_inject: true
 log_level: debug
 config_sources: BASIC
 `,

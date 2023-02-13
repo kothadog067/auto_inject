@@ -22,7 +22,6 @@ type DefaultConfigurator struct {
 }
 
 func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars []string) (ConfigUpdates, error) {
-	d.Logger.Debug("Args passed in to Placeholder", zap.Strings("args", args))
 	pi := preload_go.ProcessInfo{
 		FileName: "",
 		Args:     args,
