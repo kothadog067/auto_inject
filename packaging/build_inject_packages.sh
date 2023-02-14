@@ -29,6 +29,7 @@ fpm_wrapper datadog-apm-inject $INJECT_VERSION \
   --before-remove generated/before_remove.sh \
   --before-install before_install.sh \
   --after-install beta_message.sh \
+  --config-files "/etc/datadog-agent/inject/docker_config.yaml" \
   ../preload_go/launcher.preload.so="$BINARY_INSTALL_PATH/launcher.preload.so" \
   ../preload_go/process="$BINARY_INSTALL_PATH/process" \
   ../preload_go/auto_inject_runc="$BINARY_INSTALL_PATH/auto_inject_runc" \
