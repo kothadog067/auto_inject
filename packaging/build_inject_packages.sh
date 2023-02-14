@@ -4,7 +4,7 @@ source common_build_functions.sh
 
 if [ -z "${INJECT_VERSION}" ]; then
   ## TODO determine next version from repo metadata
-  INJECT_VERSION=0.1
+  INJECT_VERSION=0.2
 fi
 
 mkdir generated
