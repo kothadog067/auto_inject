@@ -18,7 +18,6 @@ import itertools
 import os
 import subprocess
 import sys
-import typing
 
 
 supported_pythons = ["2.7", "3.6", "3.7", "3.8", "3.9", "3.10", "3.11"]
@@ -71,3 +70,6 @@ for python_version, arch, platform in itertools.product(args.python_version, arg
 
     if not args.dry_run:
         subprocess.run(cmd, capture_output=not args.verbose, check=True)
+        wheel_files = [f for f in os.listdir(dl_dir) if f.endswith(".whl")]
+        for whl in wheel_files:
+            subprocess.run(["unzip", "-o", os.path.join(dl_dir, whl), "-d", dl_dir])

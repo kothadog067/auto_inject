@@ -451,7 +451,7 @@ func TestCLIEvaluator_Process(t *testing.T) {
 						"DD_TRACE_RATE_LIMIT=1",
 						"DD_TAGS=_dd.injection.mode:docker",
 						"DD_TRACE_AGENT_URL=unix:///opt/datadog/apm/inject/run/apm.socket",
-						"PYTHONPATH=",
+						"PYTHONPATH=" + LibrariesInstallBase + "/python",
 						"DD_TRACE_ENABLED=true",
 						"DD_LOGS_INJECTION=true",
 						"DD_RUNTIME_METRICS_ENABLED=true",

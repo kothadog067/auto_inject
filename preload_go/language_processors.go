@@ -123,8 +123,8 @@ func (Python) Version() string {
 
 // Names returns a slice of the names of the launching process
 func (Python) Names() []string {
-	return []string{"python", "python3", "python2", "python3.11", "python3.10",
-		"python3.9", "python3.8", "python3.7", "python3.6", "python2.7"}
+	return []string{"python", "python3", "python3.11", "python3.10",
+		"python3.9", "python3.8", "python3.7"}
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
@@ -133,36 +133,8 @@ func (Python) InstallationLocation() string {
 }
 
 // LanguageSupport runs a pip install to install the Python ddtrace library
-func (Python) LanguageSupport(fileName string) ([]string, []string) {
+func (p Python) LanguageSupport(fileName string) ([]string, []string) {
 	var outArgs []string
-	outArgs = append(outArgs, "-m")
-	outArgs = append(outArgs, "pip")
-	outArgs = append(outArgs, "install")
-	outArgs = append(outArgs, "--no-index")
-	outArgs = append(outArgs, "--find-links="+LibrariesInstallBase+"/python")
-	outArgs = append(outArgs, "ddtrace")
-	outArgs = append(outArgs, "&&")
-	outArgs = append(outArgs, "env")
-	outArgs = append(outArgs, "PYTHONPATH=$("+fileName+" -c 'import ddtrace.bootstrap.sitecustomize as sc, os.path as op; print(op.abspath(op.dirname(sc.__file__)))'"+")")
-	outArgs = append(outArgs, fileName)
-	// --no-index prevents network usage of PyPI
-	// --find-links tells PyPI to look at the given directory
-	// pip will pick the matching wheel binary from the directory
-	// cmd := []string{
-	// 	"-m",
-	// 	"pip",
-	// 	"install",
-	// 	"--no-index",
-	// 	"--find-links", LibrariesInstallBase + "/python", "ddtrace",
-	// 	"&&",
-	// 	"env PYTHONPATH=$(" + fileName + "-c import ddtrace.bootstrap.sitecustomize as sc, os.path as op; print(op.abspath(op.dirname(sc.__file__))))",
-	// }
-	// fmt.Printf("running %v %v\n", ex, pipcmd)
-	// _, err := exec.Command(ex, pipcmd...).Output()
-	// if err != nil {
-	// 	fmt.Printf("failed to install ddtrace\n")
-	// }
-
 	// out, err := exec.Command(ex, "-c", "import ddtrace.bootstrap.sitecustomize as sc, os.path as op; print(op.abspath(op.dirname(sc.__file__)))").Output()
 	// if err != nil {
 	// 	fmt.Printf("failed to get ddtrace install directory\n")
@@ -171,6 +143,7 @@ func (Python) LanguageSupport(fileName string) ([]string, []string) {
 
 	return outArgs, []string{
 		"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
+		"PYTHONPATH=" + p.InstallationLocation(),
 	}
 }
 
