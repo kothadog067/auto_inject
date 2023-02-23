@@ -4,6 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
+
+	"github.com/docker/docker/client"
 
 	"gopkg.in/yaml.v3"
 )
@@ -27,10 +30,16 @@ type Config struct {
 	ConfigSources string `yaml:"config_sources"`
 	// Env is the environment (analog of DD_ENV)
 	Env string `yaml:"env"`
+	// Host is the location of the docker.socket (if not specified, defaults to client.DefaultDockerHost)
+	Host string `yaml:"docker_socket"`
 }
 
 // GetDefaultConfig defines the default values for the config
 func GetDefaultConfig() Config {
+	dockerHost := client.DefaultDockerHost
+	if envHost, ok := os.LookupEnv("DOCKER_HOST"); ok {
+		dockerHost = envHost
+	}
 	return Config{
 		AutoInject:  true,
 		LogLevel:    "info",
@@ -40,6 +49,7 @@ func GetDefaultConfig() Config {
 			runcExecutableName,
 		},
 		ConfigSources: "OFF",
+		Host:          dockerHost,
 	}
 }
 
@@ -59,6 +69,17 @@ func GetConfig(location string) Config {
 	err = yaml.NewDecoder(f).Decode(&cfg)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error loading autoinject config: %v\n", err)
+	}
+	// check host make sure it starts with unix://
+	if !strings.HasPrefix(cfg.Host, "unix:") {
+		for {
+			newHost := strings.TrimPrefix(cfg.Host, "/")
+			if newHost == cfg.Host {
+				break
+			}
+			cfg.Host = newHost
+		}
+		cfg.Host = "unix:///" + cfg.Host
 	}
 	return cfg
 }

@@ -245,6 +245,7 @@ func (p Processor) RunRealRuntime(realRuntime string) error {
 type ConfigPropsFinder struct {
 	Logger          *zap.Logger
 	ContainerID     string
+	Host            string
 	Env             string
 	ContainerLoader ContainerLoader
 }
@@ -290,10 +291,10 @@ func (cpf ConfigPropsFinder) FindEnvAndService(pi preload_go.ProcessInfo) (prelo
 	}, nil
 }
 
-type ContainerLoader func(ctx context.Context, containerID string) ([]types.Container, error)
+type ContainerLoader func(ctx context.Context, containerID string, host string) ([]types.Container, error)
 
-func DockerLoadContainer(ctx context.Context, containerID string) ([]types.Container, error) {
-	cli, err := client.NewClientWithOpts(client.WithAPIVersionNegotiation())
+func DockerLoadContainer(ctx context.Context, containerID string, host string) ([]types.Container, error) {
+	cli, err := client.NewClientWithOpts(client.WithAPIVersionNegotiation(), client.WithHost(host))
 	if err != nil {
 		return nil, err
 	}
@@ -309,7 +310,7 @@ func DockerLoadContainer(ctx context.Context, containerID string) ([]types.Conta
 func (cpf ConfigPropsFinder) getImageInfo() (string, error) {
 	cpf.Logger.Debug("in getImageInfo")
 	ctx := context.Background()
-	containers, err := cpf.ContainerLoader(ctx, cpf.ContainerID)
+	containers, err := cpf.ContainerLoader(ctx, cpf.ContainerID, cpf.Host)
 
 	if err != nil {
 		return "", err

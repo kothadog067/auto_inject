@@ -25,7 +25,6 @@ done
 # Build packages
 fpm_wrapper datadog-apm-inject $INJECT_VERSION \
   --input-type dir \
-  --deb-recommends  datadog-agent \
   --before-remove generated/before_remove.sh \
   --before-install before_install.sh \
   --after-install beta_message.sh \

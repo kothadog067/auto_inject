@@ -54,6 +54,7 @@ func main() {
 			ConfigPropsFinder: docker.ConfigPropsFinder{
 				Logger:          logger,
 				ContainerID:     id,
+				Host:            cfg.Host,
 				Env:             cfg.Env,
 				ContainerLoader: docker.DockerLoadContainer,
 			},
