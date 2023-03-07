@@ -73,3 +73,33 @@ function fpm_wrapper() {
     rpm --addsign "$output_package"
   fi
 }
+
+function get_current_package_version() {
+  local package_name=$1
+  local __resultvar=$2
+
+  apt update
+  local current_version=$(apt-cache policy $package_name | grep --only-matching -P "Candidate: \K[0-9\.]*")
+
+  if [ -z "$current_version" ]; then
+    echo "Unable to determine current version"
+    exit 1
+  fi
+
+  eval $__resultvar="'$current_version'"
+}
+
+# Returns the next minor version of a package, removing any patch versions in the provided variable
+function get_next_package_version() {
+  local package_name=$1
+  local __resultvar=$2
+
+  get_current_package_version $package_name internal_current_version
+
+  # Inspired by https://stackoverflow.com/questions/8653126/how-to-increment-version-number-in-a-shell-script/64390598#64390598
+  local array=($(echo "$internal_current_version" | tr . '\n'))
+  array[1]=$((array[1]+1))
+  next_version=$(IFS=. ; echo "${array[*]:0:2}")
+
+  eval $__resultvar="'$next_version'"
+}

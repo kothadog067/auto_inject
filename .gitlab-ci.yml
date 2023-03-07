@@ -25,6 +25,9 @@ stages:
   - upload
   - release
 
+default:
+  tags: ["runner:main"]
+
 build-image:
   stage: manual-images
   rules:
@@ -62,7 +65,6 @@ promote-image:
 
 .build-library:
   stage: build
-  tags: [ "runner:main" ]
   script:
     - cd preload_go
     - make install
@@ -103,12 +105,12 @@ build-library-rpm-x64:
 
 .package:
   stage: package
-  tags: [ "runner:main" ]
   image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
   before_script:
     - *setup_deb_signing_key
     - *setup_rpm_signing_key
     - cd packaging
+    - if [ -z "$CI_COMMIT_TAG" ]; then export CI_VERSION_SUFFIX="~pipeline.${CI_PIPELINE_ID}.beta.${CI_COMMIT_SHORT_SHA}"; fi
   artifacts:
     paths:
       - packaging/*.deb
@@ -152,7 +154,6 @@ package-meta-package:
 
 upload-packages-to-s3:
   stage: upload
-  tags: [ "runner:main" ]
   image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
   script:
     - cd packaging
@@ -172,7 +173,6 @@ upload-packages-to-test-repo:
   stage: upload
   rules:
     - when: never
-  tags: [ "runner:main" ]
   image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
   script:
     - export PACKAGECLOUD_TOKEN=$(aws ssm get-parameter --region us-east-1 --name ci.auto_inject.packagecloud_key --with-decryption --query "Parameter.Value" --out text)
@@ -199,15 +199,46 @@ upload-packages-to-test-repo:
         [ -e "$f" ] && package_cloud push randomanderson/autoinject_test/rpm_any/rpm_any "$f"
       done
 
-
-release-libraries:
+trigger-staging-release:
   stage: release
-  tags: [ "runner:main" ]
-  image: $CI_DOCKER_IMAGE
+  image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
       when: on_success
     - when: manual
       allow_failure: true
   script:
-    - echo "Do release"
+    - export VERSION=$(<packaging/inject.version)
+    - >
+      curl --request POST 
+      --form "variables[ACTION]=promote"
+      --form "variables[AUTO_RELEASE]=true"
+      --form "variables[TARGET_REPO]=staging"
+      --form "variables[TARGET_REPO_BRANCH]=beta"
+      --form "variables[BUILD_PIPELINE_ID]=${CI_PIPELINE_ID}"
+      --form "variables[RELEASE_VERSION]=${VERSION}-1"
+      --form "variables[RELEASE_PRODUCT]=${CI_PROJECT_NAME}"
+      --form token=${CI_JOB_TOKEN}
+      --form ref=main
+      "https://gitlab.ddbuild.io/api/v4/projects/1481/trigger/pipeline"
+
+trigger-prod-release:
+  stage: release
+  image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: manual
+  script:
+    - export VERSION=$(<packaging/inject.version)
+    - >
+      curl --request POST 
+      --form "variables[ACTION]=promote"
+      --form "variables[AUTO_RELEASE]=false"
+      --form "variables[TARGET_REPO]=prod"
+      --form "variables[TARGET_REPO_BRANCH]=stable"
+      --form "variables[BUILD_PIPELINE_ID]=${CI_PIPELINE_ID}"
+      --form "variables[RELEASE_VERSION]=${VERSION}-1"
+      --form "variables[RELEASE_PRODUCT]=${CI_PROJECT_NAME}"
+      --form token=${CI_JOB_TOKEN}
+      --form ref=main
+      "https://gitlab.ddbuild.io/api/v4/projects/1481/trigger/pipeline"

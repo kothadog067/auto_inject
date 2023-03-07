@@ -3,9 +3,12 @@
 source common_build_functions.sh
 
 if [ -z "${INJECT_VERSION}" ]; then
-  ## TODO determine next version from repo metadata
-  INJECT_VERSION=0.3
+  get_next_package_version datadog-apm-inject INJECT_VERSION
+  INJECT_VERSION="${INJECT_VERSION}${CI_VERSION_SUFFIX}"
+  echo "Next inject package version: $INJECT_VERSION"
 fi
+
+echo -n $INJECT_VERSION > inject.version
 
 mkdir generated
 

@@ -10,10 +10,11 @@ RUN clean-apt install \
     default-jdk \
     awscli \
     ruby-full \
-    build-essential
+    build-essential \
+    ca-certificates
 
 RUN gem install fpm
 
 RUN curl -fsSL https://deb.nodesource.com/setup_14.x | bash - && apt-get install -y nodejs
 
-USER dog
+RUN echo "deb [trusted=yes] https://apt.datadoghq.com stable 7" > /etc/apt/sources.list.d/datadog.list

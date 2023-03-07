@@ -3,8 +3,9 @@
 source common_build_functions.sh
 
 if [ -z "${META_PACKAGE_VERSION}" ]; then
-  ## TODO determine next version from repo metadata
-  META_PACKAGE_VERSION=0.1
+  get_next_package_version datadog-apm-library-all META_PACKAGE_VERSION
+  META_PACKAGE_VERSION="$META_PACKAGE_VERSION${CI_VERSION_SUFFIX}"
+  echo "Next meta package version: $META_PACKAGE_VERSION"
 fi
 
 JAVA_PACKAGE_VERSION=$(<java.version)
