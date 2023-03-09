@@ -132,16 +132,9 @@ func (Python) InstallationLocation() string {
 	return LibrariesInstallBase + "/python"
 }
 
-// LanguageSupport runs a pip install to install the Python ddtrace library
+// LanguageSupport sets up the environment to make the datadog python library available
 func (p Python) LanguageSupport(fileName string) ([]string, []string) {
-	var outArgs []string
-	// out, err := exec.Command(ex, "-c", "import ddtrace.bootstrap.sitecustomize as sc, os.path as op; print(op.abspath(op.dirname(sc.__file__)))").Output()
-	// if err != nil {
-	// 	fmt.Printf("failed to get ddtrace install directory\n")
-	// }
-	// fmt.Printf("Got ddtrace sitecustomize %v", string(out))
-
-	return outArgs, []string{
+	return nil, []string{
 		"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 		"PYTHONPATH=" + p.InstallationLocation(),
 	}
