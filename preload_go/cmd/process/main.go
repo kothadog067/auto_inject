@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/datadog/preload_go/security"
+
 	"github.com/datadog/preload_go/telemetry"
 
 	"go.uber.org/zap"
@@ -69,7 +71,7 @@ func main() {
 	inFilename := os.Args[1]
 	inArgs := os.Args[2:]
 
-	logger.Debug("arguments", zap.String("inFilename", inFilename), zap.Strings("args", inArgs), zap.Strings("envs", inEnvp))
+	logger.Debug("arguments", zap.String("inFilename", inFilename), zap.Strings("envs", security.FilterEnvs(inEnvp)))
 
 	// check to see if the inFilename is on the deny list
 	if preload_go.Deny(inFilename) {
@@ -97,7 +99,12 @@ func main() {
 		return
 	}
 
-	cle := preload_go.NewCommandLineEvaluator(logger, "http://localhost/telemetry/proxy/api/v2/apmtelemetry", telemetry.Direct)
+	platform := telemetry.Direct
+	// check to see if the environment variable DD_INJECT_SENDER_TYPE is set. If so, use its value
+	if val, ok := os.LookupEnv("DD_INJECT_SENDER_TYPE"); ok {
+		platform = telemetry.Platform(val)
+	}
+	cle := preload_go.NewCommandLineEvaluator(logger, "http://localhost/telemetry/proxy/api/v2/apmtelemetry", platform)
 	p := preload_go.Processor{
 		Logger:       logger,
 		ConfigReader: cr,
@@ -120,7 +127,7 @@ func main() {
 		exitCode = 1
 		return
 	}
-	logger.Debug("results", zap.Any("updates", updates))
+	logger.Debug("results", zap.String("outFilename", updates.FileName), zap.Strings("envs", security.FilterEnvs(updates.Envs)))
 
 	// write output file
 	err = writeFile(guid, updates.FileName, updates.Args, updates.Envs)

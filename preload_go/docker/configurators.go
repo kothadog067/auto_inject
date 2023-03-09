@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/datadog/preload_go/telemetry"
+
 	"github.com/opencontainers/runtime-spec/specs-go"
 	"go.uber.org/zap"
 
@@ -20,7 +22,6 @@ type DefaultConfigurator struct {
 }
 
 func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars []string) (ConfigUpdates, error) {
-	d.Logger.Debug("Args passed in to Placeholder", zap.Strings("args", args))
 	pi := preload_go.ProcessInfo{
 		FileName: "",
 		Args:     args,
@@ -56,6 +57,8 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 		injectMounts = append(injectMounts, d.buildLocalDocMounts(props)...)
 		additionalEnvs := []string{
 			fmt.Sprintf("DD_CONFIG_SOURCES=%s", d.Cfg.ConfigSources),
+			// make sure that the host injector labels this as docker, since it's in a container
+			fmt.Sprintf("DD_INJECT_SENDER_TYPE=%s", telemetry.Docker),
 			fmt.Sprintf("DD_INJECT_DEBUG=%v", strings.EqualFold(d.Cfg.LogLevel, "debug")),
 			fmt.Sprintf("DD_OUTPUT_PATHS=%s", strings.Join(d.Cfg.OutputPaths, ",")),
 		}

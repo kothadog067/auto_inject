@@ -118,7 +118,7 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 			errMsg: "",
 		},
 	}
-	containerLoader := func(ctx context.Context, containerID string) ([]types.Container, error) {
+	containerLoader := func(ctx context.Context, containerID string, host string) ([]types.Container, error) {
 		switch containerID {
 		case containerIDGood:
 			return []types.Container{

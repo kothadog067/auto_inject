@@ -32,7 +32,7 @@ char *uuid(char out[UUID_STR_LEN]) {
   return out;
 }
 
-static const char *no_inject_flag = "DD_AUTO_INJECT=";
+static const char *no_inject_flag = "DD_LIBRARY_INJECT=";
 static const char *debug_flag = "DD_INJECT_DEBUG=";
 
 const char *suffix_after_prefix(const char *pre, const char *str) {
@@ -41,6 +41,8 @@ const char *suffix_after_prefix(const char *pre, const char *str) {
   }
   return &str[strlen(pre)];
 }
+
+bool timed_wait(bool do_debug, const char *filename, char **go_argv, char *const envp[]); 
 
 int execve(const char *filename, char *const argv[], char *const envp[]) {
   old_execve = dlsym(RTLD_NEXT, "execve");
@@ -57,8 +59,8 @@ int execve(const char *filename, char *const argv[], char *const envp[]) {
           strcmp("FALSE", no_trace_val) == 0 ||
           strcmp("false", no_trace_val) == 0 ||
           strcmp("0", no_trace_val) == 0) {
-        if(do_debug) {
-            fprintf(stderr, "flag set, not injecting\n");
+        if (do_debug) {
+          fprintf(stderr, "flag set, not injecting\n");
         }
         return old_execve(filename, argv, envp);
       }
@@ -81,41 +83,31 @@ int execve(const char *filename, char *const argv[], char *const envp[]) {
   char out[UUID_STR_LEN] = {0};
   char *guid = uuid(out);
 
-  // fork to run Go program to do the processing
-  if (fork() == 0) {
-    // Call in a child process
-    if (do_debug) {
-        fprintf(stderr, "calling go processor\n");
-    }
-    int cmd_line_len = arr_len(argv);
-    char **go_argv =
-        calloc((cmd_line_len + 3),
-               sizeof(char *)); // include filename and uuid +1 for NULL
+  // allocate for go exec
+  int cmd_line_len = arr_len(argv);
+  char **go_argv =
+      calloc((cmd_line_len + 3),
+             sizeof(char *)); // include filename and uuid +1 for NULL
 
-    go_argv[0] = strdup(guid);
-    go_argv[1] = strdup(filename);
-    for (int i = 0; i < cmd_line_len; i++) {
-      go_argv[i + 2] = strdup(argv[i]);
-    }
-    old_execve("/opt/datadog/apm/inject/process", go_argv, envp);
-    if (do_debug) {
-        fprintf(stderr, "done with go process\n");
-    }
-
-    // free up go_argv memory
-    for (int i = 0; i < cmd_line_len + 3; i++) {
-      free(go_argv[i]);
-    }
-    free(go_argv);
-    return 0;
+  go_argv[0] = strdup(guid);
+  go_argv[1] = strdup(filename);
+  for (int i = 0; i < cmd_line_len; i++) {
+    go_argv[i + 2] = strdup(argv[i]);
   }
 
-  if (do_debug) {
-    fprintf(stderr, "waiting...\n");
+  bool complete = timed_wait(do_debug, filename, go_argv, envp);
+
+  // free up go_argv memory
+  for (int i = 0; i < cmd_line_len + 3; i++) {
+    free(go_argv[i]);
   }
-  wait(NULL);
-  if (do_debug) {
-    fprintf(stderr, "done waiting!\n");
+  free(go_argv);
+
+  if (!complete) {
+    if (do_debug) {
+      fprintf(stderr, "error in process, not injecting\n");
+    }
+    return old_execve(filename, argv, envp); 
   }
 
   // now read the file
@@ -200,4 +192,72 @@ int execve(const char *filename, char *const argv[], char *const envp[]) {
   }
   free(out_envp);
   return result;
+}
+
+bool timed_wait(bool do_debug, const char *filename, char **go_argv, char *const envp[]){
+  // fork to run Go program to do the processing
+  // wait is time limited to 1 second
+  // from https://stackoverflow.com/a/8020324
+  const unsigned int timeout_time = 1;
+  pid_t intermediate_pid = fork();
+  if (intermediate_pid == 0) {
+    pid_t worker_pid = fork();
+    if (worker_pid == 0) {
+      // Call in a child process
+      if (do_debug) {
+        fprintf(stderr, "calling go processor\n");
+      }
+      old_execve("/opt/datadog/apm/inject/process", go_argv, envp);
+      if (do_debug) {
+        fprintf(stderr, "done with go process\n");
+      }
+      _exit(0);
+    }
+
+    if (worker_pid == -1) {
+      fprintf(stderr, "error forking worker\n");
+      _exit(1);
+    }
+
+    pid_t timeout_pid = fork();
+    if (timeout_pid == 0) {
+      sleep(timeout_time);
+      _exit(0);
+    }
+    if (timeout_pid == -1) {
+      fprintf(stderr, "error forking timer\n");
+    }
+
+    int status = 0;
+    pid_t exited_pid = wait(NULL);
+    if (exited_pid == worker_pid) {
+      if (timeout_pid != -1) {
+        kill(timeout_pid, SIGKILL);
+      }
+    } else {
+      if (do_debug) {
+        fprintf(stderr, "timed out\n");
+      }
+      kill(worker_pid, SIGKILL); 
+      status = 1;
+    }
+    wait(NULL); // Collect the other process
+    _exit(status);   
+  }
+  if (intermediate_pid == -1) {
+    fprintf(stderr, "error forking\n");
+    // launch process without changes
+    return false;
+  }
+
+  if (do_debug) {
+    fprintf(stderr, "waiting...\n");
+  }
+  int *status = calloc(sizeof(int), 1);
+  waitpid(intermediate_pid, status, 0);
+  int out_status = WEXITSTATUS(*status);
+  if (do_debug) {
+    fprintf(stderr, "done waiting!\n");
+  }
+  return out_status == 0;
 }

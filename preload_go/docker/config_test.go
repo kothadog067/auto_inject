@@ -5,6 +5,8 @@ import (
 	"os"
 	"testing"
 
+	"github.com/docker/docker/client"
+
 	"github.com/google/go-cmp/cmp"
 )
 
@@ -23,7 +25,7 @@ func TestGetConfig(t *testing.T) {
 			name: "all_settings_json",
 			file: `
 {
-	"auto_inject": true,
+	"library_inject": true,
 	"log_level": "debug",
 	"runtimes": ["asdf", "zxcv"],
 	"output_paths": ["qwerty"],
@@ -36,13 +38,14 @@ func TestGetConfig(t *testing.T) {
 				Runtimes:      []string{"asdf", "zxcv"},
 				OutputPaths:   []string{"qwerty"},
 				ConfigSources: "BASIC",
+				Host:          client.DefaultDockerHost,
 			},
 		},
 		{
 			name: "all_settings_yaml",
 			file: `
 ---
-auto_inject: true
+library_inject: true
 log_level: debug
 runtimes:
 - asdf
@@ -57,13 +60,14 @@ config_sources: BASIC
 				Runtimes:      []string{"asdf", "zxcv"},
 				OutputPaths:   []string{"qwerty"},
 				ConfigSources: "BASIC",
+				Host:          client.DefaultDockerHost,
 			},
 		},
 		{
 			name: "some_settings_yaml",
 			file: `
 ---
-auto_inject: true
+library_inject: true
 log_level: debug
 config_sources: BASIC
 `,
@@ -73,6 +77,43 @@ config_sources: BASIC
 				Runtimes:      []string{"docker-runc", "runc"},
 				OutputPaths:   []string{"stderr"},
 				ConfigSources: "BASIC",
+				Host:          client.DefaultDockerHost,
+			},
+		},
+		{
+			name: "full_host",
+			file: `
+---
+library_inject: true
+log_level: debug
+config_sources: BASIC
+docker_socket: unix:///foo/bar/docker.socket
+`,
+			cfg: Config{
+				AutoInject:    true,
+				LogLevel:      "debug",
+				Runtimes:      []string{"docker-runc", "runc"},
+				OutputPaths:   []string{"stderr"},
+				ConfigSources: "BASIC",
+				Host:          "unix:///foo/bar/docker.socket",
+			},
+		},
+		{
+			name: "host_no_unix",
+			file: `
+---
+library_inject: true
+log_level: debug
+config_sources: BASIC
+docker_socket: /foo/bar/docker.socket
+`,
+			cfg: Config{
+				AutoInject:    true,
+				LogLevel:      "debug",
+				Runtimes:      []string{"docker-runc", "runc"},
+				OutputPaths:   []string{"stderr"},
+				ConfigSources: "BASIC",
+				Host:          "unix:///foo/bar/docker.socket",
 			},
 		},
 	}

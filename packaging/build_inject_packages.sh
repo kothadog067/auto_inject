@@ -3,14 +3,17 @@
 source common_build_functions.sh
 
 if [ -z "${INJECT_VERSION}" ]; then
-  ## TODO determine next version from repo metadata
-  INJECT_VERSION=0.1
+  get_next_package_version datadog-apm-inject INJECT_VERSION
+  INJECT_VERSION="${INJECT_VERSION}${CI_VERSION_SUFFIX}"
+  echo "Next inject package version: $INJECT_VERSION"
 fi
+
+echo -n $INJECT_VERSION > inject.version
 
 mkdir generated
 
 # Replace variables in templates
-templates=( after_install.sh before_remove.sh ld.so.preload daemon.json dd-install-ld-preload dd-install-docker-shim )
+templates=( after_install.sh before_remove.sh ld.so.preload daemon.json dd-container-install dd-host-container-install dd-host-install dd-cleanup dd-install-ld-preload dd-install-docker-shim )
 
 for template in "${templates[@]}"
 do
@@ -25,9 +28,10 @@ done
 # Build packages
 fpm_wrapper datadog-apm-inject $INJECT_VERSION \
   --input-type dir \
-  --deb-recommends  datadog-agent \
   --before-remove generated/before_remove.sh \
-  --config-files docker_config.yaml \
+  --before-install before_install.sh \
+  --after-install beta_message.sh \
+  --config-files "/etc/datadog-agent/inject/docker_config.yaml" \
   ../preload_go/launcher.preload.so="$BINARY_INSTALL_PATH/launcher.preload.so" \
   ../preload_go/process="$BINARY_INSTALL_PATH/process" \
   ../preload_go/auto_inject_runc="$BINARY_INSTALL_PATH/auto_inject_runc" \
@@ -36,4 +40,8 @@ fpm_wrapper datadog-apm-inject $INJECT_VERSION \
   common_functions.sh="$BINARY_INSTALL_PATH/common_functions.sh" \
   generated/dd-install-ld-preload="/usr/bin/dd-install-ld-preload" \
   generated/dd-install-docker-shim="/usr/bin/dd-install-docker-shim" \
+  generated/dd-container-install="/usr/bin/dd-container-install" \
+  generated/dd-host-container-install="/usr/bin/dd-host-container-install" \
+  generated/dd-host-install="/usr/bin/dd-host-install" \
+  generated/dd-cleanup="/usr/bin/dd-cleanup" \
   docker_config.yaml="/etc/datadog-agent/inject/docker_config.yaml"

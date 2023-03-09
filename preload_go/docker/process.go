@@ -9,6 +9,8 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/datadog/preload_go/security"
+
 	"github.com/docker/docker/api/types"
 	"github.com/docker/docker/api/types/filters"
 	"github.com/docker/docker/client"
@@ -152,7 +154,7 @@ const (
 	// AutoInject is an environment variable that indicates if host-based injection should be disabled.
 	// It is used by the C preload library and can be set inside a docker container to {0, false, n}
 	// to block injection into the container.
-	AutoInject = "DD_AUTO_INJECT"
+	AutoInject = "DD_LIBRARY_INJECT"
 )
 
 func (p Processor) Process(ctx context.Context, spec specs.Spec) (specs.Spec, error) {
@@ -166,13 +168,12 @@ func (p Processor) Process(ctx context.Context, spec specs.Spec) (specs.Spec, er
 			}
 		}
 	}
-	p.Logger.Debug("initial arguments", zap.Any("args", spec.Process.Args))
 	configUpdate, err := p.Configurator.Config(ctx, spec.Process.Args, spec.Process.Env)
 	if err != nil {
 		return spec, errors.Wrap(err, "error in Process -- detectLanguageAndInstrument")
 	}
 
-	p.Logger.Debug("config updates", zap.Any("updates", configUpdate))
+	p.Logger.Debug("config updates", zap.Any("additionalVolumeMounts", configUpdate.AdditionalMounts), zap.Strings("additionalEnvs", security.FilterEnvs(configUpdate.AdditionalEnvs)))
 	spec.Process.Args = configUpdate.NewArgs
 	spec.Process.Env = append(spec.Process.Env, configUpdate.AdditionalEnvs...)
 	// only add in a mount if it isn't already in the list (avoid rewriting a read-write mount to a read-only mount)
@@ -231,7 +232,6 @@ func (p Processor) RunRealRuntime(realRuntime string) error {
 	if len(p.Args) > 1 {
 		args = append(args, p.Args[1:]...)
 	}
-	p.Logger.Debug("launching real runtime", zap.Strings("args", args))
 	err := syscall.Exec(args[0], args, os.Environ())
 	if err != nil {
 		return errors.Wrap(err, fmt.Sprintf("could not exec '%v'", args[0]))
@@ -245,6 +245,7 @@ func (p Processor) RunRealRuntime(realRuntime string) error {
 type ConfigPropsFinder struct {
 	Logger          *zap.Logger
 	ContainerID     string
+	Host            string
 	Env             string
 	ContainerLoader ContainerLoader
 }
@@ -290,10 +291,10 @@ func (cpf ConfigPropsFinder) FindEnvAndService(pi preload_go.ProcessInfo) (prelo
 	}, nil
 }
 
-type ContainerLoader func(ctx context.Context, containerID string) ([]types.Container, error)
+type ContainerLoader func(ctx context.Context, containerID string, host string) ([]types.Container, error)
 
-func DockerLoadContainer(ctx context.Context, containerID string) ([]types.Container, error) {
-	cli, err := client.NewClientWithOpts(client.WithAPIVersionNegotiation())
+func DockerLoadContainer(ctx context.Context, containerID string, host string) ([]types.Container, error) {
+	cli, err := client.NewClientWithOpts(client.WithAPIVersionNegotiation(), client.WithHost(host))
 	if err != nil {
 		return nil, err
 	}
@@ -309,7 +310,7 @@ func DockerLoadContainer(ctx context.Context, containerID string) ([]types.Conta
 func (cpf ConfigPropsFinder) getImageInfo() (string, error) {
 	cpf.Logger.Debug("in getImageInfo")
 	ctx := context.Background()
-	containers, err := cpf.ContainerLoader(ctx, cpf.ContainerID)
+	containers, err := cpf.ContainerLoader(ctx, cpf.ContainerID, cpf.Host)
 
 	if err != nil {
 		return "", err

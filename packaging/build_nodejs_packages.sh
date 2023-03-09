@@ -18,7 +18,7 @@ fpm --input-type npm \
 cp nodejs.version dd-trace.dir/lib/version
 
 # Build packages
-fpm_wrapper "datadog-apm-library-nodejs" "$NODEJS_PACKAGE_VERSION" \
+fpm_wrapper "datadog-apm-library-js" "$NODEJS_PACKAGE_VERSION" \
   --input-type dir \
   --chdir=dd-trace.dir/lib \
   --prefix "$LIBRARIES_INSTALL_BASE/nodejs" \
