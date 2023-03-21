@@ -45,7 +45,7 @@ func (DotNet) InstallationLocation() string {
 	return LibrariesInstallBase + "/dotnet/Datadog.Trace.ClrProfiler.Native.so"
 }
 
-func (DotNet) LanguageSupport(_ string) ([]string, []string) {
+func (DotNet) LanguageSupport() ([]string, []string) {
 	return nil,
 		[]string{
 			"DD_DOTNET_TRACER_HOME=" + LibrariesInstallBase + "/dotnet",
@@ -133,7 +133,7 @@ func (Python) InstallationLocation() string {
 }
 
 // LanguageSupport sets up the environment to make the datadog python library available
-func (p Python) LanguageSupport(fileName string) ([]string, []string) {
+func (p Python) LanguageSupport() ([]string, []string) {
 	return nil, []string{
 		"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 		"PYTHONPATH=" + p.InstallationLocation(),
@@ -192,7 +192,7 @@ func (Node) InstallationLocation() string {
 	return LibrariesInstallBase + "/nodejs/node_modules/dd-trace/init.js"
 }
 
-func (Node) LanguageSupport(_ string) ([]string, []string) {
+func (Node) LanguageSupport() ([]string, []string) {
 	return []string{
 			"--require",
 			LibrariesInstallBase + "/nodejs/node_modules/dd-trace/init",
@@ -286,7 +286,7 @@ func (Java) InstallationLocation() string {
 	return LibrariesInstallBase + "/java/dd-java-agent.jar"
 }
 
-func (Java) LanguageSupport(_ string) ([]string, []string) {
+func (Java) LanguageSupport() ([]string, []string) {
 	return []string{"-javaagent:" + LibrariesInstallBase + "/java/dd-java-agent.jar"},
 		[]string{"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath}
 }
@@ -359,7 +359,7 @@ func (MVN) Adjust(args []string) (int, error) {
 	return 0, ErrSkipInjection
 }
 
-func (MVN) LanguageSupport(_ string) ([]string, []string) {
+func (MVN) LanguageSupport() ([]string, []string) {
 	return []string{`-Dspring-boot.run.jvmArguments="-javaagent:" + LibrariesInstallBase + "/java/dd-java-agent.jar"`},
 		[]string{"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath}
 }
