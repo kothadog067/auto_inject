@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 """
 Script to download all required wheels (including dependencies) of the ddtrace
 Python package for relevant Python versions (+ abis), C library platforms and
