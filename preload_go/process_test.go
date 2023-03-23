@@ -94,20 +94,6 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 			errMsg: "language support not installed: java",
 		},
 		{
-			name:     "npm_bad",
-			langName: "npm",
-			target:   "no_such_file",
-			pi: ProcessInfo{
-				FileName: "npm",
-				Args:     []string{"npm", "start"},
-			},
-			pir: ProcessInfoResult{
-				ProcessInfo: ProcessInfo{},
-				Found:       false,
-			},
-			errMsg: "language support not installed: npm",
-		},
-		{
 			name:     "node_bad",
 			langName: "node",
 			target:   "no_such_file",

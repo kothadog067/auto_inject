@@ -214,31 +214,6 @@ func (Node) Configuration(config Config) ([]string, []string) {
 
 var ErrSkipInjection = errors.New("skip injection -- unable to adjust offset")
 
-type NPM struct {
-	Node
-}
-
-// Names returns a slice of the names of the launching process
-func (NPM) Names() []string {
-	return []string{"npm"}
-}
-
-func (NPM) Adjust(args []string) (int, error) {
-	if len(args) < 2 {
-		return 0, ErrSkipInjection
-	}
-	switch args[1] {
-	case "start":
-		return 1, nil
-	case "run":
-		if len(args) < 3 {
-			return 0, ErrSkipInjection
-		}
-		return 2, nil
-	}
-	return 0, ErrSkipInjection
-}
-
 type Java struct{}
 
 func (Java) Version() string {

@@ -62,7 +62,7 @@ func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, platform t
 		},
 		Platform: platform,
 	}
-	for _, lp := range []LangProcessor{Java{}, Node{}, Python{}, DotNet{}, NPM{}, MVN{}} {
+	for _, lp := range []LangProcessor{Java{}, Node{}, Python{}, DotNet{}, MVN{}} {
 		for _, name := range lp.Names() {
 			cle.Languages[name] = lp
 			cle.InstallationLocations[name] = lp.InstallationLocation()
@@ -326,7 +326,7 @@ func findOffset(args []string) offsetInfo {
 			procName = procParts[len(procParts)-1]
 
 			switch procName {
-			case "java", "node", "nodemon", "python", "python3", "dotnet", "npm":
+			case "java", "node", "nodemon", "python", "python3", "dotnet":
 				return offsetInfo{pos: i, name: procName, singleString: singleString}
 			}
 		}
