@@ -6,6 +6,9 @@ architectures.
 
 Currently the only OS supported is Linux.
 
+This script has been tested with 21.0.0 and is confirmed to not work with
+20.0.2.
+
 Usage:
         ./dl_wheels.py --help
 
@@ -18,6 +21,19 @@ import itertools
 import os
 import subprocess
 import sys
+
+import packaging.version
+
+
+# Do a check on the pip version since older versions are known to be
+# incompatible.
+MIN_PIP_VERSION = packaging.version.parse("21.0")
+cmd = [sys.executable, "-m", "pip", "--version"]
+res = subprocess.run(cmd, capture_output=True)
+out = res.stdout.decode().split(" ")[1]
+pip_version = packaging.version.parse(out)
+if pip_version < MIN_PIP_VERSION:
+    print("WARNING: using known incompatible version, %r, of pip. The minimum compatible pip version is %r" % (pip_version, MIN_PIP_VERSION))
 
 
 supported_pythons = ["2.7", "3.6", "3.7", "3.8", "3.9", "3.10", "3.11"]
@@ -72,4 +88,6 @@ for python_version, arch, platform in itertools.product(args.python_version, arg
         subprocess.run(cmd, capture_output=not args.verbose, check=True)
         wheel_files = [f for f in os.listdir(dl_dir) if f.endswith(".whl")]
         for whl in wheel_files:
-            subprocess.run(["unzip", "-o", os.path.join(dl_dir, whl), "-d", dl_dir])
+            wheel_file = os.path.join(dl_dir, whl)
+            subprocess.run(["unzip", "-o", wheel_file, "-d", dl_dir])
+            os.remove(wheel_file)
