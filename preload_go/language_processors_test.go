@@ -479,3 +479,69 @@ func TestNode_Configuration(t *testing.T) {
 		})
 	}
 }
+
+func TestBuildPackJava_Match(t *testing.T) {
+	bpj := BuildPackJava{}
+	data := []struct {
+		name     string
+		props    ConfigProps
+		expected bool
+	}{
+		{
+			name: "works",
+			props: ConfigProps{
+				Env:     "",
+				Service: "",
+				Version: "",
+				Labels: map[string]string{
+					"io.buildpacks.build.metadata": `{"buildpacks":[{"id":"paketo-buildpacks/ca-certificates","version":"3.6.0","homepage":"https://github.com/paketo-buildpacks/ca-certificates"},{"id":"paketo-buildpacks/bellsoft-liberica","version":"9.11.0","homepage":"https://github.com/paketo-buildpacks/bellsoft-liberica"},{"id":"paketo-buildpacks/syft","version":"1.26.0","homepage":"https://github.com/paketo-buildpacks/syft"},{"id":"paketo-buildpacks/executable-jar","version":"6.6.2","homepage":"https://github.com/paketo-buildpacks/executable-jar"},{"id":"paketo-buildpacks/dist-zip","version":"5.5.2","homepage":"https://github.com/paketo-buildpacks/dist-zip"},{"id":"paketo-buildpacks/spring-boot","version":"5.23.0","homepage":"https://github.com/paketo-buildpacks/spring-boot"}],"launcher":{"version":"0.16.0","source":{"git":{"repository":"github.com/buildpacks/lifecycle","commit":"1398dfa3"}}},"processes":[{"type":"executable-jar","command":"java","args":["org.springframework.boot.loader.JarLauncher"],"direct":true,"buildpackID":"paketo-buildpacks/executable-jar"},{"type":"task","command":"java","args":["org.springframework.boot.loader.JarLauncher"],"direct":true,"buildpackID":"paketo-buildpacks/executable-jar"},{"type":"web","command":"java","args":["org.springframework.boot.loader.JarLauncher"],"direct":true,"buildpackID":"paketo-buildpacks/executable-jar"}],"buildpack-default-process-type":"web"}`,
+				},
+			},
+			expected: true,
+		},
+		{
+			name: "missing",
+			props: ConfigProps{
+				Env:     "",
+				Service: "",
+				Version: "",
+				Labels:  map[string]string{},
+			},
+			expected: false,
+		},
+		{
+			name: "bad_json",
+			props: ConfigProps{
+				Env:     "",
+				Service: "",
+				Version: "",
+				Labels: map[string]string{
+					"io.buildpacks.build.metadata": `{"buildpac`,
+				},
+			},
+			expected: false,
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := bpj.Match(d.props, ProcessInfo{})
+			if result != d.expected {
+				t.Error("expected", d.expected, "got", result)
+			}
+		})
+	}
+}
+
+func TestBuildPackJava_LanguageSupport(t *testing.T) {
+	bpj := BuildPackJava{}
+	args, env := bpj.LanguageSupport()
+	if args != nil {
+		t.Error("expected nil args")
+	}
+	if diff := cmp.Diff(env, []string{
+		"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar",
+		"DD_TRACE_AGENT_URL=unix:///opt/datadog/apm/inject/run/apm.socket",
+	}); diff != "" {
+		t.Error(diff)
+	}
+}

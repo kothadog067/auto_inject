@@ -9,6 +9,10 @@ build-go: generate test
 	go build ./cmd/process
 	go build ./cmd/auto_inject_runc
 
+build-go-linux-x64: generate test
+	GOOS=linux GOARCH=amd64 go build ./cmd/process
+	GOOS=linux GOARCH=amd64 go build ./cmd/auto_inject_runc
+
 test: generate fmt vet
 	go test ./... -cover
 

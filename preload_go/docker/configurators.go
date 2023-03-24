@@ -15,7 +15,7 @@ import (
 
 type DefaultConfigurator struct {
 	Cfg               Config
-	CR                preload_go.ConfigReader
+	ConfigReader      preload_go.ConfigReader
 	Logger            *zap.Logger
 	CLE               preload_go.CommandLineEvaluator
 	ConfigPropsFinder preload_go.ConfigPropsFinder
@@ -32,7 +32,7 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 		return ConfigUpdates{}, err
 	}
 
-	pir, err := d.CLE.Process(ctx, props, pi, d.CR)
+	pir, err := d.CLE.Process(ctx, props, pi, d.ConfigReader)
 	if err != nil {
 		return ConfigUpdates{}, err
 	}
@@ -87,7 +87,7 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 
 func (d DefaultConfigurator) buildLocalDocMounts(props preload_go.ConfigProps) []specs.Mount {
 	var paths []string
-	switch cr := d.CR.(type) {
+	switch cr := d.ConfigReader.(type) {
 	case interface {
 		ConfigPath(props preload_go.ConfigProps) (string, error)
 	}:

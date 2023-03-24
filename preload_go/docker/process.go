@@ -261,6 +261,12 @@ func (cpf ConfigPropsFinder) FindEnvAndService(pi preload_go.ProcessInfo) (prelo
 		3a. If only DD_SERVICE is set, version will remain unset.
 	*/
 	var env, service, version string
+	imageInfo, err := cpf.getImageInfo()
+	if err != nil {
+		cpf.Logger.Error("error reading image info from docker", zap.Error(err))
+		return preload_go.ConfigProps{}, err
+	}
+	cpf.Logger.Debug("image id for container", zap.String("container id", cpf.ContainerID), zap.String("image id", imageInfo.Name))
 	for _, v := range pi.Envs {
 		if strings.HasPrefix(v, "DD_ENV=") {
 			_, env, _ = strings.Cut(v, "=")
@@ -276,18 +282,13 @@ func (cpf ConfigPropsFinder) FindEnvAndService(pi preload_go.ProcessInfo) (prelo
 		env = cpf.Env
 	}
 	if service == "" {
-		imageNameVersion, err := cpf.getImageInfo()
-		if err != nil {
-			cpf.Logger.Error("error reading image info from docker", zap.Error(err))
-			return preload_go.ConfigProps{}, err
-		}
-		cpf.Logger.Debug("image id for container", zap.String("container id", cpf.ContainerID), zap.String("image id", imageNameVersion))
-		service, version, _ = strings.Cut(imageNameVersion, ":")
+		service, version, _ = strings.Cut(imageInfo.Name, ":")
 	}
 	return preload_go.ConfigProps{
 		Env:     env,
 		Service: service,
 		Version: version,
+		Labels:  imageInfo.Labels,
 	}, nil
 }
 
@@ -307,22 +308,30 @@ func DockerLoadContainer(ctx context.Context, containerID string, host string) (
 	return containers, err
 }
 
-func (cpf ConfigPropsFinder) getImageInfo() (string, error) {
+type imageInfo struct {
+	Name   string
+	Labels map[string]string
+}
+
+func (cpf ConfigPropsFinder) getImageInfo() (imageInfo, error) {
 	cpf.Logger.Debug("in getImageInfo")
 	ctx := context.Background()
 	containers, err := cpf.ContainerLoader(ctx, cpf.ContainerID, cpf.Host)
 
 	if err != nil {
-		return "", err
+		return imageInfo{}, err
 	}
 
 	// should only be 1, since ids should be unique
 	if len(containers) == 0 {
-		return "", fmt.Errorf("no container found for id %s", cpf.ContainerID)
+		return imageInfo{}, fmt.Errorf("no container found for id %s", cpf.ContainerID)
 	}
 	if len(containers) > 1 {
 		cpf.Logger.Warn("multiple containers with same id", zap.String("id", cpf.ContainerID))
 	}
 
-	return containers[0].Image, nil
+	return imageInfo{
+		Name:   containers[0].Image,
+		Labels: containers[0].Labels,
+	}, nil
 }

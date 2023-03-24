@@ -47,10 +47,10 @@ func main() {
 		Runtimes:   cfg.Runtimes,
 		AutoInject: cfg.AutoInject,
 		Configurator: docker.DefaultConfigurator{
-			Cfg:    cfg,
-			CR:     cr,
-			Logger: logger,
-			CLE:    cle,
+			Cfg:          cfg,
+			ConfigReader: cr,
+			Logger:       logger,
+			CLE:          cle,
 			ConfigPropsFinder: docker.ConfigPropsFinder{
 				Logger:          logger,
 				ContainerID:     id,

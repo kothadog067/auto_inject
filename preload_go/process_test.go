@@ -2,6 +2,7 @@ package preload_go
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/datadog/preload_go/telemetry"
@@ -16,13 +17,14 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 	tempDir := t.TempDir()
 	var cr ConfigReader = DefaultConfigReader{}
 	data := []struct {
-		name     string
-		langName string
-		target   string
-		cr       ConfigReader
-		pi       ProcessInfo
-		pir      ProcessInfoResult
-		errMsg   string
+		name        string
+		langName    string
+		target      string
+		cr          ConfigReader
+		pi          ProcessInfo
+		configProps *ConfigProps
+		pir         ProcessInfoResult
+		errMsg      string
 	}{
 		{
 			name:     "java",
@@ -163,6 +165,39 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 			},
 			errMsg: "language support not installed: python3",
 		},
+		{
+			name:     "BuildPackJava",
+			langName: "buildpackjava",
+			target:   "",
+			pi: ProcessInfo{
+				FileName: "/cnb/process/web",
+				Args:     []string{"/cnb/process/web"},
+			},
+			configProps: &ConfigProps{
+				Env:     "dev",
+				Service: "test-image",
+				Version: "0.1",
+				Labels: map[string]string{
+					"io.buildpacks.build.metadata": `{"buildpacks":[{"id":"paketo-buildpacks/ca-certificates","version":"3.6.0","homepage":"https://github.com/paketo-buildpacks/ca-certificates"},{"id":"paketo-buildpacks/bellsoft-liberica","version":"9.11.0","homepage":"https://github.com/paketo-buildpacks/bellsoft-liberica"},{"id":"paketo-buildpacks/syft","version":"1.26.0","homepage":"https://github.com/paketo-buildpacks/syft"},{"id":"paketo-buildpacks/executable-jar","version":"6.6.2","homepage":"https://github.com/paketo-buildpacks/executable-jar"},{"id":"paketo-buildpacks/dist-zip","version":"5.5.2","homepage":"https://github.com/paketo-buildpacks/dist-zip"},{"id":"paketo-buildpacks/spring-boot","version":"5.23.0","homepage":"https://github.com/paketo-buildpacks/spring-boot"}],"launcher":{"version":"0.16.0","source":{"git":{"repository":"github.com/buildpacks/lifecycle","commit":"1398dfa3"}}},"processes":[{"type":"executable-jar","command":"java","args":["org.springframework.boot.loader.JarLauncher"],"direct":true,"buildpackID":"paketo-buildpacks/executable-jar"},{"type":"task","command":"java","args":["org.springframework.boot.loader.JarLauncher"],"direct":true,"buildpackID":"paketo-buildpacks/executable-jar"},{"type":"web","command":"java","args":["org.springframework.boot.loader.JarLauncher"],"direct":true,"buildpackID":"paketo-buildpacks/executable-jar"}],"buildpack-default-process-type":"web"}`,
+				},
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "/cnb/process/web",
+					Args:     []string{"/cnb/process/web"},
+					Envs: []string{
+						fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s/java/dd-java-agent.jar", LibrariesInstallBase),
+						"DD_TRACE_SAMPLE_RATE=1.00",
+						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
+						"DD_TRACE_ENABLED=true", "DD_LOGS_INJECTION=true",
+						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
+						"DD_TAGS=_dd.injection.mode:docker",
+					},
+				},
+				Found: true,
+			},
+			errMsg: "",
+		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
@@ -175,7 +210,11 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 			if d.cr != nil {
 				curCr = d.cr
 			}
-			pir, err := cle.Process(context.Background(), ConfigProps{}, d.pi, curCr)
+			curConfigProps := d.configProps
+			if curConfigProps == nil {
+				curConfigProps = &ConfigProps{}
+			}
+			pir, err := cle.Process(context.Background(), *curConfigProps, d.pi, curCr)
 			var errMsg string
 			if err != nil {
 				errMsg = err.Error()
