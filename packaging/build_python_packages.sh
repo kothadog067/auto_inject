@@ -14,20 +14,9 @@ mkdir -p dd-trace.dir/lib
 
 # Install known compatible pip as default version shipped in Ubuntu (20.0.2)
 # does not work.
-
-OUTPUT_DIR=dd-trace.dir DDTRACE_VERSION=$PYTHON_PACKAGE_VERSION ./dl_megawheel.sh
-# ../python/dl_wheels.py \
-#   --python-version=3.11 \
-#   --python-version=3.10 \
-#   --python-version=3.9 \
-#   --python-version=3.8 \
-#   --python-version=3.7 \
-#   --ddtrace-version=$PYTHON_PACKAGE_VERSION \
-#   --arch x86_64 \
-#   --platform musllinux_1_1 \
-#   --platform manylinux2014 \
-#   --output-dir dd-trace.dir/lib \
-#   --verbose
+python3 -m pip install -U "pip>=22.0"
+python3 -m pip install packaging
+OUTPUT_DIR=dd-trace.dir/lib DDTRACE_VERSION=$PYTHON_PACKAGE_VERSION ./dl_megawheel.sh
 
 cp python.version dd-trace.dir/lib/version
 

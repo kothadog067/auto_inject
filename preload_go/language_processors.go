@@ -124,7 +124,7 @@ func (Python) Version() string {
 // Names returns a slice of the names of the launching process
 func (Python) Names() []string {
 	return []string{"python", "python3", "python3.11", "python3.10",
-		"python3.9", "python3.8", "python3.7"}
+		"python3.9", "python3.8", "python3.7", "gunicorn", "uwsgi"}
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system

@@ -1,8 +1,5 @@
 #!/bin/bash
 
-python3 -m pip install -U pip>=22.0
-python3 -m pip install packaging
-mkdir -p wheels
 ./dl_wheels.py \
         --python-version=3.11 \
         --python-version=3.10 \
