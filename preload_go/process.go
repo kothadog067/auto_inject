@@ -29,6 +29,11 @@ type LangProcessor interface {
 	Version() string
 }
 
+type ExtendedProcessor interface {
+	LangProcessor
+	Match(props ConfigProps, pi ProcessInfo) bool
+}
+
 type Adjuster interface {
 	Adjust(args []string) (int, error)
 }
@@ -42,6 +47,7 @@ type CommandLineEvaluator struct {
 	InstallationLocations map[string]string
 	MS                    telemetry.MetricSender
 	Platform              telemetry.Platform
+	Alternatives          []ExtendedProcessor
 }
 
 func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, platform telemetry.Platform) CommandLineEvaluator {
@@ -62,7 +68,14 @@ func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, platform t
 		},
 		Platform: platform,
 	}
-	for _, lp := range []LangProcessor{Java{}, Node{}, Python{}, DotNet{}, NPM{}, MVN{}} {
+	for _, lp := range []LangProcessor{Java{}, Node{}, Python{}, DotNet{}, MVN{}} {
+		for _, name := range lp.Names() {
+			cle.Languages[name] = lp
+			cle.InstallationLocations[name] = lp.InstallationLocation()
+		}
+	}
+	cle.Alternatives = []ExtendedProcessor{BuildPackJava{}}
+	for _, lp := range cle.Alternatives {
 		for _, name := range lp.Names() {
 			cle.Languages[name] = lp
 			cle.InstallationLocations[name] = lp.InstallationLocation()
@@ -120,8 +133,18 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		langName = oi.name
 	}
 
-	ti.Language = langName
-	// if we can't figure out a language, we can't Process, so let's just return without an error, but
+	// if we can't figure out a language from the command line, try alternate methods
+	if langName == "" {
+		cle.Logger.Debug("trying alternate methods")
+		for _, alternate := range cle.Alternatives {
+			if alternate.Match(props, pi) {
+				cle.Logger.Debug(fmt.Sprintf("%T matched", alternate))
+				langName = alternate.Names()[0]
+				break
+			}
+		}
+	}
+	// if we still can't figure out a language, we can't Process, so let's just return without an error, but
 	// with found set to false
 	if langName == "" {
 		cle.Logger.Debug("cannot detect language")
@@ -130,6 +153,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 			Found:       false,
 		}, nil
 	}
+	ti.Language = langName
 	lp, ok := cle.Languages[langName]
 	if !ok {
 		return ProcessInfoResult{}, fmt.Errorf("unknown language %s", langName)
@@ -326,7 +350,7 @@ func findOffset(args []string) offsetInfo {
 			procName = procParts[len(procParts)-1]
 
 			switch procName {
-			case "java", "node", "nodemon", "python", "python3", "dotnet", "npm":
+			case "java", "node", "nodemon", "python", "python3", "dotnet":
 				return offsetInfo{pos: i, name: procName, singleString: singleString}
 			}
 		}

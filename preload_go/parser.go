@@ -26,6 +26,7 @@ type ConfigProps struct {
 	Env     string
 	Service string
 	Version string
+	Labels  map[string]string
 }
 
 type Processor struct {

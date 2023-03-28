@@ -23,7 +23,7 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 			LogLevel:      "debug",
 			OutputPaths:   []string{"stderr"},
 			ConfigSources: "BASIC",
-		}, CR: preload_go.DefaultConfigReader{}, Logger: logger, CLE: cle}
+		}, ConfigReader: preload_go.DefaultConfigReader{}, Logger: logger, CLE: cle}
 	cmdLine := []string{"/usr/local/bin/java.sh", "-jar", "./app.jar", "--port=80"}
 	cu, err := dc.Config(context.Background(), cmdLine, nil)
 	if err != nil {
@@ -164,8 +164,8 @@ func TestDefaultConfigurator_buildLocalDocMounts(t *testing.T) {
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			dc := DefaultConfigurator{
-				CR:     d.cr,
-				Logger: logger,
+				ConfigReader: d.cr,
+				Logger:       logger,
 			}
 			mounts := dc.buildLocalDocMounts(d.props)
 			if diff := cmp.Diff(mounts, d.mounts); diff != "" {

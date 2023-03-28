@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"strings"
+
+	"github.com/valyala/fastjson"
 )
 
 func checkAddVal[T int | string | bool](s []string, key string, value *T) []string {
@@ -244,31 +246,6 @@ func (Node) Configuration(config Config) ([]string, []string) {
 
 var ErrSkipInjection = errors.New("skip injection -- unable to adjust offset")
 
-type NPM struct {
-	Node
-}
-
-// Names returns a slice of the names of the launching process
-func (NPM) Names() []string {
-	return []string{"npm"}
-}
-
-func (NPM) Adjust(args []string) (int, error) {
-	if len(args) < 2 {
-		return 0, ErrSkipInjection
-	}
-	switch args[1] {
-	case "start":
-		return 1, nil
-	case "run":
-		if len(args) < 3 {
-			return 0, ErrSkipInjection
-		}
-		return 2, nil
-	}
-	return 0, ErrSkipInjection
-}
-
 type Java struct{}
 
 func (Java) Version() string {
@@ -337,6 +314,41 @@ func (Java) Configuration(config Config) ([]string, []string) {
 	}
 
 	return outArgs, outEnv
+}
+
+type BuildPackJava struct {
+	Java
+}
+
+func (BuildPackJava) Match(props ConfigProps, pi ProcessInfo) bool {
+	if buildPackInfo, ok := props.Labels["io.buildpacks.build.metadata"]; ok {
+		//scan the json to see if it's java
+		val, err := fastjson.Parse(buildPackInfo)
+		if err != nil {
+			return false
+		}
+		procs := val.GetArray("processes")
+		for _, v := range procs {
+			cmd := v.GetStringBytes("command")
+			if string(cmd) == "java" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// Names returns a slice of the names of the launching process
+func (BuildPackJava) Names() []string {
+	return []string{"buildpackjava"}
+}
+
+func (BuildPackJava) LanguageSupport() ([]string, []string) {
+	return nil,
+		[]string{
+			fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s/java/dd-java-agent.jar", LibrariesInstallBase),
+			fmt.Sprintf("DD_TRACE_AGENT_URL=unix://%s", UnixDomainSocketPath),
+		}
 }
 
 type MVN struct {

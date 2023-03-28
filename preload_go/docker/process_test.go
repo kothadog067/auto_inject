@@ -162,7 +162,3 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 		})
 	}
 }
-
-func TestConfigPropsFinder_getImageInfo(t *testing.T) {
-
-}
