@@ -35,6 +35,9 @@ func initDenyList(pathEnv string) string {
 			if e.IsDir() {
 				continue
 			}
+			if strings.Contains(e.Name(), "python") {
+				continue
+			}
 			commands = append(commands, path.Join(p, e.Name()))
 		}
 	}

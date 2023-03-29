@@ -1029,7 +1029,6 @@
 /usr/bin/py3compile
 /usr/bin/py3versions
 /usr/bin/pybabel
-/usr/bin/pybabel-python3
 /usr/bin/pydoc3
 /usr/bin/pydoc3.10
 /usr/bin/pygettext3
@@ -1037,8 +1036,6 @@
 /usr/bin/pyhtmlizer3
 /usr/bin/pyserial-miniterm
 /usr/bin/pyserial-ports
-/usr/bin/python3
-/usr/bin/python3.10
 /usr/bin/pzstd
 /usr/bin/ranlib
 /usr/bin/rbash
@@ -2451,7 +2448,6 @@
 /bin/py3compile
 /bin/py3versions
 /bin/pybabel
-/bin/pybabel-python3
 /bin/pydoc3
 /bin/pydoc3.10
 /bin/pygettext3
@@ -2459,8 +2455,6 @@
 /bin/pyhtmlizer3
 /bin/pyserial-miniterm
 /bin/pyserial-ports
-/bin/python3
-/bin/python3.10
 /bin/pzstd
 /bin/ranlib
 /bin/rbash
