@@ -11,7 +11,9 @@ RUN clean-apt install \
     awscli \
     ruby-full \
     build-essential \
-    ca-certificates
+    ca-certificates \
+    python3-pip \
+    unzip
 
 RUN gem install fpm
 

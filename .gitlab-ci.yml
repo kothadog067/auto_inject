@@ -138,7 +138,7 @@ package-language:
   needs: [ ]
   parallel:
     matrix:
-      - LANGUAGE_NAME: [ java, nodejs, dotnet ]
+      - LANGUAGE_NAME: [ java, nodejs, dotnet, python ]
         PACKAGE_TYPE: [ deb-x64, rpm-x64 ]
   script:
     - ./build_${LANGUAGE_NAME}_packages.sh
