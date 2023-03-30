@@ -9,6 +9,7 @@ variables:
   S3_RELEASE_JAVA_ARTIFACTS_URI: s3://dd-release-artifacts/$CI_PROJECT_NAME-java/$CI_PIPELINE_ID
   S3_RELEASE_NODE_ARTIFACTS_URI: s3://dd-release-artifacts/$CI_PROJECT_NAME-node/$CI_PIPELINE_ID
   S3_RELEASE_DOTNET_ARTIFACTS_URI: s3://dd-release-artifacts/$CI_PROJECT_NAME-dotnet/$CI_PIPELINE_ID
+  S3_RELEASE_PYTHON_ARTIFACTS_URI: s3://dd-release-artifacts/$CI_PROJECT_NAME-python/$CI_PIPELINE_ID
   DEB_GPG_KEY_ID: ad9589b7
   DEB_GPG_KEY_FINGERPRINT: D75CEA17048B9ACBF186794B32637D44F14F620E
   DEB_GPG_KEY_SSM_NAME: ci.datadog-agent.deb_signing_private_key_${DEB_GPG_KEY_ID}
@@ -168,6 +169,8 @@ upload-packages-to-s3:
     - $S3_CP_CMD . $S3_RELEASE_NODE_ARTIFACTS_URI/rpm/x86_64/ --exclude "*" --include "*js*x86_64.rpm" --recursive
     - $S3_CP_CMD . $S3_RELEASE_DOTNET_ARTIFACTS_URI/deb/amd64/ --exclude "*" --include "*dotnet*amd64.deb" --recursive
     - $S3_CP_CMD . $S3_RELEASE_DOTNET_ARTIFACTS_URI/rpm/x86_64/ --exclude "*" --include "*dotnet*x86_64.rpm" --recursive
+    - $S3_CP_CMD . $S3_RELEASE_PYTHON_ARTIFACTS_URI/deb/amd64/ --exclude "*" --include "*python*amd64.deb" --recursive
+    - $S3_CP_CMD . $S3_RELEASE_PYTHON_ARTIFACTS_URI/rpm/x86_64/ --exclude "*" --include "*python*x86_64.rpm" --recursive
 
 upload-packages-to-test-repo:
   stage: upload
