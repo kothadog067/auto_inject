@@ -11,10 +11,10 @@ else
   "https://repo1.maven.org/maven2/com/datadoghq/dd-java-agent/$JAVA_PACKAGE_VERSION/dd-java-agent-$JAVA_PACKAGE_VERSION.jar"
 fi
 
-echo -n $JAVA_PACKAGE_VERSION > java.version
+echo -n $JAVA_PACKAGE_VERSION > auto_inject-java.version
 
 # Build packages
 fpm_wrapper "datadog-apm-library-java" "$JAVA_PACKAGE_VERSION" \
     --input-type dir \
     dd-java-agent.jar="$LIBRARIES_INSTALL_BASE/java/dd-java-agent.jar" \
-    java.version="$LIBRARIES_INSTALL_BASE/java/version"
+    auto_inject-java.version="$LIBRARIES_INSTALL_BASE/java/version"

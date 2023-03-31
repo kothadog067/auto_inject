@@ -8,7 +8,7 @@ if [ -z "${INJECT_VERSION}" ]; then
   echo "Next inject package version: $INJECT_VERSION"
 fi
 
-echo -n $INJECT_VERSION > inject.version
+echo -n $INJECT_VERSION > auto_inject.version
 
 mkdir generated
 

@@ -6,7 +6,7 @@ if [ -z "${NODEJS_PACKAGE_VERSION}" ]; then
   NODEJS_PACKAGE_VERSION=$(npm show dd-trace version)
 fi
 
-echo -n $NODEJS_PACKAGE_VERSION > nodejs.version
+echo -n $NODEJS_PACKAGE_VERSION > auto_inject-node.version
 
 # Extract package to a dir to make changes
 fpm --input-type npm \
@@ -15,7 +15,7 @@ fpm --input-type npm \
   --version "$NODEJS_PACKAGE_VERSION" \
   --name dd-trace dd-trace
 
-cp nodejs.version dd-trace.dir/lib/version
+cp auto_inject-node.version dd-trace.dir/lib/version
 
 # Build packages
 fpm_wrapper "datadog-apm-library-js" "$NODEJS_PACKAGE_VERSION" \

@@ -6,6 +6,7 @@ variables:
   S3_CP_OPTIONS: --region us-east-1 --sse AES256
   S3_CP_CMD: aws s3 cp $S3_CP_OPTIONS
   S3_RELEASE_ARTIFACTS_URI: s3://dd-release-artifacts/$CI_PROJECT_NAME/$CI_PIPELINE_ID
+  S3_RELEASE_META_ARTIFACTS_URI: s3://dd-release-artifacts/$CI_PROJECT_NAME-all/$CI_PIPELINE_ID
   S3_RELEASE_JAVA_ARTIFACTS_URI: s3://dd-release-artifacts/$CI_PROJECT_NAME-java/$CI_PIPELINE_ID
   S3_RELEASE_NODE_ARTIFACTS_URI: s3://dd-release-artifacts/$CI_PROJECT_NAME-node/$CI_PIPELINE_ID
   S3_RELEASE_DOTNET_ARTIFACTS_URI: s3://dd-release-artifacts/$CI_PROJECT_NAME-dotnet/$CI_PIPELINE_ID
@@ -161,8 +162,8 @@ upload-packages-to-s3:
     - ls -l
     - $S3_CP_CMD . $S3_RELEASE_ARTIFACTS_URI/deb/amd64/ --exclude "*" --include "*inject*amd64.deb" --recursive
     - $S3_CP_CMD . $S3_RELEASE_ARTIFACTS_URI/rpm/x86_64/ --exclude "*" --include "*inject*x86_64.rpm" --recursive
-    - $S3_CP_CMD . $S3_RELEASE_ARTIFACTS_URI/deb/amd64/ --exclude "*" --include "*library-all*amd64.deb" --recursive
-    - $S3_CP_CMD . $S3_RELEASE_ARTIFACTS_URI/rpm/x86_64/ --exclude "*" --include "*library-all*x86_64.rpm" --recursive
+    - $S3_CP_CMD . $S3_RELEASE_META_ARTIFACTS_URI/deb/amd64/ --exclude "*" --include "*library-all*amd64.deb" --recursive
+    - $S3_CP_CMD . $S3_RELEASE_META_ARTIFACTS_URI/rpm/x86_64/ --exclude "*" --include "*library-all*x86_64.rpm" --recursive
     - $S3_CP_CMD . $S3_RELEASE_JAVA_ARTIFACTS_URI/deb/amd64/ --exclude "*" --include "*java*amd64.deb" --recursive
     - $S3_CP_CMD . $S3_RELEASE_JAVA_ARTIFACTS_URI/rpm/x86_64/ --exclude "*" --include "*java*x86_64.rpm" --recursive
     - $S3_CP_CMD . $S3_RELEASE_NODE_ARTIFACTS_URI/deb/amd64/ --exclude "*" --include "*js*amd64.deb" --recursive
@@ -172,76 +173,50 @@ upload-packages-to-s3:
     - $S3_CP_CMD . $S3_RELEASE_PYTHON_ARTIFACTS_URI/deb/amd64/ --exclude "*" --include "*python*amd64.deb" --recursive
     - $S3_CP_CMD . $S3_RELEASE_PYTHON_ARTIFACTS_URI/rpm/x86_64/ --exclude "*" --include "*python*x86_64.rpm" --recursive
 
-upload-packages-to-test-repo:
-  stage: upload
-  rules:
-    - when: never
-  image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
-  script:
-    - export PACKAGECLOUD_TOKEN=$(aws ssm get-parameter --region us-east-1 --name ci.auto_inject.packagecloud_key --with-decryption --query "Parameter.Value" --out text)
-    - echo "Token length ${#PACKAGECLOUD_TOKEN}"
-    - cd packaging
-    - ls -l
-    - |+
-      for f in *.deb; do
-        # Always remove the existing package. Don't fail if it doesn't exist on the repo
-        [ -e "$f" ] && package_cloud yank randomanderson/autoinject_test/any/any "$f" || true
-        # Package cloud renames some packages to the "all" architecture
-        [ -e "$f" ] && package_cloud yank randomanderson/autoinject_test/any/any "${f/amd64/all}" || true
-      
-        # Upload new package
-        [ -e "$f" ] && package_cloud push randomanderson/autoinject_test/any/any "$f"
-      done
-    - |+
-      for f in *.rpm; do
-        # Always remove the existing package. Don't fail if it doesn't exist on the repo
-        [ -e "$f" ] && package_cloud yank randomanderson/autoinject_test/rpm_any/rpm_any "$f" || true
-        # Package cloud renames some packages to the "all" architecture
-        [ -e "$f" ] && package_cloud yank randomanderson/autoinject_test/rpm_any/rpm_any "${f/x86_64/noarch}" || true
-        # Upload new package
-        [ -e "$f" ] && package_cloud push randomanderson/autoinject_test/rpm_any/rpm_any "$f"
-      done
-
-trigger-staging-release:
+.trigger-release:
   stage: release
   image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
   rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-      when: on_success
     - when: manual
       allow_failure: true
+  parallel:
+    matrix:
+      - PRODUCT_NAME: [ auto_inject, auto_inject-all, auto_inject-dotnet, auto_inject-java, auto_inject-node, auto_inject-python ]
   script:
-    - export VERSION=$(<packaging/inject.version)
+    - export VERSION=$(<packaging/$PRODUCT_NAME.version)
     - >
       curl --request POST 
       --form "variables[ACTION]=promote"
-      --form "variables[AUTO_RELEASE]=true"
-      --form "variables[TARGET_REPO]=staging"
-      --form "variables[TARGET_REPO_BRANCH]=beta"
+      --form "variables[AUTO_RELEASE]=${AUTO_RELEASE}"
+      --form "variables[TARGET_REPO]=${TARGET_REPO}"
+      --form "variables[TARGET_REPO_BRANCH]=${TARGET_BRANCH}"
       --form "variables[BUILD_PIPELINE_ID]=${CI_PIPELINE_ID}"
       --form "variables[RELEASE_VERSION]=${VERSION}-1"
-      --form "variables[RELEASE_PRODUCT]=${CI_PROJECT_NAME}"
+      --form "variables[RELEASE_PRODUCT]=${PRODUCT_NAME}"
       --form token=${CI_JOB_TOKEN}
       --form ref=main
       "https://gitlab.ddbuild.io/api/v4/projects/1481/trigger/pipeline"
 
+trigger-staging-release:
+  extends: .trigger-release
+  variables:
+    TARGET_REPO: staging
+    TARGET_BRANCH: beta
+    AUTO_RELEASE: "true"
+
+trigger-prod-beta-release:
+  extends: .trigger-release
+  variables:
+    TARGET_REPO: prod
+    TARGET_BRANCH: beta
+    AUTO_RELEASE: "false"
+
 trigger-prod-release:
-  stage: release
-  image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
+  extends: .trigger-release
   rules:
     - if: $CI_COMMIT_TAG
       when: manual
-  script:
-    - export VERSION=$(<packaging/inject.version)
-    - >
-      curl --request POST 
-      --form "variables[ACTION]=promote"
-      --form "variables[AUTO_RELEASE]=false"
-      --form "variables[TARGET_REPO]=prod"
-      --form "variables[TARGET_REPO_BRANCH]=stable"
-      --form "variables[BUILD_PIPELINE_ID]=${CI_PIPELINE_ID}"
-      --form "variables[RELEASE_VERSION]=${VERSION}-1"
-      --form "variables[RELEASE_PRODUCT]=${CI_PROJECT_NAME}"
-      --form token=${CI_JOB_TOKEN}
-      --form ref=main
-      "https://gitlab.ddbuild.io/api/v4/projects/1481/trigger/pipeline"
+  variables:
+    TARGET_REPO: prod
+    TARGET_BRANCH: stable
+    AUTO_RELEASE: "false"

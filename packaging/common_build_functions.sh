@@ -82,8 +82,8 @@ function get_current_package_version() {
   local current_version=$(apt-cache policy $package_name | grep --only-matching -P "Candidate: \K[0-9\.]*")
 
   if [ -z "$current_version" ]; then
-    echo "Unable to determine current version"
-    exit 1
+    echo "WARNING: Unable to determine current version. Using 0"
+    current_version=0
   fi
 
   eval $__resultvar="'$current_version'"
