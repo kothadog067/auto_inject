@@ -3,14 +3,51 @@ package preload_go
 import (
 	"context"
 	"fmt"
+	"io"
+	"os"
+	"strings"
 
 	"go.uber.org/zap"
 )
+
+type FileFinder func(string) (io.ReadCloser, bool)
 
 type ProcessInfo struct {
 	FileName string
 	Args     []string
 	Envs     []string
+	FindFile FileFinder
+}
+
+func findFile(fileName string) (io.ReadCloser, bool) {
+	f, err := os.Open(fileName)
+	if err != nil {
+		return nil, false
+	}
+	return f, true
+}
+
+func (pi ProcessInfo) FileReader() (io.ReadCloser, bool) {
+	fileFinder := pi.FindFile
+	if fileFinder == nil {
+		fileFinder = findFile
+	}
+	// if it's an absolute path, use if
+	if strings.HasPrefix(pi.FileName, "/") {
+		return fileFinder(pi.FileName)
+	}
+	for _, env := range pi.Envs {
+		if key, val, _ := strings.Cut(env, "="); key == "PATH" {
+			paths := strings.Split(val, ":")
+			for _, path := range paths {
+				if r, found := fileFinder(path + string(os.PathSeparator) + pi.FileName); found {
+					return r, true
+				}
+			}
+		}
+	}
+	// well, just try it as a relative path, maybe it works
+	return fileFinder(pi.FileName)
 }
 
 type ProcessInfoResult struct {

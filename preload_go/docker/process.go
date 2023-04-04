@@ -168,7 +168,17 @@ func (p Processor) Process(ctx context.Context, spec specs.Spec) (specs.Spec, er
 			}
 		}
 	}
-	configUpdate, err := p.Configurator.Config(ctx, spec.Process.Args, spec.Process.Env)
+
+	findFile := func(name string) (io.ReadCloser, bool) {
+		fileName := spec.Root.Path + "/" + name
+		f, err := os.Open(fileName)
+		if err != nil {
+			return nil, false
+		}
+		return f, true
+	}
+
+	configUpdate, err := p.Configurator.Config(ctx, spec.Process.Args, spec.Process.Env, findFile)
 	if err != nil {
 		return spec, errors.Wrap(err, "error in Process -- detectLanguageAndInstrument")
 	}
@@ -207,7 +217,7 @@ type ConfigUpdates struct {
 }
 
 type Configurator interface {
-	Config(ctx context.Context, args []string, envVars []string) (ConfigUpdates, error)
+	Config(ctx context.Context, args []string, envVars []string, findFile preload_go.FileFinder) (ConfigUpdates, error)
 }
 
 func (p Processor) SaveConfig(configPath string, spec specs.Spec) error {

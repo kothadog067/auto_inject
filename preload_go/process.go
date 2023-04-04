@@ -74,7 +74,7 @@ func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, platform t
 			cle.InstallationLocations[name] = lp.InstallationLocation()
 		}
 	}
-	cle.Alternatives = []ExtendedProcessor{BuildPackJava{}}
+	cle.Alternatives = []ExtendedProcessor{BuildPackJava{}, PythonScript{}}
 	for _, lp := range cle.Alternatives {
 		for _, name := range lp.Names() {
 			cle.Languages[name] = lp
@@ -212,6 +212,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 			Args:     newArgs,
 			Envs:     outEnvp,
 			FileName: pi.FileName,
+			FindFile: pi.FindFile,
 		},
 		Found: true,
 	}, nil

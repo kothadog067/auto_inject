@@ -1,8 +1,10 @@
 package preload_go
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 
@@ -349,6 +351,42 @@ func (BuildPackJava) LanguageSupport() ([]string, []string) {
 			fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s/java/dd-java-agent.jar", LibrariesInstallBase),
 			fmt.Sprintf("DD_TRACE_AGENT_URL=unix://%s", UnixDomainSocketPath),
 		}
+}
+
+type PythonScript struct {
+	Python
+}
+
+func (PythonScript) Match(_ ConfigProps, pi ProcessInfo) bool {
+	f, found := pi.FileReader()
+	if !found {
+		return false
+	}
+	defer f.Close()
+	return hasScript(f, "python")
+}
+
+func hasScript(r io.Reader, name string) bool {
+	buf := make([]byte, 512)
+	i, err := r.Read(buf)
+	buf = buf[:i]
+	if err != nil && !errors.Is(err, io.EOF) {
+		return false
+	}
+	if !bytes.HasPrefix(buf, []byte{'#', '!'}) {
+		return false
+	}
+	// clamp to first line
+	pos := bytes.IndexByte(buf, '\n')
+	if pos != -1 {
+		buf = buf[:pos]
+	}
+	return bytes.Contains(buf, []byte(name))
+}
+
+// Names returns a slice of the names of the launching process
+func (PythonScript) Names() []string {
+	return []string{"pythonscript"}
 }
 
 type MVN struct {

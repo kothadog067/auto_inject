@@ -21,11 +21,16 @@ type DefaultConfigurator struct {
 	ConfigPropsFinder preload_go.ConfigPropsFinder
 }
 
-func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars []string) (ConfigUpdates, error) {
+func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars []string, findFile preload_go.FileFinder) (ConfigUpdates, error) {
+	fileName := ""
+	if len(args) > 0 {
+		fileName = args[0]
+	}
 	pi := preload_go.ProcessInfo{
-		FileName: "",
+		FileName: fileName,
 		Args:     args,
 		Envs:     envVars,
+		FindFile: findFile,
 	}
 	props, err := d.ConfigPropsFinder.FindEnvAndService(pi)
 	if err != nil {

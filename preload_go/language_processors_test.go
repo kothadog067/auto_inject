@@ -643,3 +643,50 @@ func TestBuildPackJava_LanguageSupport(t *testing.T) {
 		t.Error(diff)
 	}
 }
+
+func TestPythonScript_Match(t *testing.T) {
+	ps := PythonScript{}
+	data := []struct {
+		name   string
+		inFile string
+		match  bool
+	}{
+		{
+			name:   "gunicorn",
+			inFile: "testdata/match/gunicorn",
+			match:  true,
+		},
+		{
+			name:   "tiny",
+			inFile: "testdata/match/python_script",
+			match:  true,
+		},
+		{
+			name:   "ruby",
+			inFile: "testdata/match/ruby_script",
+			match:  false,
+		},
+		{
+			name:   "not_script",
+			inFile: "testdata/match/sample",
+			match:  false,
+		},
+		{
+			name:   "no_file",
+			inFile: "testdata/match/no_file",
+			match:  false,
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			match := ps.Match(ConfigProps{}, ProcessInfo{
+				FileName: d.inFile,
+				Args:     nil,
+				Envs:     nil,
+			})
+			if match != d.match {
+				t.Errorf("expected %v, got %v", d.match, match)
+			}
+		})
+	}
+}

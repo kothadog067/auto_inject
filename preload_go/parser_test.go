@@ -68,8 +68,8 @@ func TestProcessor_Parser(t *testing.T) {
 			f: func(props ConfigProps) (Config, error) {
 				return Config{}, nil
 			},
-			pi:     ProcessInfo{"tfunc", []string{"a", "b"}, []string{"x=y"}},
-			pir:    ProcessInfoResult{ProcessInfo: ProcessInfo{"tfunc", []string{"a", "b"}, []string{"x=y"}}, Found: false},
+			pi:     ProcessInfo{FileName: "tfunc", Args: []string{"a", "b"}, Envs: []string{"x=y"}},
+			pir:    ProcessInfoResult{ProcessInfo: ProcessInfo{FileName: "tfunc", Args: []string{"a", "b"}, Envs: []string{"x=y"}}, Found: false},
 			errMsg: "",
 		},
 		{
@@ -77,7 +77,7 @@ func TestProcessor_Parser(t *testing.T) {
 			f: func(props ConfigProps) (Config, error) {
 				return Config{}, errors.New("error")
 			},
-			pi:     ProcessInfo{"tfunc", []string{"a", "b"}, []string{"x=y"}},
+			pi:     ProcessInfo{FileName: "tfunc", Args: []string{"a", "b"}, Envs: []string{"x=y"}},
 			pir:    ProcessInfoResult{},
 			errMsg: "error loading config: error",
 		},
@@ -88,7 +88,7 @@ func TestProcessor_Parser(t *testing.T) {
 					ServiceLanguage: "rust",
 				}, nil
 			},
-			pi:     ProcessInfo{"tfunc", []string{"a", "b"}, []string{"x=y"}},
+			pi:     ProcessInfo{FileName: "tfunc", Args: []string{"a", "b"}, Envs: []string{"x=y"}},
 			pir:    ProcessInfoResult{},
 			errMsg: "unknown language rust",
 		},
@@ -200,4 +200,60 @@ func pirComparator(a ProcessInfoResult, b ProcessInfoResult) bool {
 		bm[v] = true
 	}
 	return reflect.DeepEqual(am, bm)
+}
+
+func TestProcessInfo_FileReader(t *testing.T) {
+	data := []struct {
+		name string
+		pi   ProcessInfo
+		ok   bool
+	}{
+		{
+			name: "basic",
+			pi: ProcessInfo{
+				FileName: "gunicorn",
+				Args:     nil,
+				Envs:     []string{"PATH=./testdata/match:./testdata/dev"},
+			},
+			ok: true,
+		},
+		{
+			name: "swap_path_basic",
+			pi: ProcessInfo{
+				FileName: "gunicorn",
+				Args:     nil,
+				Envs:     []string{"PATH=./testdata/dev:./testdata/match"},
+			},
+			ok: true,
+		},
+		{
+			name: "not_present",
+			pi: ProcessInfo{
+				FileName: "not_present",
+				Args:     nil,
+				Envs:     []string{"PATH=./testdata/dev:./testdata/match"},
+			},
+			ok: false,
+		},
+		{
+			name: "not_present_absolute",
+			pi: ProcessInfo{
+				FileName: "/not_present",
+				Args:     nil,
+				Envs:     []string{"PATH=./testdata/dev:./testdata/match"},
+			},
+			ok: false,
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			f, ok := d.pi.FileReader()
+			if ok != d.ok {
+				t.Errorf("expected %v, got %v", d.ok, ok)
+			}
+			if f != nil {
+				f.Close()
+			}
+		})
+	}
 }
