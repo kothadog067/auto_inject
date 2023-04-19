@@ -63,7 +63,7 @@ function fpm_wrapper() {
 %_gpg_path $HOME/.gnupg
 
 %__gpg_sign_cmd %{__gpg} \
-    gpg --force-v3-sigs --yes --no-tty --no-verbose --no-armor --batch \
+    gpg --yes --no-tty --no-verbose --no-armor --batch \
     --pinentry-mode loopback --digest-algo sha256 --no-secmem-warning \
     --passphrase-file .rpmpassphrase \
     -u \"%{_gpg_name}\" -sbo %{__signature_filename} \
