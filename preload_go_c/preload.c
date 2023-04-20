@@ -6,8 +6,9 @@
 #include <string.h>
 #include <sys/wait.h>
 #include <unistd.h>
-#include <uuid/uuid.h>
 #include <stdbool.h>
+#include <signal.h>
+#include <sys/types.h>
 
 #ifndef UUID_STR_LEN
 #define UUID_STR_LEN 37
@@ -15,8 +16,6 @@
 
 typedef ssize_t (*execve_func_t)(const char *filename, char *const argv[],
                                  char *const envp[]);
-static execve_func_t old_execve = NULL;
-
 int arr_len(char *const arr[]) {
   int arr_len = 0;
   for (int i = 0; arr[i] != NULL; i++) {
@@ -25,10 +24,45 @@ int arr_len(char *const arr[]) {
   return arr_len;
 }
 
-char *uuid(char out[UUID_STR_LEN]) {
-  uuid_t b;
-  uuid_generate(b);
-  uuid_unparse_lower(b, out);
+#ifndef SYS_getrandom
+// Valid for x64; when we do ARM64 support, need to set to 278 for that arch
+// https://chromium.googlesource.com/chromiumos/docs/+/master/constants/syscalls.md#cross_arch-numbers
+#define SYS_getrandom 318
+/*
+ * Flags for getrandom(2)
+ *
+ * GRND_NONBLOCK	Don't block and return EAGAIN instead
+ * GRND_RANDOM		No effect
+ * GRND_INSECURE	Return non-cryptographic random bytes
+ */
+#define GRND_NONBLOCK	0x0001
+#define GRND_RANDOM	    0x0002
+#define GRND_INSECURE	0x0004
+#endif
+
+char *myuuid(char out[UUID_STR_LEN]) {
+  static char vals[16] = "0123456789abcdef";
+  // use UUID_STR_LEN/2 for the buffer
+  // out needs to be a zero-terminated char array.
+  // it should be 37.
+  unsigned char buf[UUID_STR_LEN/2]= {0};
+  long rc = syscall(SYS_getrandom, buf, UUID_STR_LEN/2, GRND_NONBLOCK);
+  if (rc == -1) {
+    // on error, return back a z in the 1st position, so we know to just exec
+    out[0] = 'z';
+    return out;
+  }
+  for(int i = 0;i<UUID_STR_LEN-1;i+=2) {
+    int val = buf[i/2];
+    int low = val&0xf;
+    int high = val>>4;
+    out[i] = vals[low];
+    out[i+1] = vals[high];
+  }
+  out[8]='-';
+  out[13]='-';
+  out[18]='-';
+  out[23]='-';
   return out;
 }
 
@@ -44,9 +78,18 @@ const char *suffix_after_prefix(const char *pre, const char *str) {
 
 bool timed_wait(bool do_debug, const char *filename, char **go_argv, char *const envp[]); 
 
-int execve(const char *filename, char *const argv[], char *const envp[]) {
-  old_execve = dlsym(RTLD_NEXT, "execve");
+#ifndef SYS_execve
+// Valid for x64; when we do ARM64 support, need to set to 221 for that arch
+// https://chromium.googlesource.com/chromiumos/docs/+/master/constants/syscalls.md#cross_arch-numbers
+#define SYS_execve 59
+#endif
 
+int old_execve(const char *path, char *const argv[], char *const envp[]) {
+    /* do we need to use environ if envp is null? */
+    return syscall(SYS_execve, path, argv, envp);
+}
+
+int execve(const char *filename, char *const argv[], char *const envp[]) {
   int env_len = arr_len(envp);
   bool do_debug = false;
 
@@ -81,7 +124,13 @@ int execve(const char *filename, char *const argv[], char *const envp[]) {
 
   // generate a 16-byte UUID
   char out[UUID_STR_LEN] = {0};
-  char *guid = uuid(out);
+  char *guid = myuuid(out);
+  if (guid[0] == 'z') {
+    if (do_debug) {
+        fprintf(stderr, "error generating guid, not injecting\n");
+    }
+    return old_execve(filename, argv, envp);
+  }
 
   // allocate for go exec
   int cmd_line_len = arr_len(argv);

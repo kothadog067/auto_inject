@@ -44,19 +44,33 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 
 	if !pir.Found {
 		// if we don't find a known process name, mount the preload library and the tracer libraries and hope for the best.
+		// alpine is special. It uses musl, which is a different libc implementation than other linux distros that use
+		// glibc.
+		// For musl, use the LD_PRELOAD environment variable to inject the preload library.
+		// For glibc, use /etc/ld.so.preload.
+		// The current version of the preload library should work for both.
+		// check if this is alpine or not
+		isAlpine := false
+		alpineVersion, _ := findFile("/etc/alpine-release")
+		if alpineVersion != nil {
+			isAlpine = true
+			alpineVersion.Close()
+		}
 		injectMounts := []specs.Mount{
-			{
-				Destination: "/etc/ld.so.preload",
-				Type:        "none",
-				Source:      preload_go.BinaryInstallPath + "/ld.so.preload",
-				Options:     []string{"bind", "ro"},
-			},
 			{
 				Destination: preload_go.BaseApmPath,
 				Type:        "none",
 				Source:      preload_go.BaseApmPath,
 				Options:     []string{"bind", "ro"},
 			},
+		}
+		if !isAlpine {
+			injectMounts = append(injectMounts, specs.Mount{
+				Destination: "/etc/ld.so.preload",
+				Type:        "none",
+				Source:      preload_go.BinaryInstallPath + "/ld.so.preload",
+				Options:     []string{"bind", "ro"},
+			})
 		}
 		// need to create a mount for each potential config path on local disk.
 		injectMounts = append(injectMounts, d.buildLocalDocMounts(props)...)
@@ -66,6 +80,9 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 			fmt.Sprintf("DD_INJECT_SENDER_TYPE=%s", telemetry.Docker),
 			fmt.Sprintf("DD_INJECT_DEBUG=%v", strings.EqualFold(d.Cfg.LogLevel, "debug")),
 			fmt.Sprintf("DD_OUTPUT_PATHS=%s", strings.Join(d.Cfg.OutputPaths, ",")),
+		}
+		if isAlpine {
+			additionalEnvs = append(additionalEnvs, fmt.Sprintf("LD_PRELOAD=%s/launcher.preload.so", preload_go.BinaryInstallPath))
 		}
 		additionalEnvs = append(additionalEnvs, maybeAddVars(props, envVars)...)
 		return ConfigUpdates{

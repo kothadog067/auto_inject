@@ -3,15 +3,15 @@
 .PHONY: build generate vet test clean fmt
 
 build: build-go
-	gcc -std=c99 -o launcher.preload.so -shared ../preload_go_c/preload.c -Wall -Wfatal-errors -fPIC -g -ldl -luuid
+	gcc -std=c99 -fPIC -o launcher.preload.so -shared ../preload_go_c/preload.c -Wall -Wfatal-errors -g -ldl
 
 build-go: generate test
-	go build ./cmd/process
-	go build ./cmd/auto_inject_runc
+	CGO_ENABLED=0 go build ./cmd/process
+	CGO_ENABLED=0 go build ./cmd/auto_inject_runc
 
 build-go-linux-x64: generate test
-	GOOS=linux GOARCH=amd64 go build ./cmd/process
-	GOOS=linux GOARCH=amd64 go build ./cmd/auto_inject_runc
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build ./cmd/process
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build ./cmd/auto_inject_runc
 
 test: generate fmt vet
 	go test ./... -cover
