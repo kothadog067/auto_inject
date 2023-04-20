@@ -169,7 +169,7 @@ func TestCLIEvaluator_Process(t *testing.T) {
 					Envs: []string{
 						"DD_RUNTIME_METRICS_ENABLED=true",
 						"DD_TRACE_SAMPLE_RATE=1.00",
-						"DD_TRACE_RATE_LIMIT=1",
+						"DD_TRACE_RATE_LIMIT=100",
 						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 						"DD_TRACING_ENABLED=true",
 						"DD_LOGS_INJECTION=true",
@@ -194,7 +194,7 @@ func TestCLIEvaluator_Process(t *testing.T) {
 					Envs: []string{
 						"DD_RUNTIME_METRICS_ENABLED=true",
 						"DD_TRACE_SAMPLE_RATE=1.00",
-						"DD_TRACE_RATE_LIMIT=1",
+						"DD_TRACE_RATE_LIMIT=100",
 						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 						"DD_TRACING_ENABLED=true",
 						"DD_LOGS_INJECTION=true",
@@ -220,7 +220,7 @@ func TestCLIEvaluator_Process(t *testing.T) {
 						"DD_LOGS_INJECTION=true",
 						"DD_RUNTIME_METRICS_ENABLED=true",
 						"DD_TRACE_SAMPLE_RATE=1.00",
-						"DD_TRACE_RATE_LIMIT=1",
+						"DD_TRACE_RATE_LIMIT=100",
 						"DD_DOTNET_TRACER_HOME=" + LibrariesInstallBase + "/dotnet",
 						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 						"DD_TRACE_ENABLED=true",
@@ -246,7 +246,7 @@ func TestCLIEvaluator_Process(t *testing.T) {
 					FileName: "python3",
 					Args:     []string{"python3", "app.py"},
 					Envs: []string{
-						"DD_TRACE_RATE_LIMIT=1",
+						"DD_TRACE_RATE_LIMIT=100",
 						"DD_TAGS=_dd.injection.mode:docker",
 						"DD_TRACE_AGENT_URL=unix:///opt/datadog/apm/inject/run/apm.socket",
 						"PYTHONPATH=" + LibrariesInstallBase + "/python",

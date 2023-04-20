@@ -16,7 +16,7 @@ func (dcr DefaultConfigReader) GetConfig(_ context.Context, _ ConfigProps) (Conf
 		HealthMetrics:                  boolP(true),
 		RuntimeMetrics:                 boolP(true),
 		TracingSamplingRate:            &rate,
-		TracingRateLimit:               intP(1),
+		TracingRateLimit:               intP(100),
 		TracingTags:                    nil,
 		TracingServiceMapping:          nil,
 		TracingHeaderTags:              nil,
