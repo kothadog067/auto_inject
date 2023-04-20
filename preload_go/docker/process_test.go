@@ -14,10 +14,13 @@ import (
 
 func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 	logger := zap.NewNop()
-	containerIDGood := "ID123"
-	containerIDNone := "ID456"
-	containerIDMulti := "ID789"
-	containerIDError := "ERROR"
+	const (
+		containerIDGood  = "ID123"
+		containerIDNone  = "ID456"
+		containerIDMulti = "ID789"
+		containerIDError = "ERROR"
+		containerIDPath  = "ID9876"
+	)
 	data := []struct {
 		name        string
 		env         string
@@ -58,6 +61,18 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 				Env:     "ignore",
 				Service: "my_service",
 				Version: "1.0",
+			},
+			errMsg: "",
+		},
+		{
+			name:        "path_check",
+			env:         "prod",
+			containerID: containerIDPath,
+			pi:          preload_go.ProcessInfo{},
+			props: preload_go.ConfigProps{
+				Env:     "prod",
+				Service: "secret-agent",
+				Version: "20",
 			},
 			errMsg: "",
 		},
@@ -124,6 +139,12 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 			return []types.Container{
 				{
 					Image: "dd-agent:7",
+				},
+			}, nil
+		case containerIDPath:
+			return []types.Container{
+				{
+					Image: "repo.io/project/secret-agent:20",
 				},
 			}, nil
 		case containerIDNone:

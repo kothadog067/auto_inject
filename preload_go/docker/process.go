@@ -293,6 +293,12 @@ func (cpf ConfigPropsFinder) FindEnvAndService(pi preload_go.ProcessInfo) (prelo
 	}
 	if service == "" {
 		service, version, _ = strings.Cut(imageInfo.Name, ":")
+		// only keep the last part of the image name path,
+		// so you don't get the repo in there
+		lastSlash := strings.LastIndex(service, "/")
+		if lastSlash != -1 {
+			service = service[lastSlash+1:]
+		}
 	}
 	return preload_go.ConfigProps{
 		Env:     env,
