@@ -85,7 +85,9 @@ func readFile(fullPath string) ([]byte, error) {
 }
 
 func yamlProcessor(data []byte) (Config, error) {
-	var config Config
+	config := Config{
+		OverrideEnvVars: true,
+	}
 	err := yaml.Unmarshal(data, &config)
 	return config, err
 }

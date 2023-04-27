@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/google/go-cmp/cmp/cmpopts"
+
 	"github.com/datadog/preload_go/telemetry"
 
 	"github.com/google/go-cmp/cmp"
@@ -223,6 +225,90 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 				t.Error(diff)
 			}
 			if diff := cmp.Diff(errMsg, d.errMsg); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
+}
+
+type EmptyConfigReader struct{}
+
+func (ecr EmptyConfigReader) GetConfig(_ context.Context, _ ConfigProps) (Config, error) {
+	return Config{}, nil
+}
+
+func TestCommandLineEvaluator_buildOutEnvp(t *testing.T) {
+	data := []struct {
+		name         string
+		cfg          ConfigReader
+		existingEnvp []string
+		outEnvp      []string
+	}{
+		{
+			name:         "empty_config",
+			cfg:          EmptyConfigReader{},
+			existingEnvp: []string{"DD_TRACE_SAMPLE_RATE=0.5"},
+			outEnvp:      []string{"DD_TRACE_SAMPLE_RATE=0.5", "DD_TAGS=_dd.injection.mode:host"},
+		},
+		{
+			name:         "default_config",
+			cfg:          DefaultConfigReader{},
+			existingEnvp: []string{"DD_TRACE_SAMPLE_RATE=0.5", "FOO=BAR", "MONO_VALUE"},
+			outEnvp: []string{
+				"DD_TRACE_SAMPLE_RATE=0.5",
+				"DD_TRACE_ENABLED=true",
+				"DD_LOGS_INJECTION=true",
+				"DD_TRACE_HEALTH_METRICS_ENABLED=true",
+				"DD_TAGS=_dd.injection.mode:host",
+				"FOO=BAR",
+				"MONO_VALUE",
+			},
+		},
+		{
+			name:         "file_config",
+			cfg:          DocumentConfigReader{Path: "testdata/dd_config.yaml"},
+			existingEnvp: []string{"DD_TRACE_SAMPLE_RATE=0.5", "FOO2=BAR2", "MONO_VALUE"},
+			outEnvp: []string{
+				"DD_SERVICE_MAPPING=mysql:super_db, postgres:my_pg",
+				"DD_TRACE_SAMPLE_RATE=0.5",
+				"DD_TRACE_ENABLED=true",
+				"DD_TRACE_HEALTH_METRICS_ENABLED=true",
+				"DD_TAGS=a=b,foo,_dd.injection.mode:host",
+				"DD_TRACE_AGENT_TIMEOUT=1",
+				"DD_TRACE_PARTIAL_FLUSH_MIN_SPANS=1",
+				"FOO=BAR",
+				"FOO2=BAR2",
+				"MONO_VALUE",
+			},
+		},
+		{
+			name:         "file_config_override",
+			cfg:          DocumentConfigReader{Path: "testdata/dd_config2.yaml"},
+			existingEnvp: []string{"DD_TRACE_SAMPLE_RATE=0.5"},
+			outEnvp: []string{
+				"DD_SERVICE_MAPPING=mysql:super_db, postgres:my_pg",
+				"DD_TRACE_SAMPLE_RATE=0.70",
+				"DD_TRACE_ENABLED=true",
+				"DD_TRACE_HEALTH_METRICS_ENABLED=true",
+				"DD_TAGS=a=b,foo,_dd.injection.mode:host",
+				"DD_TRACE_AGENT_TIMEOUT=1",
+				"DD_TRACE_PARTIAL_FLUSH_MIN_SPANS=1",
+				"FOO=BAR",
+			},
+		},
+	}
+	cle := CommandLineEvaluator{Platform: telemetry.Direct}
+	lp := Java{}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			cfg, err := d.cfg.GetConfig(context.Background(), ConfigProps{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, additionalEnvs := lp.Configuration(cfg)
+			outEnvp := cle.buildOutEnvp(d.existingEnvp, additionalEnvs, cfg.OverrideEnvVars)
+			less := func(a, b string) bool { return a < b }
+			if diff := cmp.Diff(outEnvp, d.outEnvp, cmpopts.SortSlices(less)); diff != "" {
 				t.Error(diff)
 			}
 		})

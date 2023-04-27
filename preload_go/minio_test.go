@@ -5,7 +5,6 @@ package preload_go
 
 import (
 	"context"
-	"fmt"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -32,6 +31,7 @@ func TestUploadLocalTestConfigs(t *testing.T) {
 			inputEnv:     "dev",
 			inputService: "test-svc",
 			expected: Config{
+				OverrideEnvVars:     true,
 				TracingSamplingRate: floatp(0.5),
 			},
 			wantErr: false,
@@ -42,6 +42,7 @@ func TestUploadLocalTestConfigs(t *testing.T) {
 			inputEnv:     "dev",
 			inputService: "test-svc",
 			expected: Config{
+				OverrideEnvVars:     true,
 				TracingSamplingRate: floatp(0.5),
 			},
 			wantErr: false,
@@ -96,8 +97,8 @@ func TestUploadLocalTestConfigs(t *testing.T) {
 		},
 	}
 
-	for i, tt := range tests {
-		t.Run(fmt.Sprint(i), func(t *testing.T) {
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
 			bcr := BucketConfigReader{tt.inputURL}
 			actualConfig, err := bcr.GetConfig(context.TODO(), ConfigProps{
 				Env:     tt.inputEnv,

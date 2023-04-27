@@ -184,28 +184,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		newArgs = append(pi.Args[:oi.pos], replaceArgs...)
 	}
 
-	// override existing envvars with new ones
-	m := map[string]bool{}
-	for _, v := range pi.Envs {
-		m[v] = true
-	}
-	var hasSpanTag bool
-	for _, v := range additionalEnvs {
-		// mark spans with a tag to indicate they were injected and how they were injected
-		if strings.HasPrefix(v, "DD_TAGS=") {
-			v = fmt.Sprintf("%s,_dd.injection.mode:%s", v, cle.Platform)
-			hasSpanTag = true
-		}
-
-		m[v] = true
-	}
-	if !hasSpanTag {
-		m[fmt.Sprintf(`DD_TAGS=_dd.injection.mode:%s`, cle.Platform)] = true
-	}
-	outEnvp := make([]string, 0, len(m))
-	for k := range m {
-		outEnvp = append(outEnvp, k)
-	}
+	outEnvp := cle.buildOutEnvp(pi.Envs, additionalEnvs, config.OverrideEnvVars)
 
 	return ProcessInfoResult{
 		ProcessInfo: ProcessInfo{
@@ -216,6 +195,39 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		},
 		Found: true,
 	}, nil
+}
+
+func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, additionalEnvs []string, overrideEnvVars bool) []string {
+	// the default config (BASIC) does not override, the others do
+	m := map[string]string{}
+	for _, v := range exitingEnvp {
+		key, value, _ := strings.Cut(v, "=")
+		m[key] = value
+	}
+	var hasSpanTag bool
+	for _, v := range additionalEnvs {
+		// mark spans with a tag to indicate they were injected and how they were injected
+		if strings.HasPrefix(v, "DD_TAGS=") {
+			v = fmt.Sprintf("%s,_dd.injection.mode:%s", v, cle.Platform)
+			hasSpanTag = true
+		}
+		key, value, _ := strings.Cut(v, "=")
+		if _, ok := m[key]; !ok || overrideEnvVars {
+			m[key] = value
+		}
+	}
+	if !hasSpanTag {
+		m["DD_TAGS"] = fmt.Sprintf(`_dd.injection.mode:%s`, cle.Platform)
+	}
+	outEnvp := make([]string, 0, len(m))
+	for k, v := range m {
+		outVal := k
+		if v != "" {
+			outVal = outVal + "=" + v
+		}
+		outEnvp = append(outEnvp, outVal)
+	}
+	return outEnvp
 }
 
 func IsInstalled(path string) bool {

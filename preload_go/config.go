@@ -9,6 +9,7 @@ import (
 
 // Config holds the tracer properties managed by Local and Remote Config
 type Config struct {
+	OverrideEnvVars bool   `yaml:"-" json:"-"`             // don't include in output
 	Version         int    `yaml:"version" json:"version"` //config schema version, not config version
 	ServiceLanguage string `yaml:"service_language" json:"service_language"`
 
@@ -59,7 +60,9 @@ var blocklistedVars = map[string]struct{}{}
 
 // ToConfig parses the content of the config file
 func (cf ConfigFile) ToConfig() (Config, error) {
-	config := Config{}
+	config := Config{
+		OverrideEnvVars: true,
+	}
 	err := yaml.Unmarshal(cf.Content, &config)
 	if err != nil {
 		return Config{}, err

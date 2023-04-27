@@ -20,9 +20,11 @@ func Test_yamlProcessor(t *testing.T) {
 		errMsg string
 	}{
 		{
-			name:   "empty",
-			in:     nil,
-			out:    Config{},
+			name: "empty",
+			in:   nil,
+			out: Config{
+				OverrideEnvVars: true,
+			},
 			errMsg: "",
 		},
 		{
@@ -56,6 +58,7 @@ func Test_yamlProcessor(t *testing.T) {
 }
 `),
 			out: Config{
+				OverrideEnvVars:     true,
 				Version:             1,
 				ServiceLanguage:     "json",
 				Tracing:             boolP(true),
@@ -118,6 +121,7 @@ func Test_yamlProcessor(t *testing.T) {
 }
 `),
 			out: Config{
+				OverrideEnvVars: true,
 				Version:         1,
 				ServiceLanguage: "json",
 				Tracing:         boolP(true),
@@ -179,6 +183,7 @@ additional_environment_variables:
   value: BAR
 `),
 			out: Config{
+				OverrideEnvVars:     true,
 				Version:             1,
 				ServiceLanguage:     "json",
 				Tracing:             boolP(true),
@@ -243,6 +248,7 @@ additional_environment_variables:
   value: BAR
 `),
 			out: Config{
+				OverrideEnvVars: true,
 				Version:         1,
 				ServiceLanguage: "json",
 				Tracing:         boolP(true),
@@ -315,6 +321,7 @@ func TestDocumentConfigReader_GetConfig(t *testing.T) {
 			name: "all.json",
 			path: "testdata/all.json",
 			cfg: Config{
+				OverrideEnvVars:     true,
 				Version:             1,
 				ServiceLanguage:     "json",
 				Tracing:             boolP(true),
@@ -357,6 +364,7 @@ func TestDocumentConfigReader_GetConfig(t *testing.T) {
 			name: "default",
 			path: "",
 			cfg: Config{
+				OverrideEnvVars: true,
 				Version:         1,
 				ServiceLanguage: "json",
 				Tracing:         boolP(true),

@@ -76,6 +76,7 @@ func TestBucketConfigReader_GetConfig(t *testing.T) {
 			inputEnv:     "dev",
 			inputService: "test-svc",
 			expected: Config{
+				OverrideEnvVars:     true,
 				TracingSamplingRate: floatp(0.5),
 			},
 			wantErr: false,
@@ -86,6 +87,7 @@ func TestBucketConfigReader_GetConfig(t *testing.T) {
 			inputEnv:     "dev",
 			inputService: "test-svc",
 			expected: Config{
+				OverrideEnvVars:     true,
 				TracingSamplingRate: floatp(0.5),
 			},
 			wantErr: false,
