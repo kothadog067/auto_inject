@@ -32,6 +32,8 @@ type Config struct {
 	Env string `yaml:"env"`
 	// Host is the location of the docker.socket (if not specified, defaults to client.DefaultDockerHost)
 	Host string `yaml:"docker_socket"`
+	// GenerateDDService controls whether the runc shim populates DD_SERVICE and DD_VERSION from the image name (default false, don't generate anything)
+	GenerateDDService bool `yaml:"generate_dd_service"`
 }
 
 // GetDefaultConfig defines the default values for the config
@@ -48,8 +50,9 @@ func GetDefaultConfig() Config {
 			dockerRuncExecutableName,
 			runcExecutableName,
 		},
-		ConfigSources: "OFF",
-		Host:          dockerHost,
+		ConfigSources:     "OFF",
+		Host:              dockerHost,
+		GenerateDDService: false,
 	}
 }
 
