@@ -6,6 +6,9 @@ LIBRARIES_INSTALL_BASE="$BASE_APM_PATH/library"
 UNIX_DOMAIN_SOCKET_PATH_DIR="$BINARY_INSTALL_PATH/run"
 UNIX_DOMAIN_SOCKET_PATH="$UNIX_DOMAIN_SOCKET_PATH_DIR/apm.socket"
 DOGSTATSD_SOCKET_PATH="$UNIX_DOMAIN_SOCKET_PATH_DIR/dsd.socket"
+daemon_config_dir="/etc/docker"
+daemon_config="/etc/docker/daemon.json"
+daemon_config_backup="/etc/docker/daemon.json.bak"
 
 # Root user detection
 if [[ $UID = "0" ]]; then

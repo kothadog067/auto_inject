@@ -4,9 +4,6 @@ set -e
 
 source BINARY_INSTALL_PATH_PLACEHOLDER/common_functions.sh
 
-daemon_config="/etc/docker/daemon.json"
-daemon_config_backup="/etc/docker/daemon.json.bak"
-
 function usage ()
 {
     cat << EOF
@@ -37,6 +34,11 @@ if [ -z "$uninstall_flag" ]; then
 
   # Do nothing if --no-config-change or we detect dd-shim in the daemon config
   if [ -z "$no_config_change" ] && { [ ! -f $daemon_config ] || ! grep -q dd-shim $daemon_config; }; then
+    if [ ! -d "$daemon_config_dir" ]; then
+      echo "$daemon_config_dir does not exist. Please ensure docker is installed"
+      exit 1
+    fi
+
     # Backup old docker daemon config
     if [ -f "$daemon_config" ] ; then
       $sudo_cmd sh -c "mv $daemon_config $daemon_config_backup"
