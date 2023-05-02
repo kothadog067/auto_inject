@@ -45,10 +45,21 @@ function service_control() {
 
   if [[ "restart" = "$action" ]]; then
     printf "\033[34m* Restarting %s...\n\033[0m\n" "$service_name"
-    eval "$restart_cmd"
+
+    if ! eval "$restart_cmd"; then
+      printf "\033[34m* Restart failed \033[0m\n"
+      exit 1
+    fi
   else
     printf "\033[34m* Reloading %s...\n\033[0m\n" "$service_name"
-    eval "$reload_cmd"
+    if ! eval "$reload_cmd"; then
+      printf "\033[34m* Reload failed or is not available. Trying to restart instead \033[0m\n"
+      
+      if ! eval "$restart_cmd"; then
+        printf "\033[34m* Restart failed \033[0m\n"
+        exit 1
+      fi
+    fi
   fi
 
 }
