@@ -71,8 +71,8 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 			pi:          preload_go.ProcessInfo{},
 			props: preload_go.ConfigProps{
 				Env:     "prod",
-				Service: "secret-agent",
-				Version: "20",
+				Service: "",
+				Version: "",
 			},
 			errMsg: "",
 		},
@@ -87,8 +87,8 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 			},
 			props: preload_go.ConfigProps{
 				Env:     "dev",
-				Service: "dd-agent",
-				Version: "7",
+				Service: "",
+				Version: "",
 			},
 			errMsg: "",
 		},
@@ -127,8 +127,8 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 			},
 			props: preload_go.ConfigProps{
 				Env:     "dev",
-				Service: "dd-agent",
-				Version: "7",
+				Service: "",
+				Version: "",
 			},
 			errMsg: "",
 		},

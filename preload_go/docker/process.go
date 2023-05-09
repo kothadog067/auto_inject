@@ -265,6 +265,7 @@ func (cpf ConfigPropsFinder) FindEnvAndService(pi preload_go.ProcessInfo) (prelo
 		Rules:
 		1. If the environment variables DD_ENV, DD_SERVICE, and DD_VERSION are specified in the image, they will be used.
 		2. If the DD_ENV variable is not specified in the image, the value of the env field in the configuration file is used.
+		STEP 3 IS CURRENTLY COMMENTED OUT UNTIL WE GET THE FULL USM IMPLEMENTATION!!!
 		3. If DD_SERVICE and DD_VERSION are not specified in the image, the values for service and version will be read
 		   from the name of the image for the container. For example, an image with the name dd-agent:7
 		   will have a service set to dd-agent and a version set to 7.
@@ -291,15 +292,15 @@ func (cpf ConfigPropsFinder) FindEnvAndService(pi preload_go.ProcessInfo) (prelo
 	if env == "" {
 		env = cpf.Env
 	}
-	if service == "" {
-		service, version, _ = strings.Cut(imageInfo.Name, ":")
-		// only keep the last part of the image name path,
-		// so you don't get the repo in there
-		lastSlash := strings.LastIndex(service, "/")
-		if lastSlash != -1 {
-			service = service[lastSlash+1:]
-		}
-	}
+	//if service == "" {
+	//	service, version, _ = strings.Cut(imageInfo.Name, ":")
+	//	// only keep the last part of the image name path,
+	//	// so you don't get the repo in there
+	//	lastSlash := strings.LastIndex(service, "/")
+	//	if lastSlash != -1 {
+	//		service = service[lastSlash+1:]
+	//	}
+	//}
 	return preload_go.ConfigProps{
 		Env:     env,
 		Service: service,

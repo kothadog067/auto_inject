@@ -41,23 +41,32 @@ func main() {
 	id := os.Args[len(os.Args)-1]
 	cr := preload_go.BuildConfigReader(logger, cfg.ConfigSources)
 	cle := preload_go.NewCommandLineEvaluator(logger, "http://localhost/telemetry/proxy/api/v2/apmtelemetry", telemetry.Docker)
-	var cpf preload_go.ConfigPropsFinder
-	if cfg.GenerateDDService {
-		cpf = docker.ConfigPropsFinder{
-			Logger:          logger,
-			ContainerID:     id,
-			Host:            cfg.Host,
-			Env:             cfg.Env,
-			ContainerLoader: docker.DockerLoadContainer,
-		}
-	} else {
-		cpf = preload_go.USMConfigPropsFinder{
-			Logger:  logger,
-			Env:     "",
-			Service: "",
-			Version: "",
-		}
+
+	// let's always use ConfigPropsFinder for now, since the service-deriving functionality is removed for now
+	cpf := docker.ConfigPropsFinder{
+		Logger:          logger,
+		ContainerID:     id,
+		Host:            cfg.Host,
+		Env:             cfg.Env,
+		ContainerLoader: docker.DockerLoadContainer,
 	}
+	//var cpf preload_go.ConfigPropsFinder
+	//if cfg.GenerateDDService {
+	//	cpf = docker.ConfigPropsFinder{
+	//		Logger:          logger,
+	//		ContainerID:     id,
+	//		Host:            cfg.Host,
+	//		Env:             cfg.Env,
+	//		ContainerLoader: docker.DockerLoadContainer,
+	//	}
+	//} else {
+	//	cpf = preload_go.USMConfigPropsFinder{
+	//		Logger:  logger,
+	//		Env:     "",
+	//		Service: "",
+	//		Version: "",
+	//	}
+	//}
 	p := docker.Processor{
 		Logger:     logger,
 		Args:       os.Args,
