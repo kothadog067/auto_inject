@@ -1,30 +1,16 @@
+include:
+  local: "gitlab/template/packaging.yml"
+
 variables:
   DOCKER_REGISTRY: registry.ddbuild.io
   CI_DOCKER_IMAGE_BASE: $DOCKER_REGISTRY/ci/auto_inject
   PROMOTION_TAG: current
   AGENT_BUILDIMAGE_VERSION: v13412837-8c1c831
-  S3_CP_OPTIONS: --region us-east-1 --sse AES256
-  S3_CP_CMD: aws s3 cp $S3_CP_OPTIONS
-  S3_RELEASE_ARTIFACTS_URI: s3://dd-release-artifacts/$CI_PROJECT_NAME/$CI_PIPELINE_ID
-  S3_RELEASE_META_ARTIFACTS_URI: s3://dd-release-artifacts/$CI_PROJECT_NAME-all/$CI_PIPELINE_ID
-  S3_RELEASE_JAVA_ARTIFACTS_URI: s3://dd-release-artifacts/$CI_PROJECT_NAME-java/$CI_PIPELINE_ID
-  S3_RELEASE_NODE_ARTIFACTS_URI: s3://dd-release-artifacts/$CI_PROJECT_NAME-node/$CI_PIPELINE_ID
-  S3_RELEASE_DOTNET_ARTIFACTS_URI: s3://dd-release-artifacts/$CI_PROJECT_NAME-dotnet/$CI_PIPELINE_ID
-  S3_RELEASE_PYTHON_ARTIFACTS_URI: s3://dd-release-artifacts/$CI_PROJECT_NAME-python/$CI_PIPELINE_ID
-  DEB_GPG_KEY_ID: ad9589b7
-  DEB_GPG_KEY_FINGERPRINT: D75CEA17048B9ACBF186794B32637D44F14F620E
-  DEB_GPG_KEY_SSM_NAME: ci.datadog-agent.deb_signing_private_key_${DEB_GPG_KEY_ID}
-  DEB_SIGNING_PASSPHRASE_SSM_NAME: ci.datadog-agent.deb_signing_key_passphrase_${DEB_GPG_KEY_ID}
-  RPM_GPG_KEY_ID: fd4bf915
-  RPM_GPG_KEY_NAME: "Datadog, Inc. RPM key"
-  RPM_GPG_KEY_SSM_NAME: ci.datadog-agent.rpm_signing_private_key_${RPM_GPG_KEY_ID}
-  RPM_SIGNING_PASSPHRASE_SSM_NAME: ci.datadog-agent.rpm_signing_key_passphrase_${RPM_GPG_KEY_ID}
 
 stages:
   - manual-images
   - build
   - package
-  - upload
   - release
 
 default:
@@ -85,138 +71,26 @@ build-library-rpm-x64:
   extends: .build-library
   image: $CI_DOCKER_IMAGE_BASE/rpm-x64:$PROMOTION_TAG
 
-.setup_deb_signing_key: &setup_deb_signing_key
-  - echo "Setting up deb signing key"
-  - set +x
-  - DEB_GPG_KEY=$(aws ssm get-parameter --region us-east-1 --name $DEB_GPG_KEY_SSM_NAME --with-decryption --query "Parameter.Value" --out text)
-  - printf -- "${DEB_GPG_KEY}" | gpg --import --batch
-  - export DEB_SIGNING_PASSPHRASE=$(aws ssm get-parameter --region us-east-1 --name $DEB_SIGNING_PASSPHRASE_SSM_NAME --with-decryption --query "Parameter.Value" --out text)
-  - set -x
-  - gpg --list-keys
-
-.setup_rpm_signing_key: &setup_rpm_signing_key
-  - echo "Setting up rpm signing key"
-  - set +x
-  - RPM_GPG_KEY=$(aws ssm get-parameter --region us-east-1 --name $RPM_GPG_KEY_SSM_NAME --with-decryption --query "Parameter.Value" --out text)
-  - printf -- "$RPM_GPG_KEY" | gpg --import --batch
-  - RPM_SIGNING_PASSPHRASE=$(aws ssm get-parameter --region us-east-1 --name $RPM_SIGNING_PASSPHRASE_SSM_NAME --with-decryption --query "Parameter.Value" --out text)
-  - echo -n $RPM_SIGNING_PASSPHRASE > packaging/.rpmpassphrase
-  - chmod 600 packaging/.rpmpassphrase
-  - set -x
-  - gpg --list-keys
-
-.package:
-  stage: package
-  image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
-  before_script:
-    - *setup_deb_signing_key
-    - *setup_rpm_signing_key
-    - cd packaging
-    - if [ -z "$CI_COMMIT_TAG" ]; then export CI_VERSION_SUFFIX="~pipeline.${CI_PIPELINE_ID}.beta.${CI_COMMIT_SHORT_SHA}"; fi
-  artifacts:
-    paths:
-      - packaging/*.deb
-      - packaging/*.rpm
-      - packaging/*.version
-
-package-auto-inject-deb-x64:
+package-auto-inject:
   extends: .package
-  needs: [ build-library-deb-x64 ]
-  variables:
-    PACKAGE_TYPE: deb-x64
+  needs: [ build-library-deb-x64, build-library-rpm-x64 ]
   script:
     - ./build_inject_packages.sh
-
-package-auto-inject-rpm-x64:
-  extends: .package
-  needs: [ build-library-rpm-x64 ]
-  variables:
-    PACKAGE_TYPE: rpm-x64
-  script:
-    - ./build_inject_packages.sh
-
-package-language:
-  extends: .package
-  needs: [ ]
-  parallel:
-    matrix:
-      - LANGUAGE_NAME: [ java, nodejs, dotnet, python ]
-        PACKAGE_TYPE: [ deb-x64, rpm-x64 ]
-  script:
-    - ./build_${LANGUAGE_NAME}_packages.sh
 
 package-meta-package:
   extends: .package
-  needs: [ "package-language" ]
-  parallel:
-    matrix:
-      - PACKAGE_TYPE: [ deb-x64, rpm-x64 ]
   script:
     - ./build_meta_package.sh
 
-upload-packages-to-s3:
-  stage: upload
-  image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
-  script:
-    - cd packaging
-    - ls -l
-    - $S3_CP_CMD . $S3_RELEASE_ARTIFACTS_URI/deb/amd64/ --exclude "*" --include "*inject*amd64.deb" --recursive
-    - $S3_CP_CMD . $S3_RELEASE_ARTIFACTS_URI/rpm/x86_64/ --exclude "*" --include "*inject*x86_64.rpm" --recursive
-    - $S3_CP_CMD . $S3_RELEASE_META_ARTIFACTS_URI/deb/amd64/ --exclude "*" --include "*library-all*amd64.deb" --recursive
-    - $S3_CP_CMD . $S3_RELEASE_META_ARTIFACTS_URI/rpm/x86_64/ --exclude "*" --include "*library-all*x86_64.rpm" --recursive
-    - $S3_CP_CMD . $S3_RELEASE_JAVA_ARTIFACTS_URI/deb/amd64/ --exclude "*" --include "*java*amd64.deb" --recursive
-    - $S3_CP_CMD . $S3_RELEASE_JAVA_ARTIFACTS_URI/rpm/x86_64/ --exclude "*" --include "*java*x86_64.rpm" --recursive
-    - $S3_CP_CMD . $S3_RELEASE_NODE_ARTIFACTS_URI/deb/amd64/ --exclude "*" --include "*js*amd64.deb" --recursive
-    - $S3_CP_CMD . $S3_RELEASE_NODE_ARTIFACTS_URI/rpm/x86_64/ --exclude "*" --include "*js*x86_64.rpm" --recursive
-    - $S3_CP_CMD . $S3_RELEASE_DOTNET_ARTIFACTS_URI/deb/amd64/ --exclude "*" --include "*dotnet*amd64.deb" --recursive
-    - $S3_CP_CMD . $S3_RELEASE_DOTNET_ARTIFACTS_URI/rpm/x86_64/ --exclude "*" --include "*dotnet*x86_64.rpm" --recursive
-    - $S3_CP_CMD . $S3_RELEASE_PYTHON_ARTIFACTS_URI/deb/amd64/ --exclude "*" --include "*python*amd64.deb" --recursive
-    - $S3_CP_CMD . $S3_RELEASE_PYTHON_ARTIFACTS_URI/rpm/x86_64/ --exclude "*" --include "*python*x86_64.rpm" --recursive
-
-.trigger-release:
-  stage: release
-  image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
-  rules:
-    - when: manual
-      allow_failure: true
+.release-package:
   parallel:
     matrix:
-      - PRODUCT_NAME: [ auto_inject, auto_inject-all, auto_inject-dotnet, auto_inject-java, auto_inject-node, auto_inject-python ]
+      - PRODUCT_NAME: [ auto_inject, auto_inject-all ]
+
+publish-ci-template:
+  image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
+  when: manual
+  stage: release
+  needs: []
   script:
-    - export VERSION=$(<packaging/$PRODUCT_NAME.version)
-    - >
-      curl --request POST 
-      --form "variables[ACTION]=promote"
-      --form "variables[AUTO_RELEASE]=${AUTO_RELEASE}"
-      --form "variables[TARGET_REPO]=${TARGET_REPO}"
-      --form "variables[TARGET_REPO_BRANCH]=${TARGET_BRANCH}"
-      --form "variables[BUILD_PIPELINE_ID]=${CI_PIPELINE_ID}"
-      --form "variables[RELEASE_VERSION]=${VERSION}-1"
-      --form "variables[RELEASE_PRODUCT]=${PRODUCT_NAME}"
-      --form token=${CI_JOB_TOKEN}
-      --form ref=main
-      "https://gitlab.ddbuild.io/api/v4/projects/1481/trigger/pipeline"
-
-trigger-staging-release:
-  extends: .trigger-release
-  variables:
-    TARGET_REPO: staging
-    TARGET_BRANCH: beta
-    AUTO_RELEASE: "true"
-
-trigger-prod-beta-release:
-  extends: .trigger-release
-  variables:
-    TARGET_REPO: prod
-    TARGET_BRANCH: beta
-    AUTO_RELEASE: "false"
-
-trigger-prod-release:
-  extends: .trigger-release
-  rules:
-    - if: $CI_COMMIT_TAG
-      when: manual
-  variables:
-    TARGET_REPO: prod
-    TARGET_BRANCH: stable
-    AUTO_RELEASE: "false"
+    - aws s3 sync --delete --grants "read=uri=http://acs.amazonaws.com/groups/global/AllUsers" -- gitlab/template "s3://gitlab-templates.ddbuild.io/apm/"

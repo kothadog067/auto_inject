@@ -20,3 +20,9 @@ RUN gem install fpm
 RUN curl -fsSL https://deb.nodesource.com/setup_14.x | bash - && apt-get install -y nodejs
 
 RUN echo "deb [trusted=yes] https://apt.datadoghq.com stable 7" > /etc/apt/sources.list.d/datadog.list
+
+RUN mkdir /packaging
+
+COPY packaging/common_functions.sh /packaging
+
+COPY packaging/common_build_functions.sh /packaging
