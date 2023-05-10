@@ -6,6 +6,10 @@ variables:
   CI_DOCKER_IMAGE_BASE: $DOCKER_REGISTRY/ci/auto_inject
   PROMOTION_TAG: current
   AGENT_BUILDIMAGE_VERSION: v13412837-8c1c831
+  INJECT_VERSION:
+    description: "Specify the datadog-apm-inject version"
+  ALL_PACKAGE_VERSION:
+    description: "Specify datadog-apm-library-all version"
 
 stages:
   - manual-images
@@ -74,18 +78,33 @@ build-library-rpm-x64:
 package-auto-inject:
   extends: .package
   needs: [ build-library-deb-x64, build-library-rpm-x64 ]
+  rules:
+    - if: $INJECT_VERSION
+      when: on_success
+    - if: $CI_COMMIT_TAG =~ /^inject.*/
+      when: on_success
+    - when: manual
   script:
     - ./build_inject_packages.sh
 
-package-meta-package:
+package-all-package:
   extends: .package
   script:
     - ./build_meta_package.sh
+  rules:
+    - if: $ALL_PACKAGE_VERSION
+      when: on_success
+    - if: $CI_COMMIT_TAG =~ /^all.*/
+      when: on_success
+    - when: manual
 
 .release-package:
   parallel:
     matrix:
       - PRODUCT_NAME: [ auto_inject, auto_inject-all ]
+  rules:
+    - if: $INJECT_VERSION || $ALL_PACKAGE_VERSION || $CI_COMMIT_TAG
+      when: manual
 
 publish-ci-template:
   image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
