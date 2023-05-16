@@ -13,6 +13,9 @@ variables:
   RPM_GPG_KEY_NAME: "Datadog, Inc. RPM key"
   RPM_GPG_KEY_SSM_NAME: ci.datadog-agent.rpm_signing_private_key_${RPM_GPG_KEY_ID}
   RPM_SIGNING_PASSPHRASE_SSM_NAME: ci.datadog-agent.rpm_signing_key_passphrase_${RPM_GPG_KEY_ID}
+  AUTO_RELEASE_STAGING: "true"
+  AUTO_RELEASE_PROD_BETA: "true"
+  AUTO_RELEASE_PROD_STABLE: "false"
 
 .setup_deb_signing_key: &setup_deb_signing_key
   - echo "Setting up deb signing key"
@@ -86,18 +89,18 @@ release-staging-repo-package:
   variables:
     TARGET_REPO: staging
     TARGET_BRANCH: beta
-    AUTO_RELEASE: "true"
+    AUTO_RELEASE: $AUTO_RELEASE_STAGING
 
 release-prod-beta-repo-package:
   extends: .release-package
   variables:
     TARGET_REPO: prod
     TARGET_BRANCH: beta
-    AUTO_RELEASE: "true"
+    AUTO_RELEASE: $AUTO_RELEASE_PROD_BETA
 
 release-prod-repo-package:
   extends: .release-package
   variables:
     TARGET_REPO: prod
     TARGET_BRANCH: stable
-    AUTO_RELEASE: "false"
+    AUTO_RELEASE: $AUTO_RELEASE_PROD_STABLE
