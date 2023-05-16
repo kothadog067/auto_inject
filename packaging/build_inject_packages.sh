@@ -3,12 +3,15 @@
 source common_build_functions.sh
 
 if [ -z "${INJECT_VERSION}" ]; then
-  get_next_package_version datadog-apm-inject INJECT_VERSION
-  INJECT_VERSION="${INJECT_VERSION}${CI_VERSION_SUFFIX}"
-  echo "Next inject package version: $INJECT_VERSION"
+  if echo "$CI_COMMIT_TAG" | grep -E "^inject-" ; then
+    INJECT_VERSION="${CI_COMMIT_TAG#*-}"
+  else
+    echo "INJECT_VERSION not available as an environment variable or as a commit tag"
+    exit 1
+  fi
 fi
 
-echo -n $INJECT_VERSION > auto_inject.version
+echo -n "$INJECT_VERSION" > auto_inject.version
 
 mkdir generated
 
