@@ -8,7 +8,7 @@ function fpm_wrapper() {
   output_name=$1
   output_version=$2
 
-  if [[ $PACKAGE_TYPE = deb* ]] ; then
+  if [ "$PACKAGE_TYPE" = "deb-x64" ] ; then
       output_type="deb"
       output_package="${output_name}_${output_version}-1_amd64.deb"
   else
@@ -28,7 +28,7 @@ function fpm_wrapper() {
     --rpm-rpmbuild-define  "_build_id_links none" \
     "${@:3}"
 
-  if [[ $PACKAGE_TYPE = deb* ]] ; then
+  if [ "$PACKAGE_TYPE" = "deb-x64" ] ; then
     # Sign deb package
 
     # The debsigs package can't be used directly because the GPG keys require a passphase

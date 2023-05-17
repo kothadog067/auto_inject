@@ -20,7 +20,7 @@ daemon_config="/etc/docker/daemon.json"
 daemon_config_backup="/etc/docker/daemon.json.bak"
 
 # Remove launcher line from preload config
-if [[ -f /etc/ld.so.preload ]] ; then
+if [ -f /etc/ld.so.preload ] ; then
   $sudo_cmd sh -c "sed -i '\#$BINARY_INSTALL_PATH/launcher.preload.so#d' /etc/ld.so.preload"
 
   echo "Removed preload config from /etc/ld.so.preload"

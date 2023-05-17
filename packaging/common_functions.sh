@@ -11,7 +11,7 @@ daemon_config="/etc/docker/daemon.json"
 daemon_config_backup="/etc/docker/daemon.json.bak"
 
 # Root user detection
-if [[ $UID = "0" ]]; then
+if [ "$UID" = "0" ]; then
     sudo_cmd=''
 else
     sudo_cmd='sudo'
@@ -24,7 +24,7 @@ function service_control() {
 
   # Service command discovery. Copied from https://github.com/DataDog/agent-linux-install-script/blob/f8471b2c27c4c7a98f16b851aedb70e9c4c54a1c/install_script.sh.template#LL791-L812C3
   service_cmd="service"
-  if [[ $SUSE11 = "yes" ]]; then
+  if [ "$SUSE11" = "yes" ]; then
     service_cmd=$($sudo_cmd which service)
   fi
 
@@ -33,17 +33,17 @@ function service_control() {
   restart_cmd="$sudo_cmd $service_cmd $service_name restart"
   reload_cmd="$sudo_cmd $service_cmd $service_name reload"
 
-  if [[ $($sudo_cmd ps --no-headers -o comm 1 2>&1) == "systemd" ]] && command -v systemctl 2>&1; then
+  if [ "$($sudo_cmd ps --no-headers -o comm 1 2>&1)" == "systemd" ] && command -v systemctl 2>&1; then
     # Use systemd if systemctl binary exists and systemd is the init process
     restart_cmd="$sudo_cmd systemctl restart ${service_name}.service"
     reload_cmd="$sudo_cmd systemctl reload ${service_name}.service"
   elif /sbin/init --version 2>&1 | grep -q upstart; then
     # Try to detect Upstart, this works most of the times but still a best effort
-    restart_cmd="$sudo_cmd stop $service_name || true ; sleep 2s ; $sudo_cmd start $system_service"
+    restart_cmd="$sudo_cmd stop $service_name || true ; sleep 2s ; $sudo_cmd start $service_name"
     reload_cmd=$restart_cmd
   fi
 
-  if [[ "restart" = "$action" ]]; then
+  if [ "restart" = "$action" ]; then
     printf "\033[34m* Restarting %s...\n\033[0m\n" "$service_name"
 
     if ! eval "$restart_cmd"; then
@@ -66,7 +66,7 @@ function service_control() {
 
 
 # Parse command line args
-while [[ $# -gt 0 ]]; do
+while [ $# -gt 0 ]; do
     case $1 in
         -h|--help)
             usage

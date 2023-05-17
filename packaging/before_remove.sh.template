@@ -1,7 +1,5 @@
 #!/bin/bash
 
-if [[ $1 = "0" || $1 = "remove" ]] ; then
-  dd-cleanup
+dd-cleanup
 
-  rm -rf UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER
-fi
+rm -rf UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER
