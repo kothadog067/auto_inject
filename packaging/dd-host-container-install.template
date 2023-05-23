@@ -2,8 +2,6 @@
 
 set -e
 
-source BINARY_INSTALL_PATH_PLACEHOLDER/common_functions.sh
-
 function usage ()
 {
     cat << EOF
@@ -19,6 +17,8 @@ Usage :  $0 [options]
 EOF
 
 }
+
+source BINARY_INSTALL_PATH_PLACEHOLDER/common_functions.sh
 
 if [ -z "$uninstall_flag" ]; then
   if id dd-agent &>/dev/null; then
@@ -43,7 +43,7 @@ EOF
   fi
 
   # Do nothing if --no-config-change or we detect dd-shim in the daemon config
-  if [ -z "$no_config_change" ] && { [ ! -f $daemon_config ] || ! grep -q dd-shim $daemon_config; }; then
+  if [ -z "$no_config_change" ] && { [ ! -f "$daemon_config" ] || ! grep -q dd-shim "$daemon_config"; }; then
     if [ ! -d "$daemon_config_dir" ]; then
       echo "$daemon_config_dir does not exist. Please ensure docker is installed"
       exit 1
@@ -71,13 +71,13 @@ else
     fi
 
     # Delete daemon config if it contains "dd-shim"
-    if [ -f $daemon_config ] && grep -q dd-shim $daemon_config; then
+    if [ -f "$daemon_config" ] && grep -q dd-shim $daemon_config; then
       $sudo_cmd sh -c "rm $daemon_config"
       echo "Removed $daemon_config"
     fi
 
     # Restore backup if it doesn't overwrite
-    if [ -f "$daemon_config_backup" ] && [ ! -f $daemon_config ] ; then
+    if [ -f "$daemon_config_backup" ] && [ ! -f "$daemon_config" ] ; then
       $sudo_cmd sh -c "mv $daemon_config_backup $daemon_config"
       echo "Restored $daemon_config_backup to $daemon_config"
     fi

@@ -2,8 +2,6 @@
 
 set -e
 
-source BINARY_INSTALL_PATH_PLACEHOLDER/common_functions.sh
-
 function usage ()
 {
     cat << EOF
@@ -19,6 +17,8 @@ EOF
 
 }
 
+source BINARY_INSTALL_PATH_PLACEHOLDER/common_functions.sh
+
 if [ -z "$uninstall_flag" ]; then
   if id dd-agent &>/dev/null; then
     $sudo_cmd sh -c "mkdir -p UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER"
@@ -28,7 +28,7 @@ if [ -z "$uninstall_flag" ]; then
     exit
   fi
 
-  if [ ! -f /etc/ld.so.preload ] || ! grep -q $BINARY_INSTALL_PATH/launcher.preload.so /etc/ld.so.preload; then
+  if [ ! -f /etc/ld.so.preload ] || ! grep -q "$BINARY_INSTALL_PATH/launcher.preload.so" /etc/ld.so.preload; then
     # Add new line to end of /etc/ld.so.preload if it doesn't have one
     if [ -f /etc/ld.so.preload ] ; then
       $sudo_cmd sh -c "[ -n \"$(tail -c1 /etc/ld.so.preload )\" ] && printf '\n' >> /etc/ld.so.preload"

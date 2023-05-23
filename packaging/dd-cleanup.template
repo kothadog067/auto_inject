@@ -2,8 +2,6 @@
 
 set -e
 
-source BINARY_INSTALL_PATH_PLACEHOLDER/common_functions.sh
-
 function usage ()
 {
     cat << EOF
@@ -15,6 +13,8 @@ Usage :  $0 [options]
 EOF
 
 }
+
+source BINARY_INSTALL_PATH_PLACEHOLDER/common_functions.sh
 
 daemon_config="/etc/docker/daemon.json"
 daemon_config_backup="/etc/docker/daemon.json.bak"

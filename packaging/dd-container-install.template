@@ -2,8 +2,6 @@
 
 set -e
 
-source BINARY_INSTALL_PATH_PLACEHOLDER/common_functions.sh
-
 function usage ()
 {
     cat << EOF
@@ -18,6 +16,8 @@ Usage :  $0 [options]
 EOF
 
 }
+
+source BINARY_INSTALL_PATH_PLACEHOLDER/common_functions.sh
 
 # to do:
 # on install:
