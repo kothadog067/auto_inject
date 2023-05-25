@@ -26,6 +26,15 @@ func Test_writeFile(t *testing.T) {
 			outEnvp:     []string{"x=y", "r=w"},
 		},
 		{
+			name:        "all_fields_multi_line_arg",
+			guid:        genGuid(t),
+			outFilename: "myfile1",
+			outArgs: []string{"a", "b", `multi
+
+line`, "c"},
+			outEnvp: []string{"x=y", "r=w"},
+		},
+		{
 			name:        "no_args",
 			guid:        genGuid(t),
 			outFilename: "myfile1",
@@ -56,19 +65,20 @@ func Test_writeFile(t *testing.T) {
 }
 
 func buildExpected(outFilename string, outArgs []string, outEnvp []string) string {
+	const sep = "\n\a\n"
 	expected := strings.Join(
 		[]string{
 			outFilename,
 			strconv.Itoa(len(outArgs)),
-		}, "\n")
+		}, sep)
 	if len(outArgs) > 0 {
-		expected = strings.Join([]string{expected, strings.Join(outArgs, "\n")}, "\n")
+		expected = strings.Join([]string{expected, strings.Join(outArgs, sep)}, sep)
 	}
-	expected = strings.Join([]string{expected, strconv.Itoa(len(outEnvp))}, "\n")
+	expected = strings.Join([]string{expected, strconv.Itoa(len(outEnvp))}, sep)
 	if len(outEnvp) > 0 {
-		expected = strings.Join([]string{expected, strings.Join(outEnvp, "\n")}, "\n")
+		expected = strings.Join([]string{expected, strings.Join(outEnvp, sep)}, sep)
 	}
-	expected = expected + "\n"
+	expected = expected + sep
 	return expected
 }
 

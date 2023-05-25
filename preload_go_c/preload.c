@@ -78,6 +78,8 @@ const char *suffix_after_prefix(const char *pre, const char *str) {
 
 bool timed_wait(bool do_debug, const char *filename, char **go_argv, char *const envp[]); 
 
+char *read_multi_line(FILE *fp);
+
 #ifndef SYS_execve
 // Valid for x64; when we do ARM64 support, need to set to 221 for that arch
 // https://chromium.googlesource.com/chromiumos/docs/+/master/constants/syscalls.md#cross_arch-numbers
@@ -185,48 +187,30 @@ int execve(const char *filename, char *const argv[], char *const envp[]) {
     return old_execve(filename, argv, envp);
   }
 
-  char *line = NULL;
-  size_t len = 0;
-  ssize_t read;
-  // read the filename
-  read = getline(&line, &len, fp);
-  // convert last byte in line to 0 so it can be used as a string
-  line[read - 1] = 0;
-  char *out_filename = strdup(line);
+  char *out_filename = read_multi_line(fp);
   // read the number of args
-  read = getline(&line, &len, fp);
-  // convert last byte in line to 0 so it can be used as a string
-  line[read - 1] = 0;
-  int num_args = atoi(line);
+  char *num_args_str = read_multi_line(fp);
+  int num_args = atoi(num_args_str);
+  free(num_args_str);
 
   // read the args
   char **out_argv = calloc((num_args + 1), sizeof(char *));
   for (int i = 0; i < num_args; i++) {
-    read = getline(&line, &len, fp);
-    // convert last byte in line to 0 so it can be used as a string
-    line[read - 1] = 0;
-    out_argv[i] = strdup(line);
+    out_argv[i] = read_multi_line(fp);
   }
 
   // read the number of env_vars
-  read = getline(&line, &len, fp);
-  // convert last byte in line to 0 so it can be used as a string
-  line[read - 1] = 0;
-  int num_envp = atoi(line);
+  char *num_envp_str = read_multi_line(fp);
+  int num_envp = atoi(num_envp_str);
+  free(num_envp_str);
 
   // read the env vars
   char **out_envp = calloc((num_envp + 1), sizeof(char *));
   for (int i = 0; i < num_envp; i++) {
-    read = getline(&line, &len, fp);
-    // convert last byte in line to 0 so it can be used as a string
-    line[read - 1] = 0;
-    out_envp[i] = strdup(line);
+    out_envp[i] = read_multi_line(fp);
   }
 
   fclose(fp);
-  if (line) {
-    free(line);
-  }
   remove(out_file);
 
   int result = old_execve(out_filename, out_argv, out_envp);
@@ -309,4 +293,34 @@ bool timed_wait(bool do_debug, const char *filename, char **go_argv, char *const
     fprintf(stderr, "done waiting!\n");
   }
   return out_status == 0;
+}
+
+char *read_multi_line(FILE *fp) {
+    char *out_line = NULL;
+    ssize_t total_len = 0;
+    while (true) {
+        char *line = NULL;
+        size_t len = 0;
+        ssize_t read;
+        // read the filename
+        read = getline(&line, &len, fp);
+        // if the length of the line is 2 characters, the first character is ASCII 7 (bel)
+        // and the 2nd character is ASCII 14 (newline)
+        if (read == 2 && line[0] == 7 && line[1] == '\n') {
+            // then we are at the end, the current value of line should be stored
+            // convert last byte in line to 0 so it can be used as a string
+            free(line);
+            out_line[total_len-1] = 0;
+            return out_line;
+        }
+        char *new_out_line = (char*)calloc(total_len+read+1, sizeof(char));
+        if (total_len != 0) {
+                strcat(new_out_line, out_line);
+                free(out_line);
+        }
+        strcat(new_out_line,line);
+        free(line);
+        total_len += read;
+        out_line = new_out_line;
+    }
 }

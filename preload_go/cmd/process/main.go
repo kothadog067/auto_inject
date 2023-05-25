@@ -188,18 +188,18 @@ func writeFile(guid string, outFilename string, outArgs []string, outEnvp []stri
 	defer file.Close()
 	w := bufio.NewWriter(file)
 	w.WriteString(outFilename)
-	w.WriteRune('\n')
+	w.WriteString("\n\a\n")
 	w.WriteString(strconv.Itoa(len(outArgs)))
-	w.WriteRune('\n')
+	w.WriteString("\n\a\n")
 	for _, v := range outArgs {
 		w.WriteString(v)
-		w.WriteRune('\n')
+		w.WriteString("\n\a\n")
 	}
 	w.WriteString(strconv.Itoa(len(outEnvp)))
-	w.WriteRune('\n')
+	w.WriteString("\n\a\n")
 	for _, v := range outEnvp {
 		w.WriteString(v)
-		w.WriteRune('\n')
+		w.WriteString("\n\a\n")
 	}
 	w.Flush()
 	return nil
