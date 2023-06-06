@@ -84,6 +84,10 @@ while [ $# -gt 0 ]; do
             no_agent_restart="true"
             shift
             ;;
+        --no-agent-config-change)
+            no_agent_config_change="true"
+            shift
+            ;;
         --no-docker-reload)
             no_docker_reload="true"
             shift
