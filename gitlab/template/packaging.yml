@@ -15,7 +15,7 @@ variables:
   RPM_SIGNING_PASSPHRASE_SSM_NAME: ci.datadog-agent.rpm_signing_key_passphrase_${RPM_GPG_KEY_ID}
   AUTO_RELEASE_STAGING: "true"
   AUTO_RELEASE_PROD_BETA: "true"
-  AUTO_RELEASE_PROD_STABLE: "false"
+  AUTO_RELEASE_PROD_STABLE: "true"
 
 .setup_deb_signing_key: &setup_deb_signing_key
   - echo "Setting up deb signing key"
