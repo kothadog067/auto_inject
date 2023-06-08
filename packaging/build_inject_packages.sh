@@ -31,6 +31,8 @@ done
 # Build packages
 fpm_wrapper datadog-apm-inject "$INJECT_VERSION" \
   --input-type dir \
+  --url "https://docs.datadoghq.com/tracing/trace_collection/library_injection_local/" \
+  --description "Datadog APM library injection" \
   --before-remove generated/before_remove.sh \
   --before-install before_install.sh \
   --before-upgrade before_upgrade.sh \

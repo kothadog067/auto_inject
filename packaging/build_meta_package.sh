@@ -32,6 +32,8 @@ echo "python version: $EXISTING_PYTHON_VERSION -> $CURRENT_PYTHON_VERSION"
 
 fpm_wrapper "datadog-apm-library-all" "$META_PACKAGE_VERSION" \
     --input-type empty \
+    --url "https://docs.datadoghq.com/tracing/trace_collection/library_injection_local/" \
+    --description "Datadog APM client libraries" \
     --depends "datadog-apm-library-java >= $CURRENT_JAVA_VERSION" \
     --depends "datadog-apm-library-js >= $CURRENT_JS_VERSION" \
     --depends "datadog-apm-library-dotnet >= $CURRENT_DOTNET_VERSION" \
