@@ -7,26 +7,13 @@ if [ -z "${INJECT_VERSION}" ]; then
     INJECT_VERSION="${CI_COMMIT_TAG#*-}"
   else
     echo "INJECT_VERSION not available as an environment variable or as a commit tag"
-    exit 1
+    exit_error
   fi
 fi
 
 echo -n "$INJECT_VERSION" > auto_inject.version
 
-mkdir generated
-
-# Replace variables in templates
-templates=( after_install.sh before_remove.sh ld.so.preload daemon.json dd-container-install dd-host-container-install dd-host-install dd-cleanup )
-
-for template in "${templates[@]}"
-do
-  sed -e "s|BINARY_INSTALL_PATH_PLACEHOLDER|$BINARY_INSTALL_PATH|g" "$template.template" | \
-  sed -e "s|DOGSTATSD_SOCKET_PATH_PLACEHOLDER|$DOGSTATSD_SOCKET_PATH|g" | \
-  sed -e "s|UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER|$UNIX_DOMAIN_SOCKET_PATH_DIR|g" | \
-  sed -e "s|UNIX_DOMAIN_SOCKET_PATH_PLACEHOLDER|$UNIX_DOMAIN_SOCKET_PATH|g" > "generated/$template"
-
-  chmod +x "generated/$template"
-done
+render_templates.sh
 
 # Build packages
 fpm_wrapper datadog-apm-inject "$INJECT_VERSION" \

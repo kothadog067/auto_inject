@@ -7,7 +7,7 @@ if [ -z "${ALL_PACKAGE_VERSION}" ]; then
     ALL_PACKAGE_VERSION="${CI_COMMIT_TAG#*-}"
   else
     echo "ALL_PACKAGE_VERSION not available as an environment variable or as a commit tag"
-    exit 1
+    exit_error
   fi
 fi
 

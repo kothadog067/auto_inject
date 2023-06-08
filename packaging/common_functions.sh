@@ -17,6 +17,18 @@ else
     sudo_cmd='sudo'
 fi
 
+# sudo_cmd_test should be used for checks that do not have side effects (eg in `if` statements)
+# unlike sudo_cmd, sudo_cmd_test doesn't alter the return code in dry-run mode
+sudo_cmd_test=$sudo_cmd
+
+function exit_error() {
+  exit 2
+}
+
+function exit_success() {
+  exit 0
+}
+
 function service_control() {
   action=$1
   service_name=$2
@@ -48,7 +60,7 @@ function service_control() {
 
     if ! eval "$restart_cmd"; then
       printf "\033[34m* Restart failed \033[0m\n"
-      exit 1
+      exit_error
     fi
   else
     printf "\033[34m* Reloading %s...\n\033[0m\n" "$service_name"
@@ -57,20 +69,48 @@ function service_control() {
       
       if ! eval "$restart_cmd"; then
         printf "\033[34m* Restart failed \033[0m\n"
-        exit 1
+        exit_error
       fi
     fi
   fi
 
 }
 
+function enable_dry_run() {
+  sudo_cmd_orig="$sudo_cmd"
+  sudo_cmd=dry_run_sudo
+
+  eval 'function service_control() { dry_run_service_control $1 $2; }'
+  eval 'function exit_success() { dry_run_exit_success; }'
+}
+
+function dry_run_sudo() {
+  echo "[DRY RUN] $sudo_cmd_orig $*"
+  command_executed="true"
+}
+
+function dry_run_service_control() {
+  echo "[DRY RUN] $*"
+}
+
+function dry_run_exit_success() {
+  if [ -n "$command_executed" ] ; then
+    exit 1
+  else
+    exit 0
+  fi
+}
 
 # Parse command line args
 while [ $# -gt 0 ]; do
     case $1 in
         -h|--help)
             usage
-            exit 0
+            exit_success
+            ;;
+        --dry-run)
+            enable_dry_run
+            shift
             ;;
         --uninstall)
             uninstall_flag="true"
@@ -95,9 +135,7 @@ while [ $# -gt 0 ]; do
         *)
             echo -e "ERROR: An unknown flag was passed: ${1}\n"
             usage
-            no_agent_restart="true"
-            no_docker_reload="true"
-            shift
+            exit_error
             ;;
     esac
 done

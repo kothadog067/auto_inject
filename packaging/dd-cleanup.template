@@ -10,6 +10,7 @@ Usage :  $0 [options]
 
     Options:
     -h|--help             OPTIONAL Display this message
+    --dry-run             OPTIONAL Do not make any changes. Print actions that would happen
 EOF
 
 }
@@ -49,3 +50,5 @@ fi
 
 service_control restart datadog-agent
 service_control reload docker
+
+exit_success

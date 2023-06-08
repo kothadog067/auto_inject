@@ -10,6 +10,7 @@ Usage :  $0 [options]
 
     Options:
     -h | --help              OPTIONAL Display this message
+    --dry-run                OPTIONAL Do not make any changes. Print actions that would happen
     --uninstall              OPTIONAL Remove installation
     --no-config-change       OPTIONAL Do not alter datadog.yaml or daemon.json
     --no-agent-config-change OPTIONAL Do not alter datadog.yaml
@@ -23,15 +24,17 @@ source BINARY_INSTALL_PATH_PLACEHOLDER/common_functions.sh
 
 if [ -z "$uninstall_flag" ]; then
   if id dd-agent &>/dev/null; then
-    $sudo_cmd sh -c "mkdir -p UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER"
-    $sudo_cmd sh -c "chown -R dd-agent:dd-agent UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER"
+    if [ ! -d UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER ] ; then
+      $sudo_cmd sh -c "mkdir -p UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER"
+      $sudo_cmd sh -c "chown -R dd-agent:dd-agent UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER"
+    fi
   else
     echo "Datadog agent installation not found. LD Preload injection only works with an installed agent. Aborting!"
-    exit
+    exit_error
   fi
 
   # Add UDS config
-  if [ -z "$no_config_change" ] && [ -z "$no_agent_config_change" ] && [ -f /etc/datadog-agent/datadog.yaml ] && ! $sudo_cmd sh -c 'grep -q "# BEGIN LD PRELOAD CONFIG" /etc/datadog-agent/datadog.yaml' ; then
+  if [ -z "$no_config_change" ] && [ -z "$no_agent_config_change" ] && [ -f /etc/datadog-agent/datadog.yaml ] && ! $sudo_cmd_test sh -c 'grep -q "# BEGIN LD PRELOAD CONFIG" /etc/datadog-agent/datadog.yaml' ; then
     $sudo_cmd sh -c "exec cat >> /etc/datadog-agent/datadog.yaml"<<EOF
 # BEGIN LD PRELOAD CONFIG
 apm_config:
@@ -47,7 +50,7 @@ EOF
   if [ -z "$no_config_change" ] && { [ ! -f "$daemon_config" ] || ! grep -q dd-shim "$daemon_config"; }; then
     if [ ! -d "$daemon_config_dir" ]; then
       echo "$daemon_config_dir does not exist. Please ensure docker is installed"
-      exit 1
+      exit_error
     fi
 
     # Backup old docker daemon config
@@ -65,7 +68,7 @@ else
   # NOTE: sed -i does not work on macos
 
   if [ -z "$no_config_change" ] ; then
-    if [ -f /etc/datadog-agent/datadog.yaml ] && [ -z "$no_agent_config_change" ] ; then
+    if [ -f /etc/datadog-agent/datadog.yaml ] && [ -z "$no_agent_config_change" ] && $sudo_cmd_test sh -c 'grep -q "# BEGIN LD PRELOAD CONFIG" /etc/datadog-agent/datadog.yaml' ; then
       # Remove config block from datadog.yaml
       $sudo_cmd sh -c "sed -i '/# BEGIN LD PRELOAD CONFIG/,/# END LD PRELOAD CONFIG/d' /etc/datadog-agent/datadog.yaml"
       echo "Removed UDS config from /etc/datadog-agent/datadog.yaml"
@@ -94,3 +97,5 @@ fi
 if [ -z "$no_docker_reload" ]; then
   service_control reload docker
 fi
+
+exit_success

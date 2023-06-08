@@ -10,6 +10,7 @@ Usage :  $0 [options]
 
     Options:
     -h|--help             OPTIONAL Display this message
+    --dry-run             OPTIONAL Do not make any changes. Print actions that would happen
     --uninstall           OPTIONAL Remove installation
     --no-config-change    OPTIONAL Do not alter datadog.yaml
     --no-agent-restart    OPTIONAL Do not restart the datadog agent
@@ -21,11 +22,13 @@ source BINARY_INSTALL_PATH_PLACEHOLDER/common_functions.sh
 
 if [ -z "$uninstall_flag" ]; then
   if id dd-agent &>/dev/null; then
-    $sudo_cmd sh -c "mkdir -p UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER"
-    $sudo_cmd sh -c "chown -R dd-agent:dd-agent UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER"
+    if [ ! -d UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER ] ; then
+      $sudo_cmd sh -c "mkdir -p UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER"
+      $sudo_cmd sh -c "chown -R dd-agent:dd-agent UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER"
+    fi
   else
     echo "Datadog agent installation not found. LD Preload injection only works with an installed agent. Aborting!"
-    exit
+    exit_error
   fi
 
   if [ ! -f /etc/ld.so.preload ] || ! grep -q "$BINARY_INSTALL_PATH/launcher.preload.so" /etc/ld.so.preload; then
@@ -40,7 +43,7 @@ if [ -z "$uninstall_flag" ]; then
   fi
 
   # Add UDS config
-  if [ -z "$no_config_change" ] && [ -f /etc/datadog-agent/datadog.yaml ] && ! $sudo_cmd sh -c 'grep -q "# BEGIN LD PRELOAD CONFIG" /etc/datadog-agent/datadog.yaml' ; then
+  if [ -z "$no_config_change" ] && [ -f /etc/datadog-agent/datadog.yaml ] && ! $sudo_cmd_test sh -c 'grep -q "# BEGIN LD PRELOAD CONFIG" /etc/datadog-agent/datadog.yaml' ; then
     $sudo_cmd sh -c "exec cat >> /etc/datadog-agent/datadog.yaml"<<EOF
 # BEGIN LD PRELOAD CONFIG
 apm_config:
@@ -55,7 +58,7 @@ else
   # NOTE: sed -i does not work on macos
 
   # Remove launcher line from preload config
-  if [ -f /etc/ld.so.preload ] ; then
+  if [ -f /etc/ld.so.preload ] && $sudo_cmd_test sh -c "grep -q '$BINARY_INSTALL_PATH/launcher.preload.so' /etc/ld.so.preload" ; then
     $sudo_cmd sh -c "sed -i '\#$BINARY_INSTALL_PATH/launcher.preload.so#d' /etc/ld.so.preload"
 
     echo "Removed preload config from /etc/ld.so.preload"
@@ -64,7 +67,7 @@ else
     $sudo_cmd sh -c "[ -s /etc/ld.so.preload ] || rm /etc/ld.so.preload"
   fi
 
-  if [ -z "$no_config_change" ] && [ -f /etc/datadog-agent/datadog.yaml ]; then
+  if [ -z "$no_config_change" ] && [ -f /etc/datadog-agent/datadog.yaml ] && $sudo_cmd_test sh -c 'grep -q "# BEGIN LD PRELOAD CONFIG" /etc/datadog-agent/datadog.yaml'; then
     # Remove config block from datadog.yaml
     $sudo_cmd sh -c "sed -i '/# BEGIN LD PRELOAD CONFIG/,/# END LD PRELOAD CONFIG/d' /etc/datadog-agent/datadog.yaml"
     echo "Removed UDS config from /etc/datadog-agent/datadog.yaml"
@@ -75,3 +78,5 @@ fi
 if [ -z "$no_agent_restart" ]; then
   service_control restart datadog-agent
 fi
+
+exit_success
