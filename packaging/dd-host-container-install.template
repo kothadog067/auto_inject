@@ -41,6 +41,8 @@ apm_config:
   receiver_socket: UNIX_DOMAIN_SOCKET_PATH_PLACEHOLDER
 use_dogstatsd: true
 dogstatsd_socket: DOGSTATSD_SOCKET_PATH_PLACEHOLDER
+remote_configuration:
+  enabled: true
 # END LD PRELOAD CONFIG
 EOF
     echo "Added UDS config to /etc/datadog-agent/datadog.yaml"
