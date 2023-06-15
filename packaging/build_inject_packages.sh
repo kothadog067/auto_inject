@@ -13,7 +13,7 @@ fi
 
 echo -n "$INJECT_VERSION" > auto_inject.version
 
-render_templates.sh
+./render_templates.sh
 
 # Build packages
 fpm_wrapper datadog-apm-inject "$INJECT_VERSION" \
