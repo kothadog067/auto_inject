@@ -33,7 +33,6 @@ func TestGetConfig(t *testing.T) {
 }
 `,
 			cfg: Config{
-				AutoInject:    true,
 				LogLevel:      "debug",
 				Runtimes:      []string{"asdf", "zxcv"},
 				OutputPaths:   []string{"qwerty"},
@@ -45,7 +44,6 @@ func TestGetConfig(t *testing.T) {
 			name: "all_settings_yaml",
 			file: `
 ---
-library_inject: true
 log_level: debug
 runtimes:
 - asdf
@@ -55,7 +53,6 @@ output_paths:
 config_sources: BASIC
 `,
 			cfg: Config{
-				AutoInject:    true,
 				LogLevel:      "debug",
 				Runtimes:      []string{"asdf", "zxcv"},
 				OutputPaths:   []string{"qwerty"},
@@ -67,12 +64,10 @@ config_sources: BASIC
 			name: "some_settings_yaml",
 			file: `
 ---
-library_inject: true
 log_level: debug
 config_sources: BASIC
 `,
 			cfg: Config{
-				AutoInject:    true,
 				LogLevel:      "debug",
 				Runtimes:      []string{"docker-runc", "runc"},
 				OutputPaths:   []string{"stderr"},
@@ -84,13 +79,11 @@ config_sources: BASIC
 			name: "full_host",
 			file: `
 ---
-library_inject: true
 log_level: debug
 config_sources: BASIC
 docker_socket: unix:///foo/bar/docker.socket
 `,
 			cfg: Config{
-				AutoInject:    true,
 				LogLevel:      "debug",
 				Runtimes:      []string{"docker-runc", "runc"},
 				OutputPaths:   []string{"stderr"},
@@ -102,13 +95,11 @@ docker_socket: unix:///foo/bar/docker.socket
 			name: "host_no_unix",
 			file: `
 ---
-library_inject: true
 log_level: debug
 config_sources: BASIC
 docker_socket: /foo/bar/docker.socket
 `,
 			cfg: Config{
-				AutoInject:    true,
 				LogLevel:      "debug",
 				Runtimes:      []string{"docker-runc", "runc"},
 				OutputPaths:   []string{"stderr"},

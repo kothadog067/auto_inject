@@ -66,8 +66,8 @@ char *myuuid(char out[UUID_STR_LEN]) {
   return out;
 }
 
-static const char *no_inject_flag = "DD_LIBRARY_INJECT=";
-static const char *debug_flag = "DD_INJECT_DEBUG=";
+static const char *no_inject_flag = "DD_INSTRUMENT_SERVICE_WITH_APM=";
+static const char *debug_flag = "DD_APM_INSTRUMENTATION_DEBUG=";
 
 const char *suffix_after_prefix(const char *pre, const char *str) {
   if (strncmp(pre, str, strlen(pre)) != 0) {

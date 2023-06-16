@@ -18,8 +18,6 @@ const (
 
 // Config stores the config options for the Datadog Container Runtime
 type Config struct {
-	// AutoInject specifies whether the shim should do anything. False == just call runc
-	AutoInject bool `yaml:"library_inject"`
 	// LogLevel defines the logging level for the application
 	LogLevel string `yaml:"log_level"`
 	// Runtimes defines the candidates for the low-level runtime
@@ -32,8 +30,6 @@ type Config struct {
 	Env string `yaml:"env"`
 	// Host is the location of the docker.socket (if not specified, defaults to client.DefaultDockerHost)
 	Host string `yaml:"docker_socket"`
-	// GenerateDDService controls whether the runc shim populates DD_SERVICE and DD_VERSION from the image name (default false, don't generate anything)
-	GenerateDDService bool `yaml:"generate_dd_service"`
 }
 
 // GetDefaultConfig defines the default values for the config
@@ -43,16 +39,14 @@ func GetDefaultConfig() Config {
 		dockerHost = envHost
 	}
 	return Config{
-		AutoInject:  true,
 		LogLevel:    "info",
 		OutputPaths: []string{"stderr"},
 		Runtimes: []string{
 			dockerRuncExecutableName,
 			runcExecutableName,
 		},
-		ConfigSources:     "OFF",
-		Host:              dockerHost,
-		GenerateDDService: false,
+		ConfigSources: "BASIC",
+		Host:          dockerHost,
 	}
 }
 

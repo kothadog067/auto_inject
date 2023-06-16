@@ -68,10 +68,9 @@ func main() {
 	//	}
 	//}
 	p := docker.Processor{
-		Logger:     logger,
-		Args:       os.Args,
-		Runtimes:   cfg.Runtimes,
-		AutoInject: cfg.AutoInject,
+		Logger:   logger,
+		Args:     os.Args,
+		Runtimes: cfg.Runtimes,
 		Configurator: docker.DefaultConfigurator{
 			Cfg:               cfg,
 			ConfigReader:      cr,
