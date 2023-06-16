@@ -413,3 +413,89 @@ func (MVN) LanguageSupport() ([]string, []string) {
 	return []string{`-Dspring-boot.run.jvmArguments="-javaagent:" + LibrariesInstallBase + "/java/dd-java-agent.jar"`},
 		[]string{"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath}
 }
+
+type Ruby struct{}
+
+func (Ruby) Version() string {
+	data, _ := os.ReadFile("")
+	return string(data)
+}
+
+// Names returns a slice of the names of the launching process
+func (Ruby) Names() []string {
+	return []string{"ruby", "bundle"}
+}
+
+// InstallationLocation returns the location where the tracer library is installed on the host file system
+func (Ruby) InstallationLocation() string {
+	return LibrariesInstallBase + "/ruby"
+}
+
+// LanguageSupport sets up the environment to make the datadog ruby library available
+func (r Ruby) LanguageSupport() ([]string, []string) {
+	/*
+		GEM_PATH isn't set here. Instead, it's set in the host_inject.rb file. The following lines should be present:
+			Gem.paths = {
+			  'GEM_PATH' => "/opt/datadog/apm/library/ruby:/opt/datadog/apm/library/ruby/#{RUBY_VERSION.split('.')[0..1].join('.')}:#{ENV['GEM_PATH']}"
+			}
+
+			ENV['GEM_PATH']=Gem.path.join(":")
+	*/
+	return nil, []string{
+		"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
+		fmt.Sprintf("RUBYOPT=-r%s/host_inject", r.InstallationLocation()),
+	}
+}
+
+func (Ruby) Configuration(config Config) ([]string, []string) {
+	var outArgs []string
+	var outEnv []string
+
+	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.Tracing)
+	outEnv = checkAddVal(outEnv, "DD_LOGS_INJECTION", config.LogInjection)
+	// note: this feature is still in beta (not documented in Python)
+	outEnv = checkAddVal(outEnv, "DD_RUNTIME_METRICS_ENABLED", config.RuntimeMetrics)
+	outEnv = checkAddFloat(outEnv, "DD_TRACE_SAMPLE_RATE", config.TracingSamplingRate)
+	outEnv = checkAddVal(outEnv, "DD_TRACE_RATE_LIMIT", config.TracingRateLimit)
+	outEnv = checkAddStringSlice(outEnv, "DD_TAGS", config.TracingTags, ",")
+	// note: python uses _SECONDS (contrary to other libraries)
+	outEnv = checkAddVal(outEnv, "DD_TRACE_AGENT_TIMEOUT_SECONDS", config.TracingAgentTimeout)
+	if config.TracingServiceMapping != nil {
+		// python uses DD_SERVICE_MAPPING, not DD_TRACE_SERVICE_MAPPING
+		outEnv = append(outEnv, fmt.Sprintf("DD_SERVICE_MAPPING=%s", buildTraceServiceMapping(config.TracingServiceMapping)))
+	}
+	if config.TracingHeaderTags != nil {
+		outEnv = append(outEnv, fmt.Sprintf("DD_TRACE_HEADER_TAGS=%s", buildTraceHeaderTags(config.TracingHeaderTags)))
+	}
+	outEnv = checkAddVal(outEnv, "DD_TRACE_PARTIAL_FLUSH_MIN_SPANS", config.TracingPartialFlushMinSpans)
+	outEnv = checkAddVal(outEnv, "DD_TRACE_DEBUG", config.TracingDebug)
+	// python uses DD_TRACE_* for these
+	outEnv = checkAddStringSlice(outEnv, "DD_TRACE_PROPAGATION_STYLE_INJECT", config.TracingPropagationStyleInject, ",")
+	outEnv = checkAddStringSlice(outEnv, "DD_TRACE_PROPAGATION_STYLE_EXTRACT", config.TracingPropagationStyleExtract, ",")
+
+	if config.AdditionalEnvironmentVariables != nil {
+		for _, v := range config.AdditionalEnvironmentVariables {
+			outEnv = append(outEnv, fmt.Sprintf("%s=%s", v.Key, v.Value))
+		}
+	}
+
+	return outArgs, outEnv
+}
+
+type RubyScript struct {
+	Ruby
+}
+
+func (RubyScript) Match(_ ConfigProps, pi ProcessInfo) bool {
+	f, found := pi.FileReader()
+	if !found {
+		return false
+	}
+	defer f.Close()
+	return hasScript(f, "ruby")
+}
+
+// Names returns a slice of the names of the launching process
+func (RubyScript) Names() []string {
+	return []string{"rubyscript"}
+}
