@@ -29,9 +29,14 @@ source BINARY_INSTALL_PATH_PLACEHOLDER/common_functions.sh
 # remove the daemon.json file and replace it with the backup.
 
 if [ -z "$uninstall_flag" ]; then
-  $sudo_cmd sh -c "mkdir -p UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER"
-  $sudo_cmd sh -c "chown -R root:root UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER"
-  $sudo_cmd sh -c "chmod -R 777 UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER"
+  if [ ! -d UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER ] ; then
+    $sudo_cmd sh -c "mkdir -p UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER"
+    $sudo_cmd sh -c "chown -R root:root UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER"
+    $sudo_cmd sh -c "chmod -R 777 UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER"
+  elif [ "$($sudo_cmd_test sh -c 'stat -c %U:%G:%a UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER')" != "root:root:777" ] ; then
+    $sudo_cmd sh -c "chown -R root:root UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER"
+    $sudo_cmd sh -c "chmod -R 777 UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER"
+  fi
 
   # Do nothing if --no-config-change or we detect dd-shim in the daemon config
   if [ -z "$no_config_change" ] && { [ ! -f $daemon_config ] || ! grep -q dd-shim $daemon_config; }; then
