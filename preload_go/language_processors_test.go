@@ -117,12 +117,12 @@ func TestDotNet_Configuration(t *testing.T) {
 			in: Config{
 				Version:             1,
 				ServiceLanguage:     ".net",
-				Tracing:             boolP(true),
-				LogInjection:        boolP(true),
-				HealthMetrics:       boolP(true),
-				RuntimeMetrics:      boolP(true),
+				Tracing:             makePointer(true),
+				LogInjection:        makePointer(true),
+				HealthMetrics:       makePointer(true),
+				RuntimeMetrics:      makePointer(true),
 				TracingSamplingRate: &one,
-				TracingRateLimit:    intP(50),
+				TracingRateLimit:    makePointer(50),
 				TracingTags:         []string{"tag=value", "tag2"},
 				TracingServiceMapping: []TracingServiceMapEntry{
 					{
@@ -134,7 +134,7 @@ func TestDotNet_Configuration(t *testing.T) {
 						ToName:  "my-postgres",
 					},
 				},
-				TracingAgentTimeout: intP(20),
+				TracingAgentTimeout: makePointer(20),
 				TracingHeaderTags: []TracingHeaderTagEntry{
 					{
 						Header:  "header1",
@@ -145,9 +145,9 @@ func TestDotNet_Configuration(t *testing.T) {
 						TagName: "tag2",
 					},
 				},
-				TracingPartialFlushMinSpans:    intP(10),
-				TracingDebug:                   boolP(true),
-				TracingLogLevel:                stringP("debug"),
+				TracingPartialFlushMinSpans:    makePointer(10),
+				TracingDebug:                   makePointer(true),
+				TracingLogLevel:                makePointer("debug"),
 				TracingMethods:                 []string{"package.ClassName[method1,method2,...]", "AnonymousClass$1[call]", "package.ClassName[*]"},
 				TracingPropagationStyleInject:  []string{"Datadog", "B3", "W3C"},
 				TracingPropagationStyleExtract: []string{"Datadog", "B3", "W3C"},
@@ -215,12 +215,12 @@ func TestJava_Configuration(t *testing.T) {
 			in: Config{
 				Version:             1,
 				ServiceLanguage:     "java",
-				Tracing:             boolP(true),
-				LogInjection:        boolP(true),
-				HealthMetrics:       boolP(true),
-				RuntimeMetrics:      boolP(true),
+				Tracing:             makePointer(true),
+				LogInjection:        makePointer(true),
+				HealthMetrics:       makePointer(true),
+				RuntimeMetrics:      makePointer(true),
 				TracingSamplingRate: &one,
-				TracingRateLimit:    intP(50),
+				TracingRateLimit:    makePointer(50),
 				TracingTags:         []string{"tag=value", "tag2"},
 				TracingServiceMapping: []TracingServiceMapEntry{
 					{
@@ -232,7 +232,7 @@ func TestJava_Configuration(t *testing.T) {
 						ToName:  "my-postgres",
 					},
 				},
-				TracingAgentTimeout: intP(20),
+				TracingAgentTimeout: makePointer(20),
 				TracingHeaderTags: []TracingHeaderTagEntry{
 					{
 						Header:  "header1",
@@ -243,9 +243,9 @@ func TestJava_Configuration(t *testing.T) {
 						TagName: "tag2",
 					},
 				},
-				TracingPartialFlushMinSpans:    intP(10),
-				TracingDebug:                   boolP(true),
-				TracingLogLevel:                stringP("debug"),
+				TracingPartialFlushMinSpans:    makePointer(10),
+				TracingDebug:                   makePointer(true),
+				TracingLogLevel:                makePointer("debug"),
 				TracingMethods:                 []string{"package.ClassName[method1,method2,...]", "AnonymousClass$1[call]", "package.ClassName[*]"},
 				TracingPropagationStyleInject:  []string{"Datadog", "B3", "W3C"},
 				TracingPropagationStyleExtract: []string{"Datadog", "B3", "W3C"},
@@ -309,12 +309,12 @@ func TestMVN_Configuration(t *testing.T) {
 			in: Config{
 				Version:             1,
 				ServiceLanguage:     "java",
-				Tracing:             boolP(true),
-				LogInjection:        boolP(true),
-				HealthMetrics:       boolP(true),
-				RuntimeMetrics:      boolP(true),
+				Tracing:             makePointer(true),
+				LogInjection:        makePointer(true),
+				HealthMetrics:       makePointer(true),
+				RuntimeMetrics:      makePointer(true),
 				TracingSamplingRate: &one,
-				TracingRateLimit:    intP(50),
+				TracingRateLimit:    makePointer(50),
 				TracingTags:         []string{"tag=value", "tag2"},
 				TracingServiceMapping: []TracingServiceMapEntry{
 					{
@@ -326,7 +326,7 @@ func TestMVN_Configuration(t *testing.T) {
 						ToName:  "my-postgres",
 					},
 				},
-				TracingAgentTimeout: intP(20),
+				TracingAgentTimeout: makePointer(20),
 				TracingHeaderTags: []TracingHeaderTagEntry{
 					{
 						Header:  "header1",
@@ -337,9 +337,9 @@ func TestMVN_Configuration(t *testing.T) {
 						TagName: "tag2",
 					},
 				},
-				TracingPartialFlushMinSpans:    intP(10),
-				TracingDebug:                   boolP(true),
-				TracingLogLevel:                stringP("debug"),
+				TracingPartialFlushMinSpans:    makePointer(10),
+				TracingDebug:                   makePointer(true),
+				TracingLogLevel:                makePointer("debug"),
 				TracingMethods:                 []string{"package.ClassName[method1,method2,...]", "AnonymousClass$1[call]", "package.ClassName[*]"},
 				TracingPropagationStyleInject:  []string{"Datadog", "B3", "W3C"},
 				TracingPropagationStyleExtract: []string{"Datadog", "B3", "W3C"},
@@ -404,12 +404,12 @@ func TestNode_Configuration(t *testing.T) {
 			in: Config{
 				Version:             1,
 				ServiceLanguage:     "java",
-				Tracing:             boolP(true),
-				LogInjection:        boolP(true),
-				HealthMetrics:       boolP(true),
-				RuntimeMetrics:      boolP(true),
+				Tracing:             makePointer(true),
+				LogInjection:        makePointer(true),
+				HealthMetrics:       makePointer(true),
+				RuntimeMetrics:      makePointer(true),
 				TracingSamplingRate: &one,
-				TracingRateLimit:    intP(50),
+				TracingRateLimit:    makePointer(50),
 				TracingTags:         []string{"tag=value", "tag2"},
 				TracingServiceMapping: []TracingServiceMapEntry{
 					{
@@ -421,7 +421,7 @@ func TestNode_Configuration(t *testing.T) {
 						ToName:  "my-postgres",
 					},
 				},
-				TracingAgentTimeout: intP(20),
+				TracingAgentTimeout: makePointer(20),
 				TracingHeaderTags: []TracingHeaderTagEntry{
 					{
 						Header:  "header1",
@@ -432,9 +432,9 @@ func TestNode_Configuration(t *testing.T) {
 						TagName: "tag2",
 					},
 				},
-				TracingPartialFlushMinSpans:    intP(10),
-				TracingDebug:                   boolP(true),
-				TracingLogLevel:                stringP("debug"),
+				TracingPartialFlushMinSpans:    makePointer(10),
+				TracingDebug:                   makePointer(true),
+				TracingLogLevel:                makePointer("debug"),
 				TracingMethods:                 []string{"package.ClassName[method1,method2,...]", "AnonymousClass$1[call]", "package.ClassName[*]"},
 				TracingPropagationStyleInject:  []string{"Datadog", "B3", "W3C"},
 				TracingPropagationStyleExtract: []string{"Datadog", "B3", "W3C"},
@@ -499,12 +499,12 @@ func TestPython_Configuration(t *testing.T) {
 			in: Config{
 				Version:             1,
 				ServiceLanguage:     "python",
-				Tracing:             boolP(true),
-				LogInjection:        boolP(true),
-				HealthMetrics:       boolP(true),
-				RuntimeMetrics:      boolP(true),
+				Tracing:             makePointer(true),
+				LogInjection:        makePointer(true),
+				HealthMetrics:       makePointer(true),
+				RuntimeMetrics:      makePointer(true),
 				TracingSamplingRate: &one,
-				TracingRateLimit:    intP(50),
+				TracingRateLimit:    makePointer(50),
 				TracingTags:         []string{"tag=value", "tag2"},
 				TracingServiceMapping: []TracingServiceMapEntry{
 					{
@@ -516,7 +516,7 @@ func TestPython_Configuration(t *testing.T) {
 						ToName:  "my-postgres",
 					},
 				},
-				TracingAgentTimeout: intP(20),
+				TracingAgentTimeout: makePointer(20),
 				TracingHeaderTags: []TracingHeaderTagEntry{
 					{
 						Header:  "header1",
@@ -527,9 +527,9 @@ func TestPython_Configuration(t *testing.T) {
 						TagName: "tag2",
 					},
 				},
-				TracingPartialFlushMinSpans:    intP(10),
-				TracingDebug:                   boolP(true),
-				TracingLogLevel:                stringP("debug"),
+				TracingPartialFlushMinSpans:    makePointer(10),
+				TracingDebug:                   makePointer(true),
+				TracingLogLevel:                makePointer("debug"),
 				TracingMethods:                 []string{"package.ClassName[method1,method2,...]", "AnonymousClass$1[call]", "package.ClassName[*]"},
 				TracingPropagationStyleInject:  []string{"Datadog", "B3", "W3C"},
 				TracingPropagationStyleExtract: []string{"Datadog", "B3", "W3C"},
@@ -591,8 +591,10 @@ func TestBuildPackJava_Match(t *testing.T) {
 				Env:     "",
 				Service: "",
 				Version: "",
-				Labels: map[string]string{
-					"io.buildpacks.build.metadata": `{"buildpacks":[{"id":"paketo-buildpacks/ca-certificates","version":"3.6.0","homepage":"https://github.com/paketo-buildpacks/ca-certificates"},{"id":"paketo-buildpacks/bellsoft-liberica","version":"9.11.0","homepage":"https://github.com/paketo-buildpacks/bellsoft-liberica"},{"id":"paketo-buildpacks/syft","version":"1.26.0","homepage":"https://github.com/paketo-buildpacks/syft"},{"id":"paketo-buildpacks/executable-jar","version":"6.6.2","homepage":"https://github.com/paketo-buildpacks/executable-jar"},{"id":"paketo-buildpacks/dist-zip","version":"5.5.2","homepage":"https://github.com/paketo-buildpacks/dist-zip"},{"id":"paketo-buildpacks/spring-boot","version":"5.23.0","homepage":"https://github.com/paketo-buildpacks/spring-boot"}],"launcher":{"version":"0.16.0","source":{"git":{"repository":"github.com/buildpacks/lifecycle","commit":"1398dfa3"}}},"processes":[{"type":"executable-jar","command":"java","args":["org.springframework.boot.loader.JarLauncher"],"direct":true,"buildpackID":"paketo-buildpacks/executable-jar"},{"type":"task","command":"java","args":["org.springframework.boot.loader.JarLauncher"],"direct":true,"buildpackID":"paketo-buildpacks/executable-jar"},{"type":"web","command":"java","args":["org.springframework.boot.loader.JarLauncher"],"direct":true,"buildpackID":"paketo-buildpacks/executable-jar"}],"buildpack-default-process-type":"web"}`,
+				ContainerProps: ContainerProps{
+					Labels: map[string]string{
+						"io.buildpacks.build.metadata": `{"buildpacks":[{"id":"paketo-buildpacks/ca-certificates","version":"3.6.0","homepage":"https://github.com/paketo-buildpacks/ca-certificates"},{"id":"paketo-buildpacks/bellsoft-liberica","version":"9.11.0","homepage":"https://github.com/paketo-buildpacks/bellsoft-liberica"},{"id":"paketo-buildpacks/syft","version":"1.26.0","homepage":"https://github.com/paketo-buildpacks/syft"},{"id":"paketo-buildpacks/executable-jar","version":"6.6.2","homepage":"https://github.com/paketo-buildpacks/executable-jar"},{"id":"paketo-buildpacks/dist-zip","version":"5.5.2","homepage":"https://github.com/paketo-buildpacks/dist-zip"},{"id":"paketo-buildpacks/spring-boot","version":"5.23.0","homepage":"https://github.com/paketo-buildpacks/spring-boot"}],"launcher":{"version":"0.16.0","source":{"git":{"repository":"github.com/buildpacks/lifecycle","commit":"1398dfa3"}}},"processes":[{"type":"executable-jar","command":"java","args":["org.springframework.boot.loader.JarLauncher"],"direct":true,"buildpackID":"paketo-buildpacks/executable-jar"},{"type":"task","command":"java","args":["org.springframework.boot.loader.JarLauncher"],"direct":true,"buildpackID":"paketo-buildpacks/executable-jar"},{"type":"web","command":"java","args":["org.springframework.boot.loader.JarLauncher"],"direct":true,"buildpackID":"paketo-buildpacks/executable-jar"}],"buildpack-default-process-type":"web"}`,
+					},
 				},
 			},
 			expected: true,
@@ -603,7 +605,9 @@ func TestBuildPackJava_Match(t *testing.T) {
 				Env:     "",
 				Service: "",
 				Version: "",
-				Labels:  map[string]string{},
+				ContainerProps: ContainerProps{
+					Labels: map[string]string{},
+				},
 			},
 			expected: false,
 		},
@@ -613,8 +617,10 @@ func TestBuildPackJava_Match(t *testing.T) {
 				Env:     "",
 				Service: "",
 				Version: "",
-				Labels: map[string]string{
-					"io.buildpacks.build.metadata": `{"buildpac`,
+				ContainerProps: ContainerProps{
+					Labels: map[string]string{
+						"io.buildpacks.build.metadata": `{"buildpac`,
+					},
 				},
 			},
 			expected: false,

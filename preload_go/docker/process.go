@@ -255,16 +255,34 @@ type ConfigPropsFinder struct {
 	ContainerLoader ContainerLoader
 }
 
+const (
+	dockerLabelEnv     = "com.datadoghq.tags.env"
+	dockerLabelVersion = "com.datadoghq.tags.version"
+	dockerLabelService = "com.datadoghq.tags.service"
+)
+
 func (cpf ConfigPropsFinder) FindEnvAndService(pi preload_go.ProcessInfo) (preload_go.ConfigProps, error) {
 	/*
-		Rules:
-		1. If the environment variables DD_ENV, DD_SERVICE, and DD_VERSION are specified in the image, they will be used.
-		2. If the DD_ENV variable is not specified in the image, the value of the env field in the configuration file is used.
-		STEP 3 IS CURRENTLY COMMENTED OUT UNTIL WE GET THE FULL USM IMPLEMENTATION!!!
-		3. If DD_SERVICE and DD_VERSION are not specified in the image, the values for service and version will be read
-		   from the name of the image for the container. For example, an image with the name dd-agent:7
-		   will have a service set to dd-agent and a version set to 7.
-		3a. If only DD_SERVICE is set, version will remain unset.
+				USM Current hierarchy (as of 03/01/23)
+				The current hierarchy (highest → lowest priority) for service inference is:
+					UST via environment variables: service in the connection/process tags
+					UST via container labels: service in the container tags
+					Windows IIS service inference: http.iis.app_pool in the connection/process tags
+					Container-based service inference: app, short_image, kube_container_name, container_name, kube_deployment, kube_service in the container tags
+					Manually configuration by user: service, app in the host tags
+					Process-based service inference: scm_service_name, process_context in the connection/process tags
+
+				For our docker use case, that means we should do:
+				- check environment variables (DD_ENV, DD_SERVICE, DD_VERSION)
+				- check labels (com.datadoghq.tags.service,com.datadoghq.tags.version)
+				- SKIP windows (not on windows)
+			    - short_image name (100% have this)
+
+		another list:
+		tags_prioritization =
+			process:service, ENV (pretty sure)
+			container:service, LABEL (confirmed from https://github.com/DataDog/datadog-agent/blob/cde38742675302cfea1764c856f52956b54dcb6f/pkg/tagger/collectors/workloadmeta_extract.go#L197)
+			container:short_image, ALWAYS HAVE THIS CAN STOP HERE
 	*/
 	var env, service, version string
 	imageInfo, err := cpf.getImageInfo()
@@ -273,6 +291,7 @@ func (cpf ConfigPropsFinder) FindEnvAndService(pi preload_go.ProcessInfo) (prelo
 		return preload_go.ConfigProps{}, err
 	}
 	cpf.Logger.Debug("image id for container", zap.String("container id", cpf.ContainerID), zap.String("image id", imageInfo.Name))
+	// environment variables (highest priority)
 	for _, v := range pi.Envs {
 		if strings.HasPrefix(v, "DD_ENV=") {
 			_, env, _ = strings.Cut(v, "=")
@@ -284,23 +303,45 @@ func (cpf ConfigPropsFinder) FindEnvAndService(pi preload_go.ProcessInfo) (prelo
 			_, version, _ = strings.Cut(v, "=")
 		}
 	}
+
+	// labels (2nd priority)
+	for k, v := range imageInfo.Labels {
+		if env == "" && k == dockerLabelEnv {
+			env = v
+		}
+		if service == "" && k == dockerLabelService {
+			service = v
+		}
+		if version == "" && k == dockerLabelVersion {
+			version = v
+		}
+	}
+
+	_, _, shortName, tag, err := SplitImageName(imageInfo.Name)
+	if err != nil {
+		cpf.Logger.Error("error processing docker image name", zap.Error(err))
+		return preload_go.ConfigProps{}, err
+	}
+
+	// short image name (next priority)
+	if service == "" {
+		service = shortName
+	}
+	// lowest priority
 	if env == "" {
 		env = cpf.Env
 	}
-	//if service == "" {
-	//	service, version, _ = strings.Cut(imageInfo.Name, ":")
-	//	// only keep the last part of the image name path,
-	//	// so you don't get the repo in there
-	//	lastSlash := strings.LastIndex(service, "/")
-	//	if lastSlash != -1 {
-	//		service = service[lastSlash+1:]
-	//	}
-	//}
+
 	return preload_go.ConfigProps{
 		Env:     env,
 		Service: service,
 		Version: version,
-		Labels:  imageInfo.Labels,
+		ContainerProps: preload_go.ContainerProps{
+			Labels:    imageInfo.Labels,
+			Name:      imageInfo.Name,
+			ShortName: shortName,
+			Tag:       tag,
+		},
 	}, nil
 }
 

@@ -5,6 +5,8 @@ import (
 	"os"
 	"testing"
 
+	"github.com/datadog/preload_go"
+
 	"github.com/docker/docker/client"
 
 	"github.com/google/go-cmp/cmp"
@@ -107,6 +109,66 @@ docker_socket: /foo/bar/docker.socket
 				Host:          "unix:///foo/bar/docker.socket",
 			},
 		},
+		{
+			name: "extra_configs",
+			file: `
+---
+log_level: debug
+config_sources: BASIC
+image_configs:
+- name: github.com/datadog/image:tag
+  config:
+    version: 1
+    tracing_enabled: true
+    log_injection_enabled: true
+    health_metrics_enabled: true
+    runtime_metrics_enabled: true
+    tracing_sampling_rate: 1
+    tracing_rate_limit: 100
+- name: image:tag
+  config:
+    version: 1
+    tracing_enabled: true
+    log_injection_enabled: true
+    health_metrics_enabled: true
+    runtime_metrics_enabled: false
+    tracing_sampling_rate: 1
+    tracing_rate_limit: 100
+`,
+			cfg: Config{
+				LogLevel:      "debug",
+				Runtimes:      []string{"docker-runc", "runc"},
+				OutputPaths:   []string{"stderr"},
+				ConfigSources: "BASIC",
+				Host:          client.DefaultDockerHost,
+				ImageConfigs: []NamedConfig{
+					{
+						Name: "github.com/datadog/image:tag",
+						Config: preload_go.Config{
+							Version:             1,
+							Tracing:             makePointer(true),
+							LogInjection:        makePointer(true),
+							HealthMetrics:       makePointer(true),
+							RuntimeMetrics:      makePointer(true),
+							TracingSamplingRate: makePointer(1.0),
+							TracingRateLimit:    makePointer(100),
+						},
+					},
+					{
+						Name: "image:tag",
+						Config: preload_go.Config{
+							Version:             1,
+							Tracing:             makePointer(true),
+							LogInjection:        makePointer(true),
+							HealthMetrics:       makePointer(true),
+							RuntimeMetrics:      makePointer(false),
+							TracingSamplingRate: makePointer(1.0),
+							TracingRateLimit:    makePointer(100),
+						},
+					},
+				},
+			},
+		},
 	}
 
 	dir := t.TempDir()
@@ -131,4 +193,8 @@ docker_socket: /foo/bar/docker.socket
 			}
 		})
 	}
+}
+
+func makePointer[T any](v T) *T {
+	return &v
 }

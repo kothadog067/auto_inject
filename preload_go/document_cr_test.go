@@ -61,12 +61,12 @@ func Test_yamlProcessor(t *testing.T) {
 				OverrideEnvVars:     true,
 				Version:             1,
 				ServiceLanguage:     "json",
-				Tracing:             boolP(true),
-				LogInjection:        boolP(true),
-				HealthMetrics:       boolP(true),
-				RuntimeMetrics:      boolP(true),
-				TracingSamplingRate: floatp(1.0),
-				TracingRateLimit:    intP(1),
+				Tracing:             makePointer(true),
+				LogInjection:        makePointer(true),
+				HealthMetrics:       makePointer(true),
+				RuntimeMetrics:      makePointer(true),
+				TracingSamplingRate: makePointer(1.0),
+				TracingRateLimit:    makePointer(1),
 				TracingTags:         []string{"a=b", "foo"},
 				TracingServiceMapping: []TracingServiceMapEntry{
 					{
@@ -78,16 +78,16 @@ func Test_yamlProcessor(t *testing.T) {
 						ToName:  "my_pg",
 					},
 				},
-				TracingAgentTimeout: intP(1),
+				TracingAgentTimeout: makePointer(1),
 				TracingHeaderTags: []TracingHeaderTagEntry{
 					{
 						Header:  "HEADER",
 						TagName: "tag",
 					},
 				},
-				TracingPartialFlushMinSpans: intP(1),
-				TracingDebug:                boolP(true),
-				TracingLogLevel:             stringP("debug"),
+				TracingPartialFlushMinSpans: makePointer(1),
+				TracingDebug:                makePointer(true),
+				TracingLogLevel:             makePointer("debug"),
 				AdditionalEnvironmentVariables: []AdditionalEnvironmentVariable{
 					{
 						Key:   "FOO",
@@ -124,9 +124,9 @@ func Test_yamlProcessor(t *testing.T) {
 				OverrideEnvVars: true,
 				Version:         1,
 				ServiceLanguage: "json",
-				Tracing:         boolP(true),
-				HealthMetrics:   boolP(true),
-				RuntimeMetrics:  boolP(true),
+				Tracing:         makePointer(true),
+				HealthMetrics:   makePointer(true),
+				RuntimeMetrics:  makePointer(true),
 				TracingTags:     []string{"a=b", "foo"},
 				TracingServiceMapping: []TracingServiceMapEntry{
 					{
@@ -138,9 +138,9 @@ func Test_yamlProcessor(t *testing.T) {
 						ToName:  "my_pg",
 					},
 				},
-				TracingAgentTimeout:         intP(1),
-				TracingPartialFlushMinSpans: intP(1),
-				TracingDebug:                boolP(true),
+				TracingAgentTimeout:         makePointer(1),
+				TracingPartialFlushMinSpans: makePointer(1),
+				TracingDebug:                makePointer(true),
 				AdditionalEnvironmentVariables: []AdditionalEnvironmentVariable{
 					{
 						Key:   "FOO",
@@ -186,12 +186,12 @@ additional_environment_variables:
 				OverrideEnvVars:     true,
 				Version:             1,
 				ServiceLanguage:     "json",
-				Tracing:             boolP(true),
-				LogInjection:        boolP(true),
-				HealthMetrics:       boolP(true),
-				RuntimeMetrics:      boolP(true),
-				TracingSamplingRate: floatp(1.0),
-				TracingRateLimit:    intP(1),
+				Tracing:             makePointer(true),
+				LogInjection:        makePointer(true),
+				HealthMetrics:       makePointer(true),
+				RuntimeMetrics:      makePointer(true),
+				TracingSamplingRate: makePointer(1.0),
+				TracingRateLimit:    makePointer(1),
 				TracingTags:         []string{"a=b", "foo"},
 				TracingServiceMapping: []TracingServiceMapEntry{
 					{
@@ -203,16 +203,16 @@ additional_environment_variables:
 						ToName:  "my_pg",
 					},
 				},
-				TracingAgentTimeout: intP(1),
+				TracingAgentTimeout: makePointer(1),
 				TracingHeaderTags: []TracingHeaderTagEntry{
 					{
 						Header:  "HEADER",
 						TagName: "tag",
 					},
 				},
-				TracingPartialFlushMinSpans: intP(1),
-				TracingDebug:                boolP(true),
-				TracingLogLevel:             stringP("debug"),
+				TracingPartialFlushMinSpans: makePointer(1),
+				TracingDebug:                makePointer(true),
+				TracingLogLevel:             makePointer("debug"),
 				AdditionalEnvironmentVariables: []AdditionalEnvironmentVariable{
 					{
 						Key:   "FOO",
@@ -251,9 +251,9 @@ additional_environment_variables:
 				OverrideEnvVars: true,
 				Version:         1,
 				ServiceLanguage: "json",
-				Tracing:         boolP(true),
-				HealthMetrics:   boolP(true),
-				RuntimeMetrics:  boolP(true),
+				Tracing:         makePointer(true),
+				HealthMetrics:   makePointer(true),
+				RuntimeMetrics:  makePointer(true),
 				TracingTags:     []string{"a=b", "foo"},
 				TracingServiceMapping: []TracingServiceMapEntry{
 					{
@@ -265,9 +265,9 @@ additional_environment_variables:
 						ToName:  "my_pg",
 					},
 				},
-				TracingAgentTimeout:         intP(1),
-				TracingPartialFlushMinSpans: intP(1),
-				TracingDebug:                boolP(true),
+				TracingAgentTimeout:         makePointer(1),
+				TracingPartialFlushMinSpans: makePointer(1),
+				TracingDebug:                makePointer(true),
 				AdditionalEnvironmentVariables: []AdditionalEnvironmentVariable{
 					{
 						Key:   "FOO",
@@ -324,12 +324,12 @@ func TestDocumentConfigReader_GetConfig(t *testing.T) {
 				OverrideEnvVars:     true,
 				Version:             1,
 				ServiceLanguage:     "json",
-				Tracing:             boolP(true),
-				LogInjection:        boolP(true),
-				HealthMetrics:       boolP(true),
-				RuntimeMetrics:      boolP(true),
-				TracingSamplingRate: floatp(1.0),
-				TracingRateLimit:    intP(1),
+				Tracing:             makePointer(true),
+				LogInjection:        makePointer(true),
+				HealthMetrics:       makePointer(true),
+				RuntimeMetrics:      makePointer(true),
+				TracingSamplingRate: makePointer(1.0),
+				TracingRateLimit:    makePointer(1),
 				TracingTags:         []string{"a=b", "foo"},
 				TracingServiceMapping: []TracingServiceMapEntry{
 					{
@@ -341,16 +341,16 @@ func TestDocumentConfigReader_GetConfig(t *testing.T) {
 						ToName:  "my_pg",
 					},
 				},
-				TracingAgentTimeout: intP(1),
+				TracingAgentTimeout: makePointer(1),
 				TracingHeaderTags: []TracingHeaderTagEntry{
 					{
 						Header:  "HEADER",
 						TagName: "tag",
 					},
 				},
-				TracingPartialFlushMinSpans: intP(1),
-				TracingDebug:                boolP(true),
-				TracingLogLevel:             stringP("debug"),
+				TracingPartialFlushMinSpans: makePointer(1),
+				TracingDebug:                makePointer(true),
+				TracingLogLevel:             makePointer("debug"),
 				AdditionalEnvironmentVariables: []AdditionalEnvironmentVariable{
 					{
 						Key:   "FOO",
@@ -367,9 +367,9 @@ func TestDocumentConfigReader_GetConfig(t *testing.T) {
 				OverrideEnvVars: true,
 				Version:         1,
 				ServiceLanguage: "json",
-				Tracing:         boolP(true),
-				HealthMetrics:   boolP(true),
-				RuntimeMetrics:  boolP(true),
+				Tracing:         makePointer(true),
+				HealthMetrics:   makePointer(true),
+				RuntimeMetrics:  makePointer(true),
 				TracingTags:     []string{"a=b", "foo"},
 				TracingServiceMapping: []TracingServiceMapEntry{
 					{
@@ -381,9 +381,9 @@ func TestDocumentConfigReader_GetConfig(t *testing.T) {
 						ToName:  "my_pg",
 					},
 				},
-				TracingAgentTimeout:         intP(1),
-				TracingPartialFlushMinSpans: intP(1),
-				TracingDebug:                boolP(true),
+				TracingAgentTimeout:         makePointer(1),
+				TracingPartialFlushMinSpans: makePointer(1),
+				TracingDebug:                makePointer(true),
 				AdditionalEnvironmentVariables: []AdditionalEnvironmentVariable{
 					{
 						Key:   "FOO",

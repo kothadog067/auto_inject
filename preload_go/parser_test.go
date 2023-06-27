@@ -96,9 +96,9 @@ func TestProcessor_Parser(t *testing.T) {
 			testName: "java",
 			f: func(props ConfigProps) (Config, error) {
 				return Config{
-					Tracing:             boolP(true),
+					Tracing:             makePointer(true),
 					ServiceLanguage:     "java",
-					LogInjection:        boolP(true),
+					LogInjection:        makePointer(true),
 					TracingSamplingRate: nil,
 					//ProfilingEnabled: true,
 				}, nil
@@ -130,9 +130,9 @@ func TestProcessor_Parser(t *testing.T) {
 			testName: "dotnet_undetected",
 			f: func(props ConfigProps) (Config, error) {
 				return Config{
-					Tracing:             boolP(true),
+					Tracing:             makePointer(true),
 					ServiceLanguage:     "dotnet",
-					LogInjection:        boolP(true),
+					LogInjection:        makePointer(true),
 					TracingSamplingRate: nil,
 					//ProfilingEnabled: true,
 				}, nil

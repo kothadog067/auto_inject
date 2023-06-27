@@ -6,6 +6,8 @@ import (
 	"os"
 	"strings"
 
+	"github.com/datadog/preload_go"
+
 	"github.com/docker/docker/client"
 
 	"gopkg.in/yaml.v3"
@@ -30,6 +32,20 @@ type Config struct {
 	Env string `yaml:"env"`
 	// Host is the location of the docker.socket (if not specified, defaults to client.DefaultDockerHost)
 	Host string `yaml:"docker_socket"`
+	// ImageConfigs provide configurations for multiple images. The Name is one of:
+	//
+	//  - the full name of an image with version
+	//  - the full name of an image without version
+	//  - the short name of an image with version
+	//  - the short name of an image without version
+	//
+	// An image that doesn't match any list configuration uses ConfigSources for its config.
+	ImageConfigs []NamedConfig `yaml:"image_configs"`
+}
+
+type NamedConfig struct {
+	Name   string            `yaml:"name"`
+	Config preload_go.Config `yaml:"config"`
 }
 
 // GetDefaultConfig defines the default values for the config

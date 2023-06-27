@@ -323,7 +323,7 @@ type BuildPackJava struct {
 }
 
 func (BuildPackJava) Match(props ConfigProps, pi ProcessInfo) bool {
-	if buildPackInfo, ok := props.Labels["io.buildpacks.build.metadata"]; ok {
+	if buildPackInfo, ok := props.ContainerProps.Labels["io.buildpacks.build.metadata"]; ok {
 		//scan the json to see if it's java
 		val, err := fastjson.Parse(buildPackInfo)
 		if err != nil {

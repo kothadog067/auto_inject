@@ -32,7 +32,7 @@ func TestUploadLocalTestConfigs(t *testing.T) {
 			inputService: "test-svc",
 			expected: Config{
 				OverrideEnvVars:     true,
-				TracingSamplingRate: floatp(0.5),
+				TracingSamplingRate: makePointer(0.5),
 			},
 			wantErr: false,
 		},
@@ -43,7 +43,7 @@ func TestUploadLocalTestConfigs(t *testing.T) {
 			inputService: "test-svc",
 			expected: Config{
 				OverrideEnvVars:     true,
-				TracingSamplingRate: floatp(0.5),
+				TracingSamplingRate: makePointer(0.5),
 			},
 			wantErr: false,
 		},

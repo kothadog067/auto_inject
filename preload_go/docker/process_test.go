@@ -15,11 +15,13 @@ import (
 func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 	logger := zap.NewNop()
 	const (
-		containerIDGood  = "ID123"
-		containerIDNone  = "ID456"
-		containerIDMulti = "ID789"
-		containerIDError = "ERROR"
-		containerIDPath  = "ID9876"
+		containerIDGood    = "ID123"
+		containerIDNone    = "ID456"
+		containerIDMulti   = "ID789"
+		containerIDError   = "ERROR"
+		containerIDPath    = "ID9876"
+		containerIDLabeled = "ID342"
+		containerIDNoName  = "IDNONE"
 	)
 	data := []struct {
 		name        string
@@ -44,6 +46,12 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 				Env:     "dev",
 				Service: "my_service",
 				Version: "1.0",
+				ContainerProps: preload_go.ContainerProps{
+					Labels:    nil,
+					Name:      "dd-agent:7",
+					ShortName: "dd-agent",
+					Tag:       "7",
+				},
 			},
 			errMsg: "",
 		},
@@ -61,6 +69,12 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 				Env:     "ignore",
 				Service: "my_service",
 				Version: "1.0",
+				ContainerProps: preload_go.ContainerProps{
+					Labels:    nil,
+					Name:      "dd-agent:7",
+					ShortName: "dd-agent",
+					Tag:       "7",
+				},
 			},
 			errMsg: "",
 		},
@@ -71,8 +85,14 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 			pi:          preload_go.ProcessInfo{},
 			props: preload_go.ConfigProps{
 				Env:     "prod",
-				Service: "",
+				Service: "secret-agent",
 				Version: "",
+				ContainerProps: preload_go.ContainerProps{
+					Labels:    nil,
+					Name:      "repo.io/project/secret-agent:20",
+					ShortName: "secret-agent",
+					Tag:       "20",
+				},
 			},
 			errMsg: "",
 		},
@@ -87,8 +107,14 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 			},
 			props: preload_go.ConfigProps{
 				Env:     "dev",
-				Service: "",
+				Service: "dd-agent",
 				Version: "",
+				ContainerProps: preload_go.ContainerProps{
+					Labels:    nil,
+					Name:      "dd-agent:7",
+					ShortName: "dd-agent",
+					Tag:       "7",
+				},
 			},
 			errMsg: "",
 		},
@@ -127,10 +153,46 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 			},
 			props: preload_go.ConfigProps{
 				Env:     "dev",
-				Service: "",
+				Service: "dd-agent",
 				Version: "",
+				ContainerProps: preload_go.ContainerProps{
+					Labels:    nil,
+					Name:      "dd-agent:7",
+					ShortName: "dd-agent",
+					Tag:       "7",
+				},
 			},
 			errMsg: "",
+		},
+		{
+			name:        "labels",
+			env:         "ignore",
+			containerID: containerIDLabeled,
+			pi:          preload_go.ProcessInfo{},
+			props: preload_go.ConfigProps{
+				Env:     "dev",
+				Service: "my-service",
+				Version: "1.1",
+				ContainerProps: preload_go.ContainerProps{
+					Labels: map[string]string{
+						dockerLabelEnv:     "dev",
+						dockerLabelVersion: "1.1",
+						dockerLabelService: "my-service",
+					},
+					Name:      "repo.io/project/labeled-container:10",
+					ShortName: "labeled-container",
+					Tag:       "10",
+				},
+			},
+			errMsg: "",
+		},
+		{
+			name:        "blank_image_name",
+			env:         "ignore",
+			containerID: containerIDNoName,
+			pi:          preload_go.ProcessInfo{},
+			props:       preload_go.ConfigProps{},
+			errMsg:      "empty image name",
 		},
 	}
 	containerLoader := func(ctx context.Context, containerID string, host string) ([]types.Container, error) {
@@ -145,6 +207,23 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 			return []types.Container{
 				{
 					Image: "repo.io/project/secret-agent:20",
+				},
+			}, nil
+		case containerIDNoName:
+			return []types.Container{
+				{
+					Image: "",
+				},
+			}, nil
+		case containerIDLabeled:
+			return []types.Container{
+				{
+					Image: "repo.io/project/labeled-container:10",
+					Labels: map[string]string{
+						dockerLabelEnv:     "dev",
+						dockerLabelVersion: "1.1",
+						dockerLabelService: "my-service",
+					},
 				},
 			}, nil
 		case containerIDNone:

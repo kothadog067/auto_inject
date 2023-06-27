@@ -60,10 +60,17 @@ type ConfigReader interface {
 }
 
 type ConfigProps struct {
-	Env     string
-	Service string
-	Version string
-	Labels  map[string]string
+	Env            string
+	Service        string
+	Version        string
+	ContainerProps ContainerProps
+}
+
+type ContainerProps struct {
+	Labels    map[string]string
+	Name      string
+	ShortName string
+	Tag       string
 }
 
 type Processor struct {
