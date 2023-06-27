@@ -30,12 +30,12 @@ func TestUSM_FindEnvAndService(t *testing.T) {
 		{
 			name: "populated",
 			u: USMConfigPropsFinder{
-				Logger:  logger,
-				Env:     "prod",
-				Service: "my_service",
-				Version: "1.0",
+				Logger: logger,
+				Env:    "prod",
 			},
-			pi: ProcessInfo{},
+			pi: ProcessInfo{
+				Envs: []string{"DD_SERVICE=my_service", "DD_VERSION=1.0"},
+			},
 			props: ConfigProps{
 				Env:     "prod",
 				Service: "my_service",
@@ -43,20 +43,39 @@ func TestUSM_FindEnvAndService(t *testing.T) {
 			},
 		},
 		{
-			name: "populated_and_cli",
+			name: "populated_env_both",
 			u: USMConfigPropsFinder{
-				Logger:  logger,
-				Env:     "prod",
+				Logger: logger,
+				Env:    "prod",
+			},
+			pi: ProcessInfo{
+				Envs: []string{"DD_ENV=dev", "DD_SERVICE=my_service", "DD_VERSION=1.0"},
+			},
+			props: ConfigProps{
+				Env:     "dev",
 				Service: "my_service",
 				Version: "1.0",
 			},
+		},
+		{
+			name: "populated_and_cli",
+			u: USMConfigPropsFinder{
+				Logger: logger,
+				Env:    "prod",
+			},
 			pi: ProcessInfo{
-				Args: []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
+				FileName: "/usr/bin/sudo",
+				Args:     []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
+				Envs:     []string{"DD_SERVICE=my_service", "DD_VERSION=1.0"},
 			},
 			props: ConfigProps{
 				Env:     "prod",
 				Service: "my_service",
 				Version: "1.0",
+				ProcessProps: ProcessProps{
+					Path: "/usr/bin/sudo",
+					Args: []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
+				},
 			},
 		},
 		{
@@ -65,10 +84,15 @@ func TestUSM_FindEnvAndService(t *testing.T) {
 				Logger: logger,
 			},
 			pi: ProcessInfo{
-				Args: []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
+				FileName: "/usr/bin/sudo",
+				Args:     []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
 			},
 			props: ConfigProps{
 				Service: "myApp",
+				ProcessProps: ProcessProps{
+					Path: "/usr/bin/sudo",
+					Args: []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
+				},
 			},
 		},
 	}
@@ -149,9 +173,9 @@ func TestProcessor_Parser(t *testing.T) {
 			testName: "java",
 			f: func(props ConfigProps) (Config, error) {
 				return Config{
-					Tracing:             makePointer(true),
+					Tracing:             MakePointer(true),
 					ServiceLanguage:     "java",
-					LogInjection:        makePointer(true),
+					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
 					//ProfilingEnabled: true,
 				}, nil
@@ -183,9 +207,9 @@ func TestProcessor_Parser(t *testing.T) {
 			testName: "dotnet_undetected",
 			f: func(props ConfigProps) (Config, error) {
 				return Config{
-					Tracing:             makePointer(true),
+					Tracing:             MakePointer(true),
 					ServiceLanguage:     "dotnet",
-					LogInjection:        makePointer(true),
+					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
 					//ProfilingEnabled: true,
 				}, nil

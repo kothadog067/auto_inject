@@ -141,7 +141,7 @@ image_configs:
 				OutputPaths:   []string{"stderr"},
 				ConfigSources: "BASIC",
 				Host:          client.DefaultDockerHost,
-				ImageConfigs: []NamedConfig{
+				ImageConfigs: []preload_go.NamedConfig{
 					{
 						Name: "github.com/datadog/image:tag",
 						Config: preload_go.Config{

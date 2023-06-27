@@ -33,6 +33,11 @@ type Config struct {
 	AdditionalEnvironmentVariables []AdditionalEnvironmentVariable `yaml:"additional_environment_variables" json:"additional_environment_variables"`
 }
 
+type NamedConfig struct {
+	Name   string `yaml:"name"`
+	Config Config `yaml:"config"`
+}
+
 type AdditionalEnvironmentVariable struct {
 	Key   string `yaml:"key" json:"key"`
 	Value string `yaml:"value" json:"value"`

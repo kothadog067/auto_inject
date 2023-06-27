@@ -117,12 +117,12 @@ func TestDotNet_Configuration(t *testing.T) {
 			in: Config{
 				Version:             1,
 				ServiceLanguage:     ".net",
-				Tracing:             makePointer(true),
-				LogInjection:        makePointer(true),
-				HealthMetrics:       makePointer(true),
-				RuntimeMetrics:      makePointer(true),
+				Tracing:             MakePointer(true),
+				LogInjection:        MakePointer(true),
+				HealthMetrics:       MakePointer(true),
+				RuntimeMetrics:      MakePointer(true),
 				TracingSamplingRate: &one,
-				TracingRateLimit:    makePointer(50),
+				TracingRateLimit:    MakePointer(50),
 				TracingTags:         []string{"tag=value", "tag2"},
 				TracingServiceMapping: []TracingServiceMapEntry{
 					{
@@ -134,7 +134,7 @@ func TestDotNet_Configuration(t *testing.T) {
 						ToName:  "my-postgres",
 					},
 				},
-				TracingAgentTimeout: makePointer(20),
+				TracingAgentTimeout: MakePointer(20),
 				TracingHeaderTags: []TracingHeaderTagEntry{
 					{
 						Header:  "header1",
@@ -145,9 +145,9 @@ func TestDotNet_Configuration(t *testing.T) {
 						TagName: "tag2",
 					},
 				},
-				TracingPartialFlushMinSpans:    makePointer(10),
-				TracingDebug:                   makePointer(true),
-				TracingLogLevel:                makePointer("debug"),
+				TracingPartialFlushMinSpans:    MakePointer(10),
+				TracingDebug:                   MakePointer(true),
+				TracingLogLevel:                MakePointer("debug"),
 				TracingMethods:                 []string{"package.ClassName[method1,method2,...]", "AnonymousClass$1[call]", "package.ClassName[*]"},
 				TracingPropagationStyleInject:  []string{"Datadog", "B3", "W3C"},
 				TracingPropagationStyleExtract: []string{"Datadog", "B3", "W3C"},
@@ -215,12 +215,12 @@ func TestJava_Configuration(t *testing.T) {
 			in: Config{
 				Version:             1,
 				ServiceLanguage:     "java",
-				Tracing:             makePointer(true),
-				LogInjection:        makePointer(true),
-				HealthMetrics:       makePointer(true),
-				RuntimeMetrics:      makePointer(true),
+				Tracing:             MakePointer(true),
+				LogInjection:        MakePointer(true),
+				HealthMetrics:       MakePointer(true),
+				RuntimeMetrics:      MakePointer(true),
 				TracingSamplingRate: &one,
-				TracingRateLimit:    makePointer(50),
+				TracingRateLimit:    MakePointer(50),
 				TracingTags:         []string{"tag=value", "tag2"},
 				TracingServiceMapping: []TracingServiceMapEntry{
 					{
@@ -232,7 +232,7 @@ func TestJava_Configuration(t *testing.T) {
 						ToName:  "my-postgres",
 					},
 				},
-				TracingAgentTimeout: makePointer(20),
+				TracingAgentTimeout: MakePointer(20),
 				TracingHeaderTags: []TracingHeaderTagEntry{
 					{
 						Header:  "header1",
@@ -243,9 +243,9 @@ func TestJava_Configuration(t *testing.T) {
 						TagName: "tag2",
 					},
 				},
-				TracingPartialFlushMinSpans:    makePointer(10),
-				TracingDebug:                   makePointer(true),
-				TracingLogLevel:                makePointer("debug"),
+				TracingPartialFlushMinSpans:    MakePointer(10),
+				TracingDebug:                   MakePointer(true),
+				TracingLogLevel:                MakePointer("debug"),
 				TracingMethods:                 []string{"package.ClassName[method1,method2,...]", "AnonymousClass$1[call]", "package.ClassName[*]"},
 				TracingPropagationStyleInject:  []string{"Datadog", "B3", "W3C"},
 				TracingPropagationStyleExtract: []string{"Datadog", "B3", "W3C"},
@@ -309,12 +309,12 @@ func TestMVN_Configuration(t *testing.T) {
 			in: Config{
 				Version:             1,
 				ServiceLanguage:     "java",
-				Tracing:             makePointer(true),
-				LogInjection:        makePointer(true),
-				HealthMetrics:       makePointer(true),
-				RuntimeMetrics:      makePointer(true),
+				Tracing:             MakePointer(true),
+				LogInjection:        MakePointer(true),
+				HealthMetrics:       MakePointer(true),
+				RuntimeMetrics:      MakePointer(true),
 				TracingSamplingRate: &one,
-				TracingRateLimit:    makePointer(50),
+				TracingRateLimit:    MakePointer(50),
 				TracingTags:         []string{"tag=value", "tag2"},
 				TracingServiceMapping: []TracingServiceMapEntry{
 					{
@@ -326,7 +326,7 @@ func TestMVN_Configuration(t *testing.T) {
 						ToName:  "my-postgres",
 					},
 				},
-				TracingAgentTimeout: makePointer(20),
+				TracingAgentTimeout: MakePointer(20),
 				TracingHeaderTags: []TracingHeaderTagEntry{
 					{
 						Header:  "header1",
@@ -337,9 +337,9 @@ func TestMVN_Configuration(t *testing.T) {
 						TagName: "tag2",
 					},
 				},
-				TracingPartialFlushMinSpans:    makePointer(10),
-				TracingDebug:                   makePointer(true),
-				TracingLogLevel:                makePointer("debug"),
+				TracingPartialFlushMinSpans:    MakePointer(10),
+				TracingDebug:                   MakePointer(true),
+				TracingLogLevel:                MakePointer("debug"),
 				TracingMethods:                 []string{"package.ClassName[method1,method2,...]", "AnonymousClass$1[call]", "package.ClassName[*]"},
 				TracingPropagationStyleInject:  []string{"Datadog", "B3", "W3C"},
 				TracingPropagationStyleExtract: []string{"Datadog", "B3", "W3C"},
@@ -404,12 +404,12 @@ func TestNode_Configuration(t *testing.T) {
 			in: Config{
 				Version:             1,
 				ServiceLanguage:     "java",
-				Tracing:             makePointer(true),
-				LogInjection:        makePointer(true),
-				HealthMetrics:       makePointer(true),
-				RuntimeMetrics:      makePointer(true),
+				Tracing:             MakePointer(true),
+				LogInjection:        MakePointer(true),
+				HealthMetrics:       MakePointer(true),
+				RuntimeMetrics:      MakePointer(true),
 				TracingSamplingRate: &one,
-				TracingRateLimit:    makePointer(50),
+				TracingRateLimit:    MakePointer(50),
 				TracingTags:         []string{"tag=value", "tag2"},
 				TracingServiceMapping: []TracingServiceMapEntry{
 					{
@@ -421,7 +421,7 @@ func TestNode_Configuration(t *testing.T) {
 						ToName:  "my-postgres",
 					},
 				},
-				TracingAgentTimeout: makePointer(20),
+				TracingAgentTimeout: MakePointer(20),
 				TracingHeaderTags: []TracingHeaderTagEntry{
 					{
 						Header:  "header1",
@@ -432,9 +432,9 @@ func TestNode_Configuration(t *testing.T) {
 						TagName: "tag2",
 					},
 				},
-				TracingPartialFlushMinSpans:    makePointer(10),
-				TracingDebug:                   makePointer(true),
-				TracingLogLevel:                makePointer("debug"),
+				TracingPartialFlushMinSpans:    MakePointer(10),
+				TracingDebug:                   MakePointer(true),
+				TracingLogLevel:                MakePointer("debug"),
 				TracingMethods:                 []string{"package.ClassName[method1,method2,...]", "AnonymousClass$1[call]", "package.ClassName[*]"},
 				TracingPropagationStyleInject:  []string{"Datadog", "B3", "W3C"},
 				TracingPropagationStyleExtract: []string{"Datadog", "B3", "W3C"},
@@ -499,12 +499,12 @@ func TestPython_Configuration(t *testing.T) {
 			in: Config{
 				Version:             1,
 				ServiceLanguage:     "python",
-				Tracing:             makePointer(true),
-				LogInjection:        makePointer(true),
-				HealthMetrics:       makePointer(true),
-				RuntimeMetrics:      makePointer(true),
+				Tracing:             MakePointer(true),
+				LogInjection:        MakePointer(true),
+				HealthMetrics:       MakePointer(true),
+				RuntimeMetrics:      MakePointer(true),
 				TracingSamplingRate: &one,
-				TracingRateLimit:    makePointer(50),
+				TracingRateLimit:    MakePointer(50),
 				TracingTags:         []string{"tag=value", "tag2"},
 				TracingServiceMapping: []TracingServiceMapEntry{
 					{
@@ -516,7 +516,7 @@ func TestPython_Configuration(t *testing.T) {
 						ToName:  "my-postgres",
 					},
 				},
-				TracingAgentTimeout: makePointer(20),
+				TracingAgentTimeout: MakePointer(20),
 				TracingHeaderTags: []TracingHeaderTagEntry{
 					{
 						Header:  "header1",
@@ -527,9 +527,9 @@ func TestPython_Configuration(t *testing.T) {
 						TagName: "tag2",
 					},
 				},
-				TracingPartialFlushMinSpans:    makePointer(10),
-				TracingDebug:                   makePointer(true),
-				TracingLogLevel:                makePointer("debug"),
+				TracingPartialFlushMinSpans:    MakePointer(10),
+				TracingDebug:                   MakePointer(true),
+				TracingLogLevel:                MakePointer("debug"),
 				TracingMethods:                 []string{"package.ClassName[method1,method2,...]", "AnonymousClass$1[call]", "package.ClassName[*]"},
 				TracingPropagationStyleInject:  []string{"Datadog", "B3", "W3C"},
 				TracingPropagationStyleExtract: []string{"Datadog", "B3", "W3C"},

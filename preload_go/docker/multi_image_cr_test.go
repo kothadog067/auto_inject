@@ -20,7 +20,7 @@ func TestMultiImageConfigReader_GetConfig(t *testing.T) {
 	reader := preload_go.DefaultConfigReader{}
 	defaultConfig, _ := reader.GetConfig(context.Background(), preload_go.ConfigProps{})
 	micr := MultiImageConfigReader{
-		ImageConfigs: []NamedConfig{
+		ImageConfigs: []preload_go.NamedConfig{
 			{
 				Name:   "docker.io/datadog/my-service:3.0",
 				Config: config1,

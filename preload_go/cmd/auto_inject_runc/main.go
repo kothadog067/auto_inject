@@ -39,17 +39,9 @@ func main() {
 	defer logger.Debug("exiting runc wrapper")
 
 	id := os.Args[len(os.Args)-1]
-	cr := preload_go.BuildConfigReader(logger, cfg.ConfigSources)
-	if cr == nil {
-		logger.Debug("no config specified; using default config")
-		cr = preload_go.DefaultConfigReader{}
-	}
-	if cfg.ImageConfigs != nil {
-		cr = docker.MultiImageConfigReader{
-			ImageConfigs: cfg.ImageConfigs,
-			Default:      cr,
-		}
-	}
+
+	cr := buildConfigReader(logger, cfg)
+
 	cle := preload_go.NewCommandLineEvaluator(logger, "http://localhost/telemetry/proxy/api/v2/apmtelemetry", telemetry.Docker)
 
 	cpf := docker.ConfigPropsFinder{
@@ -75,6 +67,23 @@ func main() {
 	if err := p.Run(); err != nil {
 		logger.Error("error", zap.Error(err))
 	}
+}
+
+func buildConfigReader(logger *zap.Logger, cfg docker.Config) preload_go.ConfigReader {
+	var cr preload_go.ConfigReader
+	if cfg.ConfigSources == "" {
+		logger.Debug("no config specified; using default config")
+		cr = preload_go.DefaultConfigReader{}
+	} else {
+		cr = preload_go.BuildConfigReader(logger, cfg.ConfigSources)
+	}
+	if cfg.ImageConfigs != nil {
+		cr = docker.MultiImageConfigReader{
+			ImageConfigs: cfg.ImageConfigs,
+			Default:      cr,
+		}
+	}
+	return cr
 }
 
 func configureLogger(cfg docker.Config) (*zap.Logger, error) {

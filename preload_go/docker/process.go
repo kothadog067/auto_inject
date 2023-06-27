@@ -29,7 +29,7 @@ type Processor struct {
 	Logger       *zap.Logger
 	Args         []string
 	Runtimes     []string
-	Configurator Configurator
+	Configurator DefaultConfigurator
 }
 
 func (p Processor) Skip() error {
@@ -53,6 +53,11 @@ func (p Processor) Run() error {
 		return p.RunRealRuntime(realRuntime)
 	}
 
+	if p.Configurator.ConfigReader == nil {
+		p.Logger.Debug("No configuration specified; skipping")
+		return p.RunRealRuntime(realRuntime)
+	}
+
 	configPath, err := p.FindConfigFile()
 	if err != nil {
 		return err
@@ -64,6 +69,10 @@ func (p Processor) Run() error {
 	}
 
 	spec, err = p.Process(ctx, spec)
+	if errors.Is(err, preload_go.ErrNoConfigFound) {
+		p.Logger.Debug("No configuration specified; skipping")
+		return p.RunRealRuntime(realRuntime)
+	}
 	if err != nil {
 		return err
 	}
@@ -209,10 +218,6 @@ type ConfigUpdates struct {
 	NewArgs          []string
 	AdditionalEnvs   []string
 	AdditionalMounts []specs.Mount
-}
-
-type Configurator interface {
-	Config(ctx context.Context, args []string, envVars []string, findFile preload_go.FileFinder) (ConfigUpdates, error)
 }
 
 func (p Processor) SaveConfig(configPath string, spec specs.Spec) error {

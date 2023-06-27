@@ -55,6 +55,10 @@ func Test_downloadFromBucket(t *testing.T) {
 	}
 }
 
+func floatp(f float64) *float64 {
+	return &f
+}
+
 func TestBucketConfigReader_GetConfig(t *testing.T) {
 	type args struct {
 	}
@@ -73,7 +77,7 @@ func TestBucketConfigReader_GetConfig(t *testing.T) {
 			inputService: "test-svc",
 			expected: Config{
 				OverrideEnvVars:     true,
-				TracingSamplingRate: makePointer(0.5),
+				TracingSamplingRate: MakePointer(0.5),
 			},
 			wantErr: false,
 		},
@@ -84,7 +88,7 @@ func TestBucketConfigReader_GetConfig(t *testing.T) {
 			inputService: "test-svc",
 			expected: Config{
 				OverrideEnvVars:     true,
-				TracingSamplingRate: makePointer(0.5),
+				TracingSamplingRate: MakePointer(0.5),
 			},
 			wantErr: false,
 		},

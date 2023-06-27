@@ -3,10 +3,12 @@ package main
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strconv"
-	"strings"
+
+	"gopkg.in/yaml.v3"
 
 	"github.com/datadog/preload_go/security"
 
@@ -26,17 +28,17 @@ const (
 	//   - REMOTE - load from remote config (not implemented yet)
 	//   - BLOB:URL - load from a blob store located at URL
 	//   - LOCAL:PATH - load from a local file located at PATH
-	//   - BASIC - use hard-coded default values
-	//   - OFF - (default) do nothing
+	//   - BASIC - (default) use hard-coded default values
+	//   - OFF -  do nothing
 	//
 	// Values can be separated by semicolons to indicate multiple possible locations. The first one that
 	// returns without an error will be used. Configuration is never merged across configuration sources.
+	//
+	// If the environment variable is _not_ supplied, the values in /etc/datadog-agent/inject/host_config.yaml
+	// are used.
+	//
+	// If /etc/datadog-agent/inject/host_config.yaml is not present, BASIC configuration is applied.
 	configSources = "DD_CONFIG_SOURCES"
-	debugFlag     = "DD_INJECT_DEBUG"
-	outputPaths   = "DD_OUTPUT_PATHS"
-	env           = "DD_ENV"
-	service       = "DD_SERVICE"
-	version       = "DD_VERSION"
 )
 
 //go:generate go run ../deny_builder
@@ -47,7 +49,7 @@ func main() {
 	ctx := context.Background()
 	inEnvp := os.Environ()
 
-	cfg := getConfig()
+	cfg := getConfig("/etc/datadog-agent/inject/host_config.yaml")
 
 	logger, err := configureLogger(cfg)
 
@@ -86,10 +88,17 @@ func main() {
 		return
 	}
 
-	cr := preload_go.BuildConfigReader(logger, os.Getenv(configSources))
+	cr := buildConfigReader(logger, cfg, os.Getenv(configSources))
 	if cr == nil {
-		logger.Debug("no config override provided; using default config")
-		cr = preload_go.DefaultConfigReader{}
+		logger.Debug("not injecting; configuration set to off")
+		// write output file and exit
+		err := writeFile(guid, inFilename, inArgs, inEnvp)
+		if err != nil {
+			logger.Error("error when writing file", zap.Error(err))
+			exitCode = 1
+			return
+		}
+		return
 	}
 
 	platform := telemetry.Direct
@@ -103,10 +112,8 @@ func main() {
 		ConfigReader: cr,
 		CLE:          cle,
 		ConfigPropsFinder: preload_go.USMConfigPropsFinder{
-			Logger:  logger,
-			Env:     cfg.Env,
-			Service: cfg.Service,
-			Version: cfg.Version,
+			Logger: logger,
+			Env:    cfg.Env,
 		},
 	}
 	updates, err := p.Parser(ctx, preload_go.ProcessInfo{FileName: inFilename, Args: inArgs, Envs: inEnvp})
@@ -130,12 +137,35 @@ func main() {
 	}
 }
 
-type EnvConfig struct {
-	LogLevel    zapcore.Level
-	OutputPaths []string
-	Env         string
-	Service     string
-	Version     string
+func buildConfigReader(logger *zap.Logger, cfg Config, configSources string) preload_go.ConfigReader {
+	var cr preload_go.ConfigReader
+	// if the configSources environment variable was set, use that
+	// if not, use what we have in the config file
+	if configSources != "" {
+		return preload_go.BuildConfigReader(logger, configSources)
+	}
+	if cfg.ConfigSources != "" {
+		cr = preload_go.BuildConfigReader(logger, cfg.ConfigSources)
+	} else {
+		logger.Debug("no config override provided; using default config")
+		cr = preload_go.DefaultConfigReader{}
+	}
+
+	if cfg.ServiceConfigs != nil {
+		cr = preload_go.MultiServiceConfigReader{
+			ServiceConfigs: cfg.ServiceConfigs,
+			Default:        cr,
+		}
+	}
+	return cr
+}
+
+type Config struct {
+	LogLevel       string                   `yaml:"log_level"`
+	OutputPaths    []string                 `yaml:"output_paths"`
+	Env            string                   `yaml:"env"`
+	ConfigSources  string                   `yaml:"config_sources"`
+	ServiceConfigs []preload_go.NamedConfig `yaml:"service_configs"`
 }
 
 var positive = map[string]bool{
@@ -146,29 +176,42 @@ var positive = map[string]bool{
 	"y":    true,
 }
 
-func getConfig() EnvConfig {
-	logLevel := zap.InfoLevel
-	if val, ok := os.LookupEnv(debugFlag); ok {
-		if positive[val] {
-			logLevel = zap.DebugLevel
-		}
-	}
-	paths := []string{"stderr"}
-	if val, ok := os.LookupEnv(outputPaths); ok {
-		paths = strings.Split(val, ",")
-	}
-	return EnvConfig{
-		LogLevel:    logLevel,
-		OutputPaths: paths,
-		Env:         os.Getenv(env),
-		Service:     os.Getenv(service),
-		Version:     os.Getenv(version),
+func getDefaultConfig() Config {
+	return Config{
+		LogLevel:      "info",
+		OutputPaths:   []string{"stderr"},
+		ConfigSources: "BASIC",
+		Env:           "",
 	}
 }
 
-func configureLogger(cfg EnvConfig) (*zap.Logger, error) {
+func getConfig(path string) Config {
+	cfg := getDefaultConfig()
+	// load from config file located in /etc/datadog-agent/inject/host_config.yaml
+	f, err := os.Open(path)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			fmt.Fprintf(os.Stderr, "using default autoinject settings\n")
+		} else {
+			fmt.Fprintf(os.Stderr, "error finding autoinject config: %v\n", err)
+		}
+		return cfg
+	}
+	defer f.Close()
+	err = yaml.NewDecoder(f).Decode(&cfg)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error loading autoinject config: %v\n", err)
+	}
+	return cfg
+}
+
+func configureLogger(cfg Config) (*zap.Logger, error) {
 	logCfg := zap.NewProductionConfig()
-	logCfg.Level = zap.NewAtomicLevelAt(cfg.LogLevel)
+	level, err := zapcore.ParseLevel(cfg.LogLevel)
+	if err != nil {
+		return nil, err
+	}
+	logCfg.Level = zap.NewAtomicLevelAt(level)
 	logCfg.OutputPaths = cfg.OutputPaths
 	return logCfg.Build()
 }

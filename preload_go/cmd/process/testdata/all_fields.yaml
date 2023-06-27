@@ -1,0 +1,21 @@
+---
+log_level: debug
+output_paths:
+  - stderr
+env: dev
+config_sources: BASIC
+service_configs:
+- name: ".*foo.*"
+  config:
+    version: 1
+    tracing_enabled: true
+    log_injection_enabled: true
+    health_metrics_enabled: true
+    runtime_metrics_enabled: true
+    tracing_sampling_rate: 1
+    tracing_rate_limit: 100
+- name: "/usr/local/bin/java.sh -jar bar.jar"
+  config:
+    version: 1
+    tracing_enabled: true
+    tracing_sampling_rate: .2

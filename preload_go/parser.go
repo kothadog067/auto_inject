@@ -65,7 +65,13 @@ type ConfigProps struct {
 	Env            string
 	Service        string
 	Version        string
+	ProcessProps   ProcessProps
 	ContainerProps ContainerProps
+}
+
+type ProcessProps struct {
+	Path string
+	Args []string
 }
 
 type ContainerProps struct {
@@ -96,19 +102,34 @@ func (p Processor) Parser(ctx context.Context, pi ProcessInfo) (ProcessInfoResul
 }
 
 type USMConfigPropsFinder struct {
-	Logger  *zap.Logger
-	Env     string
-	Service string
-	Version string
+	Logger *zap.Logger
+	Env    string
 }
 
 // FindEnvAndService
 // share this with USM functionality so the names match in service catalog
 func (u USMConfigPropsFinder) FindEnvAndService(pi ProcessInfo) (ConfigProps, error) {
 	props := ConfigProps{
-		Env:     u.Env,
-		Service: u.Service,
-		Version: u.Version,
+		Env: u.Env,
+		ProcessProps: ProcessProps{
+			Path: pi.FileName,
+			Args: pi.Args,
+		},
+	}
+	// check to see if values were set in the environment variables for the process
+	for _, v := range pi.Envs {
+		if strings.HasPrefix(v, "DD_ENV=") {
+			_, val, _ := strings.Cut(v, "=")
+			props.Env = val
+		}
+		if strings.HasPrefix(v, "DD_SERVICE=") {
+			_, val, _ := strings.Cut(v, "=")
+			props.Service = val
+		}
+		if strings.HasPrefix(v, "DD_VERSION=") {
+			_, val, _ := strings.Cut(v, "=")
+			props.Version = val
+		}
 	}
 	if props.Service == "" {
 		meta := usm.ExtractServiceMetadata(pi.Args)

@@ -39,6 +39,6 @@ func envMapToSlice(envs map[string]string) []string {
 	return s
 }
 
-func makePointer[T any](t T) *T {
+func MakePointer[T any](t T) *T {
 	return &t
 }

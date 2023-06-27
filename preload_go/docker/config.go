@@ -40,12 +40,7 @@ type Config struct {
 	//  - the short name of an image without version
 	//
 	// An image that doesn't match any list configuration uses ConfigSources for its config.
-	ImageConfigs []NamedConfig `yaml:"image_configs"`
-}
-
-type NamedConfig struct {
-	Name   string            `yaml:"name"`
-	Config preload_go.Config `yaml:"config"`
+	ImageConfigs []preload_go.NamedConfig `yaml:"image_configs"`
 }
 
 // GetDefaultConfig defines the default values for the config

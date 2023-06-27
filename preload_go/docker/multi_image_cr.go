@@ -8,7 +8,7 @@ import (
 )
 
 type MultiImageConfigReader struct {
-	ImageConfigs []NamedConfig
+	ImageConfigs []preload_go.NamedConfig
 	Default      preload_go.ConfigReader
 }
 
@@ -34,5 +34,8 @@ func (m MultiImageConfigReader) GetConfig(ctx context.Context, props preload_go.
 	}
 
 	// didn't find anything, just use the default
+	if m.Default == nil {
+		return preload_go.Config{}, preload_go.ErrNoConfigFound
+	}
 	return m.Default.GetConfig(ctx, props)
 }
