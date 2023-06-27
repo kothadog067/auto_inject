@@ -26,9 +26,9 @@ if [ -z "$uninstall_flag" ]; then
   if id dd-agent &>/dev/null; then
     if [ ! -d UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER ] ; then
       $sudo_cmd sh -c "mkdir -p UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER"
-      $sudo_cmd sh -c "chown -R dd-agent:dd-agent UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER"
-    elif [ "$($sudo_cmd_test sh -c 'stat -c %U:%G UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER')" != "dd-agent:dd-agent" ] ; then
-      $sudo_cmd sh -c "chown -R dd-agent:dd-agent UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER"
+      $sudo_cmd sh -c "chown -R root:root UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER"
+    elif [ "$($sudo_cmd_test sh -c 'stat -c %U:%G UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER')" != "root:root" ] ; then
+      $sudo_cmd sh -c "chown -R root:root UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER"
     fi
   else
     echo "Datadog agent installation not found. LD Preload injection only works with an installed agent. Aborting!"
