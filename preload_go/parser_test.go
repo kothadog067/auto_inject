@@ -15,20 +15,73 @@ import (
 
 func TestUSM_FindEnvAndService(t *testing.T) {
 	logger := zap.NewNop()
-	u := USMConfigPropsFinder{Logger: logger}
-	// stub test, doesn't do anything yet
-	props, err := u.FindEnvAndService(ProcessInfo{})
-	if props.Env != "" {
-		t.Error("expected no env, got ", props.Env)
+	data := []struct {
+		name  string
+		u     USMConfigPropsFinder
+		pi    ProcessInfo
+		props ConfigProps
+	}{
+		{
+			name:  "empty",
+			u:     USMConfigPropsFinder{Logger: logger},
+			pi:    ProcessInfo{},
+			props: ConfigProps{},
+		},
+		{
+			name: "populated",
+			u: USMConfigPropsFinder{
+				Logger:  logger,
+				Env:     "prod",
+				Service: "my_service",
+				Version: "1.0",
+			},
+			pi: ProcessInfo{},
+			props: ConfigProps{
+				Env:     "prod",
+				Service: "my_service",
+				Version: "1.0",
+			},
+		},
+		{
+			name: "populated_and_cli",
+			u: USMConfigPropsFinder{
+				Logger:  logger,
+				Env:     "prod",
+				Service: "my_service",
+				Version: "1.0",
+			},
+			pi: ProcessInfo{
+				Args: []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
+			},
+			props: ConfigProps{
+				Env:     "prod",
+				Service: "my_service",
+				Version: "1.0",
+			},
+		},
+		{
+			name: "unpopulated_and_cli",
+			u: USMConfigPropsFinder{
+				Logger: logger,
+			},
+			pi: ProcessInfo{
+				Args: []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
+			},
+			props: ConfigProps{
+				Service: "myApp",
+			},
+		},
 	}
-	if props.Service != "" {
-		t.Error("expected no service, got ", props.Service)
-	}
-	if props.Version != "" {
-		t.Error("expected no service version, got ", props.Version)
-	}
-	if err != nil {
-		t.Error("expected no error, got ", err)
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			props, err := d.u.FindEnvAndService(d.pi)
+			if err != nil {
+				t.Fatal("unexpected error", err)
+			}
+			if diff := cmp.Diff(props, d.props); diff != "" {
+				t.Error(diff)
+			}
+		})
 	}
 }
 

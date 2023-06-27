@@ -88,15 +88,8 @@ func main() {
 
 	cr := preload_go.BuildConfigReader(logger, os.Getenv(configSources))
 	if cr == nil {
-		logger.Debug("not instrumenting; no valid config specified")
-		// write output file and exit
-		err := writeFile(guid, inFilename, inArgs, inEnvp)
-		if err != nil {
-			logger.Error("error when writing file", zap.Error(err))
-			exitCode = 1
-			return
-		}
-		return
+		logger.Debug("no config override provided; using default config")
+		cr = preload_go.DefaultConfigReader{}
 	}
 
 	platform := telemetry.Direct

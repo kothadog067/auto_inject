@@ -7,6 +7,8 @@ import (
 	"os"
 	"strings"
 
+	"github.com/datadog/preload_go/usm"
+
 	"go.uber.org/zap"
 )
 
@@ -102,14 +104,19 @@ type USMConfigPropsFinder struct {
 
 // FindEnvAndService
 // share this with USM functionality so the names match in service catalog
-// TODO
 func (u USMConfigPropsFinder) FindEnvAndService(pi ProcessInfo) (ConfigProps, error) {
-	u.Logger.Debug("FindEnvAndService currently reads DD_ENV, DD_SERVICE, and DD_VERSION only")
-	return ConfigProps{
+	props := ConfigProps{
 		Env:     u.Env,
 		Service: u.Service,
 		Version: u.Version,
-	}, nil
+	}
+	if props.Service == "" {
+		meta := usm.ExtractServiceMetadata(pi.Args)
+		if meta != nil {
+			props.Service = strings.TrimPrefix(meta.ServiceContext, "process_context:")
+		}
+	}
+	return props, nil
 }
 
 type ConfigPropsFinder interface {

@@ -40,6 +40,10 @@ func main() {
 
 	id := os.Args[len(os.Args)-1]
 	cr := preload_go.BuildConfigReader(logger, cfg.ConfigSources)
+	if cr == nil {
+		logger.Debug("no config specified; using default config")
+		cr = preload_go.DefaultConfigReader{}
+	}
 	if cfg.ImageConfigs != nil {
 		cr = docker.MultiImageConfigReader{
 			ImageConfigs: cfg.ImageConfigs,
@@ -66,17 +70,6 @@ func main() {
 			CLE:               cle,
 			ConfigPropsFinder: cpf,
 		},
-	}
-
-	if cr == nil {
-		logger.Debug("no valid config; exiting")
-		err := p.Skip()
-		if err != nil {
-			logger.Debug("error starting real runtime", zap.Error(err))
-			exitCode = 1
-			return
-		}
-		return
 	}
 
 	if err := p.Run(); err != nil {
