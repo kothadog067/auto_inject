@@ -184,6 +184,17 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		newArgs = append(pi.Args[:oi.pos], replaceArgs...)
 	}
 
+	// add any found DD_ENV, DD_SERVICE, DD_VERSION
+	if props.Service != "" {
+		additionalEnvs = append(additionalEnvs, "DD_SERVICE="+props.Service)
+	}
+	if props.Env != "" {
+		additionalEnvs = append(additionalEnvs, "DD_ENV="+props.Env)
+	}
+	if props.Version != "" {
+		additionalEnvs = append(additionalEnvs, "DD_VERSION="+props.Version)
+	}
+
 	outEnvp := cle.buildOutEnvp(pi.Envs, additionalEnvs, config.OverrideEnvVars)
 
 	return ProcessInfoResult{

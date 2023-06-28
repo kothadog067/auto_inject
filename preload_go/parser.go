@@ -132,11 +132,14 @@ func (u USMConfigPropsFinder) FindEnvAndService(pi ProcessInfo) (ConfigProps, er
 		}
 	}
 	if props.Service == "" {
+		u.Logger.Debug("using USM algorithm for service name")
 		meta := usm.ExtractServiceMetadata(pi.Args)
 		if meta != nil {
 			props.Service = strings.TrimPrefix(meta.ServiceContext, "process_context:")
 		}
+		u.Logger.Debug("usm name", zap.String("service_name", props.Service))
 	}
+	u.Logger.Debug("props values", zap.Any("props", props))
 	return props, nil
 }
 

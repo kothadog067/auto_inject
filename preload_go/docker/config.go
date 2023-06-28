@@ -66,9 +66,7 @@ func GetConfig(location string) Config {
 	// load from config file located in /etc/datadog-agent/inject/docker_config.yaml
 	f, err := os.Open(location)
 	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			fmt.Fprintf(os.Stderr, "using default autoinject settings\n")
-		} else {
+		if !errors.Is(err, os.ErrNotExist) {
 			fmt.Fprintf(os.Stderr, "error finding autoinject config: %v\n", err)
 		}
 		return cfg
