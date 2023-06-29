@@ -76,7 +76,7 @@ func main() {
 	logger.Debug("arguments", zap.String("inFilename", inFilename), zap.Strings("envs", security.FilterEnvs(inEnvp)))
 
 	// check to see if the inFilename is on the deny list
-	if preload_go.Deny(inFilename) {
+	if preload_go.Deny(inFilename, inArgs) {
 		logger.Debug("not injecting; on deny list")
 		// write output file and exit
 		err := writeFile(guid, inFilename, inArgs, inEnvp)

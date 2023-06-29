@@ -8,5 +8,5 @@ import (
 )
 
 func main() {
-	fmt.Println(preload_go.Deny(os.Args[1]))
+	fmt.Println(preload_go.Deny(os.Args[1], os.Args))
 }
