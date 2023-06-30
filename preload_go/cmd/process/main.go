@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 
@@ -178,7 +179,7 @@ var positive = map[string]bool{
 
 func getDefaultConfig() Config {
 	return Config{
-		LogLevel:      "info",
+		LogLevel:      "off",
 		OutputPaths:   []string{"stderr"},
 		ConfigSources: "BASIC",
 		Env:           "",
@@ -204,6 +205,9 @@ func getConfig(path string) Config {
 }
 
 func configureLogger(cfg Config) (*zap.Logger, error) {
+	if strings.EqualFold(cfg.LogLevel, "off") {
+		return zap.NewNop(), nil
+	}
 	logCfg := zap.NewProductionConfig()
 	level, err := zapcore.ParseLevel(cfg.LogLevel)
 	if err != nil {
