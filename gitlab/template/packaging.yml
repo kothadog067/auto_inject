@@ -69,6 +69,7 @@ variables:
     - export VERSION=$(<$PRODUCT_NAME.version)
     - if [ -z "$PACKAGE_FILTER" ] ; then first_sub=${PRODUCT_NAME##*_}; export PACKAGE_FILTER=${first_sub##*-}; fi # strips to last _ or -
     - ls
+    - if ! compgen -G "*${PACKAGE_FILTER}*amd64.deb" > /dev/null && ! compgen -G "*${PACKAGE_FILTER}*x86_64.rpm" > /dev/null ; then echo "No packages matching '*${PACKAGE_FILTER}*' found"; exit 1; fi
     - $S3_CP_CMD . $S3_RELEASE_ARTIFACTS_BASE/$PRODUCT_NAME/$CI_PIPELINE_ID/deb/amd64/ --exclude "*" --include "*${PACKAGE_FILTER}*amd64.deb" --recursive
     - $S3_CP_CMD . $S3_RELEASE_ARTIFACTS_BASE/$PRODUCT_NAME/$CI_PIPELINE_ID/rpm/x86_64/ --exclude "*" --include "*${PACKAGE_FILTER}*x86_64.rpm" --recursive
     - >

@@ -30,7 +30,7 @@ echo "js version: $EXISTING_JS_VERSION -> $CURRENT_JS_VERSION"
 echo "dotnet version: $EXISTING_DOTNET_VERSION -> $CURRENT_DOTNET_VERSION"
 echo "python version: $EXISTING_PYTHON_VERSION -> $CURRENT_PYTHON_VERSION"
 
-fpm_wrapper "datadog-apm-library-all" "$META_PACKAGE_VERSION" \
+fpm_wrapper "datadog-apm-library-all" "$ALL_PACKAGE_VERSION" \
     --input-type empty \
     --url "https://docs.datadoghq.com/tracing/trace_collection/library_injection_local/" \
     --description "Datadog APM client libraries" \
