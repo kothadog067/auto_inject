@@ -24,3 +24,7 @@ keytool
 serialver
 apt-check
 cnf-update-db
+dpkg-status
+jks-keystore
+apt-pinvoke
+command-not-found
