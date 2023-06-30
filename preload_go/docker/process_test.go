@@ -15,13 +15,14 @@ import (
 func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 	logger := zap.NewNop()
 	const (
-		containerIDGood    = "ID123"
-		containerIDNone    = "ID456"
-		containerIDMulti   = "ID789"
-		containerIDError   = "ERROR"
-		containerIDPath    = "ID9876"
-		containerIDLabeled = "ID342"
-		containerIDNoName  = "IDNONE"
+		containerIDGood                = "ID123"
+		containerIDNone                = "ID456"
+		containerIDMulti               = "ID789"
+		containerIDError               = "ERROR"
+		containerIDPath                = "ID9876"
+		containerIDLabeled             = "ID342"
+		containerIDNoName              = "IDNONE"
+		containerIDNoNameContainerName = "IDNONECONTAINERNAME"
 	)
 	data := []struct {
 		name        string
@@ -191,8 +192,21 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 			env:         "ignore",
 			containerID: containerIDNoName,
 			pi:          preload_go.ProcessInfo{},
-			props:       preload_go.ConfigProps{},
-			errMsg:      "empty image name",
+			props: preload_go.ConfigProps{
+				Env: "ignore",
+			},
+			errMsg: "",
+		},
+		{
+			name:        "blank_image_name_container_name",
+			env:         "ignore",
+			containerID: containerIDNoNameContainerName,
+			pi:          preload_go.ProcessInfo{},
+			props: preload_go.ConfigProps{
+				Env:     "ignore",
+				Service: "container-name",
+			},
+			errMsg: "",
 		},
 	}
 	containerLoader := func(ctx context.Context, containerID string, host string) ([]types.Container, error) {
@@ -213,6 +227,13 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 			return []types.Container{
 				{
 					Image: "",
+				},
+			}, nil
+		case containerIDNoNameContainerName:
+			return []types.Container{
+				{
+					Image: "",
+					Names: []string{"container-name"},
 				},
 			}, nil
 		case containerIDLabeled:

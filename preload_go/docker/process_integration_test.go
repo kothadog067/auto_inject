@@ -98,6 +98,8 @@ func TestConfigPropsFinder_getImageInfo(t *testing.T) {
 			"org.opencontainers.image.version":   "18.04",
 			"org.springframework.boot.version":   "2.7.2",
 		},
+		// this value is dynamic so just get it from what was loaded
+		ContainerNames: info.ContainerNames,
 	}
 	if diff := cmp.Diff(info, expectedImageInfo); diff != "" {
 		t.Error(diff)

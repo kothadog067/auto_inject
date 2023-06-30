@@ -324,14 +324,19 @@ func (cpf ConfigPropsFinder) FindEnvAndService(pi preload_go.ProcessInfo) (prelo
 
 	_, _, shortName, tag, err := SplitImageName(imageInfo.Name)
 	if err != nil {
-		cpf.Logger.Error("error processing docker image name", zap.Error(err))
-		return preload_go.ConfigProps{}, err
+		cpf.Logger.Error("error processing docker image name; can't use image name", zap.Error(err))
 	}
 
 	// short image name (next priority)
 	if service == "" {
 		service = shortName
 	}
+
+	// if shortName wasn't set because SplitImageName errored out, we should use the container name
+	if service == "" && len(imageInfo.ContainerNames) > 0 {
+		service = imageInfo.ContainerNames[0]
+	}
+
 	// lowest priority
 	if env == "" {
 		env = cpf.Env
@@ -367,8 +372,9 @@ func DockerLoadContainer(ctx context.Context, containerID string, host string) (
 }
 
 type imageInfo struct {
-	Name   string
-	Labels map[string]string
+	Name           string
+	Labels         map[string]string
+	ContainerNames []string
 }
 
 func (cpf ConfigPropsFinder) getImageInfo() (imageInfo, error) {
@@ -389,7 +395,8 @@ func (cpf ConfigPropsFinder) getImageInfo() (imageInfo, error) {
 	}
 
 	return imageInfo{
-		Name:   containers[0].Image,
-		Labels: containers[0].Labels,
+		Name:           containers[0].Image,
+		Labels:         containers[0].Labels,
+		ContainerNames: containers[0].Names,
 	}, nil
 }
