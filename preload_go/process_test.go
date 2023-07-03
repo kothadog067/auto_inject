@@ -41,7 +41,6 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 					FileName: "java",
 					Args:     []string{"java", "-jar", "foo.jar"},
 					Envs: []string{
-						"DD_TRACE_SAMPLE_RATE=1.00",
 						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 						"DD_TRACE_ENABLED=true", "DD_LOGS_INJECTION=true",
 						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
@@ -73,7 +72,6 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 					FileName: "java",
 					Args:     []string{"java", "-jar", "foo.jar"},
 					Envs: []string{
-						"DD_TRACE_SAMPLE_RATE=1.00",
 						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 						"DD_TRACE_ENABLED=true", "DD_LOGS_INJECTION=true",
 						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
@@ -193,7 +191,6 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 					Args:     []string{"/cnb/process/web"},
 					Envs: []string{
 						fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s/java/dd-java-agent.jar", LibrariesInstallBase),
-						"DD_TRACE_SAMPLE_RATE=1.00",
 						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 						"DD_TRACE_ENABLED=true", "DD_LOGS_INJECTION=true",
 						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
