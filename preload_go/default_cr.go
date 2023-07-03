@@ -14,8 +14,6 @@ func (dcr DefaultConfigReader) GetConfig(_ context.Context, _ ConfigProps) (Conf
 		LogInjection:                   MakePointer(true),
 		HealthMetrics:                  MakePointer(true),
 		RuntimeMetrics:                 MakePointer(true),
-		TracingSamplingRate:            MakePointer(1.0),
-		TracingRateLimit:               MakePointer(100),
 		TracingTags:                    nil,
 		TracingServiceMapping:          nil,
 		TracingHeaderTags:              nil,
