@@ -117,7 +117,7 @@ func TestCLIEvaluator_Process(t *testing.T) {
 			pir: ProcessInfoResult{
 				ProcessInfo: ProcessInfo{
 					FileName: "java",
-					Args:     []string{"java", "-javaagent:" + LibrariesInstallBase + "/java/dd-java-agent.jar", "-jar", "Foo.jar"},
+					Args:     []string{"java", "-jar", "Foo.jar"},
 					Envs: []string{
 						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 						"DD_TRACE_ENABLED=true",
@@ -125,6 +125,7 @@ func TestCLIEvaluator_Process(t *testing.T) {
 						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
 						"DD_TRACE_SAMPLE_RATE=1.00",
 						"DD_TAGS=_dd.injection.mode:docker",
+						"JAVA_TOOL_OPTIONS=-javaagent:" + LibrariesInstallBase + "/java/dd-java-agent.jar",
 					},
 				},
 				Found: true,
@@ -141,7 +142,7 @@ func TestCLIEvaluator_Process(t *testing.T) {
 			pir: ProcessInfoResult{
 				ProcessInfo: ProcessInfo{
 					FileName: "sh",
-					Args:     []string{"sh", "-c", "java -javaagent:" + LibrariesInstallBase + "/java/dd-java-agent.jar -jar Foo.jar"},
+					Args:     []string{"sh", "-c", "java -jar Foo.jar"},
 					Envs: []string{
 						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 						"DD_TRACE_ENABLED=true",
@@ -149,6 +150,7 @@ func TestCLIEvaluator_Process(t *testing.T) {
 						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
 						"DD_TRACE_SAMPLE_RATE=1.00",
 						"DD_TAGS=_dd.injection.mode:docker",
+						"JAVA_TOOL_OPTIONS=-javaagent:" + LibrariesInstallBase + "/java/dd-java-agent.jar",
 					},
 				},
 				Found: true,

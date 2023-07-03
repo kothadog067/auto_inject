@@ -266,8 +266,11 @@ func (Java) InstallationLocation() string {
 }
 
 func (Java) LanguageSupport() ([]string, []string) {
-	return []string{"-javaagent:" + LibrariesInstallBase + "/java/dd-java-agent.jar"},
-		[]string{"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath}
+	return nil,
+		[]string{
+			fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s/java/dd-java-agent.jar", LibrariesInstallBase),
+			"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
+		}
 }
 
 func (Java) Configuration(config Config) ([]string, []string) {
@@ -410,7 +413,9 @@ func (MVN) Adjust(args []string) (int, error) {
 }
 
 func (MVN) LanguageSupport() ([]string, []string) {
-	return []string{`-Dspring-boot.run.jvmArguments="-javaagent:" + LibrariesInstallBase + "/java/dd-java-agent.jar"`},
+	return []string{
+			fmt.Sprintf(`-Dspring-boot.run.jvmArguments="-javaagent:%s/java/dd-java-agent.jar"`, LibrariesInstallBase),
+		},
 		[]string{"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath}
 }
 

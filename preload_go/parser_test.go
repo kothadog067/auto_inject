@@ -189,8 +189,7 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{
 					FileName: "java",
 					Args: []string{
-						"java", "-javaagent:" + LibrariesInstallBase + "/java/dd-java-agent.jar",
-						"-jar", "Foo.jar",
+						"java", "-jar", "Foo.jar",
 					},
 					Envs: []string{
 						"DD_LOGS_INJECTION=true",
@@ -198,6 +197,7 @@ func TestProcessor_Parser(t *testing.T) {
 						"DD_TRACE_ENABLED=true",
 						"DD_TAGS=_dd.injection.mode:docker",
 						"DD_SERVICE=Foo",
+						"JAVA_TOOL_OPTIONS=-javaagent:" + LibrariesInstallBase + "/java/dd-java-agent.jar",
 					},
 				},
 				Found: true,
