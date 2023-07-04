@@ -265,7 +265,7 @@ func TestCommandLineEvaluator_buildOutEnvp(t *testing.T) {
 				"DD_TRACE_HEALTH_METRICS_ENABLED=true",
 				"DD_TAGS=_dd.injection.mode:host",
 				"FOO=BAR",
-				"MONO_VALUE",
+				"MONO_VALUE=",
 			},
 		},
 		{
@@ -282,7 +282,7 @@ func TestCommandLineEvaluator_buildOutEnvp(t *testing.T) {
 				"DD_TRACE_PARTIAL_FLUSH_MIN_SPANS=1",
 				"FOO=BAR",
 				"FOO2=BAR2",
-				"MONO_VALUE",
+				"MONO_VALUE=",
 			},
 		},
 		{

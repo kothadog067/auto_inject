@@ -232,9 +232,9 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, additionalEnv
 	}
 	outEnvp := make([]string, 0, len(m))
 	for k, v := range m {
-		outVal := k
+		outVal := k + "="
 		if v != "" {
-			outVal = outVal + "=" + v
+			outVal = outVal + v
 		}
 		outEnvp = append(outEnvp, outVal)
 	}
