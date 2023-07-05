@@ -28,6 +28,10 @@ function fpm_wrapper() {
     --rpm-rpmbuild-define  "_build_id_links none" \
     "${@:3}"
 
+  if [ -n "$SKIP_SIGNING" ] ; then
+    exit 0
+  fi
+
   set +x
   if [ "$PACKAGE_TYPE" = "deb-x64" ] ; then
     # Sign deb package
