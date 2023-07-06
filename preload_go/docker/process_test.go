@@ -5,12 +5,259 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/DataDog/datadog-go/v5/statsd"
+	"github.com/google/go-cmp/cmp/cmpopts"
+	"github.com/opencontainers/runtime-spec/specs-go"
+
+	"github.com/datadog/preload_go/telemetry"
+
 	"github.com/docker/docker/api/types"
 	"github.com/google/go-cmp/cmp"
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go"
 )
+
+type testConfigPropsFinder struct{}
+
+func (t testConfigPropsFinder) FindEnvAndService(pi preload_go.ProcessInfo) (preload_go.ConfigProps, error) {
+	return preload_go.ConfigProps{
+		Env:     "dev",
+		Service: "my-service",
+		Version: "1.0",
+		ProcessProps: preload_go.ProcessProps{
+			Path: "",
+			Args: nil,
+		},
+		ContainerProps: preload_go.ContainerProps{
+			Labels:    map[string]string{"the_label": "ABC"},
+			Name:      "dockerhub/my-service",
+			ShortName: "my-service",
+			Tag:       "1.0",
+		},
+	}, nil
+}
+
+type TestJava struct {
+	preload_go.Java
+}
+
+// InstallationLocation returns the location where the tracer library is installed on the host file system
+func (TestJava) InstallationLocation() string {
+	return "/"
+}
+
+func TestProcessor_Process(t *testing.T) {
+	p := Processor{
+		Logger: zap.NewNop(),
+		Configurator: DefaultConfigurator{
+			Cfg:          GetDefaultConfig(),
+			ConfigReader: preload_go.DefaultConfigReader{},
+			Logger:       zap.NewNop(),
+			CLE: preload_go.CommandLineEvaluator{
+				Logger: zap.NewNop(),
+				Languages: map[string]preload_go.LangProcessor{
+					"java": TestJava{},
+				},
+				InstallationLocations: map[string]string{
+					"java": "/",
+				},
+				MS: telemetry.MetricSender{
+					Client:      telemetry.NewClient(telemetry.ClientConfig{URL: "foo", UnixDomainSocketPath: preload_go.UnixDomainSocketPath}),
+					StatsClient: &statsd.NoOpClient{},
+				},
+				Platform:     telemetry.Docker,
+				Alternatives: nil,
+			},
+			ConfigPropsFinder: testConfigPropsFinder{},
+		},
+	}
+	data := []struct {
+		name    string
+		inSpec  specs.Spec
+		outSpec specs.Spec
+		errMsg  string
+	}{
+		{
+			name: "simple",
+			inSpec: specs.Spec{
+				Process: &specs.Process{
+					Env:  []string{"FOO=BAR", "DD_API_KEY=asdf"},
+					Args: []string{"java", "-jar", "Foo.jar"},
+				},
+				Root: &specs.Root{
+					Path: "/home/test",
+				},
+				Mounts: []specs.Mount{
+					{
+						Destination: "/tmp/my_stuff",
+						Type:        "none",
+						Source:      "/tmp/my_stuff",
+						Options:     []string{"bind", "ro"},
+					},
+				},
+			},
+			outSpec: specs.Spec{
+				Process: &specs.Process{
+					Env: []string{
+						"FOO=BAR",
+						"DD_API_KEY=asdf",
+						"DD_TRACE_AGENT_URL=unix:///opt/datadog/apm/inject/run/apm.socket",
+						"DD_TRACE_ENABLED=true",
+						"DD_LOGS_INJECTION=true",
+						"DD_SERVICE=my-service",
+						"DD_ENV=dev",
+						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
+						"DD_VERSION=1.0",
+						"DD_TAGS=_dd.injection.mode:docker",
+						"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar",
+					},
+					Args: []string{"java", "-jar", "Foo.jar"},
+				},
+				Root: &specs.Root{
+					Path: "/home/test",
+				},
+				Mounts: []specs.Mount{
+					{
+						Destination: "/tmp/my_stuff",
+						Type:        "none",
+						Source:      "/tmp/my_stuff",
+						Options:     []string{"bind", "ro"},
+					},
+					{
+						Destination: "/opt/datadog/apm",
+						Type:        "none",
+						Source:      "/opt/datadog/apm",
+						Options:     []string{"bind", "ro"},
+					},
+				},
+			},
+			errMsg: "",
+		},
+		{
+			name: "not_found",
+			inSpec: specs.Spec{
+				Process: &specs.Process{
+					Env:  []string{"FOO=BAR", "DD_API_KEY=asdf"},
+					Args: []string{"bloop", "do_thing"},
+				},
+				Root: &specs.Root{
+					Path: "/home/test",
+				},
+				Mounts: []specs.Mount{
+					{
+						Destination: "/tmp/my_stuff",
+						Type:        "none",
+						Source:      "/tmp/my_stuff",
+						Options:     []string{"bind", "ro"},
+					},
+				},
+			},
+			outSpec: specs.Spec{
+				Process: &specs.Process{
+					Env: []string{
+						"FOO=BAR",
+						"DD_API_KEY=asdf",
+						"DD_CONFIG_SOURCES=BASIC",
+						"DD_ENV=dev",
+						"DD_INJECT_DEBUG=false",
+						"DD_INJECT_SENDER_TYPE=docker",
+						"DD_OUTPUT_PATHS=stderr",
+						"DD_SERVICE=my-service",
+						"DD_VERSION=1.0",
+					},
+					Args: []string{"bloop", "do_thing"},
+				},
+				Root: &specs.Root{
+					Path: "/home/test",
+				},
+				Mounts: []specs.Mount{
+					{
+						Destination: "/tmp/my_stuff",
+						Type:        "none",
+						Source:      "/tmp/my_stuff",
+						Options:     []string{"bind", "ro"},
+					},
+					{
+						Destination: "/opt/datadog/apm",
+						Type:        "none",
+						Source:      "/opt/datadog/apm",
+						Options:     []string{"bind", "ro"},
+					},
+					{
+						Destination: "/etc/ld.so.preload",
+						Type:        "none",
+						Source:      "/opt/datadog/apm/inject/ld.so.preload",
+						Options:     []string{"bind", "ro"},
+					},
+				},
+			},
+			errMsg: "",
+		},
+		{
+			name: "skip",
+			inSpec: specs.Spec{
+				Process: &specs.Process{
+					Env:  []string{"DD_INSTRUMENT_SERVICE_WITH_APM=n", "FOO=BAR"},
+					Args: []string{"java", "-jar", "Foo.jar"},
+				},
+				Root: &specs.Root{
+					Path: "/home/test",
+				},
+				Mounts: []specs.Mount{
+					{
+						Destination: "/tmp/my_stuff",
+						Type:        "none",
+						Source:      "/tmp/my_stuff",
+						Options:     []string{"bind", "ro"},
+					},
+				},
+			},
+			outSpec: specs.Spec{
+				Process: &specs.Process{
+					Env:  []string{"DD_INSTRUMENT_SERVICE_WITH_APM=n", "FOO=BAR"},
+					Args: []string{"java", "-jar", "Foo.jar"},
+				},
+				Root: &specs.Root{
+					Path: "/home/test",
+				},
+				Mounts: []specs.Mount{
+					{
+						Destination: "/tmp/my_stuff",
+						Type:        "none",
+						Source:      "/tmp/my_stuff",
+						Options:     []string{"bind", "ro"},
+					},
+				},
+			},
+			errMsg: "",
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			spec, err := p.Process(context.Background(), d.inSpec)
+			var errMsg string
+			if err != nil {
+				errMsg = err.Error()
+			}
+			if diff := cmp.Diff(spec.Process.Env, d.outSpec.Process.Env, cmpopts.SortSlices(func(x, y string) bool { return x < y })); diff != "" {
+				t.Error(diff)
+			}
+			if diff := cmp.Diff(spec.Process.Args, d.outSpec.Process.Args); diff != "" {
+				t.Error(diff)
+			}
+			if diff := cmp.Diff(spec.Root.Path, d.outSpec.Root.Path); diff != "" {
+				t.Error(diff)
+			}
+			if diff := cmp.Diff(spec.Mounts, d.outSpec.Mounts); diff != "" {
+				t.Error(diff)
+			}
+			if diff := cmp.Diff(errMsg, d.errMsg); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
+}
 
 func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 	logger := zap.NewNop()

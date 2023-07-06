@@ -252,7 +252,10 @@ func TestCommandLineEvaluator_buildOutEnvp(t *testing.T) {
 			name:         "empty_config",
 			cfg:          EmptyConfigReader{},
 			existingEnvp: []string{"DD_TRACE_SAMPLE_RATE=0.5"},
-			outEnvp:      []string{"DD_TRACE_SAMPLE_RATE=0.5", "DD_TAGS=_dd.injection.mode:host"},
+			outEnvp: []string{"DD_TRACE_SAMPLE_RATE=0.5", "DD_TAGS=_dd.injection.mode:host",
+				"DD_TRACE_AGENT_URL=unix:///opt/datadog/apm/inject/run/apm.socket",
+				"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar",
+			},
 		},
 		{
 			name:         "default_config",
@@ -266,6 +269,44 @@ func TestCommandLineEvaluator_buildOutEnvp(t *testing.T) {
 				"DD_TAGS=_dd.injection.mode:host",
 				"FOO=BAR",
 				"MONO_VALUE=",
+				"DD_TRACE_AGENT_URL=unix:///opt/datadog/apm/inject/run/apm.socket",
+				"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar",
+			},
+		},
+		{
+			name:         "default_config_existing_java_tool_options",
+			cfg:          DefaultConfigReader{},
+			existingEnvp: []string{"DD_TRACE_SAMPLE_RATE=0.5", "FOO=BAR", "MONO_VALUE", "JAVA_TOOL_OPTIONS=-Xasddf"},
+			outEnvp: []string{
+				"DD_TRACE_SAMPLE_RATE=0.5",
+				"DD_TRACE_ENABLED=true",
+				"DD_LOGS_INJECTION=true",
+				"DD_TRACE_HEALTH_METRICS_ENABLED=true",
+				"DD_TAGS=_dd.injection.mode:host",
+				"FOO=BAR",
+				"MONO_VALUE=",
+				"DD_TRACE_AGENT_URL=unix:///opt/datadog/apm/inject/run/apm.socket",
+				"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -Xasddf",
+			},
+		},
+		{
+			name: "default_config_existing_java_tool_options_long",
+			cfg:  DefaultConfigReader{},
+			existingEnvp: []string{"DD_TRACE_SAMPLE_RATE=0.5", "FOO=BAR", "MONO_VALUE",
+				// this needs to be at least 965 characters long
+				"JAVA_TOOL_OPTIONS=" + buildString(966),
+			},
+			outEnvp: []string{
+				"DD_TRACE_SAMPLE_RATE=0.5",
+				"DD_TRACE_ENABLED=true",
+				"DD_LOGS_INJECTION=true",
+				"DD_TRACE_HEALTH_METRICS_ENABLED=true",
+				"DD_TAGS=_dd.injection.mode:host",
+				"FOO=BAR",
+				"MONO_VALUE=",
+				"DD_TRACE_AGENT_URL=unix:///opt/datadog/apm/inject/run/apm.socket",
+				// this needs to be at least 965 characters long
+				"JAVA_TOOL_OPTIONS=" + buildString(966),
 			},
 		},
 		{
@@ -283,6 +324,8 @@ func TestCommandLineEvaluator_buildOutEnvp(t *testing.T) {
 				"FOO=BAR",
 				"FOO2=BAR2",
 				"MONO_VALUE=",
+				"DD_TRACE_AGENT_URL=unix:///opt/datadog/apm/inject/run/apm.socket",
+				"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar",
 			},
 		},
 		{
@@ -298,10 +341,12 @@ func TestCommandLineEvaluator_buildOutEnvp(t *testing.T) {
 				"DD_TRACE_AGENT_TIMEOUT=1",
 				"DD_TRACE_PARTIAL_FLUSH_MIN_SPANS=1",
 				"FOO=BAR",
+				"DD_TRACE_AGENT_URL=unix:///opt/datadog/apm/inject/run/apm.socket",
+				"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar",
 			},
 		},
 	}
-	cle := CommandLineEvaluator{Platform: telemetry.Direct}
+	cle := CommandLineEvaluator{Platform: telemetry.Direct, Logger: zap.NewNop()}
 	lp := Java{}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
@@ -309,7 +354,9 @@ func TestCommandLineEvaluator_buildOutEnvp(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			_, lsEnv := lp.LanguageSupport()
 			_, additionalEnvs := lp.Configuration(cfg)
+			additionalEnvs = append(additionalEnvs, lsEnv...)
 			outEnvp := cle.buildOutEnvp(d.existingEnvp, additionalEnvs, cfg.OverrideEnvVars)
 			less := func(a, b string) bool { return a < b }
 			if diff := cmp.Diff(outEnvp, d.outEnvp, cmpopts.SortSlices(less)); diff != "" {
@@ -317,4 +364,12 @@ func TestCommandLineEvaluator_buildOutEnvp(t *testing.T) {
 			}
 		})
 	}
+}
+
+func buildString(strlen int) string {
+	b := make([]byte, strlen)
+	for i := 0; i < strlen; i++ {
+		b[i] = byte('A')
+	}
+	return string(b)
 }

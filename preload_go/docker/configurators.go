@@ -85,6 +85,8 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 			additionalEnvs = append(additionalEnvs, fmt.Sprintf("LD_PRELOAD=%s/launcher.preload.so", preload_go.BinaryInstallPath))
 		}
 		additionalEnvs = append(additionalEnvs, maybeAddVars(props, envVars)...)
+		// add on the envVars since they weren't already included
+		additionalEnvs = append(additionalEnvs, envVars...)
 		return ConfigUpdates{
 			NewArgs:          args,
 			AdditionalMounts: injectMounts,

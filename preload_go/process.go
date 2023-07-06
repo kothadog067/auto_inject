@@ -216,11 +216,16 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, additionalEnv
 		m[key] = value
 	}
 	var hasSpanTag bool
+	var toolOptions string
 	for _, v := range additionalEnvs {
 		// mark spans with a tag to indicate they were injected and how they were injected
 		if strings.HasPrefix(v, "DD_TAGS=") {
 			v = fmt.Sprintf("%s,_dd.injection.mode:%s", v, cle.Platform)
 			hasSpanTag = true
+		}
+		if strings.HasPrefix(v, "JAVA_TOOL_OPTIONS=") {
+			_, toolOptions, _ = strings.Cut(v, "=")
+			continue // don't do the next part
 		}
 		key, value, _ := strings.Cut(v, "=")
 		if _, ok := m[key]; !ok || overrideEnvVars {
@@ -229,6 +234,19 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, additionalEnv
 	}
 	if !hasSpanTag {
 		m["DD_TAGS"] = fmt.Sprintf(`_dd.injection.mode:%s`, cle.Platform)
+	}
+	// if additionalEnvs and existingEnvp both have JAVA_TOOL_OPTIONS, merge the two
+	// unless the resulting value's length is > 1024. In that case, log a warning and leave
+	// the existing JAVA_TOOL_OPTIONS
+	if toolOptions != "" {
+		if val, ok := m["JAVA_TOOL_OPTIONS"]; ok {
+			toolOptions = toolOptions + " " + val
+		}
+		if len(toolOptions) > 1024 {
+			cle.Logger.Warn("cannot instrument -- JAVA_TOOL_OPTIONS length exceeded")
+		} else {
+			m["JAVA_TOOL_OPTIONS"] = toolOptions
+		}
 	}
 	outEnvp := make([]string, 0, len(m))
 	for k, v := range m {

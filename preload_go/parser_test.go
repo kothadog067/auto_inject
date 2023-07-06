@@ -183,7 +183,7 @@ func TestProcessor_Parser(t *testing.T) {
 			pi: ProcessInfo{
 				FileName: "java",
 				Args:     []string{"java", "-jar", "Foo.jar"},
-				Envs:     nil,
+				Envs:     []string{"FOO=BAR"},
 			},
 			pir: ProcessInfoResult{
 				ProcessInfo: ProcessInfo{
@@ -192,11 +192,50 @@ func TestProcessor_Parser(t *testing.T) {
 						"java", "-jar", "Foo.jar",
 					},
 					Envs: []string{
+						"FOO=BAR",
 						"DD_LOGS_INJECTION=true",
 						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 						"DD_TRACE_ENABLED=true",
 						"DD_TAGS=_dd.injection.mode:docker",
 						"DD_SERVICE=Foo",
+						"JAVA_TOOL_OPTIONS=-javaagent:" + LibrariesInstallBase + "/java/dd-java-agent.jar",
+					},
+				},
+				Found: true,
+			},
+			errMsg: "",
+		},
+		{
+			testName: "java_ust_set",
+			f: func(props ConfigProps) (Config, error) {
+				return Config{
+					Tracing:             MakePointer(true),
+					ServiceLanguage:     "java",
+					LogInjection:        MakePointer(true),
+					TracingSamplingRate: nil,
+					//ProfilingEnabled: true,
+				}, nil
+			},
+			pi: ProcessInfo{
+				FileName: "java",
+				Args:     []string{"java", "-jar", "Foo.jar"},
+				Envs:     []string{"FOO=BAR", "DD_ENV=dev", "DD_SERVICE=my-service", "DD_VERSION=1.0"},
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "java",
+					Args: []string{
+						"java", "-jar", "Foo.jar",
+					},
+					Envs: []string{
+						"FOO=BAR",
+						"DD_ENV=dev",
+						"DD_SERVICE=my-service",
+						"DD_VERSION=1.0",
+						"DD_LOGS_INJECTION=true",
+						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
+						"DD_TRACE_ENABLED=true",
+						"DD_TAGS=_dd.injection.mode:docker",
 						"JAVA_TOOL_OPTIONS=-javaagent:" + LibrariesInstallBase + "/java/dd-java-agent.jar",
 					},
 				},
