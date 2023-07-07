@@ -40,6 +40,8 @@ const (
 	//
 	// If /etc/datadog-agent/inject/host_config.yaml is not present, BASIC configuration is applied.
 	configSources = "DD_CONFIG_SOURCES"
+	debug         = "DD_APM_INSTRUMENTATION_DEBUG"
+	outputPaths   = "DD_APM_INSTRUMENTATION_OUTPUT_PATHS"
 )
 
 //go:generate go run ../deny_builder
@@ -51,6 +53,17 @@ func main() {
 	inEnvp := os.Environ()
 
 	cfg := getConfig("/etc/datadog-agent/inject/host_config.yaml")
+
+	// if the debug or output paths environment variables are set (most likely
+	// because we are running inside a docker container), override what's in the config.
+	if val, ok := os.LookupEnv(debug); ok {
+		if !preload_go.FalseFlags[val] {
+			cfg.LogLevel = "debug"
+		}
+	}
+	if val, ok := os.LookupEnv(outputPaths); ok {
+		cfg.OutputPaths = []string{val}
+	}
 
 	logger, err := configureLogger(cfg)
 

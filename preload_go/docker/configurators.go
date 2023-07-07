@@ -78,8 +78,8 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 			fmt.Sprintf("DD_CONFIG_SOURCES=%s", d.Cfg.ConfigSources),
 			// make sure that the host injector labels this as docker, since it's in a container
 			fmt.Sprintf("DD_INJECT_SENDER_TYPE=%s", telemetry.Docker),
-			fmt.Sprintf("DD_INJECT_DEBUG=%v", strings.EqualFold(d.Cfg.LogLevel, "debug")),
-			fmt.Sprintf("DD_OUTPUT_PATHS=%s", strings.Join(d.Cfg.OutputPaths, ",")),
+			fmt.Sprintf("DD_APM_INSTRUMENTATION_DEBUG=%v", strings.EqualFold(d.Cfg.LogLevel, "debug")),
+			fmt.Sprintf("DD_APM_INSTRUMENTATION_OUTPUT_PATHS=%s", strings.Join(d.Cfg.OutputPaths, ",")),
 		}
 		if isAlpine {
 			additionalEnvs = append(additionalEnvs, fmt.Sprintf("LD_PRELOAD=%s/launcher.preload.so", preload_go.BinaryInstallPath))

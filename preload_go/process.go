@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path"
 	"strings"
 
 	"github.com/datadog/preload_go/telemetry"
@@ -84,87 +85,107 @@ func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, platform t
 	return cle
 }
 
-func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, pi ProcessInfo, cr ConfigReader) (_ ProcessInfoResult, err error) {
-	si := telemetry.ServiceInfo{
-		Service: props.Service,
-		Env:     props.Env,
-		Version: props.Version,
+type telemetryInfo struct {
+	err error
+	si  telemetry.ServiceInfo
+	ti  telemetry.TracerInfo
+}
+
+func (cle CommandLineEvaluator) telemetrySender(ctx context.Context, info telemetryInfo) {
+	f := cle.MS.Success
+	if info.err != nil {
+		f = cle.MS.Failure
 	}
-	var ti telemetry.TracerInfo
+	// make sure the required fields are populated with at least UNKNOWN
+	if info.ti.Language == "" {
+		info.ti.Language = "UNKNOWN"
+	}
+	if info.ti.TracerVersion == "" {
+		info.ti.TracerVersion = "UNKNOWN"
+	}
+	if info.ti.LanguageVersion == "" {
+		info.ti.LanguageVersion = "UNKNOWN"
+	}
+	if info.si.Service == "" {
+		info.si.Service = "UNKNOWN"
+	}
+	err2 := f(ctx, cle.Platform, info.si, info.ti)
+	if err2 != nil {
+		// log telemetry errors, don't stop processes from being instrumented
+		cle.Logger.Error("error sending telemetry", zap.Error(err2))
+	} else {
+		cle.Logger.Debug("telemetry sent!", zap.Any("ServiceInfo", info.si), zap.Any("TracerInfo", info.ti))
+	}
+}
+
+func (cle CommandLineEvaluator) findLangAndOffset(configLanguage string, props ConfigProps, pi ProcessInfo) offsetInfo {
+	offsetInfo := findOffset(pi.Args)
+	cle.Logger.Debug("offset info found", zap.Any("offsetInfo", offsetInfo))
+
+	if offsetInfo.language == "" && configLanguage != "" {
+		cle.Logger.Debug("no language found, using config language",
+			zap.String("config_val", configLanguage))
+		offsetInfo.language = configLanguage
+	} else if offsetInfo.language != "" && configLanguage != "" {
+		// log that what was specified in the config didn't match what was found
+		cle.Logger.Debug("overriding config language",
+			zap.String("config_val", configLanguage),
+			zap.String("found_val", offsetInfo.language))
+	}
+
+	// if we can't figure out a language from the command line, try alternate methods
+	if offsetInfo.language == "" {
+		cle.Logger.Debug("trying alternate methods")
+		for _, alternate := range cle.Alternatives {
+			if alternate.Match(props, pi) {
+				cle.Logger.Debug(fmt.Sprintf("%T matched", alternate))
+				offsetInfo.language = alternate.Names()[0]
+				break
+			}
+		}
+	}
+	return offsetInfo
+}
+
+func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, pi ProcessInfo, cr ConfigReader) (_ ProcessInfoResult, err error) {
+	info := telemetryInfo{
+		si: telemetry.ServiceInfo{
+			Service: props.Service,
+			Env:     props.Env,
+			Version: props.Version,
+		},
+	}
 	defer func() {
-		f := cle.MS.Success
-		if err != nil {
-			f = cle.MS.Failure
-		}
-		// make sure the required fields are populated with at least UNKNOWN
-		if ti.Language == "" {
-			ti.Language = "UNKNOWN"
-		}
-		if ti.TracerVersion == "" {
-			ti.TracerVersion = "UNKNOWN"
-		}
-		if ti.LanguageVersion == "" {
-			ti.LanguageVersion = "UNKNOWN"
-		}
-		if si.Service == "" {
-			si.Service = "UNKNOWN"
-		}
-		err2 := f(ctx, cle.Platform, si, ti)
-		if err2 != nil {
-			// log telemetry errors, don't stop processes from being instrumented
-			cle.Logger.Error("error sending telemetry", zap.Error(err2))
-		} else {
-			cle.Logger.Debug("telemetry sent!", zap.Any("ServiceInfo", si), zap.Any("TracerInfo", ti))
-		}
+		cle.telemetrySender(ctx, info)
 	}()
 	config, err := cr.GetConfig(ctx, props)
 	if err != nil {
 		return ProcessInfoResult{}, fmt.Errorf("error loading config: %w", err)
 	}
 
-	oi := findOffset(pi.Args)
-	cle.Logger.Debug("offset info found", zap.Any("oi", oi))
-
-	langName := config.ServiceLanguage
-	if oi.name != "" && oi.name != langName {
-		cle.Logger.Debug("overriding config language",
-			zap.String("config_val", config.ServiceLanguage),
-			zap.String("found_val", oi.name))
-		langName = oi.name
-	}
-
-	// if we can't figure out a language from the command line, try alternate methods
-	if langName == "" {
-		cle.Logger.Debug("trying alternate methods")
-		for _, alternate := range cle.Alternatives {
-			if alternate.Match(props, pi) {
-				cle.Logger.Debug(fmt.Sprintf("%T matched", alternate))
-				langName = alternate.Names()[0]
-				break
-			}
-		}
-	}
-	// if we still can't figure out a language, we can't Process, so let's just return without an error, but
+	offsetInfo := cle.findLangAndOffset(config.ServiceLanguage, props, pi)
+	// if we can't figure out a language, we can't Process, so let's just return without an error, but
 	// with found set to false
-	if langName == "" {
+	if offsetInfo.language == "" {
 		cle.Logger.Debug("cannot detect language")
 		return ProcessInfoResult{
 			ProcessInfo: pi,
 			Found:       false,
 		}, nil
 	}
-	ti.Language = langName
-	lp, ok := cle.Languages[langName]
+	info.ti.Language = offsetInfo.language
+	lp, ok := cle.Languages[offsetInfo.language]
 	if !ok {
-		return ProcessInfoResult{}, fmt.Errorf("unknown language %s", langName)
+		return ProcessInfoResult{}, fmt.Errorf("unknown language %s", offsetInfo.language)
 	}
-	ti.TracerVersion = lp.Version()
-	if !IsInstalled(cle.InstallationLocations[langName]) {
-		return ProcessInfoResult{}, fmt.Errorf("language support not installed: %s", langName)
+	info.ti.TracerVersion = lp.Version()
+	if !IsInstalled(cle.InstallationLocations[offsetInfo.language]) {
+		return ProcessInfoResult{}, fmt.Errorf("language support not installed: %s", offsetInfo.language)
 	}
+
 	var newArgs []string
 	var additionalEnvs []string
-	if oi.pos == -1 {
+	if offsetInfo.pos == -1 {
 		// if this happens, we can set environment variables (based on the value set for the language property of the config),
 		// but we can't fix the command line. This allows us to support .NET processes that aren't started with the
 		// .net launcher and Go/C++ processes that are instrumented manually, but need to be configured.
@@ -174,14 +195,14 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		newArgs = pi.Args
 	} else {
 		var replaceArgs []string
-		replaceArgs, additionalEnvs, err = buildArgsAndEnv(pi.Args[oi.pos:], oi.singleString, config, lp)
+		replaceArgs, additionalEnvs, err = buildArgsAndEnv(pi.Args[offsetInfo.pos:], config, lp)
 		if err != nil {
 			return ProcessInfoResult{
 				ProcessInfo: pi,
 				Found:       false,
 			}, err
 		}
-		newArgs = append(pi.Args[:oi.pos], replaceArgs...)
+		newArgs = append(pi.Args[:offsetInfo.pos], replaceArgs...)
 	}
 
 	// add any found DD_ENV, DD_SERVICE, DD_VERSION
@@ -268,7 +289,7 @@ func IsInstalled(path string) bool {
 	return false
 }
 
-func buildArgsAndEnv(args []string, singleString bool, config Config, lp LangProcessor) ([]string, []string, error) {
+func buildArgsAndEnv(args []string, config Config, lp LangProcessor) ([]string, []string, error) {
 	var outEnv []string
 	var newArgs []string
 
@@ -282,15 +303,7 @@ func buildArgsAndEnv(args []string, singleString bool, config Config, lp LangPro
 	newArgs = append(newArgs, configArgs...)
 
 	var outArgs []string
-	var inArgs []string
-	reMerge := false
-	if singleString {
-		reMerge = true
-		// args should only be length 1
-		inArgs = strings.Split(args[0], " ")
-	} else {
-		inArgs = args
-	}
+	var inArgs = args
 	additionalOffset := 0
 	if doAdjust, ok := lp.(Adjuster); ok {
 		var err error
@@ -303,15 +316,6 @@ func buildArgsAndEnv(args []string, singleString bool, config Config, lp LangPro
 	outArgs = append(outArgs, inArgs[:additionalOffset+1]...)
 	outArgs = append(outArgs, newArgs...)
 	outArgs = append(outArgs, inArgs[additionalOffset+1:]...)
-	if reMerge {
-		outString := strings.Join(outArgs, " ")
-		outArgs = []string{outString}
-	}
-
-	if reMerge {
-		outString := strings.Join(outArgs, " ")
-		outArgs = []string{outString}
-	}
 
 	return outArgs, outEnv, nil
 }
@@ -359,43 +363,58 @@ Args passed in to DoNothing: []string{"/sbin/docker-init", "--", "docker-entrypo
 	- python/python3
 	- node/nodemon
 */
-// returns position, name of Process, and a bool (true == make into a single string)
+// returns position, language of Process
 type offsetInfo struct {
-	pos          int
-	name         string
-	singleString bool
+	pos      int
+	language string
+}
+
+func (oi offsetInfo) String() string {
+	return fmt.Sprintf(`{pos:%d, language:%q}`, oi.pos, oi.language)
+}
+
+func setFromSlice[T comparable](vals []T) map[T]bool {
+	out := make(map[T]bool, len(vals))
+	for _, v := range vals {
+		out[v] = true
+	}
+	return out
 }
 
 func findOffset(args []string) offsetInfo {
-	skipUntil := ""
-	singleString := false
-	for i, v := range args {
-		if skipUntil != "" {
-			if v == skipUntil {
-				skipUntil = ""
-			}
-			continue
-		}
-		procParts := strings.Split(v, "/")
-		procName := procParts[len(procParts)-1]
-		switch procName {
-		case "dumb-init", "docker-init", "tini":
-			skipUntil = "--"
-		case "sh", "bash":
-			skipUntil = "-c"
-			singleString = true
-		default:
-			// get just the first part, in case we're in a sh -c multipart string
-			procName, _, _ := strings.Cut(v, " ")
-			// now get just the Process name, in case the whole path was specified
-			procParts := strings.Split(procName, "/")
-			procName = procParts[len(procParts)-1]
+	/*
+		New algorithm
+		We are going to rely on host inject to do the right thing most of the time
+		If a known language is the first argument, use it.
+		If the first argument is a docker process launcher, skip until after -- and
+		check if the first argument after -- is a known language.
+		Otherwise, mark it as not found.
 
-			switch procName {
-			case "java", "node", "nodemon", "python", "python3", "dotnet", "ruby", "bundle":
-				return offsetInfo{pos: i, name: procName, singleString: singleString}
+		This is far simpler, won't trigger false positives. We might get more false
+		negatives, though, need to test.
+	*/
+	// empty slice passed in
+	if len(args) == 0 {
+		return offsetInfo{pos: -1}
+	}
+	pos := 0
+	procName := path.Base(args[pos])
+	baseInits := setFromSlice([]string{"dumb-init", "docker-init", "tini"})
+	supportedLangs := setFromSlice([]string{"java", "node", "nodemon", "python", "python3", "dotnet", "ruby", "bundle"})
+	// if there's a base signal handler being used, skip until we get to the -- parameter
+	// whatever is found after -- is the procName
+	if baseInits[procName] {
+		for i := 1; i < len(args)-1; i++ {
+			if args[i] == "--" {
+				pos = i + 1
+				procName = path.Base(args[pos])
+				break
 			}
 		}
+	}
+	// if procName is a known language, return the pos and the language
+	if supportedLangs[procName] {
+		return offsetInfo{pos: pos, language: procName}
 	}
 	return offsetInfo{pos: -1}
 }

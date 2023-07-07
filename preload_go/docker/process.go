@@ -166,7 +166,7 @@ func (p Processor) Process(ctx context.Context, spec specs.Spec) (specs.Spec, er
 	for _, v := range spec.Process.Env {
 		key, val, _ := strings.Cut(v, "=")
 		if key == AutoInject {
-			if FalseFlags[strings.ToLower(val)] {
+			if preload_go.FalseFlags[strings.ToLower(val)] {
 				p.Logger.Debug("Auto-injection disabled in container environment variable")
 				return spec, nil
 			}

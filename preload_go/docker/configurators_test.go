@@ -34,7 +34,7 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 	}
 	expectedCu := ConfigUpdates{
 		NewArgs:        cmdLine,
-		AdditionalEnvs: []string{"DD_CONFIG_SOURCES=BASIC", "DD_INJECT_SENDER_TYPE=docker", "DD_INJECT_DEBUG=true", "DD_OUTPUT_PATHS=stderr", "DD_SERVICE=java"},
+		AdditionalEnvs: []string{"DD_CONFIG_SOURCES=BASIC", "DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=true", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=stderr", "DD_SERVICE=java"},
 		AdditionalMounts: []specs.Mount{
 			{Destination: preload_go.BaseApmPath, Type: "none", Source: preload_go.BaseApmPath, Options: []string{"bind", "ro"}},
 			{Destination: "/etc/ld.so.preload", Type: "none", Source: preload_go.BinaryInstallPath + "/ld.so.preload", Options: []string{"bind", "ro"}},

@@ -89,11 +89,3 @@ func GetConfig(location string) Config {
 	}
 	return cfg
 }
-
-var (
-	FalseFlags = map[string]bool{
-		"n":     true,
-		"false": true,
-		"0":     true,
-	}
-)
