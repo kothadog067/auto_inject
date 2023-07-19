@@ -2,6 +2,7 @@ package preload_go
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path"
@@ -11,6 +12,10 @@ import (
 
 	"github.com/DataDog/datadog-go/v5/statsd"
 	"go.uber.org/zap"
+)
+
+var (
+	ErrMissingLanguage = errors.New("no language support found")
 )
 
 type LangProcessor interface {
@@ -180,7 +185,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	}
 	info.ti.TracerVersion = lp.Version()
 	if !IsInstalled(cle.InstallationLocations[offsetInfo.language]) {
-		return ProcessInfoResult{}, fmt.Errorf("language support not installed: %s", offsetInfo.language)
+		return ProcessInfoResult{}, fmt.Errorf("%s: %w", offsetInfo.language, ErrMissingLanguage)
 	}
 
 	var newArgs []string

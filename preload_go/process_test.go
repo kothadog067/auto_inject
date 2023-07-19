@@ -95,7 +95,7 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "language support not installed: java",
+			errMsg: "java: no language support found",
 		},
 		{
 			name:     "node_bad",
@@ -109,7 +109,7 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "language support not installed: node",
+			errMsg: "node: no language support found",
 		},
 		{
 			name:     "nodemon_bad",
@@ -123,7 +123,7 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "language support not installed: nodemon",
+			errMsg: "nodemon: no language support found",
 		},
 		{
 			name:     "dotnet_bad",
@@ -137,7 +137,7 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "language support not installed: dotnet",
+			errMsg: "dotnet: no language support found",
 		},
 		{
 			name:     "python_bad",
@@ -151,7 +151,7 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "language support not installed: python",
+			errMsg: "python: no language support found",
 		},
 		{
 			name:     "python3_bad",
@@ -165,7 +165,7 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "language support not installed: python3",
+			errMsg: "python3: no language support found",
 		},
 		{
 			name:     "BuildPackJava",
