@@ -243,6 +243,7 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, additionalEnv
 	}
 	var hasSpanTag bool
 	var toolOptions string
+	var nodeOptions string
 	for _, v := range additionalEnvs {
 		// mark spans with a tag to indicate they were injected and how they were injected
 		if strings.HasPrefix(v, "DD_TAGS=") {
@@ -251,6 +252,10 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, additionalEnv
 		}
 		if strings.HasPrefix(v, "JAVA_TOOL_OPTIONS=") {
 			_, toolOptions, _ = strings.Cut(v, "=")
+			continue // don't do the next part
+		}
+		if strings.HasPrefix(v, "NODE_OPTIONS=") {
+			_, nodeOptions, _ = strings.Cut(v, "=")
 			continue // don't do the next part
 		}
 		key, value, _ := strings.Cut(v, "=")
@@ -273,6 +278,13 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, additionalEnv
 		} else {
 			m["JAVA_TOOL_OPTIONS"] = toolOptions
 		}
+	}
+	// if additionalEnvs and existingEnvp both have NODE_OPTIONS, merge the two
+	if nodeOptions != "" {
+		if val, ok := m["NODE_OPTIONS"]; ok {
+			nodeOptions = nodeOptions + " " + val
+		}
+		m["NODE_OPTIONS"] = nodeOptions
 	}
 	outEnvp := make([]string, 0, len(m))
 	for k, v := range m {
@@ -387,39 +399,17 @@ func setFromSlice[T comparable](vals []T) map[T]bool {
 }
 
 func findOffset(args []string) offsetInfo {
-	/*
-		New algorithm
-		We are going to rely on host inject to do the right thing most of the time
-		If a known language is the first argument, use it.
-		If the first argument is a docker process launcher, skip until after -- and
-		check if the first argument after -- is a known language.
-		Otherwise, mark it as not found.
-
-		This is far simpler, won't trigger false positives. We might get more false
-		negatives, though, need to test.
-	*/
 	// empty slice passed in
 	if len(args) == 0 {
 		return offsetInfo{pos: -1}
 	}
-	pos := 0
-	procName := path.Base(args[pos])
-	baseInits := setFromSlice([]string{"dumb-init", "docker-init", "tini"})
 	supportedLangs := setFromSlice([]string{"java", "node", "nodemon", "python", "python3", "dotnet", "ruby", "bundle"})
-	// if there's a base signal handler being used, skip until we get to the -- parameter
-	// whatever is found after -- is the procName
-	if baseInits[procName] {
-		for i := 1; i < len(args)-1; i++ {
-			if args[i] == "--" {
-				pos = i + 1
-				procName = path.Base(args[pos])
-				break
-			}
+	for i := 0; i < len(args); i++ {
+		procName := path.Base(args[i])
+		// if procName is a known language, return the pos and the language
+		if supportedLangs[procName] {
+			return offsetInfo{pos: i, language: procName}
 		}
-	}
-	// if procName is a known language, return the pos and the language
-	if supportedLangs[procName] {
-		return offsetInfo{pos: pos, language: procName}
 	}
 	return offsetInfo{pos: -1}
 }

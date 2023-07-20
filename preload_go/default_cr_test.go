@@ -2,6 +2,7 @@ package preload_go
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/datadog/preload_go/telemetry"
@@ -29,8 +30,8 @@ func Test_findOffset(t *testing.T) {
 			name: "docker_nodemon",
 			args: []string{"docker-entrypoint.sh", "nodemon", "index.js"},
 			expected: offsetInfo{
-				pos:      -1,
-				language: "",
+				pos:      1,
+				language: "nodemon",
 			},
 		},
 		{
@@ -77,8 +78,8 @@ func Test_findOffset(t *testing.T) {
 			name: "docker_init_nodemon_script_first",
 			args: []string{"/sbin/docker-init", "--", "docker-entrypoint.sh", "nodemon", "index.js"},
 			expected: offsetInfo{
-				pos:      -1,
-				language: "",
+				pos:      3,
+				language: "nodemon",
 			},
 		},
 		{
@@ -158,13 +159,14 @@ func TestCLIEvaluator_Process(t *testing.T) {
 			pir: ProcessInfoResult{
 				ProcessInfo: ProcessInfo{
 					FileName: "node",
-					Args:     []string{"node", "--require", LibrariesInstallBase + "/nodejs/node_modules/dd-trace/init", "index.js"},
+					Args:     []string{"node", "index.js"},
 					Envs: []string{
 						"DD_RUNTIME_METRICS_ENABLED=true",
 						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 						"DD_TRACING_ENABLED=true",
 						"DD_LOGS_INJECTION=true",
 						"DD_TAGS=_dd.injection.mode:docker",
+						fmt.Sprintf(`NODE_OPTIONS=--require %s`, LibrariesInstallBase+"/nodejs/node_modules/dd-trace/init"),
 					},
 				},
 				Found: true,

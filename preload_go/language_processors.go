@@ -197,11 +197,10 @@ func (Node) InstallationLocation() string {
 }
 
 func (Node) LanguageSupport() ([]string, []string) {
-	return []string{
-			"--require",
-			LibrariesInstallBase + "/nodejs/node_modules/dd-trace/init",
-		}, []string{
+	return nil,
+		[]string{
 			"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
+			fmt.Sprintf(`NODE_OPTIONS=--require %s`, LibrariesInstallBase+"/nodejs/node_modules/dd-trace/init"),
 		}
 }
 

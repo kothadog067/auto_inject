@@ -225,7 +225,7 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{
 					FileName: "/usr/local/bin/node",
 					Args: []string{
-						"/usr/local/bin/node", "--require", "/opt/datadog/apm/library/nodejs/node_modules/dd-trace/init", "--require", "@something/customer-boot/bootstrap", "server.js",
+						"/usr/local/bin/node", "--require", "@something/customer-boot/bootstrap", "server.js",
 					},
 					Envs: []string{
 						"DD_LOGS_INJECTION=true",
@@ -234,6 +234,43 @@ func TestProcessor_Parser(t *testing.T) {
 						"DD_TAGS=_dd.injection.mode:docker",
 						"DD_RUNTIME_METRICS_ENABLED=true",
 						"DD_SERVICE=bank-login-app",
+						"NODE_OPTIONS=--require /opt/datadog/apm/library/nodejs/node_modules/dd-trace/init",
+					},
+				},
+				Found: true,
+			},
+			errMsg: "",
+		},
+		{
+			testName: "node_node_options",
+			f: func(props ConfigProps) (Config, error) {
+				return Config{
+					Version:        1,
+					Tracing:        MakePointer(true),
+					LogInjection:   MakePointer(true),
+					HealthMetrics:  MakePointer(true),
+					RuntimeMetrics: MakePointer(true),
+				}, nil
+			},
+			pi: ProcessInfo{
+				FileName: "/usr/local/bin/node",
+				Args:     []string{"/usr/local/bin/node", "--require", "@something/customer-boot/bootstrap", "server.js"},
+				Envs:     []string{"DD_SERVICE=bank-login-app", "NODE_OPTIONS=--require another/thing"},
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "/usr/local/bin/node",
+					Args: []string{
+						"/usr/local/bin/node", "--require", "@something/customer-boot/bootstrap", "server.js",
+					},
+					Envs: []string{
+						"DD_LOGS_INJECTION=true",
+						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
+						"DD_TRACING_ENABLED=true",
+						"DD_TAGS=_dd.injection.mode:docker",
+						"DD_RUNTIME_METRICS_ENABLED=true",
+						"DD_SERVICE=bank-login-app",
+						"NODE_OPTIONS=--require /opt/datadog/apm/library/nodejs/node_modules/dd-trace/init --require another/thing",
 					},
 				},
 				Found: true,
