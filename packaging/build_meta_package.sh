@@ -17,18 +17,21 @@ get_current_package_version datadog-apm-library-java CURRENT_JAVA_VERSION
 get_current_package_version datadog-apm-library-js CURRENT_JS_VERSION
 get_current_package_version datadog-apm-library-dotnet CURRENT_DOTNET_VERSION
 get_current_package_version datadog-apm-library-python CURRENT_PYTHON_VERSION
+get_current_package_version datadog-apm-library-ruby CURRENT_RUBY_VERSION
 
 PACKAGE_INFO=$(apt-cache show datadog-apm-library-all)
 
-EXISTING_JAVA_VERSION=$(echo "$PACKAGE_INFO" | grep --only-matching -P "datadog-apm-library-java \K[^\)]*" | cut -c 5-)
-EXISTING_JS_VERSION=$(echo "$PACKAGE_INFO" | grep --only-matching -P "datadog-apm-library-js \K[^\)]*" | cut -c 5-)
-EXISTING_DOTNET_VERSION=$(echo "$PACKAGE_INFO" | grep --only-matching -P "datadog-apm-library-dotnet \K[^\)]*" | cut -c 5-)
-EXISTING_PYTHON_VERSION=$(echo "$PACKAGE_INFO" | grep --only-matching -P "datadog-apm-library-python \K[^\)]*" | cut -c 5-)
+EXISTING_JAVA_VERSION=$(echo "$PACKAGE_INFO" | grep --only-matching -P "datadog-apm-library-java \K[^\)]*" | head -n1 | cut -c 5-)
+EXISTING_JS_VERSION=$(echo "$PACKAGE_INFO" | grep --only-matching -P "datadog-apm-library-js \K[^\)]*" | head -n1 | cut -c 5-)
+EXISTING_DOTNET_VERSION=$(echo "$PACKAGE_INFO" | grep --only-matching -P "datadog-apm-library-dotnet \K[^\)]*" | head -n1 | cut -c 5-)
+EXISTING_PYTHON_VERSION=$(echo "$PACKAGE_INFO" | grep --only-matching -P "datadog-apm-library-python \K[^\)]*" | head -n1 | cut -c 5-)
+EXISTING_RUBY_VERSION=$(echo "$PACKAGE_INFO" | grep --only-matching -P "datadog-apm-library-ruby \K[^\)]*" | head -n1 | cut -c 5-)
 
 echo "java version: $EXISTING_JAVA_VERSION -> $CURRENT_JAVA_VERSION"
 echo "js version: $EXISTING_JS_VERSION -> $CURRENT_JS_VERSION"
 echo "dotnet version: $EXISTING_DOTNET_VERSION -> $CURRENT_DOTNET_VERSION"
 echo "python version: $EXISTING_PYTHON_VERSION -> $CURRENT_PYTHON_VERSION"
+echo "ruby version: $EXISTING_RUBY_VERSION -> $CURRENT_RUBY_VERSION"
 
 fpm_wrapper "datadog-apm-library-all" "$ALL_PACKAGE_VERSION" \
     --input-type empty \
@@ -37,4 +40,5 @@ fpm_wrapper "datadog-apm-library-all" "$ALL_PACKAGE_VERSION" \
     --depends "datadog-apm-library-java >= $CURRENT_JAVA_VERSION" \
     --depends "datadog-apm-library-js >= $CURRENT_JS_VERSION" \
     --depends "datadog-apm-library-dotnet >= $CURRENT_DOTNET_VERSION" \
-    --depends "datadog-apm-library-python >= $CURRENT_PYTHON_VERSION"
+    --depends "datadog-apm-library-python >= $CURRENT_PYTHON_VERSION" \
+    --depends "datadog-apm-library-ruby >= $CURRENT_RUBY_VERSION"
