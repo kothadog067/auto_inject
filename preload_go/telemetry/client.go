@@ -212,9 +212,7 @@ func (ms *MetricSender) doSend(ctx context.Context, platform Platform, si Servic
 	m := makeMetric(
 		fmt.Sprintf("%s_lib_injection.%s", platform, status),
 		1,
-		[]string{
-			fmt.Sprintf("language:%s", ti.Language),
-			fmt.Sprintf("version:%s", ti.TracerVersion)},
+		nil,
 		true)
 	r := ms.buildMetricRequest(m, si, ti)
 	err := ms.Client.submit(ctx, r)
