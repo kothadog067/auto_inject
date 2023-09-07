@@ -96,6 +96,8 @@ type telemetryInfo struct {
 	ti  telemetry.TracerInfo
 }
 
+const unknownValue = "UNKNOWN"
+
 func (cle CommandLineEvaluator) telemetrySender(ctx context.Context, info telemetryInfo) {
 	f := cle.MS.Success
 	if info.err != nil {
@@ -103,21 +105,26 @@ func (cle CommandLineEvaluator) telemetrySender(ctx context.Context, info teleme
 	}
 	// make sure the required fields are populated with at least UNKNOWN
 	if info.ti.Language == "" {
-		info.ti.Language = "UNKNOWN"
+		info.ti.Language = unknownValue
 	}
 	if info.ti.TracerVersion == "" {
-		info.ti.TracerVersion = "UNKNOWN"
+		info.ti.TracerVersion = unknownValue
 	}
 	if info.ti.LanguageVersion == "" {
-		info.ti.LanguageVersion = "UNKNOWN"
+		info.ti.LanguageVersion = unknownValue
 	}
 	if info.si.Service == "" {
-		info.si.Service = "UNKNOWN"
+		info.si.Service = unknownValue
 	}
-	err2 := f(ctx, cle.Platform, info.si, info.ti)
-	if err2 != nil {
+	// only report unknown language when there's a failure.
+	// If there's a "success" with unknown language, don't send telemetry.
+	if info.err == nil && info.ti.Language == unknownValue {
+		return
+	}
+	err := f(ctx, cle.Platform, info.si, info.ti)
+	if err != nil {
 		// log telemetry errors, don't stop processes from being instrumented
-		cle.Logger.Error("error sending telemetry", zap.Error(err2))
+		cle.Logger.Error("error sending telemetry", zap.Error(err))
 	} else {
 		cle.Logger.Debug("telemetry sent!", zap.Any("ServiceInfo", info.si), zap.Any("TracerInfo", info.ti))
 	}
@@ -161,6 +168,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		},
 	}
 	defer func() {
+		info.err = err
 		cle.telemetrySender(ctx, info)
 	}()
 	config, err := cr.GetConfig(ctx, props)

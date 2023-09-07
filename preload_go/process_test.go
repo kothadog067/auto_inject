@@ -1,9 +1,17 @@
 package preload_go
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"testing"
+
+	"github.com/DataDog/datadog-go/v5/statsd"
 
 	"github.com/google/go-cmp/cmp/cmpopts"
 
@@ -360,6 +368,196 @@ func TestCommandLineEvaluator_buildOutEnvp(t *testing.T) {
 			outEnvp := cle.buildOutEnvp(d.existingEnvp, additionalEnvs, cfg.OverrideEnvVars)
 			less := func(a, b string) bool { return a < b }
 			if diff := cmp.Diff(outEnvp, d.outEnvp, cmpopts.SortSlices(less)); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
+}
+
+func TestCle_telementrySender(t *testing.T) {
+	var content []byte
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer r.Body.Close()
+		var err error
+		content, err = io.ReadAll(r.Body)
+		if err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if bytes.Index(content, []byte("xyzzy")) != -1 {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+	c := telemetry.NewClient(telemetry.ClientConfig{
+		URL: server.URL,
+	})
+	ms := telemetry.MetricSender{
+		Client: c,
+	}
+	ms.Client.Client = server.Client()
+	ms.StatsClient = &statsd.NoOpClient{}
+	cle := CommandLineEvaluator{
+		Logger:                zap.NewNop(),
+		Languages:             nil,
+		InstallationLocations: nil,
+		MS:                    ms,
+		Platform:              telemetry.Direct,
+		Alternatives:          nil,
+	}
+	data := []struct {
+		name            string
+		info            telemetryInfo
+		expectedRequest telemetry.Request
+		expectedNil     bool
+	}{
+		{
+			name: "success",
+			info: telemetryInfo{
+				err: nil,
+				si: telemetry.ServiceInfo{
+					Service: "my_service",
+					Env:     "prod",
+					Version: "1.0",
+				},
+				ti: telemetry.TracerInfo{
+					Language:        "java",
+					TracerVersion:   "",
+					LanguageVersion: "",
+				},
+			},
+			expectedRequest: telemetry.Request{
+				APIVersion:  "v1",
+				RequestType: "generate-metrics",
+				SeqID:       1,
+				Application: telemetry.Application{
+					ServiceName:     "my_service",
+					Env:             "prod",
+					ServiceVersion:  "1.0",
+					TracerVersion:   "UNKNOWN",
+					LanguageName:    "java",
+					LanguageVersion: "UNKNOWN",
+				},
+				Payload: map[string]any{
+					"lib_language": "java",
+					"lib_version":  "UNKNOWN",
+					"namespace":    "tracers",
+					"series": []any{
+						map[string]any{
+							"common": true,
+							"metric": "host_lib_injection.success",
+							"points": []interface{}{
+								[]interface{}{
+									1.67155063e+09,
+									1,
+								},
+							},
+							"tags": nil,
+							"type": "count",
+						},
+					},
+				},
+				Debug: false,
+			},
+		},
+		{
+			name: "failure",
+			info: telemetryInfo{
+				err: errors.New("error"),
+				si: telemetry.ServiceInfo{
+					Service: "my_service",
+					Env:     "prod",
+					Version: "1.0",
+				},
+				ti: telemetry.TracerInfo{
+					Language:        "java",
+					TracerVersion:   "",
+					LanguageVersion: "",
+				},
+			},
+			expectedRequest: telemetry.Request{
+				APIVersion:  "v1",
+				RequestType: "generate-metrics",
+				SeqID:       1,
+				Application: telemetry.Application{
+					ServiceName:     "my_service",
+					Env:             "prod",
+					ServiceVersion:  "1.0",
+					TracerVersion:   "UNKNOWN",
+					LanguageName:    "java",
+					LanguageVersion: "UNKNOWN",
+				},
+				Payload: map[string]any{
+					"lib_language": "java",
+					"lib_version":  "UNKNOWN",
+					"namespace":    "tracers",
+					"series": []any{
+						map[string]any{
+							"common": true,
+							"metric": "host_lib_injection.failure",
+							"points": []interface{}{
+								[]interface{}{
+									1.67155063e+09,
+									1,
+								},
+							},
+							"tags": nil,
+							"type": "count",
+						},
+					},
+				},
+				Debug: false,
+			},
+		},
+		{
+			name: "dont_send",
+			info: telemetryInfo{
+				err: nil,
+				si: telemetry.ServiceInfo{
+					Service: "my_service",
+					Env:     "prod",
+					Version: "1.0",
+				},
+				ti: telemetry.TracerInfo{
+					Language:        "",
+					TracerVersion:   "",
+					LanguageVersion: "",
+				},
+			},
+			expectedNil: true,
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			content = nil
+			cle.telemetrySender(context.Background(), d.info)
+			if d.expectedNil {
+				if len(content) != 0 {
+					t.Fatal("shouldn't have sent to server")
+				}
+				return
+			}
+			var out telemetry.Request
+			err := json.Unmarshal(content, &out)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if diff := cmp.Diff(out, d.expectedRequest,
+				cmp.FilterPath(func(path cmp.Path) bool {
+					return path.String() == "TracerTime"
+				}, cmp.Ignore()),
+				cmp.FilterPath(func(path cmp.Path) bool {
+					return path.String() == "RuntimeID"
+				}, cmp.Ignore()),
+				cmp.FilterPath(func(path cmp.Path) bool {
+					return path.String() == "Host"
+				}, cmp.Ignore()),
+				cmp.FilterPath(func(path cmp.Path) bool {
+					return path.GoString() == `{telemetry.Request}.Payload.(map[string]any)["series"].([]any)[0].(map[string]any)["points"].([]any)[0]`
+				}, cmp.Ignore(),
+				)); diff != "" {
 				t.Error(diff)
 			}
 		})
