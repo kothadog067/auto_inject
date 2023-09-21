@@ -25,9 +25,15 @@ int arr_len(char *const arr[]) {
 }
 
 #ifndef SYS_getrandom
+#if __x86_64__
 // Valid for x64; when we do ARM64 support, need to set to 278 for that arch
 // https://chromium.googlesource.com/chromiumos/docs/+/master/constants/syscalls.md#cross_arch-numbers
 #define SYS_getrandom 318
+#elif __aarch64__
+#define SYS_getrandom 278
+#else
+#error unknown architecture
+#endif
 /*
  * Flags for getrandom(2)
  *
@@ -81,9 +87,15 @@ bool timed_wait(bool do_debug, const char *filename, char **go_argv, char *const
 char *read_multi_line(FILE *fp);
 
 #ifndef SYS_execve
+#if __x86_64__
 // Valid for x64; when we do ARM64 support, need to set to 221 for that arch
 // https://chromium.googlesource.com/chromiumos/docs/+/master/constants/syscalls.md#cross_arch-numbers
 #define SYS_execve 59
+#elif __aarch64__
+#define SYS_execve 221
+#else
+#error unknown architecture
+#endif
 #endif
 
 int old_execve(const char *path, char *const argv[], char *const envp[]) {

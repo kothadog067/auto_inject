@@ -13,6 +13,10 @@ build-go-linux-x64: generate test
 	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build ./cmd/process
 	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build ./cmd/auto_inject_runc
 
+build-go-linux-arm64: generate test
+	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build ./cmd/process
+	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build ./cmd/auto_inject_runc
+
 test: generate fmt vet
 	go test ./... -cover
 
