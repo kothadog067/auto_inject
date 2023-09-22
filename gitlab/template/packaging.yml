@@ -66,6 +66,7 @@ variables:
       allow_failure: true
   script:
     - cd packaging
+    - if [ ! -f "$PRODUCT_NAME.version" ] ; then echo "$PRODUCT_NAME.version not found" ; exit 1; fi
     - export VERSION=$(<$PRODUCT_NAME.version)
     - if [ -z "$PACKAGE_FILTER" ] ; then first_sub=${PRODUCT_NAME##*_}; export PACKAGE_FILTER=${first_sub##*-}; fi # strips to last _ or -
     - ls
