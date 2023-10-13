@@ -15,6 +15,9 @@ echo -n "$INJECT_VERSION" > auto_inject.version
 
 ./render_templates.sh
 
+chmod -R o-w *
+chmod -R g-w *
+
 # Build packages
 fpm_wrapper datadog-apm-inject "$INJECT_VERSION" \
   --input-type dir \
