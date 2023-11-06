@@ -13,6 +13,11 @@ import (
 )
 
 func TestGetConfig(t *testing.T) {
+	dockerHost := client.DefaultDockerHost
+	if envHost, ok := os.LookupEnv("DOCKER_HOST"); ok {
+		dockerHost = envHost
+	}
+
 	data := []struct {
 		name string
 		file string
@@ -39,7 +44,7 @@ func TestGetConfig(t *testing.T) {
 				Runtimes:      []string{"asdf", "zxcv"},
 				OutputPaths:   []string{"qwerty"},
 				ConfigSources: "BASIC",
-				Host:          client.DefaultDockerHost,
+				Host:          dockerHost,
 			},
 		},
 		{
@@ -59,7 +64,7 @@ config_sources: BASIC
 				Runtimes:      []string{"asdf", "zxcv"},
 				OutputPaths:   []string{"qwerty"},
 				ConfigSources: "BASIC",
-				Host:          client.DefaultDockerHost,
+				Host:          dockerHost,
 			},
 		},
 		{
@@ -74,7 +79,7 @@ config_sources: BASIC
 				Runtimes:      []string{"docker-runc", "runc"},
 				OutputPaths:   []string{"stderr"},
 				ConfigSources: "BASIC",
-				Host:          client.DefaultDockerHost,
+				Host:          dockerHost,
 			},
 		},
 		{
@@ -140,7 +145,7 @@ image_configs:
 				Runtimes:      []string{"docker-runc", "runc"},
 				OutputPaths:   []string{"stderr"},
 				ConfigSources: "BASIC",
-				Host:          client.DefaultDockerHost,
+				Host:          dockerHost,
 				ImageConfigs: []preload_go.NamedConfig{
 					{
 						Name: "github.com/datadog/image:tag",

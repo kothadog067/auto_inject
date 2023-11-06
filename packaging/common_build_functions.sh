@@ -8,18 +8,35 @@ function fpm_wrapper() {
   output_name=$1
   output_version=$2
 
-  if [ "$PACKAGE_TYPE" = "deb-x64" ] ; then
-      output_type="deb"
-      output_package="${output_name}_${output_version}-1_amd64.deb"
-  else
-      output_type="rpm"
-      output_package="${output_name}-${output_version}-1.x86_64.rpm"
-  fi
+
+  case "$PACKAGE_TYPE" in
+      "deb-x64")
+          output_type="deb"
+          output_package="${output_name}_${output_version}-1_amd64.deb"
+          output_arch="amd64"
+          ;;
+       "rpm-x64")
+          output_type="rpm"
+          output_package="${output_name}-${output_version}-1.x86_64.rpm"
+          output_arch="x86_64"
+          ;;
+       "deb-arm64")
+          output_type="deb"
+          output_package="${output_name}_${output_version}-1_arm64.deb"
+          output_arch="arm64"
+          ;;
+       "rpm-arm64")
+          output_type="rpm"
+          output_package="${output_name}-${output_version}-1.aarch64.rpm"
+          output_arch="aarch64"
+          ;;
+   esac
 
   fpm --name "$output_name" \
     --package "$output_package" \
     --output-type "$output_type" \
     --version "$output_version" \
+    --architecture "$output_arch" \
     --iteration 1 \
     --maintainer "Datadog Packages <package@datadoghq.com>" \
     --vendor "Datadog <package@datadoghq.com>" \
@@ -33,7 +50,7 @@ function fpm_wrapper() {
   fi
 
   set +x
-  if [ "$PACKAGE_TYPE" = "deb-x64" ] ; then
+  if [ "$PACKAGE_TYPE" = "deb-x64" ] || [ "$PACKAGE_TYPE" = "deb-arm64" ] ; then
     # Sign deb package
 
     # The debsigs package can't be used directly because the GPG keys require a passphase

@@ -1,0 +1,3 @@
+ARG AGENT_BUILDIMAGE_VERSION
+
+FROM 486234852809.dkr.ecr.us-east-1.amazonaws.com/ci/datadog-agent-buildimages/deb_arm64:$AGENT_BUILDIMAGE_VERSION

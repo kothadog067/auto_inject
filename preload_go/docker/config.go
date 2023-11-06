@@ -76,8 +76,8 @@ func GetConfig(location string) Config {
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error loading autoinject config: %v\n", err)
 	}
-	// check host make sure it starts with unix://
-	if !strings.HasPrefix(cfg.Host, "unix:") {
+	// check host make sure it starts with unix:// or tcp://
+	if !strings.HasPrefix(cfg.Host, "unix:") && !strings.HasPrefix(cfg.Host, "tcp://") {
 		for {
 			newHost := strings.TrimPrefix(cfg.Host, "/")
 			if newHost == cfg.Host {
