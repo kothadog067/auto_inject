@@ -125,7 +125,7 @@ func TestCLIEvaluator_Process(t *testing.T) {
 						"DD_LOGS_INJECTION=true",
 						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
 						"DD_TAGS=_dd.injection.mode:docker",
-						"JAVA_TOOL_OPTIONS=-javaagent:" + LibrariesInstallBase + "/java/dd-java-agent.jar",
+						"JAVA_TOOL_OPTIONS=-javaagent:" + LibrariesInstallBase + "/java/dd-java-agent.jar -XX:+OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
 					},
 				},
 				Found: true,
