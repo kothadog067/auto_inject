@@ -76,12 +76,11 @@ The gitlab template creates three gitlab jobs:
 ### Run the release publishing job
 Click the play button on the appropriate job in the gitlab UI. This will trigger the creation of an `agent-release-management` pipeline. This step is manual to abide by the Package Release Guidelines.
 
-## Updating the build process: the docker container, packaging scripts from this repo, any templates from this repo
-
-It is not enough to change and merge the packaging scripts in this repo. A new docker container needs to be "promoted" for the new changes to apply to new pipelines. This ensures that work-in-process changes do not affect production releases of other packages.
+## Updating the build process
+**It is not enough to merge changes to the packaging scripts.** Packaging pipelines use the latest *promoted* version of the `Dockerfile.gitlab` container to run scripts. A new docker container needs to be "promoted" for new versions of the scripts to apply to new pipelines. This ensures that work-in-process changes do not affect production releases of other packages.
 
 ### Updating the docker container
-Whenever any of the docker files are changed, a `build_image [xxx]` job is run in gitlab for that pipeline. This job can also be manually run on any pipeline. After the job successfully completes, and you have verified the changes, you can "promote" the image by clicking the `Promote [xxx]` job in the gitlab ui.
+Whenever any of the docker files are changed, a `build_image [xxx]` job is run in gitlab for that pipeline. If only scripts are changed, the `build_image` job needs to be manually run. After the job successfully completes, and you have verified the changes, you can "promote" the image by clicking the `Promote [xxx]` job in the gitlab ui.
 
 > **WARNING**
 > Promoting an image makes it live for ALL packaging pipelines. Please ensure that there is no breakage. Updated packaging scripts should already be merged to the `main` branch
@@ -95,7 +94,7 @@ The packages created by this repo have special behavior that is different from o
 ### Package scripts
 `datadog-apm-inject` and `datadog-apm-library-all` use the package scripts of the current branch rather than the package scripts in the promoted gitlab job
 
-Similar, they use `packaging.yml` of the current branch rather than the published template
+Similarly, they use `packaging.yml` of the current branch rather than the published template
 
 ### Releasing
 #### datadog-apm-inject
