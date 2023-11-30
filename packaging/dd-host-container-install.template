@@ -84,6 +84,17 @@ else
     if [ -f "$daemon_config" ] && grep -q dd-shim $daemon_config; then
       $sudo_cmd sh -c "rm $daemon_config"
       echo "Removed $daemon_config"
+
+      # install a temporary docker daemon.json config to reset the default runtime to runc
+      if [ -z "$no_docker_reload" ]; then
+        $sudo_cmd sh -c "ln -s $BINARY_INSTALL_PATH/daemon-cleanup.json /etc/docker/daemon.json"
+        echo "Linked docker daemon-cleanup.json config"
+
+        service_control reload docker
+
+        $sudo_cmd sh -c "rm /etc/docker/daemon.json"
+      fi
+
     fi
 
     # Restore backup if it doesn't overwrite
