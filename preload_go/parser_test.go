@@ -316,6 +316,28 @@ func TestProcessor_Parser(t *testing.T) {
 			errMsg: "",
 		},
 		{
+			testName: "java_version",
+			f: func(props ConfigProps) (Config, error) {
+				return Config{
+					Tracing:             MakePointer(true),
+					ServiceLanguage:     "",
+					LogInjection:        MakePointer(true),
+					TracingSamplingRate: nil,
+					//ProfilingEnabled: true,
+				}, nil
+			},
+			pi: ProcessInfo{
+				FileName: "java",
+				Args:     []string{"java", "-version"},
+				Envs:     []string{"FOO=BAR", "DD_ENV=dev", "DD_SERVICE=my-service", "DD_VERSION=1.0"},
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{},
+				Found:       false,
+			},
+			errMsg: "skipping due to ignore rules for language java",
+		},
+		{
 			testName: "dotnet_undetected",
 			f: func(props ConfigProps) (Config, error) {
 				return Config{
