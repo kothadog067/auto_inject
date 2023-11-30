@@ -33,6 +33,7 @@ type LangProcessor interface {
 	// InstallationLocation returns the location where the tracer library is installed on the host file system
 	InstallationLocation() string
 	Version() string
+	Ignore(args []string, envs []string) bool
 }
 
 type ExtendedProcessor interface {
@@ -191,6 +192,16 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	if !ok {
 		return ProcessInfoResult{}, fmt.Errorf("unknown language %s", offsetInfo.language)
 	}
+
+	// if we don't have an offset location, just check the whole command line to see if the process should be ignored
+	var pos = offsetInfo.pos
+	if pos == -1 {
+		pos = 0
+	}
+	if lp.Ignore(pi.Args[pos:], pi.Envs) {
+		return ProcessInfoResult{}, fmt.Errorf("skipping due to ignore rules for language %s", offsetInfo.language)
+	}
+
 	info.ti.TracerVersion = lp.Version()
 	if !IsInstalled(cle.InstallationLocations[offsetInfo.language]) {
 		return ProcessInfoResult{}, fmt.Errorf("%s: %w", offsetInfo.language, ErrMissingLanguage)

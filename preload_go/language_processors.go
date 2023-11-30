@@ -44,6 +44,10 @@ func (DotNet) Names() []string {
 	return []string{"dotnet"}
 }
 
+func (DotNet) Ignore(args []string, envs []string) bool {
+	return false
+}
+
 // InstallationLocation returns the location where the tracer library is installed on the host file system
 func (DotNet) InstallationLocation() string {
 	return LibrariesInstallBase + "/dotnet/Datadog.Trace.ClrProfiler.Native.so"
@@ -131,6 +135,10 @@ func (Python) Names() []string {
 		"python3.9", "python3.8", "python3.7"}
 }
 
+func (Python) Ignore(args []string, envs []string) bool {
+	return false
+}
+
 // InstallationLocation returns the location where the tracer library is installed on the host file system
 func (Python) InstallationLocation() string {
 	return LibrariesInstallBase + "/python"
@@ -189,6 +197,10 @@ func (Node) Version() string {
 // Names returns a slice of the names of the launching process
 func (Node) Names() []string {
 	return []string{"node", "nodemon"}
+}
+
+func (Node) Ignore(args []string, envs []string) bool {
+	return false
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
@@ -257,6 +269,15 @@ func (Java) Version() string {
 // Names returns a slice of the names of the launching process
 func (Java) Names() []string {
 	return []string{"java"}
+}
+
+func (Java) Ignore(args []string, envs []string) bool {
+	for _, v := range args {
+		if v == "-version" {
+			return true
+		}
+	}
+	return false
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
@@ -430,6 +451,10 @@ func (Ruby) Version() string {
 // Names returns a slice of the names of the launching process
 func (Ruby) Names() []string {
 	return []string{"ruby", "bundle"}
+}
+
+func (Ruby) Ignore(args []string, envs []string) bool {
+	return false
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
