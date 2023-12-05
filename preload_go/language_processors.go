@@ -45,6 +45,13 @@ func (DotNet) Names() []string {
 }
 
 func (DotNet) Ignore(args []string, envs []string) bool {
+	// don't instrument if the tracer is already installed
+	for _, v := range envs {
+		if strings.HasPrefix(v, "CORECLR_PROFILER_PATH") &&
+			strings.Contains(v, "Datadog.Trace.ClrProfiler.Native.so") {
+			return true
+		}
+	}
 	return false
 }
 
@@ -274,6 +281,18 @@ func (Java) Names() []string {
 func (Java) Ignore(args []string, envs []string) bool {
 	for _, v := range args {
 		if v == "-version" {
+			return true
+		}
+		// don't instrument if javaagent is already there on the command line
+		if strings.HasPrefix(v, "-javaagent:") && strings.Contains(v, "dd-java-agent.jar") {
+			return true
+		}
+	}
+	// also don't instrument if the javaagent is there in the environment variable JAVA_TOOL_OPTIONS
+	for _, v := range envs {
+		if strings.HasPrefix(v, "JAVA_TOOL_OPTIONS") &&
+			strings.Contains(v, "-javaagent:") &&
+			strings.Contains(v, "dd-java-agent.jar") {
 			return true
 		}
 	}
