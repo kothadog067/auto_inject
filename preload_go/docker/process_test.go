@@ -130,6 +130,7 @@ func TestProcessor_Process(t *testing.T) {
 						Source:      "/opt/datadog/apm",
 						Options:     []string{"bind", "ro"},
 					},
+					{Destination: "/var/run/datadog/dsd.socket", Type: "none", Source: preload_go.DogstatsDSocketPath, Options: []string{"bind"}},
 				},
 			},
 			errMsg: "",
@@ -184,6 +185,7 @@ func TestProcessor_Process(t *testing.T) {
 						Source:      "/opt/datadog/apm",
 						Options:     []string{"bind", "ro"},
 					},
+					{Destination: "/var/run/datadog/dsd.socket", Type: "none", Source: preload_go.DogstatsDSocketPath, Options: []string{"bind"}},
 					{
 						Destination: "/etc/ld.so.preload",
 						Type:        "none",
