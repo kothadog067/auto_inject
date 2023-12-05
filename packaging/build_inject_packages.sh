@@ -33,6 +33,7 @@ fpm_wrapper datadog-apm-inject "$INJECT_VERSION" \
   ../preload_go/process="$BINARY_INSTALL_PATH/process" \
   ../preload_go/auto_inject_runc="$BINARY_INSTALL_PATH/auto_inject_runc" \
   generated/daemon.json="$BINARY_INSTALL_PATH/daemon.json" \
+  daemon-cleanup.json="$BINARY_INSTALL_PATH/daemon-cleanup.json" \
   generated/ld.so.preload="$BINARY_INSTALL_PATH/ld.so.preload" \
   common_functions.sh="$BINARY_INSTALL_PATH/common_functions.sh" \
   generated/dd-container-install="/usr/bin/dd-container-install" \

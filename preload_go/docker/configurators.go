@@ -63,6 +63,12 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 				Source:      preload_go.BaseApmPath,
 				Options:     []string{"bind", "ro"},
 			},
+			{
+				Destination: "/var/run/datadog/dsd.socket",
+				Type:        "none",
+				Source:      preload_go.DogstatsDSocketPath,
+				Options:     []string{"bind"},
+			},
 		}
 		if !isAlpine {
 			injectMounts = append(injectMounts, specs.Mount{
@@ -104,6 +110,12 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 				Type:        "none",
 				Source:      preload_go.BaseApmPath,
 				Options:     []string{"bind", "ro"},
+			},
+			{
+				Destination: "/var/run/datadog/dsd.socket",
+				Type:        "none",
+				Source:      preload_go.DogstatsDSocketPath,
+				Options:     []string{"bind"},
 			},
 		},
 	}, nil
