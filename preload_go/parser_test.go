@@ -323,7 +323,6 @@ func TestProcessor_Parser(t *testing.T) {
 					ServiceLanguage:     "",
 					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
-					//ProfilingEnabled: true,
 				}, nil
 			},
 			pi: ProcessInfo{
