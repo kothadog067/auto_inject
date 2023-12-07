@@ -1,6 +1,7 @@
 package preload_go
 
 import (
+	"os"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -692,6 +693,63 @@ func TestPythonScript_Match(t *testing.T) {
 			})
 			if match != d.match {
 				t.Errorf("expected %v, got %v", d.match, match)
+			}
+		})
+	}
+}
+
+func TestNodeIgnore(t *testing.T) {
+	dir, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("failed to get working directory: %v", err)
+	}
+	data := []struct {
+		name   string
+		env    []string
+		result bool
+	}{
+		{
+			name:   "empty_env",
+			env:    nil,
+			result: false,
+		},
+		{
+			name:   "env_no_pwd",
+			env:    []string{"FOO=BAR", "ABC=123"},
+			result: false,
+		},
+		{
+			name:   "env_has_pwd_no_pj",
+			env:    []string{"FOO=BAR", "ABC=123", "PWD=" + dir + "/testdata/pkgjson/no_pj"},
+			result: false,
+		},
+		{
+			name:   "env_has_pwd_has_pj_no_trace",
+			env:    []string{"FOO=BAR", "ABC=123", "PWD=" + dir + "/testdata/pkgjson/has_pj/no_trace"},
+			result: false,
+		},
+		{
+			name:   "env_has_pwd_has_pj_no_trace",
+			env:    []string{"FOO=BAR", "ABC=123", "PWD=" + dir + "/testdata/pkgjson/has_pj/no_trace"},
+			result: false,
+		},
+		{
+			name:   "env_has_pwd_has_pj_has_trace",
+			env:    []string{"FOO=BAR", "ABC=123", "PWD=" + dir + "/testdata/pkgjson/has_pj/has_trace"},
+			result: true,
+		},
+		{
+			name:   "env_has_pwd_has_pj_has_parent_trace",
+			env:    []string{"FOO=BAR", "ABC=123", "PWD=" + dir + "/testdata/pkgjson/has_pj/pj_parent"},
+			result: true,
+		},
+	}
+	n := Node{}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := n.Ignore(nil, d.env)
+			if d.result != result {
+				t.Errorf("expected %v, got %v", d.result, result)
 			}
 		})
 	}

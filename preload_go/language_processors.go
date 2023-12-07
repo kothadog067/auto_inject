@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/valyala/fastjson"
@@ -207,6 +208,35 @@ func (Node) Names() []string {
 }
 
 func (Node) Ignore(args []string, envs []string) bool {
+	// check package.json, see if it has dd-trace in it.
+	// first find it
+	wd := ""
+	for _, v := range envs {
+		if strings.HasPrefix(v, "PWD=") {
+			_, wd, _ = strings.Cut(v, "=")
+			break
+		}
+	}
+	if wd == "" {
+		// don't know the working directory, just quit
+		return false
+	}
+
+	// find package.json
+	for curWD := filepath.Clean(wd); len(curWD) > 1; curWD = filepath.Dir(curWD) {
+		curPkgJson := curWD + string(filepath.Separator) + "package.json"
+		f, err := os.Open(curPkgJson)
+		if err != nil {
+			continue
+		}
+		data, err := io.ReadAll(f)
+		if err != nil {
+			continue
+		}
+		defer f.Close()
+		return bytes.Contains(data, []byte("dd-trace"))
+	}
+
 	return false
 }
 
