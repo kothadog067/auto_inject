@@ -15,8 +15,11 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"runtime"
 	"sync/atomic"
 	"time"
+
+	"go.uber.org/zap"
 
 	"github.com/google/uuid"
 
@@ -28,6 +31,7 @@ type Client struct {
 	// URL for the Datadog agent telemetry endpoint
 	URL    string
 	Client *http.Client
+	Logger *zap.Logger
 }
 
 type ClientConfig struct {
@@ -37,7 +41,7 @@ type ClientConfig struct {
 
 // URL path is "telemetry/proxy/api/v2/apmtelemetry"
 
-func NewClient(config ClientConfig) *Client {
+func NewClient(config ClientConfig, logger *zap.Logger) *Client {
 	return &Client{
 		URL: config.URL,
 		Client: &http.Client{
@@ -60,6 +64,7 @@ func NewClient(config ClientConfig) *Client {
 			},
 			Timeout: 5 * time.Second,
 		},
+		Logger: logger,
 	}
 }
 
@@ -100,7 +105,7 @@ func (ms *MetricSender) buildMetricRequest(m metric, si ServiceInfo, ti TracerIn
 	r := ms.newRequest(si, ti)
 	payload := &Metrics{
 		Namespace:   "tracers",
-		LibLanguage: ti.Language,
+		LibLanguage: mapLanguage(ti.Language),
 		LibVersion:  ti.TracerVersion,
 	}
 	s := Series{
@@ -143,14 +148,15 @@ func (ms *MetricSender) newRequest(si ServiceInfo, ti TracerInfo) *Request {
 			Env:             si.Env,
 			ServiceVersion:  si.Version,
 			TracerVersion:   ti.TracerVersion,
-			LanguageName:    ti.Language,
+			LanguageName:    mapLanguage(ti.Language),
 			LanguageVersion: ti.LanguageVersion,
 		},
 		Host: Host{
-			Hostname:    hostname,
-			ContainerID: internal.ContainerID(),
-			OS:          osinfo.OSName(),
-			OSVersion:   osinfo.OSVersion(),
+			Hostname:     hostname,
+			ContainerID:  internal.ContainerID(),
+			OS:           osinfo.OSName(),
+			OSVersion:    osinfo.OSVersion(),
+			Architecture: runtime.GOARCH,
 		},
 	}
 }
@@ -161,6 +167,8 @@ func (c *Client) submit(ctx context.Context, r *Request) error {
 	if err != nil {
 		return err
 	}
+
+	c.Logger.Debug("request json", zap.String("request", string(b)))
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.URL, bytes.NewReader(b))
 	if err != nil {
@@ -223,7 +231,7 @@ func (ms *MetricSender) doSend(ctx context.Context, platform Platform, si Servic
 	err = ms.StatsClient.Count(fmt.Sprintf("datadog.apm.%s_lib_injection.%s", platform, status),
 		1,
 		[]string{
-			fmt.Sprintf("language:%s", ti.Language),
+			fmt.Sprintf("language:%s", mapLanguage(ti.Language)),
 			fmt.Sprintf("version:%s", ti.TracerVersion)},
 		1)
 	if err != nil {
@@ -244,3 +252,35 @@ const (
 	Docker Platform = "docker"
 	K8S    Platform = "k8s"
 )
+
+var langMap = map[string]string{
+	"java":          "jvm",
+	"buildpackjava": "jvm",
+	"mvn":           "jvm",
+	"node":          "nodejs",
+	"nodemon":       "nodejs",
+	"python":        "python",
+	"python3":       "python",
+	"python3.11":    "python",
+	"python3.10":    "python",
+	"python3.9":     "python",
+	"python3.8":     "python",
+	"python3.7":     "python",
+	"pythonscript":  "python",
+	"dotnet":        "dotnet",
+	"ruby":          "ruby",
+	"bundle":        "ruby",
+	"rubyscript":    "ruby",
+	// not supported yet, should never be used, but include anyway
+	"go":  "go",
+	"php": "php",
+	"cpp": "cpp",
+}
+
+func mapLanguage(in string) string {
+	out, ok := langMap[in]
+	if !ok {
+		return in
+	}
+	return out
+}
