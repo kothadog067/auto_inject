@@ -157,6 +157,22 @@ package-auto-inject-arm:
   script:
     - ./build_inject_packages.sh
 
+onboarding_tests:
+  stage: package
+  image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
+  tags: ["runner:main"]
+  needs: [ package-auto-inject-arm, package-auto-inject ]
+  rules:
+    - if: $INJECT_VERSION
+      when: on_success
+    - if: $CI_COMMIT_TAG =~ /^inject.*/
+      when: on_success
+    - when: manual
+      allow_failure: true
+  script:
+    - echo "Onboarding tests"
+    - ls
+
 package-all-package:
   extends: .package
   script:
