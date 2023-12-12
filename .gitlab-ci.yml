@@ -171,6 +171,8 @@ onboarding_tests:
   script:
     - echo "Onboarding tests"
     - ls packaging/
+    - git clone https://git@github.com/DataDog/system-tests.git system-tests
+    - ls system-tests/
 
 package-all-package:
   extends: .package
