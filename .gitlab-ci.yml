@@ -170,7 +170,7 @@ onboarding_tests:
       allow_failure: true
   script:
     - echo "Onboarding tests"
-    - ls
+    - ls packaging/
 
 package-all-package:
   extends: .package
