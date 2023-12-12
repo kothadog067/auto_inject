@@ -158,8 +158,8 @@ package-auto-inject-arm:
 
 onboarding_tests:
   stage: package
-  image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
-  tags: ["runner:main"]
+  image: 486234852809.dkr.ecr.us-east-1.amazonaws.com/ci/test-infra-definitions/runner:a58cc31c
+  tags: ["arch:amd64"]
   needs: [ package-auto-inject-arm, package-auto-inject ]
   rules:
     - if: $INJECT_VERSION
