@@ -172,7 +172,7 @@ onboarding_tests:
     TEST_LIBRARY: "nodejs"
     ONBOARDING_FILTER_ENV: "dev"
     ONBOARDING_FILTER_WEBLOG: "test-app-nodejs"
-    SCENARIO: "ONBOARDING_HOST"
+    SCENARIO: "ONBOARDING_HOST_INSTALL_MANUAL"
   before_script:
     - apt-get update
     - apt-get install -y jq
