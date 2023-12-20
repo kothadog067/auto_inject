@@ -198,6 +198,8 @@ onboarding_tests:
     - echo "Onboarding tests"
     - ls packaging/
     - git clone https://git@github.com/DataDog/system-tests.git system-tests
+    - cd system-tests && git checkout robertomonteromiguel/onboarding_install_packages_from_local_folder && cd ..
+
     - ls system-tests/
     - cp packaging/*.rpm system-tests/binaries
     - cp packaging/*.deb system-tests/binaries
