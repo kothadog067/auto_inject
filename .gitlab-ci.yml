@@ -169,7 +169,6 @@ onboarding_tests_host:
         - TEST_LIBRARY: ["java","nodejs","python","dotnet","ruby"]
   script:
     - git clone https://git@github.com/DataDog/system-tests.git system-tests
-    - cd system-tests && git checkout robertomonteromiguel/onboarding_install_packages_from_local_folder && cd ..
     - cp packaging/*.rpm system-tests/binaries
     - cp packaging/*.deb system-tests/binaries
     - ls system-tests/binaries
@@ -198,7 +197,6 @@ onboarding_tests_container:
           ONBOARDING_FILTER_WEBLOG: [test-app-ruby]
   script:
     - git clone https://git@github.com/DataDog/system-tests.git system-tests
-    - cd system-tests && git checkout robertomonteromiguel/onboarding_install_packages_from_local_folder && cd ..
     - cp packaging/*.rpm system-tests/binaries
     - cp packaging/*.deb system-tests/binaries
     - ls system-tests/binaries
