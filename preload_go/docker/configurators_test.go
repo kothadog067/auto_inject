@@ -3,7 +3,10 @@ package docker
 import (
 	"context"
 	"io"
+	"os"
 	"testing"
+
+	"golang.org/x/exp/slices"
 
 	"github.com/datadog/preload_go/telemetry"
 
@@ -32,14 +35,23 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 	if err != nil {
 		t.Error("expected no error, got", err)
 	}
+	mounts := []specs.Mount{
+		{Destination: preload_go.BaseApmPath, Type: "none", Source: preload_go.BaseApmPath, Options: []string{"bind", "ro"}},
+		{Destination: "/etc/ld.so.preload", Type: "none", Source: preload_go.BinaryInstallPath + "/ld.so.preload", Options: []string{"bind", "ro"}},
+	}
+	// if the dogstatsd socket is on this machine, add it to the list of mounts
+	if _, err := os.Stat(preload_go.DogstatsDSocketPath); err == nil {
+		mounts = slices.Insert(mounts, 1, specs.Mount{
+			Destination: preload_go.DefaultDSocketPath,
+			Type:        "none",
+			Source:      preload_go.DogstatsDSocketPath,
+			Options:     []string{"bind"}},
+		)
+	}
 	expectedCu := ConfigUpdates{
-		NewArgs:        cmdLine,
-		AdditionalEnvs: []string{"DD_CONFIG_SOURCES=BASIC", "DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=true", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=stderr", "DD_SERVICE=java"},
-		AdditionalMounts: []specs.Mount{
-			{Destination: preload_go.BaseApmPath, Type: "none", Source: preload_go.BaseApmPath, Options: []string{"bind", "ro"}},
-			{Destination: "/var/run/datadog/dsd.socket", Type: "none", Source: preload_go.DogstatsDSocketPath, Options: []string{"bind"}},
-			{Destination: "/etc/ld.so.preload", Type: "none", Source: preload_go.BinaryInstallPath + "/ld.so.preload", Options: []string{"bind", "ro"}},
-		},
+		NewArgs:          cmdLine,
+		AdditionalEnvs:   []string{"DD_CONFIG_SOURCES=BASIC", "DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=true", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=stderr", "DD_SERVICE=java"},
+		AdditionalMounts: mounts,
 	}
 	if diff := cmp.Diff(cu, expectedCu); diff != "" {
 		t.Error(diff)
