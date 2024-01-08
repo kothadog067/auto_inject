@@ -163,7 +163,8 @@ onboarding_tests_host:
   stage: package
   needs: [ package-auto-inject-arm, package-auto-inject ]
   allow_failure: true
-  variables:  
+  variables:
+    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines to speed up the build (only used in the nighly build)
     SCENARIO: ONBOARDING_HOST_INSTALL_MANUAL
   parallel:
       matrix:
@@ -183,6 +184,7 @@ onboarding_tests_container:
   needs: [ package-auto-inject-arm, package-auto-inject ]
   allow_failure: true
   variables:  
+    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines (only used in the nighly build)
     SCENARIO: ONBOARDING_CONTAINER_INSTALL_MANUAL
   parallel:
       matrix:
