@@ -27,6 +27,7 @@ jobs:
         run: |
           mkdir -p go_inject
           cp preload_go/launcher.preload.so go_inject
+          cp preload_go/musl-launcher.preload.so go_inject
           cp preload_go/process go_inject
           cp ld.so.preload go_inject
           cp preload_go/auto_inject_runc go_inject

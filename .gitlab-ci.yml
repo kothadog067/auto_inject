@@ -29,19 +29,20 @@ build-image:
         - gitlab/Dockerfile.*
     - when: manual
       allow_failure: true
-  tags: [ "runner:docker" ]
+  tags: [ "arch:amd64" ]
   image: $DOCKER_REGISTRY/docker:20.10.13
   parallel:
     matrix:
       - BUILD_NAME: [ gitlab, deb-x64, rpm-x64 ]
   script:
     - >
-      docker build 
+      docker buildx build 
       --tag $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$CI_PIPELINE_ID 
+      --platform linux/amd64
+      --push
       --build-arg AGENT_BUILDIMAGE_VERSION=$AGENT_BUILDIMAGE_VERSION
       --file gitlab/Dockerfile.$BUILD_NAME
       .
-    - docker push --all-tags $CI_DOCKER_IMAGE_BASE/$BUILD_NAME
 
 build-image-arm:
   stage: manual-images
@@ -51,19 +52,20 @@ build-image-arm:
         - gitlab/Dockerfile.*
     - when: manual
       allow_failure: true
-  tags: [ "runner:docker-arm", "platform:arm64"]
+  tags: [ "arch:arm64"]
   image: $DOCKER_REGISTRY/docker:20.10.13
   parallel:
     matrix:
       - BUILD_NAME: [ deb-arm64, rpm-arm64 ]
   script:
     - >
-      docker build 
+      docker buildx build 
       --tag $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$CI_PIPELINE_ID 
+      --platform linux/arm64
+      --push
       --build-arg AGENT_BUILDIMAGE_VERSION=$AGENT_BUILDIMAGE_VERSION
       --file gitlab/Dockerfile.$BUILD_NAME
       .
-    - docker push --all-tags $CI_DOCKER_IMAGE_BASE/$BUILD_NAME
 
 promote-image:
   stage: manual-images
@@ -81,7 +83,7 @@ promote-image:
 promote-image-arm:
   stage: manual-images
   when: manual
-  tags: [ "runner:docker-arm", "platform:arm64" ]
+  tags: [ "runner:docker-arm", "platform:arm64"]
   image: $DOCKER_REGISTRY/docker:20.10.13
   parallel:
     matrix:
@@ -93,6 +95,9 @@ promote-image-arm:
 
 .build-library:
   stage: build
+  variables:
+    FF_KUBERNETES_HONOR_ENTRYPOINT: 1
+  tags: [ "arch:amd64" ]
   script:
     - cd preload_go
     - make install
@@ -100,12 +105,15 @@ promote-image-arm:
   artifacts:
     paths:
       - preload_go/launcher.preload.so
+      - preload_go/musl-launcher.preload.so
       - preload_go/process
       - preload_go/auto_inject_runc
 
 .build-library-arm:
   stage: build
-  tags: [ "runner:docker-arm", "platform:arm64" ]
+  tags: [ "arch:arm64" ]
+  variables:
+    FF_KUBERNETES_HONOR_ENTRYPOINT: 1
   script:
     - cd preload_go
     - make install
@@ -113,6 +121,7 @@ promote-image-arm:
   artifacts:
     paths:
       - preload_go/launcher.preload.so
+      - preload_go/musl-launcher.preload.so
       - preload_go/process
       - preload_go/auto_inject_runc
 

@@ -20,12 +20,14 @@ jobs:
         run: |
           cd ld_preload
           gcc -std=c99 -o launcher.preload.so -shared launcher.preload.c -Wall -Wfatal-errors -fPIC -g -ldl
+          musl-gcc -std=c99 -o musl-launcher.preload.so -shared launcher.preload.c -Wall -Wfatal-errors -fPIC -g -ldl
           cd ..
 
       - name: Add artifacts to temp folder
         run: |
           mkdir -p inject
           cp ld_preload/launcher.preload.so inject
+          cp ld_preload/musl-launcher.preload.so inject
           cp ld.so.preload inject
           tar -cf inject.tar inject
 
