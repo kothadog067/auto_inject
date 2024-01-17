@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"slices"
 	"strings"
 
 	"github.com/valyala/fastjson"
@@ -273,10 +272,16 @@ func (Java) Names() []string {
 }
 
 func (Java) Ignore(args []string, envs []string) bool {
-	ignoreArgs := [5]string{"-version", "-Xshare:dump", "/usr/share/ca-certificates-java/ca-certificates-java.jar", "-help", "-showversion"}
 
+	ignoreArgs := map[string]bool{
+		"-version":     true,
+		"-Xshare:dump": true,
+		"/usr/share/ca-certificates-java/ca-certificates-java.jar": true,
+		"-help":        true,
+		"-showversion": true,
+	}
 	for _, v := range args {
-		if slices.Contains(ignoreArgs, v) {
+		if ignoreArgs[v] {
 			return true
 		}
 	}
