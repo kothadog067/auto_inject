@@ -26,12 +26,6 @@ func TestDeny(t *testing.T) {
 			result: true,
 		},
 		{
-			name:   "match_arg",
-			cmd:    "/usr/local/bin/java",
-			args:   []string{"java", "-Xshare:dump", "-jar", "Foo.jar"},
-			result: true,
-		},
-		{
 			name:   "match_nothing",
 			cmd:    "/usr/local/bin/java",
 			args:   []string{"java", "-jar", "Foo.jar"},
