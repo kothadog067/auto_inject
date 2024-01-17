@@ -2889,10 +2889,6 @@ var denyCmds = map[string]bool{
 	"command-not-found": true,
 }
 
-var denyArgs = map[string]bool{
-	"": true,
-}
-
 func Deny(check string, args []string) bool {
 	if denyFullPath[check] {
 		return true
@@ -2901,10 +2897,6 @@ func Deny(check string, args []string) bool {
 	if denyCmds[procName] {
 		return true
 	}
-	for _, v := range args {
-		if denyArgs[v] {
-			return true
-		}
-	}
+
 	return false
 }
