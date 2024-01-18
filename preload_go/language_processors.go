@@ -47,6 +47,7 @@ func (DotNet) Names() []string {
 func (DotNet) Ignore(args []string, envs []string) bool {
 	ignoreArgs := map[string]bool{
 		"build":   true,
+		"clean":   true,
 		"restore": true,
 		"publish": true,
 	}

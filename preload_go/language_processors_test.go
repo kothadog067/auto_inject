@@ -696,7 +696,7 @@ func TestPythonScript_Match(t *testing.T) {
 		})
 	}
 }
-func TestIgonore(t *testing.T) {
+func TestIgonoreJava(t *testing.T) {
 	bpj := Java{}
 	data := []struct {
 		name   string
@@ -714,6 +714,36 @@ func TestIgonore(t *testing.T) {
 			name:   "match_nothing",
 			cmd:    "/usr/local/bin/java",
 			args:   []string{"java", "-jar", "Foo.jar"},
+			result: false,
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := bpj.Ignore(d.args, []string{""})
+			if diff := cmp.Diff(result, d.result); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
+}
+func TestIgonoreDotnet(t *testing.T) {
+	bpj := DotNet{}
+	data := []struct {
+		name   string
+		cmd    string
+		args   []string
+		result bool
+	}{
+		{
+			name:   "match_ignore",
+			cmd:    "dotnet",
+			args:   []string{"dotnet", "build", "-c", "Release"},
+			result: true,
+		},
+		{
+			name:   "match_nothing",
+			cmd:    "dotnet",
+			args:   []string{"dotnet", " MinimalWebApp.dll"},
 			result: false,
 		},
 	}
