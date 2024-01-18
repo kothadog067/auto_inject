@@ -288,8 +288,6 @@ func (Java) Ignore(args []string, envs []string) bool {
 		"-version":     true,
 		"-Xshare:dump": true,
 		"/usr/share/ca-certificates-java/ca-certificates-java.jar": true,
-		"-help":        true,
-		"-showversion": true,
 	}
 	for _, v := range args {
 		if ignoreArgs[v] {
