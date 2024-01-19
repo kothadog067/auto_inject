@@ -51,11 +51,13 @@ func (DotNet) Ignore(args []string, envs []string) bool {
 		"restore": true,
 		"publish": true,
 	}
-	for _, v := range args {
-		if ignoreArgs[v] {
+	//Ignore only if the first arg match with the ignore list
+	if len(args) > 1 {
+		if ignoreArgs[args[1]] {
 			return true
 		}
 	}
+
 	return false
 }
 

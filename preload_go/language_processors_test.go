@@ -746,6 +746,12 @@ func TestIgonoreDotnet(t *testing.T) {
 			args:   []string{"dotnet", " MinimalWebApp.dll"},
 			result: false,
 		},
+		{
+			name:   "match_nothing_with_build_as_run_parameter",
+			cmd:    "dotnet",
+			args:   []string{"dotnet", "run", "--", "-p", "build"},
+			result: false,
+		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
