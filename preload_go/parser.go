@@ -54,7 +54,9 @@ func (pi ProcessInfo) FileReader() (io.ReadCloser, bool) {
 
 type ProcessInfoResult struct {
 	ProcessInfo
-	Found bool
+	Found   bool
+	Service string
+	Env     string
 }
 
 type ConfigReader interface {
@@ -98,6 +100,8 @@ func (p Processor) Parser(ctx context.Context, pi ProcessInfo) (ProcessInfoResul
 		return ProcessInfoResult{}, fmt.Errorf("error in parser finding service name and env: %w", err)
 	}
 	pir, err := p.CLE.Process(ctx, props, pi, p.ConfigReader)
+	pir.Service = props.Service
+	pir.Env = props.Env
 	return pir, err
 }
 

@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -87,6 +88,25 @@ func main() {
 	inFilename := os.Args[1]
 	inArgs := os.Args[2:]
 
+	// TODO: read from same yaml file above.
+	// TODO: for backwards compatibility, if the entry is not present, default to true
+	//       the agent installer must set tracing_enabled to false when installing by default
+	//       installing with DD_INSTRUMENTATION_ENABLED=true will set tracing_enabled to true
+	cfg.EnableConfig = getConfigRC("DD_SINGLE_STEP_CONFIG_DATA.json")
+	// tracing has been disabled on this host, nothing more to do
+	if !cfg.EnableConfig.TracingEnabled {
+		// TODO: still emit telemetry?
+		logger.Debug("tracing disabled; exiting")
+		// write output file and exit
+		err := writeFile(guid, inFilename, inArgs, inEnvp)
+		if err != nil {
+			logger.Error("error when writing file", zap.Error(err))
+			exitCode = 1
+			return
+		}
+		return
+	}
+
 	logger.Debug("arguments", zap.String("inFilename", inFilename), zap.Strings("envs", security.FilterEnvs(inEnvp)))
 
 	// check to see if the inFilename is on the deny list
@@ -141,7 +161,21 @@ func main() {
 		exitCode = 1
 		return
 	}
-	logger.Debug("results", zap.String("outFilename", updates.FileName), zap.Strings("envs", security.FilterEnvs(updates.Envs)))
+	logger.Debug("results", zap.String("outFilename", updates.FileName), zap.Strings("args", updates.Args), zap.Strings("envs", security.FilterEnvs(updates.Envs)))
+
+	for _, v := range cfg.EnableConfig.ServiceEnvConfigs {
+		if v.Service == updates.Service && v.Env == updates.Env && !v.TracingEnabled {
+			logger.Debug("tracing disabled for this service/env; exiting")
+			// write output file and exit
+			err := writeFile(guid, inFilename, inArgs, inEnvp)
+			if err != nil {
+				logger.Error("error when writing file", zap.Error(err))
+				exitCode = 1
+				return
+			}
+			return
+		}
+	}
 
 	// write output file
 	err = writeFile(guid, updates.FileName, updates.Args, updates.Envs)
@@ -149,6 +183,31 @@ func main() {
 		logger.Error("error when writing file", zap.Error(err))
 		exitCode = 1
 	}
+}
+
+type ServiceEnvConfig struct {
+	Service        string `json:"service"`
+	Env            string `json:"env"`
+	TracingEnabled bool   `json:"tracing_enabled"`
+}
+
+type TracingEnabledConfig struct {
+	TracingEnabled    bool               `json:"tracing_enabled"`
+	ServiceEnvConfigs []ServiceEnvConfig `json:"service_env_configs"`
+}
+
+func getConfigRC(path string) TracingEnabledConfig {
+	// get the config from the remote config service via a file the agent writes
+	f, err := os.Open(path)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error finding autoinject config: %v\n", err)
+	}
+	var cfg TracingEnabledConfig
+	err = json.NewDecoder(f).Decode(&cfg)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error loading autoinject config: %v\n", err)
+	}
+	return cfg
 }
 
 func buildConfigReader(logger *zap.Logger, cfg Config, configSources string) preload_go.ConfigReader {
@@ -180,6 +239,7 @@ type Config struct {
 	Env            string                   `yaml:"env"`
 	ConfigSources  string                   `yaml:"config_sources"`
 	ServiceConfigs []preload_go.NamedConfig `yaml:"service_configs"`
+	EnableConfig   TracingEnabledConfig     `yaml:"enable_config"`
 }
 
 var positive = map[string]bool{
