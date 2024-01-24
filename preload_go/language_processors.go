@@ -45,6 +45,19 @@ func (DotNet) Names() []string {
 }
 
 func (DotNet) Ignore(args []string, envs []string) bool {
+	ignoreArgs := map[string]bool{
+		"build":   true,
+		"clean":   true,
+		"restore": true,
+		"publish": true,
+	}
+	//Ignore only if the first arg match with the ignore list
+	if len(args) > 1 {
+		if ignoreArgs[args[1]] {
+			return true
+		}
+	}
+
 	return false
 }
 
@@ -272,8 +285,14 @@ func (Java) Names() []string {
 }
 
 func (Java) Ignore(args []string, envs []string) bool {
+
+	ignoreArgs := map[string]bool{
+		"-version":     true,
+		"-Xshare:dump": true,
+		"/usr/share/ca-certificates-java/ca-certificates-java.jar": true,
+	}
 	for _, v := range args {
-		if v == "-version" {
+		if ignoreArgs[v] {
 			return true
 		}
 	}

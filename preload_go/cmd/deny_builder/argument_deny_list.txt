@@ -1,2 +1,0 @@
--Xshare:dump
-/usr/share/ca-certificates-java/ca-certificates-java.jar
