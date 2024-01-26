@@ -92,7 +92,7 @@ func main() {
 	// TODO: for backwards compatibility, if the entry is not present, default to true
 	//       the agent installer must set tracing_enabled to false when installing by default
 	//       installing with DD_INSTRUMENTATION_ENABLED=true will set tracing_enabled to true
-	cfg.EnableConfig = getConfigRC("DD_SINGLE_STEP_CONFIG_DATA.json")
+	cfg.EnableConfig = getConfigRC("/opt/datadog/inject/inject_config.json")
 	// tracing has been disabled on this host, nothing more to do
 	if !cfg.EnableConfig.TracingEnabled {
 		// TODO: still emit telemetry?
