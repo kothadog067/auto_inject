@@ -8,6 +8,8 @@ libc = "0.2"
 ctor = "0.2"
 log = "0.4"
 nix = { version = "0.27.1", features = ["signal"]}
+serde = "1.0"
+serde_yaml = "0.9"
 
 
 [lib]
