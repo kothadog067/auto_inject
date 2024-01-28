@@ -1,0 +1,15 @@
+version: "3"
+
+services:
+  build:
+    build:
+      context: .
+      dockerfile: Dockerfile.rust
+    working_dir: /src
+    volumes:
+      - .:/src
+    # environment:
+      # - LD_PRELOAD=/src/target/release/libdd_hook.so
+      # echo "/src/target/release/libdd_hook.so" >> /etc/ld.so.preload
+      # cargo build --release && su testuser
+    command: "cargo build --release"

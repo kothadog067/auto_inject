@@ -1,0 +1,15 @@
+[package]
+name = "execve_hook"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+libc = "0.2"
+ctor = "0.2"
+log = "0.4"
+
+
+[lib]
+name = "dd_hook"
+path = "dd_hook.rs"
+crate-type = ["cdylib"]
