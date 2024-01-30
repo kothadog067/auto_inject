@@ -4,6 +4,11 @@ output_paths:
   - stderr
 env: dev
 config_sources: BASIC
+ignored_processes:
+  - /**/myprocess # Ignore myprocess for any location
+  - '**/myprocess' # Ignore myprocess for any location. It's the same as the previous line, but with single quotes (yml format)
+  - /home/myuser/myprocess # Ignore myprocess for this location
+  - /home/myuser/* # Ignore any process for this location
 service_configs:
 - name: ".*foo.*"
   config:

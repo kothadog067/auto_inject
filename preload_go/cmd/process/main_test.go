@@ -24,10 +24,11 @@ func Test_getConfig(t *testing.T) {
 			name:     "everything",
 			fileName: "testdata/all_fields.yaml",
 			config: Config{
-				LogLevel:      "debug",
-				OutputPaths:   []string{"stderr"},
-				Env:           "dev",
-				ConfigSources: "BASIC",
+				LogLevel:         "debug",
+				OutputPaths:      []string{"stderr"},
+				Env:              "dev",
+				ConfigSources:    "BASIC",
+				IgnoredProcesses: []string{"/**/myprocess", "**/myprocess", "/home/myuser/myprocess", "/home/myuser/*"},
 				ServiceConfigs: []preload_go.NamedConfig{
 					{
 						Name: ".*foo.*",
@@ -84,7 +85,8 @@ func Test_buildConfigReader(t *testing.T) {
 			name:   "all_set",
 			envVar: "LOCAL:/foo/bar",
 			cfg: Config{
-				ConfigSources: "BASIC",
+				ConfigSources:    "BASIC",
+				IgnoredProcesses: []string{},
 				ServiceConfigs: []preload_go.NamedConfig{
 					{
 						Name: ".*",
@@ -102,7 +104,8 @@ func Test_buildConfigReader(t *testing.T) {
 			name:   "all_set_env_off",
 			envVar: "OFF",
 			cfg: Config{
-				ConfigSources: "BASIC",
+				ConfigSources:    "BASIC",
+				IgnoredProcesses: []string{},
 				ServiceConfigs: []preload_go.NamedConfig{
 					{
 						Name: ".*",
@@ -126,7 +129,8 @@ func Test_buildConfigReader(t *testing.T) {
 			name:   "cfg_cs_service_configs_set",
 			envVar: "",
 			cfg: Config{
-				ConfigSources: "LOCAL:/foo/bar",
+				ConfigSources:    "LOCAL:/foo/bar",
+				IgnoredProcesses: []string{},
 				ServiceConfigs: []preload_go.NamedConfig{
 					{
 						Name: ".*",

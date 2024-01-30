@@ -17,6 +17,7 @@ require (
 	gocloud.dev v0.27.0
 	golang.org/x/sys v0.5.0
 	gopkg.in/yaml.v3 v3.0.1
+	github.com/bmatcuk/doublestar/v4 v4.6.1
 )
 
 require (
