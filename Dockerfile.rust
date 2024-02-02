@@ -3,6 +3,9 @@ FROM ubuntu:24.04
 RUN apt-get update && apt-get install -y \
     curl \
     gcc \
+    vim \
+    libssl-dev \
+    pkg-config \
     python3
 
 
@@ -10,9 +13,8 @@ RUN apt-get update && apt-get install -y \
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | bash -s -- -y
 ENV PATH="/root/.cargo/bin:${PATH}"
 
-# Add the Datadog apt repo
+# Add the Datadog apt repo but don't install anything
 RUN DD_INSTALL_ONLY=true DD_NO_AGENT_INSTALL=true  bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script_agent7.sh)"
-
 
 # Add a user to simulate production usage of the injector
 # (assuming users aren't running as root in their environments)

@@ -2,6 +2,8 @@ version: "3"
 
 services:
   build:
+    # Share local agent to send data
+    network_mode: "host"
     build:
       context: .
       dockerfile: Dockerfile.rust
@@ -12,4 +14,5 @@ services:
       # - LD_PRELOAD=/src/target/release/libdd_hook.so
       # echo "/src/target/release/libdd_hook.so" >> /etc/ld.so.preload
       # cargo build --release && su testuser
+      # DD_INJECT_LOG_LEVEL=debug
     command: "cargo build --release"
