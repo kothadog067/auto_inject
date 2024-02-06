@@ -23,7 +23,7 @@ import (
 
 func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 	logger := zap.NewNop()
-	cle := NewCommandLineEvaluator(logger, "", telemetry.Docker)
+	cle := NewCommandLineEvaluator(logger, "", telemetry.Docker, IgnoredArguments{})
 	tempDir := t.TempDir()
 	var cr ConfigReader = DefaultConfigReader{}
 	data := []struct {
@@ -393,7 +393,7 @@ func TestCle_telementrySender(t *testing.T) {
 	defer server.Close()
 	c := telemetry.NewClient(telemetry.ClientConfig{
 		URL: server.URL,
-	})
+	}, zap.NewNop())
 	ms := telemetry.MetricSender{
 		Client: c,
 	}
@@ -437,11 +437,11 @@ func TestCle_telementrySender(t *testing.T) {
 					Env:             "prod",
 					ServiceVersion:  "1.0",
 					TracerVersion:   "UNKNOWN",
-					LanguageName:    "java",
+					LanguageName:    "jvm",
 					LanguageVersion: "UNKNOWN",
 				},
 				Payload: map[string]any{
-					"lib_language": "java",
+					"lib_language": "jvm",
 					"lib_version":  "UNKNOWN",
 					"namespace":    "tracers",
 					"series": []any{
@@ -486,11 +486,11 @@ func TestCle_telementrySender(t *testing.T) {
 					Env:             "prod",
 					ServiceVersion:  "1.0",
 					TracerVersion:   "UNKNOWN",
-					LanguageName:    "java",
+					LanguageName:    "jvm",
 					LanguageVersion: "UNKNOWN",
 				},
 				Payload: map[string]any{
-					"lib_language": "java",
+					"lib_language": "jvm",
 					"lib_version":  "UNKNOWN",
 					"namespace":    "tracers",
 					"series": []any{

@@ -49,10 +49,11 @@ type Application struct {
 // Host is identifying information about the host on which the app
 // is running
 type Host struct {
-	ContainerID string `json:"container_id,omitempty"`
-	Hostname    string `json:"hostname,omitempty"`
-	OS          string `json:"os,omitempty"`
-	OSVersion   string `json:"os_version,omitempty"`
+	ContainerID  string `json:"container_id,omitempty"`
+	Hostname     string `json:"hostname,omitempty"`
+	OS           string `json:"os,omitempty"`
+	OSVersion    string `json:"os_version,omitempty"`
+	Architecture string `json:"architecture,omitempty"`
 	// TODO: Do we care about the kernel stuff? internal/osinfo gets most of
 	// this information in OSName/OSVersion
 	KernelName    string `json:"kernel_name,omitempty"`
@@ -111,7 +112,7 @@ type Series struct {
 	// language-specific.
 	//
 	// NOTE: If this field isn't present in the request, the API assumes
-	// assumed the metric is common. So we can't "omitempty" even though the
+	// the metric is common. So we can't "omitempty" even though the
 	// field is technically optional.
 	Common bool `json:"common"`
 }

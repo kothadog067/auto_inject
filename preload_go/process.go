@@ -33,7 +33,7 @@ type LangProcessor interface {
 	// InstallationLocation returns the location where the tracer library is installed on the host file system
 	InstallationLocation() string
 	Version() string
-	Ignore(args []string, envs []string) bool
+	Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) bool
 }
 
 type ExtendedProcessor interface {
@@ -43,6 +43,14 @@ type ExtendedProcessor interface {
 
 type Adjuster interface {
 	Adjust(args []string) (int, error)
+}
+
+type IgnoredArguments struct {
+	Java   []string `yaml:"Java"`
+	DotNet []string `yaml:"DotNet"`
+	Python []string `yaml:"Python"`
+	Node   []string `yaml:"Node"`
+	Ruby   []string `yaml:"Ruby"`
 }
 
 type CommandLineEvaluator struct {
@@ -55,9 +63,10 @@ type CommandLineEvaluator struct {
 	MS                    telemetry.MetricSender
 	Platform              telemetry.Platform
 	Alternatives          []ExtendedProcessor
+	IgnoredArguments      IgnoredArguments
 }
 
-func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, platform telemetry.Platform) CommandLineEvaluator {
+func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, platform telemetry.Platform, ignoredArguments IgnoredArguments) CommandLineEvaluator {
 
 	var client telemetry.StatClient
 	client, err := statsd.New("unix://"+DogstatsDSocketPath, statsd.WithMaxMessagesPerPayload(1))
@@ -70,10 +79,11 @@ func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, platform t
 		Languages:             map[string]LangProcessor{},
 		InstallationLocations: map[string]string{},
 		MS: telemetry.MetricSender{
-			Client:      telemetry.NewClient(telemetry.ClientConfig{URL: telemetryURL, UnixDomainSocketPath: UnixDomainSocketPath}),
+			Client:      telemetry.NewClient(telemetry.ClientConfig{URL: telemetryURL, UnixDomainSocketPath: UnixDomainSocketPath}, logger),
 			StatsClient: client,
 		},
-		Platform: platform,
+		Platform:         platform,
+		IgnoredArguments: ignoredArguments,
 	}
 	for _, lp := range []LangProcessor{Java{}, Node{}, Python{}, DotNet{}, MVN{}, Ruby{}} {
 		for _, name := range lp.Names() {
@@ -198,7 +208,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	if pos == -1 {
 		pos = 0
 	}
-	if lp.Ignore(pi.Args[pos:], pi.Envs) {
+	if lp.Ignore(pi.Args[pos:], pi.Envs, cle.IgnoredArguments) {
 		return ProcessInfoResult{}, fmt.Errorf("skipping due to ignore rules for language %s", offsetInfo.language)
 	}
 

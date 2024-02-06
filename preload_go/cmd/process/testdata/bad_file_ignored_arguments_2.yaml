@@ -1,0 +1,23 @@
+---
+log_level: debug
+env: dev1
+output_paths:
+  - stderr
+#Ignore arguments is not well defined, but the other parts of the file will be loaded correctly
+ignored_arguments:
+  - Java:
+    - -D1
+    - -D2
+  - Node:
+    - -node1
+    - -node2
+  - Dotnet:
+    - -dotnet1
+    - -dotnet2
+  - Python:
+    - -python1
+    - -python2
+  - Ruby:
+    - -ruby1
+    - -ruby2
+

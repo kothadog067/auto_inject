@@ -1,0 +1,25 @@
+---
+log_level: debug
+env: dev1
+output_paths:
+  - stderr
+#It's case sensitive. The ignored_arguments will no be applied, but the other parts of the file will be loaded correctly
+ignored_arguments:
+  java:
+    - -D1
+    - -D2
+  node:
+    - -node1
+    - -node2
+  dotnet:
+    - -dotnet1
+    - -dotnet2
+  python:
+    - -python1
+    - -python2
+  ruby:
+    - -ruby1
+    - -ruby2
+  no_exist:
+    - no_no_no
+

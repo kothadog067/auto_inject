@@ -7,7 +7,10 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"testing"
+
+	"go.uber.org/zap"
 
 	"github.com/DataDog/datadog-go/v5/statsd"
 
@@ -35,12 +38,13 @@ func TestMetricSender_Success(t *testing.T) {
 	defer server.Close()
 	c := NewClient(ClientConfig{
 		URL: server.URL,
-	})
+	}, zap.NewNop())
 	ms := MetricSender{
 		Client: c,
 		seqID:  0,
 	}
 	ms.Client.Client = server.Client()
+	ms.Client.Logger = zap.NewNop()
 	ms.StatsClient = &statsd.NoOpClient{}
 	data := []struct {
 		name                string
@@ -73,11 +77,11 @@ func TestMetricSender_Success(t *testing.T) {
 				Env:             "prod",
 				ServiceVersion:  "1.0",
 				TracerVersion:   "1.15",
-				LanguageName:    "java",
+				LanguageName:    "jvm",
 				LanguageVersion: "17",
 			},
 			expectedPayload: map[string]interface{}{
-				"lib_language": "java",
+				"lib_language": "jvm",
 				"lib_version":  "1.15",
 				"namespace":    "tracers",
 				"series": []interface{}{
@@ -115,11 +119,11 @@ func TestMetricSender_Success(t *testing.T) {
 				Env:             "dev",
 				ServiceVersion:  "2.0",
 				TracerVersion:   "1.10",
-				LanguageName:    "node",
+				LanguageName:    "nodejs",
 				LanguageVersion: "18",
 			},
 			expectedPayload: map[string]interface{}{
-				"lib_language": "node",
+				"lib_language": "nodejs",
 				"lib_version":  "1.10",
 				"namespace":    "tracers",
 				"series": []interface{}{
@@ -157,11 +161,11 @@ func TestMetricSender_Success(t *testing.T) {
 				Env:             "prod",
 				ServiceVersion:  "1.0",
 				TracerVersion:   "1.15",
-				LanguageName:    "java",
+				LanguageName:    "jvm",
 				LanguageVersion: "17",
 			},
 			expectedPayload: map[string]interface{}{
-				"lib_language": "java",
+				"lib_language": "jvm",
 				"lib_version":  "1.15",
 				"namespace":    "tracers",
 				"series": []interface{}{
@@ -199,11 +203,11 @@ func TestMetricSender_Success(t *testing.T) {
 				Env:             "dev",
 				ServiceVersion:  "2.0",
 				TracerVersion:   "1.10",
-				LanguageName:    "node",
+				LanguageName:    "nodejs",
 				LanguageVersion: "18",
 			},
 			expectedPayload: map[string]interface{}{
-				"lib_language": "node",
+				"lib_language": "nodejs",
 				"lib_version":  "1.10",
 				"namespace":    "tracers",
 				"series": []interface{}{
@@ -254,6 +258,7 @@ func TestMetricSender_Success(t *testing.T) {
 			Hostname:      "COMP-R7KPQVHGGQ",
 			OS:            "darwin",
 			OSVersion:     "13.1",
+			Architecture:  runtime.GOARCH,
 			KernelName:    "",
 			KernelRelease: "",
 			KernelVersion: "",

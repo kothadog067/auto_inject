@@ -4,6 +4,8 @@
 
 build: build-go
 	gcc -std=c99 -fPIC -o launcher.preload.so -shared ../preload_go_c/preload.c -Wall -Wfatal-errors -g -ldl
+	musl-gcc -std=c99 -fPIC -o musl-launcher.preload.so -shared ../preload_go_c/preload.c -Wall -Wfatal-errors -g -ldl
+
 
 build-go: generate test
 	CGO_ENABLED=0 go build ./cmd/process

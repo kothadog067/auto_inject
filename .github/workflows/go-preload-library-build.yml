@@ -17,6 +17,11 @@ jobs:
           cache: true
           cache-dependency-path: preload_go/go.sum
 
+      - name: Set up musl-gcc
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y musl-tools
+
       - name: Build
         run: |
           cd preload_go
@@ -27,6 +32,7 @@ jobs:
         run: |
           mkdir -p go_inject
           cp preload_go/launcher.preload.so go_inject
+          cp preload_go/musl-launcher.preload.so go_inject
           cp preload_go/process go_inject
           cp ld.so.preload go_inject
           cp preload_go/auto_inject_runc go_inject

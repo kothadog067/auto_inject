@@ -3,9 +3,11 @@ package docker
 import (
 	"context"
 	"errors"
+	"os"
 	"testing"
 
-	"github.com/DataDog/datadog-go/v5/statsd"
+	"golang.org/x/exp/slices"
+
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/opencontainers/runtime-spec/specs-go"
 
@@ -63,8 +65,7 @@ func TestProcessor_Process(t *testing.T) {
 					"java": "/",
 				},
 				MS: telemetry.MetricSender{
-					Client:      telemetry.NewClient(telemetry.ClientConfig{URL: "foo", UnixDomainSocketPath: preload_go.UnixDomainSocketPath}),
-					StatsClient: &statsd.NoOpClient{},
+					Client: telemetry.NewClient(telemetry.ClientConfig{URL: "foo", UnixDomainSocketPath: preload_go.UnixDomainSocketPath}, zap.NewNop()),
 				},
 				Platform:     telemetry.Docker,
 				Alternatives: nil,
@@ -130,7 +131,6 @@ func TestProcessor_Process(t *testing.T) {
 						Source:      "/opt/datadog/apm",
 						Options:     []string{"bind", "ro"},
 					},
-					{Destination: "/var/run/datadog/dsd.socket", Type: "none", Source: preload_go.DogstatsDSocketPath, Options: []string{"bind"}},
 				},
 			},
 			errMsg: "",
@@ -185,7 +185,6 @@ func TestProcessor_Process(t *testing.T) {
 						Source:      "/opt/datadog/apm",
 						Options:     []string{"bind", "ro"},
 					},
-					{Destination: "/var/run/datadog/dsd.socket", Type: "none", Source: preload_go.DogstatsDSocketPath, Options: []string{"bind"}},
 					{
 						Destination: "/etc/ld.so.preload",
 						Type:        "none",
@@ -251,6 +250,16 @@ func TestProcessor_Process(t *testing.T) {
 			if diff := cmp.Diff(spec.Root.Path, d.outSpec.Root.Path); diff != "" {
 				t.Error(diff)
 			}
+			// if the dogstatsd socket is on this machine, add it to the list of mounts
+			if _, err := os.Stat(preload_go.DogstatsDSocketPath); err == nil {
+				d.outSpec.Mounts = slices.Insert(d.outSpec.Mounts, 2, specs.Mount{
+					Destination: preload_go.DefaultDSocketPath,
+					Type:        "none",
+					Source:      preload_go.DogstatsDSocketPath,
+					Options:     []string{"bind"}},
+				)
+			}
+
 			if diff := cmp.Diff(spec.Mounts, d.outSpec.Mounts); diff != "" {
 				t.Error(diff)
 			}

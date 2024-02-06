@@ -11,7 +11,7 @@ jobs:
       - name: gofmt
         run: |
           if [ "$(gofmt -e -l . | wc -l)" -gt 0 ]; then
-            gofmt -e -l .
+            gofmt -d .
             exit 1
           fi
       - name: goimports
