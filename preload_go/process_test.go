@@ -23,7 +23,7 @@ import (
 
 func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 	logger := zap.NewNop()
-	cle := NewCommandLineEvaluator(logger, "", telemetry.Docker)
+	cle := NewCommandLineEvaluator(logger, "", telemetry.Docker, IgnoredArguments{})
 	tempDir := t.TempDir()
 	var cr ConfigReader = DefaultConfigReader{}
 	data := []struct {

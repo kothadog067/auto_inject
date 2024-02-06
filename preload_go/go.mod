@@ -4,6 +4,7 @@ go 1.18
 
 require (
 	github.com/DataDog/datadog-go/v5 v5.2.0
+	github.com/bmatcuk/doublestar/v4 v4.6.1
 	github.com/docker/docker v20.10.17+incompatible
 	github.com/google/go-cmp v0.5.9
 	github.com/google/uuid v1.3.0
@@ -17,7 +18,6 @@ require (
 	gocloud.dev v0.27.0
 	golang.org/x/sys v0.5.0
 	gopkg.in/yaml.v3 v3.0.1
-	github.com/bmatcuk/doublestar/v4 v4.6.1
 )
 
 require (

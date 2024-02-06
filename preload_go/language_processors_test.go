@@ -696,46 +696,64 @@ func TestPythonScript_Match(t *testing.T) {
 		})
 	}
 }
-func TestIgonoreJava(t *testing.T) {
+func TestIgnoreJava(t *testing.T) {
 	bpj := Java{}
 	data := []struct {
-		name   string
-		cmd    string
-		args   []string
-		result bool
+		name              string
+		cmd               string
+		args              []string
+		java_ignored_args []string
+		result            bool
 	}{
 		{
-			name:   "match_ignore",
-			cmd:    "/usr/local/bin/java",
-			args:   []string{"java", "-version"},
-			result: true,
+			name:              "match_ignore_builtIn",
+			cmd:               "/usr/local/bin/java",
+			args:              []string{"java", "-version"},
+			java_ignored_args: []string{},
+			result:            true,
 		},
 		{
-			name:   "match_nothing",
-			cmd:    "/usr/local/bin/java",
-			args:   []string{"java", "-jar", "Foo.jar"},
-			result: false,
+			name:              "match_nothing",
+			cmd:               "/usr/local/bin/java",
+			args:              []string{"java", "-jar", "Foo.jar"},
+			java_ignored_args: []string{},
+			result:            false,
+		},
+		{
+			name:              "match_ignore_by_user_args",
+			cmd:               "/usr/local/bin/java",
+			args:              []string{"java", "-DTEST=1", "-jar", "Foo.jar"},
+			java_ignored_args: []string{"-DTEST=2", "-DTEST=1"},
+			result:            true,
+		},
+		{
+			name:              "match_nothing_by_user_args",
+			cmd:               "/usr/local/bin/java",
+			args:              []string{"java", "-DTEST=1", "-jar", "Foo.jar"},
+			java_ignored_args: []string{"-DTEST=2", "-DTEST=11"},
+			result:            false,
 		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := bpj.Ignore(d.args, []string{""})
+			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Java: d.java_ignored_args})
 			if diff := cmp.Diff(result, d.result); diff != "" {
 				t.Error(diff)
 			}
 		})
 	}
 }
-func TestIgonoreDotnet(t *testing.T) {
+func TestIgnoreDotnet(t *testing.T) {
 	bpj := DotNet{}
 	data := []struct {
-		name   string
-		cmd    string
-		args   []string
-		result bool
+		name                string
+		cmd                 string
+		args                []string
+		dotnet_ignored_args []string
+		result              bool
 	}{
 		{
-			name:   "match_ignore",
+			name:   "match_builtin_ignore",
 			cmd:    "dotnet",
 			args:   []string{"dotnet", "build", "-c", "Release"},
 			result: true,
@@ -752,10 +770,213 @@ func TestIgonoreDotnet(t *testing.T) {
 			args:   []string{"dotnet", "run", "--", "-p", "build"},
 			result: false,
 		},
+		{
+			name:                "match_arg_ignore_by_user",
+			cmd:                 "dotnet",
+			args:                []string{"dotnet", "run", "--", "-p", "build"},
+			dotnet_ignored_args: []string{"build"},
+			result:              true,
+		},
+		{
+			name:                "no_match_arg_ignore_by_user",
+			cmd:                 "dotnet",
+			args:                []string{"dotnet", "run", "--", "-p", "build"},
+			dotnet_ignored_args: []string{"builds"},
+			result:              false,
+		},
+		{
+			name:                "match_arg_ignore_by_user2",
+			cmd:                 "dotnet",
+			args:                []string{"dotnet", "run", "--", "-p", "/Users/user/Pictures"},
+			dotnet_ignored_args: []string{"/Users/user/Pictures"},
+			result:              true,
+		},
+		{
+			name:                "match_arg_ignore_by_user3",
+			cmd:                 "dotnet",
+			args:                []string{"dotnet", "run", "/MySetting:SomeValue=123"},
+			dotnet_ignored_args: []string{"/MySetting:SomeValue=123"},
+			result:              true,
+		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := bpj.Ignore(d.args, []string{""})
+			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{DotNet: d.dotnet_ignored_args})
+			if diff := cmp.Diff(result, d.result); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
+}
+
+func TestIgnorePython(t *testing.T) {
+	bpj := Python{}
+	data := []struct {
+		name                string
+		cmd                 string
+		args                []string
+		python_ignored_args []string
+		result              bool
+	}{
+		{
+			name:   "match_nothing",
+			cmd:    "python",
+			args:   []string{"python", "-c", "print('Real Python')"},
+			result: false,
+		},
+		{
+			name:                "match_ignore",
+			cmd:                 "python",
+			args:                []string{"python", "myscript.py", "arg1", "arg2", "arg3"},
+			python_ignored_args: []string{"arg1", "arg33", "arg55"},
+			result:              true,
+		},
+		{
+			name:                "match_ignore_python2",
+			cmd:                 "python2",
+			args:                []string{"python2", "myscript.py", "arg1", "arg2", "arg3"},
+			python_ignored_args: []string{"arg1", "arg33", "arg55"},
+			result:              true,
+		},
+		{
+			name:                "match_ignore_python3",
+			cmd:                 "python3",
+			args:                []string{"python3", "myscript.py", "arg1", "arg2", "arg3"},
+			python_ignored_args: []string{"arg1", "arg33", "arg55"},
+			result:              true,
+		},
+		{
+			name:                "match_nothing_by_user",
+			cmd:                 "python",
+			args:                []string{"python", "myscript.py", "arg1", "arg2", "arg3"},
+			python_ignored_args: []string{"arg11", "arg33", "arg55"},
+			result:              false,
+		},
+		{
+			name:                "match_ignore_2",
+			cmd:                 "python",
+			args:                []string{"python", "myscript.py", "--help"},
+			python_ignored_args: []string{"--help"},
+			result:              true,
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Python: d.python_ignored_args})
+			if diff := cmp.Diff(result, d.result); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
+}
+
+func TestIgnoreNodejs(t *testing.T) {
+	bpj := Node{}
+	data := []struct {
+		name              string
+		cmd               string
+		args              []string
+		node_ignored_args []string
+		result            bool
+	}{
+		{
+			name:   "match_nothing",
+			cmd:    "node",
+			args:   []string{"node", "example.js", "-a", "-b", "-c"},
+			result: false,
+		},
+		{
+			name:              "match_ignore_by_user",
+			cmd:               "node",
+			args:              []string{"node", "example.js", "-a", "-b", "-c"},
+			node_ignored_args: []string{"-c"},
+			result:            true,
+		},
+		{
+			name:              "match_ignore_by_user_2",
+			cmd:               "node",
+			args:              []string{"node", "example.js", "-a", "-b", "-c"},
+			node_ignored_args: []string{"-a", "-b", "-c", "-d"},
+			result:            true,
+		},
+		{
+			name:              "match_nothing_by_user",
+			cmd:               "node",
+			args:              []string{"node", "example.js", "-a", "-b", "-c"},
+			node_ignored_args: []string{"-w", "-x", "-y", "-z"},
+			result:            false,
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Node: d.node_ignored_args})
+			if diff := cmp.Diff(result, d.result); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
+}
+func TestIgnoreRuby(t *testing.T) {
+	bpj := Ruby{}
+	data := []struct {
+		name              string
+		cmd               string
+		args              []string
+		ruby_ignored_args []string
+		result            bool
+	}{
+		{
+			name:   "match_nothing",
+			cmd:    "ruby",
+			args:   []string{"ruby", "-w", "-", "Hello World"},
+			result: false,
+		},
+		{
+			name:   "match_nothing_1",
+			cmd:    "ruby",
+			args:   []string{"ruby", "my_cat.rb", "test1", "test2"},
+			result: false,
+		},
+		{
+			name:              "match_ignore_by_user",
+			cmd:               "ruby",
+			args:              []string{"ruby", "my_cat.rb", "test1", "test2"},
+			ruby_ignored_args: []string{"test2"},
+			result:            true,
+		},
+		{
+			name:              "match_nothing_by_user",
+			cmd:               "ruby",
+			args:              []string{"ruby", "my_cat.rb", "test1", "test2"},
+			ruby_ignored_args: []string{"test22"},
+			result:            false,
+		},
+
+		{
+			name:              "match_ignore_by_user_1",
+			cmd:               "ruby",
+			args:              []string{"ruby", "names.rb", "--name", "pepe"},
+			ruby_ignored_args: []string{"--name"},
+			result:            true,
+		},
+		{
+			name:              "match_bundle_nothing",
+			cmd:               "bundle",
+			args:              []string{"bundle", "config", "build.pg", "--with-pg-config=/path/to/pg_config"},
+			ruby_ignored_args: []string{"test2"},
+			result:            false,
+		},
+		{
+			name:              "match_bundle_ignore",
+			cmd:               "bundle",
+			args:              []string{"bundle", "config", "build.pg", "--with-pg-config=/path/to/pg_config"},
+			ruby_ignored_args: []string{"--with-pg-config=/path/to/pg_config"},
+			result:            true,
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Ruby: d.ruby_ignored_args})
 			if diff := cmp.Diff(result, d.result); diff != "" {
 				t.Error(diff)
 			}

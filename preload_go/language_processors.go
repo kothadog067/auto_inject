@@ -44,7 +44,7 @@ func (DotNet) Names() []string {
 	return []string{"dotnet"}
 }
 
-func (DotNet) Ignore(args []string, envs []string) bool {
+func (DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) bool {
 	ignoreArgs := map[string]bool{
 		"build":   true,
 		"clean":   true,
@@ -58,7 +58,7 @@ func (DotNet) Ignore(args []string, envs []string) bool {
 		}
 	}
 
-	return false
+	return IgnoreUserArgs(args, ignoredArguments.DotNet)
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
@@ -135,6 +135,27 @@ func buildTraceServiceMapping(entries []TracingServiceMapEntry) string {
 	return strings.Join(temp, ", ")
 }
 
+// IgnoreUserArgs is a common function to check if the command args match with the ignored args
+// Simple example, we can set the parameter "-Dparam=1", and if we find this parameter as the command args, we won't inject the library.
+func IgnoreUserArgs(args []string, ignoredUserArgs []string) bool {
+
+	if len(ignoredUserArgs) == 0 {
+		return false
+	}
+
+	argMap := map[string]bool{}
+	for _, v := range args {
+		argMap[v] = true
+	}
+	for _, v := range ignoredUserArgs {
+		if argMap[v] {
+			return true
+		}
+	}
+
+	return false
+}
+
 type Python struct{}
 
 func (Python) Version() string {
@@ -148,8 +169,8 @@ func (Python) Names() []string {
 		"python3.9", "python3.8", "python3.7"}
 }
 
-func (Python) Ignore(args []string, envs []string) bool {
-	return false
+func (Python) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) bool {
+	return IgnoreUserArgs(args, ignoredArguments.Python)
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
@@ -212,8 +233,8 @@ func (Node) Names() []string {
 	return []string{"node", "nodemon"}
 }
 
-func (Node) Ignore(args []string, envs []string) bool {
-	return false
+func (Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) bool {
+	return IgnoreUserArgs(args, ignoredArguments.Node)
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
@@ -284,19 +305,22 @@ func (Java) Names() []string {
 	return []string{"java"}
 }
 
-func (Java) Ignore(args []string, envs []string) bool {
+func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) bool {
 
 	ignoreArgs := map[string]bool{
 		"-version":     true,
 		"-Xshare:dump": true,
 		"/usr/share/ca-certificates-java/ca-certificates-java.jar": true,
 	}
+
+	//Check simple args on builtIn list.
 	for _, v := range args {
 		if ignoreArgs[v] {
 			return true
 		}
 	}
-	return false
+
+	return IgnoreUserArgs(args, ignoredArguments.Java)
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
@@ -472,8 +496,8 @@ func (Ruby) Names() []string {
 	return []string{"ruby", "bundle"}
 }
 
-func (Ruby) Ignore(args []string, envs []string) bool {
-	return false
+func (Ruby) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) bool {
+	return IgnoreUserArgs(args, ignoredArguments.Ruby)
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system

@@ -29,6 +29,7 @@ func Test_getConfig(t *testing.T) {
 				Env:              "dev",
 				ConfigSources:    "BASIC",
 				IgnoredProcesses: []string{"/**/myprocess", "**/myprocess", "/home/myuser/myprocess", "/home/myuser/*"},
+				IgnoredArguments: preload_go.IgnoredArguments{Java: []string{"-D1", "-D2"}, Node: []string{"-node1", "-node2"}, DotNet: []string{"-dotnet1", "-dotnet2"}, Python: []string{"-python1", "-python2"}, Ruby: []string{"-ruby1", "-ruby2"}},
 				ServiceConfigs: []preload_go.NamedConfig{
 					{
 						Name: ".*foo.*",
@@ -62,6 +63,40 @@ func Test_getConfig(t *testing.T) {
 			name:     "no_file",
 			fileName: "testdata/no_file.yaml", // file isn't there
 			config:   getDefaultConfig(),
+		},
+		{
+			name:     "minimal_file",
+			fileName: "testdata/minimal_fields.yaml",
+			config: Config{
+				LogLevel:      "debug",
+				OutputPaths:   []string{"stderr"},
+				ConfigSources: "BASIC",
+			},
+		},
+		{
+			name:     "bad_file_ignored_processes",
+			fileName: "testdata/bad_file_ignored_processes.yaml",
+			config:   getDefaultConfig(),
+		},
+		{
+			name:     "bad_file_ignored_arguments",
+			fileName: "testdata/bad_file_ignored_arguments.yaml",
+			config: Config{
+				LogLevel:      "debug",
+				Env:           "dev1",
+				OutputPaths:   []string{"stderr"},
+				ConfigSources: "BASIC",
+			},
+		},
+		{
+			name:     "bad_file_ignored_arguments_2",
+			fileName: "testdata/bad_file_ignored_arguments_2.yaml",
+			config: Config{
+				LogLevel:      "debug",
+				Env:           "dev1",
+				OutputPaths:   []string{"stderr"},
+				ConfigSources: "BASIC",
+			},
 		},
 	}
 	for _, d := range data {

@@ -42,10 +42,16 @@ const (
 	// ignoredProcesses: to set a list of processes(seperated by comma) to be ignored from instrumentation.
 	//					 We can use file path simple regex https://pkg.go.dev/path/filepath@go1.21.6#Match
 	//					 We support double star (**) matches in golang's path.Match. See https://github.com/bmatcuk/doublestar
-	configSources    = "DD_CONFIG_SOURCES"
-	debug            = "DD_APM_INSTRUMENTATION_DEBUG"
-	outputPaths      = "DD_APM_INSTRUMENTATION_OUTPUT_PATHS"
-	ignoredProcesses = "DD_IGNORED_PROCESSES"
+	// Use <lag>IgnoredArgs to set a list of arguments(seperated by comma). If a <lang> command contains one of these args the process will be ignored from instrumentation.
+	configSources     = "DD_CONFIG_SOURCES"
+	debug             = "DD_APM_INSTRUMENTATION_DEBUG"
+	outputPaths       = "DD_APM_INSTRUMENTATION_OUTPUT_PATHS"
+	ignoredProcesses  = "DD_IGNORED_PROCESSES"
+	javaIgnoredArgs   = "DD_JAVA_IGNORED_ARGS"
+	dotnetIgnoredArgs = "DD_DOTNET_IGNORED_ARGS"
+	nodeIgnoredArgs   = "DD_NODE_IGNORED_ARGS"
+	rubyIgnoredArgs   = "DD_RUBY_IGNORED_ARGS"
+	pythonIgnoredArgs = "DD_PYTHON_IGNORED_ARGS"
 )
 
 //go:generate go run ../deny_builder
@@ -70,6 +76,21 @@ func main() {
 	}
 	if val, ok := os.LookupEnv(ignoredProcesses); ok {
 		cfg.IgnoredProcesses = strings.Split(val, ",")
+	}
+	if val, ok := os.LookupEnv(javaIgnoredArgs); ok {
+		cfg.IgnoredArguments.Java = strings.Split(val, ",")
+	}
+	if val, ok := os.LookupEnv(dotnetIgnoredArgs); ok {
+		cfg.IgnoredArguments.DotNet = strings.Split(val, ",")
+	}
+	if val, ok := os.LookupEnv(nodeIgnoredArgs); ok {
+		cfg.IgnoredArguments.Node = strings.Split(val, ",")
+	}
+	if val, ok := os.LookupEnv(rubyIgnoredArgs); ok {
+		cfg.IgnoredArguments.Ruby = strings.Split(val, ",")
+	}
+	if val, ok := os.LookupEnv(pythonIgnoredArgs); ok {
+		cfg.IgnoredArguments.Python = strings.Split(val, ",")
 	}
 
 	logger, err := configureLogger(cfg)
@@ -138,7 +159,7 @@ func main() {
 	if val, ok := os.LookupEnv("DD_INJECT_SENDER_TYPE"); ok {
 		platform = telemetry.Platform(val)
 	}
-	cle := preload_go.NewCommandLineEvaluator(logger, "http://localhost/telemetry/proxy/api/v2/apmtelemetry", platform)
+	cle := preload_go.NewCommandLineEvaluator(logger, "http://localhost/telemetry/proxy/api/v2/apmtelemetry", platform, cfg.IgnoredArguments)
 	p := preload_go.Processor{
 		Logger:       logger,
 		ConfigReader: cr,
@@ -193,12 +214,13 @@ func buildConfigReader(logger *zap.Logger, cfg Config, configSources string) pre
 }
 
 type Config struct {
-	LogLevel         string                   `yaml:"log_level"`
-	OutputPaths      []string                 `yaml:"output_paths"`
-	Env              string                   `yaml:"env"`
-	ConfigSources    string                   `yaml:"config_sources"`
-	ServiceConfigs   []preload_go.NamedConfig `yaml:"service_configs"`
-	IgnoredProcesses []string                 `yaml:"ignored_processes"`
+	LogLevel         string                      `yaml:"log_level"`
+	OutputPaths      []string                    `yaml:"output_paths"`
+	Env              string                      `yaml:"env"`
+	ConfigSources    string                      `yaml:"config_sources"`
+	ServiceConfigs   []preload_go.NamedConfig    `yaml:"service_configs"`
+	IgnoredProcesses []string                    `yaml:"ignored_processes"`
+	IgnoredArguments preload_go.IgnoredArguments `yaml:"ignored_arguments"`
 }
 
 var positive = map[string]bool{
@@ -211,12 +233,10 @@ var positive = map[string]bool{
 
 func getDefaultConfig() Config {
 	return Config{
-		LogLevel:         "off",
-		OutputPaths:      []string{"stderr"},
-		ConfigSources:    "BASIC",
-		Env:              "",
-		IgnoredProcesses: []string{},
-	}
+		LogLevel:      "off",
+		OutputPaths:   []string{"stderr"},
+		ConfigSources: "BASIC",
+		Env:           ""}
 }
 
 func getConfig(path string) Config {

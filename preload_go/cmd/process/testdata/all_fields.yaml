@@ -9,6 +9,22 @@ ignored_processes:
   - '**/myprocess' # Ignore myprocess for any location. It's the same as the previous line, but with single quotes (yml format)
   - /home/myuser/myprocess # Ignore myprocess for this location
   - /home/myuser/* # Ignore any process for this location
+ignored_arguments:
+  Java:
+    - -D1
+    - -D2
+  Node:
+    - -node1
+    - -node2
+  DotNet:
+    - -dotnet1
+    - -dotnet2
+  Python:
+    - -python1
+    - -python2
+  Ruby:
+    - -ruby1
+    - -ruby2
 service_configs:
 - name: ".*foo.*"
   config:

@@ -1,0 +1,9 @@
+---
+log_level: debug
+output_paths:
+  - stderr
+env: dev
+config_sources: BASIC
+ignored_processes:
+  - **/myprocess #Should wrap between single quotes (if the line start by *)
+  otherone #Bad format

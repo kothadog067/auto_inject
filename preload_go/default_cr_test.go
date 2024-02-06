@@ -245,7 +245,7 @@ func TestCLIEvaluator_Process(t *testing.T) {
 	// test with default cr
 	cr := DefaultConfigReader{}
 	logger := zap.NewNop()
-	cle := NewCommandLineEvaluator(logger, "", telemetry.Docker)
+	cle := NewCommandLineEvaluator(logger, "", telemetry.Docker, IgnoredArguments{})
 	// put in placeholder install locations
 	tempDir := t.TempDir()
 	replacementLocations := map[string]string{}
