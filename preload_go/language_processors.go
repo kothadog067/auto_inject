@@ -1,6 +1,7 @@
 package preload_go
 
 import (
+	"bufio"
 	"bytes"
 	"errors"
 	"fmt"
@@ -243,6 +244,11 @@ func (Node) Names() []string {
 }
 
 func (Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) bool {
+	// first check if we should ignore based on args
+	if IgnoreUserArgs(args, ignoredArguments.Node) {
+		return true
+	}
+
 	// check package.json, see if it has dd-trace in it.
 	// first find it
 	wd := ""
@@ -257,22 +263,28 @@ func (Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 		return false
 	}
 
-	// find package.json
+	// find package.json, see if already instrumented
+	// whatever is the first package.json that we find, we use
+	// we keep checking up to the root of the file system
 	for curWD := filepath.Clean(wd); len(curWD) > 1; curWD = filepath.Dir(curWD) {
 		curPkgJson := curWD + string(filepath.Separator) + "package.json"
 		f, err := os.Open(curPkgJson)
 		if err != nil {
 			continue
 		}
-		data, err := io.ReadAll(f)
-		if err != nil {
-			continue
+		scan := bufio.NewScanner(f)
+		for scan.Scan() {
+			if bytes.Contains(scan.Bytes(), []byte("dd-trace")) {
+				_ = f.Close()
+				return true
+			}
 		}
-		defer f.Close()
-		return bytes.Contains(data, []byte("dd-trace"))
+		// intentionally ignoring error here
+		_ = f.Close()
+		return false
 	}
 
-	return IgnoreUserArgs(args, ignoredArguments.Node)
+	return false
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system

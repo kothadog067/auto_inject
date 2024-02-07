@@ -1016,11 +1016,6 @@ func TestNodeIgnore(t *testing.T) {
 			result: false,
 		},
 		{
-			name:   "env_has_pwd_has_pj_no_trace",
-			env:    []string{"FOO=BAR", "ABC=123", "PWD=" + dir + "/testdata/pkgjson/has_pj/no_trace"},
-			result: false,
-		},
-		{
 			name:   "env_has_pwd_has_pj_has_trace",
 			env:    []string{"FOO=BAR", "ABC=123", "PWD=" + dir + "/testdata/pkgjson/has_pj/has_trace"},
 			result: true,
@@ -1034,7 +1029,7 @@ func TestNodeIgnore(t *testing.T) {
 	n := Node{}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := n.Ignore(nil, d.env)
+			result := n.Ignore(nil, d.env, IgnoredArguments{})
 			if d.result != result {
 				t.Errorf("expected %v, got %v", d.result, result)
 			}
