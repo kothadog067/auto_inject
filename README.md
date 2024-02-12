@@ -237,3 +237,26 @@ run the sample apps and a small postgres database. You can build and run these a
 6. Confirm/fix on Mac OS.
 7. See if these techniques work with ECS.
 8. See if we can get these techniques to work with the datadog-agent in a docker container.
+
+
+## Integration tests
+
+To run the integration tests locally you just need:
+
+- Docker
+- Pytest (Python 3.11+ recommended)
+
+### Setup
+
+```bash
+$ python3 -m venv .venv
+$ source .venv/bin/activate
+$ pip install -r requirements.txt
+```
+
+
+### Running the tests
+
+```bash
+$ pytest
+```
