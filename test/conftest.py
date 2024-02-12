@@ -5,60 +5,47 @@ from .docker import arch, docker_build, docker_run
 
 
 @pytest.fixture(scope="session")
-def build_inject_go(tmp_path_factory):
+def build_inject(tmp_path_factory):
     dockerfile = f"""
 FROM ubuntu:24.04
 
-RUN apt-get update && apt-get install -y curl
+RUN apt-get update && apt-get install -y \
+    curl \
+    build-essential \
+    gcc \
+    musl-dev \
+    musl-tools \
+    uuid-dev
 RUN curl -L -o go.tgz https://golang.org/dl/go1.21.6.linux-{arch()}.tar.gz
 RUN tar -C /usr/local -xzf go.tgz
-ENV PATH="/usr/local/go/bin:$PATH"
+ENV PATH="/usr/local/go/bin:/root/go/bin/:$PATH"
 
 # Cache dependencies to speed up builds
 RUN mkdir -p /src/preload_go
 ADD ./preload_go/go.mod ./preload_go/go.sum /src/preload_go/
 RUN cd /src/preload_go && go mod download
 
-ADD ./preload_go /src
-WORKDIR /src
-RUN go build -o /process ./cmd/process
-"""
-    dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
-    dockerfile_path.write_text(dockerfile)
-    return docker_build("ddinject-go", dockerfile_path, ".")
-
-
-@pytest.fixture(scope="session")
-def build_inject_c(tmp_path_factory):
-    dockerfile = f"""
-FROM ubuntu:24.04
-
-RUN apt-get update && apt-get install -y \
-    curl \
-    gcc \
-    uuid-dev
-
 ADD . /src
-RUN gcc -std=c99 -o /libdd_hook.so -shared /src/preload_go_c/preload.c -Wall -Wfatal-errors -fPIC -g -ldl -luuid
+WORKDIR /src
+RUN cd preload_go && make install && make build
 """
     dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
     dockerfile_path.write_text(dockerfile)
-    return docker_build("ddinject-c", dockerfile_path, ".")
+    return docker_build("ddinjector", dockerfile_path, ".")
 
 
 @pytest.fixture(scope="session")
-def build_inject_image(build_inject_go, build_inject_c, tmp_path_factory, docker_network):
+def build_inject_image(build_inject, tmp_path_factory, docker_network):
 
     def _build_inject_image(image, image_contents):
         dockerfile = f"""
-FROM {build_inject_go.image} AS base-go
-FROM {build_inject_c.image} AS base-c
+FROM {build_inject.image} AS base
 
 {image_contents}
 
 # Install the injector
-COPY --from=base-go /process /opt/datadog/apm/inject/process
-COPY --from=base-c /libdd_hook.so /opt/datadog/apm/inject/libdd_hook.so
+COPY --from=base /src/preload_go/process /opt/datadog/apm/inject/process
+COPY --from=base /src/preload_go/launcher.preload.so /opt/datadog/apm/inject/libdd_hook.so
 RUN echo "/opt/datadog/apm/inject/libdd_hook.so" >> /etc/ld.so.preload
 """
         dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
