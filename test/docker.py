@@ -5,7 +5,11 @@ import subprocess
 from typing import Dict
 from typing import List
 from typing import Optional
-from typing import Tuple
+
+import docker
+
+
+docker_client = docker.from_env()
 
 
 def arch():
@@ -24,7 +28,14 @@ def docker_arch():
     return "linux/arm64/v8"
 
 
-def docker_build(tag, dockerfile, context, default_network=None):
+def docker_build(
+    tag,
+    dockerfile,
+    context,
+    default_volumes=None,
+    default_network=None,
+    default_detach=None,
+):
     cmd = [
         shutil.which("docker"),
         "build",
@@ -37,55 +48,44 @@ def docker_build(tag, dockerfile, context, default_network=None):
     subprocess.run(cmd, check=True)
     return DockerImage(
         image=tag,
+        default_volumes=default_volumes,
         default_network=default_network,
+        default_detach=default_detach,
     )
 
 
-def docker_run(
-    image: str,
-    name: str,
-    cmd: List[str],
-    env: Dict[str, str],
-    volumes: List[Tuple[str, str]],
-    ports: List[Tuple[str, str]],
-    network: str,
-):
-    docker = shutil.which("docker")
-    _cmd: List[str] = [
-        docker,
-        "run",
-        "-i",
-        "--rm",
-        "--name=%s" % name,
-        "--network=%s" % network,
-    ]
-    for k, v in env.items():
-        _cmd.extend(["-e", "%s=%s" % (k, v)])
-    for k, v in volumes:
-        _cmd.extend(["-v", "%s:%s" % (k, v)])
-    for k, v in ports:
-        _cmd.extend(["-p", "%s:%s" % (k, v)])
-    _cmd += [image]
-    _cmd.extend(cmd)
-
-    # Run the docker container
-    r = subprocess.run(_cmd, capture_output=True)
-    return r
+docker_run = docker_client.containers.run
 
 
 @dataclasses.dataclass
 class DockerImage:
     image: str
+    default_detach: bool
     default_network: str = ""
+    default_volumes: List[str] = dataclasses.field(default_factory=list)
 
     def run(
         self,
-        cmd: List[str],
+        cmd: List[str] = [],
         env: Dict[str, str] = {},
-        volumes: List[Tuple[str, str]] = [],
-        ports: List[Tuple[str, str]] = [],
+        volumes: Optional[List[str]] = None,
+        ports: List[Dict[str, str]] = [],
         network: Optional[str] = None,
+        detach: Optional[bool] = None,
     ):
         if network is None:
             network = self.default_network
-        return docker_run(self.image, "test", cmd, env, volumes, ports, network)
+        if volumes is None:
+            volumes = self.default_volumes
+        if detach is None:
+            detach = self.default_detach
+        return docker_run(
+            image=self.image,
+            command=cmd,
+            environment=env,
+            volumes=volumes,
+            ports=ports,
+            network=network,
+            detach=detach,
+            stderr=True,
+        )

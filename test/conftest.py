@@ -2,6 +2,42 @@ import pytest
 import shutil
 import subprocess
 from .docker import arch, docker_build, docker_run
+from ddapm_test_agent.client import TestAgentClient
+
+
+@pytest.fixture(scope="session")
+def apm_socket_uds_dir(tmp_path_factory):
+    sock_dir = tmp_path_factory.mktemp("uds")
+    yield str(sock_dir)
+
+
+@pytest.fixture(scope="session")
+def testagent_port():
+    return "9126"
+
+
+@pytest.fixture(scope="session")
+def _test_agent(docker_network, testagent_port, apm_socket_uds_dir):
+    c = docker_run(
+        image="ghcr.io/datadog/dd-apm-test-agent/ddapm-test-agent:latest",
+        environment={
+            # Unix socket is the default communication method used when injecting the library.
+            "DD_APM_RECEIVER_SOCKET": "/opt/datadog/apm/inject/run/apm.socket",
+            # Still use the network port to communicate with the test suite.
+            "PORT": testagent_port,
+        },
+        volumes=[f"{apm_socket_uds_dir}:/opt/datadog/apm/inject/run/"],
+        ports={testagent_port: testagent_port},
+        network=docker_network,
+        detach=True,
+    )
+    agent = TestAgentClient(base_url=f"http://localhost:{testagent_port}")
+    try:
+        agent.wait_to_start()
+    except:
+        raise AssertionError(c.logs(stdout=True, stderr=True).decode())
+    yield agent
+    c.kill()
 
 
 @pytest.fixture(scope="session")
@@ -38,7 +74,9 @@ RUN make build
 
 
 @pytest.fixture(scope="session")
-def build_inject_image(build_inject, tmp_path_factory, docker_network):
+def build_inject_image(
+    build_inject, tmp_path_factory, docker_network, apm_socket_uds_dir, _test_agent
+):
 
     def _build_inject_image(image, image_contents):
         dockerfile = f"""
@@ -53,7 +91,14 @@ RUN echo "/opt/datadog/apm/inject/libdd_hook.so" >> /etc/ld.so.preload
 """
         dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
         dockerfile_path.write_text(dockerfile)
-        return docker_build(image, dockerfile_path, ".", default_network=docker_network)
+        return docker_build(
+            image,
+            dockerfile_path,
+            ".",
+            default_volumes=[f"{apm_socket_uds_dir}:/opt/datadog/apm/inject/run/"],
+            default_network=docker_network,
+            default_detach=False,
+        )
 
     yield _build_inject_image
 
@@ -74,13 +119,28 @@ def docker_network(docker_network_name):
 
 
 @pytest.fixture(scope="session")
-def test_agent(docker_network):
-    return docker_run(
-        "ghcr.io/datadog/dd-apm-test-agent/ddapm-test-agent:1.16.0",
-        "test-agent",
-        [],
-        {},
-        [],
-        [],
-        network=docker_network,
+def base_inject_image(build_inject_image):
+    return build_inject_image("inject-ubuntu24.04", "FROM ubuntu:24.04\n")
+
+
+@pytest.fixture(scope="session")
+def test_agent_ensure_uds(_test_agent, base_inject_image):
+    logs = base_inject_image.run(
+        [
+            "bash",
+            "-c",
+            "ls /opt/datadog/apm/inject/run",
+        ],
+        detach=False,
     )
+    assert logs == b"apm.socket\n"
+
+
+@pytest.fixture(scope="function")
+def test_agent(_test_agent, test_agent_ensure_uds):
+    """
+    We run the test agent once for the entirety of the test suite. So in order to not have conflicts between test cases
+    the test agent state is cleared between runs.
+    """
+    yield _test_agent
+    _test_agent.clear()
