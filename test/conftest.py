@@ -21,13 +21,16 @@ RUN tar -C /usr/local -xzf go.tgz
 ENV PATH="/usr/local/go/bin:/root/go/bin/:$PATH"
 
 # Cache dependencies to speed up builds
-RUN mkdir -p /src/preload_go
+WORKDIR /src/preload_go
 ADD ./preload_go/go.mod ./preload_go/go.sum /src/preload_go/
-RUN cd /src/preload_go && go mod download
+ADD ./preload_go/Makefile /src/preload_go/
+RUN go mod download
+RUN make install
 
-ADD . /src
-WORKDIR /src
-RUN cd preload_go && make install && make build
+# Only copy the source code to cache
+ADD ./preload_go /src/preload_go
+ADD ./preload_go_c /src/preload_go_c
+RUN make build
 """
     dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
     dockerfile_path.write_text(dockerfile)
@@ -58,6 +61,7 @@ RUN echo "/opt/datadog/apm/inject/libdd_hook.so" >> /etc/ld.so.preload
 @pytest.fixture(scope="session")
 def docker_network_name():
     import uuid
+
     return f"ddinject-{str(uuid.uuid4())[0:8]}"
 
 

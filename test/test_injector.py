@@ -26,7 +26,4 @@ def test_disabled(build_ubuntu24_04):
     )
     assert p.returncode == 0
     assert p.stdout.decode() == "ubuntu\n"
-    assert (
-        p.stderr.decode()
-        == "debug enabled\nflag set, not injecting\n"
-    )
+    assert p.stderr.decode() == "debug enabled\nflag set, not injecting\n"
