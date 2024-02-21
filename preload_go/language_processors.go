@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/datadog/preload_go/reader"
+
 	"github.com/valyala/fastjson"
 )
 
@@ -46,7 +48,7 @@ func (DotNet) Names() []string {
 	return []string{"dotnet"}
 }
 
-func (DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) bool {
+func (DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
 	ignoreArgs := map[string]bool{
 		"build":   true,
 		"clean":   true,
@@ -56,6 +58,36 @@ func (DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArgum
 	//Ignore only if the first arg match with the ignore list
 	if len(args) > 1 {
 		if ignoreArgs[args[1]] {
+			return true
+		}
+		// see if there's a DLL file in the arguments
+		for _, v := range args[1:] {
+			if strings.HasSuffix(v, ".dll") {
+				if f, ok := findFile(v); ok {
+					defer f.Close()
+					offset, err := reader.IndexAny(f, "Datadog.Trace")
+					if offset != -1 && err == nil {
+						return true
+					}
+				}
+			}
+		}
+	}
+
+	// check the binary used to launch it
+	if f, ok := findFile(args[0]); ok {
+		defer f.Close()
+		offset, err := reader.IndexAny(f, "Datadog.Trace")
+		if offset != -1 && err == nil {
+			return true
+		}
+	}
+
+	// last chance, check if there's a .dll in the directory with the same name as the binary used to launch it
+	if f, ok := findFile(args[0] + ".dll"); ok {
+		defer f.Close()
+		offset, err := reader.IndexAny(f, "Datadog.Trace")
+		if offset != -1 && err == nil {
 			return true
 		}
 	}
@@ -179,7 +211,7 @@ func (Python) Names() []string {
 		"python3.9", "python3.8", "python3.7"}
 }
 
-func (Python) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) bool {
+func (Python) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
 	return IgnoreUserArgs(args, ignoredArguments.Python)
 }
 
@@ -243,7 +275,7 @@ func (Node) Names() []string {
 	return []string{"node", "nodemon"}
 }
 
-func (Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) bool {
+func (Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
 	// first check if we should ignore based on args
 	if IgnoreUserArgs(args, ignoredArguments.Node) {
 		return true
@@ -284,7 +316,7 @@ func (Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 		return false
 	}
 
-	return false
+	return IgnoreUserArgs(args, ignoredArguments.Node)
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
@@ -355,7 +387,7 @@ func (Java) Names() []string {
 	return []string{"java"}
 }
 
-func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) bool {
+func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
 
 	ignoreArgs := map[string]bool{
 		"-version":     true,
@@ -558,7 +590,7 @@ func (Ruby) Names() []string {
 	return []string{"ruby", "bundle"}
 }
 
-func (Ruby) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) bool {
+func (Ruby) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
 	return IgnoreUserArgs(args, ignoredArguments.Ruby)
 }
 
@@ -634,4 +666,23 @@ func (RubyScript) Match(_ ConfigProps, pi ProcessInfo) bool {
 // Names returns a slice of the names of the launching process
 func (RubyScript) Names() []string {
 	return []string{"rubyscript"}
+}
+
+type DotNetBinary struct {
+	DotNet
+}
+
+func (DotNetBinary) Match(_ ConfigProps, pi ProcessInfo) bool {
+	f, found := pi.FileReader()
+	if !found {
+		return false
+	}
+	defer f.Close()
+	offset, err := reader.IndexAny(f, "DOTNET_ROOT")
+	return offset > -1 && err == nil
+}
+
+// Names returns a slice of the names of the launching process
+func (DotNetBinary) Names() []string {
+	return []string{"dotnetbinary"}
 }
