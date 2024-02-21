@@ -6,7 +6,7 @@ variables:
   DOCKER_REGISTRY: registry.ddbuild.io
   CI_DOCKER_IMAGE_BASE: $DOCKER_REGISTRY/ci/auto_inject
   PROMOTION_TAG: current
-  AGENT_BUILDIMAGE_VERSION: v13412837-8c1c831
+  AGENT_BUILDIMAGE_VERSION: v23168861-fcc48431
   INJECT_VERSION: 
     description: "Specify the datadog-apm-inject version"
   ALL_PACKAGE_VERSION:
