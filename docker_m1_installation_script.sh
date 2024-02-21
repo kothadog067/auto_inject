@@ -16,8 +16,8 @@ apt install gcc
 apt install vim
 apt install curl
 apt-get install uuid-dev
-curl -LO https://go.dev/dl/go1.22.0.linux-arm64.tar.gz
-tar -xzf go1.22.0.linux-arm64.tar.gz
+curl -LO https://go.dev/dl/go1.21.7.linux-arm64.tar.gz
+tar -xzf go1.21.7.linux-arm64.tar.gz
 export PATH=$PATH:$HOME/go/bin
 
 # setup gh so you can download the source code

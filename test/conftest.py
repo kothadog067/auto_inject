@@ -16,7 +16,7 @@ RUN apt-get update && apt-get install -y \
     musl-dev \
     musl-tools \
     uuid-dev
-RUN curl -L -o go.tgz https://golang.org/dl/go1.22.0.linux-{arch()}.tar.gz
+RUN curl -L -o go.tgz https://golang.org/dl/go1.21.7.linux-{arch()}.tar.gz
 RUN tar -C /usr/local -xzf go.tgz
 ENV PATH="/usr/local/go/bin:/root/go/bin/:$PATH"
 
