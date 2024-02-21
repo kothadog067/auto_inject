@@ -471,6 +471,7 @@ func TestProcessor_Parser(t *testing.T) {
 				Envs: []string{
 					"FOO=BAR",
 				},
+				FindFile: dotNetTestFindFile,
 			},
 			pir: ProcessInfoResult{
 				ProcessInfo: ProcessInfo{
@@ -514,6 +515,7 @@ func TestProcessor_Parser(t *testing.T) {
 					"CORECLR_PROFILER_PATH=/opt/datadog/Datadog.Trace.ClrProfiler.Native.so",
 					"DD_DOTNET_TRACER_HOME=/opt/datadog",
 				},
+				FindFile: dotNetTestFindFile,
 			},
 			pir: ProcessInfoResult{
 				ProcessInfo: ProcessInfo{},

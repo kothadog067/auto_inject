@@ -1098,7 +1098,7 @@ func TestNodeIgnore(t *testing.T) {
 	n := Node{}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := n.Ignore(nil, d.env, IgnoredArguments{})
+			result := n.Ignore(nil, d.env, IgnoredArguments{}, stubFindFile)
 			if d.result != result {
 				t.Errorf("expected %v, got %v", d.result, result)
 			}
