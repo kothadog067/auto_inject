@@ -353,6 +353,7 @@ func TestProcessor_Parser(t *testing.T) {
 				Envs: []string{
 					"FOO=BAR",
 				},
+				FindFile: findFile,
 			},
 			pir: ProcessInfoResult{
 				ProcessInfo: ProcessInfo{

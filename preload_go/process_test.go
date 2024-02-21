@@ -140,6 +140,7 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 			pi: ProcessInfo{
 				FileName: "node",
 				Args:     []string{"dotnet", "foo"},
+				FindFile: findFile,
 			},
 			pir: ProcessInfoResult{
 				ProcessInfo: ProcessInfo{},

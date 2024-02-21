@@ -33,7 +33,7 @@ type LangProcessor interface {
 	// InstallationLocation returns the location where the tracer library is installed on the host file system
 	InstallationLocation() string
 	Version() string
-	Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) bool
+	Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool
 }
 
 type ExtendedProcessor interface {
@@ -91,7 +91,7 @@ func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, platform t
 			cle.InstallationLocations[name] = lp.InstallationLocation()
 		}
 	}
-	cle.Alternatives = []ExtendedProcessor{BuildPackJava{}, PythonScript{}, RubyScript{}}
+	cle.Alternatives = []ExtendedProcessor{BuildPackJava{}, PythonScript{}, RubyScript{}, DotNetBinary{}}
 	for _, lp := range cle.Alternatives {
 		for _, name := range lp.Names() {
 			cle.Languages[name] = lp
@@ -208,7 +208,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	if pos == -1 {
 		pos = 0
 	}
-	if lp.Ignore(pi.Args[pos:], pi.Envs, cle.IgnoredArguments) {
+	if lp.Ignore(pi.Args[pos:], pi.Envs, cle.IgnoredArguments, pi.FindFile) {
 		return ProcessInfoResult{}, fmt.Errorf("skipping due to ignore rules for language %s", offsetInfo.language)
 	}
 

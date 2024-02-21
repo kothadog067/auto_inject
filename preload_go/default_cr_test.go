@@ -196,6 +196,7 @@ func TestCLIEvaluator_Process(t *testing.T) {
 				FileName: "dotnet",
 				Args:     []string{"dotnet", "sample"},
 				Envs:     nil,
+				FindFile: findFile,
 			},
 			pir: ProcessInfoResult{
 				ProcessInfo: ProcessInfo{

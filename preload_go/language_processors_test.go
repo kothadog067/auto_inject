@@ -1,6 +1,8 @@
 package preload_go
 
 import (
+	"io"
+	"os"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -696,6 +698,11 @@ func TestPythonScript_Match(t *testing.T) {
 		})
 	}
 }
+
+func stubFindFile(string) (io.ReadCloser, bool) {
+	return nil, false
+}
+
 func TestIgnoreJava(t *testing.T) {
 	bpj := Java{}
 	data := []struct {
@@ -736,21 +743,66 @@ func TestIgnoreJava(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Java: d.java_ignored_args})
+			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Java: d.java_ignored_args}, stubFindFile)
 			if diff := cmp.Diff(result, d.result); diff != "" {
 				t.Error(diff)
 			}
 		})
 	}
 }
+
+func dotNetTestFindFileBuilder(directory string) func(string) (io.ReadCloser, bool) {
+	return func(name string) (io.ReadCloser, bool) {
+		f, err := os.Open("testdata/DeploymentOptions/" + directory + "/" + name)
+		if err != nil {
+			return nil, false
+		}
+		return f, true
+
+	}
+}
+
+func dotNetTestFindFile(name string) (io.ReadCloser, bool) {
+	f, err := os.Open("testdata/dotnettest/" + name)
+	if err != nil {
+		return nil, false
+	}
+	return f, true
+}
+
+func TestMatchDotNetBinary(t *testing.T) {
+	bpj := DotNetBinary{}
+	data := []struct {
+		name   string
+		file   string
+		result bool
+	}{
+		{"is_dot_net", "is_dot_net", true},
+		{"is_not_dot_net", "is_not_dot_net", false},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := bpj.Match(ConfigProps{}, ProcessInfo{
+				FileName: d.file,
+				Args:     nil,
+				Envs:     nil,
+				FindFile: dotNetTestFindFile,
+			})
+			if diff := cmp.Diff(result, d.result); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
+}
+
 func TestIgnoreDotnet(t *testing.T) {
 	bpj := DotNet{}
 	data := []struct {
-		name                string
-		cmd                 string
-		args                []string
-		dotnet_ignored_args []string
-		result              bool
+		name              string
+		cmd               string
+		args              []string
+		dotnetIgnoredArgs []string
+		result            bool
 	}{
 		{
 			name:   "match_builtin_ignore",
@@ -761,7 +813,7 @@ func TestIgnoreDotnet(t *testing.T) {
 		{
 			name:   "match_nothing",
 			cmd:    "dotnet",
-			args:   []string{"dotnet", " MinimalWebApp.dll"},
+			args:   []string{"dotnet", "MinimalWebApp.dll"},
 			result: false,
 		},
 		{
@@ -771,37 +823,55 @@ func TestIgnoreDotnet(t *testing.T) {
 			result: false,
 		},
 		{
-			name:                "match_arg_ignore_by_user",
-			cmd:                 "dotnet",
-			args:                []string{"dotnet", "run", "--", "-p", "build"},
-			dotnet_ignored_args: []string{"build"},
-			result:              true,
+			name:              "match_arg_ignore_by_user",
+			cmd:               "dotnet",
+			args:              []string{"dotnet", "run", "--", "-p", "build"},
+			dotnetIgnoredArgs: []string{"build"},
+			result:            true,
 		},
 		{
-			name:                "no_match_arg_ignore_by_user",
-			cmd:                 "dotnet",
-			args:                []string{"dotnet", "run", "--", "-p", "build"},
-			dotnet_ignored_args: []string{"builds"},
-			result:              false,
+			name:              "no_match_arg_ignore_by_user",
+			cmd:               "dotnet",
+			args:              []string{"dotnet", "run", "--", "-p", "build"},
+			dotnetIgnoredArgs: []string{"builds"},
+			result:            false,
 		},
 		{
-			name:                "match_arg_ignore_by_user2",
-			cmd:                 "dotnet",
-			args:                []string{"dotnet", "run", "--", "-p", "/Users/user/Pictures"},
-			dotnet_ignored_args: []string{"/Users/user/Pictures"},
-			result:              true,
+			name:              "match_arg_ignore_by_user2",
+			cmd:               "dotnet",
+			args:              []string{"dotnet", "run", "--", "-p", "/Users/user/Pictures"},
+			dotnetIgnoredArgs: []string{"/Users/user/Pictures"},
+			result:            true,
 		},
 		{
-			name:                "match_arg_ignore_by_user3",
-			cmd:                 "dotnet",
-			args:                []string{"dotnet", "run", "/MySetting:SomeValue=123"},
-			dotnet_ignored_args: []string{"/MySetting:SomeValue=123"},
-			result:              true,
+			name:              "match_arg_ignore_by_user3",
+			cmd:               "dotnet",
+			args:              []string{"dotnet", "run", "/MySetting:SomeValue=123"},
+			dotnetIgnoredArgs: []string{"/MySetting:SomeValue=123"},
+			result:            true,
+		},
+		{
+			name:   "match_ignore_dll_binary",
+			cmd:    "dotnet",
+			args:   []string{"is_dot_net_datadog_in_dll"},
+			result: true,
+		},
+		{
+			name:   "match_ignore_dll_launcher",
+			cmd:    "dotnet",
+			args:   []string{"dotnet", "is_datadog.dll"},
+			result: true,
+		},
+		{
+			name:   "match_ignore_binary",
+			cmd:    "dotnet",
+			args:   []string{"is_datadog"},
+			result: true,
 		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{DotNet: d.dotnet_ignored_args})
+			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{DotNet: d.dotnetIgnoredArgs}, dotNetTestFindFile)
 			if diff := cmp.Diff(result, d.result); diff != "" {
 				t.Error(diff)
 			}
@@ -862,7 +932,7 @@ func TestIgnorePython(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Python: d.python_ignored_args})
+			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Python: d.python_ignored_args}, stubFindFile)
 			if diff := cmp.Diff(result, d.result); diff != "" {
 				t.Error(diff)
 			}
@@ -909,7 +979,7 @@ func TestIgnoreNodejs(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Node: d.node_ignored_args})
+			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Node: d.node_ignored_args}, stubFindFile)
 			if diff := cmp.Diff(result, d.result); diff != "" {
 				t.Error(diff)
 			}
@@ -976,7 +1046,7 @@ func TestIgnoreRuby(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Ruby: d.ruby_ignored_args})
+			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Ruby: d.ruby_ignored_args}, stubFindFile)
 			if diff := cmp.Diff(result, d.result); diff != "" {
 				t.Error(diff)
 			}

@@ -1,0 +1,63 @@
+package reader
+
+import (
+	"bytes"
+	"errors"
+	"io"
+	"slices"
+)
+
+const stringReaderBufferSize = 1024 * 10
+
+func IndexAny(r io.Reader, toFind string) (int, error) {
+	buf := make([]byte, stringReaderBufferSize)
+	bytesToFind := []byte(toFind)
+	total := 0
+	suffix := make([]byte, 0, len(bytesToFind))
+	done := false
+	for !done {
+		n, err := r.Read(buf)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				done = true
+			} else {
+				return -1, err
+			}
+		}
+		sufLen := len(suffix)
+		if sufLen > 0 && n >= len(bytesToFind)-sufLen {
+			suffix = append(suffix, buf[:len(bytesToFind)-sufLen]...)
+			if bytes.Contains(suffix, bytesToFind) {
+				return total - sufLen, nil
+			}
+		}
+		if offset := bytes.Index(buf[:n], bytesToFind); offset != -1 {
+			return total + offset, nil
+		}
+		total += n
+		if !done {
+			suffix = suffix[:0]
+			potential := findPrefixAtEnd(buf[:n], bytesToFind)
+			if potential != nil {
+				suffix = append(suffix, potential...)
+			}
+		}
+	}
+	return -1, nil
+}
+
+func findPrefixAtEnd(buf []byte, toFind []byte) []byte {
+	start := len(toFind) - 1
+	if start >= len(buf) {
+		start = len(buf) - 1
+	}
+	for i := start; i >= 0; i-- {
+		curMatch := toFind[:i+1]
+		potential := buf[len(buf)-i-1:]
+		if slices.Equal(potential, curMatch) {
+			return potential
+		}
+	}
+
+	return nil
+}
