@@ -9,7 +9,10 @@ import (
 
 const stringReaderBufferSize = 1024 * 10
 
-func IndexAny(r io.Reader, toFind string) (int, error) {
+// Index returns the index of the first occurrence of toFind in r.
+// It returns -1 if toFind is not present in r.
+// It returns an error if reading from r other than io.EOF returns an error.
+func Index(r io.Reader, toFind string) (int, error) {
 	buf := make([]byte, stringReaderBufferSize)
 	bytesToFind := []byte(toFind)
 	total := 0

@@ -65,7 +65,7 @@ func (DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArgum
 			if strings.HasSuffix(v, ".dll") {
 				if f, ok := findFile(v); ok {
 					defer f.Close()
-					offset, err := reader.IndexAny(f, "Datadog.Trace")
+					offset, err := reader.Index(f, "Datadog.Trace")
 					if offset != -1 && err == nil {
 						return true
 					}
@@ -77,7 +77,7 @@ func (DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArgum
 	// check the binary used to launch it
 	if f, ok := findFile(args[0]); ok {
 		defer f.Close()
-		offset, err := reader.IndexAny(f, "Datadog.Trace")
+		offset, err := reader.Index(f, "Datadog.Trace")
 		if offset != -1 && err == nil {
 			return true
 		}
@@ -86,7 +86,7 @@ func (DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArgum
 	// last chance, check if there's a .dll in the directory with the same name as the binary used to launch it
 	if f, ok := findFile(args[0] + ".dll"); ok {
 		defer f.Close()
-		offset, err := reader.IndexAny(f, "Datadog.Trace")
+		offset, err := reader.Index(f, "Datadog.Trace")
 		if offset != -1 && err == nil {
 			return true
 		}
@@ -678,7 +678,7 @@ func (DotNetBinary) Match(_ ConfigProps, pi ProcessInfo) bool {
 		return false
 	}
 	defer f.Close()
-	offset, err := reader.IndexAny(f, "DOTNET_ROOT")
+	offset, err := reader.Index(f, "DOTNET_ROOT")
 	return offset > -1 && err == nil
 }
 

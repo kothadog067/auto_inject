@@ -19,7 +19,7 @@ func (r readerError) Read(p []byte) (n int, err error) {
 
 func TestIndexAny_error(t *testing.T) {
 	r := readerError{}
-	_, err := IndexAny(r, "a")
+	_, err := Index(r, "a")
 	if !errors.Is(err, errRead) {
 		t.Errorf("expected %v, got %v", errRead, err)
 	}
@@ -32,7 +32,7 @@ func TestIndexAny(t *testing.T) {
 	t.Run("missing", func(t *testing.T) {
 		in := make([]byte, 2*stringReaderBufferSize+10)
 		r := bytes.NewBuffer(in)
-		offset, err := IndexAny(r, toMatch)
+		offset, err := Index(r, toMatch)
 		if err != nil {
 			t.Error(err)
 		}
@@ -59,7 +59,7 @@ func TestIndexAny(t *testing.T) {
 					in[i+d.offset+j] = byte(v)
 				}
 				r := bytes.NewBuffer(in)
-				offset, err := IndexAny(r, toMatch)
+				offset, err := Index(r, toMatch)
 				if err != nil {
 					t.Error(err)
 				}
