@@ -4,9 +4,9 @@ import pytest
 @pytest.fixture
 def build_ubuntu(build_inject_image):
     return build_inject_image(
-        "inject-python-ubuntu24.04",
+        "inject-python-ubuntu22.04",
         """
-FROM ubuntu:24.04
+FROM ubuntu:22.04
 RUN apt-get update && apt-get install -y curl python3
 
 # Add the Datadog apt repo but don't install anything
