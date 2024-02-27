@@ -32,7 +32,7 @@ unsafe fn sys_execve(path: *const c_char, argv: *const *const c_char, envp: *con
 }
 
 fn falsy(s: &String) -> bool {
-    s == "false" || s == "0"
+    s == "false" || s == "0" || s == "n" || s == "N" || s == "FALSE"
 }
 
 fn getenv(envs: &Vec<(String, String)>, key: &str) -> Option<String> {
