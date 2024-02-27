@@ -1,8 +1,11 @@
-import pytest
+import hashlib
 import shutil
 import subprocess
-from .docker import arch, docker_build, docker_run
+
+import pytest
+
 from ddapm_test_agent.client import TestAgentClient
+from .docker import arch, docker_build, docker_run
 
 
 @pytest.fixture(scope="session")
@@ -144,3 +147,38 @@ def test_agent(_test_agent, test_agent_ensure_uds):
     """
     yield _test_agent
     _test_agent.clear()
+
+
+@pytest.fixture
+def base_image():
+    return "ubuntu:22.04"
+
+
+@pytest.fixture
+def base_image_dockerfile():
+    return ""
+
+
+@pytest.fixture
+def build_base(build_inject_image, base_image, base_image_dockerfile):
+    return build_inject_image(
+        f"inject-base-{base_image}",
+        f"""
+FROM {base_image}
+{base_image_dockerfile}
+""",
+    )
+
+
+@pytest.fixture
+def library_dockerfile():
+    return "FROM ubuntu:22.04\n"
+
+
+@pytest.fixture
+def build_library_image(build_inject_image, library_dockerfile):
+    dockerfile_hash = hashlib.md5(library_dockerfile.encode()).hexdigest()
+    return build_inject_image(
+        f"inject-base-library-{dockerfile_hash}",
+        library_dockerfile,
+    )
