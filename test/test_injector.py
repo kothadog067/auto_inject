@@ -8,13 +8,14 @@ import pytest
         "ubuntu:22.04",
         "ubuntu:20.04",
         "centos:8",
+        "debian:12",
         "debian:11",
+        "debian:10",
         "fedora:37",
         "fedora:40",
     ],
 )
-@pytest.mark.parametrize("injector_version", ["c", "rust"])
-def test_disabled(base_image, build_base, shell, injector_version):
+def test_disabled(base_image, build_base, shell):
     logs = build_base.run(
         [
             shell,

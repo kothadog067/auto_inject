@@ -1,7 +1,14 @@
-import docker.errors
+import os
+
 import pytest
 
 from .common import DEBIAN_ADD_DATADOG_REPOSITORY
+
+
+if os.getenv("INJECTOR_VERSION") == "rust":
+    pytest.skip(
+        "Rust implementation doesn't support injection yet", allow_module_level=True
+    )
 
 
 def ubuntu_java_image(ubuntu_version):

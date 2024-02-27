@@ -1,7 +1,6 @@
 mod ffi_util;
 
 use std::mem;
-use std::ptr;
 
 use libc::{c_char, c_int, dlsym, execve as libc_execve, RTLD_NEXT};
 
@@ -13,10 +12,6 @@ static INSTRUMENT_ENV_VAR: &str = "DD_INSTRUMENT_SERVICE_WITH_APM";
 static DEBUG_ENV_VAR: &str = "DD_APM_INSTRUMENTATION_DEBUG";
 static mut DEBUG_MODE: bool = false;
 
-static mut _PATH: *const c_char = ptr::null();
-static mut _ARGV: *const *const c_char = ptr::null();
-static mut _ENVP: *const *const c_char = ptr::null();
-
 macro_rules! debug {
     ($($arg:tt)*) => {
         if unsafe { DEBUG_MODE } {
@@ -24,7 +19,6 @@ macro_rules! debug {
         }
     }
 }
-
 
 unsafe fn sys_execve(path: *const c_char, argv: *const *const c_char, envp: *const *const c_char) {
     // Call the real execve with the updated env vars
@@ -41,7 +35,6 @@ fn falsy(s: &String) -> bool {
     s == "false" || s == "0"
 }
 
-
 fn getenv(envs: &Vec<(String, String)>, key: &str) -> Option<String> {
     envs.iter()
         .find(|(k, _)| k == key)
@@ -54,10 +47,6 @@ pub unsafe extern "C" fn execve(
     argv: *const *const c_char,
     envp: *const *const c_char,
 ) -> c_int {
-    _PATH = path;
-    _ARGV = argv;
-    _ENVP = envp;
-
     // Convert the envp to a Rust type for safety and convenience
     let envs = match ffi_util::parse_envp(envp) {
         Ok(envs) => envs,

@@ -2,7 +2,6 @@ use std::ffi::CStr;
 
 use libc::c_char;
 
-
 pub fn parse_envp(
     envp: *const *const c_char,
 ) -> Result<Vec<(String, String)>, std::str::Utf8Error> {
