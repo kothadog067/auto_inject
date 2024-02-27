@@ -4,14 +4,10 @@ use std::mem;
 use std::ptr;
 
 use libc::{c_char, c_int, dlsym, execve as libc_execve, RTLD_NEXT};
-use nix::sys::signal::{sigaction, SaFlags, SigAction, SigHandler, SigSet, Signal};
 
 static mut REAL_EXECVE: Option<
     unsafe extern "C" fn(*const c_char, *const *const c_char, *const *const c_char) -> c_int,
 > = None;
-
-// Timeout for the injection logic in seconds
-static DEFAULT_TIMEOUT_SEC: u32 = 1;
 
 static INSTRUMENT_ENV_VAR: &str = "DD_INSTRUMENT_SERVICE_WITH_APM";
 static DEBUG_ENV_VAR: &str = "DD_APM_INSTRUMENTATION_DEBUG";
@@ -95,23 +91,11 @@ pub unsafe extern "C" fn execve(
 // This function will be called automatically when the library is loaded
 #[ctor::ctor]
 fn init() {
-    let sa = SigAction::new(
-        SigHandler::Handler(alarm_handler),
-        SaFlags::SA_RESTART,
-        SigSet::empty(),
-    );
-
     // Load the real execve function
     unsafe {
         REAL_EXECVE = Some(mem::transmute(dlsym(
             RTLD_NEXT,
             b"execve\0".as_ptr() as *const _,
         )));
-        match sigaction(Signal::SIGALRM, &sa) {
-            Ok(_) => {}
-            Err(e) => {
-                eprintln!("failed to set alarm handler: {}", e);
-            }
-        }
     }
 }
