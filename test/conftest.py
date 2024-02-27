@@ -74,20 +74,52 @@ RUN make build
 
 
 @pytest.fixture(scope="session")
+def build_inject_rust(tmp_path_factory):
+    dockerfile = f"""
+FROM ubuntu:22.04
+
+RUN apt-get update && apt-get install -y curl gcc
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | bash -s -- -y
+ENV PATH="/root/.cargo/bin:$PATH"
+WORKDIR /src
+# Cache dependencies to speed up builds
+ADD ./Cargo.toml ./Cargo.lock /src/
+# Create dummy file to prebuild the dependencies
+RUN touch dd_hook.rs
+RUN cargo fetch
+RUN cargo build
+# Add only rust files to improve caching
+ADD *.rs /src
+RUN cargo build --release
+RUN cp /src/target/release/libdd_hook.so /libdd_hook.so
+"""
+    dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
+    dockerfile_path.write_text(dockerfile)
+    return docker_build("ddinjector_rust", dockerfile_path, ".")
+
+
+@pytest.fixture(scope="session")
+def injector_version():
+    return "c"
+
+
+@pytest.fixture(scope="session")
 def build_inject_image(
-    build_inject, tmp_path_factory, docker_network, apm_socket_uds_dir, _test_agent
+    build_inject, build_inject_rust, tmp_path_factory, docker_network, apm_socket_uds_dir, _test_agent
 ):
 
-    def _build_inject_image(image, image_contents):
+    def _build_inject_image(image, image_contents, injector_version="c"):
         dockerfile = f"""
 FROM {build_inject.image} AS base
+FROM {build_inject_rust.image} AS base-rust
 
 {image_contents}
 
 # Install the injector
 COPY --from=base /src/preload_go/process /opt/datadog/apm/inject/process
-COPY --from=base /src/preload_go/launcher.preload.so /opt/datadog/apm/inject/libdd_hook.so
-RUN echo "/opt/datadog/apm/inject/libdd_hook.so" >> /etc/ld.so.preload
+COPY --from=base /src/preload_go/launcher.preload.so /opt/datadog/apm/inject/libdd_hook_c.so
+COPY --from=base-rust /libdd_hook.so /opt/datadog/apm/inject/libdd_hook_rust.so
+RUN echo "/opt/datadog/apm/inject/libdd_hook_{injector_version}.so" >> /etc/ld.so.preload
 """
         dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
         dockerfile_path.write_text(dockerfile)

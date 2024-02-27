@@ -1,18 +1,20 @@
 import pytest
 
 
-@pytest.fixture(scope="module")
-def build_ubuntu24_04(build_inject_image):
+@pytest.fixture
+def build_ubuntu24_04(build_inject_image, injector_version):
     return build_inject_image(
         "inject-ubuntu24.04",
         """
 FROM ubuntu:24.04
 RUN apt-get update && apt-get install -y curl
 """,
+        injector_version=injector_version,
     )
 
 
-def test_disabled(build_ubuntu24_04):
+@pytest.mark.parametrize("injector_version", ["c", "rust"])
+def test_disabled(build_ubuntu24_04, injector_version):
     logs = build_ubuntu24_04.run(
         [
             "bash",
