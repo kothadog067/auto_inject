@@ -1,11 +1,13 @@
 import pytest
 
+from .common import DEBIAN_ADD_DATADOG_REPOSITORY
+
 
 def ubuntu_python_image(ubuntu_version):
     return f"""
 FROM ubuntu:{ubuntu_version}
 RUN apt-get update && apt-get install -y curl python3
-RUN DD_INSTALL_ONLY=true DD_NO_AGENT_INSTALL=true bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script_agent7.sh)"
+RUN {DEBIAN_ADD_DATADOG_REPOSITORY}
 # Test with the latest published version of the Python package
 RUN apt-get install -y datadog-apm-library-python
 """

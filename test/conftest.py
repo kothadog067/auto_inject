@@ -177,8 +177,10 @@ def library_dockerfile():
 
 @pytest.fixture
 def build_library_image(build_inject_image, library_dockerfile):
-    dockerfile_hash = hashlib.md5(library_dockerfile.encode()).hexdigest()
-    return build_inject_image(
-        f"inject-base-library-{dockerfile_hash}",
+    dockerfile_hash = hashlib.md5(library_dockerfile.encode()).hexdigest()[0:8]
+    image_name = f"inject-base-library-{dockerfile_hash}"
+    yield build_inject_image(
+        image_name,
         library_dockerfile,
     )
+    print(f"To debug this test case run:\n docker run -it {image_name}")
