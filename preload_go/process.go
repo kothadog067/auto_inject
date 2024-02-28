@@ -2,6 +2,7 @@ package preload_go
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path"
@@ -191,6 +192,10 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	}
 	defer func() {
 		info.err = err
+		// don't send telemetry if we are ignoring the process
+		if e := (IgnoreError{}); errors.As(err, &e) {
+			return
+		}
 		cle.telemetrySender(ctx, info)
 	}()
 	config, err := cr.GetConfig(ctx, props)

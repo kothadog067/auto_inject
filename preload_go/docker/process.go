@@ -74,14 +74,12 @@ func (p Processor) Run() error {
 		return p.RunRealRuntime(realRuntime)
 	}
 
-	var mle preload_go.MissingLanguageError
-	if errors.As(err, &mle) {
+	if mle := (preload_go.MissingLanguageError{}); errors.As(err, &mle) {
 		p.Logger.Debug("skipping", zap.Error(mle))
 		return p.RunRealRuntime(realRuntime)
 	}
 
-	var ie preload_go.IgnoreError
-	if errors.As(err, &ie) {
+	if ie := (preload_go.IgnoreError{}); errors.As(err, &ie) {
 		p.Logger.Debug("skipping", zap.Error(ie))
 		return p.RunRealRuntime(realRuntime)
 	}
