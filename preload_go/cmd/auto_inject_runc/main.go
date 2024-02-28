@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -65,7 +66,11 @@ func main() {
 	}
 
 	if err := p.Run(); err != nil {
-		logger.Error("error", zap.Error(err))
+		if e := (preload_go.IgnoreError{}); errors.As(err, &e) {
+			logger.Debug("skipping", zap.Error(err))
+		} else {
+			logger.Error("error", zap.Error(err))
+		}
 	}
 }
 
