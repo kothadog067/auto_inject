@@ -73,10 +73,19 @@ func (p Processor) Run() error {
 		p.Logger.Debug("No configuration specified; skipping")
 		return p.RunRealRuntime(realRuntime)
 	}
-	if errors.Is(err, preload_go.ErrMissingLanguage) {
-		p.Logger.Debug("No language support installed; skipping", zap.Error(err))
+
+	var mle preload_go.MissingLanguageError
+	if errors.As(err, &mle) {
+		p.Logger.Debug("skipping", zap.Error(mle))
 		return p.RunRealRuntime(realRuntime)
 	}
+
+	var ie preload_go.IgnoreError
+	if errors.As(err, &ie) {
+		p.Logger.Debug("skipping", zap.Error(ie))
+		return p.RunRealRuntime(realRuntime)
+	}
+
 	if err != nil {
 		return err
 	}
