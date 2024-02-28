@@ -28,3 +28,10 @@ dpkg-status
 jks-keystore
 apt-pinvoke
 command-not-found
+amazon-ssm-agent
+chkproc
+chkdirs
+chkwtmp
+chklastlog
+chkutmp
+ifpromisc

@@ -48,24 +48,45 @@ func (DotNet) Names() []string {
 	return []string{"dotnet"}
 }
 
+const datadogDotNetInstrumented = "Datadog.Trace.ClrProfiler.Native"
+
 func (DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
+	// if it's just the word `dotnet` by itself, don't instrument
+	if len(args) == 1 && args[0] == "dotnet" {
+		return true
+	}
+
 	ignoreArgs := map[string]bool{
 		"build":   true,
 		"clean":   true,
 		"restore": true,
 		"publish": true,
 	}
-	//Ignore only if the first arg match with the ignore list
+
+	/*
+		From Kevin Gosse:
+		TODO (on another branch) are the CORECLR_ENABLE_PROFILING=1 and CORECLR_PROFILER_PATH environment variables set (it means that a profiler is attached, it doesn't really matter if it's ours or another vendor)
+	*/
+	// don't instrument if the tracer is already installed
+	for _, v := range envs {
+		if strings.HasPrefix(v, "CORECLR_PROFILER_PATH") &&
+			strings.Contains(v, "Datadog.Trace.ClrProfiler.Native.so") {
+			return true
+		}
+	}
+
 	if len(args) > 1 {
+		// Ignore only if the first arg match with the ignore list
 		if ignoreArgs[args[1]] {
 			return true
 		}
-		// see if there's a DLL file in the arguments
+		// Check to see if there's a DLL on the command line that contain the string Datadog.Trace.ClrProfiler.Native
+		// If so, it's already instrumented with Datadog, ignore the process
 		for _, v := range args[1:] {
 			if strings.HasSuffix(v, ".dll") {
 				if f, ok := findFile(v); ok {
 					defer f.Close()
-					offset, err := reader.Index(f, "Datadog.Trace")
+					offset, err := reader.Index(f, datadogDotNetInstrumented)
 					if offset != -1 && err == nil {
 						return true
 					}
@@ -74,30 +95,32 @@ func (DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArgum
 		}
 	}
 
-	// check the binary used to launch it
+	// does the binary contain the string Datadog.Trace.ClrProfiler.Native (this should cover all single-file deployments)
+	// if so, it's already instrumented with Datadog, ignore the process
 	if f, ok := findFile(args[0]); ok {
 		defer f.Close()
-		offset, err := reader.Index(f, "Datadog.Trace")
+		offset, err := reader.Index(f, datadogDotNetInstrumented)
 		if offset != -1 && err == nil {
 			return true
 		}
 	}
 
-	// last chance, check if there's a .dll in the directory with the same name as the binary used to launch it
+	// check if there's a .dll in the directory with the same name as the binary used to launch it
+	// if so, check if it has the Datadog.Trace.ClrProfiler.Native string
+	// if so, it's already instrumented with Datadog, ignore the process
 	if f, ok := findFile(args[0] + ".dll"); ok {
 		defer f.Close()
-		offset, err := reader.Index(f, "Datadog.Trace")
+		offset, err := reader.Index(f, datadogDotNetInstrumented)
 		if offset != -1 && err == nil {
 			return true
 		}
 	}
 
-	// don't instrument if the tracer is already installed
-	for _, v := range envs {
-		if strings.HasPrefix(v, "CORECLR_PROFILER_PATH") &&
-			strings.Contains(v, "Datadog.Trace.ClrProfiler.Native.so") {
-			return true
-		}
+	// does the application folder contain the file Datadog.Trace.dll (this should cover "classic" deployments)
+	// if so, it's already instrumented with Datadog, ignore the process
+	if f, ok := findFile("Datadog.Trace.dll"); ok {
+		f.Close()
+		return true
 	}
 
 	return IgnoreUserArgs(args, ignoredArguments.DotNet)
@@ -678,6 +701,8 @@ func (DotNetBinary) Match(_ ConfigProps, pi ProcessInfo) bool {
 		return false
 	}
 	defer f.Close()
+	// scan the binary to see if it's a .net binary
+	// as far as I know, all .net binaries have the string "DOTNET_ROOT" in them
 	offset, err := reader.Index(f, "DOTNET_ROOT")
 	return offset > -1 && err == nil
 }

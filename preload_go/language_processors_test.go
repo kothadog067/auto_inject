@@ -753,7 +753,7 @@ func TestIgnoreJava(t *testing.T) {
 
 func dotNetTestFindFileBuilder(directory string) func(string) (io.ReadCloser, bool) {
 	return func(name string) (io.ReadCloser, bool) {
-		f, err := os.Open("testdata/DeploymentOptions/" + directory + "/" + name)
+		f, err := os.Open("testdata/dotnettest/" + directory + "/" + name)
 		if err != nil {
 			return nil, false
 		}
@@ -762,23 +762,16 @@ func dotNetTestFindFileBuilder(directory string) func(string) (io.ReadCloser, bo
 	}
 }
 
-func dotNetTestFindFile(name string) (io.ReadCloser, bool) {
-	f, err := os.Open("testdata/dotnettest/" + name)
-	if err != nil {
-		return nil, false
-	}
-	return f, true
-}
-
 func TestMatchDotNetBinary(t *testing.T) {
 	bpj := DotNetBinary{}
 	data := []struct {
-		name   string
-		file   string
-		result bool
+		name      string
+		file      string
+		directory string
+		result    bool
 	}{
-		{"is_dot_net", "is_dot_net", true},
-		{"is_not_dot_net", "is_not_dot_net", false},
+		{name: "is_dot_net", file: "is_dot_net", directory: "binary_only", result: true},
+		{name: "is_not_dot_net", file: "is_not_dot_net", directory: "not_dot_net", result: false},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
@@ -786,7 +779,7 @@ func TestMatchDotNetBinary(t *testing.T) {
 				FileName: d.file,
 				Args:     nil,
 				Envs:     nil,
-				FindFile: dotNetTestFindFile,
+				FindFile: dotNetTestFindFileBuilder(d.directory),
 			})
 			if diff := cmp.Diff(result, d.result); diff != "" {
 				t.Error(diff)
@@ -802,6 +795,7 @@ func TestIgnoreDotnet(t *testing.T) {
 		cmd               string
 		args              []string
 		dotnetIgnoredArgs []string
+		directory         string
 		result            bool
 	}{
 		{
@@ -851,27 +845,58 @@ func TestIgnoreDotnet(t *testing.T) {
 			result:            true,
 		},
 		{
-			name:   "match_ignore_dll_binary",
-			cmd:    "dotnet",
-			args:   []string{"is_dot_net_datadog_in_dll"},
-			result: true,
+			name:      "no_ignore_binary_dll",
+			cmd:       "is_dot_net",
+			args:      []string{"is_dot_net"},
+			directory: "binary_dll",
+			result:    false,
 		},
 		{
-			name:   "match_ignore_dll_launcher",
-			cmd:    "dotnet",
-			args:   []string{"dotnet", "is_datadog.dll"},
-			result: true,
+			name:      "ignore_binary_dll_instrumented",
+			cmd:       "is_dot_net",
+			args:      []string{"is_dot_net"},
+			directory: "binary_dll_instrumented",
+			result:    true,
 		},
 		{
-			name:   "match_ignore_binary",
-			cmd:    "dotnet",
-			args:   []string{"is_datadog"},
-			result: true,
+			name:      "ignore_binary_dll_instrumented_dd",
+			cmd:       "is_dot_net",
+			args:      []string{"is_dot_net"},
+			directory: "binary_dll_instrumented_dd",
+			result:    true,
+		},
+		{
+			name:      "no_ignore_binary_only",
+			cmd:       "is_dot_net",
+			args:      []string{"is_dot_net"},
+			directory: "binary_only",
+			result:    false,
+		},
+		{
+			name:      "ignore_binary_only_instrumented",
+			cmd:       "is_dot_net_instrumented",
+			args:      []string{"is_dot_net_instrumented"},
+			directory: "binary_only_instrumented",
+			result:    true,
+		},
+		{
+			name:      "no_ignore_dotnet_launcher",
+			cmd:       "dotnet",
+			args:      []string{"dotnet", "is_dot_net.dll"},
+			directory: "dotnet_launcher",
+			result:    false,
+		},
+		{
+			name:      "ignore_dotnet_launcher_instrumented",
+			cmd:       "dotnet",
+			args:      []string{"dotnet", "is_dot_net.dll"},
+			directory: "dotnet_launcher_instrumented",
+			result:    true,
 		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{DotNet: d.dotnetIgnoredArgs}, dotNetTestFindFile)
+			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{DotNet: d.dotnetIgnoredArgs}, dotNetTestFindFileBuilder(d.directory))
 			if diff := cmp.Diff(result, d.result); diff != "" {
 				t.Error(diff)
 			}

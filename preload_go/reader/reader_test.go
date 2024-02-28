@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -17,7 +18,7 @@ func (r readerError) Read(p []byte) (n int, err error) {
 	return 0, errRead
 }
 
-func TestIndexAny_error(t *testing.T) {
+func TestIndex_error(t *testing.T) {
 	r := readerError{}
 	_, err := Index(r, "a")
 	if !errors.Is(err, errRead) {
@@ -25,7 +26,19 @@ func TestIndexAny_error(t *testing.T) {
 	}
 }
 
-func TestIndexAny(t *testing.T) {
+func TestIndex_long(t *testing.T) {
+	toFind := strings.Repeat("a", stringReaderBufferSize+10)
+	source := strings.NewReader("asdfasdfasdf" + toFind + "asdfasdfasdf")
+	offset, err := Index(source, toFind)
+	if err != nil {
+		t.Error(err)
+	}
+	if offset != 12 {
+		t.Error("expected 12, got", offset)
+	}
+}
+
+func TestIndex(t *testing.T) {
 	toMatch := `testing`
 
 	// handle missing case

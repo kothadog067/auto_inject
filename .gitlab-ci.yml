@@ -174,10 +174,11 @@ onboarding_tests_host:
   allow_failure: true
   variables:
     ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines to speed up the build (only used in the nighly build).
+    SCENARIO: HOST_AUTO_INJECTION
   parallel:
       matrix:
         - TEST_LIBRARY: ["java","nodejs","python","dotnet","ruby"]
-          SCENARIO: ["ONBOARDING_HOST_INSTALL_MANUAL","ONBOARDING_HOST_BLOCK_LIST"]
+          
   script:
     - git clone https://git@github.com/DataDog/system-tests.git system-tests
     - cp packaging/*.rpm system-tests/binaries
@@ -185,7 +186,7 @@ onboarding_tests_host:
     - ls system-tests/binaries
     - cd system-tests
     - ./build.sh -i runner
-    - timeout 2700s ./run.sh $SCENARIO --obd-weblog test-app-${TEST_LIBRARY} --obd-env dev --obd-library ${TEST_LIBRARY} 
+    - timeout 2700s ./run.sh $SCENARIO --vm-weblog test-app-${TEST_LIBRARY} --vm-env dev --vm-library ${TEST_LIBRARY} --vm-provider aws
 
 onboarding_tests_container:
   extends: .base_job_onboarding_tests
@@ -194,19 +195,19 @@ onboarding_tests_container:
   allow_failure: true
   variables:  
     ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines (only used in the nighly build)
-    SCENARIO: ONBOARDING_CONTAINER_INSTALL_MANUAL
+    SCENARIO: CONTAINER_AUTO_INJECTION
   parallel:
       matrix:
         - TEST_LIBRARY: [java]
-          ONBOARDING_FILTER_WEBLOG: [test-app-java, test-app-java-alpine, test-app-java-buildpack]
+          ONBOARDING_FILTER_WEBLOG: [test-app-java-container, test-app-java-alpine, test-app-java-buildpack]
         - TEST_LIBRARY: [nodejs]
-          ONBOARDING_FILTER_WEBLOG: [test-app-nodejs, test-app-nodejs-alpine]
+          ONBOARDING_FILTER_WEBLOG: [test-app-nodejs-container, test-app-nodejs-alpine]
         - TEST_LIBRARY: [python]
-          ONBOARDING_FILTER_WEBLOG: [test-app-python, test-app-python-django-alpine]
+          ONBOARDING_FILTER_WEBLOG: [test-app-python-container, test-app-python-django-alpine]
         - TEST_LIBRARY: [dotnet]
-          ONBOARDING_FILTER_WEBLOG: [test-app-dotnet]
+          ONBOARDING_FILTER_WEBLOG: [test-app-dotnet-container]
         - TEST_LIBRARY: [ruby]
-          ONBOARDING_FILTER_WEBLOG: [test-app-ruby]
+          ONBOARDING_FILTER_WEBLOG: [test-app-ruby-container]
   script:
     - git clone https://git@github.com/DataDog/system-tests.git system-tests
     - cp packaging/*.rpm system-tests/binaries
@@ -214,7 +215,7 @@ onboarding_tests_container:
     - ls system-tests/binaries
     - cd system-tests
     - ./build.sh -i runner
-    - timeout 2700s ./run.sh $SCENARIO --obd-weblog ${ONBOARDING_FILTER_WEBLOG} --obd-env dev --obd-library ${TEST_LIBRARY} 
+    - timeout 2700s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env dev --vm-library ${TEST_LIBRARY} --vm-provider aws
 
 package-all-package:
   extends: .package

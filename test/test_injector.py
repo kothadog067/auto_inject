@@ -1,21 +1,22 @@
 import pytest
 
 
-@pytest.fixture(scope="module")
-def build_ubuntu24_04(build_inject_image):
-    return build_inject_image(
-        "inject-ubuntu24.04",
-        """
-FROM ubuntu:24.04
-RUN apt-get update && apt-get install -y curl python3
-""",
-    )
-
-
-def test_disabled(build_ubuntu24_04):
-    p = build_ubuntu24_04.run(
+@pytest.mark.parametrize("shell", ["/bin/bash", "/bin/sh"])
+@pytest.mark.parametrize(
+    "base_image",
+    [
+        "ubuntu:22.04",
+        "ubuntu:20.04",
+        "centos:8",
+        "debian:11",
+        "fedora:37",
+        "fedora:40",
+    ],
+)
+def test_disabled(base_image, build_base, shell):
+    logs = build_base.run(
         [
-            "bash",
+            shell,
             "-c",
             "ls home",
         ],
@@ -24,6 +25,4 @@ def test_disabled(build_ubuntu24_04):
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
         },
     )
-    assert p.returncode == 0
-    assert p.stdout.decode() == "ubuntu\n"
-    assert p.stderr.decode() == "debug enabled\nflag set, not injecting\n"
+    assert logs.decode().startswith("debug enabled\nflag set, not injecting\n")

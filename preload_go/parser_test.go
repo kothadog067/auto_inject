@@ -354,6 +354,25 @@ func TestProcessor_Parser(t *testing.T) {
 			errMsg: "",
 		},
 		{
+			testName: "docker_build_dotnet",
+			f: func(props ConfigProps) (Config, error) {
+				return Config{
+					Version:        1,
+					Tracing:        MakePointer(true),
+					LogInjection:   MakePointer(true),
+					HealthMetrics:  MakePointer(true),
+					RuntimeMetrics: MakePointer(true),
+				}, nil
+			},
+			pi: ProcessInfo{
+				FileName: "/usr/bin/docker",
+				Args:     []string{"/usr/bin/docker", "docker", "compose", "up", "dotnet"},
+				Envs:     []string{},
+				FindFile: stubFindFile,
+			},
+			errMsg: "skipping due to ignore rules for language dotnet",
+		},
+		{
 			testName: "java_ust_set",
 			f: func(props ConfigProps) (Config, error) {
 				return Config{
@@ -471,7 +490,7 @@ func TestProcessor_Parser(t *testing.T) {
 				Envs: []string{
 					"FOO=BAR",
 				},
-				FindFile: dotNetTestFindFile,
+				FindFile: stubFindFile,
 			},
 			pir: ProcessInfoResult{
 				ProcessInfo: ProcessInfo{
@@ -515,7 +534,7 @@ func TestProcessor_Parser(t *testing.T) {
 					"CORECLR_PROFILER_PATH=/opt/datadog/Datadog.Trace.ClrProfiler.Native.so",
 					"DD_DOTNET_TRACER_HOME=/opt/datadog",
 				},
-				FindFile: dotNetTestFindFile,
+				FindFile: stubFindFile,
 			},
 			pir: ProcessInfoResult{
 				ProcessInfo: ProcessInfo{},
