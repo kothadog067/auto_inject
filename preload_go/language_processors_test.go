@@ -1,6 +1,8 @@
 package preload_go
 
 import (
+	"io"
+	"os"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -696,6 +698,11 @@ func TestPythonScript_Match(t *testing.T) {
 		})
 	}
 }
+
+func stubFindFile(string) (io.ReadCloser, bool) {
+	return nil, false
+}
+
 func TestIgnoreJava(t *testing.T) {
 	bpj := Java{}
 	data := []struct {
@@ -736,21 +743,60 @@ func TestIgnoreJava(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Java: d.java_ignored_args})
+			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Java: d.java_ignored_args}, stubFindFile)
 			if diff := cmp.Diff(result, d.result); diff != "" {
 				t.Error(diff)
 			}
 		})
 	}
 }
+
+func dotNetTestFindFileBuilder(directory string) func(string) (io.ReadCloser, bool) {
+	return func(name string) (io.ReadCloser, bool) {
+		f, err := os.Open("testdata/dotnettest/" + directory + "/" + name)
+		if err != nil {
+			return nil, false
+		}
+		return f, true
+
+	}
+}
+
+func TestMatchDotNetBinary(t *testing.T) {
+	bpj := DotNetBinary{}
+	data := []struct {
+		name      string
+		file      string
+		directory string
+		result    bool
+	}{
+		{name: "is_dot_net", file: "is_dot_net", directory: "binary_only", result: true},
+		{name: "is_not_dot_net", file: "is_not_dot_net", directory: "not_dot_net", result: false},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := bpj.Match(ConfigProps{}, ProcessInfo{
+				FileName: d.file,
+				Args:     nil,
+				Envs:     nil,
+				FindFile: dotNetTestFindFileBuilder(d.directory),
+			})
+			if diff := cmp.Diff(result, d.result); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
+}
+
 func TestIgnoreDotnet(t *testing.T) {
 	bpj := DotNet{}
 	data := []struct {
-		name                string
-		cmd                 string
-		args                []string
-		dotnet_ignored_args []string
-		result              bool
+		name              string
+		cmd               string
+		args              []string
+		dotnetIgnoredArgs []string
+		directory         string
+		result            bool
 	}{
 		{
 			name:   "match_builtin_ignore",
@@ -761,7 +807,7 @@ func TestIgnoreDotnet(t *testing.T) {
 		{
 			name:   "match_nothing",
 			cmd:    "dotnet",
-			args:   []string{"dotnet", " MinimalWebApp.dll"},
+			args:   []string{"dotnet", "MinimalWebApp.dll"},
 			result: false,
 		},
 		{
@@ -771,37 +817,86 @@ func TestIgnoreDotnet(t *testing.T) {
 			result: false,
 		},
 		{
-			name:                "match_arg_ignore_by_user",
-			cmd:                 "dotnet",
-			args:                []string{"dotnet", "run", "--", "-p", "build"},
-			dotnet_ignored_args: []string{"build"},
-			result:              true,
+			name:              "match_arg_ignore_by_user",
+			cmd:               "dotnet",
+			args:              []string{"dotnet", "run", "--", "-p", "build"},
+			dotnetIgnoredArgs: []string{"build"},
+			result:            true,
 		},
 		{
-			name:                "no_match_arg_ignore_by_user",
-			cmd:                 "dotnet",
-			args:                []string{"dotnet", "run", "--", "-p", "build"},
-			dotnet_ignored_args: []string{"builds"},
-			result:              false,
+			name:              "no_match_arg_ignore_by_user",
+			cmd:               "dotnet",
+			args:              []string{"dotnet", "run", "--", "-p", "build"},
+			dotnetIgnoredArgs: []string{"builds"},
+			result:            false,
 		},
 		{
-			name:                "match_arg_ignore_by_user2",
-			cmd:                 "dotnet",
-			args:                []string{"dotnet", "run", "--", "-p", "/Users/user/Pictures"},
-			dotnet_ignored_args: []string{"/Users/user/Pictures"},
-			result:              true,
+			name:              "match_arg_ignore_by_user2",
+			cmd:               "dotnet",
+			args:              []string{"dotnet", "run", "--", "-p", "/Users/user/Pictures"},
+			dotnetIgnoredArgs: []string{"/Users/user/Pictures"},
+			result:            true,
 		},
 		{
-			name:                "match_arg_ignore_by_user3",
-			cmd:                 "dotnet",
-			args:                []string{"dotnet", "run", "/MySetting:SomeValue=123"},
-			dotnet_ignored_args: []string{"/MySetting:SomeValue=123"},
-			result:              true,
+			name:              "match_arg_ignore_by_user3",
+			cmd:               "dotnet",
+			args:              []string{"dotnet", "run", "/MySetting:SomeValue=123"},
+			dotnetIgnoredArgs: []string{"/MySetting:SomeValue=123"},
+			result:            true,
+		},
+		{
+			name:      "no_ignore_binary_dll",
+			cmd:       "is_dot_net",
+			args:      []string{"is_dot_net"},
+			directory: "binary_dll",
+			result:    false,
+		},
+		{
+			name:      "ignore_binary_dll_instrumented",
+			cmd:       "is_dot_net",
+			args:      []string{"is_dot_net"},
+			directory: "binary_dll_instrumented",
+			result:    true,
+		},
+		{
+			name:      "ignore_binary_dll_instrumented_dd",
+			cmd:       "is_dot_net",
+			args:      []string{"is_dot_net"},
+			directory: "binary_dll_instrumented_dd",
+			result:    true,
+		},
+		{
+			name:      "no_ignore_binary_only",
+			cmd:       "is_dot_net",
+			args:      []string{"is_dot_net"},
+			directory: "binary_only",
+			result:    false,
+		},
+		{
+			name:      "ignore_binary_only_instrumented",
+			cmd:       "is_dot_net_instrumented",
+			args:      []string{"is_dot_net_instrumented"},
+			directory: "binary_only_instrumented",
+			result:    true,
+		},
+		{
+			name:      "no_ignore_dotnet_launcher",
+			cmd:       "dotnet",
+			args:      []string{"dotnet", "is_dot_net.dll"},
+			directory: "dotnet_launcher",
+			result:    false,
+		},
+		{
+			name:      "ignore_dotnet_launcher_instrumented",
+			cmd:       "dotnet",
+			args:      []string{"dotnet", "is_dot_net.dll"},
+			directory: "dotnet_launcher_instrumented",
+			result:    true,
 		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{DotNet: d.dotnet_ignored_args})
+			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{DotNet: d.dotnetIgnoredArgs}, dotNetTestFindFileBuilder(d.directory))
 			if diff := cmp.Diff(result, d.result); diff != "" {
 				t.Error(diff)
 			}
@@ -862,7 +957,7 @@ func TestIgnorePython(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Python: d.python_ignored_args})
+			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Python: d.python_ignored_args}, stubFindFile)
 			if diff := cmp.Diff(result, d.result); diff != "" {
 				t.Error(diff)
 			}
@@ -909,7 +1004,7 @@ func TestIgnoreNodejs(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Node: d.node_ignored_args})
+			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Node: d.node_ignored_args}, stubFindFile)
 			if diff := cmp.Diff(result, d.result); diff != "" {
 				t.Error(diff)
 			}
@@ -976,7 +1071,7 @@ func TestIgnoreRuby(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Ruby: d.ruby_ignored_args})
+			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Ruby: d.ruby_ignored_args}, stubFindFile)
 			if diff := cmp.Diff(result, d.result); diff != "" {
 				t.Error(diff)
 			}

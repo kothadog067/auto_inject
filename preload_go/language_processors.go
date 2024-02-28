@@ -8,6 +8,8 @@ import (
 	"os"
 	"strings"
 
+	"github.com/datadog/preload_go/reader"
+
 	"github.com/valyala/fastjson"
 )
 
@@ -44,18 +46,72 @@ func (DotNet) Names() []string {
 	return []string{"dotnet"}
 }
 
-func (DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) bool {
+const datadogDotNetInstrumented = "Datadog.Trace.ClrProfiler.Native"
+
+func (DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
+	// if it's just the word `dotnet` by itself, don't instrument
+	if len(args) == 1 && args[0] == "dotnet" {
+		return true
+	}
+
 	ignoreArgs := map[string]bool{
 		"build":   true,
 		"clean":   true,
 		"restore": true,
 		"publish": true,
 	}
-	//Ignore only if the first arg match with the ignore list
+
+	/*
+		From Kevin Gosse:
+		TODO (on another branch) are the CORECLR_ENABLE_PROFILING=1 and CORECLR_PROFILER_PATH environment variables set (it means that a profiler is attached, it doesn't really matter if it's ours or another vendor)
+	*/
+
 	if len(args) > 1 {
+		// Ignore only if the first arg match with the ignore list
 		if ignoreArgs[args[1]] {
 			return true
 		}
+		// Check to see if there's a DLL on the command line that contain the string Datadog.Trace.ClrProfiler.Native
+		// If so, it's already instrumented with Datadog, ignore the process
+		for _, v := range args[1:] {
+			if strings.HasSuffix(v, ".dll") {
+				if f, ok := findFile(v); ok {
+					defer f.Close()
+					offset, err := reader.Index(f, datadogDotNetInstrumented)
+					if offset != -1 && err == nil {
+						return true
+					}
+				}
+			}
+		}
+	}
+
+	// does the binary contain the string Datadog.Trace.ClrProfiler.Native (this should cover all single-file deployments)
+	// if so, it's already instrumented with Datadog, ignore the process
+	if f, ok := findFile(args[0]); ok {
+		defer f.Close()
+		offset, err := reader.Index(f, datadogDotNetInstrumented)
+		if offset != -1 && err == nil {
+			return true
+		}
+	}
+
+	// check if there's a .dll in the directory with the same name as the binary used to launch it
+	// if so, check if it has the Datadog.Trace.ClrProfiler.Native string
+	// if so, it's already instrumented with Datadog, ignore the process
+	if f, ok := findFile(args[0] + ".dll"); ok {
+		defer f.Close()
+		offset, err := reader.Index(f, datadogDotNetInstrumented)
+		if offset != -1 && err == nil {
+			return true
+		}
+	}
+
+	// does the application folder contain the file Datadog.Trace.dll (this should cover "classic" deployments)
+	// if so, it's already instrumented with Datadog, ignore the process
+	if f, ok := findFile("Datadog.Trace.dll"); ok {
+		f.Close()
+		return true
 	}
 
 	return IgnoreUserArgs(args, ignoredArguments.DotNet)
@@ -169,7 +225,7 @@ func (Python) Names() []string {
 		"python3.9", "python3.8", "python3.7"}
 }
 
-func (Python) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) bool {
+func (Python) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
 	return IgnoreUserArgs(args, ignoredArguments.Python)
 }
 
@@ -233,7 +289,7 @@ func (Node) Names() []string {
 	return []string{"node", "nodemon"}
 }
 
-func (Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) bool {
+func (Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
 	return IgnoreUserArgs(args, ignoredArguments.Node)
 }
 
@@ -305,7 +361,7 @@ func (Java) Names() []string {
 	return []string{"java"}
 }
 
-func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) bool {
+func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
 
 	ignoreArgs := map[string]bool{
 		"-version":     true,
@@ -496,7 +552,7 @@ func (Ruby) Names() []string {
 	return []string{"ruby", "bundle"}
 }
 
-func (Ruby) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) bool {
+func (Ruby) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
 	return IgnoreUserArgs(args, ignoredArguments.Ruby)
 }
 
@@ -572,4 +628,25 @@ func (RubyScript) Match(_ ConfigProps, pi ProcessInfo) bool {
 // Names returns a slice of the names of the launching process
 func (RubyScript) Names() []string {
 	return []string{"rubyscript"}
+}
+
+type DotNetBinary struct {
+	DotNet
+}
+
+func (DotNetBinary) Match(_ ConfigProps, pi ProcessInfo) bool {
+	f, found := pi.FileReader()
+	if !found {
+		return false
+	}
+	defer f.Close()
+	// scan the binary to see if it's a .net binary
+	// as far as I know, all .net binaries have the string "DOTNET_ROOT" in them
+	offset, err := reader.Index(f, "DOTNET_ROOT")
+	return offset > -1 && err == nil
+}
+
+// Names returns a slice of the names of the launching process
+func (DotNetBinary) Names() []string {
+	return []string{"dotnetbinary"}
 }
