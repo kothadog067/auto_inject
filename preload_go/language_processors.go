@@ -64,15 +64,23 @@ func (DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArgum
 	}
 
 	/*
-		From Kevin Gosse:
-		TODO (on another branch) are the CORECLR_ENABLE_PROFILING=1 and CORECLR_PROFILER_PATH environment variables set (it means that a profiler is attached, it doesn't really matter if it's ours or another vendor)
+			From Kevin Gosse:
+			- CORECLR_ENABLE_PROFILING=1
+		    - CORECLR_PROFILER_PATH environment variables set
+		      (it means that a profiler is attached, it doesn't really matter if it's ours or another vendor)
 	*/
 	// don't instrument if the tracer is already installed
+	foundFlags := 0
 	for _, v := range envs {
-		if strings.HasPrefix(v, "CORECLR_PROFILER_PATH") &&
-			strings.Contains(v, "Datadog.Trace.ClrProfiler.Native.so") {
-			return true
+		if strings.HasPrefix(v, "CORECLR_PROFILER_PATH") {
+			foundFlags |= 1
 		}
+		if v == "CORECLR_ENABLE_PROFILING=1" {
+			foundFlags |= 2
+		}
+	}
+	if foundFlags == 3 {
+		return true
 	}
 
 	if len(args) > 1 {
