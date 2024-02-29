@@ -270,6 +270,9 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		additionalEnvs = append(additionalEnvs, "DD_VERSION="+props.Version)
 	}
 
+	// add the DD_INJECTION_ENABLED env var
+	additionalEnvs = append(additionalEnvs, buildDDInjectionEnabled(props))
+
 	outEnvp := cle.buildOutEnvp(pi.Envs, additionalEnvs, config.OverrideEnvVars)
 
 	return ProcessInfoResult{
@@ -281,6 +284,21 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		},
 		Found: true,
 	}, nil
+}
+
+func buildDDInjectionEnabled(props ConfigProps) string {
+	// possible things that can be specified here
+	// service_name
+	// tracer
+	// profiler (future, not implemented)
+	// asm (future, not implemented)
+	injected := make([]string, 0, 4)
+	// can't get this far without injecting the tracer
+	injected = append(injected, "tracer")
+	if props.ServiceNameGenerated {
+		injected = append(injected, "service_name")
+	}
+	return "DD_INJECTION_ENABLED=" + strings.Join(injected, ",")
 }
 
 func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, additionalEnvs []string, overrideEnvVars bool) []string {

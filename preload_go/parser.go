@@ -62,11 +62,12 @@ type ConfigReader interface {
 }
 
 type ConfigProps struct {
-	Env            string
-	Service        string
-	Version        string
-	ProcessProps   ProcessProps
-	ContainerProps ContainerProps
+	Env                  string
+	Service              string
+	Version              string
+	ProcessProps         ProcessProps
+	ContainerProps       ContainerProps
+	ServiceNameGenerated bool
 }
 
 type ProcessProps struct {
@@ -136,6 +137,9 @@ func (u USMConfigPropsFinder) FindEnvAndService(pi ProcessInfo) (ConfigProps, er
 		meta := usm.ExtractServiceMetadata(pi.Args)
 		if meta != nil {
 			props.Service = strings.TrimPrefix(meta.ServiceContext, "process_context:")
+			if len(props.Service) > 0 {
+				props.ServiceNameGenerated = true
+			}
 		}
 		u.Logger.Debug("usm name", zap.String("service_name", props.Service))
 	}
