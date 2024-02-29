@@ -1,7 +1,6 @@
 package preload_go
 
 import (
-	"bufio"
 	"bytes"
 	"errors"
 	"fmt"
@@ -9,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go/reader"
 
@@ -294,7 +295,9 @@ func (Python) Configuration(config Config) ([]string, []string) {
 	return outArgs, outEnv
 }
 
-type Node struct{}
+type Node struct {
+	Logger *zap.Logger
+}
 
 func (Node) Version() string {
 	data, _ := os.ReadFile("")
@@ -306,7 +309,7 @@ func (Node) Names() []string {
 	return []string{"node", "nodemon"}
 }
 
-func (Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
+func (n Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
 	// first check if we should ignore based on args
 	if IgnoreUserArgs(args, ignoredArguments.Node) {
 		return true
@@ -323,6 +326,7 @@ func (Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 	}
 	if wd == "" {
 		// don't know the working directory, just quit
+		n.Logger.Debug("unable to determine working directory, assuming injection should happen")
 		return false
 	}
 
@@ -332,22 +336,31 @@ func (Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 	for curWD := filepath.Clean(wd); len(curWD) > 1; curWD = filepath.Dir(curWD) {
 		curPkgJson := curWD + string(filepath.Separator) + "package.json"
 		f, err := os.Open(curPkgJson)
+		// this error means the file isn't there, so check parent directory
 		if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				n.Logger.Debug("package.json not found", zap.String("path", curPkgJson))
+			} else {
+				n.Logger.Debug("error opening package.json", zap.String("path", curPkgJson), zap.Error(err))
+			}
 			continue
 		}
-		scan := bufio.NewScanner(f)
-		for scan.Scan() {
-			if bytes.Contains(scan.Bytes(), []byte("dd-trace")) {
-				_ = f.Close()
-				return true
-			}
+		offset, err := reader.Index(f, "dd-trace")
+		if err != nil {
+			n.Logger.Debug("error reading package.json", zap.String("path", curPkgJson), zap.Error(err))
+			_ = f.Close()
+			continue
+		}
+		if offset != -1 {
+			_ = f.Close()
+			return true
 		}
 		// intentionally ignoring error here
 		_ = f.Close()
 		return false
 	}
 
-	return IgnoreUserArgs(args, ignoredArguments.Node)
+	return false
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system

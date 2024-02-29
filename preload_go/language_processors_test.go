@@ -5,6 +5,8 @@ import (
 	"os"
 	"testing"
 
+	"go.uber.org/zap"
+
 	"github.com/google/go-cmp/cmp"
 )
 
@@ -468,7 +470,7 @@ func TestNode_Configuration(t *testing.T) {
 			},
 		},
 	}
-	n := Node{}
+	n := Node{Logger: zap.NewNop()}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			outCmd, outEnv := n.Configuration(d.in)
@@ -966,7 +968,7 @@ func TestIgnorePython(t *testing.T) {
 }
 
 func TestIgnoreNodejs(t *testing.T) {
-	bpj := Node{}
+	bpj := Node{Logger: zap.NewNop()}
 	data := []struct {
 		name              string
 		cmd               string
@@ -1120,7 +1122,7 @@ func TestNodeIgnore(t *testing.T) {
 			result: true,
 		},
 	}
-	n := Node{}
+	n := Node{Logger: zap.NewNop()}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			result := n.Ignore(nil, d.env, IgnoredArguments{}, stubFindFile)
