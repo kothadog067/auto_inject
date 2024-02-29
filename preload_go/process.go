@@ -14,9 +14,21 @@ import (
 	"go.uber.org/zap"
 )
 
-var (
-	ErrMissingLanguage = errors.New("no language support found")
-)
+type MissingLanguageError struct {
+	Language string
+}
+
+func (mle MissingLanguageError) Error() string {
+	return fmt.Sprintf("%s: no language support found", mle.Language)
+}
+
+type IgnoreError struct {
+	Language string
+}
+
+func (ie IgnoreError) Error() string {
+	return fmt.Sprintf("skipping due to ignore rules for language %s", ie.Language)
+}
 
 type LangProcessor interface {
 	// LanguageSupport returns a slice of command line arguments and a slice of environment variables
@@ -180,6 +192,10 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	}
 	defer func() {
 		info.err = err
+		// don't send telemetry if we are ignoring the process
+		if e := (IgnoreError{}); errors.As(err, &e) {
+			return
+		}
 		cle.telemetrySender(ctx, info)
 	}()
 	config, err := cr.GetConfig(ctx, props)
@@ -208,13 +224,17 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	if pos == -1 {
 		pos = 0
 	}
-	if lp.Ignore(pi.Args[pos:], pi.Envs, cle.IgnoredArguments, pi.FindFile) {
-		return ProcessInfoResult{}, fmt.Errorf("skipping due to ignore rules for language %s", offsetInfo.language)
+	ff := pi.FindFile
+	if ff == nil {
+		ff = findFile
+	}
+	if lp.Ignore(pi.Args[pos:], pi.Envs, cle.IgnoredArguments, ff) {
+		return ProcessInfoResult{}, IgnoreError{Language: offsetInfo.language}
 	}
 
 	info.ti.TracerVersion = lp.Version()
 	if !IsInstalled(cle.InstallationLocations[offsetInfo.language]) {
-		return ProcessInfoResult{}, fmt.Errorf("%s: %w", offsetInfo.language, ErrMissingLanguage)
+		return ProcessInfoResult{}, MissingLanguageError{Language: offsetInfo.language}
 	}
 
 	var newArgs []string

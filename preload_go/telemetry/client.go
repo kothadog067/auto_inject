@@ -268,6 +268,7 @@ var langMap = map[string]string{
 	"python3.7":     "python",
 	"pythonscript":  "python",
 	"dotnet":        "dotnet",
+	"dotnetbinary":  "dotnet",
 	"ruby":          "ruby",
 	"bundle":        "ruby",
 	"rubyscript":    "ruby",
