@@ -224,7 +224,11 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	if pos == -1 {
 		pos = 0
 	}
-	if lp.Ignore(pi.Args[pos:], pi.Envs, cle.IgnoredArguments, pi.FindFile) {
+	ff := pi.FindFile
+	if ff == nil {
+		ff = findFile
+	}
+	if lp.Ignore(pi.Args[pos:], pi.Envs, cle.IgnoredArguments, ff) {
 		return ProcessInfoResult{}, IgnoreError{Language: offsetInfo.language}
 	}
 
