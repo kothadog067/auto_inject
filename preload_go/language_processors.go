@@ -6,7 +6,10 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
+
+	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go/reader"
 
@@ -62,9 +65,24 @@ func (DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArgum
 	}
 
 	/*
-		From Kevin Gosse:
-		TODO (on another branch) are the CORECLR_ENABLE_PROFILING=1 and CORECLR_PROFILER_PATH environment variables set (it means that a profiler is attached, it doesn't really matter if it's ours or another vendor)
+			From Kevin Gosse:
+			- CORECLR_ENABLE_PROFILING=1
+		    - CORECLR_PROFILER_PATH environment variables set
+		      (it means that a profiler is attached, it doesn't really matter if it's ours or another vendor)
 	*/
+	// don't instrument if the tracer is already installed
+	foundFlags := 0
+	for _, v := range envs {
+		if strings.HasPrefix(v, "CORECLR_PROFILER_PATH") {
+			foundFlags |= 1
+		}
+		if v == "CORECLR_ENABLE_PROFILING=1" {
+			foundFlags |= 2
+		}
+	}
+	if foundFlags == 3 {
+		return true
+	}
 
 	if len(args) > 1 {
 		// Ignore only if the first arg match with the ignore list
@@ -277,7 +295,9 @@ func (Python) Configuration(config Config) ([]string, []string) {
 	return outArgs, outEnv
 }
 
-type Node struct{}
+type Node struct {
+	Logger *zap.Logger
+}
 
 func (Node) Version() string {
 	data, _ := os.ReadFile("")
@@ -289,8 +309,58 @@ func (Node) Names() []string {
 	return []string{"node", "nodemon"}
 }
 
-func (Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
-	return IgnoreUserArgs(args, ignoredArguments.Node)
+func (n Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
+	// first check if we should ignore based on args
+	if IgnoreUserArgs(args, ignoredArguments.Node) {
+		return true
+	}
+
+	// check package.json, see if it has dd-trace in it.
+	// first find it
+	wd := ""
+	for _, v := range envs {
+		if strings.HasPrefix(v, "PWD=") {
+			_, wd, _ = strings.Cut(v, "=")
+			break
+		}
+	}
+	if wd == "" {
+		// don't know the working directory, just quit
+		n.Logger.Debug("unable to determine working directory, assuming injection should happen")
+		return false
+	}
+
+	// find package.json, see if already instrumented
+	// whatever is the first package.json that we find, we use
+	// we keep checking up to the root of the file system
+	for curWD := filepath.Clean(wd); len(curWD) > 1; curWD = filepath.Dir(curWD) {
+		curPkgJson := curWD + string(filepath.Separator) + "package.json"
+		f, err := os.Open(curPkgJson)
+		// this error means the file isn't there, so check parent directory
+		if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				n.Logger.Debug("package.json not found", zap.String("path", curPkgJson))
+			} else {
+				n.Logger.Debug("error opening package.json", zap.String("path", curPkgJson), zap.Error(err))
+			}
+			continue
+		}
+		offset, err := reader.Index(f, `"dd-trace"`)
+		if err != nil {
+			n.Logger.Debug("error reading package.json", zap.String("path", curPkgJson), zap.Error(err))
+			_ = f.Close()
+			continue
+		}
+		if offset != -1 {
+			_ = f.Close()
+			return true
+		}
+		// intentionally ignoring error here
+		_ = f.Close()
+		return false
+	}
+
+	return false
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
@@ -373,6 +443,30 @@ func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 	for _, v := range args {
 		if ignoreArgs[v] {
 			return true
+		}
+		// don't instrument if javaagent is already there on the command line
+		if strings.HasPrefix(v, "-javaagent:") && strings.Contains(v, "dd-java-agent.jar") {
+			return true
+		}
+	}
+	// also don't instrument if the javaagent is there in the environment variable JAVA_TOOL_OPTIONS and friends
+	toolOptionEnvs := map[string]bool{
+		// These are the environment variables that are used to pass options to the JVM
+		"JAVA_TOOL_OPTIONS": true,
+		"_JAVA_OPTIONS":     true,
+		"JDK_JAVA_OPTIONS":  true,
+		// I'm pretty sure these won't be necessary, as they should be parsed before the JVM sees them
+		// but there's no harm in including them
+		"JAVA_OPTIONS":  true,
+		"CATALINA_OPTS": true,
+		"JDPA_OPTS":     true,
+	}
+	for _, v := range envs {
+		name, val, _ := strings.Cut(v, "=")
+		if toolOptionEnvs[name] {
+			if strings.Contains(val, "-javaagent:") && strings.Contains(val, "dd-java-agent.jar") {
+				return true
+			}
 		}
 	}
 
