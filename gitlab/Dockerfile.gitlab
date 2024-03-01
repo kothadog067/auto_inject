@@ -15,9 +15,11 @@ RUN clean-apt install \
     python3-pip \
     unzip
 
+# Newer versions of dotenv don't work with this version of ruby
+RUN gem install dotenv -v 2.8.1
 RUN gem install fpm
 
-RUN curl -fsSL https://deb.nodesource.com/setup_16.x | bash - && apt-get install -y nodejs
+RUN curl -fsSL https://deb.nodesource.com/setup_21.x | bash - && apt-get install -y nodejs
 
 RUN echo "deb [trusted=yes] https://apt.datadoghq.com stable 7" > /etc/apt/sources.list.d/datadog.list
 
