@@ -5,6 +5,8 @@ import (
 	"os"
 	"testing"
 
+	"go.uber.org/zap"
+
 	"github.com/google/go-cmp/cmp"
 )
 
@@ -468,7 +470,7 @@ func TestNode_Configuration(t *testing.T) {
 			},
 		},
 	}
-	n := Node{}
+	n := Node{Logger: zap.NewNop()}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			outCmd, outEnv := n.Configuration(d.in)
@@ -966,7 +968,7 @@ func TestIgnorePython(t *testing.T) {
 }
 
 func TestIgnoreNodejs(t *testing.T) {
-	bpj := Node{}
+	bpj := Node{Logger: zap.NewNop()}
 	data := []struct {
 		name              string
 		cmd               string
@@ -1074,6 +1076,58 @@ func TestIgnoreRuby(t *testing.T) {
 			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Ruby: d.ruby_ignored_args}, stubFindFile)
 			if diff := cmp.Diff(result, d.result); diff != "" {
 				t.Error(diff)
+			}
+		})
+	}
+}
+
+func TestNodeIgnore(t *testing.T) {
+	dir, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("failed to get working directory: %v", err)
+	}
+	data := []struct {
+		name   string
+		env    []string
+		result bool
+	}{
+		{
+			name:   "empty_env",
+			env:    nil,
+			result: false,
+		},
+		{
+			name:   "env_no_pwd",
+			env:    []string{"FOO=BAR", "ABC=123"},
+			result: false,
+		},
+		{
+			name:   "env_has_pwd_no_pj",
+			env:    []string{"FOO=BAR", "ABC=123", "PWD=" + dir + "/testdata/pkgjson/no_pj"},
+			result: false,
+		},
+		{
+			name:   "env_has_pwd_has_pj_no_trace",
+			env:    []string{"FOO=BAR", "ABC=123", "PWD=" + dir + "/testdata/pkgjson/has_pj/no_trace"},
+			result: false,
+		},
+		{
+			name:   "env_has_pwd_has_pj_has_trace",
+			env:    []string{"FOO=BAR", "ABC=123", "PWD=" + dir + "/testdata/pkgjson/has_pj/has_trace"},
+			result: true,
+		},
+		{
+			name:   "env_has_pwd_has_pj_has_parent_trace",
+			env:    []string{"FOO=BAR", "ABC=123", "PWD=" + dir + "/testdata/pkgjson/has_pj/pj_parent"},
+			result: true,
+		},
+	}
+	n := Node{Logger: zap.NewNop()}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := n.Ignore(nil, d.env, IgnoredArguments{}, stubFindFile)
+			if d.result != result {
+				t.Errorf("expected %v, got %v", d.result, result)
 			}
 		})
 	}
