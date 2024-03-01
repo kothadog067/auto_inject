@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"github.com/DataDog/datadog-go/v5/statsd"
@@ -22,19 +23,20 @@ import (
 )
 
 func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
-	logger := zap.NewNop()
-	cle := NewCommandLineEvaluator(logger, "", telemetry.Docker, IgnoredArguments{})
+	cle := NewCommandLineEvaluator(zap.NewNop(), "", telemetry.Docker, IgnoredArguments{})
 	tempDir := t.TempDir()
 	var cr ConfigReader = DefaultConfigReader{}
 	data := []struct {
-		name        string
-		langName    string
-		target      string
-		cr          ConfigReader
-		pi          ProcessInfo
-		configProps *ConfigProps
-		pir         ProcessInfoResult
-		errMsg      string
+		name          string
+		langName      string
+		target        string
+		cr            ConfigReader
+		pi            ProcessInfo
+		configProps   *ConfigProps
+		pir           ProcessInfoResult
+		errMsg        string
+		telemetryInfo *telemetry.Request
+		countInfo     *statsData
 	}{
 		{
 			name:     "java",
@@ -59,6 +61,38 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 				Found: true,
 			},
 			errMsg: "",
+			telemetryInfo: &telemetry.Request{
+				APIVersion:  "v1",
+				RequestType: "generate-metrics",
+				SeqID:       1,
+				Application: telemetry.Application{ServiceName: "UNKNOWN", Env: "", ServiceVersion: "", TracerVersion: "UNKNOWN", LanguageName: "jvm", LanguageVersion: "UNKNOWN"},
+				Payload: &telemetry.Metrics{
+					Namespace:   "tracers",
+					LibLanguage: "jvm",
+					LibVersion:  "UNKNOWN",
+					Series: []telemetry.Series{
+						{
+							Metric: "docker_lib_injection.success",
+							Type:   "count",
+							Common: true,
+						},
+					},
+				},
+				Debug: false},
+			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.success", Value: 1, Tags: []string{"language:jvm", "version:UNKNOWN"}, Rate: 1},
+		},
+		{
+			name:     "java_ignore",
+			langName: "java",
+			target:   "",
+			pi: ProcessInfo{
+				FileName: "java",
+				Args:     []string{"java", "-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar", "-jar", "foo.jar"},
+			},
+			pir:           ProcessInfoResult{},
+			errMsg:        "skipping due to ignore rules for language java",
+			telemetryInfo: nil,
+			countInfo:     nil,
 		},
 		{
 			name:     "java_with_dd_tags",
@@ -90,6 +124,25 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 				Found: true,
 			},
 			errMsg: "",
+			telemetryInfo: &telemetry.Request{
+				APIVersion:  "v1",
+				RequestType: "generate-metrics",
+				SeqID:       1,
+				Application: telemetry.Application{ServiceName: "UNKNOWN", Env: "", ServiceVersion: "", TracerVersion: "UNKNOWN", LanguageName: "jvm", LanguageVersion: "UNKNOWN"},
+				Payload: &telemetry.Metrics{
+					Namespace:   "tracers",
+					LibLanguage: "jvm",
+					LibVersion:  "UNKNOWN",
+					Series: []telemetry.Series{
+						{
+							Metric: "docker_lib_injection.success",
+							Type:   "count",
+							Common: true,
+						},
+					},
+				},
+				Debug: false},
+			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.success", Value: 1, Tags: []string{"language:jvm", "version:UNKNOWN"}, Rate: 1},
 		},
 		{
 			name:     "java_bad",
@@ -104,6 +157,25 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 				Found:       false,
 			},
 			errMsg: "java: no language support found",
+			telemetryInfo: &telemetry.Request{
+				APIVersion:  "v1",
+				RequestType: "generate-metrics",
+				SeqID:       1,
+				Application: telemetry.Application{ServiceName: "UNKNOWN", Env: "", ServiceVersion: "", TracerVersion: "UNKNOWN", LanguageName: "jvm", LanguageVersion: "UNKNOWN"},
+				Payload: &telemetry.Metrics{
+					Namespace:   "tracers",
+					LibLanguage: "jvm",
+					LibVersion:  "UNKNOWN",
+					Series: []telemetry.Series{
+						{
+							Metric: "docker_lib_injection.failure",
+							Type:   "count",
+							Common: true,
+						},
+					},
+				},
+				Debug: false},
+			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.failure", Value: 1, Tags: []string{"language:jvm", "version:UNKNOWN"}, Rate: 1},
 		},
 		{
 			name:     "node_bad",
@@ -117,7 +189,26 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "node: no language support found",
+			errMsg:    "node: no language support found",
+			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.failure", Value: 1, Tags: []string{"language:nodejs", "version:UNKNOWN"}, Rate: 1},
+			telemetryInfo: &telemetry.Request{
+				APIVersion:  "v1",
+				RequestType: "generate-metrics",
+				SeqID:       1,
+				Application: telemetry.Application{ServiceName: "UNKNOWN", Env: "", ServiceVersion: "", TracerVersion: "UNKNOWN", LanguageName: "nodejs", LanguageVersion: "UNKNOWN"},
+				Payload: &telemetry.Metrics{
+					Namespace:   "tracers",
+					LibLanguage: "nodejs",
+					LibVersion:  "UNKNOWN",
+					Series: []telemetry.Series{
+						{
+							Metric: "docker_lib_injection.failure",
+							Type:   "count",
+							Common: true,
+						},
+					},
+				},
+				Debug: false},
 		},
 		{
 			name:     "nodemon_bad",
@@ -131,7 +222,26 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "nodemon: no language support found",
+			errMsg:    "nodemon: no language support found",
+			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.failure", Value: 1, Tags: []string{"language:nodejs", "version:UNKNOWN"}, Rate: 1},
+			telemetryInfo: &telemetry.Request{
+				APIVersion:  "v1",
+				RequestType: "generate-metrics",
+				SeqID:       1,
+				Application: telemetry.Application{ServiceName: "UNKNOWN", Env: "", ServiceVersion: "", TracerVersion: "UNKNOWN", LanguageName: "nodejs", LanguageVersion: "UNKNOWN"},
+				Payload: &telemetry.Metrics{
+					Namespace:   "tracers",
+					LibLanguage: "nodejs",
+					LibVersion:  "UNKNOWN",
+					Series: []telemetry.Series{
+						{
+							Metric: "docker_lib_injection.failure",
+							Type:   "count",
+							Common: true,
+						},
+					},
+				},
+				Debug: false},
 		},
 		{
 			name:     "dotnet_bad",
@@ -146,7 +256,26 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "dotnet: no language support found",
+			errMsg:    "dotnet: no language support found",
+			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.failure", Value: 1, Tags: []string{"language:dotnet", "version:UNKNOWN"}, Rate: 1},
+			telemetryInfo: &telemetry.Request{
+				APIVersion:  "v1",
+				RequestType: "generate-metrics",
+				SeqID:       1,
+				Application: telemetry.Application{ServiceName: "UNKNOWN", Env: "", ServiceVersion: "", TracerVersion: "UNKNOWN", LanguageName: "dotnet", LanguageVersion: "UNKNOWN"},
+				Payload: &telemetry.Metrics{
+					Namespace:   "tracers",
+					LibLanguage: "dotnet",
+					LibVersion:  "UNKNOWN",
+					Series: []telemetry.Series{
+						{
+							Metric: "docker_lib_injection.failure",
+							Type:   "count",
+							Common: true,
+						},
+					},
+				},
+				Debug: false},
 		},
 		{
 			name:     "python_bad",
@@ -160,7 +289,26 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "python: no language support found",
+			errMsg:    "python: no language support found",
+			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.failure", Value: 1, Tags: []string{"language:python", "version:UNKNOWN"}, Rate: 1},
+			telemetryInfo: &telemetry.Request{
+				APIVersion:  "v1",
+				RequestType: "generate-metrics",
+				SeqID:       1,
+				Application: telemetry.Application{ServiceName: "UNKNOWN", Env: "", ServiceVersion: "", TracerVersion: "UNKNOWN", LanguageName: "python", LanguageVersion: "UNKNOWN"},
+				Payload: &telemetry.Metrics{
+					Namespace:   "tracers",
+					LibLanguage: "python",
+					LibVersion:  "UNKNOWN",
+					Series: []telemetry.Series{
+						{
+							Metric: "docker_lib_injection.failure",
+							Type:   "count",
+							Common: true,
+						},
+					},
+				},
+				Debug: false},
 		},
 		{
 			name:     "python3_bad",
@@ -174,7 +322,26 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "python3: no language support found",
+			errMsg:    "python3: no language support found",
+			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.failure", Value: 1, Tags: []string{"language:python", "version:UNKNOWN"}, Rate: 1},
+			telemetryInfo: &telemetry.Request{
+				APIVersion:  "v1",
+				RequestType: "generate-metrics",
+				SeqID:       1,
+				Application: telemetry.Application{ServiceName: "UNKNOWN", Env: "", ServiceVersion: "", TracerVersion: "UNKNOWN", LanguageName: "python", LanguageVersion: "UNKNOWN"},
+				Payload: &telemetry.Metrics{
+					Namespace:   "tracers",
+					LibLanguage: "python",
+					LibVersion:  "UNKNOWN",
+					Series: []telemetry.Series{
+						{
+							Metric: "docker_lib_injection.failure",
+							Type:   "count",
+							Common: true,
+						},
+					},
+				},
+				Debug: false},
 		},
 		{
 			name:     "BuildPackJava",
@@ -212,6 +379,25 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 				Found: true,
 			},
 			errMsg: "",
+			telemetryInfo: &telemetry.Request{
+				APIVersion:  "v1",
+				RequestType: "generate-metrics",
+				SeqID:       1,
+				Application: telemetry.Application{ServiceName: "test-image", Env: "dev", ServiceVersion: "0.1", TracerVersion: "UNKNOWN", LanguageName: "jvm", LanguageVersion: "UNKNOWN"},
+				Payload: &telemetry.Metrics{
+					Namespace:   "tracers",
+					LibLanguage: "jvm",
+					LibVersion:  "UNKNOWN",
+					Series: []telemetry.Series{
+						{
+							Metric: "docker_lib_injection.success",
+							Type:   "count",
+							Common: true,
+						},
+					},
+				},
+				Debug: false},
+			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.success", Value: 1, Tags: []string{"language:jvm", "version:UNKNOWN"}, Rate: 1},
 		},
 	}
 	for _, d := range data {
@@ -229,6 +415,9 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 			if curConfigProps == nil {
 				curConfigProps = &ConfigProps{}
 			}
+			// clear each time
+			cle.MS.Client = &captureClient{}
+			cle.MS.StatsClient = &captureStatsClient{}
 			pir, err := cle.Process(context.Background(), *curConfigProps, d.pi, curCr)
 			var errMsg string
 			if err != nil {
@@ -240,8 +429,83 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 			if diff := cmp.Diff(errMsg, d.errMsg); diff != "" {
 				t.Error(diff)
 			}
+			// check the telemetry
+			telemetrySent := cle.MS.Client.(*captureClient).sent
+			statsSent := cle.MS.StatsClient.(*captureStatsClient).sent
+			fmt.Printf("%#v\n", telemetrySent)
+			fmt.Printf("%#v\n", statsSent)
+
+			if d.telemetryInfo != nil && len(telemetrySent) > 0 {
+				if diff := cmp.Diff(telemetrySent[0], *d.telemetryInfo, cmp.Comparer(telemetryRequestComparator)); diff != "" {
+					t.Error(diff)
+				}
+			} else {
+				if d.telemetryInfo == nil && len(telemetrySent) > 0 {
+					t.Errorf("unexpected telemetry sent: %#v", telemetrySent)
+				}
+				if d.telemetryInfo != nil && len(telemetrySent) == 0 {
+					t.Errorf("expected telemetry not sent: %#v", d.telemetryInfo)
+				}
+			}
+
+			if d.countInfo != nil && len(statsSent) > 0 {
+				if diff := cmp.Diff(statsSent[0], *d.countInfo); diff != "" {
+					t.Error(diff)
+				}
+			} else {
+				if d.countInfo == nil && len(statsSent) > 0 {
+					t.Errorf("unexpected stats sent: %#v", statsSent)
+				}
+				if d.countInfo != nil && len(statsSent) == 0 {
+					t.Errorf("expected stats not sent: %#v", d.countInfo)
+				}
+			}
 		})
 	}
+}
+
+func telemetryRequestComparator(a, b telemetry.Request) bool {
+	return a.APIVersion == b.APIVersion &&
+		a.RequestType == b.RequestType &&
+		a.SeqID == b.SeqID &&
+		a.Application == b.Application &&
+		a.Debug == b.Debug &&
+		a.Payload.(*telemetry.Metrics).Namespace == b.Payload.(*telemetry.Metrics).Namespace &&
+		a.Payload.(*telemetry.Metrics).LibVersion == b.Payload.(*telemetry.Metrics).LibVersion &&
+		a.Payload.(*telemetry.Metrics).LibLanguage == b.Payload.(*telemetry.Metrics).LibLanguage &&
+		a.Payload.(*telemetry.Metrics).Series[0].Metric == b.Payload.(*telemetry.Metrics).Series[0].Metric &&
+		a.Payload.(*telemetry.Metrics).Series[0].Type == b.Payload.(*telemetry.Metrics).Series[0].Type &&
+		a.Payload.(*telemetry.Metrics).Series[0].Common == b.Payload.(*telemetry.Metrics).Series[0].Common &&
+		slices.Equal(a.Payload.(*telemetry.Metrics).Series[0].Tags, b.Payload.(*telemetry.Metrics).Series[0].Tags)
+}
+
+type captureClient struct {
+	sent []telemetry.Request
+}
+
+func (c *captureClient) Submit(ctx context.Context, r *telemetry.Request) error {
+	c.sent = append(c.sent, *r)
+	return nil
+}
+
+type statsData struct {
+	Name  string
+	Value int64
+	Tags  []string
+	Rate  float64
+}
+
+type captureStatsClient struct {
+	sent []statsData
+}
+
+func (c *captureStatsClient) Count(name string, value int64, tags []string, rate float64) error {
+	c.sent = append(c.sent, statsData{name, value, tags, rate})
+	return nil
+}
+
+func (c *captureStatsClient) Close() error {
+	return nil
 }
 
 type EmptyConfigReader struct{}
@@ -395,10 +659,11 @@ func TestCle_telementrySender(t *testing.T) {
 	c := telemetry.NewClient(telemetry.ClientConfig{
 		URL: server.URL,
 	}, zap.NewNop())
+	c.Client = server.Client()
+
 	ms := telemetry.MetricSender{
 		Client: c,
 	}
-	ms.Client.Client = server.Client()
 	ms.StatsClient = &statsd.NoOpClient{}
 	cle := CommandLineEvaluator{
 		Logger:                zap.NewNop(),

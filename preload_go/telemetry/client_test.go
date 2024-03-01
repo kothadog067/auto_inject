@@ -39,12 +39,11 @@ func TestMetricSender_Success(t *testing.T) {
 	c := NewClient(ClientConfig{
 		URL: server.URL,
 	}, zap.NewNop())
+	c.Client = server.Client()
 	ms := MetricSender{
 		Client: c,
 		seqID:  0,
 	}
-	ms.Client.Client = server.Client()
-	ms.Client.Logger = zap.NewNop()
 	ms.StatsClient = &statsd.NoOpClient{}
 	data := []struct {
 		name                string
