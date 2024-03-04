@@ -13,8 +13,8 @@ static DEBUG_ENV_VAR: &str = "DD_APM_INSTRUMENTATION_DEBUG";
 static mut DEBUG_MODE: bool = false;
 
 macro_rules! debug {
-    ($($arg:tt)*) => {
-        if unsafe { DEBUG_MODE } {
+    ($debug_mode:expr, $($arg:tt)*) => {
+        if $debug_mode {
             eprintln!($($arg)*);
         }
     }
@@ -54,17 +54,16 @@ pub unsafe extern "C" fn execve(
         }
     };
 
+    let mut debug_mode = false;
     // Enable debug mode as soon as possible to get debug logs
     if let Some(enabled) = getenv(&envs, DEBUG_ENV_VAR) {
-        unsafe {
-            DEBUG_MODE = !falsy(&enabled);
-        }
-        debug!("debug enabled")
+        debug_mode = !falsy(&enabled);
+        debug!(debug_mode, "debug enabled")
     }
 
     if let Some(enabled) = getenv(&envs, INSTRUMENT_ENV_VAR) {
         if falsy(&enabled) {
-            debug!("flag set, not injecting");
+            debug!(debug_mode, "flag set, not injecting");
             sys_execve(path, argv, envp);
             return 0;
         }
