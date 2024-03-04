@@ -345,9 +345,10 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 			containerID: containerIDPath,
 			pi:          preload_go.ProcessInfo{},
 			props: preload_go.ConfigProps{
-				Env:     "prod",
-				Service: "secret-agent",
-				Version: "",
+				Env:                  "prod",
+				Service:              "secret-agent",
+				Version:              "",
+				ServiceNameGenerated: true,
 				ContainerProps: preload_go.ContainerProps{
 					Labels:    nil,
 					Name:      "repo.io/project/secret-agent:20",
@@ -367,9 +368,10 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 				},
 			},
 			props: preload_go.ConfigProps{
-				Env:     "dev",
-				Service: "dd-agent",
-				Version: "",
+				Env:                  "dev",
+				Service:              "dd-agent",
+				Version:              "",
+				ServiceNameGenerated: true,
 				ContainerProps: preload_go.ContainerProps{
 					Labels:    nil,
 					Name:      "dd-agent:7",
@@ -413,9 +415,10 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 				},
 			},
 			props: preload_go.ConfigProps{
-				Env:     "dev",
-				Service: "dd-agent",
-				Version: "",
+				Env:                  "dev",
+				Service:              "dd-agent",
+				Version:              "",
+				ServiceNameGenerated: true,
 				ContainerProps: preload_go.ContainerProps{
 					Labels:    nil,
 					Name:      "dd-agent:7",
@@ -463,8 +466,9 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 			containerID: containerIDNoNameContainerName,
 			pi:          preload_go.ProcessInfo{},
 			props: preload_go.ConfigProps{
-				Env:     "ignore",
-				Service: "container-name",
+				Env:                  "ignore",
+				Service:              "container-name",
+				ServiceNameGenerated: true,
 			},
 			errMsg: "",
 		},

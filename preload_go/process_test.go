@@ -83,6 +83,52 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.success", Value: 1, Tags: []string{"language:jvm", "version:UNKNOWN"}, Rate: 1},
 		},
 		{
+			name:     "java_already_injection_enabled",
+			langName: "java",
+			target:   "",
+			pi: ProcessInfo{
+				FileName: "java",
+				Args:     []string{"java", "-jar", "foo.jar"},
+				Envs:     []string{"DD_SERVICE=foo", "DD_INJECTION_ENABLED=tracer,service_name"},
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "java",
+					Args:     []string{"java", "-jar", "foo.jar"},
+					Envs: []string{
+						"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
+						"DD_TRACE_ENABLED=true", "DD_LOGS_INJECTION=true",
+						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
+						"DD_TAGS=_dd.injection.mode:docker",
+						"DD_INJECTION_ENABLED=service_name,tracer",
+						"DD_SERVICE=foo",
+					},
+				},
+				Found: true,
+			},
+			errMsg: "",
+			telemetryInfo: &telemetry.Request{
+				APIVersion:  "v1",
+				RequestType: "generate-metrics",
+				SeqID:       1,
+				Application: telemetry.Application{ServiceName: "UNKNOWN", Env: "", ServiceVersion: "", TracerVersion: "UNKNOWN", LanguageName: "jvm", LanguageVersion: "UNKNOWN"},
+				Payload: &telemetry.Metrics{
+					Namespace:   "tracers",
+					LibLanguage: "jvm",
+					LibVersion:  "UNKNOWN",
+					Series: []telemetry.Series{
+						{
+							Metric: "docker_lib_injection.success",
+							Type:   "count",
+							Common: true,
+						},
+					},
+				},
+				Debug: false},
+			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.success", Value: 1, Tags: []string{"language:jvm", "version:UNKNOWN"}, Rate: 1},
+		},
+		{
 			name:     "java_ignore",
 			langName: "java",
 			target:   "",

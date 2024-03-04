@@ -300,6 +300,7 @@ func (cpf ConfigPropsFinder) FindEnvAndService(pi preload_go.ProcessInfo) (prelo
 			container:short_image, ALWAYS HAVE THIS CAN STOP HERE
 	*/
 	var env, service, version string
+	var serviceNameGenerated bool
 	imageInfo, err := cpf.getImageInfo()
 	if err != nil {
 		cpf.Logger.Error("error reading image info from docker", zap.Error(err))
@@ -338,13 +339,17 @@ func (cpf ConfigPropsFinder) FindEnvAndService(pi preload_go.ProcessInfo) (prelo
 	}
 
 	// short image name (next priority)
-	if service == "" {
+	if service == "" && shortName != "" {
 		service = shortName
+		serviceNameGenerated = true
 	}
 
 	// if shortName wasn't set because SplitImageName errored out, we should use the container name
 	if service == "" && len(imageInfo.ContainerNames) > 0 {
 		service = imageInfo.ContainerNames[0]
+		if service != "" {
+			serviceNameGenerated = true
+		}
 	}
 
 	// lowest priority
@@ -353,9 +358,10 @@ func (cpf ConfigPropsFinder) FindEnvAndService(pi preload_go.ProcessInfo) (prelo
 	}
 
 	return preload_go.ConfigProps{
-		Env:     env,
-		Service: service,
-		Version: version,
+		Env:                  env,
+		Service:              service,
+		Version:              version,
+		ServiceNameGenerated: serviceNameGenerated,
 		ContainerProps: preload_go.ContainerProps{
 			Labels:    imageInfo.Labels,
 			Name:      imageInfo.Name,
