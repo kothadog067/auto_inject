@@ -258,5 +258,5 @@ $ pip install -r requirements.txt
 ### Running the tests
 
 ```bash
-$ pytest
+$ pytest -v -n auto
 ```
