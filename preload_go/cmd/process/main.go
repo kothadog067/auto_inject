@@ -171,7 +171,11 @@ func main() {
 	}
 	updates, err := p.Parser(ctx, preload_go.ProcessInfo{FileName: inFilename, Args: inArgs, Envs: inEnvp})
 	if err != nil {
-		logger.Error("error when parsing", zap.Error(err))
+		if e := (preload_go.IgnoreError{}); errors.As(err, &e) {
+			logger.Debug("skipping", zap.Error(err))
+		} else {
+			logger.Error("error when parsing", zap.Error(err))
+		}
 		// write output file and exit
 		err = writeFile(guid, inFilename, inArgs, inEnvp)
 		if err != nil {
