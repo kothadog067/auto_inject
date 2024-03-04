@@ -345,7 +345,7 @@ func (n Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArgum
 			}
 			continue
 		}
-		offset, err := reader.Index(f, "dd-trace")
+		offset, err := reader.Index(f, `"dd-trace"`)
 		if err != nil {
 			n.Logger.Debug("error reading package.json", zap.String("path", curPkgJson), zap.Error(err))
 			_ = f.Close()
