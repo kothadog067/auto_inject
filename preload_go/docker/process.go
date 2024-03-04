@@ -73,7 +73,6 @@ func (p Processor) Run() error {
 		p.Logger.Debug("No configuration specified; skipping")
 		return p.RunRealRuntime(realRuntime)
 	}
-
 	if mle := (preload_go.MissingLanguageError{}); errors.As(err, &mle) {
 		p.Logger.Debug("skipping", zap.Error(mle))
 		return p.RunRealRuntime(realRuntime)

@@ -162,7 +162,7 @@ func (ms *MetricSender) newRequest(si ServiceInfo, ti TracerInfo) *Request {
 }
 
 // submit posts a telemetry request to the backend. This is for internal DD metric tracking
-func (c *Client) submit(ctx context.Context, r *Request) error {
+func (c *Client) Submit(ctx context.Context, r *Request) error {
 	b, err := json.Marshal(r)
 	if err != nil {
 		return err
@@ -205,8 +205,12 @@ type StatClient interface {
 	Close() error
 }
 
+type Submitter interface {
+	Submit(ctx context.Context, r *Request) error
+}
+
 type MetricSender struct {
-	Client      *Client
+	Client      Submitter
 	seqID       int64
 	StatsClient StatClient
 }
@@ -223,7 +227,7 @@ func (ms *MetricSender) doSend(ctx context.Context, platform Platform, si Servic
 		nil,
 		true)
 	r := ms.buildMetricRequest(m, si, ti)
-	err := ms.Client.submit(ctx, r)
+	err := ms.Client.Submit(ctx, r)
 	if err != nil {
 		return err
 	}

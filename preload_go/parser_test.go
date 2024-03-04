@@ -285,6 +285,188 @@ func TestProcessor_Parser(t *testing.T) {
 			errMsg: "",
 		},
 		{
+			testName: "java_javaagent_set",
+			f: func(props ConfigProps) (Config, error) {
+				return Config{
+					Tracing:             MakePointer(true),
+					ServiceLanguage:     "java",
+					LogInjection:        MakePointer(true),
+					TracingSamplingRate: nil,
+				}, nil
+			},
+			pi: ProcessInfo{
+				FileName: "java",
+				Args:     []string{"java", "-javaagent:/lib/dd/dd-java-agent.jar", "-jar", "Foo.jar"},
+				Envs:     []string{"FOO=BAR"},
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{},
+				Found:       false,
+			},
+			errMsg: "skipping due to ignore rules for language java",
+		},
+		{
+			testName: "java_javaagent_JAVA_TOOL_OPTIONS_set",
+			f: func(props ConfigProps) (Config, error) {
+				return Config{
+					Tracing:             MakePointer(true),
+					ServiceLanguage:     "java",
+					LogInjection:        MakePointer(true),
+					TracingSamplingRate: nil,
+				}, nil
+			},
+			pi: ProcessInfo{
+				FileName: "java",
+				Args:     []string{"java", "-jar", "Foo.jar"},
+				Envs:     []string{"FOO=BAR", "JAVA_TOOL_OPTIONS=-javaagent:/lib/dd/dd-java-agent.jar"},
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{},
+				Found:       false,
+			},
+			errMsg: "skipping due to ignore rules for language java",
+		},
+		{
+			testName: "java_javaagent__JAVA_OPTIONS_set",
+			f: func(props ConfigProps) (Config, error) {
+				return Config{
+					Tracing:             MakePointer(true),
+					ServiceLanguage:     "java",
+					LogInjection:        MakePointer(true),
+					TracingSamplingRate: nil,
+				}, nil
+			},
+			pi: ProcessInfo{
+				FileName: "java",
+				Args:     []string{"java", "-jar", "Foo.jar"},
+				Envs:     []string{"FOO=BAR", "_JAVA_OPTIONS=-javaagent:/lib/dd/dd-java-agent.jar"},
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{},
+				Found:       false,
+			},
+			errMsg: "skipping due to ignore rules for language java",
+		},
+		{
+			testName: "java_javaagent_JDK_JAVA_OPTIONS_set",
+			f: func(props ConfigProps) (Config, error) {
+				return Config{
+					Tracing:             MakePointer(true),
+					ServiceLanguage:     "java",
+					LogInjection:        MakePointer(true),
+					TracingSamplingRate: nil,
+				}, nil
+			},
+			pi: ProcessInfo{
+				FileName: "java",
+				Args:     []string{"java", "-jar", "Foo.jar"},
+				Envs:     []string{"FOO=BAR", "JDK_JAVA_OPTIONS=-javaagent:/lib/dd/dd-java-agent.jar"},
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{},
+				Found:       false,
+			},
+			errMsg: "skipping due to ignore rules for language java",
+		},
+		{
+			testName: "java_javaagent_JAVA_OPTIONS_set",
+			f: func(props ConfigProps) (Config, error) {
+				return Config{
+					Tracing:             MakePointer(true),
+					ServiceLanguage:     "java",
+					LogInjection:        MakePointer(true),
+					TracingSamplingRate: nil,
+				}, nil
+			},
+			pi: ProcessInfo{
+				FileName: "java",
+				Args:     []string{"java", "-jar", "Foo.jar"},
+				Envs:     []string{"FOO=BAR", "JAVA_OPTIONS=-javaagent:/lib/dd/dd-java-agent.jar"},
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{},
+				Found:       false,
+			},
+			errMsg: "skipping due to ignore rules for language java",
+		},
+		{
+			testName: "java_javaagent_CATALINA_OPTS_set",
+			f: func(props ConfigProps) (Config, error) {
+				return Config{
+					Tracing:             MakePointer(true),
+					ServiceLanguage:     "java",
+					LogInjection:        MakePointer(true),
+					TracingSamplingRate: nil,
+				}, nil
+			},
+			pi: ProcessInfo{
+				FileName: "java",
+				Args:     []string{"java", "-jar", "Foo.jar"},
+				Envs:     []string{"FOO=BAR", "CATALINA_OPTS=-javaagent:/lib/dd/dd-java-agent.jar"},
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{},
+				Found:       false,
+			},
+			errMsg: "skipping due to ignore rules for language java",
+		},
+		{
+			testName: "java_javaagent_JDPA_OPTS_set",
+			f: func(props ConfigProps) (Config, error) {
+				return Config{
+					Tracing:             MakePointer(true),
+					ServiceLanguage:     "java",
+					LogInjection:        MakePointer(true),
+					TracingSamplingRate: nil,
+				}, nil
+			},
+			pi: ProcessInfo{
+				FileName: "java",
+				Args:     []string{"java", "-jar", "Foo.jar"},
+				Envs:     []string{"FOO=BAR", "JDPA_OPTS=-javaagent:/lib/dd/dd-java-agent.jar"},
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{},
+				Found:       false,
+			},
+			errMsg: "skipping due to ignore rules for language java",
+		},
+		{
+			testName: "java_JAVA_TOOL_OPTIONS_set",
+			f: func(props ConfigProps) (Config, error) {
+				return Config{
+					Tracing:             MakePointer(true),
+					ServiceLanguage:     "java",
+					LogInjection:        MakePointer(true),
+					TracingSamplingRate: nil,
+				}, nil
+			},
+			pi: ProcessInfo{
+				FileName: "java",
+				Args:     []string{"java", "-jar", "Foo.jar"},
+				Envs:     []string{"FOO=BAR", "JAVA_TOOL_OPTIONS=-Xmx1024m"},
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "java",
+					Args: []string{
+						"java", "-jar", "Foo.jar",
+					},
+					Envs: []string{
+						"FOO=BAR",
+						"DD_LOGS_INJECTION=true",
+						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
+						"DD_TRACE_ENABLED=true",
+						"DD_TAGS=_dd.injection.mode:docker",
+						"DD_SERVICE=Foo",
+						"JAVA_TOOL_OPTIONS=-javaagent:" + LibrariesInstallBase + "/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -Xmx1024m",
+					},
+				},
+				Found: true,
+			},
+			errMsg: "",
+		},
+		{
 			testName: "node",
 			f: func(props ConfigProps) (Config, error) {
 				return Config{
@@ -515,6 +697,46 @@ func TestProcessor_Parser(t *testing.T) {
 						"CORECLR_PROFILER_PATH=" + LibrariesInstallBase + "/dotnet/Datadog.Trace.ClrProfiler.Native.so",
 						"DD_SERVICE=dotnet",
 						"DD_INJECTION_ENABLED=tracer,service_name",
+					},
+				},
+				Found: true,
+			},
+			errMsg: "",
+		},
+		{
+			testName: "dotnet",
+			f: func(props ConfigProps) (Config, error) {
+				return Config{
+					Tracing:             MakePointer(true),
+					ServiceLanguage:     "dotnet",
+					LogInjection:        MakePointer(true),
+					TracingSamplingRate: nil,
+					//ProfilingEnabled: true,
+				}, nil
+			},
+			pi: ProcessInfo{
+				FileName: "dotnet",
+				Args:     []string{"dotnet", "myproc.dll"},
+				Envs: []string{
+					"FOO=BAR",
+				},
+				FindFile: stubFindFile,
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "dotnet",
+					Args:     []string{"dotnet", "myproc.dll"},
+					Envs: []string{
+						"FOO=BAR",
+						"DD_TRACE_ENABLED=true",
+						"DD_LOGS_INJECTION=true",
+						"DD_DOTNET_TRACER_HOME=" + LibrariesInstallBase + "/dotnet",
+						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
+						"DD_TAGS=_dd.injection.mode:docker",
+						"CORECLR_ENABLE_PROFILING=1",
+						"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
+						"CORECLR_PROFILER_PATH=" + LibrariesInstallBase + "/dotnet/Datadog.Trace.ClrProfiler.Native.so",
+						"DD_SERVICE=dotnet",
 					},
 				},
 				Found: true,

@@ -449,12 +449,24 @@ func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 			return true
 		}
 	}
-	// also don't instrument if the javaagent is there in the environment variable JAVA_TOOL_OPTIONS
+	// also don't instrument if the javaagent is there in the environment variable JAVA_TOOL_OPTIONS and friends
+	toolOptionEnvs := map[string]bool{
+		// These are the environment variables that are used to pass options to the JVM
+		"JAVA_TOOL_OPTIONS": true,
+		"_JAVA_OPTIONS":     true,
+		"JDK_JAVA_OPTIONS":  true,
+		// I'm pretty sure these won't be necessary, as they should be parsed before the JVM sees them
+		// but there's no harm in including them
+		"JAVA_OPTIONS":  true,
+		"CATALINA_OPTS": true,
+		"JDPA_OPTS":     true,
+	}
 	for _, v := range envs {
-		if strings.HasPrefix(v, "JAVA_TOOL_OPTIONS") &&
-			strings.Contains(v, "-javaagent:") &&
-			strings.Contains(v, "dd-java-agent.jar") {
-			return true
+		name, val, _ := strings.Cut(v, "=")
+		if toolOptionEnvs[name] {
+			if strings.Contains(val, "-javaagent:") && strings.Contains(val, "dd-java-agent.jar") {
+				return true
+			}
 		}
 	}
 
