@@ -31,14 +31,12 @@ unsafe fn sys_execve(path: *const c_char, argv: *const *const c_char, envp: *con
     }
 }
 
-fn falsy(s: &String) -> bool {
-    s == "false" || s == "0" || s == "n" || s == "N" || s == "FALSE"
+fn falsy(s: &str) -> bool {
+    matches!(s, "false" | "0" | "n" | "N" | "FALSE")
 }
 
-fn getenv(envs: &Vec<(String, String)>, key: &str) -> Option<String> {
-    envs.iter()
-        .find(|(k, _)| k == key)
-        .map(|(_, v)| v.to_owned())
+fn getenv<'a>(envs: &'a [(String, String)], key: &str) -> Option<&'a str> {
+    envs.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
 }
 
 #[no_mangle]
