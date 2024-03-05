@@ -244,6 +244,12 @@ func (Python) Names() []string {
 }
 
 func (Python) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
+	// check the command line for .py, see if it contains AnsiballZ
+	for _, v := range args {
+		if strings.HasSuffix(v, ".py") && strings.Contains(v, "AnsiballZ") {
+			return true
+		}
+	}
 	return IgnoreUserArgs(args, ignoredArguments.Python)
 }
 
