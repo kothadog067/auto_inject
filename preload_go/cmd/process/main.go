@@ -98,8 +98,6 @@ func main() {
 		cfg.IgnoredArguments.Python = strings.Split(val, ",")
 	}
 
-	cfg.TracingEnabled, err = LoadConfig(apmTracingFilePath)
-
 	logger, err := configureLogger(cfg)
 
 	if err != nil {
@@ -112,6 +110,13 @@ func main() {
 	defer logger.Sync() // flushes buffer, if any
 	logger.Debug("starting process")
 	defer logger.Debug("exiting process")
+
+	cfg.TracingEnabled, err = LoadConfig(apmTracingFilePath)
+	if err != nil {
+		logger.Error("error loading tracing config", zap.Error(err))
+		exitCode = 1
+		return
+	}
 
 	if len(os.Args) < 2 {
 		logger.Error("should have at least 2 args (guid, filename); exiting")

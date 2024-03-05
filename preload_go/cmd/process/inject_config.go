@@ -1,8 +1,10 @@
 package main
 
 import (
-	yamlv2 "gopkg.in/yaml.v2"
+	"errors"
 	"os"
+
+	yamlv2 "gopkg.in/yaml.v2"
 )
 
 type ServiceEnvConfig struct {
@@ -19,8 +21,12 @@ type TracingEnabledConfig struct {
 
 func LoadConfig(cfgLocation string) (TracingEnabledConfig, error) {
 	var config TracingEnabledConfig
-	file, err := os.Open(apmTracingFilePath)
+	file, err := os.Open(cfgLocation)
 	if err != nil {
+		// if the file doesn't exist, just carry on
+		if errors.Is(err, os.ErrNotExist) {
+			return config, nil
+		}
 		return config, err
 	}
 	defer file.Close()

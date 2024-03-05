@@ -956,6 +956,12 @@ func TestIgnorePython(t *testing.T) {
 			python_ignored_args: []string{"--help"},
 			result:              true,
 		},
+		{
+			name:   "ignore_ansible",
+			cmd:    "/usr/bin/python3",
+			args:   []string{"/usr/bin/python3", "/home/vagrant/.ansible/tmp/ansible-tmp-1709647408.640815-1623174-195895758808250/AnsiballZ_command.py"},
+			result: true,
+		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
