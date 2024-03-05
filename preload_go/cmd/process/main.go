@@ -56,13 +56,18 @@ const (
 
 //go:generate go run ../deny_builder
 
+const (
+	apmTracingFilePath = "/opt/datadog-agent/run/inject_config.yaml"
+	hostConfigFilePath = "/etc/datadog-agent/inject/host_config.yaml"
+)
+
 func main() {
 	exitCode := 0           // default state
 	defer os.Exit(exitCode) // runs last
 	ctx := context.Background()
 	inEnvp := os.Environ()
 
-	cfg := getConfig("/etc/datadog-agent/inject/host_config.yaml")
+	cfg := getConfig(hostConfigFilePath)
 
 	// if the debug, output paths or ignored processes environment variables are set (most likely
 	// because we are running inside a docker container), override what's in the config.
@@ -92,6 +97,8 @@ func main() {
 	if val, ok := os.LookupEnv(pythonIgnoredArgs); ok {
 		cfg.IgnoredArguments.Python = strings.Split(val, ",")
 	}
+
+	cfg.TracingEnabled, err = LoadConfig(apmTracingFilePath)
 
 	logger, err := configureLogger(cfg)
 
@@ -225,6 +232,7 @@ type Config struct {
 	ServiceConfigs   []preload_go.NamedConfig    `yaml:"service_configs"`
 	IgnoredProcesses []string                    `yaml:"ignored_processes"`
 	IgnoredArguments preload_go.IgnoredArguments `yaml:"ignored_arguments"`
+	TracingEnabled   TracingEnabledConfig        `yaml:"-"`
 }
 
 var positive = map[string]bool{

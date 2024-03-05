@@ -5,22 +5,20 @@ import (
 	"os"
 )
 
-var apmTracingFilePath = "/opt/datadog-agent/run/inject_config.yaml"
-
-type serviceEnvConfig struct {
+type ServiceEnvConfig struct {
 	Service        string `yaml:"service"`
 	Env            string `yaml:"env"`
 	TracingEnabled bool   `yaml:"tracing_enabled"`
 }
 
-type tracingEnabledConfig struct {
+type TracingEnabledConfig struct {
 	TracingEnabled    bool               `yaml:"tracing_enabled"`
 	Env               string             `yaml:"env"`
-	ServiceEnvConfigs []serviceEnvConfig `yaml:"service_env_configs"`
+	ServiceEnvConfigs []ServiceEnvConfig `yaml:"service_env_configs"`
 }
 
-func LoadConfig() (tracingEnabledConfig, error) {
-	var config tracingEnabledConfig
+func LoadConfig(cfgLocation string) (TracingEnabledConfig, error) {
+	var config TracingEnabledConfig
 	file, err := os.Open(apmTracingFilePath)
 	if err != nil {
 		return config, err
