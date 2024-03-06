@@ -8,6 +8,7 @@ click==8.1.7
 ddapm-test-agent @ git+https://github.com/Datadog/dd-apm-test-agent@f5759876a48fba618659ce45fe7f812dd525eb4b
 ddsketch==2.0.4
 docker==7.0.0
+execnet==2.0.2
 frozenlist==1.4.1
 idna==3.6
 iniconfig==2.0.0
@@ -19,7 +20,9 @@ pathspec==0.12.1
 platformdirs==4.2.0
 pluggy==1.4.0
 protobuf==4.25.2
+psutil==5.9.8
 pytest==8.0.0
+pytest-xdist==3.5.0
 requests==2.31.0
 six==1.16.0
 typing_extensions==4.9.0

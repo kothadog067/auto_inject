@@ -1,5 +1,6 @@
 import hashlib
 import shutil
+import socket
 import subprocess
 
 import pytest
@@ -15,8 +16,17 @@ def apm_socket_uds_dir(tmp_path_factory):
 
 
 @pytest.fixture(scope="session")
-def testagent_port():
-    return "9126"
+def available_port() -> str:
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    s.bind(("", 0))  # Bind to a free port provided by the host.
+    port = s.getsockname()[1]  # Get the port number assigned.
+    s.close()  # Release the socket.
+    return str(port)
+
+
+@pytest.fixture(scope="session")
+def testagent_port(available_port):
+    return available_port
 
 
 @pytest.fixture(scope="session")
