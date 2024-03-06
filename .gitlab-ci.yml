@@ -33,7 +33,7 @@ build-image:
   image: $DOCKER_REGISTRY/docker:20.10.13
   parallel:
     matrix:
-      - BUILD_NAME: [ gitlab, deb-x64, rpm-x64 ]
+      - BUILD_NAME: [ gitlab, deb-x64, rpm-x64 ] 
   script:
     - >
       docker buildx build 
@@ -141,29 +141,48 @@ build-library-rpm-arm64:
   extends: .build-library-arm
   image: $CI_DOCKER_IMAGE_BASE/rpm-arm64:$PROMOTION_TAG
 
-package-auto-inject:
-  extends: .package
-  needs: [ build-library-deb-x64, build-library-rpm-x64 ]
+inject_version:
+  image: docker:git
+  stage: package
+  needs: [ build-library-deb-x64, build-library-rpm-x64,build-library-deb-arm64, build-library-rpm-arm64  ]
   rules:
     - if: $INJECT_VERSION
       when: on_success
     - if: $CI_COMMIT_TAG =~ /^inject.*/
       when: on_success
+    - if: $CI_COMMIT_BRANCH == 'robertomonteromiguel/generate_packages_and_tests_on_main_merge'
+      when: on_success
     - when: manual
       allow_failure: true
+  script:
+   - |
+      if [ -z "$INJECT_VERSION$CI_COMMIT_TAG" ]; then
+        echo CI_JOB_ID=$CI_JOB_ID
+        echo CI_COMMIT_REF_NAME=$CI_COMMIT_REF_NAME
+        echo CI_COMMIT_SHA=$CI_COMMIT_SHA
+        sh gitlab/patch_dev_version.sh glci $CI_JOB_ID $CI_COMMIT_REF_NAME $CI_COMMIT_SHA
+      fi
+  artifacts:
+    reports:
+      dotenv: inject_version.env
+
+package-auto-inject:
+  extends: .package
+  needs: 
+      - job: inject_version
+        artifacts: true
+      - job: build-library-deb-x64
+      - job: build-library-rpm-x64
   script:
     - ./build_inject_packages.sh
 
 package-auto-inject-arm:
   extends: .package-arm
-  needs: [ build-library-deb-arm64, build-library-rpm-arm64 ]
-  rules:
-    - if: $INJECT_VERSION
-      when: on_success
-    - if: $CI_COMMIT_TAG =~ /^inject.*/
-      when: on_success
-    - when: manual
-      allow_failure: true
+  needs: 
+      - job: inject_version
+        artifacts: true
+      - job: build-library-deb-arm64
+      - job: build-library-rpm-arm64
   script:
     - ./build_inject_packages.sh
 
@@ -186,7 +205,8 @@ onboarding_tests_host:
     - ls system-tests/binaries
     - cd system-tests
     - ./build.sh -i runner
-    - timeout 2700s ./run.sh $SCENARIO --vm-weblog test-app-${TEST_LIBRARY} --vm-env dev --vm-library ${TEST_LIBRARY} --vm-provider aws
+    #We run the onboarding test using the current datadpg-apm-inject version and releases for tracers
+    - timeout 2700s ./run.sh $SCENARIO --vm-weblog test-app-${TEST_LIBRARY} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws
 
 onboarding_tests_container:
   extends: .base_job_onboarding_tests
@@ -203,7 +223,7 @@ onboarding_tests_container:
         - TEST_LIBRARY: [nodejs]
           ONBOARDING_FILTER_WEBLOG: [test-app-nodejs-container, test-app-nodejs-alpine]
         - TEST_LIBRARY: [python]
-          ONBOARDING_FILTER_WEBLOG: [test-app-python-container, test-app-python-django-alpine]
+          ONBOARDING_FILTER_WEBLOG: [test-app-python-container, test-app-python-alpine]
         - TEST_LIBRARY: [dotnet]
           ONBOARDING_FILTER_WEBLOG: [test-app-dotnet-container]
         - TEST_LIBRARY: [ruby]
