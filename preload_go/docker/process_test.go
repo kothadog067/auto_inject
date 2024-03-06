@@ -109,6 +109,7 @@ func TestProcessor_Process(t *testing.T) {
 						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
 						"DD_VERSION=1.0",
 						"DD_TAGS=_dd.injection.mode:docker",
+						"DD_INJECTION_ENABLED=tracer",
 						"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
 					},
 					Args: []string{"java", "-jar", "Foo.jar"},
@@ -344,9 +345,10 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 			containerID: containerIDPath,
 			pi:          preload_go.ProcessInfo{},
 			props: preload_go.ConfigProps{
-				Env:     "prod",
-				Service: "secret-agent",
-				Version: "",
+				Env:                  "prod",
+				Service:              "secret-agent",
+				Version:              "",
+				ServiceNameGenerated: true,
 				ContainerProps: preload_go.ContainerProps{
 					Labels:    nil,
 					Name:      "repo.io/project/secret-agent:20",
@@ -366,9 +368,10 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 				},
 			},
 			props: preload_go.ConfigProps{
-				Env:     "dev",
-				Service: "dd-agent",
-				Version: "",
+				Env:                  "dev",
+				Service:              "dd-agent",
+				Version:              "",
+				ServiceNameGenerated: true,
 				ContainerProps: preload_go.ContainerProps{
 					Labels:    nil,
 					Name:      "dd-agent:7",
@@ -412,9 +415,10 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 				},
 			},
 			props: preload_go.ConfigProps{
-				Env:     "dev",
-				Service: "dd-agent",
-				Version: "",
+				Env:                  "dev",
+				Service:              "dd-agent",
+				Version:              "",
+				ServiceNameGenerated: true,
 				ContainerProps: preload_go.ContainerProps{
 					Labels:    nil,
 					Name:      "dd-agent:7",
@@ -462,8 +466,9 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 			containerID: containerIDNoNameContainerName,
 			pi:          preload_go.ProcessInfo{},
 			props: preload_go.ConfigProps{
-				Env:     "ignore",
-				Service: "container-name",
+				Env:                  "ignore",
+				Service:              "container-name",
+				ServiceNameGenerated: true,
 			},
 			errMsg: "",
 		},

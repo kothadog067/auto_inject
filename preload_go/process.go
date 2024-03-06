@@ -6,7 +6,10 @@ import (
 	"fmt"
 	"os"
 	"path"
+	"slices"
 	"strings"
+
+	"golang.org/x/exp/maps"
 
 	"github.com/datadog/preload_go/telemetry"
 
@@ -270,6 +273,9 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		additionalEnvs = append(additionalEnvs, "DD_VERSION="+props.Version)
 	}
 
+	// add the DD_INJECTION_ENABLED env var
+	additionalEnvs = append(additionalEnvs, BuildDDInjectionEnabled(props))
+
 	outEnvp := cle.buildOutEnvp(pi.Envs, additionalEnvs, config.OverrideEnvVars)
 
 	return ProcessInfoResult{
@@ -283,11 +289,31 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	}, nil
 }
 
+func BuildDDInjectionEnabled(props ConfigProps) string {
+	// possible things that can be specified here
+	// service_name
+	// tracer
+	// profiler (future, not implemented)
+	// asm (future, not implemented)
+	injected := make([]string, 0, 4)
+	// can't get this far without injecting the tracer
+	injected = append(injected, "tracer")
+	if props.ServiceNameGenerated {
+		injected = append(injected, "service_name")
+	}
+	return "DD_INJECTION_ENABLED=" + strings.Join(injected, ",")
+}
+
 func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, additionalEnvs []string, overrideEnvVars bool) []string {
 	// the default config (BASIC) does not override, the others do
 	m := map[string]string{}
+	var existingInjectionEnabled string
 	for _, v := range exitingEnvp {
 		key, value, _ := strings.Cut(v, "=")
+		if key == "DD_INJECTION_ENABLED" {
+			existingInjectionEnabled = value
+			continue
+		}
 		m[key] = value
 	}
 	var hasSpanTag bool
@@ -298,6 +324,21 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, additionalEnv
 		if strings.HasPrefix(v, "DD_TAGS=") {
 			v = fmt.Sprintf("%s,_dd.injection.mode:%s", v, cle.Platform)
 			hasSpanTag = true
+		}
+		// if there was already an injection enabled var, append on the values here
+		if strings.HasPrefix(v, "DD_INJECTION_ENABLED=") && existingInjectionEnabled != "" {
+			_, value, _ := strings.Cut(v, "=")
+			// build a set of all values, then join them together, then sort
+			allVals := map[string]bool{}
+			for _, val := range strings.Split(existingInjectionEnabled, ",") {
+				allVals[val] = true
+			}
+			for _, val := range strings.Split(value, ",") {
+				allVals[val] = true
+			}
+			allValSlice := maps.Keys(allVals)
+			slices.Sort(allValSlice)
+			v = fmt.Sprintf("DD_INJECTION_ENABLED=%s", strings.Join(allValSlice, ","))
 		}
 		if strings.HasPrefix(v, "JAVA_TOOL_OPTIONS=") {
 			_, toolOptions, _ = strings.Cut(v, "=")
