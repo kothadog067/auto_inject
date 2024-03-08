@@ -170,22 +170,22 @@ release-prod-repo-package:
     - $S3_CP_CMD ./merged.tar $S3_RELEASE_ARTIFACTS_BASE/$PRODUCT_NAME/$CI_PIPELINE_ID/oci/$PRODUCT_NAME-$VERSION.tar
     # TODO: Trigger the release pipeline
 
-release-staging-repo-package-oci:
+release-staging-repo-oci-package:
   extends: .release-oci-package
   variables:
     TARGET_REPO: staging
     TARGET_BRANCH: beta
     AUTO_RELEASE: $AUTO_RELEASE_STAGING
 
-release-prod-beta-repo-package-oci:
-  extends: .release-package
+release-prod-beta-repo-oci-package:
+  extends: .release-oci-package
   variables:
     TARGET_REPO: prod
     TARGET_BRANCH: beta
     AUTO_RELEASE: $AUTO_RELEASE_PROD_BETA
 
-release-prod-repo-package-oci:
-  extends: .release-package
+release-prod-repo-oci-package:
+  extends: .release-oci-package
   variables:
     TARGET_REPO: prod
     TARGET_BRANCH: stable
