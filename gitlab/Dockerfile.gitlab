@@ -23,6 +23,10 @@ RUN curl -fsSL https://deb.nodesource.com/setup_21.x | bash - && apt-get install
 
 RUN echo "deb [trusted=yes] https://apt.datadoghq.com stable 7" > /etc/apt/sources.list.d/datadog.list
 
+# Install Go for OCI packaging
+COPY --from=registry.ddbuild.io/images/mirror/golang:1.21 /usr/local/go/ /usr/local/go/
+ENV PATH="/usr/local/go/bin:${PATH}"
+
 RUN mkdir /packaging
 
 COPY packaging/common_functions.sh /packaging
