@@ -128,3 +128,65 @@ release-prod-repo-package:
     TARGET_REPO: prod
     TARGET_BRANCH: stable
     AUTO_RELEASE: $AUTO_RELEASE_PROD_STABLE
+
+.package-oci: # Can be ran in parallel on multiple platforms/architectures
+  stage: package
+  image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
+  tags: ["runner:main"]
+  before_script:
+    - mkdir -p packaging
+    - cd packaging
+    - if [ $CI_PROJECT_NAME != "auto_inject" ]; then cp /packaging/* .; fi
+    - if [ -z "$CI_COMMIT_TAG" ]; then export CI_VERSION_SUFFIX="~pipeline.${CI_PIPELINE_ID}.beta.${CI_COMMIT_SHORT_SHA}"; fi
+    # Install datadog-packages CLI tool
+    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ddbuild.io/DataDog/".insteadOf "https://github.com/DataDog/"
+    - go env -w GOPRIVATE=github.com/DataDog/*
+    - go install github.com/DataDog/datadog-packages/cmd/datadog-package@latest
+  artifacts:
+    paths:
+      - "packaging/*.tar"
+      - "packaging/*.version"
+
+.release-oci-package:
+  stage: release
+  image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
+  tags: ["runner:main"]
+  rules:
+    - when: manual
+      allow_failure: true
+  before_script:
+    # Install datadog-packages CLI tool
+    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ddbuild.io/DataDog/".insteadOf "https://github.com/DataDog/"
+    - go env -w GOPRIVATE=github.com/DataDog/*
+    - go install github.com/DataDog/datadog-packages/cmd/datadog-package@latest
+  script:
+    - cd packaging
+    - if [ ! -f "$PRODUCT_NAME.version" ] ; then echo "$PRODUCT_NAME.version not found" ; exit 1; fi
+    - export VERSION=$(<$PRODUCT_NAME.version)
+    - if [ -z "$PACKAGE_FILTER" ] ; then first_sub=${PRODUCT_NAME##*_}; export PACKAGE_FILTER=${first_sub##*-}; fi # strips to last _ or -
+    - ls
+    - if ! compgen -G "*${PACKAGE_FILTER}*.tar" > /dev/null ; then echo "No package matching '*${PACKAGE_FILTER}*' found"; exit 1; fi
+    - datadog-package merge *.tar
+    - $S3_CP_CMD ./merged.tar $S3_RELEASE_ARTIFACTS_BASE/$PRODUCT_NAME/$CI_PIPELINE_ID/oci/$PRODUCT_NAME-$VERSION.tar
+    # TODO: Trigger the release pipeline
+
+release-staging-repo-package-oci:
+  extends: .release-oci-package
+  variables:
+    TARGET_REPO: staging
+    TARGET_BRANCH: beta
+    AUTO_RELEASE: $AUTO_RELEASE_STAGING
+
+release-prod-beta-repo-package-oci:
+  extends: .release-package
+  variables:
+    TARGET_REPO: prod
+    TARGET_BRANCH: beta
+    AUTO_RELEASE: $AUTO_RELEASE_PROD_BETA
+
+release-prod-repo-package-oci:
+  extends: .release-package
+  variables:
+    TARGET_REPO: prod
+    TARGET_BRANCH: stable
+    AUTO_RELEASE: $AUTO_RELEASE_PROD_STABLE
