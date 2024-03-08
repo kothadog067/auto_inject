@@ -111,11 +111,23 @@ func main() {
 	logger.Debug("starting process")
 	defer logger.Debug("exiting process")
 
-	cfg.TracingEnabled, err = LoadConfig(apmTracingFilePath)
+	tracingEnabled, err := LoadConfig(apmTracingFilePath)
 	if err != nil {
 		logger.Error("error loading tracing config", zap.Error(err))
 		exitCode = 1
 		return
+	}
+
+	// if tracing is disabled for all services, then exit
+	if !tracingEnabled.TracingEnabled {
+		logger.Debug("tracing is disabled; exiting")
+		exitCode = 0
+		return
+	}
+
+	// if env is specified in tracing enabled, it wins over whatever was read from the other config file
+	if tracingEnabled.Env != "" {
+		cfg.Env = tracingEnabled.Env
 	}
 
 	if len(os.Args) < 2 {
@@ -153,7 +165,7 @@ func main() {
 		}
 		return
 	}
-	cr := buildConfigReader(logger, cfg, os.Getenv(configSources))
+	cr := buildConfigReader(logger, cfg, tracingEnabled.ServiceEnvConfigs, os.Getenv(configSources))
 	if cr == nil {
 		logger.Debug("not injecting; configuration set to off")
 		// write output file and exit
@@ -185,6 +197,8 @@ func main() {
 	if err != nil {
 		if e := (preload_go.IgnoreError{}); errors.As(err, &e) {
 			logger.Debug("skipping", zap.Error(err))
+		} else if e := (preload_go.TracingDisabledError{}); errors.As(err, &e) {
+			logger.Debug("skipping", zap.Error(err))
 		} else {
 			logger.Error("error when parsing", zap.Error(err))
 		}
@@ -206,7 +220,7 @@ func main() {
 	}
 }
 
-func buildConfigReader(logger *zap.Logger, cfg Config, configSources string) preload_go.ConfigReader {
+func buildConfigReader(logger *zap.Logger, cfg Config, serviceEnvConfigs []preload_go.ServiceEnvConfig, configSources string) preload_go.ConfigReader {
 	var cr preload_go.ConfigReader
 	// if the configSources environment variable was set, use that
 	// if not, use what we have in the config file
@@ -220,6 +234,18 @@ func buildConfigReader(logger *zap.Logger, cfg Config, configSources string) pre
 		cr = preload_go.DefaultConfigReader{}
 	}
 
+	if len(serviceEnvConfigs) > 0 {
+		serviceSettings := map[preload_go.ServiceEnv]preload_go.ServiceEnvConfig{}
+		for _, v := range serviceEnvConfigs {
+			serviceSettings[preload_go.ServiceEnv{Service: v.Service, Env: v.Env}] = v
+		}
+		return preload_go.ServiceSettingsConfigReader{
+			ServiceSettings: serviceSettings,
+			Default:         cr,
+		}
+	}
+
+	// this is likely dead code (there has been no interest in storing config files on local disk)
 	if cfg.ServiceConfigs != nil {
 		cr = preload_go.MultiServiceConfigReader{
 			ServiceConfigs: cfg.ServiceConfigs,
@@ -237,7 +263,6 @@ type Config struct {
 	ServiceConfigs   []preload_go.NamedConfig    `yaml:"service_configs"`
 	IgnoredProcesses []string                    `yaml:"ignored_processes"`
 	IgnoredArguments preload_go.IgnoredArguments `yaml:"ignored_arguments"`
-	TracingEnabled   TracingEnabledConfig        `yaml:"-"`
 }
 
 var positive = map[string]bool{
@@ -253,7 +278,8 @@ func getDefaultConfig() Config {
 		LogLevel:      "off",
 		OutputPaths:   []string{"stderr"},
 		ConfigSources: "BASIC",
-		Env:           ""}
+		Env:           "",
+	}
 }
 
 func getConfig(path string) Config {

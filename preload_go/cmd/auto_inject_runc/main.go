@@ -68,6 +68,8 @@ func main() {
 	if err := p.Run(); err != nil {
 		if e := (preload_go.IgnoreError{}); errors.As(err, &e) {
 			logger.Debug("skipping", zap.Error(err))
+		} else if e := (preload_go.TracingDisabledError{}); errors.As(err, &e) {
+			logger.Debug("skipping", zap.Error(err))
 		} else {
 			logger.Error("error", zap.Error(err))
 		}

@@ -83,6 +83,11 @@ func (p Processor) Run() error {
 		return p.RunRealRuntime(realRuntime)
 	}
 
+	if ie := (preload_go.TracingDisabledError{}); errors.As(err, &ie) {
+		p.Logger.Debug("skipping", zap.Error(ie))
+		return p.RunRealRuntime(realRuntime)
+	}
+
 	if err != nil {
 		return err
 	}

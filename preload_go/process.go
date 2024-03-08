@@ -33,6 +33,15 @@ func (ie IgnoreError) Error() string {
 	return fmt.Sprintf("skipping due to ignore rules for language %s", ie.Language)
 }
 
+type TracingDisabledError struct {
+	Service string
+	Env     string
+}
+
+func (tde TracingDisabledError) Error() string {
+	return fmt.Sprintf("skipping service %s in env %s due to config", tde.Service, tde.Env)
+}
+
 type LangProcessor interface {
 	// LanguageSupport returns a slice of command line arguments and a slice of environment variables
 	// that are needed to enable language support
@@ -199,11 +208,18 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		if e := (IgnoreError{}); errors.As(err, &e) {
 			return
 		}
+		if e := (TracingDisabledError{}); errors.As(err, &e) {
+			return
+		}
 		cle.telemetrySender(ctx, info)
 	}()
 	config, err := cr.GetConfig(ctx, props)
 	if err != nil {
 		return ProcessInfoResult{}, fmt.Errorf("error loading config: %w", err)
+	}
+
+	if config.Tracing != nil && !(*config.Tracing) {
+		return ProcessInfoResult{}, TracingDisabledError{Service: props.Service, Env: props.Env}
 	}
 
 	offsetInfo := cle.findLangAndOffset(config.ServiceLanguage, props, pi)
@@ -216,6 +232,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 			Found:       false,
 		}, nil
 	}
+
 	info.ti.Language = offsetInfo.language
 	lp, ok := cle.Languages[offsetInfo.language]
 	if !ok {

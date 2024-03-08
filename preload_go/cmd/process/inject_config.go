@@ -4,19 +4,15 @@ import (
 	"errors"
 	"os"
 
+	"github.com/datadog/preload_go"
+
 	yamlv2 "gopkg.in/yaml.v2"
 )
 
-type ServiceEnvConfig struct {
-	Service        string `yaml:"service"`
-	Env            string `yaml:"env"`
-	TracingEnabled bool   `yaml:"tracing_enabled"`
-}
-
 type TracingEnabledConfig struct {
-	TracingEnabled    bool               `yaml:"tracing_enabled"`
-	Env               string             `yaml:"env"`
-	ServiceEnvConfigs []ServiceEnvConfig `yaml:"service_env_configs"`
+	TracingEnabled    bool                          `yaml:"tracing_enabled"`
+	Env               string                        `yaml:"env"`
+	ServiceEnvConfigs []preload_go.ServiceEnvConfig `yaml:"service_env_configs"`
 }
 
 func LoadConfig(cfgLocation string) (TracingEnabledConfig, error) {

@@ -232,7 +232,7 @@ func Test_buildConfigReader(t *testing.T) {
 	logger := zap.NewNop()
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			cr := buildConfigReader(logger, d.cfg, d.envVar)
+			cr := buildConfigReader(logger, d.cfg, nil, d.envVar)
 			if diff := cmp.Diff(cr, d.cr); diff != "" {
 				t.Error(diff)
 			}
