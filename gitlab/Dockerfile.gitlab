@@ -13,7 +13,8 @@ RUN clean-apt install \
     build-essential \
     ca-certificates \
     python3-pip \
-    unzip
+    unzip \
+    git
 
 # Newer versions of dotenv don't work with this version of ruby
 RUN gem install dotenv -v 2.8.1

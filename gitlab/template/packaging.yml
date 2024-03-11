@@ -130,7 +130,6 @@ release-prod-repo-package:
     AUTO_RELEASE: $AUTO_RELEASE_PROD_STABLE
 
 .package-oci: # Can be ran in parallel on multiple platforms/architectures
-  stage: package
   image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
   tags: ["runner:main"]
   before_script:
@@ -148,7 +147,6 @@ release-prod-repo-package:
       - "packaging/*.version"
 
 .release-oci-package:
-  stage: release
   image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
   tags: ["runner:main"]
   rules:
@@ -169,24 +167,3 @@ release-prod-repo-package:
     - datadog-package merge *.tar
     - $S3_CP_CMD ./merged.tar $S3_RELEASE_ARTIFACTS_BASE/$PRODUCT_NAME/$CI_PIPELINE_ID/oci/$PRODUCT_NAME-$VERSION.tar
     # TODO: Trigger the release pipeline
-
-release-staging-repo-oci-package:
-  extends: .release-oci-package
-  variables:
-    TARGET_REPO: staging
-    TARGET_BRANCH: beta
-    AUTO_RELEASE: $AUTO_RELEASE_STAGING
-
-release-prod-beta-repo-oci-package:
-  extends: .release-oci-package
-  variables:
-    TARGET_REPO: prod
-    TARGET_BRANCH: beta
-    AUTO_RELEASE: $AUTO_RELEASE_PROD_BETA
-
-release-prod-repo-oci-package:
-  extends: .release-oci-package
-  variables:
-    TARGET_REPO: prod
-    TARGET_BRANCH: stable
-    AUTO_RELEASE: $AUTO_RELEASE_PROD_STABLE
