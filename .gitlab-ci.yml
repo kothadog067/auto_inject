@@ -264,11 +264,6 @@ package-all-package:
       when: manual
       allow_failure: true
 
-.release-oci-package:
-  rules:
-    # Disable OCI releases for the injector. Packaging jobs are not set.
-    - when: never
-
 publish-ci-template:
   image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
   when: manual
