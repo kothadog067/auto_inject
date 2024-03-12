@@ -164,6 +164,9 @@ release-prod-repo-package:
     - if [ -z "$PACKAGE_FILTER" ] ; then first_sub=${PRODUCT_NAME##*_}; export PACKAGE_FILTER=${first_sub##*-}; fi # strips to last _ or -
     - ls
     - if ! compgen -G "*${PACKAGE_FILTER}*.tar" > /dev/null ; then echo "No package matching '*${PACKAGE_FILTER}*' found"; exit 1; fi
+    # Get the OCI image name from the tar name. May be different from the product name.
+    - export RAW_FLAVOR=$(ls | grep $PACKAGE_FILTER | head -n1)
+    - export FLAVOR=${RAW_FLAVOR%%-$VERSION*}
     - datadog-package merge *.tar
-    - $S3_CP_CMD ./merged.tar $S3_RELEASE_ARTIFACTS_BASE/$PRODUCT_NAME/$CI_PIPELINE_ID/oci/$PRODUCT_NAME-$VERSION.tar
+    - $S3_CP_CMD ./merged.tar $S3_RELEASE_ARTIFACTS_BASE/$PRODUCT_NAME/$CI_PIPELINE_ID/oci/$FLAVOR-$VERSION.tar
     # TODO: Trigger the release pipeline
