@@ -169,5 +169,16 @@ release-prod-repo-package:
     - export RAW_FLAVOR=$(ls *.tar | grep $PACKAGE_FILTER | head -n1)
     - export FLAVOR=${RAW_FLAVOR%%-$VERSION*}
     - datadog-package merge *.tar
-    - $S3_CP_CMD ./merged.tar $S3_RELEASE_ARTIFACTS_BASE/$PRODUCT_NAME/$CI_PIPELINE_ID/oci/$FLAVOR-$VERSION.tar
-    # TODO: Trigger the release pipeline
+    - $S3_CP_CMD ./merged.tar $S3_RELEASE_ARTIFACTS_BASE/$PRODUCT_NAME/$CI_PIPELINE_ID/oci/$FLAVOR-$VERSION-1.tar
+    - >
+      curl --request POST
+      --form "variables[ACTION]=promote"
+      --form "variables[AUTO_RELEASE]=${AUTO_RELEASE}"
+      --form "variables[TARGET_REPO]=${TARGET_REPO}"
+      --form "variables[TARGET_REPO_BRANCH]=${TARGET_BRANCH}"
+      --form "variables[BUILD_PIPELINE_ID]=${CI_PIPELINE_ID}"
+      --form "variables[RELEASE_VERSION]=${VERSION}-1"
+      --form "variables[RELEASE_PRODUCT]=${PRODUCT_NAME}"
+      --form token=${CI_JOB_TOKEN}
+      --form ref=baptiste.foy/RC-1645/java-tracer
+      "https://gitlab.ddbuild.io/api/v4/projects/1481/trigger/pipeline"
