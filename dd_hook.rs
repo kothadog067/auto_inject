@@ -1,4 +1,4 @@
-mod ffi_util;
+mod env;
 
 use std::mem;
 
@@ -7,10 +7,6 @@ use libc::{c_char, c_int, dlsym, execve as libc_execve, RTLD_NEXT};
 static mut REAL_EXECVE: Option<
     unsafe extern "C" fn(*const c_char, *const *const c_char, *const *const c_char) -> c_int,
 > = None;
-
-static INSTRUMENT_ENV_VAR: &str = "DD_INSTRUMENT_SERVICE_WITH_APM";
-static DEBUG_ENV_VAR: &str = "DD_APM_INSTRUMENTATION_DEBUG";
-static mut DEBUG_MODE: bool = false;
 
 macro_rules! debug {
     ($debug_mode:expr, $($arg:tt)*) => {
@@ -35,37 +31,31 @@ fn falsy(s: &str) -> bool {
     matches!(s, "false" | "0" | "n" | "N" | "FALSE")
 }
 
-fn getenv<'a>(envs: &'a [(String, String)], key: &str) -> Option<&'a str> {
-    envs.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
-}
-
 #[no_mangle]
 pub unsafe extern "C" fn execve(
     path: *const c_char,
     argv: *const *const c_char,
     envp: *const *const c_char,
 ) -> c_int {
-    // Convert the envp to a Rust type for safety and convenience
-    let envs = match ffi_util::parse_envp(envp) {
-        Ok(envs) => envs,
-        Err(_e) => {
-            sys_execve(path, argv, envp);
-            return 1;
-        }
-    };
-
     let mut debug_mode = false;
-    // Enable debug mode as soon as possible to get debug logs
-    if let Some(enabled) = getenv(&envs, DEBUG_ENV_VAR) {
-        debug_mode = !falsy(&enabled);
-        debug!(debug_mode, "debug enabled")
-    }
 
-    if let Some(enabled) = getenv(&envs, INSTRUMENT_ENV_VAR) {
-        if falsy(&enabled) {
-            debug!(debug_mode, "flag set, not injecting");
-            sys_execve(path, argv, envp);
-            return 0;
+    for e in env::EnvpIter::new(envp) {
+        let Some((k, v)) = e else {
+            continue;
+        };
+        match k {
+            b"DD_APM_INSTRUMENTATION_DEBUG" => {
+                debug_mode = !falsy(std::str::from_utf8(v).unwrap());
+                debug!(debug_mode, "debug enabled")
+            }
+            b"DD_INSTRUMENT_SERVICE_WITH_APM" => {
+                if falsy(std::str::from_utf8(v).unwrap()) {
+                    debug!(debug_mode, "flag set, not injecting");
+                    sys_execve(path, argv, envp);
+                    return 0;
+                }
+            }
+            _ => {}
         }
     }
 
