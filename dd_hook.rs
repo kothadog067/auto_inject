@@ -20,11 +20,8 @@ unsafe fn sys_execve(path: *const c_char, argv: *const *const c_char, envp: *con
     // Call the real execve with the updated env vars
     if let Some(real_execve) = REAL_EXECVE {
         real_execve(path, argv, envp);
-    } else {
-        // If for some reason the real execve function is not available,
-        // calling libc::execve directly is also an option.
-        libc_execve(path, argv, envp);
     }
+    panic!("execve failed");
 }
 
 fn falsy(s: &str) -> bool {
