@@ -13,4 +13,5 @@ jobs:
           with:
             python-version: '3.12'
         - run: pip install -r requirements.txt
-        - run: INJECTOR_VERSION="${{ matrix.injector_version }}" pytest -v
+        # Run the tests in parallel. n=4 CPU cores are used.
+        - run: INJECTOR_VERSION="${{ matrix.injector_version }}" pytest -v -n 4

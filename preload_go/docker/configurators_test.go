@@ -50,7 +50,7 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 	}
 	expectedCu := ConfigUpdates{
 		NewArgs:          cmdLine,
-		AdditionalEnvs:   []string{"DD_CONFIG_SOURCES=BASIC", "DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=true", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=stderr", "DD_SERVICE=java"},
+		AdditionalEnvs:   []string{"DD_CONFIG_SOURCES=BASIC", "DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=true", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=stderr", "DD_SERVICE=java", "DD_INJECTION_ENABLED=tracer,service_name"},
 		AdditionalMounts: mounts,
 	}
 	if diff := cmp.Diff(cu, expectedCu); diff != "" {

@@ -6,7 +6,10 @@ import (
 	"fmt"
 	"os"
 	"path"
+	"slices"
 	"strings"
+
+	"golang.org/x/exp/maps"
 
 	"github.com/datadog/preload_go/telemetry"
 
@@ -14,9 +17,21 @@ import (
 	"go.uber.org/zap"
 )
 
-var (
-	ErrMissingLanguage = errors.New("no language support found")
-)
+type MissingLanguageError struct {
+	Language string
+}
+
+func (mle MissingLanguageError) Error() string {
+	return fmt.Sprintf("%s: no language support found", mle.Language)
+}
+
+type IgnoreError struct {
+	Language string
+}
+
+func (ie IgnoreError) Error() string {
+	return fmt.Sprintf("skipping due to ignore rules for language %s", ie.Language)
+}
 
 type LangProcessor interface {
 	// LanguageSupport returns a slice of command line arguments and a slice of environment variables
@@ -33,7 +48,7 @@ type LangProcessor interface {
 	// InstallationLocation returns the location where the tracer library is installed on the host file system
 	InstallationLocation() string
 	Version() string
-	Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) bool
+	Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool
 }
 
 type ExtendedProcessor interface {
@@ -85,13 +100,13 @@ func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, platform t
 		Platform:         platform,
 		IgnoredArguments: ignoredArguments,
 	}
-	for _, lp := range []LangProcessor{Java{}, Node{}, Python{}, DotNet{}, MVN{}, Ruby{}} {
+	for _, lp := range []LangProcessor{Java{}, Node{logger}, Python{}, DotNet{}, MVN{}, Ruby{}} {
 		for _, name := range lp.Names() {
 			cle.Languages[name] = lp
 			cle.InstallationLocations[name] = lp.InstallationLocation()
 		}
 	}
-	cle.Alternatives = []ExtendedProcessor{BuildPackJava{}, PythonScript{}, RubyScript{}}
+	cle.Alternatives = []ExtendedProcessor{BuildPackJava{}, PythonScript{}, RubyScript{}, DotNetBinary{}}
 	for _, lp := range cle.Alternatives {
 		for _, name := range lp.Names() {
 			cle.Languages[name] = lp
@@ -180,6 +195,10 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	}
 	defer func() {
 		info.err = err
+		// don't send telemetry if we are ignoring the process
+		if e := (IgnoreError{}); errors.As(err, &e) {
+			return
+		}
 		cle.telemetrySender(ctx, info)
 	}()
 	config, err := cr.GetConfig(ctx, props)
@@ -208,13 +227,17 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	if pos == -1 {
 		pos = 0
 	}
-	if lp.Ignore(pi.Args[pos:], pi.Envs, cle.IgnoredArguments) {
-		return ProcessInfoResult{}, fmt.Errorf("skipping due to ignore rules for language %s", offsetInfo.language)
+	ff := pi.FindFile
+	if ff == nil {
+		ff = findFile
+	}
+	if lp.Ignore(pi.Args[pos:], pi.Envs, cle.IgnoredArguments, ff) {
+		return ProcessInfoResult{}, IgnoreError{Language: offsetInfo.language}
 	}
 
 	info.ti.TracerVersion = lp.Version()
 	if !IsInstalled(cle.InstallationLocations[offsetInfo.language]) {
-		return ProcessInfoResult{}, fmt.Errorf("%s: %w", offsetInfo.language, ErrMissingLanguage)
+		return ProcessInfoResult{}, MissingLanguageError{Language: offsetInfo.language}
 	}
 
 	var newArgs []string
@@ -250,6 +273,9 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		additionalEnvs = append(additionalEnvs, "DD_VERSION="+props.Version)
 	}
 
+	// add the DD_INJECTION_ENABLED env var
+	additionalEnvs = append(additionalEnvs, BuildDDInjectionEnabled(props))
+
 	outEnvp := cle.buildOutEnvp(pi.Envs, additionalEnvs, config.OverrideEnvVars)
 
 	return ProcessInfoResult{
@@ -263,11 +289,31 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	}, nil
 }
 
+func BuildDDInjectionEnabled(props ConfigProps) string {
+	// possible things that can be specified here
+	// service_name
+	// tracer
+	// profiler (future, not implemented)
+	// asm (future, not implemented)
+	injected := make([]string, 0, 4)
+	// can't get this far without injecting the tracer
+	injected = append(injected, "tracer")
+	if props.ServiceNameGenerated {
+		injected = append(injected, "service_name")
+	}
+	return "DD_INJECTION_ENABLED=" + strings.Join(injected, ",")
+}
+
 func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, additionalEnvs []string, overrideEnvVars bool) []string {
 	// the default config (BASIC) does not override, the others do
 	m := map[string]string{}
+	var existingInjectionEnabled string
 	for _, v := range exitingEnvp {
 		key, value, _ := strings.Cut(v, "=")
+		if key == "DD_INJECTION_ENABLED" {
+			existingInjectionEnabled = value
+			continue
+		}
 		m[key] = value
 	}
 	var hasSpanTag bool
@@ -278,6 +324,21 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, additionalEnv
 		if strings.HasPrefix(v, "DD_TAGS=") {
 			v = fmt.Sprintf("%s,_dd.injection.mode:%s", v, cle.Platform)
 			hasSpanTag = true
+		}
+		// if there was already an injection enabled var, append on the values here
+		if strings.HasPrefix(v, "DD_INJECTION_ENABLED=") && existingInjectionEnabled != "" {
+			_, value, _ := strings.Cut(v, "=")
+			// build a set of all values, then join them together, then sort
+			allVals := map[string]bool{}
+			for _, val := range strings.Split(existingInjectionEnabled, ",") {
+				allVals[val] = true
+			}
+			for _, val := range strings.Split(value, ",") {
+				allVals[val] = true
+			}
+			allValSlice := maps.Keys(allVals)
+			slices.Sort(allValSlice)
+			v = fmt.Sprintf("DD_INJECTION_ENABLED=%s", strings.Join(allValSlice, ","))
 		}
 		if strings.HasPrefix(v, "JAVA_TOOL_OPTIONS=") {
 			_, toolOptions, _ = strings.Cut(v, "=")

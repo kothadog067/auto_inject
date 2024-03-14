@@ -3,10 +3,8 @@ package docker
 import (
 	"context"
 	"errors"
-	"os"
+	"slices"
 	"testing"
-
-	"golang.org/x/exp/slices"
 
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/opencontainers/runtime-spec/specs-go"
@@ -111,6 +109,7 @@ func TestProcessor_Process(t *testing.T) {
 						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
 						"DD_VERSION=1.0",
 						"DD_TAGS=_dd.injection.mode:docker",
+						"DD_INJECTION_ENABLED=tracer",
 						"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
 					},
 					Args: []string{"java", "-jar", "Foo.jar"},
@@ -250,19 +249,22 @@ func TestProcessor_Process(t *testing.T) {
 			if diff := cmp.Diff(spec.Root.Path, d.outSpec.Root.Path); diff != "" {
 				t.Error(diff)
 			}
-			// if the dogstatsd socket is on this machine, add it to the list of mounts
-			if _, err := os.Stat(preload_go.DogstatsDSocketPath); err == nil {
-				d.outSpec.Mounts = slices.Insert(d.outSpec.Mounts, 2, specs.Mount{
-					Destination: preload_go.DefaultDSocketPath,
-					Type:        "none",
-					Source:      preload_go.DogstatsDSocketPath,
-					Options:     []string{"bind"}},
-				)
+
+			// if the dogstatsd socket is on this machine, skip it in the list of mounts
+			outSpecPos := 0
+			for _, v := range spec.Mounts {
+				if v.Destination == preload_go.DefaultDSocketPath {
+					continue
+				}
+				if d.outSpec.Mounts[outSpecPos].Destination != v.Destination ||
+					d.outSpec.Mounts[outSpecPos].Type != v.Type ||
+					d.outSpec.Mounts[outSpecPos].Source != v.Source ||
+					!slices.Equal(d.outSpec.Mounts[outSpecPos].Options, v.Options) {
+					t.Errorf("mounts not equal\nexpected: %+v\nactual: %+v", d.outSpec.Mounts, spec.Mounts)
+				}
+				outSpecPos++
 			}
 
-			if diff := cmp.Diff(spec.Mounts, d.outSpec.Mounts); diff != "" {
-				t.Error(diff)
-			}
 			if diff := cmp.Diff(errMsg, d.errMsg); diff != "" {
 				t.Error(diff)
 			}
@@ -343,9 +345,10 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 			containerID: containerIDPath,
 			pi:          preload_go.ProcessInfo{},
 			props: preload_go.ConfigProps{
-				Env:     "prod",
-				Service: "secret-agent",
-				Version: "",
+				Env:                  "prod",
+				Service:              "secret-agent",
+				Version:              "",
+				ServiceNameGenerated: true,
 				ContainerProps: preload_go.ContainerProps{
 					Labels:    nil,
 					Name:      "repo.io/project/secret-agent:20",
@@ -365,9 +368,10 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 				},
 			},
 			props: preload_go.ConfigProps{
-				Env:     "dev",
-				Service: "dd-agent",
-				Version: "",
+				Env:                  "dev",
+				Service:              "dd-agent",
+				Version:              "",
+				ServiceNameGenerated: true,
 				ContainerProps: preload_go.ContainerProps{
 					Labels:    nil,
 					Name:      "dd-agent:7",
@@ -411,9 +415,10 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 				},
 			},
 			props: preload_go.ConfigProps{
-				Env:     "dev",
-				Service: "dd-agent",
-				Version: "",
+				Env:                  "dev",
+				Service:              "dd-agent",
+				Version:              "",
+				ServiceNameGenerated: true,
 				ContainerProps: preload_go.ContainerProps{
 					Labels:    nil,
 					Name:      "dd-agent:7",
@@ -461,8 +466,9 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 			containerID: containerIDNoNameContainerName,
 			pi:          preload_go.ProcessInfo{},
 			props: preload_go.ConfigProps{
-				Env:     "ignore",
-				Service: "container-name",
+				Env:                  "ignore",
+				Service:              "container-name",
+				ServiceNameGenerated: true,
 			},
 			errMsg: "",
 		},

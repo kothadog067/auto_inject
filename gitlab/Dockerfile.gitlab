@@ -13,13 +13,21 @@ RUN clean-apt install \
     build-essential \
     ca-certificates \
     python3-pip \
-    unzip
+    unzip \
+    git
 
+# Newer versions of dotenv don't work with this version of ruby
+RUN gem install dotenv -v 2.8.1
 RUN gem install fpm
 
-RUN curl -fsSL https://deb.nodesource.com/setup_16.x | bash - && apt-get install -y nodejs
+RUN curl -fsSL https://deb.nodesource.com/setup_21.x | bash - && apt-get install -y nodejs
 
 RUN echo "deb [trusted=yes] https://apt.datadoghq.com stable 7" > /etc/apt/sources.list.d/datadog.list
+
+# Install Go for OCI packaging
+COPY --from=registry.ddbuild.io/images/mirror/golang:1.21 /usr/local/go/ /usr/local/go/
+ENV GOPATH="${HOME}/go"
+ENV PATH="/usr/local/go/bin:${GOPATH}/bin:${PATH}"
 
 RUN mkdir /packaging
 

@@ -1,6 +1,7 @@
 import hashlib
 import os
 import shutil
+import socket
 import subprocess
 
 import pytest
@@ -16,8 +17,17 @@ def apm_socket_uds_dir(tmp_path_factory):
 
 
 @pytest.fixture(scope="session")
-def testagent_port():
-    return "9126"
+def available_port() -> str:
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    s.bind(("", 0))  # Bind to a free port provided by the host.
+    port = s.getsockname()[1]  # Get the port number assigned.
+    s.close()  # Release the socket.
+    return str(port)
+
+
+@pytest.fixture(scope="session")
+def testagent_port(available_port):
+    return available_port
 
 
 @pytest.fixture(scope="session")
@@ -61,7 +71,7 @@ RUN apt-get update && apt-get install -y \
     musl-dev \
     musl-tools \
     uuid-dev
-RUN curl -L -o go.tgz https://golang.org/dl/go1.21.6.linux-{arch()}.tar.gz
+RUN curl -L -o go.tgz https://golang.org/dl/go1.21.7.linux-{arch()}.tar.gz
 RUN tar -C /usr/local -xzf go.tgz
 ENV PATH="/usr/local/go/bin:/root/go/bin/:$PATH"
 

@@ -2,17 +2,7 @@
 
   image: 486234852809.dkr.ecr.us-east-1.amazonaws.com/ci/test-infra-definitions/runner:a58cc31c
   tags: ["arch:amd64"]
-  rules:
-    - if: $INJECT_VERSION
-      when: on_success
-    - if: $CI_COMMIT_TAG =~ /^inject.*/
-      when: on_success
-    - when: manual
-      allow_failure: true
-
   before_script:
-    - apt-get update
-    - apt-get install -y jq
     # Setup AWS Credentials for auto_inject.
     - mkdir -p ~/.aws
     - aws ssm get-parameter --region us-east-1 --name ci.auto_inject.agent-qa-profile --with-decryption --query "Parameter.Value" --out text >> ~/.aws/config
