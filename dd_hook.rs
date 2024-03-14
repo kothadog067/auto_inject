@@ -35,6 +35,7 @@ pub unsafe extern "C" fn execve(
     envp: *const *const c_char,
 ) -> c_int {
     let mut debug_mode = false;
+    let mut enabled = true;
 
     for e in env::EnvpIter::new(envp) {
         let Some((k, v)) = e else {
@@ -46,18 +47,19 @@ pub unsafe extern "C" fn execve(
                 debug!(debug_mode, "debug enabled")
             }
             b"DD_INSTRUMENT_SERVICE_WITH_APM" => {
-                if falsy(std::str::from_utf8(v).unwrap()) {
-                    debug!(debug_mode, "flag set, not injecting");
-                    sys_execve(path, argv, envp);
-                    return 0;
-                }
+                enabled = !falsy(std::str::from_utf8(v).unwrap());
             }
             _ => {}
         }
     }
 
-    sys_execve(path, argv, envp);
+    if !enabled {
+        debug!(debug_mode, "flag set, not injecting");
+        sys_execve(path, argv, envp);
+        return 0;
+    }
 
+    sys_execve(path, argv, envp);
     1
 }
 
