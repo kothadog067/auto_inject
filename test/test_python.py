@@ -1,6 +1,14 @@
+import os
+
 import pytest
 
 from .common import DEBIAN_ADD_DATADOG_REPOSITORY
+
+
+if os.getenv("INJECTOR_VERSION") == "rust":
+    pytest.skip(
+        "Rust implementation doesn't support injection yet", allow_module_level=True
+    )
 
 
 def ubuntu_python_image(ubuntu_version):
@@ -8,7 +16,6 @@ def ubuntu_python_image(ubuntu_version):
 FROM ubuntu:{ubuntu_version}
 RUN apt-get update && apt-get install -y curl python3
 RUN {DEBIAN_ADD_DATADOG_REPOSITORY}
-# Test with the latest published version of the Python package
 RUN apt-get install -y datadog-apm-library-python
 """
 

@@ -5,10 +5,11 @@ import pytest
 @pytest.mark.parametrize(
     "base_image",
     [
-        "ubuntu:22.04",
         "ubuntu:20.04",
+        "ubuntu:22.04",
         "centos:8",
-        "debian:11",
+        "debian:10",
+        "debian:12",
         "fedora:37",
         "fedora:40",
     ],
