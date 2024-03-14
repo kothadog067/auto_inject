@@ -118,12 +118,8 @@ def build_inject_image(
     apm_socket_uds_dir,
     _test_agent,
 ):
-    _docker_build_cache = {}
 
     def _build_inject_image(image, image_contents):
-        if image in _docker_build_cache:
-            return _docker_build_cache[image]
-
         dockerfile = f"""
 FROM {build_inject.image} AS base
 FROM {build_inject_rust.image} AS base-rust
@@ -137,7 +133,7 @@ RUN echo "/opt/datadog/apm/inject/libdd_hook_{injector_version}.so" >> /etc/ld.s
 """
         dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
         dockerfile_path.write_text(dockerfile)
-        i = docker_build(
+        return docker_build(
             image,
             dockerfile_path,
             ".",
@@ -145,8 +141,6 @@ RUN echo "/opt/datadog/apm/inject/libdd_hook_{injector_version}.so" >> /etc/ld.s
             default_network=docker_network,
             default_detach=False,
         )
-        _docker_build_cache[image] = i
-        return i
 
     yield _build_inject_image
 
