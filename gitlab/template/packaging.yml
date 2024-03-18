@@ -84,17 +84,31 @@ variables:
   rules:
     - when: manual
       allow_failure: true
+  before_script:
+    # Install datadog-packages CLI tool
+    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ddbuild.io/DataDog/".insteadOf "https://github.com/DataDog/"
+    - go env -w GOPRIVATE=github.com/DataDog/*
+    - go install github.com/DataDog/datadog-packages/cmd/datadog-package@latest
   script:
     - cd packaging
     - if [ ! -f "$PRODUCT_NAME.version" ] ; then echo "$PRODUCT_NAME.version not found" ; exit 1; fi
     - export VERSION=$(<$PRODUCT_NAME.version)
     - if [ -z "$PACKAGE_FILTER" ] ; then first_sub=${PRODUCT_NAME##*_}; export PACKAGE_FILTER=${first_sub##*-}; fi # strips to last _ or -
     - ls
-    - if ! compgen -G "*${PACKAGE_FILTER}*amd64.deb" > /dev/null && ! compgen -G "*${PACKAGE_FILTER}*x86_64.rpm" > /dev/null && ! compgen -G "*${PACKAGE_FILTER}*arm64.deb" > /dev/null && ! compgen -G "*${PACKAGE_FILTER}*aarch64.rpm" > /dev/null ; then echo "No packages matching '*${PACKAGE_FILTER}*' found"; exit 1; fi
+    - if ! compgen -G "*${PACKAGE_FILTER}*.tar" > /dev/null && ! compgen -G "*${PACKAGE_FILTER}*amd64.deb" > /dev/null && ! compgen -G "*${PACKAGE_FILTER}*x86_64.rpm" > /dev/null && ! compgen -G "*${PACKAGE_FILTER}*arm64.deb" > /dev/null && ! compgen -G "*${PACKAGE_FILTER}*aarch64.rpm" > /dev/null ; then echo "No packages matching '*${PACKAGE_FILTER}*' found"; exit 1; fi
     - $S3_CP_CMD . $S3_RELEASE_ARTIFACTS_BASE/$PRODUCT_NAME/$CI_PIPELINE_ID/deb/amd64/ --exclude "*" --include "*${PACKAGE_FILTER}*amd64.deb" --recursive
     - $S3_CP_CMD . $S3_RELEASE_ARTIFACTS_BASE/$PRODUCT_NAME/$CI_PIPELINE_ID/rpm/x86_64/ --exclude "*" --include "*${PACKAGE_FILTER}*x86_64.rpm" --recursive
     - $S3_CP_CMD . $S3_RELEASE_ARTIFACTS_BASE/$PRODUCT_NAME/$CI_PIPELINE_ID/deb/arm64/ --exclude "*" --include "*${PACKAGE_FILTER}*arm64.deb" --recursive
     - $S3_CP_CMD . $S3_RELEASE_ARTIFACTS_BASE/$PRODUCT_NAME/$CI_PIPELINE_ID/rpm/aarch64/ --exclude "*" --include "*${PACKAGE_FILTER}*aarch64.rpm" --recursive
+    # OCI name may be different from $PRODUCT_NAME as it is set by .package-oci.
+    # File names look like <FLAVOR>-<VERSION>-[...].tar so we can extract the flavor from the first file we find.
+    - >
+      if compgen -G "*${PACKAGE_FILTER}*.tar" > /dev/null; then
+        export RAW_FLAVOR=$(ls *.tar | grep $PACKAGE_FILTER | head -n1)
+        export FLAVOR=${RAW_FLAVOR%%-$VERSION*}
+        datadog-package merge *.tar
+        $S3_CP_CMD ./merged.tar $S3_RELEASE_ARTIFACTS_BASE/$PRODUCT_NAME/$CI_PIPELINE_ID/oci/$FLAVOR-$VERSION-1.tar
+      fi
     - >
       curl --request POST
       --form "variables[ACTION]=promote"
@@ -145,40 +159,3 @@ release-prod-repo-package:
     paths:
       - "packaging/*.tar"
       - "packaging/*.version"
-
-.release-oci-package:
-  image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
-  tags: ["runner:main"]
-  rules:
-    - when: manual
-      allow_failure: true
-  before_script:
-    # Install datadog-packages CLI tool
-    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ddbuild.io/DataDog/".insteadOf "https://github.com/DataDog/"
-    - go env -w GOPRIVATE=github.com/DataDog/*
-    - go install github.com/DataDog/datadog-packages/cmd/datadog-package@latest
-  script:
-    - cd packaging
-    - if [ ! -f "$PRODUCT_NAME.version" ] ; then echo "$PRODUCT_NAME.version not found" ; exit 1; fi
-    - export VERSION=$(<$PRODUCT_NAME.version)
-    - if [ -z "$PACKAGE_FILTER" ] ; then first_sub=${PRODUCT_NAME##*_}; export PACKAGE_FILTER=${first_sub##*-}; fi # strips to last _ or -
-    - ls
-    - if ! compgen -G "*${PACKAGE_FILTER}*.tar" > /dev/null ; then echo "No package matching '*${PACKAGE_FILTER}*' found"; exit 1; fi
-    # OCI name may be different from $PRODUCT_NAME as it is set by .package-oci.
-    # File names look like <FLAVOR>-<VERSION>-[...].tar so we can extract the flavor from the first file we find.
-    - export RAW_FLAVOR=$(ls *.tar | grep $PACKAGE_FILTER | head -n1)
-    - export FLAVOR=${RAW_FLAVOR%%-$VERSION*}
-    - datadog-package merge *.tar
-    - $S3_CP_CMD ./merged.tar $S3_RELEASE_ARTIFACTS_BASE/$PRODUCT_NAME/$CI_PIPELINE_ID/oci/$FLAVOR-$VERSION-1.tar
-    - >
-      curl --request POST
-      --form "variables[ACTION]=promote"
-      --form "variables[AUTO_RELEASE]=${AUTO_RELEASE}"
-      --form "variables[TARGET_REPO]=${TARGET_REPO}"
-      --form "variables[TARGET_REPO_BRANCH]=${TARGET_BRANCH}"
-      --form "variables[BUILD_PIPELINE_ID]=${CI_PIPELINE_ID}"
-      --form "variables[RELEASE_VERSION]=${VERSION}-1"
-      --form "variables[RELEASE_PRODUCT]=${PRODUCT_NAME}"
-      --form token=${CI_JOB_TOKEN}
-      --form ref=baptiste.foy/RC-1645/java-tracer
-      "https://gitlab.ddbuild.io/api/v4/projects/1481/trigger/pipeline"
