@@ -27,3 +27,18 @@ def test_disabled(base_image, build_base, shell):
         },
     )
     assert logs.decode().startswith("debug enabled\nflag set, not injecting\n")
+
+
+def test_calls_processor(base_image, build_base):
+    logs = build_base.run(
+        [
+            "/bin/bash",
+            "-c",
+            "ls home",
+        ],
+        env={
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+        },
+    )
+    logs = logs.decode()
+    assert "calling go processor\n" in logs
