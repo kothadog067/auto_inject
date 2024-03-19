@@ -1,6 +1,7 @@
 variables:
   DOCKER_REGISTRY: registry.ddbuild.io
   CI_DOCKER_IMAGE_BASE: $DOCKER_REGISTRY/ci/auto_inject
+  CI_ECR_IMAGE_BASE: $DOCKER_REGISTRY/ci/remote-updates
   PROMOTION_TAG: current
   S3_CP_OPTIONS: --region us-east-1 --sse AES256
   S3_CP_CMD: aws s3 cp $S3_CP_OPTIONS
@@ -107,7 +108,8 @@ variables:
         export RAW_FLAVOR=$(ls *${PACKAGE_FILTER}*.tar | head -n1)
         export FLAVOR=${RAW_FLAVOR%%-$VERSION*}
         datadog-package merge *${PACKAGE_FILTER}*.tar
-        $S3_CP_CMD ./merged.tar $S3_RELEASE_ARTIFACTS_BASE/$PRODUCT_NAME/$CI_PIPELINE_ID/oci/$FLAVOR-$VERSION-1.tar
+        export SANITIZED_VERSION="${VERSION//\~/-}"
+        datadog-package push ${CI_ECR_IMAGE_BASE}/${FLAVOR}:${SANITIZED_VERSION}-1 ./merged.tar 
       fi
     - >
       curl --request POST
