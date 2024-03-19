@@ -26,17 +26,6 @@ unsafe fn sys_execve(path: *const c_char, argv: *const *const c_char, envp: *con
     panic!("execve failed");
 }
 
-#[derive(Debug)]
-struct ProcessOutput {
-    args: Vec<String>,
-    envs: Vec<String>,
-}
-
-#[derive(Debug)]
-enum ProcessReturn {
-    ErrorCode(i32),
-}
-
 fn datadog_hook(debug: bool, filename: &str, args: Vec<&str>, envs: Vec<(&str, &str)>) {
     let guid = Uuid::new_v4().to_string();
     let mut process_args: Vec<&str> = vec![guid.as_str(), filename];
@@ -45,13 +34,12 @@ fn datadog_hook(debug: bool, filename: &str, args: Vec<&str>, envs: Vec<(&str, &
     }
 
     debugln!(debug, "calling go processor");
-    let child = Command::new("/opt/datadog/apm/inject/process")
+    let _child = Command::new("/opt/datadog/apm/inject/process")
         .args(&process_args)
         .envs(envs.clone())
         .spawn()
         .expect("failed to spawn ddprocess")
         .wait();
-    debugln!(debug, "done with go process");
 }
 
 fn falsy(s: &str) -> bool {

@@ -253,6 +253,7 @@ bool timed_wait(bool do_debug, const char *filename, char **go_argv, char *const
         fprintf(stderr, "calling go processor\n");
       }
       old_execve("/opt/datadog/apm/inject/process", go_argv, envp);
+      // shouldn't actually print anything. If it does, we have a problem
       if (do_debug) {
         fprintf(stderr, "done with go process\n");
       }
