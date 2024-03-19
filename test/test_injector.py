@@ -1,4 +1,12 @@
+import re
+
 import pytest
+
+
+def _scrub_logs(s: str) -> str:
+    s = re.sub('"ts":[0-9]+.[0-9]+', '"ts": TIMESTAMP', s)
+    s = re.sub("main.go:[0-9]+", "main.go:NNN", s)
+    return s
 
 
 @pytest.mark.parametrize("shell", ["/bin/bash", "/bin/sh"])
@@ -29,7 +37,11 @@ def test_disabled(base_image, build_base, shell):
     assert logs.decode().startswith("debug enabled\nflag set, not injecting\n")
 
 
-def test_calls_processor(base_image, build_base):
+def test_deny_list(base_image, build_base):
+    """
+    When a program is run that is on the deny list (like `ls`)
+        Then the program should be ignored
+    """
     logs = build_base.run(
         [
             "/bin/bash",
@@ -41,4 +53,15 @@ def test_calls_processor(base_image, build_base):
         },
     )
     logs = logs.decode()
-    assert "calling go processor\n" in logs
+    assert (
+        _scrub_logs(logs)
+        == """debug enabled
+waiting...
+calling go processor
+{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"starting process"}
+{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"arguments","inFilename":"/usr/bin/ls","envs":["DD_APM_INSTRUMENTATION_DEBUG=true"]}
+{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"not injecting; on deny list"}
+{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"exiting process"}
+done waiting!
+"""
+    )

@@ -1,6 +1,7 @@
 mod env;
 
 use std::mem;
+use std::os::unix::process::CommandExt;
 use std::process::Command;
 
 use libc::{c_char, c_int, dlsym, RTLD_NEXT};
@@ -28,13 +29,14 @@ unsafe fn sys_execve(path: *const c_char, argv: *const *const c_char, envp: *con
 
 fn datadog_hook(debug: bool, filename: &str, args: Vec<&str>, envs: Vec<(&str, &str)>) {
     let guid = Uuid::new_v4().to_string();
-    let mut process_args: Vec<&str> = vec![guid.as_str(), filename];
-    for arg in args.iter() {
+    let mut process_args: Vec<&str> = vec![filename];
+    for arg in args.iter().skip(1) {
         process_args.push(arg);
     }
 
     debugln!(debug, "calling go processor");
     let _child = Command::new("/opt/datadog/apm/inject/process")
+        .arg0(guid.as_str())
         .args(&process_args)
         .envs(envs.clone())
         .spawn()
@@ -99,7 +101,9 @@ pub unsafe extern "C" fn execve(
         return 0;
     }
 
+    debugln!(debug_mode, "waiting...");
     datadog_hook(debug_mode, filename, args, env);
+    debugln!(debug_mode, "done waiting!");
 
     sys_execve(path, argv, envp);
     1
