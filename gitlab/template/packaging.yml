@@ -8,12 +8,12 @@ variables:
   S3_RELEASE_ARTIFACTS_BASE: s3://dd-release-artifacts
   DEB_GPG_KEY_ID: ad9589b7
   DEB_GPG_KEY_FINGERPRINT: D75CEA17048B9ACBF186794B32637D44F14F620E
-  DEB_GPG_KEY_SSM_NAME: ci.datadog-agent.deb_signing_private_key_${DEB_GPG_KEY_ID}
-  DEB_SIGNING_PASSPHRASE_SSM_NAME: ci.datadog-agent.deb_signing_key_passphrase_${DEB_GPG_KEY_ID}
+  DEB_GPG_KEY_SSM_NAME: ci.datadog-agent.deb_signing_private_key_v2_${DEB_GPG_KEY_ID}
+  DEB_SIGNING_PASSPHRASE_SSM_NAME: ci.datadog-agent.deb_signing_key_passphrase_v2_${DEB_GPG_KEY_ID}
   RPM_GPG_KEY_ID: fd4bf915
   RPM_GPG_KEY_NAME: "Datadog, Inc. RPM key"
-  RPM_GPG_KEY_SSM_NAME: ci.datadog-agent.rpm_signing_private_key_${RPM_GPG_KEY_ID}
-  RPM_SIGNING_PASSPHRASE_SSM_NAME: ci.datadog-agent.rpm_signing_key_passphrase_${RPM_GPG_KEY_ID}
+  RPM_GPG_KEY_SSM_NAME: ci.datadog-agent.rpm_signing_private_key_v2_${RPM_GPG_KEY_ID}
+  RPM_SIGNING_PASSPHRASE_SSM_NAME: ci.datadog-agent.rpm_signing_key_passphrase_v2_${RPM_GPG_KEY_ID}
   AUTO_RELEASE_STAGING: "true"
   AUTO_RELEASE_PROD_BETA: "true"
   AUTO_RELEASE_PROD_STABLE: "true"
@@ -109,7 +109,7 @@ variables:
         export FLAVOR=${RAW_FLAVOR%%-$VERSION*}
         datadog-package merge *${PACKAGE_FILTER}*.tar
         export SANITIZED_VERSION="${VERSION//\~/-}"
-        datadog-package push ${CI_ECR_IMAGE_BASE}/${FLAVOR}:${SANITIZED_VERSION}-1 ./merged.tar 
+        datadog-package push ${CI_ECR_IMAGE_BASE}/${FLAVOR}:${SANITIZED_VERSION}-1 ./merged.tar
       fi
     - >
       curl --request POST
