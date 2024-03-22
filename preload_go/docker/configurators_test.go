@@ -22,11 +22,12 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 	cle := preload_go.NewCommandLineEvaluator(logger, "", telemetry.Docker, preload_go.IgnoredArguments{})
 	//todo put in placeholder tracer locations for testing
 	dc := DefaultConfigurator{
-		ConfigPropsFinder: preload_go.USMConfigPropsFinder{Logger: logger},
+		ConfigPropsFinder: preload_go.USMConfigPropsFinder{Logger: logger, GenerateDDService: true},
 		Cfg: Config{
-			LogLevel:      "debug",
-			OutputPaths:   []string{"stderr"},
-			ConfigSources: "BASIC",
+			LogLevel:          "debug",
+			OutputPaths:       []string{"stderr"},
+			ConfigSources:     "BASIC",
+			GenerateDDService: true,
 		}, ConfigReader: preload_go.DefaultConfigReader{}, Logger: logger, CLE: cle}
 	cmdLine := []string{"/usr/local/bin/java.sh", "-jar", "./app.jar", "--port=80"}
 	cu, err := dc.Config(context.Background(), cmdLine, nil, func(fileName string) (io.ReadCloser, bool) {
@@ -50,7 +51,7 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 	}
 	expectedCu := ConfigUpdates{
 		NewArgs:          cmdLine,
-		AdditionalEnvs:   []string{"DD_CONFIG_SOURCES=BASIC", "DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=true", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=stderr", "DD_SERVICE=java", "DD_INJECTION_ENABLED=tracer,service_name"},
+		AdditionalEnvs:   []string{"DD_CONFIG_SOURCES=BASIC", "DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=true", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=stderr", "DD_GENERATE_DD_SERVICE=true", "DD_SERVICE=java", "DD_INJECTION_ENABLED=tracer,service_name"},
 		AdditionalMounts: mounts,
 	}
 	if diff := cmp.Diff(cu, expectedCu); diff != "" {

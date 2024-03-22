@@ -103,8 +103,9 @@ func (p Processor) Parser(ctx context.Context, pi ProcessInfo) (ProcessInfoResul
 }
 
 type USMConfigPropsFinder struct {
-	Logger *zap.Logger
-	Env    string
+	Logger            *zap.Logger
+	Env               string
+	GenerateDDService bool
 }
 
 // FindEnvAndService
@@ -132,7 +133,7 @@ func (u USMConfigPropsFinder) FindEnvAndService(pi ProcessInfo) (ConfigProps, er
 			props.Version = val
 		}
 	}
-	if props.Service == "" {
+	if props.Service == "" && u.GenerateDDService {
 		u.Logger.Debug("using USM algorithm for service name")
 		meta := usm.ExtractServiceMetadata(pi.Args)
 		if meta != nil {

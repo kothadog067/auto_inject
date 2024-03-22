@@ -46,11 +46,12 @@ func main() {
 	cle := preload_go.NewCommandLineEvaluator(logger, "http://localhost/telemetry/proxy/api/v2/apmtelemetry", telemetry.Docker, preload_go.IgnoredArguments{})
 
 	cpf := docker.ConfigPropsFinder{
-		Logger:          logger,
-		ContainerID:     id,
-		Host:            cfg.Host,
-		Env:             cfg.Env,
-		ContainerLoader: docker.DockerLoadContainer,
+		Logger:            logger,
+		ContainerID:       id,
+		Host:              cfg.Host,
+		Env:               cfg.Env,
+		GenerateDDService: cfg.GenerateDDService,
+		ContainerLoader:   docker.DockerLoadContainer,
 	}
 	p := docker.Processor{
 		Logger:   logger,

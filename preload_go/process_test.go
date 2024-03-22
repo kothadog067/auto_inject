@@ -142,6 +142,54 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.success", Value: 1, Tags: []string{"language:jvm", "version:UNKNOWN"}, Rate: 1},
 		},
 		{
+			name:     "java_tomcat",
+			langName: "java",
+			target:   "",
+			configProps: &ConfigProps{
+				ServiceNameGenerated: true,
+				Service:              "catalina",
+			},
+			pi: ProcessInfo{
+				FileName: "java",
+				Args:     []string{"/usr/bin/java", "-Djava.util.logging.config.file=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/conf/logging.properties", "-Djava.util.logging.manager=org.apache.juli.ClassLoaderLogManager", "-Djdk.tls.ephemeralDHKeySize=2048", "-Djava.protocol.handler.pkgs=org.apache.catalina.webresources", "-Dorg.apache.catalina.security.SecurityListener.UMASK=0027", "-Dignore.endorsed.dirs=", "-classpath", "/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/bin/bootstrap.jar:/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/bin/tomcat-juli.jar", "-Dcatalina.base=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63", "-Dcatalina.home=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63", "-Djava.io.tmpdir=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/temp", "org.apache.catalina.startup.Bootstrap", "start"},
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "java",
+					Args:     []string{"/usr/bin/java", "-Djava.util.logging.config.file=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/conf/logging.properties", "-Djava.util.logging.manager=org.apache.juli.ClassLoaderLogManager", "-Djdk.tls.ephemeralDHKeySize=2048", "-Djava.protocol.handler.pkgs=org.apache.catalina.webresources", "-Dorg.apache.catalina.security.SecurityListener.UMASK=0027", "-Dignore.endorsed.dirs=", "-classpath", "/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/bin/bootstrap.jar:/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/bin/tomcat-juli.jar", "-Dcatalina.base=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63", "-Dcatalina.home=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63", "-Djava.io.tmpdir=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/temp", "org.apache.catalina.startup.Bootstrap", "start"},
+					Envs: []string{
+						"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
+						"DD_TRACE_ENABLED=true", "DD_LOGS_INJECTION=true",
+						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
+						"DD_TAGS=_dd.injection.mode:docker",
+						"DD_INJECTION_ENABLED=tracer",
+					},
+				},
+				Found: true,
+			},
+			errMsg: "",
+			telemetryInfo: &telemetry.Request{
+				APIVersion:  "v1",
+				RequestType: "generate-metrics",
+				SeqID:       1,
+				Application: telemetry.Application{ServiceName: "catalina", Env: "", ServiceVersion: "", TracerVersion: "UNKNOWN", LanguageName: "jvm", LanguageVersion: "UNKNOWN"},
+				Payload: &telemetry.Metrics{
+					Namespace:   "tracers",
+					LibLanguage: "jvm",
+					LibVersion:  "UNKNOWN",
+					Series: []telemetry.Series{
+						{
+							Metric: "docker_lib_injection.success",
+							Type:   "count",
+							Common: true,
+						},
+					},
+				},
+				Debug: false},
+			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.success", Value: 1, Tags: []string{"language:jvm", "version:UNKNOWN"}, Rate: 1},
+		},
+		{
 			name:     "java_with_dd_tags",
 			langName: "java",
 			target:   "",

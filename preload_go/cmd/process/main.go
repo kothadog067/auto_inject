@@ -52,6 +52,7 @@ const (
 	nodeIgnoredArgs   = "DD_NODE_IGNORED_ARGS"
 	rubyIgnoredArgs   = "DD_RUBY_IGNORED_ARGS"
 	pythonIgnoredArgs = "DD_PYTHON_IGNORED_ARGS"
+	generateDDService = "DD_GENERATE_DD_SERVICE"
 )
 
 //go:generate go run ../deny_builder
@@ -91,6 +92,11 @@ func main() {
 	}
 	if val, ok := os.LookupEnv(pythonIgnoredArgs); ok {
 		cfg.IgnoredArguments.Python = strings.Split(val, ",")
+	}
+	if val, ok := os.LookupEnv(generateDDService); ok {
+		if generate, err := strconv.ParseBool(val); err == nil {
+			cfg.GenerateDDService = generate
+		}
 	}
 
 	logger, err := configureLogger(cfg)
@@ -165,8 +171,9 @@ func main() {
 		ConfigReader: cr,
 		CLE:          cle,
 		ConfigPropsFinder: preload_go.USMConfigPropsFinder{
-			Logger: logger,
-			Env:    cfg.Env,
+			Logger:            logger,
+			Env:               cfg.Env,
+			GenerateDDService: cfg.GenerateDDService,
 		},
 	}
 	updates, err := p.Parser(ctx, preload_go.ProcessInfo{FileName: inFilename, Args: inArgs, Envs: inEnvp})
@@ -218,13 +225,14 @@ func buildConfigReader(logger *zap.Logger, cfg Config, configSources string) pre
 }
 
 type Config struct {
-	LogLevel         string                      `yaml:"log_level"`
-	OutputPaths      []string                    `yaml:"output_paths"`
-	Env              string                      `yaml:"env"`
-	ConfigSources    string                      `yaml:"config_sources"`
-	ServiceConfigs   []preload_go.NamedConfig    `yaml:"service_configs"`
-	IgnoredProcesses []string                    `yaml:"ignored_processes"`
-	IgnoredArguments preload_go.IgnoredArguments `yaml:"ignored_arguments"`
+	LogLevel          string                      `yaml:"log_level"`
+	OutputPaths       []string                    `yaml:"output_paths"`
+	Env               string                      `yaml:"env"`
+	ConfigSources     string                      `yaml:"config_sources"`
+	ServiceConfigs    []preload_go.NamedConfig    `yaml:"service_configs"`
+	IgnoredProcesses  []string                    `yaml:"ignored_processes"`
+	IgnoredArguments  preload_go.IgnoredArguments `yaml:"ignored_arguments"`
+	GenerateDDService bool                        `yaml:"generate_dd_service"`
 }
 
 var positive = map[string]bool{
@@ -237,10 +245,12 @@ var positive = map[string]bool{
 
 func getDefaultConfig() Config {
 	return Config{
-		LogLevel:      "off",
-		OutputPaths:   []string{"stderr"},
-		ConfigSources: "BASIC",
-		Env:           ""}
+		LogLevel:          "off",
+		OutputPaths:       []string{"stderr"},
+		ConfigSources:     "BASIC",
+		Env:               "",
+		GenerateDDService: true,
+	}
 }
 
 func getConfig(path string) Config {

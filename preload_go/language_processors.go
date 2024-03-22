@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -47,6 +48,10 @@ func (DotNet) Version() string {
 // Names returns a slice of the names of the launching process
 func (DotNet) Names() []string {
 	return []string{"dotnet"}
+}
+
+func (DotNet) GenerateDDService([]string, []string) bool {
+	return true
 }
 
 const datadogDotNetInstrumented = "Datadog.Trace.ClrProfiler.Native"
@@ -243,6 +248,10 @@ func (Python) Names() []string {
 		"python3.9", "python3.8", "python3.7"}
 }
 
+func (Python) GenerateDDService([]string, []string) bool {
+	return true
+}
+
 func (Python) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
 	// check the command line for .py, see if it contains AnsiballZ
 	for _, v := range args {
@@ -313,6 +322,10 @@ func (Node) Version() string {
 // Names returns a slice of the names of the launching process
 func (Node) Names() []string {
 	return []string{"node", "nodemon"}
+}
+
+func (Node) GenerateDDService([]string, []string) bool {
+	return true
 }
 
 func (n Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
@@ -435,6 +448,34 @@ func (Java) Version() string {
 // Names returns a slice of the names of the launching process
 func (Java) Names() []string {
 	return []string{"java"}
+}
+
+var applicationServerJars = map[string]bool{
+	"jboss-modules.jar": true,
+}
+
+var applicationServerClassNames = map[string]bool{
+	"org.apache.catalina.startup.Bootstrap": true,
+	"weblogic.Server":                       true,
+	"com.ibm.ws.runtime.WsServer":           true,
+	"org.jboss.as.standalone":               true,
+	"org.jboss.as.server":                   true,
+}
+
+func (Java) GenerateDDService(args []string, _ []string) bool {
+	// look for the -jar argument, see if what follows it ends in an application server jar
+	// or look for the class name of an application server
+	for i, v := range args {
+		if applicationServerClassNames[v] {
+			return false
+		}
+		if v == "-jar" && i+1 < len(args) {
+			if key := path.Base(args[i+1]); applicationServerJars[key] {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
@@ -650,6 +691,10 @@ func (Ruby) Version() string {
 // Names returns a slice of the names of the launching process
 func (Ruby) Names() []string {
 	return []string{"ruby", "bundle"}
+}
+
+func (Ruby) GenerateDDService([]string, []string) bool {
+	return true
 }
 
 func (Ruby) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {

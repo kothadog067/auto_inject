@@ -165,6 +165,7 @@ func TestProcessor_Process(t *testing.T) {
 						"DD_APM_INSTRUMENTATION_OUTPUT_PATHS=stderr",
 						"DD_SERVICE=my-service",
 						"DD_VERSION=1.0",
+						"DD_GENERATE_DD_SERVICE=true",
 					},
 					Args: []string{"bloop", "do_thing"},
 				},
@@ -528,10 +529,11 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			cpf := ConfigPropsFinder{
-				Logger:          logger,
-				ContainerID:     d.containerID,
-				Env:             d.env,
-				ContainerLoader: containerLoader,
+				Logger:            logger,
+				ContainerID:       d.containerID,
+				Env:               d.env,
+				ContainerLoader:   containerLoader,
+				GenerateDDService: true,
 			}
 			props, err := cpf.FindEnvAndService(d.pi)
 			var errMsg string

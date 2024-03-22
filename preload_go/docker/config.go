@@ -41,6 +41,10 @@ type Config struct {
 	//
 	// An image that doesn't match any list configuration uses ConfigSources for its config.
 	ImageConfigs []preload_go.NamedConfig `yaml:"image_configs"`
+
+	// GenerateDDService indicates whether the injection library should generate a DD service
+	// name if the DD_SERVICE environment variable is unset.
+	GenerateDDService bool `yaml:"generate_dd_service"`
 }
 
 // GetDefaultConfig defines the default values for the config
@@ -56,8 +60,9 @@ func GetDefaultConfig() Config {
 			dockerRuncExecutableName,
 			runcExecutableName,
 		},
-		ConfigSources: "BASIC",
-		Host:          dockerHost,
+		ConfigSources:     "BASIC",
+		Host:              dockerHost,
+		GenerateDDService: true,
 	}
 }
 

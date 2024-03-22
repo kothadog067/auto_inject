@@ -94,6 +94,8 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 			fmt.Sprintf("DD_INJECT_SENDER_TYPE=%s", telemetry.Docker),
 			fmt.Sprintf("DD_APM_INSTRUMENTATION_DEBUG=%v", strings.EqualFold(d.Cfg.LogLevel, "debug")),
 			fmt.Sprintf("DD_APM_INSTRUMENTATION_OUTPUT_PATHS=%s", strings.Join(d.Cfg.OutputPaths, ",")),
+			// if we're not generating the service name on the image, don't generate it via the injector in the container
+			fmt.Sprintf("DD_GENERATE_DD_SERVICE=%v", d.Cfg.GenerateDDService),
 		}
 		if isAlpine {
 			additionalEnvs = append(additionalEnvs, fmt.Sprintf("LD_PRELOAD=%s/musl-launcher.preload.so", preload_go.BinaryInstallPath))

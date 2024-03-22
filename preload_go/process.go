@@ -49,6 +49,7 @@ type LangProcessor interface {
 	InstallationLocation() string
 	Version() string
 	Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool
+	GenerateDDService(args []string, envs []string) bool
 }
 
 type ExtendedProcessor interface {
@@ -238,6 +239,12 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	info.ti.TracerVersion = lp.Version()
 	if !IsInstalled(cle.InstallationLocations[offsetInfo.language]) {
 		return ProcessInfoResult{}, MissingLanguageError{Language: offsetInfo.language}
+	}
+
+	// remove the generated service name if we shouldn't generate one
+	if props.ServiceNameGenerated && !lp.GenerateDDService(pi.Args, pi.Envs) {
+		props.Service = ""
+		props.ServiceNameGenerated = false
 	}
 
 	var newArgs []string

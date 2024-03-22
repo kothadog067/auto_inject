@@ -1138,3 +1138,45 @@ func TestNodeIgnore(t *testing.T) {
 		})
 	}
 }
+
+func TestJava_GenerateDDService(t *testing.T) {
+	data := []struct {
+		name   string
+		args   []string
+		result bool
+	}{
+		{
+			name:   "simple",
+			args:   []string{"java", "-jar", "myapp.jar"},
+			result: true,
+		},
+		{
+			name:   "broken",
+			args:   []string{"java", "-jar"},
+			result: true,
+		},
+		{
+			name:   "jboss",
+			args:   []string{"java", "-jar", "/home/jon_bodner_datadoghq_com/wildfly-31.0.1.Final/jboss-modules.jar"},
+			result: false,
+		},
+		{
+			name:   "complete_jboss",
+			args:   []string{"java", "-D[Standalone]", "-Djdk.serialFilter=maxbytes=10485760;maxdepth=128;maxarray=100000;maxrefs=300000", "-Xms64m", "-Xmx512m", "-XX:MetaspaceSize=96M", "-XX:MaxMetaspaceSize=256m", "-Djava.net.preferIPv4Stack=true", "-Djboss.modules.system.pkgs=org.jboss.byteman", "-Djava.awt.headless=true", "--add-exports=java.desktop/sun.awt=ALL-UNNAMED", "--add-exports=java.naming/com.sun.jndi.ldap=ALL-UNNAMED", "--add-exports=java.naming/com.sun.jndi.url.ldap=ALL-UNNAMED", "--add-exports=java.naming/com.sun.jndi.url.ldaps=ALL-UNNAMED", "--add-exports=jdk.naming.dns/com.sun.jndi.dns=ALL-UNNAMED", "--add-opens=java.base/java.lang=ALL-UNNAMED", "--add-opens=java.base/java.lang.invoke=ALL-UNNAMED", "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED", "--add-opens=java.base/java.io=ALL-UNNAMED", "--add-opens=java.base/java.net=ALL-UNNAMED", "--add-opens=java.base/java.security=ALL-UNNAMED", "--add-opens=java.base/java.util=ALL-UNNAMED", "--add-opens=java.base/java.util.concurrent=ALL-UNNAMED", "--add-opens=java.management/javax.management=ALL-UNNAMED", "--add-opens=java.naming/javax.naming=ALL-UNNAMED", "-Djava.security.manager=allow", "-Dorg.jboss.boot.log.file=/home/jon_bodner_datadoghq_com/wildfly-31.0.1.Final/standalone/log/server.log", "-Dlogging.configuration=file:/home/jon_bodner_datadoghq_com/wildfly-31.0.1.Final/standalone/configuration/logging.properties", "-jar", "/home/jon_bodner_datadoghq_com/wildfly-31.0.1.Final/jboss-modules.jar", "-mp", "/home/jon_bodner_datadoghq_com/wildfly-31.0.1.Final/modules", "org.jboss.as.standalone", "-Djboss.home.dir=/home/jon_bodner_datadoghq_com/wildfly-31.0.1.Final", "-Djboss.server.base.dir=/home/jon_bodner_datadoghq_com/wildfly-31.0.1.Final/standalone"},
+			result: false,
+		},
+		{
+			name:   "complete_tomcat",
+			args:   []string{"/usr/bin/java", "-Djava.util.logging.config.file=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/conf/logging.properties", "-Djava.util.logging.manager=org.apache.juli.ClassLoaderLogManager", "-Djdk.tls.ephemeralDHKeySize=2048", "-Djava.protocol.handler.pkgs=org.apache.catalina.webresources", "-Dorg.apache.catalina.security.SecurityListener.UMASK=0027", "-Dignore.endorsed.dirs=", "-classpath", "/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/bin/bootstrap.jar:/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/bin/tomcat-juli.jar", "-Dcatalina.base=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63", "-Dcatalina.home=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63", "-Djava.io.tmpdir=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/temp", "org.apache.catalina.startup.Bootstrap", "start"},
+			result: false,
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := Java{}.GenerateDDService(d.args, nil)
+			if result != d.result {
+				t.Error("expected", d.result, "got", result)
+			}
+		})
+	}
+}

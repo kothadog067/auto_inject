@@ -263,11 +263,12 @@ func (p Processor) RunRealRuntime(realRuntime string) error {
 }
 
 type ConfigPropsFinder struct {
-	Logger          *zap.Logger
-	ContainerID     string
-	Host            string
-	Env             string
-	ContainerLoader ContainerLoader
+	Logger            *zap.Logger
+	ContainerID       string
+	Host              string
+	Env               string
+	ContainerLoader   ContainerLoader
+	GenerateDDService bool
 }
 
 const (
@@ -339,13 +340,13 @@ func (cpf ConfigPropsFinder) FindEnvAndService(pi preload_go.ProcessInfo) (prelo
 	}
 
 	// short image name (next priority)
-	if service == "" && shortName != "" {
+	if cpf.GenerateDDService && service == "" && shortName != "" {
 		service = shortName
 		serviceNameGenerated = true
 	}
 
 	// if shortName wasn't set because SplitImageName errored out, we should use the container name
-	if service == "" && len(imageInfo.ContainerNames) > 0 {
+	if cpf.GenerateDDService && service == "" && len(imageInfo.ContainerNames) > 0 {
 		service = imageInfo.ContainerNames[0]
 		if service != "" {
 			serviceNameGenerated = true
