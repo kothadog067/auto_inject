@@ -479,16 +479,34 @@ func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 	return IgnoreUserArgs(args, ignoredArguments.Java)
 }
 
-// InstallationLocation returns the location where the tracer library is installed on the host file system
-func (Java) InstallationLocation() string {
-	return LibrariesInstallBase + "/java/dd-java-agent.jar"
+func findUpdaterInstallationLocation(pkgName string) string {
+	baseLoc := UpdaterLibrariesInstallBase + pkgName
+	experimentalLoc := baseLoc + "/experimental"
+	if _, err := os.Stat(experimentalLoc); err == nil {
+		return experimentalLoc
+	}
+	stableLoc := baseLoc + "/stable"
+	if _, err := os.Stat(stableLoc); err == nil {
+		return stableLoc
+	}
+	return ""
 }
 
-func (Java) LanguageSupport() ([]string, []string) {
+// InstallationLocation returns the location where the tracer library is installed on the host file system
+func (Java) InstallationLocation() string {
+	// Check if updater path exists, use that if possible
+	updaterPath := findUpdaterInstallationLocation("dd-trace-java")
+	if updaterPath != "" {
+		return updaterPath
+	}
+	return LibrariesInstallBase + "/java"
+}
+
+func (j Java) LanguageSupport() ([]string, []string) {
 	return nil,
 		[]string{
 			// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the upload script
-			fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", LibrariesInstallBase),
+			fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation()),
 			"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 		}
 }
