@@ -266,8 +266,20 @@ package-all-package:
 
 publish-ci-template:
   image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
-  when: manual
   stage: release
   needs: []
+  rules:
+    - if: $CI_COMMIT_BRANCH == 'main'
+      when: on_success
+    - when: manual
+      allow_failure: true
   script:
     - aws s3 sync --delete --grants "read=uri=http://acs.amazonaws.com/groups/global/AllUsers" -- gitlab/template "s3://gitlab-templates.ddbuild.io/apm/"
+
+publish-WIP-ci-template:
+  extends: publish-ci-template
+  rules:
+    - when: manual
+      allow_failure: true
+  script:
+    - aws s3 sync --delete --grants "read=uri=http://acs.amazonaws.com/groups/global/AllUsers" -- gitlab/template "s3://gitlab-templates.ddbuild.io/apm/wip"

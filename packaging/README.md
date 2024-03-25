@@ -86,7 +86,7 @@ Whenever any of the docker files are changed, a `build_image [xxx]` job is run i
 > Promoting an image makes it live for ALL packaging pipelines. Please ensure that there is no breakage. Updated packaging scripts should already be merged to the `main` branch
 
 ### Updating the Gitlab template
-When there are changes to the to `packaging.yml`, run the `publish-ci-template` gitlab job
+The gitlab templates used by other repos (eg `packaging.yml` and `onboarding_tests.yml`) are automatically published when the `main` branch is built. You can also publish WIP templates using the `publish-WIP-ci-template` job. WIP templates have a different path to not conflict with released templates.
 
 ## Quirks of datadog-apm-inject and datadog-apm-library-all
 The packages created by this repo have special behavior that is different from others
