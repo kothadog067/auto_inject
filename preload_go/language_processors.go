@@ -481,11 +481,11 @@ func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 
 func findUpdaterInstallationLocation(pkgName string) string {
 	baseLoc := UpdaterLibrariesInstallBase + pkgName
-	experimentalLoc := baseLoc + "/experimental"
+	experimentalLoc := filepath.Join(baseLoc, "/experimental")
 	if _, err := os.Stat(experimentalLoc); err == nil {
 		return experimentalLoc
 	}
-	stableLoc := baseLoc + "/stable"
+	stableLoc := filepath.Join(baseLoc, "/stable")
 	if _, err := os.Stat(stableLoc); err == nil {
 		return stableLoc
 	}
@@ -499,7 +499,7 @@ func (Java) InstallationLocation() string {
 	if updaterPath != "" {
 		return updaterPath
 	}
-	return LibrariesInstallBase + "/java"
+	return filepath.Join(LibrariesInstallBase, "/java")
 }
 
 func (j Java) LanguageSupport() ([]string, []string) {
