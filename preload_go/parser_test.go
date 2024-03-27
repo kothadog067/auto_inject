@@ -3,6 +3,7 @@ package preload_go
 import (
 	"context"
 	"errors"
+	"os"
 	"reflect"
 	"testing"
 
@@ -488,6 +489,44 @@ func TestProcessor_Parser(t *testing.T) {
 			errMsg: "",
 		},
 		{
+			testName: "node with package.js",
+			f: func(props ConfigProps) (Config, error) {
+				return Config{
+					Version:         1,
+					ServiceLanguage: "node",
+					Tracing:         MakePointer(true),
+					LogInjection:    MakePointer(true),
+					HealthMetrics:   MakePointer(true),
+					RuntimeMetrics:  MakePointer(true),
+				}, nil
+			},
+			pi: ProcessInfo{
+				FileName: "/usr/local/bin/node",
+				Args:     []string{"/usr/local/bin/node", "usm/nodejs/testdata/index.js"},
+				Envs:     []string{"NODE_OPTIONS=--require another/thing"},
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "/usr/local/bin/node",
+					Args: []string{
+						"/usr/local/bin/node", "usm/nodejs/testdata/index.js",
+					},
+					Envs: []string{
+						"NODE_OPTIONS=--require /opt/datadog/apm/library/nodejs/node_modules/dd-trace/init --require another/thing",
+						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
+						"DD_TRACING_ENABLED=true",
+						"DD_LOGS_INJECTION=true",
+						"DD_RUNTIME_METRICS_ENABLED=true",
+						"DD_SERVICE=my-awesome-package",
+						"DD_INJECTION_ENABLED=tracer,service_name",
+						"DD_TAGS=_dd.injection.mode:docker",
+					},
+				},
+				Found: true,
+			},
+			errMsg: "",
+		},
+		{
 			testName: "docker_build_dotnet",
 			f: func(props ConfigProps) (Config, error) {
 				return Config{
@@ -680,8 +719,13 @@ func TestProcessor_Parser(t *testing.T) {
 			errMsg: "skipping due to ignore rules for language dotnet",
 		},
 	}
+	cwd, err := os.Getwd()
+	if err != nil {
+		t.Error(err)
+	}
 	for _, d := range data {
 		t.Run(d.testName, func(t *testing.T) {
+			d.pi.Cwd = cwd
 			p.ConfigReader = TestConfigReader{d.f}
 			result, err := p.Parser(context.Background(), d.pi)
 			var errMsg string

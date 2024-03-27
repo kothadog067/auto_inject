@@ -130,7 +130,7 @@ func TestExtractServiceMetadata(t *testing.T) {
 			name: "node js with a broken package.json",
 			cmdline: []string{
 				"/usr/bin/node",
-				"./nodejs/testData/inner/index.js",
+				"./nodejs/testdata/inner/index.js",
 			},
 			expectedServiceTag: "",
 		},
@@ -142,7 +142,7 @@ func TestExtractServiceMetadata(t *testing.T) {
 				"/private/node-patches_legacy/register.js",
 				"--preserve-symlinks-main",
 				"--",
-				"./nodejs/testData/index.js",
+				"./nodejs/testdata/index.js",
 			},
 			expectedServiceTag: "my-awesome-package",
 		},
@@ -156,7 +156,7 @@ func TestExtractServiceMetadata(t *testing.T) {
 				"--",
 				"index.js",
 			},
-			cwd:                "nodejs/testData/deep",
+			cwd:                "nodejs/testdata/deep",
 			expectedServiceTag: "my-awesome-package",
 		},
 	}
