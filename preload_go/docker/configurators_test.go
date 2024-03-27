@@ -30,7 +30,7 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 			GenerateDDService: true,
 		}, ConfigReader: preload_go.DefaultConfigReader{}, Logger: logger, CLE: cle}
 	cmdLine := []string{"/usr/local/bin/java.sh", "-jar", "./app.jar", "--port=80"}
-	cu, err := dc.Config(context.Background(), cmdLine, nil, func(fileName string) (io.ReadCloser, bool) {
+	cu, err := dc.Config(context.Background(), cmdLine, "", nil, func(fileName string) (io.ReadCloser, bool) {
 		return nil, false
 	})
 	if err != nil {

@@ -1,12 +1,15 @@
 package usm
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"unicode"
+
+	nodejsparser "github.com/datadog/preload_go/usm/nodejs"
 )
 
-type serviceExtractorFn func(args []string) string
+type serviceExtractorFn func(pi ProcessInfo, args []string) string
 
 const (
 	javaJarFlag      = "-jar"
@@ -14,11 +17,16 @@ const (
 	javaApachePrefix = "org.apache."
 )
 
-const processContext = "process_context:"
-
 type ServiceMetadata struct {
 	Cmdline        []string
 	ServiceContext string
+}
+
+// ProcessInfo holds minimal information about the process (cannot use the other type because of circular imports)
+type ProcessInfo struct {
+	Args []string
+	Envs []string
+	Cwd  string
 }
 
 // List of binaries that usually have additional process context of what's running
@@ -30,11 +38,12 @@ var binsWithContext = map[string]serviceExtractorFn{
 	"ruby2.3":   parseCommandContext,
 	"ruby":      parseCommandContext,
 	"java":      parseCommandContextJava,
-	"java.exe":  parseCommandContextJava,
 	"sudo":      parseCommandContext,
+	"node":      parseCommandContextNodeJs,
 }
 
-func ExtractServiceMetadata(cmd []string) *ServiceMetadata {
+func ExtractServiceMetadata(pi ProcessInfo) *ServiceMetadata {
+	cmd := pi.Args
 	if len(cmd) == 0 || len(cmd[0]) == 0 {
 		return &ServiceMetadata{
 			Cmdline: cmd,
@@ -60,10 +69,10 @@ func ExtractServiceMetadata(cmd []string) *ServiceMetadata {
 	}
 
 	if contextFn, ok := binsWithContext[exe]; ok {
-		tag := contextFn(cmd[1:])
+		tag := contextFn(pi, cmd[1:])
 		return &ServiceMetadata{
 			Cmdline:        cmd,
-			ServiceContext: processContext + tag,
+			ServiceContext: tag,
 		}
 	}
 
@@ -74,7 +83,7 @@ func ExtractServiceMetadata(cmd []string) *ServiceMetadata {
 
 	return &ServiceMetadata{
 		Cmdline:        cmd,
-		ServiceContext: processContext + exe,
+		ServiceContext: exe,
 	}
 }
 
@@ -113,7 +122,7 @@ func parseExeStartWithSymbol(exe string) string {
 }
 
 // In most cases, the best context is the first non-argument / environment variable, if it exists
-func parseCommandContext(args []string) string {
+func parseCommandContext(_ ProcessInfo, args []string) string {
 	var prevArgIsFlag bool
 
 	for _, a := range args {
@@ -132,7 +141,7 @@ func parseCommandContext(args []string) string {
 	return ""
 }
 
-func parseCommandContextPython(args []string) string {
+func parseCommandContextPython(_ ProcessInfo, args []string) string {
 	var (
 		prevArgIsFlag bool
 		moduleFlag    bool
@@ -159,7 +168,7 @@ func parseCommandContextPython(args []string) string {
 	return ""
 }
 
-func parseCommandContextJava(args []string) string {
+func parseCommandContextJava(_ ProcessInfo, args []string) string {
 	prevArgIsFlag := false
 
 	for _, a := range args {
@@ -198,4 +207,38 @@ func parseCommandContextJava(args []string) string {
 	}
 
 	return ""
+}
+func parseCommandContextNodeJs(pi ProcessInfo, args []string) string {
+	skipNext := false
+	for _, a := range args {
+		if skipNext {
+			skipNext = false
+			continue
+		}
+		if strings.HasPrefix(a, "-") {
+			if a == "-r" || a == "--require" {
+				// next arg can be a js file but not the entry point. skip it
+				skipNext = !strings.ContainsRune(a, '=') // in this case the value is already in this arg
+				continue
+			}
+		} else if strings.HasSuffix(strings.ToLower(a), ".js") {
+			absFile := abs(filepath.Clean(a), pi.Cwd)
+			if _, err := os.Stat(absFile); err == nil {
+				value, ok := nodejsparser.FindNameFromNearestPackageJSON(absFile)
+				if ok {
+					return value
+				}
+				break
+			}
+		}
+	}
+	return ""
+}
+
+// abs returns the path itself if already absolute or the absolute path by joining cwd with path
+func abs(path string, cwd string) string {
+	if filepath.IsAbs(path) || len(cwd) == 0 {
+		return path
+	}
+	return filepath.Join(cwd, path)
 }

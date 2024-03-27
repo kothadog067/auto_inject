@@ -176,7 +176,11 @@ func main() {
 			GenerateDDService: cfg.GenerateDDService,
 		},
 	}
-	updates, err := p.Parser(ctx, preload_go.ProcessInfo{FileName: inFilename, Args: inArgs, Envs: inEnvp})
+	cwd, err := os.Getwd()
+	if err != nil {
+		logger.Debug("unable to determine the working dir", zap.Error(err))
+	}
+	updates, err := p.Parser(ctx, preload_go.ProcessInfo{FileName: inFilename, Cwd: cwd, Args: inArgs, Envs: inEnvp})
 	if err != nil {
 		if e := (preload_go.IgnoreError{}); errors.As(err, &e) {
 			logger.Debug("skipping", zap.Error(err))

@@ -22,7 +22,7 @@ type DefaultConfigurator struct {
 	ConfigPropsFinder preload_go.ConfigPropsFinder
 }
 
-func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars []string, findFile preload_go.FileFinder) (ConfigUpdates, error) {
+func (d DefaultConfigurator) Config(ctx context.Context, args []string, cwd string, envVars []string, findFile preload_go.FileFinder) (ConfigUpdates, error) {
 	fileName := ""
 	if len(args) > 0 {
 		fileName = args[0]
@@ -30,6 +30,7 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 	pi := preload_go.ProcessInfo{
 		FileName: fileName,
 		Args:     args,
+		Cwd:      cwd,
 		Envs:     envVars,
 		FindFile: findFile,
 	}
