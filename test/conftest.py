@@ -96,7 +96,8 @@ RUN make build
 def build_inject_rust(tmp_path_factory, injector_version):
     # Old version of Ubuntu used since Rust links against the system's libc
     dockerfile = f"""
-FROM ubuntu:20.04
+# Use an old version of Ubuntu to avoid libc conflicts
+FROM ubuntu:16.04
 
 RUN apt-get update && apt-get install -y curl gcc
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | bash -s -- -y
