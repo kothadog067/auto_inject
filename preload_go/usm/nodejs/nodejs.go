@@ -2,11 +2,15 @@
 package nodejsparser
 
 import (
-	"encoding/json"
-	"io"
 	"os"
 	"path"
 	"path/filepath"
+
+	"github.com/valyala/fastjson"
+)
+
+const (
+	maxParseFileSize = 1024 * 1024
 )
 
 // FindNameFromNearestPackageJSON finds the package.json walking up from the absFilePath.
@@ -29,55 +33,19 @@ func FindNameFromNearestPackageJSON(absFilePath string) (string, bool) {
 
 // maybeExtractServiceName return true if a package.json has been found and eventually the value of its name field inside.
 func maybeExtractServiceName(filename string) (string, bool) {
-	reader, err := os.Open(filename)
+	if !canSafelyParse(filename) {
+		return "", false
+	}
+	bytes, err := os.ReadFile(filename)
 	if err != nil {
 		return "", false
 	}
-	defer reader.Close()
-	value := doStreamingParse(reader, "name", 0)
+	value := fastjson.GetString(bytes, "name")
 	return value, true
 }
 
-// doStreamingParse returns the first occurrence of the key at provided level
-func doStreamingParse(reader io.Reader, key string, level int) string {
-	decoder := json.NewDecoder(reader)
-
-	n := 0
-	expect := false
-	isKey := false
-	t, err := decoder.Token()
-	if err != nil || t != json.Delim('{') {
-		// expected start of object and no error
-		return ""
-	}
-	for {
-		t, err := decoder.Token()
-		if err != nil {
-			return ""
-		}
-		tokenRune, ok := t.(rune)
-		if ok {
-			switch tokenRune {
-			case '{', '[':
-				n++
-				continue
-			case '}', ']':
-				n--
-				continue
-			}
-		}
-
-		if n == level {
-			isKey = !isKey
-			if isKey && t == key {
-				expect = true
-			} else if expect {
-				val, _ := t.(string)
-				return val
-			}
-		} else if expect {
-			// expected a value, but it's a nested object or array
-			return ""
-		}
-	}
+// canSafelyParse determines if a file's size is less than the maximum allowed to prevent OOM when parsing.
+func canSafelyParse(filename string) bool {
+	fi, err := os.Stat(filename)
+	return err == nil && fi.Size() <= maxParseFileSize
 }
