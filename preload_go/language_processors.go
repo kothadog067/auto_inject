@@ -481,13 +481,20 @@ func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 
 func findUpdaterInstallationLocation(pkgName string) string {
 	baseLoc := UpdaterLibrariesInstallBase + pkgName
-	experimentalLoc := filepath.Join(baseLoc, "/experimental")
+	experimentalLoc := filepath.Join(baseLoc, "experimental")
 	if _, err := os.Stat(experimentalLoc); err == nil {
-		return experimentalLoc
+		// fall-through if there's an error to keep trying stable
+		if abs, err := filepath.Abs(experimentalLoc); err == nil {
+			return abs
+		}
 	}
-	stableLoc := filepath.Join(baseLoc, "/stable")
+
+	stableLoc := filepath.Join(baseLoc, "stable")
 	if _, err := os.Stat(stableLoc); err == nil {
-		return stableLoc
+		if abs, err := filepath.Abs(stableLoc); err == nil {
+			fmt.Println(stableLoc)
+			return abs
+		}
 	}
 	return ""
 }
