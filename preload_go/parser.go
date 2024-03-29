@@ -16,7 +16,6 @@ type FileFinder func(string) (io.ReadCloser, bool)
 
 type ProcessInfo struct {
 	FileName string
-	Cwd      string
 	Args     []string
 	Envs     []string
 	FindFile FileFinder
@@ -136,7 +135,7 @@ func (u USMConfigPropsFinder) FindEnvAndService(pi ProcessInfo) (ConfigProps, er
 	}
 	if props.Service == "" && u.GenerateDDService {
 		u.Logger.Debug("using USM algorithm for service name")
-		meta := usm.ExtractServiceMetadata(usm.ProcessInfo{Args: pi.Args, Envs: pi.Envs, Cwd: pi.Cwd})
+		meta := usm.ExtractServiceMetadata(usm.ProcessInfo{Args: pi.Args, Envs: pi.Envs})
 		if meta != nil {
 			props.Service = meta.ServiceContext
 			if len(props.Service) > 0 {

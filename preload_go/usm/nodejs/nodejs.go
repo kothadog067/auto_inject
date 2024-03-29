@@ -1,16 +1,14 @@
-// Package nodejsparser wraps functions to guess service name for node applications
-package nodejsparser
+// Package nodejs wraps functions to guess service name for node applications
+package nodejs
 
 import (
 	"os"
 	"path"
 	"path/filepath"
 
-	"github.com/valyala/fastjson"
-)
+	"github.com/datadog/preload_go/usm/util"
 
-const (
-	maxParseFileSize = 1024 * 1024
+	"github.com/valyala/fastjson"
 )
 
 // FindNameFromNearestPackageJSON finds the package.json walking up from the absFilePath.
@@ -33,7 +31,9 @@ func FindNameFromNearestPackageJSON(absFilePath string) (string, bool) {
 
 // maybeExtractServiceName return true if a package.json has been found and eventually the value of its name field inside.
 func maybeExtractServiceName(filename string) (string, bool) {
-	if !canSafelyParse(filename) {
+	// using a limit reader won't be useful here because we cannot parse incomplete json
+	// Hence it's better to check against the file size and avoid to allocate memory for a non-parseable content
+	if !util.CanSafelyParse(filename) {
 		return "", false
 	}
 	bytes, err := os.ReadFile(filename)
@@ -42,10 +42,4 @@ func maybeExtractServiceName(filename string) (string, bool) {
 	}
 	value := fastjson.GetString(bytes, "name")
 	return value, true
-}
-
-// canSafelyParse determines if a file's size is less than the maximum allowed to prevent OOM when parsing.
-func canSafelyParse(filename string) bool {
-	fi, err := os.Stat(filename)
-	return err == nil && fi.Size() <= maxParseFileSize
 }

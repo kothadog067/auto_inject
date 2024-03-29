@@ -192,7 +192,7 @@ func (p Processor) Process(ctx context.Context, spec specs.Spec) (specs.Spec, er
 		return f, true
 	}
 
-	configUpdate, err := p.Configurator.Config(ctx, spec.Process.Args, spec.Process.Cwd, spec.Process.Env, findFile)
+	configUpdate, err := p.Configurator.Config(ctx, spec.Process.Args, spec.Process.Env, findFile)
 	if err != nil {
 		return spec, errors.Wrap(err, "error in Process -- detectLanguageAndInstrument")
 	}

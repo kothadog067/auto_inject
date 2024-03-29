@@ -1,4 +1,4 @@
-package nodejsparser
+package nodejs
 
 import (
 	"path/filepath"

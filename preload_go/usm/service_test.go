@@ -15,7 +15,7 @@ func TestExtractServiceMetadata(t *testing.T) {
 	tests := []struct {
 		name               string
 		cmdline            []string
-		cwd                string
+		envs               []string
 		expectedServiceTag string
 	}{
 		{
@@ -156,14 +156,15 @@ func TestExtractServiceMetadata(t *testing.T) {
 				"--",
 				"index.js",
 			},
-			cwd:                "nodejs/testdata/deep",
+			envs:               []string{"PWD=nodejs/testdata/deep"}, // it's relative but it's ok for testing purposes
 			expectedServiceTag: "my-awesome-package",
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			meta := ExtractServiceMetadata(ProcessInfo{Args: tt.cmdline, Cwd: tt.cwd})
+
+			meta := ExtractServiceMetadata(ProcessInfo{Args: tt.cmdline, Envs: tt.envs})
 			if diff := cmp.Diff(tt.expectedServiceTag, meta.ServiceContext); diff != "" {
 				t.Error(diff)
 			}

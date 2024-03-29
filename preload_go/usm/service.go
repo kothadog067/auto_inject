@@ -6,7 +6,8 @@ import (
 	"strings"
 	"unicode"
 
-	nodejsparser "github.com/datadog/preload_go/usm/nodejs"
+	"github.com/datadog/preload_go/usm/nodejs"
+	"github.com/datadog/preload_go/usm/util"
 )
 
 type serviceExtractorFn func(pi ProcessInfo, args []string) string
@@ -26,7 +27,6 @@ type ServiceMetadata struct {
 type ProcessInfo struct {
 	Args []string
 	Envs []string
-	Cwd  string
 }
 
 // List of binaries that usually have additional process context of what's running
@@ -222,9 +222,10 @@ func parseCommandContextNodeJs(pi ProcessInfo, args []string) string {
 				continue
 			}
 		} else if strings.HasSuffix(strings.ToLower(a), ".js") {
-			absFile := abs(filepath.Clean(a), pi.Cwd)
+			cwd, _ := util.WorkingDirFromEnvs(pi.Envs)
+			absFile := util.Abs(filepath.Clean(a), cwd)
 			if _, err := os.Stat(absFile); err == nil {
-				value, ok := nodejsparser.FindNameFromNearestPackageJSON(absFile)
+				value, ok := nodejs.FindNameFromNearestPackageJSON(absFile)
 				if ok {
 					return value
 				}
@@ -233,12 +234,4 @@ func parseCommandContextNodeJs(pi ProcessInfo, args []string) string {
 		}
 	}
 	return ""
-}
-
-// abs returns the path itself if already absolute or the absolute path by joining cwd with path
-func abs(path string, cwd string) string {
-	if filepath.IsAbs(path) || len(cwd) == 0 {
-		return path
-	}
-	return filepath.Join(cwd, path)
 }

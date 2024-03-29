@@ -289,7 +289,6 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		ProcessInfo: ProcessInfo{
 			Args:     newArgs,
 			Envs:     outEnvp,
-			Cwd:      pi.Cwd,
 			FileName: pi.FileName,
 			FindFile: pi.FindFile,
 		},

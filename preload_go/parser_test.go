@@ -3,7 +3,6 @@ package preload_go
 import (
 	"context"
 	"errors"
-	"os"
 	"reflect"
 	"testing"
 
@@ -719,13 +718,8 @@ func TestProcessor_Parser(t *testing.T) {
 			errMsg: "skipping due to ignore rules for language dotnet",
 		},
 	}
-	cwd, err := os.Getwd()
-	if err != nil {
-		t.Error(err)
-	}
 	for _, d := range data {
 		t.Run(d.testName, func(t *testing.T) {
-			d.pi.Cwd = cwd
 			p.ConfigReader = TestConfigReader{d.f}
 			result, err := p.Parser(context.Background(), d.pi)
 			var errMsg string
