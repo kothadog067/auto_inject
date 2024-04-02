@@ -186,6 +186,35 @@ package-auto-inject-arm:
   script:
     - ./build_inject_packages.sh
 
+package-auto-inject-oci:
+  stage: package
+  extends: .package-oci
+  variables:
+    PLATFORM: linux
+    ARCH: amd64
+  needs: 
+      - job: inject_version
+        artifacts: true
+      - job: build-library-deb-x64
+      - job: build-library-rpm-x64
+  script:
+    - ./build_inject_packages_oci.sh
+
+package-auto-inject-arm-oci:
+  stage: package
+  extends: .package-oci
+  variables:
+    PLATFORM: linux
+    ARCH: arm64
+  needs: 
+      - job: inject_version
+        artifacts: true
+      - job: build-library-deb-arm64
+      - job: build-library-rpm-arm64
+  script:
+    - ./build_inject_packages_oci.sh
+
+
 onboarding_tests_host:
   extends: .base_job_onboarding_tests
   stage: package
