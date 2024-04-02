@@ -281,7 +281,7 @@ func TestJava_Configuration(t *testing.T) {
 			},
 		},
 	}
-	j := Java{}
+	j := Java{Logger: zap.NewNop()}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			outCmd, outEnv := j.Configuration(d.in)
@@ -583,7 +583,7 @@ func TestPython_Configuration(t *testing.T) {
 }
 
 func TestBuildPackJava_Match(t *testing.T) {
-	bpj := BuildPackJava{}
+	bpj := BuildPackJava{Java{Logger: zap.NewNop()}}
 	data := []struct {
 		name     string
 		props    ConfigProps
@@ -641,7 +641,7 @@ func TestBuildPackJava_Match(t *testing.T) {
 }
 
 func TestBuildPackJava_LanguageSupport(t *testing.T) {
-	bpj := BuildPackJava{}
+	bpj := BuildPackJava{Java{Logger: zap.NewNop()}}
 	args, env := bpj.LanguageSupport()
 	if args != nil {
 		t.Error("expected nil args")
@@ -706,7 +706,7 @@ func stubFindFile(string) (io.ReadCloser, bool) {
 }
 
 func TestIgnoreJava(t *testing.T) {
-	bpj := Java{}
+	bpj := Java{Logger: zap.NewNop()}
 	data := []struct {
 		name              string
 		cmd               string

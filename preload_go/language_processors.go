@@ -425,7 +425,9 @@ func (Node) Configuration(config Config) ([]string, []string) {
 
 var ErrSkipInjection = errors.New("skip injection -- unable to adjust offset")
 
-type Java struct{}
+type Java struct {
+	Logger *zap.Logger
+}
 
 func (Java) Version() string {
 	data, _ := os.ReadFile("")
@@ -479,33 +481,47 @@ func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 	return IgnoreUserArgs(args, ignoredArguments.Java)
 }
 
-func findUpdaterInstallationLocation(pkgName string) string {
-	baseLoc := UpdaterLibrariesInstallBase + pkgName
-	experimentalLoc := filepath.Join(baseLoc, "experimental")
-	if _, err := os.Stat(experimentalLoc); err == nil {
-		// fall-through if there's an error to keep trying stable
-		if abs, err := filepath.Abs(experimentalLoc); err == nil {
-			return abs
-		}
+func resolveUpdaterSymLink(path string) (string, error) {
+	if _, err := os.Stat(path); err != nil {
+		return "", err
+	}
+	resolvedPath, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return "", err
+	}
+	// TODO: we need a lock file to ensure that the updater does not GC the package
+	//       after we find it (and before the application ends up using it)
+	_, err = os.Stat(resolvedPath)
+	if err != nil {
+		return "", nil
+	}
+	return resolvedPath, nil
+}
+
+func findUpdaterInstallationLocation(pkgName string) (string, error) {
+	baseLoc := filepath.Join(UpdaterLibrariesInstallBase, pkgName)
+	expPath := filepath.Join(baseLoc, "experimental")
+	experimentalLoc, err := resolveUpdaterSymLink(expPath)
+	if err == nil {
+		return experimentalLoc, nil
 	}
 
-	stableLoc := filepath.Join(baseLoc, "stable")
-	if _, err := os.Stat(stableLoc); err == nil {
-		if abs, err := filepath.Abs(stableLoc); err == nil {
-			fmt.Println(stableLoc)
-			return abs
-		}
+	stableLoc, err := resolveUpdaterSymLink(filepath.Join(baseLoc, "stable"))
+	if err == nil {
+		return stableLoc, nil
 	}
-	return ""
+	return "", err
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
-func (Java) InstallationLocation() string {
+func (j Java) InstallationLocation() string {
 	// Check if updater path exists, use that if possible
-	updaterPath := findUpdaterInstallationLocation("dd-trace-java")
-	if updaterPath != "" {
+	updaterPath, err := findUpdaterInstallationLocation("dd-trace-java")
+	if err == nil {
+		j.Logger.Debug("using updater path", zap.String("path", updaterPath))
 		return updaterPath
 	}
+	j.Logger.Debug("unable to find updater path, using default location", zap.Error(err))
 	return filepath.Join(LibrariesInstallBase, "/java")
 }
 
@@ -593,11 +609,11 @@ func (BuildPackJava) Names() []string {
 	return []string{"buildpackjava"}
 }
 
-func (BuildPackJava) LanguageSupport() ([]string, []string) {
+func (j BuildPackJava) LanguageSupport() ([]string, []string) {
 	return nil,
 		[]string{
 			// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the upload script
-			fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", LibrariesInstallBase),
+			fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation()),
 			fmt.Sprintf("DD_TRACE_AGENT_URL=unix://%s", UnixDomainSocketPath),
 		}
 }
@@ -658,9 +674,9 @@ func (MVN) Adjust(args []string) (int, error) {
 	return 0, ErrSkipInjection
 }
 
-func (MVN) LanguageSupport() ([]string, []string) {
+func (j MVN) LanguageSupport() ([]string, []string) {
 	return []string{
-			fmt.Sprintf(`-Dspring-boot.run.jvmArguments="-javaagent:%s/java/dd-java-agent.jar"`, LibrariesInstallBase),
+			fmt.Sprintf(`-Dspring-boot.run.jvmArguments="-javaagent:%s/dd-java-agent.jar"`, j.InstallationLocation()),
 		},
 		[]string{"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath}
 }

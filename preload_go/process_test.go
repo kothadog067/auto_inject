@@ -669,7 +669,7 @@ func TestCommandLineEvaluator_buildOutEnvp(t *testing.T) {
 		},
 	}
 	cle := CommandLineEvaluator{Platform: telemetry.Direct, Logger: zap.NewNop()}
-	lp := Java{}
+	lp := Java{Logger: zap.NewNop()}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			cfg, err := d.cfg.GetConfig(context.Background(), ConfigProps{})

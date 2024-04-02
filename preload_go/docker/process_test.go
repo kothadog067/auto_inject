@@ -57,7 +57,11 @@ func TestProcessor_Process(t *testing.T) {
 			CLE: preload_go.CommandLineEvaluator{
 				Logger: zap.NewNop(),
 				Languages: map[string]preload_go.LangProcessor{
-					"java": TestJava{},
+					"java": TestJava{
+						Java: preload_go.Java{
+							Logger: zap.NewNop(),
+						},
+					},
 				},
 				InstallationLocations: map[string]string{
 					"java": "/",
