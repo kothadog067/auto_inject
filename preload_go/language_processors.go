@@ -516,7 +516,7 @@ func findUpdaterInstallationLocation(pkgName string) (string, error) {
 // InstallationLocation returns the location where the tracer library is installed on the host file system
 func (j Java) InstallationLocation() string {
 	// Check if updater path exists, use that if possible
-	updaterPath, err := findUpdaterInstallationLocation("dd-trace-java")
+	updaterPath, err := findUpdaterInstallationLocation("datadog-apm-library-java")
 	if err == nil {
 		j.Logger.Debug("using updater path", zap.String("path", updaterPath))
 		return updaterPath

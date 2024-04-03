@@ -26,7 +26,7 @@ def ubuntu_updater_java_image(ubuntu_version):
 FROM ubuntu:{ubuntu_version}
 RUN apt-get update && apt-get install -y curl default-jre
 RUN DD_API_KEY=notarealkey DD_INSTALL_UPDATER=true bash -c "$(curl -L https://storage.googleapis.com/updater-dev/install.sh)"
-RUN /opt/datadog/updater/bin/updater/updater bootstrap -P dd-trace-java
+RUN /opt/datadog/updater/bin/updater/updater bootstrap -P datadog-apm-library-java
 """
 
 
