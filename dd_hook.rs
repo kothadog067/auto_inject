@@ -1,8 +1,12 @@
 mod env;
 
+use std::ffi::{CStr, CString};
+use std::fs::File;
+use std::io::{self, BufRead, BufReader, Seek};
 use std::mem;
 use std::os::unix::process::CommandExt;
 use std::process::Command;
+use std::ptr;
 
 use libc::{c_char, c_int, dlsym, RTLD_NEXT};
 use uuid::Uuid;
@@ -19,6 +23,29 @@ macro_rules! debugln {
     }
 }
 
+pub fn convert_to_char_ptr_array(strings: Vec<String>) -> *const *const c_char {
+    // Allocate memory for an array of *mut c_char
+    let mut char_ptr_array: Vec<*mut c_char> = Vec::with_capacity(strings.len() + 1); // +1 for the null pointer
+
+    // Convert each string to a CString and store its *mut c_char in the array
+    for s in strings {
+        let c_str = CString::new(s).expect("CString::new failed");
+        let c_str_ptr = c_str.into_raw();
+        char_ptr_array.push(c_str_ptr);
+    }
+
+    // Add a null pointer at the end of the array to indicate the end
+    char_ptr_array.push(ptr::null_mut());
+
+    // Transfer ownership of the Vec to a Box to prevent its deallocation
+    let boxed_array = char_ptr_array.into_boxed_slice();
+
+    // Get a raw pointer to the boxed slice
+    let raw_ptr = Box::into_raw(boxed_array) as *const *const c_char;
+
+    raw_ptr
+}
+
 unsafe fn sys_execve(path: *const c_char, argv: *const *const c_char, envp: *const *const c_char) {
     // Call the real execve with the updated env vars
     if let Some(real_execve) = REAL_EXECVE {
@@ -27,10 +54,39 @@ unsafe fn sys_execve(path: *const c_char, argv: *const *const c_char, envp: *con
     panic!("execve failed");
 }
 
-fn datadog_hook(debug: bool, filename: &str, args: Vec<&str>, envs: Vec<(&str, &str)>) {
+fn read_multi_line<R: BufRead + Seek>(reader: &mut R) -> io::Result<String> {
+    let mut out_bytes = Vec::new();
+    let mut line = String::new();
+
+    loop {
+        line.clear();
+        let bytes_read = reader.read_line(&mut line)?;
+
+        if bytes_read == 0 || (line.as_bytes()[0] == 7 && line.len() == 2) {
+            break;
+        }
+
+        out_bytes.extend_from_slice(line.as_bytes());
+    }
+
+    // Remove the last newline character if exists
+    if let Some(&b'\n') = out_bytes.last() {
+        out_bytes.pop();
+    }
+
+    // Convert to String
+    Ok(String::from_utf8(out_bytes).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?)
+}
+
+fn datadog_hook(
+    debug: bool,
+    filename: &str,
+    args: Vec<&str>,
+    envs: Vec<(&str, &str)>,
+) -> (String, Vec<String>, Vec<String>) {
     let guid = Uuid::new_v4().to_string();
     let mut process_args: Vec<&str> = vec![filename];
-    for arg in args.iter().skip(1) {
+    for arg in args.iter() {
         process_args.push(arg);
     }
 
@@ -42,6 +98,33 @@ fn datadog_hook(debug: bool, filename: &str, args: Vec<&str>, envs: Vec<(&str, &
         .spawn()
         .expect("failed to spawn ddprocess")
         .wait();
+
+    let out_file_name = format!("/tmp/dd_process_info_{}", guid);
+    let out_file = File::open(out_file_name).expect("failed to open file");
+    let mut reader = BufReader::new(out_file);
+    // Read the filename
+    let out_filename = read_multi_line(&mut reader).expect("Failed to read filename");
+
+    // Read the number of args
+    let num_args_str = read_multi_line(&mut reader).expect("Failed to read num_args");
+    let num_args = num_args_str.parse().expect("Expected an integer");
+
+    // Read the args
+    let mut out_argv = Vec::new();
+    for _ in 0..num_args {
+        out_argv.push(read_multi_line(&mut reader).expect("Failed to read arg"));
+    }
+
+    // Read the number of env_vars
+    let num_envp_str = read_multi_line(&mut reader).expect("Failed to read num_envp");
+    let num_envp = num_envp_str.parse().expect("Expected an integer");
+
+    // Read the env vars
+    let mut out_envp = Vec::new();
+    for _ in 0..num_envp {
+        out_envp.push(read_multi_line(&mut reader).expect("Failed to read env"));
+    }
+    return (out_filename, out_argv, out_envp);
 }
 
 fn falsy(s: &str) -> bool {
@@ -56,7 +139,7 @@ fn parse_args<'a>(argv: *const *const c_char) -> Vec<&'a str> {
         if arg.is_null() {
             break;
         }
-        let c_str = unsafe { std::ffi::CStr::from_ptr(arg) };
+        let c_str = unsafe { CStr::from_ptr(arg) };
         let str_slice = c_str.to_str().unwrap();
         args.push(str_slice);
         i += 1;
@@ -70,7 +153,7 @@ pub unsafe extern "C" fn execve(
     argv: *const *const c_char,
     envp: *const *const c_char,
 ) -> c_int {
-    let filename = std::ffi::CStr::from_ptr(path).to_str().unwrap();
+    let filename = CStr::from_ptr(path).to_str().unwrap();
     let mut debug_mode = false;
     let mut enabled = true;
     let mut env: Vec<(&str, &str)> = vec![];
@@ -102,10 +185,15 @@ pub unsafe extern "C" fn execve(
     }
 
     debugln!(debug_mode, "waiting...");
-    datadog_hook(debug_mode, filename, args, env);
+    let (result_fn, result_args, result_env) = datadog_hook(debug_mode, filename, args, env);
     debugln!(debug_mode, "done waiting!");
 
-    sys_execve(path, argv, envp);
+    let result_fn_cstr = CString::new(result_fn).unwrap();
+    sys_execve(
+        result_fn_cstr.as_ptr(),
+        convert_to_char_ptr_array(result_args),
+        convert_to_char_ptr_array(result_env),
+    );
     1
 }
 
