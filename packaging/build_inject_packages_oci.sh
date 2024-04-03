@@ -24,7 +24,10 @@ mkdir -p sources
 mkdir -p sources/preload_go
 
 cp auto_inject.version sources/
-cp ../preload_go/* sources/preload_go
+cp ../preload_go/auto_inject_runc sources/preload_go/auto_inject_runc
+cp ../preload_go/launcher.preload.so sources/preload_go/launcher.preload.so
+cp ../preload_go/musl-launcher.preload.so sources/preload_go/musl-launcher.preload.so
+cp ../preload_go/process sources/preload_go/process
 cp generated/ld.so.preload sources/
 cp generated/daemon.json sources/
 cp daemon-cleanup.json sources/
