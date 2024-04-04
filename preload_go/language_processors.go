@@ -481,7 +481,7 @@ func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 	return IgnoreUserArgs(args, ignoredArguments.Java)
 }
 
-func resolveUpdaterSymLink(path string) (string, error) {
+func resolveAndCheckUpdaterSymLink(path string, pkgFile string) (string, error) {
 	if _, err := os.Stat(path); err != nil {
 		return "", err
 	}
@@ -495,41 +495,48 @@ func resolveUpdaterSymLink(path string) (string, error) {
 	if err != nil {
 		return "", nil
 	}
+
+	_, err = os.Stat(filepath.Join(resolvedPath, pkgFile))
+	if err != nil {
+		return "", nil
+	}
 	return resolvedPath, nil
 }
 
-func findUpdaterInstallationLocation(pkgName string) (string, error) {
+func findUpdaterInstallationLocation(pkgName string, pkgFile string) (string, error) {
 	baseLoc := filepath.Join(UpdaterLibrariesInstallBase, pkgName)
-	expPath := filepath.Join(baseLoc, "experimental")
-	experimentalLoc, err := resolveUpdaterSymLink(expPath)
-	if err == nil {
-		return experimentalLoc, nil
+	expLnPath := filepath.Join(baseLoc, "experimental")
+	expPath, err := resolveAndCheckUpdaterSymLink(expLnPath, pkgFile)
+	if err != nil {
+		stableLnPath := filepath.Join(baseLoc, "stable")
+		stablePath, err := resolveAndCheckUpdaterSymLink(stableLnPath, pkgFile)
+		if err != nil {
+			return "", err
+		}
+		return stablePath, nil
 	}
-
-	stableLoc, err := resolveUpdaterSymLink(filepath.Join(baseLoc, "stable"))
-	if err == nil {
-		return stableLoc, nil
-	}
-	return "", err
+	return expPath, nil
 }
+
+const datadogJavaAgent = "dd-java-agent.jar"
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
 func (j Java) InstallationLocation() string {
 	// Check if updater path exists, use that if possible
-	updaterPath, err := findUpdaterInstallationLocation("datadog-apm-library-java")
-	if err == nil {
-		j.Logger.Debug("using updater path", zap.String("path", updaterPath))
-		return updaterPath
+	updaterPath, err := findUpdaterInstallationLocation("datadog-apm-library-java", datadogJavaAgent)
+	if err != nil {
+		j.Logger.Debug("unable to find updater path, using default location", zap.Error(err))
+		return filepath.Join(LibrariesInstallBase, "java", "dd-java-agent.jar")
 	}
-	j.Logger.Debug("unable to find updater path, using default location", zap.Error(err))
-	return filepath.Join(LibrariesInstallBase, "/java")
+	j.Logger.Debug("using updater path", zap.String("path", updaterPath))
+	return updaterPath
 }
 
 func (j Java) LanguageSupport() ([]string, []string) {
 	return nil,
 		[]string{
 			// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the upload script
-			fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation()),
+			fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation()),
 			"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 		}
 }
@@ -613,7 +620,7 @@ func (j BuildPackJava) LanguageSupport() ([]string, []string) {
 	return nil,
 		[]string{
 			// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the upload script
-			fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation()),
+			fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation()),
 			fmt.Sprintf("DD_TRACE_AGENT_URL=unix://%s", UnixDomainSocketPath),
 		}
 }
@@ -676,7 +683,7 @@ func (MVN) Adjust(args []string) (int, error) {
 
 func (j MVN) LanguageSupport() ([]string, []string) {
 	return []string{
-			fmt.Sprintf(`-Dspring-boot.run.jvmArguments="-javaagent:%s/dd-java-agent.jar"`, j.InstallationLocation()),
+			fmt.Sprintf(`-Dspring-boot.run.jvmArguments="-javaagent:%s"`, j.InstallationLocation()),
 		},
 		[]string{"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath}
 }
