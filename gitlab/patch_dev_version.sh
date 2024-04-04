@@ -31,6 +31,6 @@ echo PRE="${PRE}"
 #   style by `g` for identification.
 BUILD="b${git_branch_hash}.${1}${2}.g${git_short_sha}"
 echo BUILD="${BUILD}"
-export INJECT_VERSION=${LAST_TAG_VERSION}.$PRE.${BUILD}
+export INJECT_VERSION=${LAST_TAG_VERSION}-$PRE.${BUILD}
 echo "INJECT_VERSION has value: ${INJECT_VERSION}" 
 echo "INJECT_VERSION=$INJECT_VERSION" >> inject_version.env
