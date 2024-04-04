@@ -14,20 +14,26 @@ fi
 
 echo -n "$INJECT_VERSION" > auto_inject.version
 
+BASE_APM_PATH="/opt/datadog-packages/datadog-apm-inject/$INJECT_VERSION"
+BINARY_INSTALL_PATH="$BASE_APM_PATH/inject"
+UNIX_DOMAIN_SOCKET_PATH_DIR="$BINARY_INSTALL_PATH/run"
 # shellcheck disable=SC2034
-BINARY_INSTALL_PATH="/opt/datadog-packages/datadog-apm-inject/$INJECT_VERSION/preload_go"
+UNIX_DOMAIN_SOCKET_PATH="$UNIX_DOMAIN_SOCKET_PATH_DIR/apm.socket"
+# shellcheck disable=SC2034
+DOGSTATSD_SOCKET_PATH="$UNIX_DOMAIN_SOCKET_PATH_DIR/dsd.socket"
 ./render_templates.sh
 
 
 # Move all files to the sources location
 mkdir -p sources
-mkdir -p sources/preload_go
+mkdir -p sources/inject
+mkdir -p sources/run # Empty run dir, used for sockets
 
 cp auto_inject.version sources/
-cp ../preload_go/auto_inject_runc sources/preload_go/auto_inject_runc
-cp ../preload_go/launcher.preload.so sources/preload_go/launcher.preload.so
-cp ../preload_go/musl-launcher.preload.so sources/preload_go/musl-launcher.preload.so
-cp ../preload_go/process sources/preload_go/process
+cp ../preload_go/auto_inject_runc sources/inject/auto_inject_runc
+cp ../preload_go/launcher.preload.so sources/inject/launcher.preload.so
+cp ../preload_go/musl-launcher.preload.so sources/inject/musl-launcher.preload.so
+cp ../preload_go/process sources/inject/process
 cp generated/ld.so.preload sources/
 cp generated/daemon.json sources/
 cp daemon-cleanup.json sources/
