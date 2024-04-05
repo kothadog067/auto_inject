@@ -8,6 +8,8 @@ package usm
 import (
 	"testing"
 
+	"go.uber.org/zap"
+
 	"github.com/google/go-cmp/cmp"
 )
 
@@ -130,7 +132,7 @@ func TestExtractServiceMetadata(t *testing.T) {
 			name: "node js with a broken package.json",
 			cmdline: []string{
 				"/usr/bin/node",
-				"./nodejs/testdata/inner/index.js",
+				"./testdata/inner/index.js",
 			},
 			expectedServiceTag: "",
 		},
@@ -142,7 +144,7 @@ func TestExtractServiceMetadata(t *testing.T) {
 				"/private/node-patches_legacy/register.js",
 				"--preserve-symlinks-main",
 				"--",
-				"./nodejs/testdata/index.js",
+				"./testdata/index.js",
 			},
 			expectedServiceTag: "my-awesome-package",
 		},
@@ -156,7 +158,7 @@ func TestExtractServiceMetadata(t *testing.T) {
 				"--",
 				"index.js",
 			},
-			envs:               []string{"PWD=nodejs/testdata/deep"}, // it's relative but it's ok for testing purposes
+			envs:               []string{"PWD=testdata/deep"}, // it's relative but it's ok for testing purposes
 			expectedServiceTag: "my-awesome-package",
 		},
 	}
@@ -164,7 +166,7 @@ func TestExtractServiceMetadata(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 
-			meta := ExtractServiceMetadata(ProcessInfo{Args: tt.cmdline, Envs: tt.envs})
+			meta := ExtractServiceMetadata(NewDetectionContext(zap.NewNop(), tt.cmdline, tt.envs))
 			if diff := cmp.Diff(tt.expectedServiceTag, meta.ServiceContext); diff != "" {
 				t.Error(diff)
 			}

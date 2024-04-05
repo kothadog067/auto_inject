@@ -501,14 +501,14 @@ func TestProcessor_Parser(t *testing.T) {
 			},
 			pi: ProcessInfo{
 				FileName: "/usr/local/bin/node",
-				Args:     []string{"/usr/local/bin/node", "usm/nodejs/testdata/index.js"},
+				Args:     []string{"/usr/local/bin/node", "usm/testdata/index.js"},
 				Envs:     []string{"NODE_OPTIONS=--require another/thing"},
 			},
 			pir: ProcessInfoResult{
 				ProcessInfo: ProcessInfo{
 					FileName: "/usr/local/bin/node",
 					Args: []string{
-						"/usr/local/bin/node", "usm/nodejs/testdata/index.js",
+						"/usr/local/bin/node", "usm/testdata/index.js",
 					},
 					Envs: []string{
 						"NODE_OPTIONS=--require /opt/datadog/apm/library/nodejs/node_modules/dd-trace/init --require another/thing",

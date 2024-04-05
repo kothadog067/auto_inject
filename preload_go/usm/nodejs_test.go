@@ -1,8 +1,10 @@
-package nodejs
+package usm
 
 import (
 	"path/filepath"
 	"testing"
+
+	"go.uber.org/zap"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -29,11 +31,12 @@ func TestFindNameFromNearestPackageJSON(t *testing.T) {
 			expected: "my-awesome-package",
 		},
 	}
+	instance := &nodeDetector{ctx: DetectionContext{logger: zap.NewNop()}}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			abs, err := filepath.Abs(filepath.Clean(tt.path))
 			assert.NoError(t, err)
-			value, ok := FindNameFromNearestPackageJSON(abs)
+			value, ok := instance.findNameFromNearestPackageJSON(abs)
 			assert.Equal(t, len(tt.expected) > 0, ok)
 			assert.Equal(t, tt.expected, value)
 		})
