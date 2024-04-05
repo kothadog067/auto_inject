@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-const (
+var (
 	BaseApmPath          string = "/opt/datadog/apm"
 	BinaryInstallPath    string = BaseApmPath + "/inject"
 	LibrariesInstallBase string = BaseApmPath + "/library"

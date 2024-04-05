@@ -14,6 +14,10 @@
 #define UUID_STR_LEN 37
 #endif
 
+#ifndef BASE_PATH
+#define BASE_PATH "/opt/datadog/apm"
+#endif
+
 typedef ssize_t (*execve_func_t)(const char *filename, char *const argv[],
                                  char *const envp[]);
 int arr_len(char *const arr[]) {
@@ -252,7 +256,14 @@ bool timed_wait(bool do_debug, const char *filename, char **go_argv, char *const
       if (do_debug) {
         fprintf(stderr, "calling go processor\n");
       }
-      old_execve("/opt/datadog/apm/inject/process", go_argv, envp);
+
+      int len = strlen(BASE_PATH) + strlen("/inject/process") + 1; // +1 for NULL
+      char path[len];
+      memset(path, 0, len);
+      strcat(path, BASE_PATH);
+      strcat(path, "/inject/process");
+
+      old_execve(path, go_argv, envp);
       // shouldn't actually print anything. If it does, we have a problem
       if (do_debug) {
         fprintf(stderr, "done with go process\n");
