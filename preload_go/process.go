@@ -101,13 +101,13 @@ func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, platform t
 		Platform:         platform,
 		IgnoredArguments: ignoredArguments,
 	}
-	for _, lp := range []LangProcessor{Java{}, Node{logger}, Python{}, DotNet{}, MVN{}, Ruby{}} {
+	for _, lp := range []LangProcessor{Java{logger}, Node{logger}, Python{}, DotNet{}, MVN{Java{logger}}, Ruby{}} {
 		for _, name := range lp.Names() {
 			cle.Languages[name] = lp
 			cle.InstallationLocations[name] = lp.InstallationLocation()
 		}
 	}
-	cle.Alternatives = []ExtendedProcessor{BuildPackJava{}, PythonScript{}, RubyScript{}, DotNetBinary{}}
+	cle.Alternatives = []ExtendedProcessor{BuildPackJava{Java{logger}}, PythonScript{}, RubyScript{}, DotNetBinary{}}
 	for _, lp := range cle.Alternatives {
 		for _, name := range lp.Names() {
 			cle.Languages[name] = lp

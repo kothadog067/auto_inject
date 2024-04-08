@@ -6,12 +6,13 @@ import (
 )
 
 var (
-	BaseApmPath          string = "/opt/datadog/apm"
-	BinaryInstallPath    string = BaseApmPath + "/inject"
-	LibrariesInstallBase string = BaseApmPath + "/library"
-	UnixDomainSocketPath string = BinaryInstallPath + "/run/apm.socket"
-	DogstatsDSocketPath  string = BinaryInstallPath + "/run/dsd.socket"
-	DefaultDSocketPath   string = "/var/run/datadog/dsd.socket"
+	BaseApmPath                 string = "/opt/datadog/apm"
+	BinaryInstallPath           string = BaseApmPath + "/inject"
+	LibrariesInstallBase        string = BaseApmPath + "/library"
+	UpdaterLibrariesInstallBase string = "/opt/datadog-packages"
+	UnixDomainSocketPath        string = BinaryInstallPath + "/run/apm.socket"
+	DogstatsDSocketPath         string = BinaryInstallPath + "/run/dsd.socket"
+	DefaultDSocketPath          string = "/var/run/datadog/dsd.socket"
 )
 
 // mergeMaps merges two maps, the values in the second map take precedence in case the same keys exist in both maps.
