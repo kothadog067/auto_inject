@@ -1,40 +1,110 @@
 package usm
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"unicode"
+
+	"go.uber.org/zap"
 )
 
-type serviceExtractorFn func(args []string) string
+type detectorCreatorFn func(ctx DetectionContext) detector
 
 const (
 	javaJarFlag      = "-jar"
 	javaJarExtension = ".jar"
 	javaApachePrefix = "org.apache."
+	maxParseFileSize = 1024 * 1024
 )
-
-const processContext = "process_context:"
 
 type ServiceMetadata struct {
 	Cmdline        []string
 	ServiceContext string
 }
 
-// List of binaries that usually have additional process context of what's running
-var binsWithContext = map[string]serviceExtractorFn{
-	"python":    parseCommandContextPython,
-	"python2.7": parseCommandContextPython,
-	"python3":   parseCommandContextPython,
-	"python3.7": parseCommandContextPython,
-	"ruby2.3":   parseCommandContext,
-	"ruby":      parseCommandContext,
-	"java":      parseCommandContextJava,
-	"java.exe":  parseCommandContextJava,
-	"sudo":      parseCommandContext,
+type detector interface {
+	detect(remainingArgs []string) string
 }
 
-func ExtractServiceMetadata(cmd []string) *ServiceMetadata {
+type javaDetector struct {
+	ctx DetectionContext
+}
+type pythonDetector struct {
+	ctx DetectionContext
+}
+type simpleDetector struct {
+	ctx DetectionContext
+}
+
+func newJavaDetector(ctx DetectionContext) detector {
+	return &javaDetector{ctx: ctx}
+}
+func newPythonDetector(ctx DetectionContext) detector {
+	return &pythonDetector{ctx: ctx}
+}
+func newSimpleDetector(ctx DetectionContext) detector {
+	return &simpleDetector{ctx: ctx}
+}
+
+type DetectionContext struct {
+	logger *zap.Logger
+	args   []string
+	envs   []string
+}
+
+func NewDetectionContext(logger *zap.Logger, args []string, envs []string) DetectionContext {
+	return DetectionContext{
+		logger: logger,
+		args:   args,
+		envs:   envs,
+	}
+}
+
+// workingDirFromEnvs returns the current working dir extracted from the PWD env
+func workingDirFromEnvs(envs []string) (string, bool) {
+	wd := ""
+	for _, v := range envs {
+		if strings.HasPrefix(v, "PWD=") {
+			_, wd, _ = strings.Cut(v, "=")
+			break
+		}
+	}
+	return wd, len(wd) > 0
+}
+
+// abs returns the path itself if already absolute or the absolute path by joining cwd with path
+func abs(path string, cwd string) string {
+	if filepath.IsAbs(path) || len(cwd) == 0 {
+		return path
+	}
+	return filepath.Join(cwd, path)
+}
+
+// canSafelyParse determines if a file's size is less than the maximum allowed to prevent OOM when parsing.
+func canSafelyParse(filename string) (bool, error) {
+	fi, err := os.Stat(filename)
+	if err != nil {
+		return false, err
+	}
+	return fi.Size() <= maxParseFileSize, nil
+}
+
+// List of binaries that usually have additional process context of what's running
+var binsWithContext = map[string]detectorCreatorFn{
+	"python":    newPythonDetector,
+	"python2.7": newPythonDetector,
+	"python3":   newPythonDetector,
+	"python3.7": newPythonDetector,
+	"ruby2.3":   newSimpleDetector,
+	"ruby":      newSimpleDetector,
+	"java":      newJavaDetector,
+	"sudo":      newSimpleDetector,
+	"node":      newNodeDetector,
+}
+
+func ExtractServiceMetadata(ctx DetectionContext) *ServiceMetadata {
+	cmd := ctx.args
 	if len(cmd) == 0 || len(cmd[0]) == 0 {
 		return &ServiceMetadata{
 			Cmdline: cmd,
@@ -59,11 +129,11 @@ func ExtractServiceMetadata(cmd []string) *ServiceMetadata {
 		exe = parseExeStartWithSymbol(exe)
 	}
 
-	if contextFn, ok := binsWithContext[exe]; ok {
-		tag := contextFn(cmd[1:])
+	if detectorProvider, ok := binsWithContext[exe]; ok {
+		tag := detectorProvider(ctx).detect(cmd[1:])
 		return &ServiceMetadata{
 			Cmdline:        cmd,
-			ServiceContext: processContext + tag,
+			ServiceContext: tag,
 		}
 	}
 
@@ -74,7 +144,7 @@ func ExtractServiceMetadata(cmd []string) *ServiceMetadata {
 
 	return &ServiceMetadata{
 		Cmdline:        cmd,
-		ServiceContext: processContext + exe,
+		ServiceContext: exe,
 	}
 }
 
@@ -112,8 +182,8 @@ func parseExeStartWithSymbol(exe string) string {
 	return result
 }
 
-// In most cases, the best context is the first non-argument / environment variable, if it exists
-func parseCommandContext(args []string) string {
+func (simpleDetector) detect(args []string) string {
+	// In most cases, the best context is the first non-argument / environment variable, if it exists
 	var prevArgIsFlag bool
 
 	for _, a := range args {
@@ -132,7 +202,7 @@ func parseCommandContext(args []string) string {
 	return ""
 }
 
-func parseCommandContextPython(args []string) string {
+func (pythonDetector) detect(args []string) string {
 	var (
 		prevArgIsFlag bool
 		moduleFlag    bool
@@ -159,7 +229,7 @@ func parseCommandContextPython(args []string) string {
 	return ""
 }
 
-func parseCommandContextJava(args []string) string {
+func (javaDetector) detect(args []string) string {
 	prevArgIsFlag := false
 
 	for _, a := range args {
