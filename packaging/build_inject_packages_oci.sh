@@ -41,10 +41,10 @@ chmod -R o-w ./sources
 chmod -R g-w ./sources
 
 datadog-package create \
-    --version="$INJECT_VERSION" \
+    --version="$INJECT_VERSION-1" \
     --package="datadog-apm-inject" \
     --os="$PLATFORM" \
     --arch="$ARCH" \
     --archive=true \
-    --archive-path="datadog-apm-inject-$INJECT_VERSION-$PLATFORM-$ARCH.tar" \
+    --archive-path="datadog-apm-inject-$INJECT_VERSION-1-$PLATFORM-$ARCH.tar" \
     ./sources
