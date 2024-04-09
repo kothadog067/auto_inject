@@ -11,7 +11,10 @@ var (
 	LibrariesInstallBase string = BaseApmPath + "/library"
 	UnixDomainSocketPath string = BinaryInstallPath + "/run/apm.socket"
 	DogstatsDSocketPath  string = BinaryInstallPath + "/run/dsd.socket"
-	DefaultDSocketPath   string = "/var/run/datadog/dsd.socket"
+)
+
+const (
+	DefaultDSocketPath string = "/var/run/datadog/dsd.socket"
 )
 
 // mergeMaps merges two maps, the values in the second map take precedence in case the same keys exist in both maps.
