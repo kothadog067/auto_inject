@@ -541,7 +541,7 @@ func resolveAndCheckUpdaterSymLink(path string, pkgFile string) (string, error) 
 	if err != nil {
 		return "", nil
 	}
-	return resolvedPath, nil
+	return filepath.Join(resolvedPath, pkgFile), nil
 }
 
 func findUpdaterInstallationLocation(pkgName string, pkgFile string) (string, error) {
