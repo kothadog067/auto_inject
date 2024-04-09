@@ -6,12 +6,15 @@ import (
 )
 
 var (
-	BaseApmPath                 string = "/opt/datadog/apm"
-	BinaryInstallPath           string = BaseApmPath + "/inject"
-	LibrariesInstallBase        string = BaseApmPath + "/library"
+	BaseApmPath          string = "/opt/datadog/apm"
+	BinaryInstallPath    string = BaseApmPath + "/inject"
+	LibrariesInstallBase string = BaseApmPath + "/library"
+	UnixDomainSocketPath string = BinaryInstallPath + "/run/apm.socket"
+	DogstatsDSocketPath  string = BinaryInstallPath + "/run/dsd.socket"
+)
+
+const (
 	UpdaterLibrariesInstallBase string = "/opt/datadog-packages"
-	UnixDomainSocketPath        string = BinaryInstallPath + "/run/apm.socket"
-	DogstatsDSocketPath         string = BinaryInstallPath + "/run/dsd.socket"
 	DefaultDSocketPath          string = "/var/run/datadog/dsd.socket"
 )
 
