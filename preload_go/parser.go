@@ -135,9 +135,9 @@ func (u USMConfigPropsFinder) FindEnvAndService(pi ProcessInfo) (ConfigProps, er
 	}
 	if props.Service == "" && u.GenerateDDService {
 		u.Logger.Debug("using USM algorithm for service name")
-		meta := usm.ExtractServiceMetadata(pi.Args)
+		meta := usm.ExtractServiceMetadata(usm.NewDetectionContext(u.Logger, pi.Args, pi.Envs))
 		if meta != nil {
-			props.Service = strings.TrimPrefix(meta.ServiceContext, "process_context:")
+			props.Service = meta.ServiceContext
 			if len(props.Service) > 0 {
 				props.ServiceNameGenerated = true
 			}
