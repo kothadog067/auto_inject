@@ -453,7 +453,7 @@ func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 			return true
 		}
 		// don't instrument if javaagent is already there on the command line
-		if strings.HasPrefix(v, "-javaagent:") && strings.Contains(v, "dd-java-agent.jar") {
+		if strings.HasPrefix(v, "-javaagent:") && strings.Contains(v, datadogJavaAgent) {
 			return true
 		}
 	}
@@ -472,7 +472,7 @@ func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 	for _, v := range envs {
 		name, val, _ := strings.Cut(v, "=")
 		if toolOptionEnvs[name] {
-			if strings.Contains(val, "-javaagent:") && strings.Contains(val, "dd-java-agent.jar") {
+			if strings.Contains(val, "-javaagent:") && strings.Contains(val, datadogJavaAgent) {
 				return true
 			}
 		}
@@ -481,6 +481,7 @@ func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 	return IgnoreUserArgs(args, ignoredArguments.Java)
 }
 
+// resolveAndCheckUpdaterSymLink resolves the symlink and checks if a given file (relative) in the package exists
 func resolveAndCheckUpdaterSymLink(path string, pkgFile string) (string, error) {
 	if _, err := os.Stat(path); err != nil {
 		return "", err
@@ -526,7 +527,7 @@ func (j Java) InstallationLocation() string {
 	updaterPath, err := findUpdaterInstallationLocation("datadog-apm-library-java", datadogJavaAgent)
 	if err != nil {
 		j.Logger.Debug("unable to find updater path, using default location", zap.Error(err))
-		return filepath.Join(LibrariesInstallBase, "java", "dd-java-agent.jar")
+		return filepath.Join(LibrariesInstallBase, "java", datadogJavaAgent)
 	}
 	j.Logger.Debug("using updater path", zap.String("path", updaterPath))
 	return updaterPath
