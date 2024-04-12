@@ -14,8 +14,10 @@
 #define UUID_STR_LEN 37
 #endif
 
-#ifndef BASE_PATH
-#define BASE_PATH "/opt/datadog/apm"
+// INSTALL_PATH is the installation path defined as a build flag.
+// Defaults to /opt/datadog/apm
+#ifndef INSTALL_PATH
+#define INSTALL_PATH "/opt/datadog/apm"
 #endif
 
 typedef ssize_t (*execve_func_t)(const char *filename, char *const argv[],
@@ -257,10 +259,12 @@ bool timed_wait(bool do_debug, const char *filename, char **go_argv, char *const
         fprintf(stderr, "calling go processor\n");
       }
 
-      int len = strlen(BASE_PATH) + strlen("/inject/process") + 1; // +1 for NULL
+      // build the path to the go processor using the install path
+      // the install path can be overridden as a build flag
+      int len = strlen(INSTALL_PATH) + strlen("/inject/process") + 1; // +1 for NULL
       char path[len];
       memset(path, 0, len);
-      strcat(path, BASE_PATH);
+      strcat(path, INSTALL_PATH);
       strcat(path, "/inject/process");
 
       old_execve(path, go_argv, envp);

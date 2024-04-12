@@ -5,6 +5,8 @@ import (
 	"strings"
 )
 
+// These are vars and not consts because BaseApmPath is overridden as a build flag,
+// as the Datadog Installer installs this package in a different location.
 var (
 	BaseApmPath          string = "/opt/datadog/apm"
 	BinaryInstallPath    string = BaseApmPath + "/inject"
