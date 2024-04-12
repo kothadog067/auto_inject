@@ -1,3 +1,4 @@
+import os
 import re
 
 import pytest
@@ -65,3 +66,26 @@ calling go processor
 done waiting!
 """
     )
+
+
+@pytest.mark.skipif(
+    "TEST_TIMEOUT" not in os.environ,
+    reason="TEST_TIMEOUT not set in environment",
+)
+def test_timeout(base_image, build_base):
+    """
+    Add a time.Sleep(2 * time.Second) to main.go for the go processor and run this test.
+    """
+    logs = build_base.run(
+        [
+            "/bin/bash",
+            "-c",
+            "ls /opt/datadog/apm/inject/process",
+        ],
+        env={
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+        },
+    )
+    logs = logs.decode()
+    assert "timed out" in logs
+    assert "/opt/datadog/apm/inject/process" in logs

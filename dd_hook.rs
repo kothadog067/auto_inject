@@ -9,7 +9,17 @@ use std::process::Command;
 use std::ptr;
 
 use libc::{c_char, c_int, dlsym, RTLD_NEXT};
+use nix::sys::signal::{sigaction, SaFlags, SigAction, SigHandler, SigSet, Signal};
+use nix::unistd::alarm;
 use uuid::Uuid;
+
+static mut DEBUG_MODE: bool = false;
+
+// Timeout for the injection logic in seconds
+static DEFAULT_TIMEOUT_SEC: u32 = 1;
+static mut _PATH: *const c_char = ptr::null();
+static mut _ARGV: *const *const c_char = ptr::null();
+static mut _ENVP: *const *const c_char = ptr::null();
 
 static mut REAL_EXECVE: Option<
     unsafe extern "C" fn(*const c_char, *const *const c_char, *const *const c_char) -> c_int,
@@ -147,12 +157,28 @@ fn parse_args<'a>(argv: *const *const c_char) -> Vec<&'a str> {
     args
 }
 
+extern "C" fn alarm_handler(_: c_int) {
+    unsafe {
+        debugln!(DEBUG_MODE, "timed out");
+        sys_execve(_PATH, _ARGV, _ENVP);
+    }
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn execve(
     path: *const c_char,
     argv: *const *const c_char,
     envp: *const *const c_char,
 ) -> c_int {
+    _PATH = path;
+    _ARGV = argv;
+    _ENVP = envp;
+    // Set a timeout for the injection logic to make sure it doesn't
+    // block the process for too long.
+    //     nix::unistd doesn't provide a `ualarm` so we're stuck with seconds
+    //     with the current approach :(
+    alarm::set(DEFAULT_TIMEOUT_SEC);
+
     let filename = CStr::from_ptr(path).to_str().unwrap();
     let mut debug_mode = false;
     let mut enabled = true;
@@ -169,6 +195,7 @@ pub unsafe extern "C" fn execve(
         match strk {
             "DD_APM_INSTRUMENTATION_DEBUG" => {
                 debug_mode = !falsy(strv);
+                DEBUG_MODE = debug_mode;
                 debugln!(debug_mode, "debug enabled")
             }
             "DD_INSTRUMENT_SERVICE_WITH_APM" => {
@@ -200,11 +227,23 @@ pub unsafe extern "C" fn execve(
 // This function will be called automatically when the library is loaded
 #[ctor::ctor]
 fn init() {
+    let sa = SigAction::new(
+        SigHandler::Handler(alarm_handler),
+        SaFlags::SA_RESTART,
+        SigSet::empty(),
+    );
+
     // Load the real execve function
     unsafe {
         REAL_EXECVE = Some(mem::transmute(dlsym(
             RTLD_NEXT,
             b"execve\0".as_ptr() as *const _,
         )));
+        match sigaction(Signal::SIGALRM, &sa) {
+            Ok(_) => {}
+            Err(e) => {
+                eprintln!("failed to set alarm handler: {}", e);
+            }
+        }
     }
 }
