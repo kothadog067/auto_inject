@@ -1,7 +1,10 @@
 package main
 
 import (
+	"encoding/json"
+	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -314,6 +317,59 @@ func buildExpected(outFilename string, outArgs []string, outEnvp []string) strin
 	}
 	expected = expected + sep
 	return expected
+}
+
+func Test_configureLogger(t *testing.T) {
+	{
+		d := t.TempDir()
+
+		testLog := d + string(filepath.Separator) + "test.log"
+		l, err := configureLogger(Config{
+			LogLevel:    "debug",
+			OutputPaths: []string{testLog},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		// try to write a log
+		l.Debug("message")
+		// try to read from the file
+		b, err := os.ReadFile(testLog)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fmt.Println(string(b))
+		var check struct {
+			Level string `json:"level"`
+			Msg   string `json:"msg"`
+		}
+		err = json.Unmarshal(b, &check)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if check.Level != "debug" || check.Msg != "message" {
+			t.Error("unexpected values", check)
+		}
+	}
+	// now to create a 2nd directory that we don't have permission to
+	{
+		d := t.TempDir()
+		fmt.Println(d)
+
+		testLog := d + string(filepath.Separator) + "test.log"
+
+		err := os.Chmod(d, 0000)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = configureLogger(Config{
+			LogLevel:    "debug",
+			OutputPaths: []string{testLog},
+		})
+		if err == nil {
+			t.Fatal("expected an error, got nothing")
+		}
+	}
 }
 
 func genGuid(t *testing.T) string {
