@@ -17,6 +17,7 @@ variables:
   AUTO_RELEASE_STAGING: "true"
   AUTO_RELEASE_PROD_BETA: "true"
   AUTO_RELEASE_PROD_STABLE: "true"
+  DD_PKG_VERSION: "latest"
 
 .setup_deb_signing_key: &setup_deb_signing_key
   - echo "Setting up deb signing key"
@@ -38,13 +39,17 @@ variables:
   - set -x
   - gpg --list-keys
 
+.install_dd_pkg_tool: &install_dd_pkg_tool
+  - echo "Installing dd-pkg tool"
+  - curl -sSL "https://dd-package-tools.s3.amazonaws.com/dd-pkg/${DD_PKG_VERSION}/dd-pkg_Linux_x86_64.tar.gz" | tar -xz -C /usr/local/bin dd-pkg
+
 .package:
   stage: package
   image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
   tags: ["runner:main"]
   parallel:
     matrix:
-      - PACKAGE_TYPE: [ deb-x64, rpm-x64 ]
+      - PACKAGE_TYPE: [deb-x64, rpm-x64]
   before_script:
     - mkdir -p packaging
     - cd packaging
@@ -52,6 +57,7 @@ variables:
     - if [ -z "$CI_COMMIT_TAG" ]; then export CI_VERSION_SUFFIX="~pipeline.${CI_PIPELINE_ID}.beta.${CI_COMMIT_SHORT_SHA}"; fi
     - *setup_deb_signing_key
     - *setup_rpm_signing_key
+    - *install_dd_pkg_tool
   artifacts:
     paths:
       - "packaging/*.deb"
@@ -64,7 +70,7 @@ variables:
   tags: ["runner:main"]
   parallel:
     matrix:
-      - PACKAGE_TYPE: [ deb-arm64, rpm-arm64 ]
+      - PACKAGE_TYPE: [deb-arm64, rpm-arm64]
   before_script:
     - mkdir -p packaging
     - cd packaging
@@ -72,6 +78,7 @@ variables:
     - if [ -z "$CI_COMMIT_TAG" ]; then export CI_VERSION_SUFFIX="~pipeline.${CI_PIPELINE_ID}.beta.${CI_COMMIT_SHORT_SHA}"; fi
     - *setup_deb_signing_key
     - *setup_rpm_signing_key
+    - *install_dd_pkg_tool
   artifacts:
     paths:
       - "packaging/*.deb"
