@@ -25,10 +25,13 @@ def ubuntu_installer_java_image(ubuntu_version):
     return f"""
 FROM ubuntu:{ubuntu_version}
 RUN apt-get update && apt-get install -y curl default-jre
+
+# Work around for the installer requiring an agent installation
 RUN mkdir -p /etc/datadog-agent/
 RUN touch /etc/datadog-agent/system-probe.yaml.example
 RUN touch /etc/datadog-agent/security-agent.yaml.example
 RUN touch /etc/datadog-agent/datadog.yaml
+
 RUN DD_NO_AGENT_INSTALL=true bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script_agent7.sh)"
 RUN apt-get install -y datadog-installer
 RUN /opt/datadog-installer/bin/installer/installer bootstrap --package apm-library-java
