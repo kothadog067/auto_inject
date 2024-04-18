@@ -530,7 +530,7 @@ func (j Java) InstallationLocation() string {
 		return filepath.Join(LibrariesInstallBase, "java", datadogJavaAgent)
 	}
 	j.Logger.Debug("using updater path", zap.String("path", updaterPath))
-	return updaterPath
+	return filepath.Join(updaterPath, datadogJavaAgent)
 }
 
 func (j Java) LanguageSupport() ([]string, []string) {
