@@ -40,10 +40,10 @@ if [ -z "$uninstall_flag" ]; then
 
   CUR_ACTION="checking if launcher.preload.so is already in /etc/ld.so.preload"
   if [ ! -f /etc/ld.so.preload ] || ! grep -q "$BINARY_INSTALL_PATH/launcher.preload.so" /etc/ld.so.preload; then
-    # Sanitize ld.so.preload by removing superfluous whitespaces
-    $sudo_cmd sh -c "cat /etc/ld.so.preload | awk 'NF{$1=$1;print}' > /etc/ld.so.preload"
     # Add preload launcher
     CUR_ACTION="adding launcher.preload.so to /etc/ld.so.preload"
+    # inserting a blank line
+    $sudo_cmd sh -c "echo \"\" >> /etc/ld.so.preload"
     $sudo_cmd sh -c "echo \"$BINARY_INSTALL_PATH/launcher.preload.so\" >> /etc/ld.so.preload"
     $sudo_cmd sh -c "chmod a+r /etc/ld.so.preload"
     echo "Added preload config to /etc/ld.so.preload"
@@ -78,7 +78,11 @@ else
 
     # Remove file if empty
     CUR_ACTION="checking if /etc/ld.so.preload is empty"
-    [ -s /etc/ld.so.preload ] || { CUR_ACTION="deleting /etc/ld.so.preload" ; $sudo_cmd sh -c "rm /etc/ld.so.preload" }
+    if [ "$(wc -w < /etc/ld.so.preload)" -eq 0 ]; then
+      echo "deleting /etc/ld.so.preload"
+      CUR_ACTION="deleting /etc/ld.so.preload"
+      $sudo_cmd sh -c "rm /etc/ld.so.preload"
+    fi
   fi
 
   CUR_ACTION="checking if datadog.yaml has the single step configuration"
