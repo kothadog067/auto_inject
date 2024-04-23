@@ -96,17 +96,70 @@ func Test_maybeAddVars(t *testing.T) {
 			out: nil,
 		},
 		{
-			name:  "add_none_none_set",
-			props: preload_go.ConfigProps{},
-			envVars: []string{
-				"FOO=BAR",
-			},
-			out: nil,
+			name:    "add_none_none_set",
+			props:   preload_go.ConfigProps{},
+			envVars: []string{"FOO=BAR"},
+			out:     nil,
 		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			out := maybeAddVars(d.props, d.envVars)
+			if diff := cmp.Diff(out, d.out); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
+}
+
+func Test_maybeAddOtherProductVars(t *testing.T) {
+	data := []struct {
+		name       string
+		envVarText string
+		envVars    []string
+		out        []string
+	}{
+		{
+			name: "add_all",
+			envVarText: `DD_APPSEC_ENABLED=true
+DD_IAST_ENABLED=true
+DD_APPSEC_SCA_ENABLED=true`,
+			envVars: []string{"FOO=BAR"},
+			out: []string{
+				"DD_APPSEC_ENABLED=true",
+				"DD_IAST_ENABLED=true",
+				"DD_APPSEC_SCA_ENABLED=true",
+			},
+		},
+		{
+			name: "dont_overwrite_predefined",
+			envVarText: `DD_APPSEC_ENABLED=true
+DD_IAST_ENABLED=true
+DD_APPSEC_SCA_ENABLED=true`,
+			envVars: []string{"DD_APPSEC_ENABLED=false"},
+			out: []string{
+				"DD_IAST_ENABLED=true",
+				"DD_APPSEC_SCA_ENABLED=true",
+			},
+		},
+		{
+			name:       "only_asm_enabled",
+			envVarText: "DD_APPSEC_ENABLED=true",
+			envVars:    []string{},
+			out: []string{
+				"DD_APPSEC_ENABLED=true",
+			},
+		},
+		{
+			name:       "non_product_vars_not_added",
+			envVarText: "foo=bar",
+			envVars:    []string{},
+			out:        nil,
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			out := maybeAddOtherProductVars(d.envVarText, d.envVars)
 			if diff := cmp.Diff(out, d.out); diff != "" {
 				t.Error(diff)
 			}

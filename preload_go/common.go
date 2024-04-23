@@ -16,7 +16,8 @@ var (
 )
 
 const (
-	DefaultDSocketPath string = "/var/run/datadog/dsd.socket"
+	UpdaterLibrariesInstallBase string = "/opt/datadog-packages"
+	DefaultDSocketPath          string = "/var/run/datadog/dsd.socket"
 )
 
 // mergeMaps merges two maps, the values in the second map take precedence in case the same keys exist in both maps.

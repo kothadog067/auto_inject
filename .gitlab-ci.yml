@@ -240,10 +240,10 @@ onboarding_tests_host:
   allow_failure: true
   variables:
     ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines to speed up the build (only used in the nighly build).
-    SCENARIO: HOST_AUTO_INJECTION
   parallel:
       matrix:
         - TEST_LIBRARY: ["java","nodejs","python","dotnet","ruby"]
+          SCENARIO: ["HOST_AUTO_INJECTION", "HOST_AUTO_INJECTION_LD_PRELOAD"]
           
   script:
     - git clone https://git@github.com/DataDog/system-tests.git system-tests

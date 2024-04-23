@@ -21,6 +21,9 @@ var denyTemplate string
 //go:embed cmd_deny_list.txt
 var cmdDenyList string
 
+//go:embed pattern_deny_list.txt
+var patternDenyList string
+
 func main() {
 	fullPathNames := strings.Split(strings.TrimSpace(denyList), "\n")
 	extendedFullPathNames := strings.Split(strings.TrimSpace(extendedDenyList), "\n")
@@ -33,10 +36,11 @@ func main() {
 		}
 	}
 	cmdNames := strings.Split(strings.TrimSpace(cmdDenyList), "\n")
+	patterns := strings.Split(strings.TrimSpace(patternDenyList), "\n")
 
 	t := template.Must(template.New("deny").Parse(denyTemplate))
 	var b bytes.Buffer
-	err := t.Execute(&b, map[string]interface{}{"FullPathNames": filteredFullPathNames, "CmdNames": cmdNames})
+	err := t.Execute(&b, map[string]interface{}{"FullPathNames": filteredFullPathNames, "CmdNames": cmdNames, "Patterns": patterns})
 	if err != nil {
 		log.Fatalln("while running template:", err)
 	}
