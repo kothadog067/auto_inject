@@ -20,8 +20,7 @@ RUN apt-get update && apt-get install -y curl default-jre
 
 RUN DD_REPO_URL=datad0g.com DD_AGENT_DIST_CHANNEL=beta DD_NO_AGENT_INSTALL=true  bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script_agent7.sh)"
 RUN apt-get install -y datadog-installer
-RUN /opt/datadog-installer/bin/installer/installer bootstrap
-# temporary hack, use datadog-bootstrap instead of installer, until latest installer OCI is released
+# temporary hack, this uses the wrong installer, until latest installer OCI is released
 RUN /opt/datadog-installer/bin/installer/installer install "oci://public.ecr.aws/datadog/apm-library-java-package@sha256:d9ef5c492d19980d5bbf5105f2de71c49c39df9cc3ae57fa921fdeade8711d82"
 """
 
