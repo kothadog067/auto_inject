@@ -1,25 +1,38 @@
-include:
-  - local: "gitlab/template/packaging.yml"
-  - local: "gitlab/template/onboarding_tests.yml"
 
 variables:
   DOCKER_REGISTRY: registry.ddbuild.io
   CI_DOCKER_IMAGE_BASE: $DOCKER_REGISTRY/ci/auto_inject
   PROMOTION_TAG: current
   AGENT_BUILDIMAGE_VERSION: v27950662-17e84032
-  INJECT_VERSION: 
-    description: "Specify the datadog-apm-inject version"
-  ALL_PACKAGE_VERSION:
-    description: "Specify datadog-apm-library-all version"
 
 stages:
   - manual-images
-  - build
-  - package
+  - compute-ci
+  - trigger-ci
   - release
 
 default:
   tags: ["runner:main"]
+
+compute-ci:
+  image: $CI_DOCKER_IMAGE_BASE/gitlab:current  
+  stage: compute-ci
+  before_script:
+    - export GH_TOKEN=$(aws ssm get-parameter --region us-east-1 --name ci.auto_inject.gh-token --with-decryption --query "Parameter.Value" --out text) 
+  script: 
+    - echo "Generating CI configuration"
+    - ./gitlab/compute_gitlab_build_jobs.sh
+  artifacts:
+    paths:
+      - gitlab-ci-build.yml
+
+trigger-ci:
+  stage: trigger-ci
+  trigger:
+    strategy: depend
+    include:
+      - artifact: gitlab-ci-build.yml
+        job: compute-ci
 
 build-image:
   stage: manual-images
@@ -92,177 +105,6 @@ promote-image-arm:
     - docker pull $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$CI_PIPELINE_ID
     - docker tag $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$CI_PIPELINE_ID $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:current
     - docker push $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:current
-
-.build-library:
-  stage: build
-  variables:
-    FF_KUBERNETES_HONOR_ENTRYPOINT: 1
-  tags: [ "arch:amd64" ]
-  script:
-    - cd preload_go
-    - make install
-    - make
-  artifacts:
-    paths:
-      - preload_go/launcher.preload.so
-      - preload_go/musl-launcher.preload.so
-      - preload_go/process
-      - preload_go/auto_inject_runc
-
-.build-library-arm:
-  stage: build
-  tags: [ "arch:arm64" ]
-  variables:
-    FF_KUBERNETES_HONOR_ENTRYPOINT: 1
-  script:
-    - cd preload_go
-    - make install
-    - make
-  artifacts:
-    paths:
-      - preload_go/launcher.preload.so
-      - preload_go/musl-launcher.preload.so
-      - preload_go/process
-      - preload_go/auto_inject_runc
-
-build-library-deb-x64:
-  extends: .build-library
-  image: $CI_DOCKER_IMAGE_BASE/deb-x64:$PROMOTION_TAG
-
-build-library-rpm-x64:
-  extends: .build-library
-  image: $CI_DOCKER_IMAGE_BASE/rpm-x64:$PROMOTION_TAG
-
-build-library-deb-arm64:
-  extends: .build-library-arm
-  image: $CI_DOCKER_IMAGE_BASE/deb-arm64:$PROMOTION_TAG
-
-build-library-rpm-arm64:
-  extends: .build-library-arm
-  image: $CI_DOCKER_IMAGE_BASE/rpm-arm64:$PROMOTION_TAG
-
-inject_version:
-  image: docker:git
-  stage: package
-  needs: [ build-library-deb-x64, build-library-rpm-x64,build-library-deb-arm64, build-library-rpm-arm64  ]
-  rules:
-    - if: $INJECT_VERSION
-      when: on_success
-    - if: $CI_COMMIT_TAG =~ /^inject.*/
-      when: on_success
-    - if: $CI_COMMIT_BRANCH == 'main'
-      when: on_success
-    - when: manual
-      allow_failure: true
-  script:
-   - |
-      if [ -z "$INJECT_VERSION$CI_COMMIT_TAG" ]; then
-        echo CI_JOB_ID=$CI_JOB_ID
-        echo CI_COMMIT_REF_NAME=$CI_COMMIT_REF_NAME
-        echo CI_COMMIT_SHA=$CI_COMMIT_SHA
-        sh gitlab/patch_dev_version.sh glci $CI_JOB_ID $CI_COMMIT_REF_NAME $CI_COMMIT_SHA
-      fi
-  artifacts:
-    reports:
-      dotenv: inject_version.env
-
-package-auto-inject:
-  extends: .package
-  needs: 
-      - job: inject_version
-        artifacts: true
-      - job: build-library-deb-x64
-      - job: build-library-rpm-x64
-  script:
-    - ./build_inject_packages.sh
-
-package-auto-inject-arm:
-  extends: .package-arm
-  needs: 
-      - job: inject_version
-        artifacts: true
-      - job: build-library-deb-arm64
-      - job: build-library-rpm-arm64
-  script:
-    - ./build_inject_packages.sh
-
-onboarding_tests_host:
-  extends: .base_job_onboarding_tests
-  stage: package
-  needs: [ package-auto-inject-arm, package-auto-inject ]
-  allow_failure: true
-  variables:
-    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines to speed up the build (only used in the nighly build).
-  parallel:
-      matrix:
-        - TEST_LIBRARY: ["java","nodejs","python","dotnet","ruby"]
-          SCENARIO: ["HOST_AUTO_INJECTION", "HOST_AUTO_INJECTION_LD_PRELOAD"]
-          
-  script:
-    - git clone https://git@github.com/DataDog/system-tests.git system-tests
-    - cp packaging/*.rpm system-tests/binaries
-    - cp packaging/*.deb system-tests/binaries
-    - ls system-tests/binaries
-    - cd system-tests
-    - ./build.sh -i runner
-    #We run the onboarding test using the current datadpg-apm-inject version and releases for tracers
-    - timeout 2700s ./run.sh $SCENARIO --vm-weblog test-app-${TEST_LIBRARY} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws
-
-onboarding_tests_container:
-  extends: .base_job_onboarding_tests
-  stage: package
-  needs: [ package-auto-inject-arm, package-auto-inject ]
-  allow_failure: true
-  variables:  
-    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines (only used in the nighly build)
-    SCENARIO: CONTAINER_AUTO_INJECTION
-  parallel:
-      matrix:
-        - TEST_LIBRARY: [java]
-          ONBOARDING_FILTER_WEBLOG: [test-app-java-container, test-app-java-alpine, test-app-java-buildpack]
-        - TEST_LIBRARY: [nodejs]
-          ONBOARDING_FILTER_WEBLOG: [test-app-nodejs-container, test-app-nodejs-alpine]
-        - TEST_LIBRARY: [python]
-          ONBOARDING_FILTER_WEBLOG: [test-app-python-container, test-app-python-alpine]
-        - TEST_LIBRARY: [dotnet]
-          ONBOARDING_FILTER_WEBLOG: [test-app-dotnet-container]
-        - TEST_LIBRARY: [ruby]
-          ONBOARDING_FILTER_WEBLOG: [test-app-ruby-container]
-  script:
-    - git clone https://git@github.com/DataDog/system-tests.git system-tests
-    - cp packaging/*.rpm system-tests/binaries
-    - cp packaging/*.deb system-tests/binaries
-    - ls system-tests/binaries
-    - cd system-tests
-    - ./build.sh -i runner
-    - timeout 2700s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env dev --vm-library ${TEST_LIBRARY} --vm-provider aws
-
-package-all-package:
-  extends: .package
-  script:
-    - ./build_meta_package.sh
-  rules:
-    - if: $ALL_PACKAGE_VERSION
-      when: on_success
-    - if: $CI_COMMIT_TAG =~ /^all.*/
-      when: on_success
-    - when: manual
-      allow_failure: true
-
-.release-package:
-  parallel:
-    matrix:
-      - PRODUCT_NAME: [ auto_inject, auto_inject-all ]
-  rules:
-    - if: $INJECT_VERSION
-      when: manual
-      allow_failure: true
-    - if: $ALL_PACKAGE_VERSION
-      when: manual
-      allow_failure: true
-    - if: $CI_COMMIT_TAG
-      when: manual
-      allow_failure: true
 
 publish-ci-template:
   image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
