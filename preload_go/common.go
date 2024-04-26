@@ -5,13 +5,18 @@ import (
 	"strings"
 )
 
+// These are vars and not consts because BaseApmPath is overridden as a build flag,
+// as the Datadog Installer installs this package in a different location.
+var (
+	BaseApmPath          string = "/opt/datadog/apm"
+	BinaryInstallPath    string = BaseApmPath + "/inject"
+	LibrariesInstallBase string = BaseApmPath + "/library"
+	UnixDomainSocketPath string = BinaryInstallPath + "/run/apm.socket"
+	DogstatsDSocketPath  string = BinaryInstallPath + "/run/dsd.socket"
+)
+
 const (
-	BaseApmPath                 string = "/opt/datadog/apm"
-	BinaryInstallPath           string = BaseApmPath + "/inject"
-	LibrariesInstallBase        string = BaseApmPath + "/library"
 	UpdaterLibrariesInstallBase string = "/opt/datadog-packages"
-	UnixDomainSocketPath        string = BinaryInstallPath + "/run/apm.socket"
-	DogstatsDSocketPath         string = BinaryInstallPath + "/run/dsd.socket"
 	DefaultDSocketPath          string = "/var/run/datadog/dsd.socket"
 )
 

@@ -1,7 +1,5 @@
 #!/bin/bash
 
-source common_build_functions.sh
-
 mkdir -p generated
 
 # Replace variables in templates

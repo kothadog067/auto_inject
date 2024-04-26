@@ -28,7 +28,7 @@ default:
   script:
     - cd preload_go
     - make install
-    - make
+    - make GO_BUILD_OPTIONS="${GO_BUILD_OPTIONS}" C_BUILD_OPTIONS="${C_BUILD_OPTIONS}"
   artifacts:
     paths:
       - preload_go/launcher.preload.so
@@ -44,7 +44,7 @@ default:
   script:
     - cd preload_go
     - make install
-    - make
+    - make GO_BUILD_OPTIONS="${GO_BUILD_OPTIONS}" C_BUILD_OPTIONS="${C_BUILD_OPTIONS}"
   artifacts:
     paths:
       - preload_go/launcher.preload.so
@@ -67,6 +67,36 @@ build-library-deb-arm64:
 build-library-rpm-arm64:
   extends: .build-library-arm
   image: $CI_DOCKER_IMAGE_BASE/rpm-arm64:$PROMOTION_TAG
+
+build-library-updater-x64:
+  extends: .build-library
+  rules:
+    - if: $INJECT_VERSION
+      when: on_success
+    - if: $CI_COMMIT_TAG =~ /^inject.*/
+      when: on_success
+    - when: manual
+      allow_failure: true
+  image: $CI_DOCKER_IMAGE_BASE/deb-x64:$PROMOTION_TAG
+  variables:
+    # Install path is different for updater-based installs, override it
+    GO_BUILD_OPTIONS: "-ldflags \"-X github.com/datadog/preload_go.BaseApmPath=/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1\""
+    C_BUILD_OPTIONS: "-DBASE_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1\"'"
+
+build-library-updater-arm64:
+  extends: .build-library-arm
+  rules:
+    - if: $INJECT_VERSION
+      when: on_success
+    - if: $CI_COMMIT_TAG =~ /^inject.*/
+      when: on_success
+    - when: manual
+      allow_failure: true
+  image: $CI_DOCKER_IMAGE_BASE/deb-arm64:$PROMOTION_TAG
+  variables:
+    # Install path is different for updater-based installs, override it
+    GO_BUILD_OPTIONS: "-ldflags \"-X github.com/datadog/preload_go.BaseApmPath=/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1\""
+    C_BUILD_OPTIONS: "-DBASE_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1\"'"
 
 package-auto-inject:
   extends: .package
@@ -93,6 +123,40 @@ package-auto-inject-arm:
       allow_failure: true
   script:
     - ./build_inject_packages.sh
+
+package-auto-inject-oci:
+  stage: package
+  extends: .package-oci
+  needs: [ build-library-updater-x64 ]
+  rules:
+    - if: $INJECT_VERSION
+      when: on_success
+    - if: $CI_COMMIT_TAG =~ /^inject.*/
+      when: on_success
+    - when: manual
+      allow_failure: true
+  variables:
+    PLATFORM: linux
+    ARCH: amd64
+  script:
+    - ./build_inject_packages_oci.sh
+
+package-auto-inject-oci-arm:
+  stage: package
+  extends: .package-oci
+  needs: [ build-library-updater-arm64 ]
+  rules:
+    - if: $INJECT_VERSION
+      when: on_success
+    - if: $CI_COMMIT_TAG =~ /^inject.*/
+      when: on_success
+    - when: manual
+      allow_failure: true
+  variables:
+    PLATFORM: linux
+    ARCH: arm64
+  script:
+    - ./build_inject_packages_oci.sh
 
 onboarding_tests_host:
   extends: .base_job_onboarding_tests
@@ -193,4 +257,3 @@ package-all-package:
     - if: $CI_COMMIT_TAG
       when: manual
       allow_failure: true
-
