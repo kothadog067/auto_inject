@@ -33,10 +33,8 @@ def testagent_port(available_port):
 @pytest.fixture(scope="session")
 def _test_agent(docker_network, testagent_port, apm_socket_uds_dir):
     c = docker_run(
-        image="ghcr.io/datadog/dd-apm-test-agent/ddapm-test-agent:latest",
+        image="ghcr.io/datadog/dd-apm-test-agent/ddapm-test-agent:v1.16.0",
         environment={
-            # Unix socket is the default communication method used when injecting the library.
-            "DD_APM_RECEIVER_SOCKET": "/opt/datadog/apm/inject/run/apm.socket",
             # Still use the network port to communicate with the test suite.
             "PORT": testagent_port,
         },

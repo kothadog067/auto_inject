@@ -38,7 +38,9 @@ func checkAddStringSlice(s []string, key string, value []string, sep string) []s
 	return s
 }
 
-type DotNet struct{}
+type DotNet struct {
+	logger *zap.Logger
+}
 
 func (DotNet) Version() string {
 	data, _ := os.ReadFile("")
@@ -140,15 +142,23 @@ func (DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArgum
 	return IgnoreUserArgs(args, ignoredArguments.DotNet)
 }
 
+const dotnetSO = "Datadog.Trace.ClrProfiler.Native.so"
+
 // InstallationLocation returns the location where the tracer library is installed on the host file system
-func (DotNet) InstallationLocation() string {
-	return LibrariesInstallBase + "/dotnet/Datadog.Trace.ClrProfiler.Native.so"
+func (d DotNet) InstallationLocation() string {
+	updaterPath, err := findUpdaterInstallationLocation("datadog-apm-library-dotnet", dotnetSO)
+	if err != nil {
+		d.logger.Debug("unable to find updater path, using default location", zap.Error(err))
+		return filepath.Join(LibrariesInstallBase, "dotnet", dotnetSO)
+	}
+	d.logger.Debug("using updater path", zap.String("path", updaterPath))
+	return filepath.Join(updaterPath, dotnetSO)
 }
 
-func (DotNet) LanguageSupport() ([]string, []string) {
+func (d DotNet) LanguageSupport() ([]string, []string) {
 	return nil,
 		[]string{
-			"DD_DOTNET_TRACER_HOME=" + LibrariesInstallBase + "/dotnet",
+			"DD_DOTNET_TRACER_HOME=" + filepath.Dir(d.InstallationLocation()),
 			"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 			"CORECLR_ENABLE_PROFILING=1",
 			"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
