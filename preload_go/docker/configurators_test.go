@@ -40,6 +40,15 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 		{Destination: preload_go.BaseApmPath, Type: "none", Source: preload_go.BaseApmPath, Options: []string{"bind", "ro"}},
 		{Destination: "/etc/ld.so.preload", Type: "none", Source: preload_go.BinaryInstallPath + "/ld.so.preload", Options: []string{"bind", "ro"}},
 	}
+	// if the installer path is on this machine, add it to the list of mounts
+	if _, err := os.Stat(preload_go.DatadogInstallerBase); err == nil {
+		mounts = slices.Insert(mounts, 1, specs.Mount{
+			Destination: preload_go.DatadogInstallerBase,
+			Type:        "none",
+			Source:      preload_go.DatadogInstallerBase,
+			Options:     []string{"bind"}},
+		)
+	}
 	// if the dogstatsd socket is on this machine, add it to the list of mounts
 	if _, err := os.Stat(preload_go.DogstatsDSocketPath); err == nil {
 		mounts = slices.Insert(mounts, 1, specs.Mount{
