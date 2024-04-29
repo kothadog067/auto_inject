@@ -46,7 +46,7 @@ variables:
 .package:
   stage: package
   image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
-  tags: ["runner:main"]
+  tags: ["arch:amd64"]
   parallel:
     matrix:
       - PACKAGE_TYPE: [deb-x64, rpm-x64]
@@ -67,7 +67,7 @@ variables:
 .package-arm:
   stage: package
   image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
-  tags: ["runner:main"]
+  tags: ["arch:amd64"]
   parallel:
     matrix:
       - PACKAGE_TYPE: [deb-arm64, rpm-arm64]
@@ -88,7 +88,7 @@ variables:
 .release-package:
   stage: release
   image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
-  tags: ["runner:main"]
+  tags: ["arch:amd64"]
   rules:
     - when: manual
       allow_failure: true
@@ -154,7 +154,7 @@ release-prod-repo-package:
 
 .package-oci: # Can be ran in parallel on multiple platforms/architectures
   image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
-  tags: ["runner:main"]
+  tags: ["arch:amd64"]
   before_script:
     - mkdir -p packaging
     - cd packaging
