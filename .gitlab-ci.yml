@@ -12,7 +12,7 @@ stages:
   - release
 
 default:
-  tags: ["runner:main"]
+  tags: ["arch:amd64"]
 
 compute-ci:
   image: $CI_DOCKER_IMAGE_BASE/gitlab:current  
