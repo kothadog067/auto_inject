@@ -549,7 +549,7 @@ func resolveAndCheckUpdaterSymLink(path string, pkgFile string) (string, error) 
 }
 
 func findUpdaterInstallationLocation(pkgName string, pkgFile string) (string, error) {
-	baseLoc := filepath.Join(UpdaterLibrariesInstallBase, pkgName)
+	baseLoc := filepath.Join(DatadogInstallerBase, pkgName)
 	expLnPath := filepath.Join(baseLoc, "experimental")
 	expPath, err := resolveAndCheckUpdaterSymLink(expLnPath, pkgFile)
 	if err != nil {

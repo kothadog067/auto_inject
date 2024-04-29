@@ -66,6 +66,19 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 				Options:     []string{"bind", "ro"},
 			},
 		}
+
+		// add a mount for the installer path if it exists
+		if _, err := os.Stat(preload_go.DatadogInstallerBase); err != nil {
+			d.Logger.Debug("no installer path at " + preload_go.DatadogInstallerBase + " not mounting")
+		} else {
+			injectMounts = append(injectMounts, specs.Mount{
+				Destination: preload_go.DatadogInstallerBase,
+				Type:        "none",
+				Source:      preload_go.DatadogInstallerBase,
+				Options:     []string{"bind", "ro"},
+			})
+		}
+
 		// add a mount for the dsd socket at /var/run/datadog/dsd.socket if it exists
 		// (won't exist for agent container or for a misconfigured agent)
 		if _, err := os.Stat(preload_go.DogstatsDSocketPath); err != nil {
