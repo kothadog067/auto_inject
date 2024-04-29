@@ -3,6 +3,7 @@ package usm
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -230,6 +231,10 @@ func (pythonDetector) detect(args []string) string {
 }
 
 func (javaDetector) detect(args []string) string {
+	// Look for dd.service
+	if index := slices.IndexFunc(args, func(arg string) bool { return strings.HasPrefix(arg, "-Ddd.service=") }); index != -1 {
+		return strings.TrimPrefix(args[index], "-Ddd.service=")
+	}
 	prevArgIsFlag := false
 
 	for _, a := range args {

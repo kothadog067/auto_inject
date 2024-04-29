@@ -161,6 +161,13 @@ func TestExtractServiceMetadata(t *testing.T) {
 			envs:               []string{"PWD=testdata/deep"}, // it's relative but it's ok for testing purposes
 			expectedServiceTag: "my-awesome-package",
 		},
+		{
+			name: "java with dd_service as system property",
+			cmdline: []string{
+				"/usr/bin/java", "-Ddd.service=custom", "-jar", "app.jar",
+			},
+			expectedServiceTag: "custom",
+		},
 	}
 
 	for _, tt := range tests {

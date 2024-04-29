@@ -471,6 +471,9 @@ func (Java) GenerateDDService(args []string, _ []string) bool {
 		if applicationServerClassNames[v] {
 			return false
 		}
+		if strings.HasPrefix(v, "-Ddd.service=") {
+			return false
+		}
 		if v == "-jar" && i+1 < len(args) {
 			if key := path.Base(args[i+1]); applicationServerJars[key] {
 				return false
