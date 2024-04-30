@@ -48,16 +48,12 @@ else
             SHOULD_RUN_PACKAGING="false"
         fi    
     fi
-    if [[ "$CI_COMMIT_BRANCH" == "main"  || $SHOULD_RUN_PACKAGING == "true" ]]; then
-        echo " Running patch_dev_version.sh" 
-        echo CI_JOB_ID=$CI_JOB_ID
-        echo CI_COMMIT_REF_NAME=$CI_COMMIT_REF_NAME
-        echo CI_COMMIT_SHA=$CI_COMMIT_SHA
-        sh gitlab/patch_dev_version.sh glci $CI_JOB_ID $CI_COMMIT_REF_NAME $CI_COMMIT_SHA
-        source auto_inject.version
-    else
-        echo "This commits doesn't require to build deb/rpm packages!!!"
-    fi         
+    echo " Running patch_dev_version.sh" 
+    echo CI_JOB_ID=$CI_JOB_ID
+    echo CI_COMMIT_REF_NAME=$CI_COMMIT_REF_NAME
+    echo CI_COMMIT_SHA=$CI_COMMIT_SHA
+    sh gitlab/patch_dev_version.sh glci $CI_JOB_ID $CI_COMMIT_REF_NAME $CI_COMMIT_SHA
+    source auto_inject.version    
 fi
 else
     echo "INJECT_VERSION is available as an environment variable"

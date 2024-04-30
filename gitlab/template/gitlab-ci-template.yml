@@ -158,6 +158,34 @@ package-auto-inject-oci-arm:
   script:
     - ./build_inject_packages_oci.sh
 
+oci-internal-publish:
+  extends: .oci-internal-publish
+  stage: package
+  needs: [ package-auto-inject-oci, package-auto-inject-oci-arm ]
+  rules:
+    - if: $INJECT_VERSION
+      when: on_success
+    - if: $CI_COMMIT_TAG =~ /^inject.*/
+      when: on_success
+    - when: manual
+      allow_failure: true
+  variables: 
+    PRODUCT_NAME: auto_inject
+
+oci-qa-publish:
+  extends: .oci-qa-publish
+  stage: package
+  needs: [ oci-internal-publish ]
+  rules:
+    - if: $INJECT_VERSION
+      when: on_success
+    - if: $CI_COMMIT_TAG =~ /^inject.*/
+      when: on_success
+    - when: manual
+      allow_failure: true
+  variables:
+    FLAVOR: datadog-apm-inject
+
 onboarding_tests_host:
   extends: .base_job_onboarding_tests
   stage: package
