@@ -31,7 +31,7 @@ func TestFindNameFromNearestPackageJSON(t *testing.T) {
 			expected: "my-awesome-package",
 		},
 	}
-	instance := &nodeDetector{ctx: DetectionContext{logger: zap.NewNop()}}
+	instance := &nodeDetector{ctx: DetectionContext{logger: zap.NewNop(), fs: &RealFs{}}}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			abs, err := filepath.Abs(filepath.Clean(tt.path))
