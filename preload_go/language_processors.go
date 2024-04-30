@@ -235,7 +235,9 @@ func IgnoreUserArgs(args []string, ignoredUserArgs []string) bool {
 	return false
 }
 
-type Python struct{}
+type Python struct {
+	Logger *zap.Logger
+}
 
 func (Python) Version() string {
 	data, _ := os.ReadFile("")
@@ -263,8 +265,15 @@ func (Python) Ignore(args []string, envs []string, ignoredArguments IgnoredArgum
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
-func (Python) InstallationLocation() string {
-	return LibrariesInstallBase + "/python"
+func (p Python) InstallationLocation() string {
+	// Check if updater path exists, use that if possible
+	updaterPath, err := findUpdaterInstallationLocation("datadog-apm-library-python", "version")
+	if err != nil {
+		p.Logger.Debug("unable to find updater path, using default location", zap.Error(err))
+		return filepath.Join(LibrariesInstallBase, "python")
+	}
+	p.Logger.Debug("using updater path", zap.String("path", updaterPath))
+	return filepath.Join(updaterPath)
 }
 
 // LanguageSupport sets up the environment to make the datadog python library available
@@ -438,7 +447,9 @@ func (Node) Configuration(config Config) ([]string, []string) {
 
 var ErrSkipInjection = errors.New("skip injection -- unable to adjust offset")
 
-type Java struct{}
+type Java struct {
+	Logger *zap.Logger
+}
 
 func (Java) Version() string {
 	data, _ := os.ReadFile("")
@@ -469,6 +480,9 @@ func (Java) GenerateDDService(args []string, _ []string) bool {
 		if applicationServerClassNames[v] {
 			return false
 		}
+		if strings.HasPrefix(v, "-Ddd.service=") {
+			return false
+		}
 		if v == "-jar" && i+1 < len(args) {
 			if key := path.Base(args[i+1]); applicationServerJars[key] {
 				return false
@@ -492,7 +506,7 @@ func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 			return true
 		}
 		// don't instrument if javaagent is already there on the command line
-		if strings.HasPrefix(v, "-javaagent:") && strings.Contains(v, "dd-java-agent.jar") {
+		if strings.HasPrefix(v, "-javaagent:") && strings.Contains(v, datadogJavaAgent) {
 			return true
 		}
 	}
@@ -511,7 +525,7 @@ func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 	for _, v := range envs {
 		name, val, _ := strings.Cut(v, "=")
 		if toolOptionEnvs[name] {
-			if strings.Contains(val, "-javaagent:") && strings.Contains(val, "dd-java-agent.jar") {
+			if strings.Contains(val, "-javaagent:") && strings.Contains(val, datadogJavaAgent) {
 				return true
 			}
 		}
@@ -520,16 +534,63 @@ func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 	return IgnoreUserArgs(args, ignoredArguments.Java)
 }
 
-// InstallationLocation returns the location where the tracer library is installed on the host file system
-func (Java) InstallationLocation() string {
-	return LibrariesInstallBase + "/java/dd-java-agent.jar"
+// resolveAndCheckUpdaterSymLink resolves the symlink and checks if a given file (relative) in the package exists
+func resolveAndCheckUpdaterSymLink(path string, pkgFile string) (string, error) {
+	if _, err := os.Stat(path); err != nil {
+		return "", err
+	}
+	resolvedPath, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return "", err
+	}
+	// TODO: we need a lock file to ensure that the updater does not GC the package
+	//       after we find it (and before the application ends up using it)
+	_, err = os.Stat(resolvedPath)
+	if err != nil {
+		return "", nil
+	}
+
+	_, err = os.Stat(filepath.Join(resolvedPath, pkgFile))
+	if err != nil {
+		return "", nil
+	}
+	return resolvedPath, nil
 }
 
-func (Java) LanguageSupport() ([]string, []string) {
+func findUpdaterInstallationLocation(pkgName string, pkgFile string) (string, error) {
+	baseLoc := filepath.Join(DatadogInstallerBase, pkgName)
+	expLnPath := filepath.Join(baseLoc, "experimental")
+	expPath, err := resolveAndCheckUpdaterSymLink(expLnPath, pkgFile)
+	if err != nil {
+		stableLnPath := filepath.Join(baseLoc, "stable")
+		stablePath, err := resolveAndCheckUpdaterSymLink(stableLnPath, pkgFile)
+		if err != nil {
+			return "", err
+		}
+		return stablePath, nil
+	}
+	return expPath, nil
+}
+
+const datadogJavaAgent = "dd-java-agent.jar"
+
+// InstallationLocation returns the location where the tracer library is installed on the host file system
+func (j Java) InstallationLocation() string {
+	// Check if updater path exists, use that if possible
+	updaterPath, err := findUpdaterInstallationLocation("datadog-apm-library-java", datadogJavaAgent)
+	if err != nil {
+		j.Logger.Debug("unable to find updater path, using default location", zap.Error(err))
+		return filepath.Join(LibrariesInstallBase, "java", datadogJavaAgent)
+	}
+	j.Logger.Debug("using updater path", zap.String("path", updaterPath))
+	return filepath.Join(updaterPath, datadogJavaAgent)
+}
+
+func (j Java) LanguageSupport() ([]string, []string) {
 	return nil,
 		[]string{
 			// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the upload script
-			fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", LibrariesInstallBase),
+			fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation()),
 			"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 		}
 }
@@ -609,11 +670,11 @@ func (BuildPackJava) Names() []string {
 	return []string{"buildpackjava"}
 }
 
-func (BuildPackJava) LanguageSupport() ([]string, []string) {
+func (j BuildPackJava) LanguageSupport() ([]string, []string) {
 	return nil,
 		[]string{
 			// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the upload script
-			fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", LibrariesInstallBase),
+			fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation()),
 			fmt.Sprintf("DD_TRACE_AGENT_URL=unix://%s", UnixDomainSocketPath),
 		}
 }
@@ -674,9 +735,9 @@ func (MVN) Adjust(args []string) (int, error) {
 	return 0, ErrSkipInjection
 }
 
-func (MVN) LanguageSupport() ([]string, []string) {
+func (j MVN) LanguageSupport() ([]string, []string) {
 	return []string{
-			fmt.Sprintf(`-Dspring-boot.run.jvmArguments="-javaagent:%s/java/dd-java-agent.jar"`, LibrariesInstallBase),
+			fmt.Sprintf(`-Dspring-boot.run.jvmArguments="-javaagent:%s"`, j.InstallationLocation()),
 		},
 		[]string{"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath}
 }

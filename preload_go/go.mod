@@ -12,10 +12,13 @@ require (
 	github.com/opencontainers/image-spec v1.0.2
 	github.com/opencontainers/runtime-spec v1.0.3-0.20210326190908-1c3f411f0417
 	github.com/pkg/errors v0.9.1
+	github.com/rickar/props v1.0.0
 	github.com/stretchr/testify v1.8.1
 	github.com/valyala/fastjson v1.6.4
+	github.com/vibrantbyte/go-antpath v1.1.1
 	go.uber.org/zap v1.21.0
 	gocloud.dev v0.27.0
+	golang.org/x/exp v0.0.0-20231206192017-f3f8817b8deb
 	golang.org/x/sys v0.5.0
 	gopkg.in/yaml.v3 v3.0.1
 )
@@ -73,7 +76,6 @@ require (
 	go.uber.org/atomic v1.9.0 // indirect
 	go.uber.org/multierr v1.8.0 // indirect
 	golang.org/x/crypto v0.0.0-20220722155217-630584e8d5aa // indirect
-	golang.org/x/exp v0.0.0-20231206192017-f3f8817b8deb // indirect
 	golang.org/x/net v0.3.0 // indirect
 	golang.org/x/oauth2 v0.0.0-20220722155238-128564f6959c // indirect
 	golang.org/x/text v0.5.0 // indirect

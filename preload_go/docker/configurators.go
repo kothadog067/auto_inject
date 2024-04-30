@@ -43,6 +43,7 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 		return ConfigUpdates{}, err
 	}
 
+	var additionalEnvs []string
 	if !pir.Found {
 		// if we don't find a known process name, mount the preload library and the tracer libraries and hope for the best.
 		// alpine is special. It uses musl, which is a different libc implementation than other linux distros that use
@@ -65,6 +66,19 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 				Options:     []string{"bind", "ro"},
 			},
 		}
+
+		// add a mount for the installer path if it exists
+		if _, err := os.Stat(preload_go.DatadogInstallerBase); err != nil {
+			d.Logger.Debug("no installer path at " + preload_go.DatadogInstallerBase + " not mounting")
+		} else {
+			injectMounts = append(injectMounts, specs.Mount{
+				Destination: preload_go.DatadogInstallerBase,
+				Type:        "none",
+				Source:      preload_go.DatadogInstallerBase,
+				Options:     []string{"bind", "ro"},
+			})
+		}
+
 		// add a mount for the dsd socket at /var/run/datadog/dsd.socket if it exists
 		// (won't exist for agent container or for a misconfigured agent)
 		if _, err := os.Stat(preload_go.DogstatsDSocketPath); err != nil {
@@ -88,7 +102,7 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 		}
 		// need to create a mount for each potential config path on local disk.
 		injectMounts = append(injectMounts, d.buildLocalDocMounts(props)...)
-		additionalEnvs := []string{
+		additionalEnvs = []string{
 			fmt.Sprintf("DD_CONFIG_SOURCES=%s", d.Cfg.ConfigSources),
 			// make sure that the host injector labels this as docker, since it's in a container
 			fmt.Sprintf("DD_INJECT_SENDER_TYPE=%s", telemetry.Docker),
@@ -110,10 +124,19 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 		}, nil
 	}
 
+	additionalEnvs = maybeAddVars(props, pir.Envs)
+
+	// the context that auto_inject_runc runs in means it doesn't see the local machine's
+	// env var, but it can read /etc/environment
+	etcEnvVarContent := d.readEtcEnv()
+	if etcEnvVarContent != "" {
+		additionalEnvs = append(additionalEnvs, maybeAddOtherProductVars(etcEnvVarContent, envVars)...)
+	}
+
 	// if we instrument, then we don't need to mount the preload library, just the tracing libraries!
 	updates := ConfigUpdates{
 		NewArgs:        pir.Args,
-		AdditionalEnvs: append(pir.Envs, maybeAddVars(props, pir.Envs)...),
+		AdditionalEnvs: append(pir.Envs, additionalEnvs...),
 		AdditionalMounts: []specs.Mount{
 			{
 				Destination: preload_go.BaseApmPath,
@@ -201,5 +224,43 @@ func maybeAddVars(props preload_go.ConfigProps, vars []string) []string {
 	if props.ServiceNameGenerated {
 		out = append(out, preload_go.BuildDDInjectionEnabled(props))
 	}
+	return out
+}
+
+func (d DefaultConfigurator) readEtcEnv() string {
+
+	content, err := os.ReadFile("/etc/environment")
+	if err != nil {
+		d.Logger.Debug("Couldn't open /etc/environment", zap.Error(err))
+		return ""
+	}
+
+	return string(content)
+}
+
+func maybeAddOtherProductVars(etcEnvVarContent string, vars []string) []string {
+
+	allLines := strings.Split(string(etcEnvVarContent), "\n")
+
+	var out []string
+	for _, v := range allLines {
+		if strings.HasPrefix(v, "DD_") {
+			prodKey, _, found := strings.Cut(v, "=")
+
+			if found {
+				shouldAdd := true
+				for _, v := range vars {
+					if strings.HasPrefix(v, prodKey+"=") {
+						shouldAdd = false
+					}
+				}
+
+				if shouldAdd {
+					out = append(out, v)
+				}
+			}
+		}
+	}
+
 	return out
 }

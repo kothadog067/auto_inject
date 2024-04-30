@@ -281,7 +281,7 @@ func TestJava_Configuration(t *testing.T) {
 			},
 		},
 	}
-	j := Java{}
+	j := Java{Logger: zap.NewNop()}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			outCmd, outEnv := j.Configuration(d.in)
@@ -583,7 +583,7 @@ func TestPython_Configuration(t *testing.T) {
 }
 
 func TestBuildPackJava_Match(t *testing.T) {
-	bpj := BuildPackJava{}
+	bpj := BuildPackJava{Java{Logger: zap.NewNop()}}
 	data := []struct {
 		name     string
 		props    ConfigProps
@@ -641,7 +641,7 @@ func TestBuildPackJava_Match(t *testing.T) {
 }
 
 func TestBuildPackJava_LanguageSupport(t *testing.T) {
-	bpj := BuildPackJava{}
+	bpj := BuildPackJava{Java{Logger: zap.NewNop()}}
 	args, env := bpj.LanguageSupport()
 	if args != nil {
 		t.Error("expected nil args")
@@ -706,7 +706,7 @@ func stubFindFile(string) (io.ReadCloser, bool) {
 }
 
 func TestIgnoreJava(t *testing.T) {
-	bpj := Java{}
+	bpj := Java{Logger: zap.NewNop()}
 	data := []struct {
 		name              string
 		cmd               string
@@ -1168,6 +1168,11 @@ func TestJava_GenerateDDService(t *testing.T) {
 		{
 			name:   "complete_tomcat",
 			args:   []string{"/usr/bin/java", "-Djava.util.logging.config.file=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/conf/logging.properties", "-Djava.util.logging.manager=org.apache.juli.ClassLoaderLogManager", "-Djdk.tls.ephemeralDHKeySize=2048", "-Djava.protocol.handler.pkgs=org.apache.catalina.webresources", "-Dorg.apache.catalina.security.SecurityListener.UMASK=0027", "-Dignore.endorsed.dirs=", "-classpath", "/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/bin/bootstrap.jar:/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/bin/tomcat-juli.jar", "-Dcatalina.base=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63", "-Dcatalina.home=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63", "-Djava.io.tmpdir=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/temp", "org.apache.catalina.startup.Bootstrap", "start"},
+			result: false,
+		},
+		{
+			name:   "DD_SERVICE through system property",
+			args:   []string{"java", "-Ddd.service=my-service", "-jar", "myapp.jar"},
 			result: false,
 		},
 	}

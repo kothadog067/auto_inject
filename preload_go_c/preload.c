@@ -9,9 +9,16 @@
 #include <stdbool.h>
 #include <signal.h>
 #include <sys/types.h>
+#include <fcntl.h>
 
 #ifndef UUID_STR_LEN
 #define UUID_STR_LEN 37
+#endif
+
+// INSTALL_PATH is the installation path defined as a build flag.
+// Defaults to /opt/datadog/apm
+#ifndef INSTALL_PATH
+#define INSTALL_PATH "/opt/datadog/apm"
 #endif
 
 typedef ssize_t (*execve_func_t)(const char *filename, char *const argv[],
@@ -24,40 +31,17 @@ int arr_len(char *const arr[]) {
   return arr_len;
 }
 
-#ifndef SYS_getrandom
-#if __x86_64__
-// Valid for x64; when we do ARM64 support, need to set to 278 for that arch
-// https://chromium.googlesource.com/chromiumos/docs/+/master/constants/syscalls.md#cross_arch-numbers
-#define SYS_getrandom 318
-#elif __aarch64__
-#define SYS_getrandom 278
-#else
-#error unknown architecture
-#endif
-/*
- * Flags for getrandom(2)
- *
- * GRND_NONBLOCK	Don't block and return EAGAIN instead
- * GRND_RANDOM		No effect
- * GRND_INSECURE	Return non-cryptographic random bytes
- */
-#define GRND_NONBLOCK	0x0001
-#define GRND_RANDOM	    0x0002
-#define GRND_INSECURE	0x0004
-#endif
-
 char *myuuid(char out[UUID_STR_LEN]) {
   static char vals[16] = "0123456789abcdef";
-  // use UUID_STR_LEN/2 for the buffer
-  // out needs to be a zero-terminated char array.
-  // it should be 37.
-  unsigned char buf[UUID_STR_LEN/2]= {0};
-  long rc = syscall(SYS_getrandom, buf, UUID_STR_LEN/2, GRND_NONBLOCK);
-  if (rc == -1) {
-    // on error, return back a z in the 1st position, so we know to just exec
-    out[0] = 'z';
-    return out;
-  }
+
+    // use UUID_STR_LEN/2 for the buffer
+    // out needs to be a zero-terminated char array.
+    // it should be 37.
+    unsigned char buf[UUID_STR_LEN/2]= {0};
+    int fd = open("/dev/urandom", O_RDONLY);
+    read(fd, buf, UUID_STR_LEN/2);
+    close(fd);
+
   for(int i = 0;i<UUID_STR_LEN-1;i+=2) {
     int val = buf[i/2];
     int low = val&0xf;
@@ -252,7 +236,16 @@ bool timed_wait(bool do_debug, const char *filename, char **go_argv, char *const
       if (do_debug) {
         fprintf(stderr, "calling go processor\n");
       }
-      old_execve("/opt/datadog/apm/inject/process", go_argv, envp);
+
+      // build the path to the go processor using the install path
+      // the install path can be overridden as a build flag
+      int len = strlen(INSTALL_PATH) + strlen("/inject/process") + 1; // +1 for NULL
+      char path[len];
+      memset(path, 0, len);
+      strcat(path, INSTALL_PATH);
+      strcat(path, "/inject/process");
+
+      old_execve(path, go_argv, envp);
       // shouldn't actually print anything. If it does, we have a problem
       if (do_debug) {
         fprintf(stderr, "done with go process\n");

@@ -1,6 +1,7 @@
 package usm
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,9 +28,6 @@ type detector interface {
 	detect(remainingArgs []string) string
 }
 
-type javaDetector struct {
-	ctx DetectionContext
-}
 type pythonDetector struct {
 	ctx DetectionContext
 }
@@ -37,9 +35,6 @@ type simpleDetector struct {
 	ctx DetectionContext
 }
 
-func newJavaDetector(ctx DetectionContext) detector {
-	return &javaDetector{ctx: ctx}
-}
 func newPythonDetector(ctx DetectionContext) detector {
 	return &pythonDetector{ctx: ctx}
 }
@@ -51,13 +46,15 @@ type DetectionContext struct {
 	logger *zap.Logger
 	args   []string
 	envs   []string
+	fs     fs.FS
 }
 
-func NewDetectionContext(logger *zap.Logger, args []string, envs []string) DetectionContext {
+func NewDetectionContext(logger *zap.Logger, args []string, envs []string, fs fs.FS) DetectionContext {
 	return DetectionContext{
 		logger: logger,
 		args:   args,
 		envs:   envs,
+		fs:     fs,
 	}
 }
 
@@ -82,8 +79,8 @@ func abs(path string, cwd string) string {
 }
 
 // canSafelyParse determines if a file's size is less than the maximum allowed to prevent OOM when parsing.
-func canSafelyParse(filename string) (bool, error) {
-	fi, err := os.Stat(filename)
+func canSafelyParse(file fs.File) (bool, error) {
+	fi, err := file.Stat()
 	if err != nil {
 		return false, err
 	}
@@ -229,43 +226,8 @@ func (pythonDetector) detect(args []string) string {
 	return ""
 }
 
-func (javaDetector) detect(args []string) string {
-	prevArgIsFlag := false
+type RealFs struct{}
 
-	for _, a := range args {
-		hasFlagPrefix := strings.HasPrefix(a, "-")
-		includesAssignment := strings.ContainsRune(a, '=') ||
-			strings.HasPrefix(a, "-X") ||
-			strings.HasPrefix(a, "-javaagent:") ||
-			strings.HasPrefix(a, "-verbose:")
-		shouldSkipArg := prevArgIsFlag || hasFlagPrefix || includesAssignment
-		if !shouldSkipArg {
-			arg := removeFilePath(a)
-
-			if arg = trimColonRight(arg); isRuneLetterAt(arg, 0) {
-				if strings.HasSuffix(arg, javaJarExtension) {
-					return arg[:len(arg)-len(javaJarExtension)]
-				}
-
-				if strings.HasPrefix(arg, javaApachePrefix) {
-					// take the project name after the package 'org.apache.' while stripping off the remaining package
-					// and class name
-					arg = arg[len(javaApachePrefix):]
-					if idx := strings.Index(arg, "."); idx != -1 {
-						return arg[:idx]
-					}
-				}
-				if idx := strings.LastIndex(arg, "."); idx != -1 && idx+1 < len(arg) {
-					// take just the class name without the package
-					return arg[idx+1:]
-				}
-
-				return arg
-			}
-		}
-
-		prevArgIsFlag = hasFlagPrefix && !includesAssignment && a != javaJarFlag
-	}
-
-	return ""
+func (RealFs) Open(name string) (fs.File, error) {
+	return os.Open(name)
 }

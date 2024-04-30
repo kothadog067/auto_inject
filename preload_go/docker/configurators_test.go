@@ -40,6 +40,15 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 		{Destination: preload_go.BaseApmPath, Type: "none", Source: preload_go.BaseApmPath, Options: []string{"bind", "ro"}},
 		{Destination: "/etc/ld.so.preload", Type: "none", Source: preload_go.BinaryInstallPath + "/ld.so.preload", Options: []string{"bind", "ro"}},
 	}
+	// if the installer path is on this machine, add it to the list of mounts
+	if _, err := os.Stat(preload_go.DatadogInstallerBase); err == nil {
+		mounts = slices.Insert(mounts, 1, specs.Mount{
+			Destination: preload_go.DatadogInstallerBase,
+			Type:        "none",
+			Source:      preload_go.DatadogInstallerBase,
+			Options:     []string{"bind"}},
+		)
+	}
 	// if the dogstatsd socket is on this machine, add it to the list of mounts
 	if _, err := os.Stat(preload_go.DogstatsDSocketPath); err == nil {
 		mounts = slices.Insert(mounts, 1, specs.Mount{
@@ -96,17 +105,70 @@ func Test_maybeAddVars(t *testing.T) {
 			out: nil,
 		},
 		{
-			name:  "add_none_none_set",
-			props: preload_go.ConfigProps{},
-			envVars: []string{
-				"FOO=BAR",
-			},
-			out: nil,
+			name:    "add_none_none_set",
+			props:   preload_go.ConfigProps{},
+			envVars: []string{"FOO=BAR"},
+			out:     nil,
 		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			out := maybeAddVars(d.props, d.envVars)
+			if diff := cmp.Diff(out, d.out); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
+}
+
+func Test_maybeAddOtherProductVars(t *testing.T) {
+	data := []struct {
+		name       string
+		envVarText string
+		envVars    []string
+		out        []string
+	}{
+		{
+			name: "add_all",
+			envVarText: `DD_APPSEC_ENABLED=true
+DD_IAST_ENABLED=true
+DD_APPSEC_SCA_ENABLED=true`,
+			envVars: []string{"FOO=BAR"},
+			out: []string{
+				"DD_APPSEC_ENABLED=true",
+				"DD_IAST_ENABLED=true",
+				"DD_APPSEC_SCA_ENABLED=true",
+			},
+		},
+		{
+			name: "dont_overwrite_predefined",
+			envVarText: `DD_APPSEC_ENABLED=true
+DD_IAST_ENABLED=true
+DD_APPSEC_SCA_ENABLED=true`,
+			envVars: []string{"DD_APPSEC_ENABLED=false"},
+			out: []string{
+				"DD_IAST_ENABLED=true",
+				"DD_APPSEC_SCA_ENABLED=true",
+			},
+		},
+		{
+			name:       "only_asm_enabled",
+			envVarText: "DD_APPSEC_ENABLED=true",
+			envVars:    []string{},
+			out: []string{
+				"DD_APPSEC_ENABLED=true",
+			},
+		},
+		{
+			name:       "non_product_vars_not_added",
+			envVarText: "foo=bar",
+			envVars:    []string{},
+			out:        nil,
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			out := maybeAddOtherProductVars(d.envVarText, d.envVars)
 			if diff := cmp.Diff(out, d.out); diff != "" {
 				t.Error(diff)
 			}

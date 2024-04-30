@@ -21,8 +21,8 @@ func osName() string {
 	name := "Linux (Unknown Distribution)"
 	for s.Scan() {
 		parts := strings.SplitN(s.Text(), "=", 2)
-		switch parts[0] {
-		case "Name":
+		switch strings.ToLower(parts[0]) {
+		case "name":
 			name = strings.Trim(parts[1], "\"")
 		}
 	}
