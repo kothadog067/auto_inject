@@ -173,11 +173,24 @@ pub unsafe extern "C" fn execve(
     _PATH = path;
     _ARGV = argv;
     _ENVP = envp;
+
     // Set a timeout for the injection logic to make sure it doesn't
     // block the process for too long.
     //     nix::unistd doesn't provide a `ualarm` so we're stuck with seconds
     //     with the current approach :(
-    alarm::set(DEFAULT_TIMEOUT_SEC);
+    let sa = SigAction::new(
+        SigHandler::Handler(alarm_handler),
+        SaFlags::SA_RESTART,
+        SigSet::empty(),
+    );
+    match sigaction(Signal::SIGALRM, &sa) {
+        Ok(_) => {
+            alarm::set(DEFAULT_TIMEOUT_SEC);
+        }
+        Err(e) => {
+            eprintln!("failed to set alarm handler: {}", e);
+        }
+    }
 
     let filename = CStr::from_ptr(path).to_str().unwrap();
     let mut debug_mode = false;
@@ -216,6 +229,10 @@ pub unsafe extern "C" fn execve(
     debugln!(debug_mode, "done waiting!");
 
     let result_fn_cstr = CString::new(result_fn).unwrap();
+
+    // Cancel any set alarm so that it is not called after the execve in which case the
+    // signal handler will no longer exist and will likely crash the program.
+    alarm::cancel();
     sys_execve(
         result_fn_cstr.as_ptr(),
         convert_to_char_ptr_array(result_args),
@@ -227,23 +244,11 @@ pub unsafe extern "C" fn execve(
 // This function will be called automatically when the library is loaded
 #[ctor::ctor]
 fn init() {
-    let sa = SigAction::new(
-        SigHandler::Handler(alarm_handler),
-        SaFlags::SA_RESTART,
-        SigSet::empty(),
-    );
-
     // Load the real execve function
     unsafe {
         REAL_EXECVE = Some(mem::transmute(dlsym(
             RTLD_NEXT,
             b"execve\0".as_ptr() as *const _,
         )));
-        match sigaction(Signal::SIGALRM, &sa) {
-            Ok(_) => {}
-            Err(e) => {
-                eprintln!("failed to set alarm handler: {}", e);
-            }
-        }
     }
 }
