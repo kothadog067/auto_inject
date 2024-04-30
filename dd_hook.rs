@@ -17,9 +17,9 @@ static mut DEBUG_MODE: bool = false;
 
 // Timeout for the injection logic in seconds
 static DEFAULT_TIMEOUT_SEC: u32 = 1;
-static mut _PATH: *const c_char = ptr::null();
-static mut _ARGV: *const *const c_char = ptr::null();
-static mut _ENVP: *const *const c_char = ptr::null();
+static mut PATH: *const c_char = ptr::null();
+static mut ARGV: *const *const c_char = ptr::null();
+static mut ENVP: *const *const c_char = ptr::null();
 
 static mut REAL_EXECVE: Option<
     unsafe extern "C" fn(*const c_char, *const *const c_char, *const *const c_char) -> c_int,
@@ -160,7 +160,7 @@ fn parse_args<'a>(argv: *const *const c_char) -> Vec<&'a str> {
 extern "C" fn alarm_handler(_: c_int) {
     unsafe {
         debugln!(DEBUG_MODE, "timed out");
-        sys_execve(_PATH, _ARGV, _ENVP);
+        sys_execve(PATH, ARGV, ENVP);
     }
 }
 
@@ -170,9 +170,9 @@ pub unsafe extern "C" fn execve(
     argv: *const *const c_char,
     envp: *const *const c_char,
 ) -> c_int {
-    _PATH = path;
-    _ARGV = argv;
-    _ENVP = envp;
+    PATH = path;
+    ARGV = argv;
+    ENVP = envp;
 
     // Set a timeout for the injection logic to make sure it doesn't
     // block the process for too long.
