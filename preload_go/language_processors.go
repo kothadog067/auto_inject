@@ -235,7 +235,9 @@ func IgnoreUserArgs(args []string, ignoredUserArgs []string) bool {
 	return false
 }
 
-type Python struct{}
+type Python struct {
+	Logger *zap.Logger
+}
 
 func (Python) Version() string {
 	data, _ := os.ReadFile("")
@@ -263,8 +265,15 @@ func (Python) Ignore(args []string, envs []string, ignoredArguments IgnoredArgum
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
-func (Python) InstallationLocation() string {
-	return LibrariesInstallBase + "/python"
+func (p Python) InstallationLocation() string {
+	// Check if updater path exists, use that if possible
+	updaterPath, err := findUpdaterInstallationLocation("datadog-apm-library-python", "version")
+	if err != nil {
+		p.Logger.Debug("unable to find updater path, using default location", zap.Error(err))
+		return filepath.Join(LibrariesInstallBase, "python", "version")
+	}
+	p.Logger.Debug("using updater path", zap.String("path", updaterPath))
+	return filepath.Join(updaterPath)
 }
 
 // LanguageSupport sets up the environment to make the datadog python library available
