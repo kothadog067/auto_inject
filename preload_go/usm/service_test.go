@@ -6,18 +6,36 @@
 package usm
 
 import (
+	"archive/zip"
+	"bytes"
+	"io/fs"
 	"testing"
+	"testing/fstest"
 
 	"go.uber.org/zap"
 
 	"github.com/google/go-cmp/cmp"
 )
 
+const (
+	springBootApp = "app/app.jar"
+)
+
+func mockfs(t *testing.T) fs.FS {
+	writer := bytes.NewBuffer(nil)
+	createMockSpringBootApp(t, writer)
+	// use test data e mock data together
+	return &fstest.MapFS{
+		springBootApp: &fstest.MapFile{Data: writer.Bytes()},
+	}
+}
+
 func TestExtractServiceMetadata(t *testing.T) {
 	tests := []struct {
 		name               string
 		cmdline            []string
 		envs               []string
+		fs                 fs.FS
 		expectedServiceTag string
 	}{
 		{
@@ -162,6 +180,16 @@ func TestExtractServiceMetadata(t *testing.T) {
 			expectedServiceTag: "my-awesome-package",
 		},
 		{
+			name: "spring boot default options",
+			cmdline: []string{
+				"java",
+				"-jar",
+				"app/app.jar",
+			},
+			fs:                 mockfs(t),
+			expectedServiceTag: "default-app",
+		},
+		{
 			name: "java with dd_service as system property",
 			cmdline: []string{
 				"/usr/bin/java", "-Ddd.service=custom", "-jar", "app.jar",
@@ -172,11 +200,24 @@ func TestExtractServiceMetadata(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			testFs := tt.fs
+			if testFs == nil {
+				testFs = &RealFs{}
+			}
 
-			meta := ExtractServiceMetadata(NewDetectionContext(zap.NewNop(), tt.cmdline, tt.envs))
+			meta := ExtractServiceMetadata(NewDetectionContext(zap.NewNop(), tt.cmdline, tt.envs, testFs))
 			if diff := cmp.Diff(tt.expectedServiceTag, meta.ServiceContext); diff != "" {
 				t.Error(diff)
 			}
 		})
 	}
+}
+
+func writeFile(writer *zip.Writer, name string, content string) error {
+	w, err := writer.Create(name)
+	if err != nil {
+		return err
+	}
+	_, err = w.Write([]byte(content))
+	return err
 }

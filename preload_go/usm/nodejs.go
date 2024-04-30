@@ -1,6 +1,7 @@
 package usm
 
 import (
+	"io"
 	"os"
 	"path"
 	"path/filepath"
@@ -69,7 +70,11 @@ func (n nodeDetector) findNameFromNearestPackageJSON(absFilePath string) (string
 func (n nodeDetector) maybeExtractServiceName(filename string) (string, bool) {
 	// using a limit reader won't be useful here because we cannot parse incomplete json
 	// Hence it's better to check against the file size and avoid to allocate memory for a non-parseable content
-	ok, err := canSafelyParse(filename)
+	file, err := n.ctx.fs.Open(filename)
+	if err != nil {
+		return "", false
+	}
+	ok, err := canSafelyParse(file)
 	if err != nil {
 		//file not accessible or don't exist. Continuing searching up
 		return "", false
@@ -78,7 +83,7 @@ func (n nodeDetector) maybeExtractServiceName(filename string) (string, bool) {
 		n.ctx.logger.Debug("skipping package.js because too large", zap.String("filename", filename))
 		return "", true // stops here
 	}
-	bytes, err := os.ReadFile(filename)
+	bytes, err := io.ReadAll(file)
 	if err != nil {
 		n.ctx.logger.Debug("unable to read a package.js file",
 			zap.String("filename", filename),
