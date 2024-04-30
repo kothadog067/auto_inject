@@ -180,6 +180,7 @@ release-prod-repo-package:
     - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ddbuild.io/DataDog/".insteadOf "https://github.com/DataDog/"
     - go env -w GOPRIVATE=github.com/DataDog/*
     - go install github.com/DataDog/datadog-packages/cmd/datadog-package@latest
+    - go install github.com/awslabs/amazon-ecr-credential-helper/ecr-login/cli/docker-credential-ecr-login@latest
   script:
     - cd packaging
     - if [ ! -f "$PRODUCT_NAME.version" ] ; then echo "$PRODUCT_NAME.version not found" ; exit 1; fi
@@ -196,20 +197,6 @@ release-prod-repo-package:
     - datadog-package merge *${PACKAGE_FILTER}*.tar
     - export SANITIZED_VERSION="${VERSION//\~/-}"
     - datadog-package push ${CI_ECR_IMAGE_BASE}/${FLAVOR}:${SANITIZED_VERSION}-1 ./merged.tar
-    - datadog-package push ${CI_ECR_IMAGE_BASE}/${FLAVOR}:pipeline-${CI_PIPELINE_ID} ./merged.tar
-
-# .oci-qa-publish is a job template that is used to publish the registry image to the QA registry
-# make sure to trigger the .oci-internal-publish job first in the target project and depend on it
-# and to set the pipeline FLAVOR variable
-.oci-qa-publish:
-  trigger:
-    project: DataDog/public-images
-    branch: main
-    strategy: depend
-    forward:
-      pipeline_variables: true
-  variables:
-    FLAVOR: CHANGE ME
-    IMG_REGISTRIES: agent-qa
-    IMG_SOURCES: registry.ddbuild.io/ci/remote-updates/${FLAVOR}:pipeline-${CI_PIPELINE_ID}
-    IMG_DESTINATIONS: ${FLAVOR}:pipeline-${CI_PIPELINE_ID}
+    - mkdir -p ~/.docker
+    - echo '{"credsStore":"ecr-login"}' > ~/.docker/config.json
+    - datadog-package push 669783387624.dkr.ecr.us-east-1.amazonaws.com/${FLAVOR#"datadog-"}-package:pipeline-${CI_PIPELINE_ID} ./merged.tar
