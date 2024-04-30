@@ -270,7 +270,7 @@ func (p Python) InstallationLocation() string {
 	updaterPath, err := findUpdaterInstallationLocation("datadog-apm-library-python", "version")
 	if err != nil {
 		p.Logger.Debug("unable to find updater path, using default location", zap.Error(err))
-		return filepath.Join(LibrariesInstallBase, "python", "version")
+		return filepath.Join(LibrariesInstallBase, "python")
 	}
 	p.Logger.Debug("using updater path", zap.String("path", updaterPath))
 	return filepath.Join(updaterPath)
