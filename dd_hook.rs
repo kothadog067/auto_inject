@@ -9,7 +9,19 @@ use std::process::Command;
 use std::ptr;
 
 use libc::{c_char, c_int, dlsym, RTLD_NEXT};
+use nix::sys::signal::{sigaction, SaFlags, SigAction, SigHandler, SigSet, Signal};
+use nix::unistd::alarm;
 use uuid::Uuid;
+
+// global debug mode flag to enable debug logging in the timeout alarm handler
+// DO NOT USE for any other purpose. Instead, pass debug_mode as an argument to functions.
+static mut DEBUG_MODE: bool = false;
+
+// Timeout for the injection logic in seconds
+static DEFAULT_TIMEOUT_SEC: u32 = 1;
+static mut PATH: *const c_char = ptr::null();
+static mut ARGV: *const *const c_char = ptr::null();
+static mut ENVP: *const *const c_char = ptr::null();
 
 static mut REAL_EXECVE: Option<
     unsafe extern "C" fn(*const c_char, *const *const c_char, *const *const c_char) -> c_int,
@@ -147,12 +159,41 @@ fn parse_args<'a>(argv: *const *const c_char) -> Vec<&'a str> {
     args
 }
 
+extern "C" fn alarm_handler(_: c_int) {
+    unsafe {
+        debugln!(DEBUG_MODE, "timed out");
+        sys_execve(PATH, ARGV, ENVP);
+    }
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn execve(
     path: *const c_char,
     argv: *const *const c_char,
     envp: *const *const c_char,
 ) -> c_int {
+    PATH = path;
+    ARGV = argv;
+    ENVP = envp;
+
+    // Set a timeout for the injection logic to make sure it doesn't
+    // block the process for too long.
+    //     nix::unistd doesn't provide a `ualarm` so we're stuck with seconds
+    //     with the current approach :(
+    let sa = SigAction::new(
+        SigHandler::Handler(alarm_handler),
+        SaFlags::SA_RESTART,
+        SigSet::empty(),
+    );
+    match sigaction(Signal::SIGALRM, &sa) {
+        Ok(_) => {
+            alarm::set(DEFAULT_TIMEOUT_SEC);
+        }
+        Err(e) => {
+            eprintln!("failed to set alarm handler: {}", e);
+        }
+    }
+
     let filename = CStr::from_ptr(path).to_str().unwrap();
     let mut debug_mode = false;
     let mut enabled = true;
@@ -169,6 +210,7 @@ pub unsafe extern "C" fn execve(
         match strk {
             "DD_APM_INSTRUMENTATION_DEBUG" => {
                 debug_mode = !falsy(strv);
+                DEBUG_MODE = debug_mode;
                 debugln!(debug_mode, "debug enabled")
             }
             "DD_INSTRUMENT_SERVICE_WITH_APM" => {
@@ -189,6 +231,10 @@ pub unsafe extern "C" fn execve(
     debugln!(debug_mode, "done waiting!");
 
     let result_fn_cstr = CString::new(result_fn).unwrap();
+
+    // Cancel any set alarm so that it is not called after the execve in which case the
+    // signal handler will no longer exist and will likely crash the program.
+    alarm::cancel();
     sys_execve(
         result_fn_cstr.as_ptr(),
         convert_to_char_ptr_array(result_args),
