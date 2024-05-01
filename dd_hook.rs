@@ -13,6 +13,8 @@ use nix::sys::signal::{sigaction, SaFlags, SigAction, SigHandler, SigSet, Signal
 use nix::unistd::alarm;
 use uuid::Uuid;
 
+// global debug mode flag to enable debug logging in the timeout alarm handler
+// DO NOT USE for any other purpose. Instead, pass debug_mode as an argument to functions.
 static mut DEBUG_MODE: bool = false;
 
 // Timeout for the injection logic in seconds
