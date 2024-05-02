@@ -183,11 +183,3 @@ release-prod-repo-package:
   script:
     - cd packaging
     - datadog-package push ${CI_ECR_IMAGE_BASE}/datadog-apm-inject:pipeline-${CI_PIPELINE_ID}-1 ./merged.tar
-  trigger:
-    project: DataDog/public-images
-    branch: main
-    strategy: depend
-  variables:
-    IMG_SOURCES: ${CI_ECR_IMAGE_BASE}/${FLAVOR}:${SANITIZED_VERSION}-${CI_PIPELINE_ID}-1
-    IMG_DESTINATIONS: ${FLAVOR#"datadog-"}-package:pipeline-${CI_PIPELINE_ID}
-    IMG_REGISTRIES: agent-qa
