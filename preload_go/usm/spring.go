@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"path/filepath"
+	"path"
 	"strings"
 
 	"go.uber.org/zap"
@@ -119,11 +119,11 @@ func (springBootParser) parseURI(locations []string, name string, profiles []str
 		}
 
 		doAppend := func(name string, profile string) {
-			name = filepath.Clean(name)
+			name = path.Clean(name)
 			if isClasspath {
-				classpaths[profile] = append(classpaths[profile], filepath.ToSlash(name))
+				classpaths[profile] = append(classpaths[profile], name)
 			} else {
-				files[profile] = append(files[profile], filepath.ToSlash(abs(name, cwd)))
+				files[profile] = append(files[profile], abs(name, cwd))
 			}
 		}
 		if strings.HasSuffix(parts[pl-1], "/") {
@@ -155,7 +155,7 @@ func newPropertySourceFromStream(rc io.Reader, filename string, filesize uint64)
 	}
 	var properties props.PropertyGetter
 	var err error
-	ext := strings.ToLower(filepath.Ext(filename))
+	ext := strings.ToLower(path.Ext(filename))
 	switch ext {
 	case ".properties":
 		properties, err = props.Read(rc)
@@ -202,23 +202,22 @@ func (s springBootParser) scanSourcesFromFileSystem(profilePatterns map[string][
 	for profile, pp := range profilePatterns {
 		for _, pattern := range pp {
 			startPath := longestPathPrefix(pattern)
-			_ = filepath.WalkDir(filepath.FromSlash(startPath), func(p string, d fs.DirEntry, err error) error {
+			_ = fs.WalkDir(s.ctx.fs, startPath, func(p string, d fs.DirEntry, err error) error {
 				if err != nil {
 					return err
 				}
-				path := filepath.ToSlash(p)
-				if !matcher.MatchStart(pattern, path) {
+				if !matcher.MatchStart(pattern, p) {
 					if d.IsDir() {
 						// skip the whole directory subtree since the prefix does not match
-						return filepath.SkipDir
+						return fs.SkipDir
 					}
 					// skip the current file
 					return nil
 				}
 				// a match is found
-				value, err := s.newPropertySourceFromFile(path)
+				value, err := s.newPropertySourceFromFile(p)
 				if err != nil {
-					s.ctx.logger.Debug("cannot parse a property source", zap.String("filename", path), zap.Error(err))
+					s.ctx.logger.Debug("cannot parse a property source", zap.String("filename", p), zap.Error(err))
 					return nil
 				}
 				arr, ok := ret[profile]

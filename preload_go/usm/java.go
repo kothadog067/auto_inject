@@ -13,10 +13,10 @@ func newJavaDetector(ctx DetectionContext) detector {
 	return &javaDetector{ctx: ctx}
 }
 
-func (jd javaDetector) detect(args []string) string {
+func (jd javaDetector) detect(args []string) (ServiceMetadata, bool) {
 	// Look for dd.service
 	if index := slices.IndexFunc(args, func(arg string) bool { return strings.HasPrefix(arg, "-Ddd.service=") }); index != -1 {
-		return strings.TrimPrefix(args[index], "-Ddd.service=")
+		return NewServiceMetadata(strings.TrimPrefix(args[index], "-Ddd.service=")), true
 	}
 	prevArgIsFlag := false
 
@@ -34,9 +34,9 @@ func (jd javaDetector) detect(args []string) string {
 				if strings.HasSuffix(arg, javaJarExtension) {
 					// try to see if the application is a spring boot archive and extract its application name
 					if springAppName, ok := NewSpringBootParser(jd.ctx).GetSpringBootAppName(a); ok {
-						return springAppName
+						return NewServiceMetadata(springAppName), true
 					}
-					return arg[:len(arg)-len(javaJarExtension)]
+					return NewServiceMetadata(arg[:len(arg)-len(javaJarExtension)]), true
 				}
 
 				if strings.HasPrefix(arg, javaApachePrefix) {
@@ -44,20 +44,20 @@ func (jd javaDetector) detect(args []string) string {
 					// and class name
 					arg = arg[len(javaApachePrefix):]
 					if idx := strings.Index(arg, "."); idx != -1 {
-						return arg[:idx]
+						return NewServiceMetadata(arg[:idx]), true
 					}
 				}
 				if idx := strings.LastIndex(arg, "."); idx != -1 && idx+1 < len(arg) {
 					// take just the class name without the package
-					return arg[idx+1:]
+					return NewServiceMetadata(arg[idx+1:]), true
 				}
 
-				return arg
+				return NewServiceMetadata(arg), true
 			}
 		}
 
 		prevArgIsFlag = hasFlagPrefix && !includesAssignment && a != javaJarFlag
 	}
 
-	return ""
+	return ServiceMetadata{}, false
 }

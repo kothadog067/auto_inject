@@ -4,7 +4,6 @@ import (
 	"io"
 	"os"
 	"path"
-	"path/filepath"
 	"strings"
 
 	"go.uber.org/zap"
@@ -20,7 +19,7 @@ func newNodeDetector(ctx DetectionContext) detector {
 	return &nodeDetector{ctx: ctx}
 }
 
-func (n nodeDetector) detect(args []string) string {
+func (n nodeDetector) detect(args []string) (ServiceMetadata, bool) {
 	skipNext := false
 	for _, a := range args {
 		if skipNext {
@@ -35,33 +34,33 @@ func (n nodeDetector) detect(args []string) string {
 			}
 		} else if strings.HasSuffix(strings.ToLower(a), ".js") {
 			cwd, _ := workingDirFromEnvs(n.ctx.envs)
-			absFile := abs(filepath.Clean(a), cwd)
+			absFile := abs(path.Clean(a), cwd)
 			if _, err := os.Stat(absFile); err == nil {
 				value, ok := n.findNameFromNearestPackageJSON(absFile)
 				if ok {
-					return value
+					return NewServiceMetadata(value), true
 				}
 				break
 			}
 		}
 	}
-	return ""
+	return ServiceMetadata{}, false
 }
 
-// FindNameFromNearestPackageJSON finds the package.json walking up from the absFilePath.
+// FindNameFromNearestPackageJSON finds the package.json walking up from the abspath.
 // if a package.json is found, returns the value of the field name if declared
 func (n nodeDetector) findNameFromNearestPackageJSON(absFilePath string) (string, bool) {
-	current := filepath.Dir(absFilePath)
-	up := filepath.Dir(current)
+	current := path.Dir(absFilePath)
+	up := path.Dir(current)
 	for run := true; run; run = current != up {
-		value, ok := n.maybeExtractServiceName(filepath.Join(current, "package.json"))
+		value, ok := n.maybeExtractServiceName(path.Join(current, "package.json"))
 		if ok {
 			return value, ok && len(value) > 0
 		}
 		current = up
 		up = path.Dir(current)
 	}
-	value, ok := n.maybeExtractServiceName(filepath.Join(current, "package.json")) // this is for the root folder
+	value, ok := n.maybeExtractServiceName(path.Join(current, "package.json")) // this is for the root folder
 	return value, ok && len(value) > 0
 
 }

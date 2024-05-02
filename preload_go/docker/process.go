@@ -359,8 +359,11 @@ func (cpf ConfigPropsFinder) FindEnvAndService(pi preload_go.ProcessInfo) (prelo
 	}
 
 	return preload_go.ConfigProps{
-		Env:                  env,
-		Service:              service,
+		Env: env,
+		ServiceProps: preload_go.ServiceProps{
+			DDName:    service,
+			ConfigKey: service,
+		},
 		Version:              version,
 		ServiceNameGenerated: serviceNameGenerated,
 		ContainerProps: preload_go.ContainerProps{

@@ -78,8 +78,11 @@ func Test_maybeAddVars(t *testing.T) {
 		{
 			name: "add_all",
 			props: preload_go.ConfigProps{
-				Env:     "dev",
-				Service: "dd-agent",
+				Env: "dev",
+				ServiceProps: preload_go.ServiceProps{
+					DDName:    "dd-agent",
+					ConfigKey: "dd-agent",
+				},
 				Version: "7",
 			},
 			envVars: []string{"FOO=BAR"},
@@ -92,8 +95,11 @@ func Test_maybeAddVars(t *testing.T) {
 		{
 			name: "add_none",
 			props: preload_go.ConfigProps{
-				Env:     "dev",
-				Service: "dd-agent",
+				Env: "dev",
+				ServiceProps: preload_go.ServiceProps{
+					DDName:    "dd-agent",
+					ConfigKey: "dd-agent",
+				},
 				Version: "7",
 			},
 			envVars: []string{
@@ -188,8 +194,11 @@ func TestDefaultConfigurator_buildLocalDocMounts(t *testing.T) {
 			name: "add_1",
 			cr:   preload_go.DocumentConfigReader{Path: "/opt/ddog/{env}/{service}-{version}.yml"},
 			props: preload_go.ConfigProps{
-				Env:     "dev",
-				Service: "dd-agent",
+				Env: "dev",
+				ServiceProps: preload_go.ServiceProps{
+					DDName:    "dd-agent",
+					ConfigKey: "dd-agent",
+				},
 				Version: "7",
 			},
 			mounts: []specs.Mount{
@@ -210,8 +219,11 @@ func TestDefaultConfigurator_buildLocalDocMounts(t *testing.T) {
 				},
 			},
 			props: preload_go.ConfigProps{
-				Env:     "dev",
-				Service: "dd-agent",
+				Env: "dev",
+				ServiceProps: preload_go.ServiceProps{
+					DDName:    "dd-agent",
+					ConfigKey: "dd-agent",
+				},
 				Version: "7",
 			},
 			mounts: []specs.Mount{
@@ -233,8 +245,11 @@ func TestDefaultConfigurator_buildLocalDocMounts(t *testing.T) {
 			name: "add_none",
 			cr:   preload_go.DefaultConfigReader{},
 			props: preload_go.ConfigProps{
-				Env:     "dev",
-				Service: "dd-agent",
+				Env: "dev",
+				ServiceProps: preload_go.ServiceProps{
+					DDName:    "dd-agent",
+					ConfigKey: "dd-agent",
+				},
 				Version: "7",
 			},
 			mounts: nil,

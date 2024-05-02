@@ -592,9 +592,9 @@ func TestBuildPackJava_Match(t *testing.T) {
 		{
 			name: "works",
 			props: ConfigProps{
-				Env:     "",
-				Service: "",
-				Version: "",
+				Env:          "",
+				ServiceProps: ServiceProps{},
+				Version:      "",
 				ContainerProps: ContainerProps{
 					Labels: map[string]string{
 						"io.buildpacks.build.metadata": `{"buildpacks":[{"id":"paketo-buildpacks/ca-certificates","version":"3.6.0","homepage":"https://github.com/paketo-buildpacks/ca-certificates"},{"id":"paketo-buildpacks/bellsoft-liberica","version":"9.11.0","homepage":"https://github.com/paketo-buildpacks/bellsoft-liberica"},{"id":"paketo-buildpacks/syft","version":"1.26.0","homepage":"https://github.com/paketo-buildpacks/syft"},{"id":"paketo-buildpacks/executable-jar","version":"6.6.2","homepage":"https://github.com/paketo-buildpacks/executable-jar"},{"id":"paketo-buildpacks/dist-zip","version":"5.5.2","homepage":"https://github.com/paketo-buildpacks/dist-zip"},{"id":"paketo-buildpacks/spring-boot","version":"5.23.0","homepage":"https://github.com/paketo-buildpacks/spring-boot"}],"launcher":{"version":"0.16.0","source":{"git":{"repository":"github.com/buildpacks/lifecycle","commit":"1398dfa3"}}},"processes":[{"type":"executable-jar","command":"java","args":["org.springframework.boot.loader.JarLauncher"],"direct":true,"buildpackID":"paketo-buildpacks/executable-jar"},{"type":"task","command":"java","args":["org.springframework.boot.loader.JarLauncher"],"direct":true,"buildpackID":"paketo-buildpacks/executable-jar"},{"type":"web","command":"java","args":["org.springframework.boot.loader.JarLauncher"],"direct":true,"buildpackID":"paketo-buildpacks/executable-jar"}],"buildpack-default-process-type":"web"}`,
@@ -606,9 +606,9 @@ func TestBuildPackJava_Match(t *testing.T) {
 		{
 			name: "missing",
 			props: ConfigProps{
-				Env:     "",
-				Service: "",
-				Version: "",
+				Env:          "",
+				ServiceProps: ServiceProps{},
+				Version:      "",
 				ContainerProps: ContainerProps{
 					Labels: map[string]string{},
 				},
@@ -618,9 +618,9 @@ func TestBuildPackJava_Match(t *testing.T) {
 		{
 			name: "bad_json",
 			props: ConfigProps{
-				Env:     "",
-				Service: "",
-				Version: "",
+				Env:          "",
+				ServiceProps: ServiceProps{},
+				Version:      "",
 				ContainerProps: ContainerProps{
 					Labels: map[string]string{
 						"io.buildpacks.build.metadata": `{"buildpac`,

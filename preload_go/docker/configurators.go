@@ -215,8 +215,8 @@ func maybeAddVars(props preload_go.ConfigProps, vars []string) []string {
 	if !hasEnv && props.Env != "" {
 		out = append(out, "DD_ENV="+props.Env)
 	}
-	if !hasService && props.Service != "" {
-		out = append(out, "DD_SERVICE="+props.Service)
+	if !hasService && props.ServiceProps.DDName != "" && len(props.ServiceProps.Names) == 0 {
+		out = append(out, "DD_SERVICE="+props.ServiceProps.DDName)
 	}
 	if !hasVersion && props.Version != "" {
 		out = append(out, "DD_VERSION="+props.Version)

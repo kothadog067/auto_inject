@@ -12,6 +12,8 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/stretchr/testify/require"
+
 	"go.uber.org/zap"
 
 	"github.com/google/go-cmp/cmp"
@@ -205,9 +207,14 @@ func TestExtractServiceMetadata(t *testing.T) {
 				testFs = &RealFs{}
 			}
 
-			meta := ExtractServiceMetadata(NewDetectionContext(zap.NewNop(), tt.cmdline, tt.envs, testFs))
-			if diff := cmp.Diff(tt.expectedServiceTag, meta.ServiceContext); diff != "" {
-				t.Error(diff)
+			meta, ok := ExtractServiceMetadata(NewDetectionContext(zap.NewNop(), tt.cmdline, tt.envs, testFs))
+			if len(tt.expectedServiceTag) == 0 {
+				require.False(t, ok)
+			} else {
+				require.True(t, ok)
+				if diff := cmp.Diff(tt.expectedServiceTag, meta.Name); diff != "" {
+					t.Error(diff)
+				}
 			}
 		})
 	}

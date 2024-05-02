@@ -189,7 +189,7 @@ func (cle CommandLineEvaluator) findLangAndOffset(configLanguage string, props C
 func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, pi ProcessInfo, cr ConfigReader) (_ ProcessInfoResult, err error) {
 	info := telemetryInfo{
 		si: telemetry.ServiceInfo{
-			Service: props.Service,
+			Service: props.ServiceProps.ConfigKey,
 			Env:     props.Env,
 			Version: props.Version,
 		},
@@ -243,7 +243,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 
 	// remove the generated service name if we shouldn't generate one
 	if props.ServiceNameGenerated && !lp.GenerateDDService(pi.Args, pi.Envs) {
-		props.Service = ""
+		props.ServiceProps.DDName = ""
 		props.ServiceNameGenerated = false
 	}
 
@@ -270,8 +270,8 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	}
 
 	// add any found DD_ENV, DD_SERVICE, DD_VERSION
-	if props.Service != "" {
-		additionalEnvs = append(additionalEnvs, "DD_SERVICE="+props.Service)
+	if props.ServiceProps.DDName != "" {
+		additionalEnvs = append(additionalEnvs, "DD_SERVICE="+props.ServiceProps.DDName)
 	}
 	if props.Env != "" {
 		additionalEnvs = append(additionalEnvs, "DD_ENV="+props.Env)

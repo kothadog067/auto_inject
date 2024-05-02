@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -67,7 +66,7 @@ func TestParseUri(t *testing.T) {
 			locations:  defaultLocations,
 			configName: defaultConfigName,
 			profiles:   nil,
-			cwd:        filepath.FromSlash("/opt/somewhere/"),
+			cwd:        "/opt/somewhere/",
 			expectedFileSystemLocations: map[string][]string{
 				"": {
 					"/opt/somewhere/application.properties",
@@ -97,7 +96,7 @@ func TestParseUri(t *testing.T) {
 			locations:  "file:/opt/anotherdir/anotherfile.properties;file:./",
 			configName: "custom",
 			profiles:   []string{"prod"},
-			cwd:        filepath.FromSlash("/opt/somewhere/"),
+			cwd:        "/opt/somewhere/",
 			expectedFileSystemLocations: map[string][]string{
 				"prod": {
 					"/opt/somewhere/custom-prod.properties",

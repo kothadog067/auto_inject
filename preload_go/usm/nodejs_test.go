@@ -1,7 +1,6 @@
 package usm
 
 import (
-	"path/filepath"
 	"testing"
 
 	"go.uber.org/zap"
@@ -34,9 +33,7 @@ func TestFindNameFromNearestPackageJSON(t *testing.T) {
 	instance := &nodeDetector{ctx: DetectionContext{logger: zap.NewNop(), fs: &RealFs{}}}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			abs, err := filepath.Abs(filepath.Clean(tt.path))
-			assert.NoError(t, err)
-			value, ok := instance.findNameFromNearestPackageJSON(abs)
+			value, ok := instance.findNameFromNearestPackageJSON(tt.path)
 			assert.Equal(t, len(tt.expected) > 0, ok)
 			assert.Equal(t, tt.expected, value)
 		})

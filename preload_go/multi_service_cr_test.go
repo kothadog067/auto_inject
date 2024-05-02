@@ -68,9 +68,9 @@ func TestMultiServiceConfigReader_GetConfig(t *testing.T) {
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			cfg, _ := micr.GetConfig(context.Background(), ConfigProps{
-				Env:     "",
-				Service: "",
-				Version: "",
+				Env:          "",
+				ServiceProps: ServiceProps{},
+				Version:      "",
 				ProcessProps: ProcessProps{
 					Path: d.path,
 					Args: d.args,

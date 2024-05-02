@@ -147,7 +147,10 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 			target:   "",
 			configProps: &ConfigProps{
 				ServiceNameGenerated: true,
-				Service:              "catalina",
+				ServiceProps: ServiceProps{
+					DDName:    "catalina",
+					ConfigKey: "catalina",
+				},
 			},
 			pi: ProcessInfo{
 				FileName: "java",
@@ -448,8 +451,11 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 				Args:     []string{"/cnb/process/web"},
 			},
 			configProps: &ConfigProps{
-				Env:     "dev",
-				Service: "test-image",
+				Env: "dev",
+				ServiceProps: ServiceProps{
+					DDName:    "test-image",
+					ConfigKey: "test-image",
+				},
 				Version: "0.1",
 				ContainerProps: ContainerProps{
 					Labels: map[string]string{

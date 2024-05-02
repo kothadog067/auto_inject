@@ -66,9 +66,9 @@ func TestMultiImageConfigReader_GetConfig(t *testing.T) {
 		t.Run(d.name, func(t *testing.T) {
 			_, _, shortName, tag, _ := SplitImageName(d.imageName)
 			cfg, _ := micr.GetConfig(context.Background(), preload_go.ConfigProps{
-				Env:     "",
-				Service: "",
-				Version: "",
+				Env:          "",
+				ServiceProps: preload_go.ServiceProps{},
+				Version:      "",
 				ContainerProps: preload_go.ContainerProps{
 					Labels:    nil,
 					Name:      d.imageName,

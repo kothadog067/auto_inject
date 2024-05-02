@@ -145,9 +145,9 @@ func TestBucketConfigReader_GetConfig(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			bcr := BucketConfigReader{Url: tt.inputURL}
 			actualConfig, err := bcr.GetConfig(context.TODO(), ConfigProps{
-				Env:     tt.inputEnv,
-				Service: tt.inputService,
-				Version: "",
+				Env:          tt.inputEnv,
+				ServiceProps: ServiceProps{ConfigKey: tt.inputService},
+				Version:      "",
 			})
 			if (err != nil) != tt.wantErr {
 				t.Errorf("BucketConfigReader.GetConfig() error = %v, wantErr %v", err, tt.wantErr)

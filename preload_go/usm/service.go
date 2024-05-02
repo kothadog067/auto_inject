@@ -3,7 +3,9 @@ package usm
 import (
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -20,12 +22,28 @@ const (
 )
 
 type ServiceMetadata struct {
-	Cmdline        []string
-	ServiceContext string
+	Name            string
+	AdditionalNames []string
+	// for future usage: we can detect also the type, vendor, frameworks, etc
+}
+
+func NewServiceMetadata(name string, additional ...string) ServiceMetadata {
+	if len(additional) > 1 {
+		// names are discovered in unpredictable order. We need to keep them sorted if we're going to join them
+		slices.Sort(additional)
+	}
+	return ServiceMetadata{Name: name, AdditionalNames: additional}
+}
+
+func (s ServiceMetadata) GetServiceKey() string {
+	if len(s.AdditionalNames) > 0 {
+		return strings.Join(s.AdditionalNames, "_")
+	}
+	return s.Name
 }
 
 type detector interface {
-	detect(remainingArgs []string) string
+	detect(remainingArgs []string) (ServiceMetadata, bool)
 }
 
 type pythonDetector struct {
@@ -71,11 +89,11 @@ func workingDirFromEnvs(envs []string) (string, bool) {
 }
 
 // abs returns the path itself if already absolute or the absolute path by joining cwd with path
-func abs(path string, cwd string) string {
-	if filepath.IsAbs(path) || len(cwd) == 0 {
-		return path
+func abs(p string, cwd string) string {
+	if path.IsAbs(p) || len(cwd) == 0 {
+		return p
 	}
-	return filepath.Join(cwd, path)
+	return path.Join(cwd, p)
 }
 
 // canSafelyParse determines if a file's size is less than the maximum allowed to prevent OOM when parsing.
@@ -100,12 +118,10 @@ var binsWithContext = map[string]detectorCreatorFn{
 	"node":      newNodeDetector,
 }
 
-func ExtractServiceMetadata(ctx DetectionContext) *ServiceMetadata {
+func ExtractServiceMetadata(ctx DetectionContext) (ServiceMetadata, bool) {
 	cmd := ctx.args
 	if len(cmd) == 0 || len(cmd[0]) == 0 {
-		return &ServiceMetadata{
-			Cmdline: cmd,
-		}
+		return ServiceMetadata{}, false
 	}
 
 	exe := cmd[0]
@@ -127,11 +143,7 @@ func ExtractServiceMetadata(ctx DetectionContext) *ServiceMetadata {
 	}
 
 	if detectorProvider, ok := binsWithContext[exe]; ok {
-		tag := detectorProvider(ctx).detect(cmd[1:])
-		return &ServiceMetadata{
-			Cmdline:        cmd,
-			ServiceContext: tag,
-		}
+		return detectorProvider(ctx).detect(cmd[1:])
 	}
 
 	// trim trailing file extensions
@@ -139,10 +151,7 @@ func ExtractServiceMetadata(ctx DetectionContext) *ServiceMetadata {
 		exe = exe[:i]
 	}
 
-	return &ServiceMetadata{
-		Cmdline:        cmd,
-		ServiceContext: exe,
-	}
+	return NewServiceMetadata(exe), true
 }
 
 func removeFilePath(s string) string {
@@ -179,7 +188,7 @@ func parseExeStartWithSymbol(exe string) string {
 	return result
 }
 
-func (simpleDetector) detect(args []string) string {
+func (simpleDetector) detect(args []string) (ServiceMetadata, bool) {
 	// In most cases, the best context is the first non-argument / environment variable, if it exists
 	var prevArgIsFlag bool
 
@@ -189,17 +198,17 @@ func (simpleDetector) detect(args []string) string {
 
 		if !shouldSkipArg {
 			if c := trimColonRight(removeFilePath(a)); isRuneLetterAt(c, 0) {
-				return c
+				return NewServiceMetadata(c), true
 			}
 		}
 
 		prevArgIsFlag = hasFlagPrefix
 	}
 
-	return ""
+	return ServiceMetadata{}, false
 }
 
-func (pythonDetector) detect(args []string) string {
+func (pythonDetector) detect(args []string) (ServiceMetadata, bool) {
 	var (
 		prevArgIsFlag bool
 		moduleFlag    bool
@@ -212,7 +221,7 @@ func (pythonDetector) detect(args []string) string {
 
 		if !shouldSkipArg || moduleFlag {
 			if c := trimColonRight(removeFilePath(a)); isRuneLetterAt(c, 0) {
-				return c
+				return NewServiceMetadata(c), true
 			}
 		}
 
@@ -223,7 +232,7 @@ func (pythonDetector) detect(args []string) string {
 		prevArgIsFlag = hasFlagPrefix
 	}
 
-	return ""
+	return ServiceMetadata{}, false
 }
 
 type RealFs struct{}

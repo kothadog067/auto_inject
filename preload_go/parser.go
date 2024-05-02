@@ -63,11 +63,20 @@ type ConfigReader interface {
 
 type ConfigProps struct {
 	Env                  string
-	Service              string
+	ServiceProps         ServiceProps
 	Version              string
 	ProcessProps         ProcessProps
 	ContainerProps       ContainerProps
 	ServiceNameGenerated bool
+}
+
+type ServiceProps struct {
+	// ConfigKey is a key derived from names to lookup the configuration
+	ConfigKey string
+	// DDName is the service name as should be provided through DD_SERVICE
+	DDName string
+	// Names contains discovered services in case of multi service
+	Names []string
 }
 
 type ProcessProps struct {
@@ -126,23 +135,26 @@ func (u USMConfigPropsFinder) FindEnvAndService(pi ProcessInfo) (ConfigProps, er
 		}
 		if strings.HasPrefix(v, "DD_SERVICE=") {
 			_, val, _ := strings.Cut(v, "=")
-			props.Service = val
+			props.ServiceProps.ConfigKey = val
+			props.ServiceProps.DDName = val
 		}
 		if strings.HasPrefix(v, "DD_VERSION=") {
 			_, val, _ := strings.Cut(v, "=")
 			props.Version = val
 		}
 	}
-	if props.Service == "" && u.GenerateDDService {
+	if props.ServiceProps.ConfigKey == "" && u.GenerateDDService {
 		u.Logger.Debug("using USM algorithm for service name")
-		meta := usm.ExtractServiceMetadata(usm.NewDetectionContext(u.Logger, pi.Args, pi.Envs, usm.RealFs{}))
-		if meta != nil {
-			props.Service = meta.ServiceContext
-			if len(props.Service) > 0 {
+		if meta, ok := usm.ExtractServiceMetadata(usm.NewDetectionContext(u.Logger, pi.Args, pi.Envs, usm.RealFs{})); ok {
+			props.ServiceProps.DDName = meta.Name
+			props.ServiceProps.ConfigKey = meta.GetServiceKey()
+			props.ServiceProps.Names = meta.AdditionalNames
+			if len(props.ServiceProps.DDName) > 0 && len(props.ServiceProps.Names) == 0 {
+				// can only infer a service name if we are not in multiservice case
 				props.ServiceNameGenerated = true
 			}
 		}
-		u.Logger.Debug("usm name", zap.String("service_name", props.Service))
+		u.Logger.Debug("usm name", zap.String("service_name", props.ServiceProps.DDName), zap.Strings("additional_services", props.ServiceProps.Names))
 	}
 	u.Logger.Debug("props values", zap.Any("props", props))
 	return props, nil

@@ -485,9 +485,9 @@ func TestMultiConfigReader_ConfigPaths(t *testing.T) {
 		"/etc/ddoc/configs/dev/dd-agent-7.yml",
 	}
 	paths, err := mcr.ConfigPaths(ConfigProps{
-		Env:     "dev",
-		Service: "dd-agent",
-		Version: "7",
+		Env:          "dev",
+		ServiceProps: ServiceProps{ConfigKey: "dd-agent"},
+		Version:      "7",
 	})
 	if err != nil {
 		t.Error(err)

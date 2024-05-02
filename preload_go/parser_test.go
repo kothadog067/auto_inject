@@ -38,8 +38,11 @@ func TestUSM_FindEnvAndService(t *testing.T) {
 				Envs: []string{"DD_SERVICE=my_service", "DD_VERSION=1.0"},
 			},
 			props: ConfigProps{
-				Env:     "prod",
-				Service: "my_service",
+				Env: "prod",
+				ServiceProps: ServiceProps{
+					DDName:    "my_service",
+					ConfigKey: "my_service",
+				},
 				Version: "1.0",
 			},
 		},
@@ -54,8 +57,11 @@ func TestUSM_FindEnvAndService(t *testing.T) {
 				Envs: []string{"DD_ENV=dev", "DD_SERVICE=my_service", "DD_VERSION=1.0"},
 			},
 			props: ConfigProps{
-				Env:     "dev",
-				Service: "my_service",
+				Env: "dev",
+				ServiceProps: ServiceProps{
+					DDName:    "my_service",
+					ConfigKey: "my_service",
+				},
 				Version: "1.0",
 			},
 		},
@@ -72,9 +78,11 @@ func TestUSM_FindEnvAndService(t *testing.T) {
 				Envs:     []string{"DD_SERVICE=my_service", "DD_VERSION=1.0"},
 			},
 			props: ConfigProps{
-				Env:     "prod",
-				Service: "my_service",
-				Version: "1.0",
+				Env: "prod",
+				ServiceProps: ServiceProps{
+					DDName:    "my_service",
+					ConfigKey: "my_service",
+				}, Version: "1.0",
 				ProcessProps: ProcessProps{
 					Path: "/usr/bin/sudo",
 					Args: []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
@@ -92,7 +100,10 @@ func TestUSM_FindEnvAndService(t *testing.T) {
 				Args:     []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
 			},
 			props: ConfigProps{
-				Service: "myApp",
+				ServiceProps: ServiceProps{
+					DDName:    "myApp",
+					ConfigKey: "myApp",
+				},
 				ProcessProps: ProcessProps{
 					Path: "/usr/bin/sudo",
 					Args: []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
@@ -111,7 +122,7 @@ func TestUSM_FindEnvAndService(t *testing.T) {
 				Args:     []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
 			},
 			props: ConfigProps{
-				Service: "",
+				ServiceProps: ServiceProps{},
 				ProcessProps: ProcessProps{
 					Path: "/usr/bin/sudo",
 					Args: []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},

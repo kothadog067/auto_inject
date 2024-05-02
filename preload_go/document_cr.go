@@ -65,7 +65,7 @@ func (dcr DocumentConfigReader) ConfigPath(props ConfigProps) (string, error) {
 
 	// do variable substitution
 	fullPath = strings.ReplaceAll(fullPath, "{env}", props.Env)
-	fullPath = strings.ReplaceAll(fullPath, "{service}", props.Service)
+	fullPath = strings.ReplaceAll(fullPath, "{service}", props.ServiceProps.ConfigKey)
 	fullPath = strings.ReplaceAll(fullPath, "{version}", props.Version)
 	return fullPath, nil
 }

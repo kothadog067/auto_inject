@@ -101,8 +101,11 @@ func TestUploadLocalTestConfigs(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			bcr := BucketConfigReader{tt.inputURL}
 			actualConfig, err := bcr.GetConfig(context.TODO(), ConfigProps{
-				Env:     tt.inputEnv,
-				Service: tt.inputService,
+				Env: tt.inputEnv,
+				ServiceProps: ServiceProps{
+					ConfigKey: tt.inputService,
+					DDName:    tt.inputService,
+				},
 				Version: "",
 			})
 			if (err != nil) != tt.wantErr {
