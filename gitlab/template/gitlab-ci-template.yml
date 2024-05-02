@@ -174,7 +174,7 @@ oci-internal-publish:
 
 oci-internal-test-ecr-publish:
   stage: package
-  needs: [ .oci-internal-publish ]
+  needs: [ oci-internal-publish ]
   rules:
     - if: $INJECT_VERSION
       when: on_success
