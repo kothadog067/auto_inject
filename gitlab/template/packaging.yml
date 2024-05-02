@@ -182,4 +182,5 @@ release-prod-repo-package:
     - go install github.com/DataDog/datadog-packages/cmd/datadog-package@latest
   script:
     - cd packaging
+    - datadog-package merge *${PACKAGE_FILTER}*.tar
     - datadog-package push ${CI_ECR_IMAGE_BASE}/datadog-apm-inject:pipeline-${CI_PIPELINE_ID}-1 ./merged.tar
