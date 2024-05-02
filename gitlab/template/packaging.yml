@@ -180,22 +180,9 @@ release-prod-repo-package:
     - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ddbuild.io/DataDog/".insteadOf "https://github.com/DataDog/"
     - go env -w GOPRIVATE=github.com/DataDog/*
     - go install github.com/DataDog/datadog-packages/cmd/datadog-package@latest
-    - go install github.com/awslabs/amazon-ecr-credential-helper/ecr-login/cli/docker-credential-ecr-login@latest
+  script:
     - cd packaging
-    - if [ ! -f "$PRODUCT_NAME.version" ] ; then echo "$PRODUCT_NAME.version not found" ; exit 1; fi
-    - export VERSION=$(<$PRODUCT_NAME.version)
-    - if [ -z "$PACKAGE_FILTER" ] ; then first_sub=${PRODUCT_NAME##*_}; export PACKAGE_FILTER=${first_sub##*-}; fi # strips to last _ or -
-    - ls
-    - >
-      if ! compgen -G "*${PACKAGE_FILTER}*.tar" > /dev/null; then
-        echo "No packages matching '*${PACKAGE_FILTER}*.tar' found"
-        exit 1
-      fi
-    - export RAW_FLAVOR=$(ls *${PACKAGE_FILTER}*.tar | head -n1)
-    - export FLAVOR=${RAW_FLAVOR%%-$VERSION*}
-    - datadog-package merge *${PACKAGE_FILTER}*.tar
-    - export SANITIZED_VERSION="${VERSION//\~/-}"
-    - datadog-package push ${CI_ECR_IMAGE_BASE}/${FLAVOR}:${SANITIZED_VERSION}-${CI_PIPELINE_ID}-1 ./merged.tar
+    - datadog-package push ${CI_ECR_IMAGE_BASE}/datadog-apm-inject:pipeline-${CI_PIPELINE_ID}-1 ./merged.tar
   trigger:
     project: DataDog/public-images
     branch: main

@@ -172,6 +172,26 @@ oci-internal-publish:
   variables: 
     PRODUCT_NAME: auto_inject
 
+oci-internal-test-ecr-publish:
+  stage: package
+  needs: [ .oci-internal-publish ]
+  rules:
+    - if: $INJECT_VERSION
+      when: on_success
+    - if: $CI_COMMIT_TAG =~ /^inject.*/
+      when: on_success
+    - when: manual
+      allow_failure: true
+  trigger:
+    project: DataDog/public-images
+    branch: main
+    strategy: depend
+  variables:
+    IMG_SOURCES: registry.ddbuild.io/ci/remote-updates/datadog-apm-inject:pipeline-${CI_PIPELINE_ID}-1
+    IMG_DESTINATIONS: datadog-apm-inject:pipeline-${CI_PIPELINE_ID}
+    IMG_REGISTRIES: agent-qa
+
+
 onboarding_tests_host:
   extends: .base_job_onboarding_tests
   stage: package
