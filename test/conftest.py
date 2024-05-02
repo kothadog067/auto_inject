@@ -108,6 +108,7 @@ ADD ./Cargo.toml ./Cargo.lock /src/
 # Create dummy file to prebuild the dependencies
 RUN touch dd_hook.rs
 RUN cargo fetch
+ENV INSTALL_PATH=/opt/datadog/apm
 RUN cargo build
 # Add only rust files to improve caching
 ADD *.rs /src

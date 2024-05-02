@@ -5,6 +5,7 @@ use std::fs::File;
 use std::io::{self, BufRead, BufReader, Seek};
 use std::mem;
 use std::os::unix::process::CommandExt;
+use std::path::Path;
 use std::process::Command;
 use std::ptr;
 
@@ -26,6 +27,8 @@ static mut ENVP: *const *const c_char = ptr::null();
 static mut REAL_EXECVE: Option<
     unsafe extern "C" fn(*const c_char, *const *const c_char, *const *const c_char) -> c_int,
 > = None;
+
+static INSTALL_PATH: &str = env!("INSTALL_PATH");
 
 macro_rules! debugln {
     ($debug_mode:expr, $($arg:tt)*) => {
@@ -103,7 +106,8 @@ fn datadog_hook(
     }
 
     debugln!(debug, "calling go processor");
-    let _child = Command::new("/opt/datadog/apm/inject/process")
+    let process_path = Path::new(INSTALL_PATH).join("inject").join("process");
+    let _child = Command::new(process_path)
         .arg0(guid.as_str())
         .args(&process_args)
         .envs(envs.clone())
