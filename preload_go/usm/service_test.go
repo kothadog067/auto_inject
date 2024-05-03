@@ -8,22 +8,22 @@ package usm
 import (
 	"archive/zip"
 	"bytes"
+	"errors"
 	"io/fs"
+	"path"
 	"testing"
 	"testing/fstest"
 
 	"github.com/stretchr/testify/require"
 
 	"go.uber.org/zap"
-
-	"github.com/google/go-cmp/cmp"
 )
 
 const (
 	springBootApp = "app/app.jar"
 )
 
-func mockfs(t *testing.T) fs.FS {
+func mockfs(t *testing.T) fs.SubFS {
 	writer := bytes.NewBuffer(nil)
 	createMockSpringBootApp(t, writer)
 	// use test data e mock data together
@@ -34,11 +34,12 @@ func mockfs(t *testing.T) fs.FS {
 
 func TestExtractServiceMetadata(t *testing.T) {
 	tests := []struct {
-		name               string
-		cmdline            []string
-		envs               []string
-		fs                 fs.FS
-		expectedServiceTag string
+		name                       string
+		cmdline                    []string
+		envs                       []string
+		fs                         fs.SubFS
+		expectedServiceTag         string
+		expectedAdditionalServices []string
 	}{
 		{
 			name:               "empty",
@@ -54,6 +55,13 @@ func TestExtractServiceMetadata(t *testing.T) {
 			name: "single arg executable",
 			cmdline: []string{
 				"./my-server.sh",
+			},
+			expectedServiceTag: "my-server",
+		},
+		{
+			name: "single arg executable with special chars",
+			cmdline: []string{
+				"./-my-server.sh-",
 			},
 			expectedServiceTag: "my-server",
 		},
@@ -192,6 +200,83 @@ func TestExtractServiceMetadata(t *testing.T) {
 			expectedServiceTag: "default-app",
 		},
 		{
+			name: "wildfly 18 standalone",
+			cmdline: []string{"home/app/.sdkman/candidates/java/17.0.4.1-tem/bin/java",
+				"-D[Standalone]",
+				"-server",
+				"-Xms64m",
+				"-Xmx512m",
+				"-XX:MetaspaceSize=96M",
+				"-XX:MaxMetaspaceSize=256m",
+				"-Djava.net.preferIPv4Stack=true",
+				"-Djboss.modules.system.pkgs=org.jboss.byteman",
+				"-Djava.awt.headless=true",
+				"--add-exports=java.base/sun.nio.ch=ALL-UNNAMED",
+				"--add-exports=jdk.unsupported/sun.misc=ALL-UNNAMED",
+				"--add-exports=jdk.unsupported/sun.reflect=ALL-UNNAMED",
+				"-Dorg.jboss.boot.log.file=testdata/jboss/standalone/log/server.log",
+				"-Dlogging.configuration=file:testdata/jboss/standalone/configuration/logging.properties",
+				"-jar",
+				"testdata/jboss/jboss-modules.jar",
+				"-mp",
+				"testdata/jboss/modules",
+				"org.jboss.as.standalone",
+				"-Djboss.home.dir=testdata/jboss",
+				"-Djboss.server.base.dir=testdata/jboss/standalone"},
+			fs:                         RealFs{},
+			expectedServiceTag:         "jboss-modules",
+			expectedAdditionalServices: []string{"my-jboss-webapp", "some_context_root", "web3"},
+		},
+		{
+			name: "wildfly 18 domain",
+			cmdline: []string{"/home/app/.sdkman/candidates/java/17.0.4.1-tem/bin/java",
+				"--add-exports=java.base/sun.nio.ch=ALL-UNNAMED",
+				"--add-exports=jdk.unsupported/sun.reflect=ALL-UNNAMED",
+				"--add-exports=jdk.unsupported/sun.misc=ALL-UNNAMED",
+				"-D[Server:server-one]",
+				"-D[pcid:780891833]",
+				"-Xms64m",
+				"-Xmx512m",
+				"-server",
+				"-XX:MetaspaceSize=96m",
+				"-XX:MaxMetaspaceSize=256m",
+				"-Djava.awt.headless=true",
+				"-Djava.net.preferIPv4Stack=true",
+				"-Djboss.home.dir=testdata/jboss",
+				"-Djboss.modules.system.pkgs=org.jboss.byteman",
+				"-Djboss.server.log.dir=testdata/jboss/domain/servers/server-one/log",
+				"-Djboss.server.temp.dir=testdata/jboss/domain/servers/server-one/tmp",
+				"-Djboss.server.data.dir=testdata/jboss/domain/servers/server-one/data",
+				"-Dorg.jboss.boot.log.file=testdata/jboss/domain/servers/server-one/log/server.log",
+				"-Dlogging.configuration=file:testdata/jboss/domain/configuration/default-server-logging.properties",
+				"-jar",
+				"testdata/jboss/jboss-modules.jar",
+				"-mp",
+				"testdata/jboss/modules",
+				"org.jboss.as.server"},
+			expectedServiceTag:         "jboss-modules",
+			expectedAdditionalServices: []string{"web3", "web4"},
+		},
+		{
+			name: "weblogic 12",
+			cmdline: []string{"/u01/jdk/bin/java",
+				"-Djava.security.egd=file:/dev/./urandom",
+				"-cp",
+				"/u01/oracle/wlserver/server/lib/weblogic-launcher.jar",
+				"-Dlaunch.use.env.classpath=true",
+				"-Dweblogic.Name=AdminServer",
+				"-Djava.security.policy=/u01/oracle/wlserver/server/lib/weblogic.policy",
+				"-Djava.system.class.loader=com.oracle.classloader.weblogic.LaunchClassLoader",
+				"-javaagent:/u01/oracle/wlserver/server/lib/debugpatch-agent.jar",
+				"-da",
+				"-Dwls.home=/u01/oracle/wlserver/server",
+				"-Dweblogic.home=/u01/oracle/wlserver/server",
+				"weblogic.Server"},
+			envs:                       []string{"PWD=testdata/weblogic"},
+			expectedServiceTag:         "Server",
+			expectedAdditionalServices: []string{"my_context", "sample4", "some_context_root"},
+		},
+		{
 			name: "java with dd_service as system property",
 			cmdline: []string{
 				"/usr/bin/java", "-Ddd.service=custom", "-jar", "app.jar",
@@ -212,9 +297,8 @@ func TestExtractServiceMetadata(t *testing.T) {
 				require.False(t, ok)
 			} else {
 				require.True(t, ok)
-				if diff := cmp.Diff(tt.expectedServiceTag, meta.Name); diff != "" {
-					t.Error(diff)
-				}
+				require.Equal(t, tt.expectedServiceTag, meta.Name)
+				require.Equal(t, tt.expectedAdditionalServices, meta.AdditionalNames)
 			}
 		})
 	}
@@ -227,4 +311,62 @@ func writeFile(writer *zip.Writer, name string, content string) error {
 	}
 	_, err = w.Write([]byte(content))
 	return err
+}
+
+type chainedFS struct {
+	chain []fs.FS
+}
+
+func (c chainedFS) Open(name string) (fs.File, error) {
+	var err error
+	for _, current := range c.chain {
+		var f fs.File
+		f, err = current.Open(name)
+		if err == nil {
+			return f, nil
+		}
+	}
+	return nil, err
+}
+
+func (c chainedFS) Sub(dir string) (fs.FS, error) {
+	for _, current := range c.chain {
+		if sub, ok := current.(fs.SubFS); ok {
+			return sub.Sub(dir)
+		}
+	}
+	return nil, errors.New("no suitable SubFS in the chain")
+}
+
+type shadowFS struct {
+	filesystem fs.FS
+	parent     fs.FS
+	globs      []string
+}
+
+func (s shadowFS) Open(name string) (fs.File, error) {
+	var fsys fs.FS
+	if s.parent != nil {
+		fsys = s.parent
+	} else {
+		fsys = s.filesystem
+	}
+	for _, current := range s.globs {
+		ok, err := path.Match(current, name)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			return nil, fs.ErrNotExist
+		}
+	}
+	return fsys.Open(name)
+}
+
+func (s shadowFS) Sub(dir string) (fs.FS, error) {
+	fsys, err := fs.Sub(s.filesystem, dir)
+	if err != nil {
+		return nil, err
+	}
+	return shadowFS{filesystem: fsys, parent: s}, nil
 }

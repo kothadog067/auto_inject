@@ -280,3 +280,7 @@ Diferent actions are taken depending on the event:
 The script will create a gitlab-ci-build.yml file with the correct INJECT_VERSION value to be used in the build pipeline:
  - If the INJECT_VERSION is not available, the script will create the gitlab-ci-build.yml file with the default INJECT_VERSION value.
  - If the INJECT_VERSION is available, the script will create the gitlab-ci-build.yml file with the INJECT_VERSION value.
+
+## Algorithms for service name detection
+
+A detailed description is available [here](service_name_detection.md)

@@ -4,7 +4,6 @@ import (
 	"io/fs"
 	"os"
 	"path"
-	"path/filepath"
 	"slices"
 	"strings"
 	"unicode"
@@ -64,10 +63,10 @@ type DetectionContext struct {
 	logger *zap.Logger
 	args   []string
 	envs   []string
-	fs     fs.FS
+	fs     fs.SubFS
 }
 
-func NewDetectionContext(logger *zap.Logger, args []string, envs []string, fs fs.FS) DetectionContext {
+func NewDetectionContext(logger *zap.Logger, args []string, envs []string, fs fs.SubFS) DetectionContext {
 	return DetectionContext{
 		logger: logger,
 		args:   args,
@@ -156,7 +155,7 @@ func ExtractServiceMetadata(ctx DetectionContext) (ServiceMetadata, bool) {
 
 func removeFilePath(s string) string {
 	if s != "" {
-		return filepath.Base(s)
+		return path.Base(s)
 	}
 	return s
 }
@@ -239,4 +238,7 @@ type RealFs struct{}
 
 func (RealFs) Open(name string) (fs.File, error) {
 	return os.Open(name)
+}
+func (RealFs) Sub(dir string) (fs.FS, error) {
+	return os.DirFS(dir), nil
 }

@@ -6,6 +6,7 @@ import (
 	"io"
 	"io/fs"
 	"path"
+	"path/filepath"
 	"strings"
 
 	"go.uber.org/zap"
@@ -117,6 +118,7 @@ func (springBootParser) parseURI(locations []string, name string, profiles []str
 			parts[pl-1] = bootInfJarPath + parts[pl-1]
 			isClasspath = true
 		}
+		parts[pl-1] = filepath.ToSlash(parts[pl-1])
 
 		doAppend := func(name string, profile string) {
 			name = path.Clean(name)
