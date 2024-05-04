@@ -1,18 +1,16 @@
 mod env;
 
 use std::ffi::{CStr, CString};
-use std::fs::File;
-use std::io::{self, BufRead, BufReader, Seek};
 use std::mem;
-use std::os::unix::process::CommandExt;
 use std::path::Path;
-use std::process::Command;
 use std::ptr;
+use std::process::{Command, Stdio};
+use serde::{Deserialize};
+use serde_json;
 
 use libc::{c_char, c_int, dlsym, RTLD_NEXT};
 use nix::sys::signal::{sigaction, SaFlags, SigAction, SigHandler, SigSet, Signal};
 use nix::unistd::alarm;
-use uuid::Uuid;
 
 // global debug mode flag to enable debug logging in the timeout alarm handler
 // DO NOT USE for any other purpose. Instead, pass debug_mode as an argument to functions.
@@ -38,6 +36,27 @@ macro_rules! debugln {
     }
 }
 
+macro_rules! fatalln {
+    ($debug_mode:expr, $($arg:tt)*) => {{
+        if $debug_mode {
+            eprintln!($($arg)*);
+        }
+        unsafe { short_circuit(); }
+    }}
+}
+
+#[derive(Debug, Deserialize)]
+struct ProcessOutput {
+    args: Vec<String>,
+    envs: Vec<String>,
+}
+
+fn parse_process_output(output: String) -> Result<(Vec<String>, Vec<String>), serde_json::Error> {
+    let output: Result<ProcessOutput, serde_json::Error> = serde_json::from_str(&output);
+    output.map(|o| (o.args, o.envs))
+}
+
+
 pub fn convert_to_char_ptr_array(strings: Vec<String>) -> *const *const c_char {
     // Allocate memory for an array of *mut c_char
     let mut char_ptr_array: Vec<*mut c_char> = Vec::with_capacity(strings.len() + 1); // +1 for the null pointer
@@ -61,7 +80,7 @@ pub fn convert_to_char_ptr_array(strings: Vec<String>) -> *const *const c_char {
     raw_ptr
 }
 
-unsafe fn sys_execve(path: *const c_char, argv: *const *const c_char, envp: *const *const c_char) {
+unsafe fn sys_execve(path: *const c_char, argv: *const *const c_char, envp: *const *const c_char) -> ! {
     // Call the real execve with the updated env vars
     if let Some(real_execve) = REAL_EXECVE {
         real_execve(path, argv, envp);
@@ -69,28 +88,10 @@ unsafe fn sys_execve(path: *const c_char, argv: *const *const c_char, envp: *con
     panic!("execve failed");
 }
 
-fn read_multi_line<R: BufRead + Seek>(reader: &mut R) -> io::Result<String> {
-    let mut out_bytes = Vec::new();
-    let mut line = String::new();
-
-    loop {
-        line.clear();
-        let bytes_read = reader.read_line(&mut line)?;
-
-        if bytes_read == 0 || (line.as_bytes()[0] == 7 && line.len() == 2) {
-            break;
-        }
-
-        out_bytes.extend_from_slice(line.as_bytes());
-    }
-
-    // Remove the last newline character if exists
-    if let Some(&b'\n') = out_bytes.last() {
-        out_bytes.pop();
-    }
-
-    // Convert to String
-    Ok(String::from_utf8(out_bytes).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?)
+// Short circuit the execve call and call the real execve with the original arguments and
+// environment.
+unsafe fn short_circuit() -> ! {
+    sys_execve(PATH, ARGV, ENVP);
 }
 
 fn datadog_hook(
@@ -98,8 +99,7 @@ fn datadog_hook(
     filename: &str,
     args: Vec<&str>,
     envs: Vec<(&str, &str)>,
-) -> (String, Vec<String>, Vec<String>) {
-    let guid = Uuid::new_v4().to_string();
+) -> (Vec<String>, Vec<String>) {
     let mut process_args: Vec<&str> = vec![filename];
     for arg in args.iter() {
         process_args.push(arg);
@@ -107,40 +107,44 @@ fn datadog_hook(
 
     debugln!(debug, "calling go processor");
     let process_path = Path::new(INSTALL_PATH).join("inject").join("process");
-    let _child = Command::new(process_path)
-        .arg0(guid.as_str())
+    if !process_path.exists() {
+        panic!("process binary not found");
+    }
+    let child = Command::new(process_path)
         .args(&process_args)
         .envs(envs.clone())
-        .spawn()
-        .expect("failed to spawn ddprocess")
-        .wait();
+        .stdout(Stdio::piped())
+        .spawn();
 
-    let out_file_name = format!("/tmp/dd_process_info_{}", guid);
-    let out_file = File::open(out_file_name).expect("failed to open file");
-    let mut reader = BufReader::new(out_file);
-    // Read the filename
-    let out_filename = read_multi_line(&mut reader).expect("Failed to read filename");
-
-    // Read the number of args
-    let num_args_str = read_multi_line(&mut reader).expect("Failed to read num_args");
-    let num_args = num_args_str.parse().expect("Expected an integer");
-
-    // Read the args
-    let mut out_argv = Vec::new();
-    for _ in 0..num_args {
-        out_argv.push(read_multi_line(&mut reader).expect("Failed to read arg"));
+    return match child {
+        Ok(child) => {
+            match child.wait_with_output() {
+                Ok(output) => {
+                    match String::from_utf8(output.stdout) {
+                        Ok(output) => {
+                            match parse_process_output(output) {
+                                Ok((args, envs)) => {
+                                    return (args, envs);
+                                }
+                                Err(e) => {
+                                    fatalln!(debug, "failed to parse result output: {}", e);
+                                }
+                            }
+                        }
+                        Err(e) => {
+                            fatalln!(debug, "failed to parse utf-8 output: {}", e);
+                        }
+                    }
+                }
+                Err(e) => {
+                    fatalln!(debug, "failed to parse output: {}", e);
+                }
+            }
+        }
+        Err(e) => {
+            fatalln!(debug, "failed to wait for child: {}", e);
+        }
     }
-
-    // Read the number of env_vars
-    let num_envp_str = read_multi_line(&mut reader).expect("Failed to read num_envp");
-    let num_envp = num_envp_str.parse().expect("Expected an integer");
-
-    // Read the env vars
-    let mut out_envp = Vec::new();
-    for _ in 0..num_envp {
-        out_envp.push(read_multi_line(&mut reader).expect("Failed to read env"));
-    }
-    return (out_filename, out_argv, out_envp);
 }
 
 fn falsy(s: &str) -> bool {
@@ -226,21 +230,18 @@ pub unsafe extern "C" fn execve(
 
     if !enabled {
         debugln!(debug_mode, "flag set, not injecting");
-        sys_execve(path, argv, envp);
-        return 0;
+        short_circuit();
     }
 
     debugln!(debug_mode, "waiting...");
-    let (result_fn, result_args, result_env) = datadog_hook(debug_mode, filename, args, env);
+    let (result_args, result_env) = datadog_hook(debug_mode, filename, args, env);
     debugln!(debug_mode, "done waiting!");
-
-    let result_fn_cstr = CString::new(result_fn).unwrap();
 
     // Cancel any set alarm so that it is not called after the execve in which case the
     // signal handler will no longer exist and will likely crash the program.
     alarm::cancel();
     sys_execve(
-        result_fn_cstr.as_ptr(),
+        PATH,
         convert_to_char_ptr_array(result_args),
         convert_to_char_ptr_array(result_env),
     );

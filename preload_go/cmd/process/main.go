@@ -1,8 +1,8 @@
 package main
 
 import (
-	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -117,7 +117,6 @@ func main() {
 		exitCode = 1
 		return
 	}
-	guid := os.Args[0]
 	inFilename := os.Args[1]
 	inArgs := os.Args[2:]
 
@@ -127,7 +126,7 @@ func main() {
 	if preload_go.Deny(inFilename, inArgs) {
 		logger.Debug("not injecting; on deny list")
 		// write output file and exit
-		err := writeFile(guid, inFilename, inArgs, inEnvp)
+		err := writeFile(inFilename, inArgs, inEnvp)
 		if err != nil {
 			logger.Error("error when writing file", zap.Error(err))
 			exitCode = 1
@@ -139,7 +138,7 @@ func main() {
 	if preload_go.UserIgnoredProcesses(logger, inFilename, cfg.IgnoredProcesses) {
 		logger.Debug("not injecting; on user deny list")
 		// write output file and exit
-		err := writeFile(guid, inFilename, inArgs, inEnvp)
+		err := writeFile(inFilename, inArgs, inEnvp)
 		if err != nil {
 			logger.Error("error when writing file", zap.Error(err))
 			exitCode = 1
@@ -151,7 +150,7 @@ func main() {
 	if cr == nil {
 		logger.Debug("not injecting; configuration set to off")
 		// write output file and exit
-		err := writeFile(guid, inFilename, inArgs, inEnvp)
+		err := writeFile(inFilename, inArgs, inEnvp)
 		if err != nil {
 			logger.Error("error when writing file", zap.Error(err))
 			exitCode = 1
@@ -184,7 +183,7 @@ func main() {
 			logger.Error("error when parsing", zap.Error(err))
 		}
 		// write output file and exit
-		err = writeFile(guid, inFilename, inArgs, inEnvp)
+		err = writeFile(inFilename, inArgs, inEnvp)
 		if err != nil {
 			logger.Error("error when writing file", zap.Error(err))
 		}
@@ -194,7 +193,7 @@ func main() {
 	logger.Debug("results", zap.String("outFilename", updates.FileName), zap.Strings("envs", security.FilterEnvs(updates.Envs)))
 
 	// write output file
-	err = writeFile(guid, updates.FileName, updates.Args, updates.Envs)
+	err = writeFile(updates.FileName, updates.Args, updates.Envs)
 	if err != nil {
 		logger.Error("error when writing file", zap.Error(err))
 		exitCode = 1
@@ -285,27 +284,21 @@ func configureLogger(cfg Config) (*zap.Logger, error) {
 	return logCfg.Build()
 }
 
-func writeFile(guid string, outFilename string, outArgs []string, outEnvp []string) error {
-	file, err := os.Create("/tmp/dd_process_info_" + guid)
+type ProcessOutput struct {
+	FileName string   `json:"fileName"`
+	Args     []string `json:"args"`
+	Envs     []string `json:"envs"`
+}
+
+func writeFile(outFilename string, outArgs []string, outEnvp []string) error {
+	output, err := json.Marshal(ProcessOutput{
+		FileName: outFilename,
+		Args:     outArgs,
+		Envs:     outEnvp,
+	})
 	if err != nil {
 		return err
 	}
-	defer file.Close()
-	w := bufio.NewWriter(file)
-	w.WriteString(outFilename)
-	w.WriteString("\n\a\n")
-	w.WriteString(strconv.Itoa(len(outArgs)))
-	w.WriteString("\n\a\n")
-	for _, v := range outArgs {
-		w.WriteString(v)
-		w.WriteString("\n\a\n")
-	}
-	w.WriteString(strconv.Itoa(len(outEnvp)))
-	w.WriteString("\n\a\n")
-	for _, v := range outEnvp {
-		w.WriteString(v)
-		w.WriteString("\n\a\n")
-	}
-	w.Flush()
+	fmt.Printf(string(output))
 	return nil
 }

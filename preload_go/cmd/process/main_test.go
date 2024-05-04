@@ -1,9 +1,10 @@
 package main
 
 import (
+	"bytes"
+	_ "embed"
+	"io"
 	"os"
-	"strconv"
-	"strings"
 	"testing"
 
 	"go.uber.org/zap"
@@ -11,7 +12,6 @@ import (
 	"github.com/datadog/preload_go"
 
 	"github.com/google/go-cmp/cmp"
-	"github.com/google/uuid"
 )
 
 func Test_getConfig(t *testing.T) {
@@ -247,79 +247,59 @@ func Test_buildConfigReader(t *testing.T) {
 func Test_writeFile(t *testing.T) {
 	data := []struct {
 		name        string
-		guid        string
 		outFilename string
 		outArgs     []string
 		outEnvp     []string
+		expectedOut string
 	}{
 		{
 			name:        "all_fields",
-			guid:        genGuid(t),
 			outFilename: "myfile1",
 			outArgs:     []string{"a", "b", "c"},
 			outEnvp:     []string{"x=y", "r=w"},
+			expectedOut: "{\"fileName\":\"myfile1\",\"args\":[\"a\",\"b\",\"c\"],\"envs\":[\"x=y\",\"r=w\"]}",
 		},
 		{
 			name:        "all_fields_multi_line_arg",
-			guid:        genGuid(t),
 			outFilename: "myfile1",
 			outArgs: []string{"a", "b", `multi
-
 line`, "c"},
-			outEnvp: []string{"x=y", "r=w"},
+			outEnvp:     []string{"x=y", "r=w"},
+			expectedOut: "{\"fileName\":\"myfile1\",\"args\":[\"a\",\"b\",\"multi\\nline\",\"c\"],\"envs\":[\"x=y\",\"r=w\"]}",
 		},
 		{
 			name:        "no_args",
-			guid:        genGuid(t),
 			outFilename: "myfile1",
 			outArgs:     []string{},
 			outEnvp:     []string{"x=y", "r=w"},
+			expectedOut: "{\"fileName\":\"myfile1\",\"args\":[],\"envs\":[\"x=y\",\"r=w\"]}",
 		},
 		{
 			name:        "no_env",
-			guid:        genGuid(t),
 			outFilename: "myfile1",
 			outArgs:     []string{"a", "b", "c"},
 			outEnvp:     []string{},
+			expectedOut: "{\"fileName\":\"myfile1\",\"args\":[\"a\",\"b\",\"c\"],\"envs\":[]}",
 		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			writeFile(d.guid, d.outFilename, d.outArgs, d.outEnvp)
-			expected := buildExpected(d.outFilename, d.outArgs, d.outEnvp)
-			actual, err := os.ReadFile("/tmp/dd_process_info_" + d.guid)
-			if err != nil {
-				t.Fatal("file not written", err)
-			}
-			if diff := cmp.Diff(expected, string(actual)); diff != "" {
+			originalStdout := os.Stdout
+			r, w, _ := os.Pipe()
+			os.Stdout = w
+
+			writeFile(d.outFilename, d.outArgs, d.outEnvp)
+
+			w.Close()
+			os.Stdout = originalStdout
+
+			var buf bytes.Buffer
+			io.Copy(&buf, r)
+			actual := buf.String()
+
+			if diff := cmp.Diff(d.expectedOut, actual); diff != "" {
 				t.Error(diff)
 			}
 		})
 	}
-}
-
-func buildExpected(outFilename string, outArgs []string, outEnvp []string) string {
-	const sep = "\n\a\n"
-	expected := strings.Join(
-		[]string{
-			outFilename,
-			strconv.Itoa(len(outArgs)),
-		}, sep)
-	if len(outArgs) > 0 {
-		expected = strings.Join([]string{expected, strings.Join(outArgs, sep)}, sep)
-	}
-	expected = strings.Join([]string{expected, strconv.Itoa(len(outEnvp))}, sep)
-	if len(outEnvp) > 0 {
-		expected = strings.Join([]string{expected, strings.Join(outEnvp, sep)}, sep)
-	}
-	expected = expected + sep
-	return expected
-}
-
-func genGuid(t *testing.T) string {
-	guid := uuid.NewString()
-	t.Cleanup(func() {
-		os.Remove("/tmp/dd_process_info_" + guid)
-	})
-	return guid
 }
