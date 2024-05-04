@@ -1,12 +1,12 @@
 mod env;
 
+use serde::Deserialize;
+use serde_json;
 use std::ffi::{CStr, CString};
 use std::mem;
 use std::path::Path;
-use std::ptr;
 use std::process::{Command, Stdio};
-use serde::{Deserialize};
-use serde_json;
+use std::ptr;
 
 use libc::{c_char, c_int, dlsym, RTLD_NEXT};
 use nix::sys::signal::{sigaction, SaFlags, SigAction, SigHandler, SigSet, Signal};
@@ -56,7 +56,6 @@ fn parse_process_output(output: String) -> Result<(Vec<String>, Vec<String>), se
     output.map(|o| (o.args, o.envs))
 }
 
-
 pub fn convert_to_char_ptr_array(strings: Vec<String>) -> *const *const c_char {
     // Allocate memory for an array of *mut c_char
     let mut char_ptr_array: Vec<*mut c_char> = Vec::with_capacity(strings.len() + 1); // +1 for the null pointer
@@ -80,7 +79,11 @@ pub fn convert_to_char_ptr_array(strings: Vec<String>) -> *const *const c_char {
     raw_ptr
 }
 
-unsafe fn sys_execve(path: *const c_char, argv: *const *const c_char, envp: *const *const c_char) -> ! {
+unsafe fn sys_execve(
+    path: *const c_char,
+    argv: *const *const c_char,
+    envp: *const *const c_char,
+) -> ! {
     // Call the real execve with the updated env vars
     if let Some(real_execve) = REAL_EXECVE {
         real_execve(path, argv, envp);
@@ -117,34 +120,28 @@ fn datadog_hook(
         .spawn();
 
     return match child {
-        Ok(child) => {
-            match child.wait_with_output() {
-                Ok(output) => {
-                    match String::from_utf8(output.stdout) {
-                        Ok(output) => {
-                            match parse_process_output(output) {
-                                Ok((args, envs)) => {
-                                    return (args, envs);
-                                }
-                                Err(e) => {
-                                    fatalln!(debug, "failed to parse result output: {}", e);
-                                }
-                            }
-                        }
-                        Err(e) => {
-                            fatalln!(debug, "failed to parse utf-8 output: {}", e);
-                        }
+        Ok(child) => match child.wait_with_output() {
+            Ok(output) => match String::from_utf8(output.stdout) {
+                Ok(output) => match parse_process_output(output) {
+                    Ok((args, envs)) => {
+                        return (args, envs);
                     }
-                }
+                    Err(e) => {
+                        fatalln!(debug, "failed to parse result output: {}", e);
+                    }
+                },
                 Err(e) => {
-                    fatalln!(debug, "failed to parse output: {}", e);
+                    fatalln!(debug, "failed to parse utf-8 output: {}", e);
                 }
+            },
+            Err(e) => {
+                fatalln!(debug, "failed to parse output: {}", e);
             }
-        }
+        },
         Err(e) => {
             fatalln!(debug, "failed to wait for child: {}", e);
         }
-    }
+    };
 }
 
 fn falsy(s: &str) -> bool {
