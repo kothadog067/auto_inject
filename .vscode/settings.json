@@ -1,0 +1,5 @@
+{
+    "rust-analyzer.cargo.extraEnv": {
+        "INSTALL_PATH": "/opt/datadog/apm"
+    }
+}
