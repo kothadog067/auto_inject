@@ -91,7 +91,7 @@ def test_timeout(base_image, build_base):
     assert "/opt/datadog/apm/inject/process" in logs
 
 
-def test_no_process_binary(base_image, build_base):
+def test_no_process_binary(base_image, build_base, injector_version):
     """
     When the process binary does not exist
         Then the hook should not break the application
@@ -104,10 +104,13 @@ def test_no_process_binary(base_image, build_base):
         ],
     )
     logs = logs.decode()
+    if injector_version == "c":
+        # C version print out "error reading file /tmp/dd_process_info_6b297beb-fea4-3a0e-4146-acf71796cdd6"
+        logs = "\n".join(logs.split("\n")[1:])
     assert logs == "libdd_hook_c.so\nlibdd_hook_rust.so\nrun\n"
 
 
-def test_bad_process_binary(base_image, build_base):
+def test_bad_process_binary(base_image, build_base, injector_version):
     """
     When the process binary does not exist
         Then the hook should not break the application
@@ -120,6 +123,9 @@ def test_bad_process_binary(base_image, build_base):
         ],
     )
     logs = logs.decode()
+    if injector_version == "c":
+        # C version print out "error reading file /tmp/dd_process_info_6b297beb-fea4-3a0e-4146-acf71796cdd6" twice
+        logs = "\n".join(logs.split("\n")[2:])
     assert logs == "libdd_hook_c.so\nlibdd_hook_rust.so\nprocess\nrun\n"
 
 
