@@ -96,9 +96,9 @@ struct ProcessOutput {
 }
 
 fn parse_process_output(
-    output: String,
+    output: Vec<u8>,
 ) -> Result<(String, Vec<String>, Vec<String>), serde_json::Error> {
-    let output: Result<ProcessOutput, serde_json::Error> = serde_json::from_str(&output);
+    let output: Result<ProcessOutput, serde_json::Error> = serde_json::from_slice(&output);
     output.map(|o| (o.filename, o.args, o.envs))
 }
 
@@ -127,21 +127,16 @@ fn datadog_hook(
 
     match child {
         Ok(child) => match child.wait_with_output() {
-            Ok(output) => match String::from_utf8(output.stdout) {
-                Ok(output) => match parse_process_output(output) {
-                    Ok((out_filename, args, envs)) => {
-                        return (out_filename, args, envs);
-                    }
-                    Err(e) => {
-                        fatalln!(debug, "failed to parse process output: {}", e);
-                    }
-                },
+            Ok(output) => match parse_process_output(output.stdout) {
+                Ok((out_filename, args, envs)) => {
+                    return (out_filename, args, envs);
+                }
                 Err(e) => {
-                    fatalln!(debug, "failed to parse utf-8 output: {}", e);
+                    fatalln!(debug, "failed to parse process output: {}", e);
                 }
             },
             Err(e) => {
-                fatalln!(debug, "failed to parse output: {}", e);
+                fatalln!(debug, "failed to parse utf-8 output: {}", e);
             }
         },
         Err(e) => {

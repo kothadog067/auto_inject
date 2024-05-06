@@ -299,6 +299,9 @@ func writeFile(outFilename string, outArgs []string, outEnvp []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf(string(output))
+	_, err = os.Stdout.Write(output)
+	if err != nil {
+		return err
+	}
 	return nil
 }
