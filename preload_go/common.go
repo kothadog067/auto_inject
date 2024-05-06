@@ -2,6 +2,8 @@ package preload_go
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -11,14 +13,38 @@ var (
 	BaseApmPath          string = "/opt/datadog/apm"
 	BinaryInstallPath    string = BaseApmPath + "/inject"
 	LibrariesInstallBase string = BaseApmPath + "/library"
-	UnixDomainSocketPath string = BinaryInstallPath + "/run/apm.socket"
-	DogstatsDSocketPath  string = BinaryInstallPath + "/run/dsd.socket"
+	UnixDomainSocketPath string = resolveAPMSocketPath()
+	DogstatsDSocketPath  string = resolvedDogstatsdPath()
 )
 
 const (
 	DatadogInstallerBase string = "/opt/datadog-packages"
 	DefaultDSocketPath   string = "/var/run/datadog/dsd.socket"
 )
+
+func init() {
+	UnixDomainSocketPath = resolveAPMSocketPath()
+}
+
+func resolveAPMSocketPath() string {
+	// socket path will now be defined in /etc/environment by the install script & installer
+	// if it is not defined, we will default to the old behavior
+	apmSocket := os.Getenv("DD_APM_RECEIVER_SOCKET")
+	if apmSocket != "" {
+		return apmSocket
+	}
+	return filepath.Join(BinaryInstallPath, "/run/apm.socket")
+}
+
+func resolvedDogstatsdPath() string {
+	// socket path will now be defined in /etc/environment by the install script & installer
+	// if it is not defined, we will default to the old behavior
+	dsdSocket := os.Getenv("DD_DOGSTATSD_SOCKET")
+	if dsdSocket != "" {
+		return dsdSocket
+	}
+	return filepath.Join(BinaryInstallPath, "/run/apm.socket")
+}
 
 // mergeMaps merges two maps, the values in the second map take precedence in case the same keys exist in both maps.
 func mergeEnvs(old, new map[string]string) map[string]string {

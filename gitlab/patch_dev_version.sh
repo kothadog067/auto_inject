@@ -27,7 +27,7 @@ git_branch_hash=$(echo -n "$git_branch" | sha256sum| cut -c1-6)
 echo git_branch_hash="${git_branch_hash}"
 
 #Extract first 8 characters of the commit sha
-git_short_sha=${4#????????}
+git_short_sha=${4%%${4##????????}}
 echo git_short_sha=$git_short_sha
 
 PRE=dev

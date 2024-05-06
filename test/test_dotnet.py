@@ -25,7 +25,7 @@ WORKDIR /App
 RUN dotnet new console --no-restore --output /App
 
 {DATADOG_INSTALLER_UBUNTU}
-RUN datadog-installer install "oci://public.ecr.aws/datadog/apm-library-dotnet-package@sha256:ca33afe7bf825be8af785d7258a444224636d3bad4003b9f0091aee9d02f1ee0"
+RUN datadog-installer install "oci://gcr.io/datadoghq/apm-library-dotnet-package@sha256:ca33afe7bf825be8af785d7258a444224636d3bad4003b9f0091aee9d02f1ee0"
 
 # todo this should be part of installer
 RUN mkdir -p /var/log/datadog/dotnet
