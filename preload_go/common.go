@@ -29,9 +29,9 @@ func init() {
 func resolveAPMSocketPath() string {
 	// socket path will now be defined in /etc/environment by the install script & installer
 	// if it is not defined, we will default to the old behavior
-	apm_socket := os.Getenv("DD_APM_RECEIVER_SOCKET")
-	if apm_socket != "" {
-		return apm_socket
+	apmSocket := os.Getenv("DD_APM_RECEIVER_SOCKET")
+	if apmSocket != "" {
+		return apmSocket
 	}
 	return filepath.Join(BinaryInstallPath, "/run/apm.socket")
 }
@@ -39,9 +39,9 @@ func resolveAPMSocketPath() string {
 func resolvedDogstatsdPath() string {
 	// socket path will now be defined in /etc/environment by the install script & installer
 	// if it is not defined, we will default to the old behavior
-	dsd_socket := os.Getenv("DD_DOGSTATSD_SOCKET")
-	if dsd_socket != "" {
-		return dsd_socket
+	dsdSocket := os.Getenv("DD_DOGSTATSD_SOCKET")
+	if dsdSocket != "" {
+		return dsdSocket
 	}
 	return filepath.Join(BinaryInstallPath, "/run/apm.socket")
 }
