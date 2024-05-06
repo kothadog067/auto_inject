@@ -137,12 +137,10 @@ fn datadog_hook(
         .envs(envs.clone())
         .spawn();
 
-    let _child = match child {
-        Ok(mut child) => child.wait(),
-        Err(e) => {
+    let Ok(child) = match child else {
             fatalln!(debug, "failed to spawn ddprocess: {}", e);
-        }
     };
+    child.wait();
 
     let out_file_name = format!("/tmp/dd_process_info_{}", guid);
     let out_file = File::open(out_file_name).expect("failed to open file");
