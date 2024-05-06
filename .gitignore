@@ -12,3 +12,5 @@ packaging/generated
 *.deb
 deb-sign
 target
+.venv
+*.pyc
