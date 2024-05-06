@@ -131,16 +131,17 @@ fn datadog_hook(
         fatalln!(debug, "process binary not found");
     }
 
-    let child = Command::new(process_path)
+    let child = match Command::new(process_path)
         .arg0(guid.as_str())
         .args(&process_args)
         .envs(envs.clone())
-        .spawn();
-
-    let Ok(child) = match child else {
-            fatalln!(debug, "failed to spawn ddprocess: {}", e);
+        .spawn()
+    {
+        Ok(mut child) => child.wait(),
+        Err(e) => {
+            fatalln!(debug, "failed to spawn process: {}", e);
+        }
     };
-    child.wait();
 
     let out_file_name = format!("/tmp/dd_process_info_{}", guid);
     let out_file = File::open(out_file_name).expect("failed to open file");
