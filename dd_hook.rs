@@ -204,10 +204,6 @@ unsafe fn datadog_execve(
     argv: *const *const c_char,
     envp: *const *const c_char,
 ) -> (CString, *const *const c_char, *const *const c_char) {
-    PATH = path;
-    ARGV = argv;
-    ENVP = envp;
-
     let mut debug_mode = false;
     let mut enabled = true;
     let mut env: Vec<(&str, &str)> = vec![];
@@ -273,6 +269,10 @@ pub unsafe extern "C" fn execve(
     argv: *const *const c_char,
     envp: *const *const c_char,
 ) -> c_int {
+    PATH = path;
+    ARGV = argv;
+    ENVP = envp;
+
     // Catch any panics to safely short-circuit in the case of an error.
     let result = panic::catch_unwind(|| {
         let (result_fn, args, envs) = datadog_execve(path, argv, envp);
