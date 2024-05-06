@@ -110,6 +110,7 @@ variables:
     - $S3_CP_CMD . $S3_RELEASE_ARTIFACTS_BASE/$PRODUCT_NAME/$CI_PIPELINE_ID/rpm/aarch64/ --exclude "*" --include "*${PACKAGE_FILTER}*aarch64.rpm" --recursive
     # OCI name may be different from $PRODUCT_NAME as it is set by .package-oci.
     # File names look like <FLAVOR>-<VERSION>-[...].tar so we can extract the flavor from the first file we find.
+    # TODO(baptiste): Remove that when all tracing libraries packaging into OCI push to the QA repo.
     - >
       if compgen -G "*${PACKAGE_FILTER}*.tar" > /dev/null; then
         export RAW_FLAVOR=$(ls *${PACKAGE_FILTER}*.tar | head -n1)
@@ -168,3 +169,18 @@ release-prod-repo-package:
     paths:
       - "packaging/*.tar"
       - "packaging/*.version"
+
+# .oci-internal-publish is a job template that is used to merge arch-specific OCIs
+# and publish them to registry.ddbuild.io (used for promotion) & to the QA registry
+.oci-internal-publish:
+  image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
+  tags: ["arch:amd64"]
+  before_script:
+    # Install datadog-packages CLI tool
+    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ddbuild.io/DataDog/".insteadOf "https://github.com/DataDog/"
+    - go env -w GOPRIVATE=github.com/DataDog/*
+    - go install github.com/DataDog/datadog-packages/cmd/datadog-package@latest
+  script:
+    - cd packaging
+    - datadog-package merge *${PACKAGE_FILTER}*.tar
+    - datadog-package push ${CI_ECR_IMAGE_BASE}/datadog-apm-inject:pipeline-${CI_PIPELINE_ID}-1 ./merged.tar
