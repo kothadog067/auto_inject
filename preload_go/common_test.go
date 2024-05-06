@@ -7,66 +7,39 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
-	"github.com/stretchr/testify/require"
 )
 
-func TestSockPath(t *testing.T) {
-	tempDir := t.TempDir()
+func TestResolveAPMSocketPath(t *testing.T) {
+	expectedDefault := filepath.Join(BinaryInstallPath, "/run/apm.socket")
 
-	APMSocketVarRun = filepath.Join(tempDir, "var_run_apm.socket")
-	APMSocketDatadogAPM = filepath.Join(tempDir, "apm.socket")
-	AgentConfigPath = filepath.Join(tempDir, "datadog.yaml")
-
-	cleanupTestEnvironment := func() {
-		os.Remove(APMSocketVarRun)
-		os.Remove(APMSocketDatadogAPM)
-		os.Remove(AgentConfigPath)
+	// Test with no environment variable set
+	os.Unsetenv("DD_APM_RECEIVER_SOCKET")
+	if path := resolveAPMSocketPath(); path != expectedDefault {
+		t.Errorf("Expected default path %s, got %s", expectedDefault, path)
 	}
 
-	testCases := []struct {
-		name               string
-		fileSetup          func()
-		expectedSocketPath string
-	}{
-		{
-			name: "Socket exists in /var/run/datadog",
-			fileSetup: func() {
-				require.Nil(t, os.WriteFile(APMSocketVarRun, []byte(""), 0644))
-			},
-			expectedSocketPath: APMSocketVarRun,
-		},
-		{
-			name: "Socket exists in /opt/datadog/apm",
-			fileSetup: func() {
-				require.Nil(t, os.WriteFile(APMSocketDatadogAPM, []byte(""), 0644))
-			},
-			expectedSocketPath: APMSocketDatadogAPM,
-		},
-		{
-			name: "Socket path configured in datadog.yaml",
-			fileSetup: func() {
-				data := []byte("apm_config:\n  receiver_socket: " + tempDir + "custom_apm.socket")
-				require.Nil(t, os.WriteFile(AgentConfigPath, data, 0644))
-			},
-			expectedSocketPath: tempDir + "custom_apm.socket",
-		},
-		{
-			name:               "Default socket path used",
-			fileSetup:          func() {},
-			expectedSocketPath: BinaryInstallPath + "/run/apm.socket",
-		},
+	// Test with environment variable set
+	testPath := "/tmp/test/apm.socket"
+	os.Setenv("DD_APM_RECEIVER_SOCKET", testPath)
+	if path := resolveAPMSocketPath(); path != testPath {
+		t.Errorf("Expected environment path %s, got %s", testPath, path)
+	}
+}
+
+func TestResolvedDogstatsdPath(t *testing.T) {
+	expectedDefault := filepath.Join(BinaryInstallPath, "/run/apm.socket")
+
+	// Test with no environment variable set
+	os.Unsetenv("DD_DOGSTATSD_SOCKET")
+	if path := resolvedDogstatsdPath(); path != expectedDefault {
+		t.Errorf("Expected default path %s, got %s", expectedDefault, path)
 	}
 
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			cleanupTestEnvironment()
-			tc.fileSetup()
-
-			result := resolveAPMSocketPath()
-			if result != tc.expectedSocketPath {
-				t.Errorf("Expected socket path %s, got %s", tc.expectedSocketPath, result)
-			}
-		})
+	// Test with environment variable set
+	testPath := "/tmp/test/dsd.socket"
+	os.Setenv("DD_DOGSTATSD_SOCKET", testPath)
+	if path := resolvedDogstatsdPath(); path != testPath {
+		t.Errorf("Expected environment path %s, got %s", testPath, path)
 	}
 }
 

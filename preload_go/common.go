@@ -3,9 +3,8 @@ package preload_go
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
-
-	"gopkg.in/yaml.v3"
 )
 
 // These are vars and not consts because BaseApmPath is overridden as a build flag,
@@ -14,12 +13,8 @@ var (
 	BaseApmPath          string = "/opt/datadog/apm"
 	BinaryInstallPath    string = BaseApmPath + "/inject"
 	LibrariesInstallBase string = BaseApmPath + "/library"
-	UnixDomainSocketPath string
-	DogstatsDSocketPath  string = BinaryInstallPath + "/run/dsd.socket"
-
-	APMSocketVarRun     string = "/var/run/datadog/apm.socket"
-	APMSocketDatadogAPM string = "/opt/datadog/apm/inject/run/apm.socket"
-	AgentConfigPath     string = "/etc/datadog-agent/datadog.yaml"
+	UnixDomainSocketPath string = resolveAPMSocketPath()
+	DogstatsDSocketPath  string = resolvedDogstatsdPath()
 )
 
 const (
@@ -32,50 +27,23 @@ func init() {
 }
 
 func resolveAPMSocketPath() string {
-	if fileExists(APMSocketVarRun) {
-		return APMSocketVarRun
+	// socket path will now be defined in /etc/environment
+	// if it is not defined, we will default to the old behavior
+	apm_socket := os.Getenv("DD_APM_RECEIVER_SOCKET")
+	if apm_socket != "" {
+		return apm_socket
 	}
-	if fileExists(APMSocketDatadogAPM) {
-		return APMSocketDatadogAPM
-	}
-	if configuredSocket, ok := getConfiguredSocket(); ok {
-		return configuredSocket
-	}
-	// TODO move fallback to /var/run/datadog/apm.socket once migration to OCI is done
-	return BinaryInstallPath + "/run/apm.socket"
+	return filepath.Join(BinaryInstallPath, "/run/apm.socket")
 }
 
-func getConfiguredSocket() (string, bool) {
-	if !fileExists(AgentConfigPath) {
-		return "", false
+func resolvedDogstatsdPath() string {
+	// socket path will now be defined in /etc/environment
+	// if it is not defined, we will default to the old behavior
+	dsd_socket := os.Getenv("DD_DOGSTATSD_SOCKET")
+	if dsd_socket != "" {
+		return dsd_socket
 	}
-	rawCfg, err := os.ReadFile(AgentConfigPath)
-	if err != nil {
-		return "", false
-	}
-	var cfg AgentConfig
-	if err := yaml.Unmarshal(rawCfg, &cfg); err != nil {
-		return "", false
-	}
-	if cfg.APMConfig.ReceiverSocket == "" {
-		return "", false
-	}
-	return cfg.APMConfig.ReceiverSocket, true
-}
-
-type AgentConfig struct {
-	APMConfig       APMConfig `yaml:"apm_config"`
-	UseDogstatsd    bool      `yaml:"use_dogstatsd"`
-	DogstatsdSocket string    `yaml:"dogstatsd_socket"`
-}
-
-type APMConfig struct {
-	ReceiverSocket string `yaml:"receiver_socket"`
-}
-
-func fileExists(path string) bool {
-	_, err := os.Stat(path)
-	return err == nil
+	return filepath.Join(BinaryInstallPath, "/run/apm.socket")
 }
 
 // mergeMaps merges two maps, the values in the second map take precedence in case the same keys exist in both maps.
