@@ -106,7 +106,9 @@ func TestDotNet_Configuration(t *testing.T) {
 	one := 1.0
 	data := []struct {
 		name   string
+		props  ConfigProps
 		in     Config
+		pi     ProcessInfo
 		outCmd []string
 		outEnv []string
 	}{
@@ -118,6 +120,9 @@ func TestDotNet_Configuration(t *testing.T) {
 		},
 		{
 			name: "everything",
+			props: ConfigProps{
+				ServiceProps: ServiceProps{DDName: "serviceA"},
+			},
 			in: Config{
 				Version:             1,
 				ServiceLanguage:     ".net",
@@ -166,6 +171,89 @@ func TestDotNet_Configuration(t *testing.T) {
 					},
 				},
 			},
+			pi: ProcessInfo{
+				Envs: []string{
+					"DD_PROFILING_ALLOWLIST=serviceB,serviceA,serviceC",
+				},
+			},
+			outCmd: nil,
+			outEnv: []string{
+				"DD_TRACE_ENABLED=true",
+				"DD_LOGS_INJECTION=true",
+				"DD_RUNTIME_METRICS_ENABLED=true",
+				"DD_TRACE_SAMPLE_RATE=1.00",
+				"DD_TRACE_RATE_LIMIT=50",
+				"DD_TAGS=tag=value,tag2",
+				"DD_TRACE_SERVICE_MAPPING=mysql:test-mysql, postgres:my-postgres",
+				"DD_TRACE_HEADER_TAGS=header1:tag1, header2:tag2",
+				"DD_TRACE_PARTIAL_FLUSH_MIN_SPANS=10",
+				"DD_TRACE_DEBUG=true",
+				"DD_TRACE_METHODS=package.ClassName[method1,method2,...];AnonymousClass$1[call];package.ClassName[*]",
+				"DD_PROPAGATION_STYLE_INJECT=Datadog,B3,W3C",
+				"DD_PROPAGATION_STYLE_EXTRACT=Datadog,B3,W3C",
+				"DD_PROFILING_ENABLED=true",
+				"env1=val1",
+				"env2=val2",
+			},
+		},
+		{
+			name: "profiling-notallowed",
+			props: ConfigProps{
+				ServiceProps: ServiceProps{DDName: "serviceA"},
+			},
+			in: Config{
+				Version:             1,
+				ServiceLanguage:     ".net",
+				Tracing:             MakePointer(true),
+				LogInjection:        MakePointer(true),
+				HealthMetrics:       MakePointer(true),
+				RuntimeMetrics:      MakePointer(true),
+				TracingSamplingRate: &one,
+				TracingRateLimit:    MakePointer(50),
+				TracingTags:         []string{"tag=value", "tag2"},
+				TracingServiceMapping: []TracingServiceMapEntry{
+					{
+						FromKey: "mysql",
+						ToName:  "test-mysql",
+					},
+					{
+						FromKey: "postgres",
+						ToName:  "my-postgres",
+					},
+				},
+				TracingAgentTimeout: MakePointer(20),
+				TracingHeaderTags: []TracingHeaderTagEntry{
+					{
+						Header:  "header1",
+						TagName: "tag1",
+					},
+					{
+						Header:  "header2",
+						TagName: "tag2",
+					},
+				},
+				TracingPartialFlushMinSpans:    MakePointer(10),
+				TracingDebug:                   MakePointer(true),
+				TracingLogLevel:                MakePointer("debug"),
+				TracingMethods:                 []string{"package.ClassName[method1,method2,...]", "AnonymousClass$1[call]", "package.ClassName[*]"},
+				TracingPropagationStyleInject:  []string{"Datadog", "B3", "W3C"},
+				TracingPropagationStyleExtract: []string{"Datadog", "B3", "W3C"},
+				AdditionalEnvironmentVariables: []AdditionalEnvironmentVariable{
+					{
+						Key:   "env1",
+						Value: "val1",
+					},
+					{
+						Key:   "env2",
+						Value: "val2",
+					},
+				},
+			},
+			pi: ProcessInfo{
+				Envs: []string{
+					"DD_PROFILING_ALLOWLIST=serviceB,serviceC",
+				},
+			},
 			outCmd: nil,
 			outEnv: []string{
 				"DD_TRACE_ENABLED=true",
@@ -189,7 +277,7 @@ func TestDotNet_Configuration(t *testing.T) {
 	dn := DotNet{}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			outCmd, outEnv := dn.Configuration(d.in)
+			outCmd, outEnv := dn.Configuration(d.props, d.in, d.pi)
 			if diff := cmp.Diff(outCmd, d.outCmd); diff != "" {
 				t.Error(diff)
 			}
@@ -204,7 +292,9 @@ func TestJava_Configuration(t *testing.T) {
 	one := 1.0
 	data := []struct {
 		name   string
+		props  ConfigProps
 		in     Config
+		pi     ProcessInfo
 		outCmd []string
 		outEnv []string
 	}{
@@ -216,6 +306,9 @@ func TestJava_Configuration(t *testing.T) {
 		},
 		{
 			name: "everything",
+			props: ConfigProps{
+				ServiceProps: ServiceProps{DDName: "serviceA"},
+			},
 			in: Config{
 				Version:             1,
 				ServiceLanguage:     "java",
@@ -264,6 +357,86 @@ func TestJava_Configuration(t *testing.T) {
 					},
 				},
 			},
+			pi: ProcessInfo{
+				Envs: []string{
+					"DD_PROFILING_ALLOWLIST=serviceB,serviceA,serviceC",
+				},
+			},
+			outCmd: nil,
+			outEnv: []string{
+				"DD_TRACE_ENABLED=true",
+				"DD_LOGS_INJECTION=true",
+				"DD_TRACE_HEALTH_METRICS_ENABLED=true",
+				"DD_TRACE_SAMPLE_RATE=1.00",
+				"DD_TAGS=tag=value,tag2",
+				"DD_SERVICE_MAPPING=mysql:test-mysql, postgres:my-postgres",
+				"DD_TRACE_AGENT_TIMEOUT=20",
+				"DD_TRACE_HEADER_TAGS=header1:tag1, header2:tag2",
+				"DD_TRACE_PARTIAL_FLUSH_MIN_SPANS=10",
+				"DD_TRACE_METHODS=package.ClassName[method1,method2,...];AnonymousClass$1[call];package.ClassName[*]",
+				"DD_PROFILING_ENABLED=true",
+				"env1=val1",
+				"env2=val2",
+			},
+		},
+		{
+			name: "profiling-notallowed",
+			props: ConfigProps{
+				ServiceProps: ServiceProps{DDName: "serviceA"},
+			},
+			in: Config{
+				Version:             1,
+				ServiceLanguage:     "java",
+				Tracing:             MakePointer(true),
+				LogInjection:        MakePointer(true),
+				HealthMetrics:       MakePointer(true),
+				RuntimeMetrics:      MakePointer(true),
+				TracingSamplingRate: &one,
+				TracingRateLimit:    MakePointer(50),
+				TracingTags:         []string{"tag=value", "tag2"},
+				TracingServiceMapping: []TracingServiceMapEntry{
+					{
+						FromKey: "mysql",
+						ToName:  "test-mysql",
+					},
+					{
+						FromKey: "postgres",
+						ToName:  "my-postgres",
+					},
+				},
+				TracingAgentTimeout: MakePointer(20),
+				TracingHeaderTags: []TracingHeaderTagEntry{
+					{
+						Header:  "header1",
+						TagName: "tag1",
+					},
+					{
+						Header:  "header2",
+						TagName: "tag2",
+					},
+				},
+				TracingPartialFlushMinSpans:    MakePointer(10),
+				TracingDebug:                   MakePointer(true),
+				TracingLogLevel:                MakePointer("debug"),
+				TracingMethods:                 []string{"package.ClassName[method1,method2,...]", "AnonymousClass$1[call]", "package.ClassName[*]"},
+				TracingPropagationStyleInject:  []string{"Datadog", "B3", "W3C"},
+				TracingPropagationStyleExtract: []string{"Datadog", "B3", "W3C"},
+				AdditionalEnvironmentVariables: []AdditionalEnvironmentVariable{
+					{
+						Key:   "env1",
+						Value: "val1",
+					},
+					{
+						Key:   "env2",
+						Value: "val2",
+					},
+				},
+			},
+			pi: ProcessInfo{
+				Envs: []string{
+					"DD_PROFILING_ALLOWLIST=serviceB,serviceC",
+				},
+			},
 			outCmd: nil,
 			outEnv: []string{
 				"DD_TRACE_ENABLED=true",
@@ -284,7 +457,7 @@ func TestJava_Configuration(t *testing.T) {
 	j := Java{Logger: zap.NewNop()}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			outCmd, outEnv := j.Configuration(d.in)
+			outCmd, outEnv := j.Configuration(d.props, d.in, d.pi)
 			if diff := cmp.Diff(outCmd, d.outCmd); diff != "" {
 				t.Error(diff)
 			}
@@ -294,11 +467,14 @@ func TestJava_Configuration(t *testing.T) {
 		})
 	}
 }
+
 func TestMVN_Configuration(t *testing.T) {
 	one := 1.0
 	data := []struct {
 		name   string
+		props  ConfigProps
 		in     Config
+		pi     ProcessInfo
 		outCmd []string
 		outEnv []string
 	}{
@@ -378,7 +554,7 @@ func TestMVN_Configuration(t *testing.T) {
 	m := MVN{}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			outCmd, outEnv := m.Configuration(d.in)
+			outCmd, outEnv := m.Configuration(d.props, d.in, d.pi)
 			if diff := cmp.Diff(outCmd, d.outCmd); diff != "" {
 				t.Error(diff)
 			}
@@ -393,6 +569,8 @@ func TestNode_Configuration(t *testing.T) {
 	one := 1.0
 	data := []struct {
 		name   string
+		props  ConfigProps
+		pi     ProcessInfo
 		in     Config
 		outCmd []string
 		outEnv []string
@@ -405,6 +583,9 @@ func TestNode_Configuration(t *testing.T) {
 		},
 		{
 			name: "everything",
+			props: ConfigProps{
+				ServiceProps: ServiceProps{DDName: "serviceA"},
+			},
 			in: Config{
 				Version:             1,
 				ServiceLanguage:     "java",
@@ -453,6 +634,86 @@ func TestNode_Configuration(t *testing.T) {
 					},
 				},
 			},
+			pi: ProcessInfo{
+				Envs: []string{
+					"DD_PROFILING_ALLOWLIST=serviceB,serviceA,serviceC",
+				},
+			},
+			outCmd: nil,
+			outEnv: []string{
+				"DD_TRACING_ENABLED=true",
+				"DD_LOGS_INJECTION=true",
+				"DD_RUNTIME_METRICS_ENABLED=true",
+				"DD_TRACE_SAMPLE_RATE=1.00",
+				"DD_TRACE_RATE_LIMIT=50",
+				"DD_TAGS=tag=value,tag2",
+				"DD_SERVICE_MAPPING=mysql:test-mysql, postgres:my-postgres",
+				"DD_TRACE_PARTIAL_FLUSH_MIN_SPANS=10",
+				"DD_TRACE_DEBUG=true",
+				"DD_TRACE_LOG_LEVEL=debug",
+				"DD_PROFILING_ENABLED=true",
+				"env1=val1",
+				"env2=val2",
+			},
+		},
+		{
+			name: "profiling-notallowed",
+			props: ConfigProps{
+				ServiceProps: ServiceProps{DDName: "serviceA"},
+			},
+			in: Config{
+				Version:             1,
+				ServiceLanguage:     "java",
+				Tracing:             MakePointer(true),
+				LogInjection:        MakePointer(true),
+				HealthMetrics:       MakePointer(true),
+				RuntimeMetrics:      MakePointer(true),
+				TracingSamplingRate: &one,
+				TracingRateLimit:    MakePointer(50),
+				TracingTags:         []string{"tag=value", "tag2"},
+				TracingServiceMapping: []TracingServiceMapEntry{
+					{
+						FromKey: "mysql",
+						ToName:  "test-mysql",
+					},
+					{
+						FromKey: "postgres",
+						ToName:  "my-postgres",
+					},
+				},
+				TracingAgentTimeout: MakePointer(20),
+				TracingHeaderTags: []TracingHeaderTagEntry{
+					{
+						Header:  "header1",
+						TagName: "tag1",
+					},
+					{
+						Header:  "header2",
+						TagName: "tag2",
+					},
+				},
+				TracingPartialFlushMinSpans:    MakePointer(10),
+				TracingDebug:                   MakePointer(true),
+				TracingLogLevel:                MakePointer("debug"),
+				TracingMethods:                 []string{"package.ClassName[method1,method2,...]", "AnonymousClass$1[call]", "package.ClassName[*]"},
+				TracingPropagationStyleInject:  []string{"Datadog", "B3", "W3C"},
+				TracingPropagationStyleExtract: []string{"Datadog", "B3", "W3C"},
+				AdditionalEnvironmentVariables: []AdditionalEnvironmentVariable{
+					{
+						Key:   "env1",
+						Value: "val1",
+					},
+					{
+						Key:   "env2",
+						Value: "val2",
+					},
+				},
+			},
+			pi: ProcessInfo{
+				Envs: []string{
+					"DD_PROFILING_ALLOWLIST=serviceB,serviceC",
+				},
+			},
 			outCmd: nil,
 			outEnv: []string{
 				"DD_TRACING_ENABLED=true",
@@ -473,7 +734,7 @@ func TestNode_Configuration(t *testing.T) {
 	n := Node{Logger: zap.NewNop()}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			outCmd, outEnv := n.Configuration(d.in)
+			outCmd, outEnv := n.Configuration(d.props, d.in, d.pi)
 			if diff := cmp.Diff(outCmd, d.outCmd); diff != "" {
 				t.Error(diff)
 			}
@@ -488,7 +749,9 @@ func TestPython_Configuration(t *testing.T) {
 	one := 1.0
 	data := []struct {
 		name   string
+		props  ConfigProps
 		in     Config
+		pi     ProcessInfo
 		outCmd []string
 		outEnv []string
 	}{
@@ -500,6 +763,9 @@ func TestPython_Configuration(t *testing.T) {
 		},
 		{
 			name: "everything",
+			props: ConfigProps{
+				ServiceProps: ServiceProps{DDName: "serviceA"},
+			},
 			in: Config{
 				Version:             1,
 				ServiceLanguage:     "python",
@@ -548,6 +814,89 @@ func TestPython_Configuration(t *testing.T) {
 					},
 				},
 			},
+			pi: ProcessInfo{
+				Envs: []string{
+					"DD_PROFILING_ALLOWLIST=serviceB,serviceA,serviceC",
+				},
+			},
+			outCmd: nil,
+			outEnv: []string{
+				"DD_TRACE_ENABLED=true",
+				"DD_LOGS_INJECTION=true",
+				"DD_RUNTIME_METRICS_ENABLED=true",
+				"DD_TRACE_SAMPLE_RATE=1.00",
+				"DD_TRACE_RATE_LIMIT=50",
+				"DD_TAGS=tag=value,tag2",
+				"DD_TRACE_AGENT_TIMEOUT_SECONDS=20",
+				"DD_SERVICE_MAPPING=mysql:test-mysql, postgres:my-postgres",
+				"DD_TRACE_HEADER_TAGS=header1:tag1, header2:tag2",
+				"DD_TRACE_PARTIAL_FLUSH_MIN_SPANS=10",
+				"DD_TRACE_DEBUG=true",
+				"DD_TRACE_PROPAGATION_STYLE_INJECT=Datadog,B3,W3C",
+				"DD_TRACE_PROPAGATION_STYLE_EXTRACT=Datadog,B3,W3C",
+				"DD_PROFILING_ENABLED=true",
+				"env1=val1",
+				"env2=val2",
+			},
+		},
+		{
+			name: "profiling-notallowed",
+			props: ConfigProps{
+				ServiceProps: ServiceProps{DDName: "serviceA"},
+			},
+			in: Config{
+				Version:             1,
+				ServiceLanguage:     "python",
+				Tracing:             MakePointer(true),
+				LogInjection:        MakePointer(true),
+				HealthMetrics:       MakePointer(true),
+				RuntimeMetrics:      MakePointer(true),
+				TracingSamplingRate: &one,
+				TracingRateLimit:    MakePointer(50),
+				TracingTags:         []string{"tag=value", "tag2"},
+				TracingServiceMapping: []TracingServiceMapEntry{
+					{
+						FromKey: "mysql",
+						ToName:  "test-mysql",
+					},
+					{
+						FromKey: "postgres",
+						ToName:  "my-postgres",
+					},
+				},
+				TracingAgentTimeout: MakePointer(20),
+				TracingHeaderTags: []TracingHeaderTagEntry{
+					{
+						Header:  "header1",
+						TagName: "tag1",
+					},
+					{
+						Header:  "header2",
+						TagName: "tag2",
+					},
+				},
+				TracingPartialFlushMinSpans:    MakePointer(10),
+				TracingDebug:                   MakePointer(true),
+				TracingLogLevel:                MakePointer("debug"),
+				TracingMethods:                 []string{"package.ClassName[method1,method2,...]", "AnonymousClass$1[call]", "package.ClassName[*]"},
+				TracingPropagationStyleInject:  []string{"Datadog", "B3", "W3C"},
+				TracingPropagationStyleExtract: []string{"Datadog", "B3", "W3C"},
+				AdditionalEnvironmentVariables: []AdditionalEnvironmentVariable{
+					{
+						Key:   "env1",
+						Value: "val1",
+					},
+					{
+						Key:   "env2",
+						Value: "val2",
+					},
+				},
+			},
+			pi: ProcessInfo{
+				Envs: []string{
+					"DD_PROFILING_ALLOWLIST=serviceB,serviceC",
+				},
+			},
 			outCmd: nil,
 			outEnv: []string{
 				"DD_TRACE_ENABLED=true",
@@ -571,7 +920,7 @@ func TestPython_Configuration(t *testing.T) {
 	dn := Python{}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			outCmd, outEnv := dn.Configuration(d.in)
+			outCmd, outEnv := dn.Configuration(d.props, d.in, d.pi)
 			if diff := cmp.Diff(outCmd, d.outCmd); diff != "" {
 				t.Error(diff)
 			}
@@ -760,7 +1109,6 @@ func dotNetTestFindFileBuilder(directory string) func(string) (io.ReadCloser, bo
 			return nil, false
 		}
 		return f, true
-
 	}
 }
 
@@ -1019,6 +1367,7 @@ func TestIgnoreNodejs(t *testing.T) {
 		})
 	}
 }
+
 func TestIgnoreRuby(t *testing.T) {
 	bpj := Ruby{}
 	data := []struct {

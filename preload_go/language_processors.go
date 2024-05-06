@@ -166,7 +166,7 @@ func (d DotNet) LanguageSupport() ([]string, []string) {
 		}
 }
 
-func (DotNet) Configuration(config Config) ([]string, []string) {
+func (DotNet) Configuration(props ConfigProps, config Config, processInfo ProcessInfo) ([]string, []string) {
 	var outArgs []string
 	var outEnv []string
 
@@ -198,6 +198,8 @@ func (DotNet) Configuration(config Config) ([]string, []string) {
 	outEnv = checkAddStringSlice(outEnv, "DD_TRACE_METHODS", config.TracingMethods, ";")
 	outEnv = checkAddStringSlice(outEnv, "DD_PROPAGATION_STYLE_INJECT", config.TracingPropagationStyleInject, ",")
 	outEnv = checkAddStringSlice(outEnv, "DD_PROPAGATION_STYLE_EXTRACT", config.TracingPropagationStyleExtract, ",")
+
+	outEnv = checkEnableProfiling(outEnv, props, processInfo)
 
 	if config.AdditionalEnvironmentVariables != nil {
 		for _, v := range config.AdditionalEnvironmentVariables {
@@ -294,7 +296,7 @@ func (p Python) LanguageSupport() ([]string, []string) {
 	}
 }
 
-func (Python) Configuration(config Config) ([]string, []string) {
+func (Python) Configuration(props ConfigProps, config Config, processInfo ProcessInfo) ([]string, []string) {
 	var outArgs []string
 	var outEnv []string
 
@@ -319,6 +321,8 @@ func (Python) Configuration(config Config) ([]string, []string) {
 	// python uses DD_TRACE_* for these
 	outEnv = checkAddStringSlice(outEnv, "DD_TRACE_PROPAGATION_STYLE_INJECT", config.TracingPropagationStyleInject, ",")
 	outEnv = checkAddStringSlice(outEnv, "DD_TRACE_PROPAGATION_STYLE_EXTRACT", config.TracingPropagationStyleExtract, ",")
+
+	outEnv = checkEnableProfiling(outEnv, props, processInfo)
 
 	if config.AdditionalEnvironmentVariables != nil {
 		for _, v := range config.AdditionalEnvironmentVariables {
@@ -414,13 +418,9 @@ func (Node) LanguageSupport() ([]string, []string) {
 		}
 }
 
-func (Node) Configuration(config Config) ([]string, []string) {
+func (Node) Configuration(props ConfigProps, config Config, processInfo ProcessInfo) ([]string, []string) {
 	var outArgs []string
 	var outEnv []string
-
-	//if config.ProfilingEnabled {
-	//	outEnv = append(outEnv, "DD_PROFILING_ENABLED=true")
-	//}
 
 	outEnv = checkAddVal(outEnv, "DD_TRACING_ENABLED", config.Tracing)
 	outEnv = checkAddVal(outEnv, "DD_LOGS_INJECTION", config.LogInjection)
@@ -441,6 +441,8 @@ func (Node) Configuration(config Config) ([]string, []string) {
 	outEnv = checkAddVal(outEnv, "DD_TRACE_PARTIAL_FLUSH_MIN_SPANS", config.TracingPartialFlushMinSpans)
 	outEnv = checkAddVal(outEnv, "DD_TRACE_DEBUG", config.TracingDebug)
 	outEnv = checkAddVal(outEnv, "DD_TRACE_LOG_LEVEL", config.TracingLogLevel)
+
+	outEnv = checkEnableProfiling(outEnv, props, processInfo)
 
 	// config.TracingMethods not supported in node.js
 	// config.TracingPropagationStyleInject not supported in node.js
@@ -605,7 +607,7 @@ func (j Java) LanguageSupport() ([]string, []string) {
 		}
 }
 
-func (Java) Configuration(config Config) ([]string, []string) {
+func (Java) Configuration(props ConfigProps, config Config, processInfo ProcessInfo) ([]string, []string) {
 	var outArgs []string
 	var outEnv []string
 
@@ -643,6 +645,8 @@ func (Java) Configuration(config Config) ([]string, []string) {
 
 	// config.TracingPropagationStyleInject not supported in Java
 	// config.TracingPropagationStyleExtract not supported in Java
+
+	outEnv = checkEnableProfiling(outEnv, props, processInfo)
 
 	if config.AdditionalEnvironmentVariables != nil {
 		for _, v := range config.AdditionalEnvironmentVariables {
@@ -793,7 +797,7 @@ func (r Ruby) LanguageSupport() ([]string, []string) {
 	}
 }
 
-func (Ruby) Configuration(config Config) ([]string, []string) {
+func (Ruby) Configuration(props ConfigProps, config Config, processInfo ProcessInfo) ([]string, []string) {
 	var outArgs []string
 	var outEnv []string
 
@@ -818,6 +822,8 @@ func (Ruby) Configuration(config Config) ([]string, []string) {
 	// python uses DD_TRACE_* for these
 	outEnv = checkAddStringSlice(outEnv, "DD_TRACE_PROPAGATION_STYLE_INJECT", config.TracingPropagationStyleInject, ",")
 	outEnv = checkAddStringSlice(outEnv, "DD_TRACE_PROPAGATION_STYLE_EXTRACT", config.TracingPropagationStyleExtract, ",")
+
+	outEnv = checkEnableProfiling(outEnv, props, processInfo)
 
 	if config.AdditionalEnvironmentVariables != nil {
 		for _, v := range config.AdditionalEnvironmentVariables {
@@ -865,4 +871,26 @@ func (DotNetBinary) Match(_ ConfigProps, pi ProcessInfo) bool {
 // Names returns a slice of the names of the launching process
 func (DotNetBinary) Names() []string {
 	return []string{"dotnetbinary"}
+}
+
+func checkEnableProfiling(outEnv []string, props ConfigProps, processInfo ProcessInfo) []string {
+	serviceAllowlist := map[string]bool{}
+	for _, envEntry := range processInfo.Envs {
+		if !strings.HasPrefix(envEntry, "DD_PROFILING_ALLOWLIST=") {
+			continue
+		}
+		parts := strings.Split(envEntry, "=")
+		if len(parts) == 2 {
+			for _, service := range strings.Split(parts[1], ",") {
+				serviceAllowlist[service] = true
+			}
+		}
+	}
+
+	if serviceAllowlist[props.ServiceProps.DDName] {
+		enabled := true
+		outEnv = checkAddVal(outEnv, "DD_PROFILING_ENABLED", &enabled)
+	}
+
+	return outEnv
 }

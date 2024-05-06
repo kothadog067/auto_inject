@@ -38,9 +38,9 @@ type LangProcessor interface {
 	// that are needed to enable language support
 	LanguageSupport() (args []string, envs []string)
 
-	// Configuration takes in the loaded [Config] and converts the configuration to the command
-	// line arguments and environment variables for this language
-	Configuration(config Config) ([]string, []string)
+	// Configuration takes in the loaded [ConfigProps], [Config], and [ProcessInfo] and converts the
+	// configuration to the command line arguments and environment variables for this language
+	Configuration(props ConfigProps, config Config, processInfo ProcessInfo) ([]string, []string)
 
 	// Names returns a slice of the names of the launching process
 	Names() []string
@@ -224,7 +224,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	}
 
 	// if we don't have an offset location, just check the whole command line to see if the process should be ignored
-	var pos = offsetInfo.pos
+	pos := offsetInfo.pos
 	if pos == -1 {
 		pos = 0
 	}
@@ -254,12 +254,12 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		// but we can't fix the command line. This allows us to support .NET processes that aren't started with the
 		// .net launcher and Go/C++ processes that are instrumented manually, but need to be configured.
 		_, lsEnv := lp.LanguageSupport()
-		_, additionalEnvs = lp.Configuration(config)
+		_, additionalEnvs = lp.Configuration(props, config, pi)
 		additionalEnvs = append(additionalEnvs, lsEnv...)
 		newArgs = pi.Args
 	} else {
 		var replaceArgs []string
-		replaceArgs, additionalEnvs, err = buildArgsAndEnv(pi.Args[offsetInfo.pos:], config, lp)
+		replaceArgs, additionalEnvs, err = buildArgsAndEnv(pi.Args[offsetInfo.pos:], props, config, pi, lp)
 		if err != nil {
 			return ProcessInfoResult{
 				ProcessInfo: pi,
@@ -403,12 +403,12 @@ func IsInstalled(path string) bool {
 	return false
 }
 
-func buildArgsAndEnv(args []string, config Config, lp LangProcessor) ([]string, []string, error) {
+func buildArgsAndEnv(args []string, props ConfigProps, config Config, processInfo ProcessInfo, lp LangProcessor) ([]string, []string, error) {
 	var outEnv []string
 	var newArgs []string
 
 	lsArgs, lsEnv := lp.LanguageSupport()
-	configArgs, configEnv := lp.Configuration(config)
+	configArgs, configEnv := lp.Configuration(props, config, processInfo)
 
 	outEnv = append(outEnv, lsEnv...)
 	outEnv = append(outEnv, configEnv...)
@@ -417,7 +417,7 @@ func buildArgsAndEnv(args []string, config Config, lp LangProcessor) ([]string, 
 	newArgs = append(newArgs, configArgs...)
 
 	var outArgs []string
-	var inArgs = args
+	inArgs := args
 	additionalOffset := 0
 	if doAdjust, ok := lp.(Adjuster); ok {
 		var err error

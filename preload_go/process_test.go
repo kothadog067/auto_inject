@@ -726,12 +726,14 @@ func TestCommandLineEvaluator_buildOutEnvp(t *testing.T) {
 	lp := Java{Logger: zap.NewNop()}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			cfg, err := d.cfg.GetConfig(context.Background(), ConfigProps{})
+			props := ConfigProps{}
+			pi := ProcessInfo{}
+			cfg, err := d.cfg.GetConfig(context.Background(), props)
 			if err != nil {
 				t.Fatal(err)
 			}
 			_, lsEnv := lp.LanguageSupport()
-			_, additionalEnvs := lp.Configuration(cfg)
+			_, additionalEnvs := lp.Configuration(props, cfg, pi)
 			additionalEnvs = append(additionalEnvs, lsEnv...)
 			outEnvp := cle.buildOutEnvp(d.existingEnvp, additionalEnvs, cfg.OverrideEnvVars)
 			less := func(a, b string) bool { return a < b }
