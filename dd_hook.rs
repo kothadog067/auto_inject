@@ -9,43 +9,40 @@ use std::panic;
 use std::path::Path;
 use std::process::Command;
 use std::ptr;
+use std::sync::atomic::{AtomicBool, Ordering};
 
-use libc::{c_char, c_int, dlsym, RTLD_NEXT};
+use libc::{c_char, c_int, dlsym, exit, RTLD_NEXT};
 use nix::sys::signal::{sigaction, SaFlags, SigAction, SigHandler, SigSet, Signal};
 use nix::unistd::alarm;
 use uuid::Uuid;
 
 // global debug mode flag to enable debug logging in the timeout alarm handler
 // DO NOT USE for any other purpose. Instead, pass debug_mode as an argument to functions.
-static mut DEBUG_MODE: bool = false;
+static DEBUG_MODE: AtomicBool = AtomicBool::new(false);
 
 // Timeout for the injection logic in seconds
-static DEFAULT_TIMEOUT_SEC: u32 = 1;
-static mut PATH: *const c_char = ptr::null();
-static mut ARGV: *const *const c_char = ptr::null();
-static mut ENVP: *const *const c_char = ptr::null();
+const DEFAULT_TIMEOUT_SEC: u32 = 1;
 
 static mut REAL_EXECVE: Option<
     unsafe extern "C" fn(*const c_char, *const *const c_char, *const *const c_char) -> c_int,
 > = None;
 
+#[derive(Debug, Clone, Copy)]
+struct ExecContext {
+    debug: bool,
+    path: *const c_char,
+    argv: *const *const c_char,
+    envp: *const *const c_char,
+}
+
 static INSTALL_PATH: &str = env!("INSTALL_PATH");
 
 macro_rules! debugln {
-    ($debug_mode:expr, $($arg:tt)*) => {
-        if $debug_mode {
+    ($exec_ctx:expr, $($arg:tt)*) => {
+        if $exec_ctx.debug {
             eprintln!($($arg)*);
         }
     }
-}
-
-macro_rules! fatalln {
-    ($debug_mode:expr, $($arg:tt)*) => {{
-        if $debug_mode {
-            eprintln!($($arg)*);
-        }
-        unsafe { short_circuit(); }
-    }}
 }
 
 pub fn convert_to_char_ptr_array(strings: Vec<String>) -> *const *const c_char {
@@ -75,18 +72,15 @@ unsafe fn sys_execve(
     path: *const c_char,
     argv: *const *const c_char,
     envp: *const *const c_char,
-) -> ! {
+) -> c_int {
     // Call the real execve with the updated env vars
     if let Some(real_execve) = REAL_EXECVE {
-        real_execve(path, argv, envp);
+        real_execve(path, argv, envp)
+    } else {
+        // TODO(paullgdc) use raw syscall here
+        eprintln!("execve does not exist");
+        exit(1)
     }
-    panic!("execve failed");
-}
-
-// Short circuit the execve call and call the real execve with the original arguments and
-// environment.
-unsafe fn short_circuit() -> ! {
-    sys_execve(PATH, ARGV, ENVP);
 }
 
 fn read_multi_line<R: BufRead + Seek>(reader: &mut R) -> io::Result<String> {
@@ -114,21 +108,25 @@ fn read_multi_line<R: BufRead + Seek>(reader: &mut R) -> io::Result<String> {
 }
 
 fn datadog_hook(
-    debug: bool,
+    exec_ctx: ExecContext,
     filename: &str,
     args: Vec<&str>,
     envs: Vec<(&str, &str)>,
-) -> (String, Vec<String>, Vec<String>) {
+) -> Result<(String, Vec<String>, Vec<String>), io::Error> {
     let guid = Uuid::new_v4().to_string();
     let mut process_args: Vec<&str> = vec![filename];
     for arg in args.iter() {
         process_args.push(arg);
     }
 
-    debugln!(debug, "calling go processor");
+    debugln!(exec_ctx, "calling go processor");
     let process_path = Path::new(INSTALL_PATH).join("inject").join("process");
     if !process_path.exists() {
-        fatalln!(debug, "process binary not found");
+        debugln!(exec_ctx, "process binary not found");
+        return Err(io::Error::new(
+            io::ErrorKind::Other,
+            "process binary not found",
+        ));
     }
 
     let child = match Command::new(process_path)
@@ -139,7 +137,8 @@ fn datadog_hook(
     {
         Ok(mut child) => child.wait(),
         Err(e) => {
-            fatalln!(debug, "failed to spawn process: {}", e);
+            debugln!(exec_ctx, "failed to spawn process: {}", e);
+            return Err(e);
         }
     };
 
@@ -168,7 +167,7 @@ fn datadog_hook(
     for _ in 0..num_envp {
         out_envp.push(read_multi_line(&mut reader).expect("Failed to read env"));
     }
-    return (out_filename, out_argv, out_envp);
+    return Ok((out_filename, out_argv, out_envp));
 }
 
 fn falsy(s: &str) -> bool {
@@ -192,23 +191,19 @@ fn parse_args<'a>(argv: *const *const c_char) -> Vec<&'a str> {
 }
 
 extern "C" fn alarm_handler(_: c_int) {
-    unsafe {
-        debugln!(DEBUG_MODE, "timed out");
-        sys_execve(PATH, ARGV, ENVP);
+    if DEBUG_MODE.load(Ordering::Relaxed) {
+        eprintln!("handling SIGALRM, arg processing timed out")
     }
 }
 
 unsafe fn datadog_execve(
-    path: *const c_char,
-    argv: *const *const c_char,
-    envp: *const *const c_char,
-) -> (CString, *const *const c_char, *const *const c_char) {
-    let mut debug_mode = false;
+    mut exec_ctx: ExecContext,
+) -> Result<(CString, *const *const c_char, *const *const c_char), io::Error> {
     let mut enabled = true;
     let mut env: Vec<(&str, &str)> = vec![];
-    let args: Vec<&str> = parse_args(argv);
+    let args: Vec<&str> = parse_args(exec_ctx.argv);
 
-    for e in env::EnvpIter::new(envp) {
+    for e in env::EnvpIter::new(exec_ctx.envp) {
         let Some((k, v)) = e else {
             continue;
         };
@@ -217,9 +212,9 @@ unsafe fn datadog_execve(
         env.push((strk, strv));
         match strk {
             "DD_APM_INSTRUMENTATION_DEBUG" => {
-                debug_mode = !falsy(strv);
-                DEBUG_MODE = debug_mode;
-                debugln!(debug_mode, "debug enabled")
+                exec_ctx.debug = !falsy(strv);
+                DEBUG_MODE.store(exec_ctx.debug, Ordering::Relaxed);
+                debugln!(exec_ctx, "debug enabled")
             }
             "DD_INSTRUMENT_SERVICE_WITH_APM" => {
                 enabled = !falsy(strv);
@@ -228,6 +223,28 @@ unsafe fn datadog_execve(
         }
     }
 
+    if !enabled {
+        debugln!(exec_ctx, "flag set, not injecting");
+        return Err(io::Error::new(
+            io::ErrorKind::Other,
+            "injection not enabled",
+        ));
+    }
+
+    let filename: &str = CStr::from_ptr(exec_ctx.path).to_str().unwrap();
+
+    debugln!(exec_ctx, "waiting...");
+    let (result_fn, result_args, result_env) =
+        with_sigalrm(exec_ctx, || datadog_hook(exec_ctx, filename, args, env))??;
+    debugln!(exec_ctx, "done waiting!");
+
+    let result_fn = CString::new(result_fn).unwrap();
+    let result_args = convert_to_char_ptr_array(result_args);
+    let result_envs = convert_to_char_ptr_array(result_env);
+    return Ok((result_fn, result_args, result_envs));
+}
+
+fn with_sigalrm<T, F: FnOnce() -> T>(exec_ctx: ExecContext, f: F) -> Result<T, io::Error> {
     // Set a timeout for the injection logic to make sure it doesn't
     // block the process for too long.
     //     nix::unistd doesn't provide a `ualarm` so we're stuck with seconds
@@ -237,29 +254,22 @@ unsafe fn datadog_execve(
         SaFlags::SA_RESTART,
         SigSet::empty(),
     );
-    match sigaction(Signal::SIGALRM, &sa) {
+
+    match unsafe { sigaction(Signal::SIGALRM, &sa) } {
         Ok(_) => {
             alarm::set(DEFAULT_TIMEOUT_SEC);
         }
         Err(e) => {
-            fatalln!(debug_mode, "failed to set alarm handler: {}", e);
+            debugln!(exec_ctx, "failed to set alarm handler: {}", e);
+            return Err(io::Error::from_raw_os_error(e as i32));
         }
     }
+    let res = f();
+    // Cancel any set alarm so that it is not called after the execve in which case the
+    // signal handler will no longer exist and will likely crash the program.
+    alarm::cancel();
 
-    if !enabled {
-        debugln!(debug_mode, "flag set, not injecting");
-        short_circuit();
-    }
-
-    let filename = CStr::from_ptr(path).to_str().unwrap();
-    debugln!(debug_mode, "waiting...");
-    let (result_fn, result_args, result_env) = datadog_hook(debug_mode, filename, args, env);
-    debugln!(debug_mode, "done waiting!");
-
-    let result_fn = CString::new(result_fn).unwrap();
-    let result_args = convert_to_char_ptr_array(result_args);
-    let result_envs = convert_to_char_ptr_array(result_env);
-    return (result_fn, result_args, result_envs);
+    Ok(res)
 }
 
 #[no_mangle]
@@ -268,27 +278,20 @@ pub unsafe extern "C" fn execve(
     argv: *const *const c_char,
     envp: *const *const c_char,
 ) -> c_int {
-    PATH = path;
-    ARGV = argv;
-    ENVP = envp;
+    let exec_ctx = ExecContext {
+        path,
+        argv,
+        envp,
+        debug: false,
+    };
 
     // Catch any panics to safely short-circuit in the case of an error.
-    let result = panic::catch_unwind(|| {
-        let (result_fn, args, envs) = datadog_execve(path, argv, envp);
-
-        // Cancel any set alarm so that it is not called after the execve in which case the
-        // signal handler will no longer exist and will likely crash the program.
-        alarm::cancel();
-
-        (result_fn, args, envs)
-    });
+    let result = panic::catch_unwind(|| datadog_execve(exec_ctx));
     match result {
-        Ok((result_fn, result_args, result_envs)) => {
-            sys_execve(result_fn.as_ptr(), result_args, result_envs);
+        Ok(Ok((result_fn, result_args, result_envs))) => {
+            sys_execve(result_fn.as_ptr(), result_args, result_envs)
         }
-        Err(_) => {
-            short_circuit();
-        }
+        _ => sys_execve(path, argv, envp),
     }
 }
 
