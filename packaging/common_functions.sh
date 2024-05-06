@@ -9,7 +9,7 @@ export DOGSTATSD_SOCKET_PATH="$UNIX_DOMAIN_SOCKET_PATH_DIR/dsd.socket"
 export daemon_config_dir="/etc/docker"
 export daemon_config="/etc/docker/daemon.json"
 export daemon_config_backup="/etc/docker/daemon.json.bak"
-export INSTALLER_PATH="/opt/datadog-packages/datadog-installer/stable"
+export INSTALLER_PATH="/opt/datadog-packages/datadog-apm-inject/stable/inject"
 export INSTALLER_PRELOAD="$INSTALLER_PATH/launcher.preload.so"
 export INSTALLER_SHIM="$INSTALLER_PATH/auto_inject_runc"
 export LD_SO_PRELOAD="/etc/ld.so.preload"
@@ -114,7 +114,7 @@ function log_already_instrumented_by_installer() {
 function file_exists_and_contains() {
   local file=$1
   local content=$2
-  if [ -f "$file" ] && grep -q "$content" "$file"; then
+  if [ -f "$file" ] && $sudo_cmd_test sh -c "grep -q '$content' '$file'"; then
     return 0
   else
     return 1
