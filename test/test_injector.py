@@ -89,3 +89,47 @@ def test_timeout(base_image, build_base):
     logs = logs.decode()
     assert "timed out" in logs
     assert "/opt/datadog/apm/inject/process" in logs
+
+
+def test_no_process_binary(base_image, build_base):
+    """
+    When the process binary does not exist
+        Then the hook should not break the application
+    """
+    logs = build_base.run(
+        [
+            "/bin/bash",
+            "-c",
+            "rm /opt/datadog/apm/inject/process && ls /opt/datadog/apm/inject/",
+        ],
+    )
+    logs = logs.decode()
+    assert logs == "libdd_hook_c.so\nlibdd_hook_rust.so\nrun\n"
+
+
+def test_bad_process_binary(base_image, build_base):
+    """
+    When the process binary does not exist
+        Then the hook should not break the application
+    """
+    logs = build_base.run(
+        [
+            "/bin/bash",
+            "-c",
+            "rm /opt/datadog/apm/inject/process && touch /opt/datadog/apm/inject/process && ls /opt/datadog/apm/inject/",
+        ],
+    )
+    logs = logs.decode()
+    assert logs == "libdd_hook_c.so\nlibdd_hook_rust.so\nprocess\nrun\n"
+
+
+def test_arguments_envs(base_image, build_base):
+    logs = build_base.run(
+        [
+            "/bin/bash",
+            "-c",
+            "ENV=☠️ ls /opt/datadog/apm/inject/process",
+        ],
+    )
+    logs = logs.decode()
+    assert logs == "/opt/datadog/apm/inject/process\n"

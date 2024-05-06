@@ -5,6 +5,7 @@ use std::fs::File;
 use std::io::{self, BufRead, BufReader, Seek};
 use std::mem;
 use std::os::unix::process::CommandExt;
+use std::panic;
 use std::path::Path;
 use std::process::Command;
 use std::ptr;
@@ -38,6 +39,15 @@ macro_rules! debugln {
     }
 }
 
+macro_rules! fatalln {
+    ($debug_mode:expr, $($arg:tt)*) => {{
+        if $debug_mode {
+            eprintln!($($arg)*);
+        }
+        unsafe { short_circuit(); }
+    }}
+}
+
 pub fn convert_to_char_ptr_array(strings: Vec<String>) -> *const *const c_char {
     // Allocate memory for an array of *mut c_char
     let mut char_ptr_array: Vec<*mut c_char> = Vec::with_capacity(strings.len() + 1); // +1 for the null pointer
@@ -61,12 +71,22 @@ pub fn convert_to_char_ptr_array(strings: Vec<String>) -> *const *const c_char {
     raw_ptr
 }
 
-unsafe fn sys_execve(path: *const c_char, argv: *const *const c_char, envp: *const *const c_char) {
+unsafe fn sys_execve(
+    path: *const c_char,
+    argv: *const *const c_char,
+    envp: *const *const c_char,
+) -> ! {
     // Call the real execve with the updated env vars
     if let Some(real_execve) = REAL_EXECVE {
         real_execve(path, argv, envp);
     }
     panic!("execve failed");
+}
+
+// Short circuit the execve call and call the real execve with the original arguments and
+// environment.
+unsafe fn short_circuit() -> ! {
+    sys_execve(PATH, ARGV, ENVP);
 }
 
 fn read_multi_line<R: BufRead + Seek>(reader: &mut R) -> io::Result<String> {
@@ -107,13 +127,22 @@ fn datadog_hook(
 
     debugln!(debug, "calling go processor");
     let process_path = Path::new(INSTALL_PATH).join("inject").join("process");
-    let _child = Command::new(process_path)
+    if !process_path.exists() {
+        fatalln!(debug, "process binary not found");
+    }
+
+    let child = Command::new(process_path)
         .arg0(guid.as_str())
         .args(&process_args)
         .envs(envs.clone())
-        .spawn()
-        .expect("failed to spawn ddprocess")
-        .wait();
+        .spawn();
+
+    let _child = match child {
+        Ok(mut child) => child.wait(),
+        Err(e) => {
+            fatalln!(debug, "failed to spawn ddprocess: {}", e);
+        }
+    };
 
     let out_file_name = format!("/tmp/dd_process_info_{}", guid);
     let out_file = File::open(out_file_name).expect("failed to open file");
@@ -170,35 +199,15 @@ extern "C" fn alarm_handler(_: c_int) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn execve(
+unsafe fn datadog_execve(
     path: *const c_char,
     argv: *const *const c_char,
     envp: *const *const c_char,
-) -> c_int {
+) -> (CString, *const *const c_char, *const *const c_char) {
     PATH = path;
     ARGV = argv;
     ENVP = envp;
 
-    // Set a timeout for the injection logic to make sure it doesn't
-    // block the process for too long.
-    //     nix::unistd doesn't provide a `ualarm` so we're stuck with seconds
-    //     with the current approach :(
-    let sa = SigAction::new(
-        SigHandler::Handler(alarm_handler),
-        SaFlags::SA_RESTART,
-        SigSet::empty(),
-    );
-    match sigaction(Signal::SIGALRM, &sa) {
-        Ok(_) => {
-            alarm::set(DEFAULT_TIMEOUT_SEC);
-        }
-        Err(e) => {
-            eprintln!("failed to set alarm handler: {}", e);
-        }
-    }
-
-    let filename = CStr::from_ptr(path).to_str().unwrap();
     let mut debug_mode = false;
     let mut enabled = true;
     let mut env: Vec<(&str, &str)> = vec![];
@@ -224,27 +233,64 @@ pub unsafe extern "C" fn execve(
         }
     }
 
-    if !enabled {
-        debugln!(debug_mode, "flag set, not injecting");
-        sys_execve(path, argv, envp);
-        return 0;
+    // Set a timeout for the injection logic to make sure it doesn't
+    // block the process for too long.
+    //     nix::unistd doesn't provide a `ualarm` so we're stuck with seconds
+    //     with the current approach :(
+    let sa = SigAction::new(
+        SigHandler::Handler(alarm_handler),
+        SaFlags::SA_RESTART,
+        SigSet::empty(),
+    );
+    match sigaction(Signal::SIGALRM, &sa) {
+        Ok(_) => {
+            alarm::set(DEFAULT_TIMEOUT_SEC);
+        }
+        Err(e) => {
+            fatalln!(debug_mode, "failed to set alarm handler: {}", e);
+        }
     }
 
+    if !enabled {
+        debugln!(debug_mode, "flag set, not injecting");
+        short_circuit();
+    }
+
+    let filename = CStr::from_ptr(path).to_str().unwrap();
     debugln!(debug_mode, "waiting...");
     let (result_fn, result_args, result_env) = datadog_hook(debug_mode, filename, args, env);
     debugln!(debug_mode, "done waiting!");
 
-    let result_fn_cstr = CString::new(result_fn).unwrap();
+    let result_fn = CString::new(result_fn).unwrap();
+    let result_args = convert_to_char_ptr_array(result_args);
+    let result_envs = convert_to_char_ptr_array(result_env);
+    return (result_fn, result_args, result_envs);
+}
 
-    // Cancel any set alarm so that it is not called after the execve in which case the
-    // signal handler will no longer exist and will likely crash the program.
-    alarm::cancel();
-    sys_execve(
-        result_fn_cstr.as_ptr(),
-        convert_to_char_ptr_array(result_args),
-        convert_to_char_ptr_array(result_env),
-    );
-    1
+#[no_mangle]
+pub unsafe extern "C" fn execve(
+    path: *const c_char,
+    argv: *const *const c_char,
+    envp: *const *const c_char,
+) -> c_int {
+    // Catch any panics to safely short-circuit in the case of an error.
+    let result = panic::catch_unwind(|| {
+        let (result_fn, args, envs) = datadog_execve(path, argv, envp);
+
+        // Cancel any set alarm so that it is not called after the execve in which case the
+        // signal handler will no longer exist and will likely crash the program.
+        alarm::cancel();
+
+        (result_fn, args, envs)
+    });
+    match result {
+        Ok((result_fn, result_args, result_envs)) => {
+            sys_execve(result_fn.as_ptr(), result_args, result_envs);
+        }
+        Err(_) => {
+            short_circuit();
+        }
+    }
 }
 
 // This function will be called automatically when the library is loaded
