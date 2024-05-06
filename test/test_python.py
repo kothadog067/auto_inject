@@ -48,9 +48,7 @@ def test_library_traces(build_library_image, library_dockerfile, test_agent):
             "-c",
             "python3 -c 'import ddtrace; ddtrace.tracer.trace(\"test\").finish()'",
         ],
-        env={
-            "RUST_BACKTRACE": "1"
-        }
+        env={"RUST_BACKTRACE": "1"},
     )
     assert logs == b""
     span = test_agent.wait_for_num_traces(1)[0][0]
@@ -67,6 +65,9 @@ def test_library_injected_installer(
             "-c",
             "python3 -c 'import ddtrace; ddtrace.tracer.trace(\"test\").finish()'",
         ],
+        # {
+        #     "DD_APM_INSTRUMENTATION_DEBUG": "1"
+        # }
     )
     assert logs == b""
     span = test_agent.wait_for_num_traces(1)[0][0]

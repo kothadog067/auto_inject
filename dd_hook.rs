@@ -4,6 +4,7 @@ use serde::Deserialize;
 use serde_json;
 use std::ffi::{CStr, CString};
 use std::mem;
+use std::panic;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::ptr;
@@ -43,17 +44,6 @@ macro_rules! fatalln {
         }
         unsafe { short_circuit(); }
     }}
-}
-
-#[derive(Debug, Deserialize)]
-struct ProcessOutput {
-    args: Vec<String>,
-    envs: Vec<String>,
-}
-
-fn parse_process_output(output: String) -> Result<(Vec<String>, Vec<String>), serde_json::Error> {
-    let output: Result<ProcessOutput, serde_json::Error> = serde_json::from_str(&output);
-    output.map(|o| (o.args, o.envs))
 }
 
 pub fn convert_to_char_ptr_array(strings: Vec<String>) -> *const *const c_char {
@@ -97,12 +87,27 @@ unsafe fn short_circuit() -> ! {
     sys_execve(PATH, ARGV, ENVP);
 }
 
+#[derive(Debug, Deserialize)]
+struct ProcessOutput {
+    #[serde(alias = "fileName")]
+    filename: String,
+    args: Vec<String>,
+    envs: Vec<String>,
+}
+
+fn parse_process_output(
+    output: String,
+) -> Result<(String, Vec<String>, Vec<String>), serde_json::Error> {
+    let output: Result<ProcessOutput, serde_json::Error> = serde_json::from_str(&output);
+    output.map(|o| (o.filename, o.args, o.envs))
+}
+
 fn datadog_hook(
     debug: bool,
     filename: &str,
     args: Vec<&str>,
     envs: Vec<(&str, &str)>,
-) -> (Vec<String>, Vec<String>) {
+) -> (String, Vec<String>, Vec<String>) {
     let mut process_args: Vec<&str> = vec![filename];
     for arg in args.iter() {
         process_args.push(arg);
@@ -111,23 +116,24 @@ fn datadog_hook(
     debugln!(debug, "calling go processor");
     let process_path = Path::new(INSTALL_PATH).join("inject").join("process");
     if !process_path.exists() {
-        panic!("process binary not found");
+        fatalln!(debug, "process binary not found");
     }
+
     let child = Command::new(process_path)
         .args(&process_args)
         .envs(envs.clone())
         .stdout(Stdio::piped())
         .spawn();
 
-    return match child {
+    match child {
         Ok(child) => match child.wait_with_output() {
             Ok(output) => match String::from_utf8(output.stdout) {
                 Ok(output) => match parse_process_output(output) {
-                    Ok((args, envs)) => {
-                        return (args, envs);
+                    Ok((out_filename, args, envs)) => {
+                        return (out_filename, args, envs);
                     }
                     Err(e) => {
-                        fatalln!(debug, "failed to parse result output: {}", e);
+                        fatalln!(debug, "failed to parse process output: {}", e);
                     }
                 },
                 Err(e) => {
@@ -141,7 +147,7 @@ fn datadog_hook(
         Err(e) => {
             fatalln!(debug, "failed to wait for child: {}", e);
         }
-    };
+    }
 }
 
 fn falsy(s: &str) -> bool {
@@ -171,35 +177,11 @@ extern "C" fn alarm_handler(_: c_int) {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn execve(
+unsafe fn datadog_execve(
     path: *const c_char,
     argv: *const *const c_char,
     envp: *const *const c_char,
-) -> c_int {
-    PATH = path;
-    ARGV = argv;
-    ENVP = envp;
-
-    // Set a timeout for the injection logic to make sure it doesn't
-    // block the process for too long.
-    //     nix::unistd doesn't provide a `ualarm` so we're stuck with seconds
-    //     with the current approach :(
-    let sa = SigAction::new(
-        SigHandler::Handler(alarm_handler),
-        SaFlags::SA_RESTART,
-        SigSet::empty(),
-    );
-    match sigaction(Signal::SIGALRM, &sa) {
-        Ok(_) => {
-            alarm::set(DEFAULT_TIMEOUT_SEC);
-        }
-        Err(e) => {
-            eprintln!("failed to set alarm handler: {}", e);
-        }
-    }
-
-    let filename = CStr::from_ptr(path).to_str().unwrap();
+) -> (CString, *const *const c_char, *const *const c_char) {
     let mut debug_mode = false;
     let mut enabled = true;
     let mut env: Vec<(&str, &str)> = vec![];
@@ -225,24 +207,68 @@ pub unsafe extern "C" fn execve(
         }
     }
 
+    // Set a timeout for the injection logic to make sure it doesn't
+    // block the process for too long.
+    //     nix::unistd doesn't provide a `ualarm` so we're stuck with seconds
+    //     with the current approach :(
+    let sa = SigAction::new(
+        SigHandler::Handler(alarm_handler),
+        SaFlags::SA_RESTART,
+        SigSet::empty(),
+    );
+    match sigaction(Signal::SIGALRM, &sa) {
+        Ok(_) => {
+            alarm::set(DEFAULT_TIMEOUT_SEC);
+        }
+        Err(e) => {
+            fatalln!(debug_mode, "failed to set alarm handler: {}", e);
+        }
+    }
+
     if !enabled {
         debugln!(debug_mode, "flag set, not injecting");
         short_circuit();
     }
 
+    let filename = CStr::from_ptr(path).to_str().unwrap();
     debugln!(debug_mode, "waiting...");
-    let (result_args, result_env) = datadog_hook(debug_mode, filename, args, env);
+    let (result_fn, result_args, result_env) = datadog_hook(debug_mode, filename, args, env);
     debugln!(debug_mode, "done waiting!");
 
-    // Cancel any set alarm so that it is not called after the execve in which case the
-    // signal handler will no longer exist and will likely crash the program.
-    alarm::cancel();
-    sys_execve(
-        PATH,
-        convert_to_char_ptr_array(result_args),
-        convert_to_char_ptr_array(result_env),
-    );
-    1
+    let result_fn = CString::new(result_fn).unwrap();
+    let result_args = convert_to_char_ptr_array(result_args);
+    let result_envs = convert_to_char_ptr_array(result_env);
+    return (result_fn, result_args, result_envs);
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn execve(
+    path: *const c_char,
+    argv: *const *const c_char,
+    envp: *const *const c_char,
+) -> c_int {
+    PATH = path;
+    ARGV = argv;
+    ENVP = envp;
+
+    // Catch any panics to safely short-circuit in the case of an error.
+    let result = panic::catch_unwind(|| {
+        let (result_fn, args, envs) = datadog_execve(path, argv, envp);
+
+        // Cancel any set alarm so that it is not called after the execve in which case the
+        // signal handler will no longer exist and will likely crash the program.
+        alarm::cancel();
+
+        (result_fn, args, envs)
+    });
+    match result {
+        Ok((result_fn, result_args, result_envs)) => {
+            sys_execve(result_fn.as_ptr(), result_args, result_envs);
+        }
+        Err(_) => {
+            short_circuit();
+        }
+    }
 }
 
 // This function will be called automatically when the library is loaded
