@@ -23,6 +23,8 @@ EOF
 
 source BINARY_INSTALL_PATH_PLACEHOLDER/common_functions.sh
 
+exit_on_installer_install
+
 if [ -z "$uninstall_flag" ]; then
   if id dd-agent &>/dev/null; then
     if [ ! -d UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER ] ; then

@@ -20,6 +20,8 @@ EOF
 
 source BINARY_INSTALL_PATH_PLACEHOLDER/common_functions.sh
 
+exit_on_installer_install
+
 # to do:
 # on install:
 # create the create the directory that hosts the UDS and set the permissions on it correctly (chown root:root chmod 777)
