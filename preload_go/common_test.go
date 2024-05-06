@@ -1,11 +1,47 @@
 package preload_go
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 )
+
+func TestResolveAPMSocketPath(t *testing.T) {
+	expectedDefault := filepath.Join(BinaryInstallPath, "/run/apm.socket")
+
+	// Test with no environment variable set
+	os.Unsetenv("DD_APM_RECEIVER_SOCKET")
+	if path := resolveAPMSocketPath(); path != expectedDefault {
+		t.Errorf("Expected default path %s, got %s", expectedDefault, path)
+	}
+
+	// Test with environment variable set
+	testPath := "/tmp/test/apm.socket"
+	os.Setenv("DD_APM_RECEIVER_SOCKET", testPath)
+	if path := resolveAPMSocketPath(); path != testPath {
+		t.Errorf("Expected environment path %s, got %s", testPath, path)
+	}
+}
+
+func TestResolvedDogstatsdPath(t *testing.T) {
+	expectedDefault := filepath.Join(BinaryInstallPath, "/run/apm.socket")
+
+	// Test with no environment variable set
+	os.Unsetenv("DD_DOGSTATSD_SOCKET")
+	if path := resolvedDogstatsdPath(); path != expectedDefault {
+		t.Errorf("Expected default path %s, got %s", expectedDefault, path)
+	}
+
+	// Test with environment variable set
+	testPath := "/tmp/test/dsd.socket"
+	os.Setenv("DD_DOGSTATSD_SOCKET", testPath)
+	if path := resolvedDogstatsdPath(); path != testPath {
+		t.Errorf("Expected environment path %s, got %s", testPath, path)
+	}
+}
 
 func Test_mergeEnvs(t *testing.T) {
 	tests := []struct {
