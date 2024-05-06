@@ -17,6 +17,7 @@ RUN dotnet restore
 RUN dotnet build /App
 """
 
+
 def installer_dotnet_image():
     return f"""
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build-env
@@ -34,6 +35,7 @@ RUN dotnet restore
 RUN dotnet build /App
 """
 
+
 @pytest.mark.parametrize("library_dockerfile", [dotnet_image()])
 def test_dotnet_injected(build_library_image, library_dockerfile):
     logs = build_library_image.run(
@@ -44,6 +46,7 @@ def test_dotnet_injected(build_library_image, library_dockerfile):
         ]
     )
     assert b"Datadog.Trace.dll" in logs
+
 
 @pytest.mark.parametrize("library_dockerfile", [installer_dotnet_image()])
 def test_dotnet_injected_installer(build_library_image, library_dockerfile):
