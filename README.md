@@ -8,15 +8,15 @@ This repo is dedicated to inject tracers in new processes runtime on linux hosts
 ### With DEB/RPM packages
 
 ```bash
-# install deb/rpm gpg signing keys and the agent (required)
-$ DD_INSTALLER=true DD_API_KEY=deadbeef DD_SITE="datadoghq.com" bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script_agent7.sh)" 
+# install deb/rpm gpg signing keys, agent (required) and injector instruments execve and docker
+DD_APM_INSTRUMENTATION_ENABLED=all DD_API_KEY=deadbeef DD_SITE="datadoghq.com" bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script_agent7.sh)" 
 
 # install tracers (deb)
-$ sudo apt-get install -y datadog-apm-library-java
+sudo apt-get install -y datadog-apm-library-java
 # sudo apt-get install -y datadog-apm-library-(java|js|python|dotnet|ruby) 
 
-# install tracers (deb)
-$ sudo yum -y install datadog-apm-library-java
+# install tracers (rpm)
+# sudo yum -y install datadog-apm-library-java
 # sudo yum -y install datadog-apm-library-(java|js|python|dotnet|ruby) 
 ```
 
@@ -24,13 +24,15 @@ $ sudo yum -y install datadog-apm-library-java
 
 ```bash
 # setup datadog-installer
-$ DD_NO_AGENT_INSTALL=true DD_INSTALLER=true DD_API_KEY=deadbeef DD_SITE="datadoghq.com"  bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script_agent7.sh)" 
+DD_NO_AGENT_INSTALL=true DD_INSTALLER=true DD_API_KEY=deadbeef DD_SITE="datadoghq.com"  bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script_agent7.sh)" 
 # install datadog-agent (required)
-$ datadog-installer install "oci://gcr.io/datadoghq/agent-package@latest" 
+sudo datadog-installer install "oci://gcr.io/datadoghq/agent-package:latest"
+# install and injector instruments execve and docker
+sudo datadog-installer install "oci://gcr.io/datadoghq/apm-inject-package:latest"
 # install java tracer
-$ datadog-installer install "oci://gcr.io/datadoghq/apm-library-java-package@latest"
+sudo datadog-installer install "oci://gcr.io/datadoghq/apm-library-java-package:latest"
 # install dotnet tracer
-$ datadog-installer install "oci://gcr.io/datadoghq/apm-library-dotnet-package@latest"
+sudo datadog-installer install "oci://gcr.io/datadoghq/apm-library-dotnet-package:latest"
 ```
 
 ## Integration tests
@@ -43,9 +45,9 @@ To run the integration tests locally you just need:
 ### Setup
 
 ```bash
-$ python3 -m venv .venv
-$ source .venv/bin/activate
-$ pip install -r requirements.txt
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
 ```
 
 
@@ -53,15 +55,15 @@ $ pip install -r requirements.txt
 
 ```bash
 # run all tests
-$ pytest -v -n auto
+pytest -v -n auto
 # run particular tests matching test_java*
-$ pytest -vv -k test_java
+pytest -vv -k test_java
 ```
 
 ## GitLab CI
 
 GitLab CI is responsible for creating packages and launching automated integration tests (system-tests onboarding).
-You can generate the packages (deb and rpm) and lauch the system-tests/OnBoarding tests from your PR, adding the label "run_onboarding_tests" to your PR.
+Each commit will generate packages (deb, rpm, oci) and lauch the system-tests/OnBoarding tests.R.
 
 There is a main pipeline (.gitlab-ci.yml) that compute the actions that the CI should do for every event in the repository.
 The script "gitlab/compute_gitlab_build_jobs.sh" will check the source of the event and generate the second pipeline that will be fired.
