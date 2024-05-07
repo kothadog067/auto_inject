@@ -2,16 +2,18 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strconv"
 	"strings"
+	"unsafe"
 
 	"gopkg.in/yaml.v3"
 
 	"github.com/datadog/preload_go/security"
+	"github.com/vmihailenco/msgpack/v5"
 
 	"github.com/datadog/preload_go/telemetry"
 
@@ -64,6 +66,8 @@ func main() {
 	inEnvp := os.Environ()
 
 	cfg := getConfig("/etc/datadog-agent/inject/host_config.yaml")
+
+	processOutputWriter := os.Stdout
 
 	// if the debug, output paths or ignored processes environment variables are set (most likely
 	// because we are running inside a docker container), override what's in the config.
@@ -126,7 +130,7 @@ func main() {
 	if preload_go.Deny(inFilename, inArgs) {
 		logger.Debug("not injecting; on deny list")
 		// write output file and exit
-		err := writeFile(inFilename, inArgs, inEnvp)
+		err := writeProcessOutput(processOutputWriter, inFilename, inArgs, inEnvp)
 		if err != nil {
 			logger.Error("error when writing file", zap.Error(err))
 			exitCode = 1
@@ -138,7 +142,7 @@ func main() {
 	if preload_go.UserIgnoredProcesses(logger, inFilename, cfg.IgnoredProcesses) {
 		logger.Debug("not injecting; on user deny list")
 		// write output file and exit
-		err := writeFile(inFilename, inArgs, inEnvp)
+		err := writeProcessOutput(processOutputWriter, inFilename, inArgs, inEnvp)
 		if err != nil {
 			logger.Error("error when writing file", zap.Error(err))
 			exitCode = 1
@@ -150,7 +154,7 @@ func main() {
 	if cr == nil {
 		logger.Debug("not injecting; configuration set to off")
 		// write output file and exit
-		err := writeFile(inFilename, inArgs, inEnvp)
+		err := writeProcessOutput(processOutputWriter, inFilename, inArgs, inEnvp)
 		if err != nil {
 			logger.Error("error when writing file", zap.Error(err))
 			exitCode = 1
@@ -183,7 +187,7 @@ func main() {
 			logger.Error("error when parsing", zap.Error(err))
 		}
 		// write output file and exit
-		err = writeFile(inFilename, inArgs, inEnvp)
+		err = writeProcessOutput(processOutputWriter, inFilename, inArgs, inEnvp)
 		if err != nil {
 			logger.Error("error when writing file", zap.Error(err))
 		}
@@ -193,7 +197,7 @@ func main() {
 	logger.Debug("results", zap.String("outFilename", updates.FileName), zap.Strings("envs", security.FilterEnvs(updates.Envs)))
 
 	// write output file
-	err = writeFile(updates.FileName, updates.Args, updates.Envs)
+	err = writeProcessOutput(processOutputWriter, updates.FileName, updates.Args, updates.Envs)
 	if err != nil {
 		logger.Error("error when writing file", zap.Error(err))
 		exitCode = 1
@@ -285,23 +289,36 @@ func configureLogger(cfg Config) (*zap.Logger, error) {
 }
 
 type ProcessOutput struct {
-	FileName string   `json:"fileName"`
-	Args     []string `json:"args"`
-	Envs     []string `json:"envs"`
+	FileName []byte   `msgpack:"fileName"`
+	Args     [][]byte `msgpack:"args"`
+	Envs     [][]byte `msgpack:"envs"`
 }
 
-func writeFile(outFilename string, outArgs []string, outEnvp []string) error {
-	output, err := json.Marshal(ProcessOutput{
-		FileName: outFilename,
-		Args:     outArgs,
-		Envs:     outEnvp,
+func writeProcessOutput(w io.Writer, outFilename string, outArgs []string, outEnvp []string) error {
+
+	output, err := msgpack.Marshal(ProcessOutput{
+		FileName: unsafeStringToBytes(outFilename),
+		Args:     stringSliceToBytesSlice(outArgs),
+		Envs:     stringSliceToBytesSlice(outEnvp),
 	})
 	if err != nil {
 		return err
 	}
-	_, err = os.Stdout.Write(output)
+	_, err = w.Write(output)
 	if err != nil {
 		return err
 	}
 	return nil
+}
+
+func stringSliceToBytesSlice(sl []string) [][]byte {
+	bl := make([][]byte, len(sl))
+	for i, s := range sl {
+		bl[i] = unsafe.Slice(unsafe.StringData(s), len(s))
+	}
+	return bl
+}
+
+func unsafeStringToBytes(s string) []byte {
+	return unsafe.Slice(unsafe.StringData(s), len(s))
 }
