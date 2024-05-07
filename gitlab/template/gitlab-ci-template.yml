@@ -96,7 +96,7 @@ build-library-updater-arm64:
   variables:
     # Install path is different for updater-based installs, override it
     GO_BUILD_OPTIONS: "-ldflags \"-X github.com/datadog/preload_go.BaseApmPath=/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1\""
-    C_BUILD_OPTIONS: "-DBASE_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1\"'"
+    C_BUILD_OPTIONS: "-DINSTALL_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1\"'"
 
 package-auto-inject:
   extends: .package
