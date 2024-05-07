@@ -12,6 +12,8 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/uuid"
+
+	"github.com/stretchr/testify/assert"
 )
 
 func Test_getConfig(t *testing.T) {
@@ -296,6 +298,12 @@ line`, "c"},
 			}
 		})
 	}
+}
+
+func Test_writeFileFileExists(t *testing.T) {
+	uid := genGuid(t)
+	assert.Nil(t, writeFile(uid, "banana", nil, nil))
+	assert.NotNil(t, writeFile(uid, "banana", nil, nil))
 }
 
 func buildExpected(outFilename string, outArgs []string, outEnvp []string) string {
