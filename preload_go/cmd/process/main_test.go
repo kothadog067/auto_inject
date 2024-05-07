@@ -9,8 +9,9 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/datadog/preload_go"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/datadog/preload_go"
 
 	"github.com/google/go-cmp/cmp"
 )

@@ -12,8 +12,9 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/datadog/preload_go/security"
 	"github.com/vmihailenco/msgpack/v5"
+
+	"github.com/datadog/preload_go/security"
 
 	"github.com/datadog/preload_go/telemetry"
 
