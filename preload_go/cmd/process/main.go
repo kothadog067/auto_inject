@@ -286,7 +286,7 @@ func configureLogger(cfg Config) (*zap.Logger, error) {
 }
 
 func writeFile(guid string, outFilename string, outArgs []string, outEnvp []string) error {
-	file, err := os.Create("/tmp/dd_process_info_" + guid)
+	file, err := os.OpenFile("/tmp/dd_process_info_"+guid, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
 		return err
 	}
