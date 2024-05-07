@@ -874,22 +874,22 @@ func (DotNetBinary) Names() []string {
 }
 
 func checkEnableProfiling(outEnv []string, props ConfigProps, processInfo ProcessInfo) []string {
-	serviceAllowlist := map[string]bool{}
+	service := props.ServiceProps.DDName
+
 	for _, envEntry := range processInfo.Envs {
 		if !strings.HasPrefix(envEntry, "DD_PROFILING_ALLOWLIST=") {
 			continue
 		}
 		parts := strings.Split(envEntry, "=")
 		if len(parts) == 2 {
-			for _, service := range strings.Split(parts[1], ",") {
-				serviceAllowlist[service] = true
+			for _, s := range strings.Split(parts[1], ",") {
+				if s == service {
+					enabled := true
+					outEnv = checkAddVal(outEnv, "DD_PROFILING_ENABLED", &enabled)
+					return outEnv
+				}
 			}
 		}
-	}
-
-	if serviceAllowlist[props.ServiceProps.DDName] {
-		enabled := true
-		outEnv = checkAddVal(outEnv, "DD_PROFILING_ENABLED", &enabled)
 	}
 
 	return outEnv
