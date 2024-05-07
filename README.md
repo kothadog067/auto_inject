@@ -28,9 +28,9 @@ $ DD_NO_AGENT_INSTALL=true DD_INSTALLER=true DD_API_KEY=deadbeef DD_SITE="datado
 # install datadog-agent (required)
 $ datadog-installer install "oci://gcr.io/datadoghq/agent-package@latest" 
 # install java tracer
-$ datadog-installer install "oci://gcr.io/datadoghq/apm-library-java-package@latest
+$ datadog-installer install "oci://gcr.io/datadoghq/apm-library-java-package@latest"
 # install dotnet tracer
-$ datadog-installer install "oci://gcr.io/datadoghq/apm-library-dotnet-package@latest
+$ datadog-installer install "oci://gcr.io/datadoghq/apm-library-dotnet-package@latest"
 ```
 
 ## Integration tests
