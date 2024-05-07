@@ -107,6 +107,6 @@ func (websphereExtractor) customExtractWarContextRoot(_ fs.FS) (string, bool) {
 	return "", false
 }
 
-func (websphereExtractor) defaultContextRootFromFile(fileName string) string {
+func (websphereExtractor) defaultContextRootFromFile(fileName string) (string, bool) {
 	return standardExtractContextFromWarName(fileName)
 }

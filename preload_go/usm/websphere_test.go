@@ -114,6 +114,8 @@ func TestWebsphereFindDeployedApps(t *testing.T) {
 	}
 }
 
-func TestDefaultContextRootFromFile(t *testing.T) {
-	require.Equal(t, "myapp", newWebsphereExtractor(NewDetectionContext(zap.NewNop(), nil, nil, nil)).defaultContextRootFromFile("myapp.war"))
+func TestWebsphereDefaultContextRootFromFile(t *testing.T) {
+	value, ok := newWebsphereExtractor(NewDetectionContext(zap.NewNop(), nil, nil, nil)).defaultContextRootFromFile("myapp.war")
+	require.Equal(t, "myapp", value)
+	require.True(t, ok)
 }

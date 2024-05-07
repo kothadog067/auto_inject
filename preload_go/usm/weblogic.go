@@ -93,6 +93,6 @@ func (weblogicExtractor) customExtractWarContextRoot(warFS fs.FS) (string, bool)
 	return wlsXML.ContextRoot, true
 }
 
-func (weblogicExtractor) defaultContextRootFromFile(fileName string) string {
+func (weblogicExtractor) defaultContextRootFromFile(fileName string) (string, bool) {
 	return standardExtractContextFromWarName(fileName)
 }

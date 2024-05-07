@@ -155,7 +155,7 @@ func (j jbossExtractor) customExtractWarContextRoot(warFS fs.FS) (string, bool) 
 	return jwx.ContextRoot, true
 }
 
-func (j jbossExtractor) defaultContextRootFromFile(fileName string) string {
+func (j jbossExtractor) defaultContextRootFromFile(fileName string) (string, bool) {
 	return standardExtractContextFromWarName(fileName)
 }
 

@@ -1,12 +1,16 @@
 package main
 
 import (
+	"bytes"
 	_ "embed"
+	"io"
+	"os"
 	"testing"
 
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go"
+	"github.com/stretchr/testify/assert"
 
 	"github.com/google/go-cmp/cmp"
 )
@@ -241,57 +245,60 @@ func Test_buildConfigReader(t *testing.T) {
 	}
 }
 
-// func Test_writeFile(t *testing.T) {
-// 	data := []struct {
-// 		name        string
-// 		outFilename string
-// 		outArgs     []string
-// 		outEnvp     []string
-// 		expectedOut string
-// 	}{
-// 		{
-// 			name:        "all_fields",
-// 			outFilename: "myfile1",
-// 			outArgs:     []string{"a", "b", "c"},
-// 			outEnvp:     []string{"x=y", "r=w"},
-// 			expectedOut: "{\"fileName\":\"myfile1\",\"args\":[\"a\",\"b\",\"c\"],\"envs\":[\"x=y\",\"r=w\"]}",
-// 		},
-// 		{
-// 			name:        "all_fields_multi_line_arg",
-// 			outFilename: "myfile1",
-// 			outArgs: []string{"a", "b", `multi
-// line`, "c"},
-// 			outEnvp:     []string{"x=y", "r=w"},
-// 			expectedOut: "{\"fileName\":\"myfile1\",\"args\":[\"a\",\"b\",\"multi\\nline\",\"c\"],\"envs\":[\"x=y\",\"r=w\"]}",
-// 		},
-// 		{
-// 			name:        "no_args",
-// 			outFilename: "myfile1",
-// 			outArgs:     []string{},
-// 			outEnvp:     []string{"x=y", "r=w"},
-// 			expectedOut: "{\"fileName\":\"myfile1\",\"args\":[],\"envs\":[\"x=y\",\"r=w\"]}",
-// 		},
-// 		{
-// 			name:        "no_env",
-// 			outFilename: "myfile1",
-// 			outArgs:     []string{"a", "b", "c"},
-// 			outEnvp:     []string{},
-// 			expectedOut: "{\"fileName\":\"myfile1\",\"args\":[\"a\",\"b\",\"c\"],\"envs\":[]}",
-// 		},
-// 	}
-// 	for _, d := range data {
-// 		t.Run(d.name, func(t *testing.T) {
-// 			r, w, _ := os.Pipe()
-// 			writeProcessOutput(w, d.outFilename, d.outArgs, d.outEnvp)
-// 			w.Close()
+func Test_writeFile(t *testing.T) {
+	data := []struct {
+		name        string
+		outFilename string
+		outArgs     []string
+		outEnvp     []string
+		expectedOut string
+	}{
+		{
+			name:        "all_fields",
+			outFilename: "myfile1",
+			outArgs:     []string{"a", "b", "c"},
+			outEnvp:     []string{"x=y", "r=w"},
+			expectedOut: "\x83\xa8fileName\xc4\amyfile1\xa4args\x93\xc4\x01a\xc4\x01b\xc4\x01c\xa4envs\x92\xc4\x03x=y\xc4\x03r=w",
+		},
+		{
+			name:        "all_fields_multi_line_arg",
+			outFilename: "myfile1",
+			outArgs: []string{"a", "b", `multi
+line`, "c"},
+			outEnvp:     []string{"x=y", "r=w"},
+			expectedOut: "\x83\xa8fileName\xc4\amyfile1\xa4args\x94\xc4\x01a\xc4\x01b\xc4\nmulti\nline\xc4\x01c\xa4envs\x92\xc4\x03x=y\xc4\x03r=w",
+		},
+		{
+			name:        "no_args",
+			outFilename: "myfile1",
+			outArgs:     []string{},
+			outEnvp:     []string{"x=y", "r=w"},
+			expectedOut: "\x83\xa8fileName\xc4\amyfile1\xa4args\x90\xa4envs\x92\xc4\x03x=y\xc4\x03r=w",
+		},
+		{
+			name:        "no_env",
+			outFilename: "myfile1",
+			outArgs:     []string{"a", "b", "c"},
+			outEnvp:     []string{},
+			expectedOut: "\x83\xa8fileName\xc4\amyfile1\xa4args\x93\xc4\x01a\xc4\x01b\xc4\x01c\xa4envs\x90",
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			r, w, _ := os.Pipe()
+			writeProcessOutput(w, d.outFilename, d.outArgs, d.outEnvp)
+			w.Close()
 
-// 			var buf bytes.Buffer
-// 			io.Copy(&buf, r)
-// 			actual := buf.String()
+			var buf bytes.Buffer
+			io.Copy(&buf, r)
+			actual := buf.String()
 
-// 			if diff := cmp.Diff(d.expectedOut, actual); diff != "" {
-// 				t.Error(diff)
-// 			}
-// 		})
-// 	}
-// }
+			assert.Equal(t, d.expectedOut, actual)
+
+			// if diff := cmp.Diff(d.expectedOut, actual); diff != "" {
+			// 	t.F
+			// 	t.Error(diff)
+			// }
+		})
+	}
+}
