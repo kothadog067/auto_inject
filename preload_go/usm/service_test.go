@@ -283,6 +283,31 @@ func TestExtractServiceMetadata(t *testing.T) {
 			},
 			expectedServiceTag: "custom",
 		},
+		{
+			name: "Tomcat 10.X",
+			cmdline: []string{
+				"/usr/bin/java",
+				"-Djava.util.logging.config.file=testdata/tomcat/conf/logging.properties",
+				"-Djava.util.logging.manager=org.apache.juli.ClassLoaderLogManager",
+				"-Djdk.tls.ephemeralDHKeySize=2048",
+				"-Djava.protocol.handler.pkgs=org.apache.catalina.webresources",
+				"-Dorg.apache.catalina.security.SecurityListener.UMASK=0027",
+				"--add-opens=java.base/java.lang=ALL-UNNAMED",
+				"--add-opens=java.base/java.io=ALL-UNNAMED",
+				"--add-opens=java.base/java.util=ALL-UNNAMED",
+				"--add-opens=java.base/java.util.concurrent=ALL-UNNAMED",
+				"--add-opens=java.rmi/sun.rmi.transport=ALL-UNNAMED",
+				"-classpath",
+				"testdata/tomcat/bin/bootstrap.jar:testdata/tomcat/bin/tomcat-juli.jar",
+				"-Dcatalina.base=testdata/tomcat",
+				"-Dcatalina.home=testdata/tomcat",
+				"-Djava.io.tmpdir=testdata/tomcat/temp",
+				"org.apache.catalina.startup.Bootstrap",
+				"start",
+			},
+			expectedServiceTag:         "catalina",
+			expectedAdditionalServices: []string{"app2", "custom"},
+		},
 	}
 
 	for _, tt := range tests {

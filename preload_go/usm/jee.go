@@ -37,7 +37,7 @@ type (
 		customExtractWarContextRoot(fs fs.FS) (string, bool)
 		// defaultContextRootFromFile returns the default naming that apply for a certain fileName.
 		// it is usually the file without the extension, but it can differ for some vendors (i.e. tomcat)
-		defaultContextRootFromFile(fileName string) string
+		defaultContextRootFromFile(fileName string) (string, bool)
 	}
 )
 
@@ -46,6 +46,7 @@ var extractors = map[serverVendor]func(DetectionContext) vendorExtractor{
 	jboss:     newJbossExtractor,
 	weblogic:  newWeblogicExtractor,
 	websphere: newWebsphereExtractor,
+	tomcat:    newTomcatExtractor,
 }
 
 const (
@@ -78,9 +79,10 @@ type (
 
 	// typedDeployment describes a deployment with a deploymentType if early detected
 	jeeDeployment struct {
-		name string
-		path string
-		dt   deploymentType
+		name        string
+		path        string
+		dt          deploymentType
+		contextRoot string
 	}
 )
 
@@ -171,13 +173,13 @@ func (je jeeExtractor) resolveAppServer() (serverVendor, string) {
 
 // standardExtractContextFromWarName is the standard algorithm to deduce context root from war name.
 // It returns the filename (or directory name if the deployment is exploded) without the extension
-func standardExtractContextFromWarName(fileName string) string {
+func standardExtractContextFromWarName(fileName string) (string, bool) {
 	dir, file := path.Split(fileName)
 	f := file
 	if len(f) == 0 {
 		f = dir
 	}
-	return strings.TrimSuffix(f, path.Ext(f))
+	return strings.TrimSuffix(f, path.Ext(f)), true
 }
 
 // vfsAndTypeFromAppPath inspects the appPath and returns a valid fileSystemCloser in case the deployment is an ear or a war.
@@ -240,13 +242,20 @@ func normalizeContextRoot(contextRoots ...string) []string {
 func (je jeeExtractor) doExtractContextRoots(extractor vendorExtractor, app *jeeDeployment) []string {
 	je.ctx.logger.Debug("extracting context root for a jee application", zap.String("name", app.name),
 		zap.String("path", app.path))
+	if len(app.contextRoot) > 0 {
+		return []string{app.contextRoot}
+	}
 	fsCloser, dt, err := vfsAndTypeFromAppPath(app, je.ctx.fs)
 	if err != nil {
 		je.ctx.logger.Debug("error locating the deployment", zap.Error(err))
 		if dt == ear {
 			return nil
 		}
-		return []string{extractor.defaultContextRootFromFile(app.name)}
+		value, ok := extractor.defaultContextRootFromFile(app.name)
+		if ok {
+			return []string{value}
+		}
+		return nil
 	}
 	if fsCloser.closer != nil {
 		defer fsCloser.closer.Close()
@@ -262,7 +271,11 @@ func (je jeeExtractor) doExtractContextRoots(extractor vendorExtractor, app *jee
 	if value, ok := extractor.customExtractWarContextRoot(fsCloser.fs); ok {
 		return []string{value}
 	}
-	return []string{extractor.defaultContextRootFromFile(app.name)}
+	value, ok := extractor.defaultContextRootFromFile(app.name)
+	if ok {
+		return []string{value}
+	}
+	return nil
 }
 
 // extractServiceNamesForJEEServer takes args, cws and the fs (for testability reasons) and, after having determined the vendor,
