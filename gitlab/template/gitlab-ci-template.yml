@@ -188,7 +188,7 @@ oci-internal-test-ecr-publish:
     strategy: depend
   variables:
     IMG_SOURCES: registry.ddbuild.io/ci/remote-updates/datadog-apm-inject:pipeline-${CI_PIPELINE_ID}-1
-    IMG_DESTINATIONS: datadog-apm-inject:pipeline-${CI_PIPELINE_ID}
+    IMG_DESTINATIONS: apm-inject-package:pipeline-${CI_PIPELINE_ID}
     IMG_REGISTRIES: agent-qa
 
 
