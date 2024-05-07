@@ -22,10 +22,6 @@ const (
 	DefaultDSocketPath   string = "/var/run/datadog/dsd.socket"
 )
 
-func init() {
-	UnixDomainSocketPath = resolveAPMSocketPath()
-}
-
 func resolveAPMSocketPath() string {
 	// socket path will now be defined in /etc/environment by the install script & installer
 	// if it is not defined, we will default to the old behavior
@@ -43,7 +39,7 @@ func resolvedDogstatsdPath() string {
 	if dsdSocket != "" {
 		return dsdSocket
 	}
-	return filepath.Join(BinaryInstallPath, "/run/apm.socket")
+	return filepath.Join(BinaryInstallPath, "/run/dsd.socket")
 }
 
 // mergeMaps merges two maps, the values in the second map take precedence in case the same keys exist in both maps.

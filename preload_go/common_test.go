@@ -27,7 +27,7 @@ func TestResolveAPMSocketPath(t *testing.T) {
 }
 
 func TestResolvedDogstatsdPath(t *testing.T) {
-	expectedDefault := filepath.Join(BinaryInstallPath, "/run/apm.socket")
+	expectedDefault := filepath.Join(BinaryInstallPath, "/run/dsd.socket")
 
 	// Test with no environment variable set
 	os.Unsetenv("DD_DOGSTATSD_SOCKET")
