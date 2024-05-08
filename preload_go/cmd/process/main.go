@@ -8,7 +8,6 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"unsafe"
 
 	"gopkg.in/yaml.v3"
 
@@ -298,7 +297,7 @@ type ProcessOutput struct {
 func writeProcessOutput(w io.Writer, outFilename string, outArgs []string, outEnvp []string) error {
 
 	output, err := msgpack.Marshal(ProcessOutput{
-		FileName: unsafeStringToBytes(outFilename),
+		FileName: []byte(outFilename),
 		Args:     stringSliceToBytesSlice(outArgs),
 		Envs:     stringSliceToBytesSlice(outEnvp),
 	})
@@ -315,11 +314,7 @@ func writeProcessOutput(w io.Writer, outFilename string, outArgs []string, outEn
 func stringSliceToBytesSlice(sl []string) [][]byte {
 	bl := make([][]byte, len(sl))
 	for i, s := range sl {
-		bl[i] = unsafe.Slice(unsafe.StringData(s), len(s))
+		bl[i] = []byte(s)
 	}
 	return bl
-}
-
-func unsafeStringToBytes(s string) []byte {
-	return unsafe.Slice(unsafe.StringData(s), len(s))
 }
