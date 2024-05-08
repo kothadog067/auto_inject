@@ -7,6 +7,7 @@ import pytest
 def _scrub_logs(s: str) -> str:
     s = re.sub('"ts":[0-9]+.[0-9]+', '"ts": TIMESTAMP', s)
     s = re.sub("main.go:[0-9]+", "main.go:NNN", s)
+    s = re.sub("proc.go:[0-9]+", "proc.go:NNN", s)
     return s
 
 
@@ -128,16 +129,19 @@ def test_bad_process_binary(base_image, build_base, injector_version):
         logs = "\n".join([l for l in logs.split("\n") if not l.startswith("error")])
     assert logs == "libdd_hook_c.so\nlibdd_hook_rust.so\nprocess\nrun\n"
 
-def test_non_utf8_env(base_image, build_base, injector_version):
+@pytest.mark.parametrize(
+    "base_image_dockerfile",
+    ["RUN apt-get update && apt-get install -y python3\n"]
+)
+def test_non_utf8_env(base_image, build_base, injector_version, base_image_dockerfile):
     """
-    When the process binary does not exist
-        Then the hook should not break the application
+    The hook and injector process handle non utf-8 envs correctly
     """
     logs = build_base.run(
         [
             "/bin/bash",
             "-c",
-            "A=$(echo -e '\xff') ls home",
+            "A=$(echo -e '\\xff') python3 -c 'import os; print(os.environb[b\"A\"] == b\"\\xff\")'",
         ],
         env={
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
@@ -145,16 +149,20 @@ def test_non_utf8_env(base_image, build_base, injector_version):
     )
     logs = logs.decode()
     assert (
-        _scrub_logs(logs)
-        == """debug enabled
+        """debug enabled
 waiting...
 calling go processor
 {"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"starting process"}
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"arguments","inFilename":"/usr/bin/ls","envs":["DD_APM_INSTRUMENTATION_DEBUG=true"]}
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"not injecting; on deny list"}
+{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"arguments","inFilename":"/usr/bin/python3","envs":["DD_APM_INSTRUMENTATION_DEBUG=true"]}
+""" in _scrub_logs(logs)
+    )
+    assert (
+        _scrub_logs(logs).endswith("""{"level":"error","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"error when parsing","error":"python3: no language support found","stacktrace":"main.main\\n\\t/src/preload_go/cmd/process/main.go:NNN\\nruntime.main\\n\\t/usr/local/go/src/runtime/proc.go:NNN"}
 {"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"exiting process"}
 done waiting!
+True
 """
+        ) 
     )
 
 

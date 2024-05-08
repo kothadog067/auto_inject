@@ -295,11 +295,6 @@ line`, "c"},
 			actual := buf.String()
 
 			assert.Equal(t, d.expectedOut, actual)
-
-			// if diff := cmp.Diff(d.expectedOut, actual); diff != "" {
-			// 	t.F
-			// 	t.Error(diff)
-			// }
 		})
 	}
 }
