@@ -8,6 +8,7 @@ libc = "0.2"
 ctor = "0.2"
 uuid = { version = "1.7.0", features = ["v4"] }
 nix = { version = "0.27.1", features = ["signal"] }
+syscalls = { version = "0.6", features = ["all"] }
 
 [lib]
 name = "dd_hook"

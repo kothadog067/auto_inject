@@ -10,6 +10,7 @@ use std::path::Path;
 use std::process::Command;
 use std::ptr;
 use std::sync::atomic::{AtomicBool, Ordering};
+use syscalls::{syscall, Sysno};
 
 use libc::{c_char, c_int, dlsym, exit, RTLD_NEXT};
 use nix::sys::signal::{sigaction, SaFlags, SigAction, SigHandler, SigSet, Signal};
@@ -22,10 +23,6 @@ static DEBUG_MODE: AtomicBool = AtomicBool::new(false);
 
 // Timeout for the injection logic in seconds
 const DEFAULT_TIMEOUT_SEC: u32 = 1;
-
-static mut REAL_EXECVE: Option<
-    unsafe extern "C" fn(*const c_char, *const *const c_char, *const *const c_char) -> c_int,
-> = None;
 
 #[derive(Debug, Clone, Copy)]
 struct ExecContext {
@@ -73,13 +70,12 @@ unsafe fn sys_execve(
     argv: *const *const c_char,
     envp: *const *const c_char,
 ) -> c_int {
-    // Call the real execve with the updated env vars
-    if let Some(real_execve) = REAL_EXECVE {
-        real_execve(path, argv, envp)
-    } else {
-        // TODO(paullgdc) use raw syscall here
-        eprintln!("execve does not exist");
-        exit(1)
+    match syscall!(Sysno::execve, path, argv, envp) {
+        Ok(n) => n as c_int,
+        Err(e) => {
+            eprintln!("execve failed: {}", e);
+            exit(1);
+        }
     }
 }
 
@@ -129,7 +125,7 @@ fn datadog_hook(
         ));
     }
 
-    let child = match Command::new(process_path)
+    let _child = match Command::new(process_path)
         .arg0(guid.as_str())
         .args(&process_args)
         .envs(envs.clone())
@@ -292,17 +288,5 @@ pub unsafe extern "C" fn execve(
             sys_execve(result_fn.as_ptr(), result_args, result_envs)
         }
         _ => sys_execve(path, argv, envp),
-    }
-}
-
-// This function will be called automatically when the library is loaded
-#[ctor::ctor]
-fn init() {
-    // Load the real execve function
-    unsafe {
-        REAL_EXECVE = Some(mem::transmute(dlsym(
-            RTLD_NEXT,
-            b"execve\0".as_ptr() as *const _,
-        )));
     }
 }
