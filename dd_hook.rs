@@ -1,20 +1,19 @@
 mod env;
 
-use std::ffi::{CStr, CString};
-use std::fs::File;
-use std::io::{self, BufRead, BufReader, Seek};
+use serde::Deserialize;
+use std::ffi::{CStr, CString, OsStr};
+use std::io;
 use std::mem;
-use std::os::unix::process::CommandExt;
+use std::os::unix::prelude::OsStrExt;
 use std::panic;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::ptr;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use libc::{c_char, c_int, dlsym, exit, RTLD_NEXT};
 use nix::sys::signal::{sigaction, SaFlags, SigAction, SigHandler, SigSet, Signal};
 use nix::unistd::alarm;
-use uuid::Uuid;
 
 // global debug mode flag to enable debug logging in the timeout alarm handler
 // DO NOT USE for any other purpose. Instead, pass debug_mode as an argument to functions.
@@ -45,7 +44,7 @@ macro_rules! debugln {
     }
 }
 
-pub fn convert_to_char_ptr_array(strings: Vec<String>) -> *const *const c_char {
+pub fn convert_to_char_ptr_array(strings: Vec<Vec<u8>>) -> *const *const c_char {
     // Allocate memory for an array of *mut c_char
     let mut char_ptr_array: Vec<*mut c_char> = Vec::with_capacity(strings.len() + 1); // +1 for the null pointer
 
@@ -83,42 +82,24 @@ unsafe fn sys_execve(
     }
 }
 
-fn read_multi_line<R: BufRead + Seek>(reader: &mut R) -> io::Result<String> {
-    let mut out_bytes = Vec::new();
-    let mut line = String::new();
+#[derive(Debug, Deserialize)]
+struct ProcessOutput {
+    #[serde(alias = "fileName")]
+    filename: Vec<u8>,
+    args: Vec<Vec<u8>>,
+    envs: Vec<Vec<u8>>,
+}
 
-    loop {
-        line.clear();
-        let bytes_read = reader.read_line(&mut line)?;
-
-        if bytes_read == 0 || (line.as_bytes()[0] == 7 && line.len() == 2) {
-            break;
-        }
-
-        out_bytes.extend_from_slice(line.as_bytes());
-    }
-
-    // Remove the last newline character if exists
-    if let Some(&b'\n') = out_bytes.last() {
-        out_bytes.pop();
-    }
-
-    // Convert to String
-    Ok(String::from_utf8(out_bytes).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?)
+fn parse_process_output(output: &[u8]) -> Result<ProcessOutput, rmp_serde::decode::Error> {
+    rmp_serde::from_slice(&output)
 }
 
 fn datadog_hook(
     exec_ctx: ExecContext,
-    filename: &str,
-    args: Vec<&str>,
-    envs: Vec<(&str, &str)>,
-) -> Result<(String, Vec<String>, Vec<String>), io::Error> {
-    let guid = Uuid::new_v4().to_string();
-    let mut process_args: Vec<&str> = vec![filename];
-    for arg in args.iter() {
-        process_args.push(arg);
-    }
-
+    filename: &OsStr,
+    args: &[&OsStr],
+    envs: &[(&OsStr, &OsStr)],
+) -> Result<ProcessOutput, io::Error> {
     debugln!(exec_ctx, "calling go processor");
     let process_path = Path::new(INSTALL_PATH).join("inject").join("process");
     if !process_path.exists() {
@@ -129,63 +110,37 @@ fn datadog_hook(
         ));
     }
 
-    let child = match Command::new(process_path)
-        .arg0(guid.as_str())
-        .args(&process_args)
-        .envs(envs.clone())
+    let child = Command::new(process_path)
+        .arg(filename)
+        .args(args)
+        .envs(envs.iter().copied())
+        .stdout(Stdio::piped())
         .spawn()
-    {
-        Ok(mut child) => child.wait(),
-        Err(e) => {
-            debugln!(exec_ctx, "failed to spawn process: {}", e);
-            return Err(e);
-        }
-    };
+        .inspect_err_shim(|e| debugln!(exec_ctx, "failed to spawn process: {}", e))?;
 
-    let out_file_name = format!("/tmp/dd_process_info_{}", guid);
-    let out_file = File::open(out_file_name).expect("failed to open file");
-    let mut reader = BufReader::new(out_file);
-    // Read the filename
-    let out_filename = read_multi_line(&mut reader).expect("Failed to read filename");
-
-    // Read the number of args
-    let num_args_str = read_multi_line(&mut reader).expect("Failed to read num_args");
-    let num_args = num_args_str.parse().expect("Expected an integer");
-
-    // Read the args
-    let mut out_argv = Vec::new();
-    for _ in 0..num_args {
-        out_argv.push(read_multi_line(&mut reader).expect("Failed to read arg"));
-    }
-
-    // Read the number of env_vars
-    let num_envp_str = read_multi_line(&mut reader).expect("Failed to read num_envp");
-    let num_envp = num_envp_str.parse().expect("Expected an integer");
-
-    // Read the env vars
-    let mut out_envp = Vec::new();
-    for _ in 0..num_envp {
-        out_envp.push(read_multi_line(&mut reader).expect("Failed to read env"));
-    }
-    return Ok((out_filename, out_argv, out_envp));
+    let output = child.wait_with_output()?;
+    parse_process_output(&output.stdout)
+        .inspect_err_shim(|e| debugln!(exec_ctx, "failed to parse process output: {}", e))
+        .map_err(|e| io::Error::new(io::ErrorKind::Other, e))
 }
 
-fn falsy(s: &str) -> bool {
-    matches!(s, "false" | "0" | "n" | "N" | "FALSE")
+fn falsy(s: &[u8]) -> bool {
+    matches!(s, b"false" | b"0" | b"n" | b"N" | b"FALSE")
 }
 
-fn parse_args<'a>(argv: *const *const c_char) -> Vec<&'a str> {
-    let mut args: Vec<&str> = vec![];
-    let mut i = 0;
+/// # SAFETY:
+/// This functions expects a null terminated array of null terminated
+/// char arrays.
+unsafe fn parse_args<'a>(argv: *const *const c_char) -> Vec<&'a OsStr> {
+    let mut args: Vec<&OsStr> = vec![];
+    let mut arg_ptr: *const *const c_char = argv;
     loop {
-        let arg = unsafe { *argv.offset(i) };
+        let arg = *arg_ptr;
         if arg.is_null() {
             break;
         }
-        let c_str = unsafe { CStr::from_ptr(arg) };
-        let str_slice = c_str.to_str().unwrap();
-        args.push(str_slice);
-        i += 1;
+        args.push(OsStr::from_bytes(CStr::from_ptr(arg).to_bytes()));
+        arg_ptr = arg_ptr.offset(1);
     }
     args
 }
@@ -200,24 +155,23 @@ unsafe fn datadog_execve(
     mut exec_ctx: ExecContext,
 ) -> Result<(CString, *const *const c_char, *const *const c_char), io::Error> {
     let mut enabled = true;
-    let mut env: Vec<(&str, &str)> = vec![];
-    let args: Vec<&str> = parse_args(exec_ctx.argv);
+    let mut env: Vec<(&OsStr, &OsStr)> = vec![];
+
+    let args: Vec<&OsStr> = parse_args(exec_ctx.argv);
 
     for e in env::EnvpIter::new(exec_ctx.envp) {
         let Some((k, v)) = e else {
             continue;
         };
-        let strk = std::str::from_utf8(k).unwrap();
-        let strv = std::str::from_utf8(v).unwrap();
-        env.push((strk, strv));
-        match strk {
-            "DD_APM_INSTRUMENTATION_DEBUG" => {
-                exec_ctx.debug = !falsy(strv);
+        env.push((OsStr::from_bytes(k), OsStr::from_bytes(v)));
+        match k {
+            b"DD_APM_INSTRUMENTATION_DEBUG" => {
+                exec_ctx.debug = !falsy(v);
                 DEBUG_MODE.store(exec_ctx.debug, Ordering::Relaxed);
                 debugln!(exec_ctx, "debug enabled")
             }
-            "DD_INSTRUMENT_SERVICE_WITH_APM" => {
-                enabled = !falsy(strv);
+            b"DD_INSTRUMENT_SERVICE_WITH_APM" => {
+                enabled = !falsy(v);
             }
             _ => {}
         }
@@ -231,16 +185,15 @@ unsafe fn datadog_execve(
         ));
     }
 
-    let filename: &str = CStr::from_ptr(exec_ctx.path).to_str().unwrap();
+    let filename: &OsStr = OsStr::from_bytes(CStr::from_ptr(exec_ctx.path).to_bytes());
 
     debugln!(exec_ctx, "waiting...");
-    let (result_fn, result_args, result_env) =
-        with_sigalrm(exec_ctx, || datadog_hook(exec_ctx, filename, args, env))??;
+    let process_out = with_sigalrm(exec_ctx, || datadog_hook(exec_ctx, filename, &args, &env))??;
     debugln!(exec_ctx, "done waiting!");
 
-    let result_fn = CString::new(result_fn).unwrap();
-    let result_args = convert_to_char_ptr_array(result_args);
-    let result_envs = convert_to_char_ptr_array(result_env);
+    let result_fn = CString::new(process_out.filename).unwrap();
+    let result_args = convert_to_char_ptr_array(process_out.args);
+    let result_envs = convert_to_char_ptr_array(process_out.envs);
     return Ok((result_fn, result_args, result_envs));
 }
 
@@ -292,6 +245,22 @@ pub unsafe extern "C" fn execve(
             sys_execve(result_fn.as_ptr(), result_args, result_envs)
         }
         _ => sys_execve(path, argv, envp),
+    }
+}
+
+/// Convenience trait to have and equivalent of Result::inspect_err
+/// until it gets stabilized.
+trait InspectResult<T> {
+    fn inspect_err_shim<F: FnOnce(&T)>(self, f: F) -> Self;
+}
+
+impl<U, V> InspectResult<V> for std::result::Result<U, V> {
+    #[inline]
+    fn inspect_err_shim<F: FnOnce(&V)>(self, f: F) -> Self {
+        if let Err(e) = &self {
+            f(e);
+        }
+        self
     }
 }
 

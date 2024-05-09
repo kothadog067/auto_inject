@@ -1,15 +1,17 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/vmihailenco/msgpack/v5"
 
 	"github.com/datadog/preload_go/security"
 
@@ -65,6 +67,8 @@ func main() {
 
 	cfg := getConfig("/etc/datadog-agent/inject/host_config.yaml")
 
+	processOutputWriter := os.Stdout
+
 	// if the debug, output paths or ignored processes environment variables are set (most likely
 	// because we are running inside a docker container), override what's in the config.
 	if val, ok := os.LookupEnv(debug); ok {
@@ -117,7 +121,6 @@ func main() {
 		exitCode = 1
 		return
 	}
-	guid := os.Args[0]
 	inFilename := os.Args[1]
 	inArgs := os.Args[2:]
 
@@ -127,7 +130,7 @@ func main() {
 	if preload_go.Deny(inFilename, inArgs) {
 		logger.Debug("not injecting; on deny list")
 		// write output file and exit
-		err := writeFile(guid, inFilename, inArgs, inEnvp)
+		err := writeProcessOutput(processOutputWriter, inFilename, inArgs, inEnvp)
 		if err != nil {
 			logger.Error("error when writing file", zap.Error(err))
 			exitCode = 1
@@ -139,7 +142,7 @@ func main() {
 	if preload_go.UserIgnoredProcesses(logger, inFilename, cfg.IgnoredProcesses) {
 		logger.Debug("not injecting; on user deny list")
 		// write output file and exit
-		err := writeFile(guid, inFilename, inArgs, inEnvp)
+		err := writeProcessOutput(processOutputWriter, inFilename, inArgs, inEnvp)
 		if err != nil {
 			logger.Error("error when writing file", zap.Error(err))
 			exitCode = 1
@@ -151,7 +154,7 @@ func main() {
 	if cr == nil {
 		logger.Debug("not injecting; configuration set to off")
 		// write output file and exit
-		err := writeFile(guid, inFilename, inArgs, inEnvp)
+		err := writeProcessOutput(processOutputWriter, inFilename, inArgs, inEnvp)
 		if err != nil {
 			logger.Error("error when writing file", zap.Error(err))
 			exitCode = 1
@@ -184,7 +187,7 @@ func main() {
 			logger.Error("error when parsing", zap.Error(err))
 		}
 		// write output file and exit
-		err = writeFile(guid, inFilename, inArgs, inEnvp)
+		err = writeProcessOutput(processOutputWriter, inFilename, inArgs, inEnvp)
 		if err != nil {
 			logger.Error("error when writing file", zap.Error(err))
 		}
@@ -194,7 +197,7 @@ func main() {
 	logger.Debug("results", zap.String("outFilename", updates.FileName), zap.Strings("envs", security.FilterEnvs(updates.Envs)))
 
 	// write output file
-	err = writeFile(guid, updates.FileName, updates.Args, updates.Envs)
+	err = writeProcessOutput(processOutputWriter, updates.FileName, updates.Args, updates.Envs)
 	if err != nil {
 		logger.Error("error when writing file", zap.Error(err))
 		exitCode = 1
@@ -285,27 +288,33 @@ func configureLogger(cfg Config) (*zap.Logger, error) {
 	return logCfg.Build()
 }
 
-func writeFile(guid string, outFilename string, outArgs []string, outEnvp []string) error {
-	file, err := os.OpenFile("/tmp/dd_process_info_"+guid, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0600)
+type ProcessOutput struct {
+	FileName []byte   `msgpack:"fileName"`
+	Args     [][]byte `msgpack:"args"`
+	Envs     [][]byte `msgpack:"envs"`
+}
+
+func writeProcessOutput(w io.Writer, outFilename string, outArgs []string, outEnvp []string) error {
+
+	output, err := msgpack.Marshal(ProcessOutput{
+		FileName: []byte(outFilename),
+		Args:     stringSliceToBytesSlice(outArgs),
+		Envs:     stringSliceToBytesSlice(outEnvp),
+	})
 	if err != nil {
 		return err
 	}
-	defer file.Close()
-	w := bufio.NewWriter(file)
-	w.WriteString(outFilename)
-	w.WriteString("\n\a\n")
-	w.WriteString(strconv.Itoa(len(outArgs)))
-	w.WriteString("\n\a\n")
-	for _, v := range outArgs {
-		w.WriteString(v)
-		w.WriteString("\n\a\n")
+	_, err = w.Write(output)
+	if err != nil {
+		return err
 	}
-	w.WriteString(strconv.Itoa(len(outEnvp)))
-	w.WriteString("\n\a\n")
-	for _, v := range outEnvp {
-		w.WriteString(v)
-		w.WriteString("\n\a\n")
-	}
-	w.Flush()
 	return nil
+}
+
+func stringSliceToBytesSlice(sl []string) [][]byte {
+	bl := make([][]byte, len(sl))
+	for i, s := range sl {
+		bl[i] = []byte(s)
+	}
+	return bl
 }
