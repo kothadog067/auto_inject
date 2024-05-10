@@ -120,12 +120,12 @@ func exists(findFile preload_go.FileFinder, name string) bool {
 }
 
 // existsNoOpening uses os.Stat to check if a file exists.
-func existsNoOpening(path string) bool {
-	if _, err := os.Stat(path); err == nil {
+func (d DefaultConfigurator) existsNoOpening(path string) bool {
+	_, err := os.Stat(path)
+	if err == nil {
 		return true
-	}
-	if os.IsNotExist(err) {
-		d.Logger.Debugf("no path %s: mount skiped", path)
+	} else if os.IsNotExist(err) {
+		d.Logger.Debug(fmt.Sprintf("no path %s: mount skiped", path))
 	} else {
 		d.Logger.Debug("error checking for path", zap.Error(err))
 	}
@@ -149,12 +149,12 @@ func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProp
 	} else {
 		injectMounts = append(injectMounts, dsdMount)
 	}
-	if !isAlpine {
-		injectMounts = append(injectMounts, ldSoPreloadMount)
+	if d.existsNoOpening(preload_go.DatadogInstallerBase) {
+		injectMounts = append(injectMounts, installerMount)
 	}
 
-	if existsNoOpening(preload_go.DatadogInstallerBase) {
-		injectMounts = append(injectMounts, installerMount)
+	if !isAlpine {
+		injectMounts = append(injectMounts, ldSoPreloadMount)
 	}
 
 	// need to create a mount for each potential config path on local disk.
@@ -178,6 +178,7 @@ func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProp
 
 		additionalEnvs = append(additionalEnvs, fmt.Sprintf("LD_PRELOAD=%s/%s", preload_go.BinaryInstallPath, preloadLib))
 	}
+
 	additionalEnvs = append(additionalEnvs, maybeAddVars(props, envVars)...)
 
 	// the context that auto_inject_runc runs in means it doesn't see the local machine's
