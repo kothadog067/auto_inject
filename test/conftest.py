@@ -56,7 +56,7 @@ def _test_agent(docker_network, testagent_port, apm_socket_uds_dir):
 
 @pytest.fixture(scope="session")
 def injector_version():
-    return os.getenv("INJECTOR_VERSION", "c")
+    return os.getenv("INJECTOR_VERSION", "rust")
 
 
 @pytest.fixture(scope="session")

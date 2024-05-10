@@ -1,19 +1,19 @@
 package main
 
 import (
+	"bytes"
+	_ "embed"
+	"io"
 	"os"
-	"strconv"
-	"strings"
 	"testing"
 
 	"go.uber.org/zap"
 
+	"github.com/stretchr/testify/assert"
+
 	"github.com/datadog/preload_go"
 
 	"github.com/google/go-cmp/cmp"
-	"github.com/google/uuid"
-
-	"github.com/stretchr/testify/assert"
 )
 
 func Test_getConfig(t *testing.T) {
@@ -249,85 +249,52 @@ func Test_buildConfigReader(t *testing.T) {
 func Test_writeFile(t *testing.T) {
 	data := []struct {
 		name        string
-		guid        string
 		outFilename string
 		outArgs     []string
 		outEnvp     []string
+		expectedOut string
 	}{
 		{
 			name:        "all_fields",
-			guid:        genGuid(t),
 			outFilename: "myfile1",
 			outArgs:     []string{"a", "b", "c"},
 			outEnvp:     []string{"x=y", "r=w"},
+			expectedOut: "\x83\xa8fileName\xc4\amyfile1\xa4args\x93\xc4\x01a\xc4\x01b\xc4\x01c\xa4envs\x92\xc4\x03x=y\xc4\x03r=w",
 		},
 		{
 			name:        "all_fields_multi_line_arg",
-			guid:        genGuid(t),
 			outFilename: "myfile1",
 			outArgs: []string{"a", "b", `multi
-
 line`, "c"},
-			outEnvp: []string{"x=y", "r=w"},
+			outEnvp:     []string{"x=y", "r=w"},
+			expectedOut: "\x83\xa8fileName\xc4\amyfile1\xa4args\x94\xc4\x01a\xc4\x01b\xc4\nmulti\nline\xc4\x01c\xa4envs\x92\xc4\x03x=y\xc4\x03r=w",
 		},
 		{
 			name:        "no_args",
-			guid:        genGuid(t),
 			outFilename: "myfile1",
 			outArgs:     []string{},
 			outEnvp:     []string{"x=y", "r=w"},
+			expectedOut: "\x83\xa8fileName\xc4\amyfile1\xa4args\x90\xa4envs\x92\xc4\x03x=y\xc4\x03r=w",
 		},
 		{
 			name:        "no_env",
-			guid:        genGuid(t),
 			outFilename: "myfile1",
 			outArgs:     []string{"a", "b", "c"},
 			outEnvp:     []string{},
+			expectedOut: "\x83\xa8fileName\xc4\amyfile1\xa4args\x93\xc4\x01a\xc4\x01b\xc4\x01c\xa4envs\x90",
 		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			writeFile(d.guid, d.outFilename, d.outArgs, d.outEnvp)
-			expected := buildExpected(d.outFilename, d.outArgs, d.outEnvp)
-			actual, err := os.ReadFile("/tmp/dd_process_info_" + d.guid)
-			if err != nil {
-				t.Fatal("file not written", err)
-			}
-			if diff := cmp.Diff(expected, string(actual)); diff != "" {
-				t.Error(diff)
-			}
+			r, w, _ := os.Pipe()
+			writeProcessOutput(w, d.outFilename, d.outArgs, d.outEnvp)
+			w.Close()
+
+			var buf bytes.Buffer
+			io.Copy(&buf, r)
+			actual := buf.String()
+
+			assert.Equal(t, d.expectedOut, actual)
 		})
 	}
-}
-
-func Test_writeFileFileExists(t *testing.T) {
-	uid := genGuid(t)
-	assert.Nil(t, writeFile(uid, "banana", nil, nil))
-	assert.NotNil(t, writeFile(uid, "banana", nil, nil))
-}
-
-func buildExpected(outFilename string, outArgs []string, outEnvp []string) string {
-	const sep = "\n\a\n"
-	expected := strings.Join(
-		[]string{
-			outFilename,
-			strconv.Itoa(len(outArgs)),
-		}, sep)
-	if len(outArgs) > 0 {
-		expected = strings.Join([]string{expected, strings.Join(outArgs, sep)}, sep)
-	}
-	expected = strings.Join([]string{expected, strconv.Itoa(len(outEnvp))}, sep)
-	if len(outEnvp) > 0 {
-		expected = strings.Join([]string{expected, strings.Join(outEnvp, sep)}, sep)
-	}
-	expected = expected + sep
-	return expected
-}
-
-func genGuid(t *testing.T) string {
-	guid := uuid.NewString()
-	t.Cleanup(func() {
-		os.Remove("/tmp/dd_process_info_" + guid)
-	})
-	return guid
 }
