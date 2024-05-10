@@ -24,19 +24,21 @@ def _scrub_logs(s: str) -> str:
         "fedora:40",
     ],
 )
-def test_disabled(base_image, build_base, shell):
+def test_disabled(base_image, build_base, shell, is_musl):
     logs = build_base.run(
         [
             shell,
             "-c",
-            "ls home",
+            "ls /opt/datadog/apm/inject/",
         ],
         env={
             "DD_INSTRUMENT_SERVICE_WITH_APM": "false",
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
         },
     )
-    assert logs.decode().startswith("debug enabled\nflag set, not injecting\n")
+    logs = logs.decode()
+    assert "debug enabled\nflag set, not injecting\n" in logs
+    assert "process" in logs
 
 
 def test_deny_list(base_image, build_base):
@@ -129,9 +131,9 @@ def test_bad_process_binary(base_image, build_base, injector_version):
         logs = "\n".join([l for l in logs.split("\n") if not l.startswith("error")])
     assert logs == "libdd_hook_c.so\nlibdd_hook_rust.so\nprocess\nrun\n"
 
+
 @pytest.mark.parametrize(
-    "base_image_dockerfile",
-    ["RUN apt-get update && apt-get install -y python3\n"]
+    "base_image_dockerfile", ["RUN apt-get update && apt-get install -y python3\n"]
 )
 def test_non_utf8_env(base_image, build_base, injector_version, base_image_dockerfile):
     """
@@ -148,21 +150,20 @@ def test_non_utf8_env(base_image, build_base, injector_version, base_image_docke
         },
     )
     logs = logs.decode()
-    assert (
-        """debug enabled
+    assert """debug enabled
 waiting...
 calling go processor
 {"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"starting process"}
 {"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"arguments","inFilename":"/usr/bin/python3","envs":["DD_APM_INSTRUMENTATION_DEBUG=true"]}
-""" in _scrub_logs(logs)
+""" in _scrub_logs(
+        logs
     )
-    assert (
-        _scrub_logs(logs).endswith("""{"level":"error","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"error when parsing","error":"python3: no language support found","stacktrace":"main.main\\n\\t/src/preload_go/cmd/process/main.go:NNN\\nruntime.main\\n\\t/usr/local/go/src/runtime/proc.go:NNN"}
+    assert _scrub_logs(logs).endswith(
+        """{"level":"error","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"error when parsing","error":"python3: no language support found","stacktrace":"main.main\\n\\t/src/preload_go/cmd/process/main.go:NNN\\nruntime.main\\n\\t/usr/local/go/src/runtime/proc.go:NNN"}
 {"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"exiting process"}
 done waiting!
 True
 """
-        ) 
     )
 
 
@@ -176,3 +177,26 @@ def test_arguments_envs(base_image, build_base):
     )
     logs = logs.decode()
     assert logs == "/opt/datadog/apm/inject/process\n"
+
+
+def alpine_image(alpine_version):
+    return f"""
+FROM alpine:{alpine_version}
+"""
+
+
+@pytest.mark.parametrize("library_dockerfile", [alpine_image("3.14")])
+@pytest.mark.parametrize("is_musl", [True])
+def test_musl(build_library_image, library_dockerfile, is_musl):
+    logs = build_library_image.run(
+        [
+            "/bin/sh",
+            "-c",
+            "ls /opt/datadog/apm/inject/libdd_hook_c_musl.so",
+        ],
+        env={
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+        },
+    )
+    logs = logs.decode()
+    assert logs == "/opt/datadog/apm/inject/libdd_hook_c_musl.so\n"
