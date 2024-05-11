@@ -79,19 +79,47 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 			})
 		}
 
-		// add a mount for the dsd socket at /var/run/datadog/dsd.socket if it exists
+		// add a mount & env var for the dsd socket if it exists
 		// (won't exist for agent container or for a misconfigured agent)
 		if _, err := os.Stat(preload_go.DogstatsDSocketPath); err != nil {
-			d.Logger.Debug("no dsd socket at " + preload_go.DogstatsDSocketPath + " not mounting at " + preload_go.DefaultDSocketPath)
+			d.Logger.Debug("no dsd socket at " + preload_go.DogstatsDSocketPath + " not mounting")
 		} else {
+			additionalEnvs = append(
+				additionalEnvs,
+				fmt.Sprintf("%s=%s",
+					preload_go.DogstatsDSocketEnvVar,
+					preload_go.DogstatsDSocketPath,
+				),
+			)
 			injectMounts = append(injectMounts, specs.Mount{
-				Destination: preload_go.DefaultDSocketPath,
+				Destination: preload_go.DogstatsDSocketPath,
 				Type:        "none",
 				Source:      preload_go.DogstatsDSocketPath,
 				Options:     []string{"bind"},
 			},
 			)
 		}
+
+		// add a mount & env var for the apm socket if it exists
+		if _, err := os.Stat(preload_go.UnixDomainSocketPath); err != nil {
+			d.Logger.Debug("no apm socket at " + preload_go.UnixDomainSocketPath + " not mounting")
+		} else {
+			additionalEnvs = append(
+				additionalEnvs,
+				fmt.Sprintf("%s=%s",
+					preload_go.UnixDomainSocketEnvVar,
+					preload_go.UnixDomainSocketPath,
+				),
+			)
+			injectMounts = append(injectMounts, specs.Mount{
+				Destination: preload_go.UnixDomainSocketPath,
+				Type:        "none",
+				Source:      preload_go.UnixDomainSocketPath,
+				Options:     []string{"bind"},
+			},
+			)
+		}
+
 		if !isAlpine {
 			injectMounts = append(injectMounts, specs.Mount{
 				Destination: "/etc/ld.so.preload",
@@ -146,15 +174,53 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 			},
 		},
 	}
-	// add a mount for the dsd socket at /var/run/datadog/dsd.socket if it exists
-	// (won't exist for agent container or for a misconfigured agent)
-	if _, err := os.Stat(preload_go.DogstatsDSocketPath); err != nil {
-		d.Logger.Debug("no dsd socket at " + preload_go.DogstatsDSocketPath + " not mounting at " + preload_go.DefaultDSocketPath)
+	// add a mount for the installer path if it exists
+	if _, err := os.Stat(preload_go.DatadogInstallerBase); err != nil {
+		d.Logger.Debug("no installer path at " + preload_go.DatadogInstallerBase + " not mounting")
 	} else {
 		updates.AdditionalMounts = append(updates.AdditionalMounts, specs.Mount{
-			Destination: preload_go.DefaultDSocketPath,
+			Destination: preload_go.DatadogInstallerBase,
+			Type:        "none",
+			Source:      preload_go.DatadogInstallerBase,
+			Options:     []string{"bind", "ro"},
+		})
+	}
+	// add a mount & env var for the dsd socket if it exists
+	// (won't exist for agent container or for a misconfigured agent)
+	if _, err := os.Stat(preload_go.DogstatsDSocketPath); err != nil {
+		d.Logger.Debug("no dsd socket at " + preload_go.DogstatsDSocketPath + " not mounting")
+	} else {
+		updates.AdditionalEnvs = append(
+			updates.AdditionalEnvs,
+			fmt.Sprintf("%s=%s",
+				preload_go.DogstatsDSocketEnvVar,
+				preload_go.DogstatsDSocketPath,
+			),
+		)
+		updates.AdditionalMounts = append(updates.AdditionalMounts, specs.Mount{
+			Destination: preload_go.DogstatsDSocketPath,
 			Type:        "none",
 			Source:      preload_go.DogstatsDSocketPath,
+			Options:     []string{"bind"},
+		},
+		)
+	}
+
+	// add a mount & env var for the apm socket if it exists
+	if _, err := os.Stat(preload_go.UnixDomainSocketPath); err != nil {
+		d.Logger.Debug("no apm socket at " + preload_go.UnixDomainSocketPath + " not mounting")
+	} else {
+		updates.AdditionalEnvs = append(
+			updates.AdditionalEnvs,
+			fmt.Sprintf("%s=%s",
+				preload_go.UnixDomainSocketEnvVar,
+				preload_go.UnixDomainSocketPath,
+			),
+		)
+		updates.AdditionalMounts = append(updates.AdditionalMounts, specs.Mount{
+			Destination: preload_go.UnixDomainSocketPath,
+			Type:        "none",
+			Source:      preload_go.UnixDomainSocketPath,
 			Options:     []string{"bind"},
 		},
 		)
