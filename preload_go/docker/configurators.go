@@ -132,7 +132,7 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 		}
 		// need to create a mount for each potential config path on local disk.
 		additionalMounts = append(additionalMounts, d.buildLocalDocMounts(props)...)
-		additionalEnvs = []string{
+		additionalEnvs = append(additionalEnvs, []string{
 			fmt.Sprintf("DD_CONFIG_SOURCES=%s", d.Cfg.ConfigSources),
 			// make sure that the host injector labels this as docker, since it's in a container
 			fmt.Sprintf("DD_INJECT_SENDER_TYPE=%s", telemetry.Docker),
@@ -140,7 +140,7 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 			fmt.Sprintf("DD_APM_INSTRUMENTATION_OUTPUT_PATHS=%s", strings.Join(d.Cfg.OutputPaths, ",")),
 			// if we're not generating the service name on the image, don't generate it via the injector in the container
 			fmt.Sprintf("DD_GENERATE_DD_SERVICE=%v", d.Cfg.GenerateDDService),
-		}
+		}...)
 		if isAlpine {
 			additionalEnvs = append(additionalEnvs, fmt.Sprintf("LD_PRELOAD=%s/musl-launcher.preload.so", preload_go.BinaryInstallPath))
 		}
