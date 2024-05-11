@@ -261,7 +261,7 @@ func TestProcessor_Process(t *testing.T) {
 			// if the dogstatsd socket is on this machine, skip it in the list of mounts
 			outSpecPos := 0
 			for _, v := range spec.Mounts {
-				if v.Destination == preload_go.DefaultDSocketPath {
+				if v.Destination == preload_go.DogstatsDSocketPath {
 					continue
 				}
 				if d.outSpec.Mounts[outSpecPos].Destination != v.Destination ||
