@@ -12,6 +12,7 @@ import (
 func TestResolveAPMSocketPath(t *testing.T) {
 	expectedDefault := filepath.Join(BinaryInstallPath, "/run/apm.socket")
 	testPath := "/tmp/test/apm.socket"
+	testPathEnv := "/tmp/test/env/apm.socket"
 
 	// Test with no environment variable set
 	if path := resolveAPMSocketPath(); path != expectedDefault {
@@ -24,11 +25,18 @@ func TestResolveAPMSocketPath(t *testing.T) {
 	if path := resolveAPMSocketPath(); path != testPath {
 		t.Errorf("Expected environment path %s, got %s", testPath, path)
 	}
+
+	// Test with environment variable set in env var
+	os.Setenv("DD_APM_RECEIVER_SOCKET", testPathEnv)
+	if path := resolveAPMSocketPath(); path != testPathEnv {
+		t.Errorf("Expected environment path %s, got %s", testPathEnv, path)
+	}
 }
 
 func TestResolvedDogstatsdPath(t *testing.T) {
 	expectedDefault := filepath.Join(BinaryInstallPath, "/run/dsd.socket")
 	testPath := "/tmp/test/dsd.socket"
+	testPathEnv := "/tmp/test/env/dsd.socket"
 
 	// Test with no environment variable set
 	if path := resolvedDogstatsdPath(); path != expectedDefault {
@@ -39,6 +47,12 @@ func TestResolvedDogstatsdPath(t *testing.T) {
 	envFilePath = t.TempDir() + "/environment"
 	os.WriteFile(envFilePath, []byte("DD_DOGSTATSD_SOCKET="+testPath), 0644)
 	if path := resolvedDogstatsdPath(); path != testPath {
+		t.Errorf("Expected environment path %s, got %s", testPath, path)
+	}
+
+	// Test with environment variable set in env var
+	os.Setenv("DD_DOGSTATSD_SOCKET", testPathEnv)
+	if path := resolvedDogstatsdPath(); path != testPathEnv {
 		t.Errorf("Expected environment path %s, got %s", testPath, path)
 	}
 }
