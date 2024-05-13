@@ -192,11 +192,12 @@ def test_musl(build_library_image, library_dockerfile, is_musl):
         [
             "/bin/sh",
             "-c",
-            "ls /opt/datadog/apm/inject/libdd_hook_c_musl.so",
+            "LD_PRELOAD=/opt/datadog/apm/inject/libdd_hook_rust_musl.so ldd",
         ],
         env={
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
         },
     )
     logs = logs.decode()
-    assert logs == "/opt/datadog/apm/inject/libdd_hook_c_musl.so\n"
+    assert logs == "/opt/datadog/apm/inject/libdd_hook_rust_musl.so\n"
+    assert "debug enabled\nflag set, not injecting\n" in logs
