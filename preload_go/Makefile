@@ -3,11 +3,8 @@
 .PHONY: build generate vet test clean fmt
 
 GO_BUILD_OPTIONS ?=
-C_BUILD_OPTIONS ?=
 RUST_INSTALL_PATH ?=
 
-# If the cp fails it's likely because you're not building from Linux and it generates another
-# format like dylib or dll.
 build: build-go
 	INSTALL_PATH="${RUST_INSTALL_PATH}" cargo build --release --manifest-path=../Cargo.toml
 	cp ../target/release/libdd_hook.so ./launcher.preload.so 
