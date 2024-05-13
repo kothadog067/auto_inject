@@ -3,19 +3,15 @@
 .PHONY: build generate vet test clean fmt
 
 GO_BUILD_OPTIONS ?=
-C_BUILD_OPTIONS ?=
 RUST_INSTALL_PATH ?=
-RUST_MUSL_ARCH := $(shell rustc --version --verbose | grep host | awk '{print $$2;}' | sed -e 's/gnu/musl/g')
 
-# If the cp fails it's likely because you're not building from Linux and it generates another
-# format like dylib or dll.
 build: build-go
 	INSTALL_PATH="${RUST_INSTALL_PATH}" cargo build --release --manifest-path=../Cargo.toml
 	cp ../target/release/libdd_hook.so ./launcher.preload.so 
 
-	rustup target add ${RUST_MUSL_ARCH}
-	RUSTFLAGS="-C target-feature=-crt-static" INSTALL_PATH="${RUST_INSTALL_PATH}" cargo build --release --manifest-path=../Cargo.toml --target=${RUST_MUSL_ARCH}
-	cp ../target/${RUST_MUSL_ARCH}/release/libdd_hook.so ./musl-launcher.preload.so
+build-rust-musl:
+	RUSTFLAGS="-C target-feature=-crt-static" INSTALL_PATH="${RUST_INSTALL_PATH}" cargo build --release --manifest-path=../Cargo.toml
+	cp ../target/release/libdd_hook.so ./musl-launcher.preload.so
 
 build-go: install generate test
 	CGO_ENABLED=0 go build ${GO_BUILD_OPTIONS} ./cmd/process
