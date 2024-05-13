@@ -46,7 +46,7 @@ build-image:
   image: $DOCKER_REGISTRY/docker:20.10.13
   parallel:
     matrix:
-      - BUILD_NAME: [ gitlab, deb-x64, rpm-x64 ] 
+      - BUILD_NAME: [ gitlab, deb-x64, rpm-x64, musl-x64 ] 
   script:
     - >
       docker buildx build 
@@ -69,7 +69,7 @@ build-image-arm:
   image: $DOCKER_REGISTRY/docker:20.10.13
   parallel:
     matrix:
-      - BUILD_NAME: [ deb-arm64, rpm-arm64 ]
+      - BUILD_NAME: [ deb-arm64, rpm-arm64, musl-arm64 ]
   script:
     - >
       docker buildx build 
@@ -87,7 +87,7 @@ promote-image:
   image: $DOCKER_REGISTRY/docker:20.10.13
   parallel:
     matrix:
-      - BUILD_NAME: [ gitlab, deb-x64, rpm-x64 ]
+      - BUILD_NAME: [ gitlab, deb-x64, rpm-x64, musl-x64 ]
   script:
     - docker pull $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$CI_PIPELINE_ID
     - docker tag $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$CI_PIPELINE_ID $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:current
@@ -100,7 +100,7 @@ promote-image-arm:
   image: $DOCKER_REGISTRY/docker:20.10.13
   parallel:
     matrix:
-      - BUILD_NAME: [ deb-arm64, rpm-arm64 ]
+      - BUILD_NAME: [ deb-arm64, rpm-arm64, musl-arm64 ]
   script:
     - docker pull $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$CI_PIPELINE_ID
     - docker tag $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$CI_PIPELINE_ID $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:current
