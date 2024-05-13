@@ -68,11 +68,11 @@ impl ExecContext {
         }
 
         Self {
-            path: path,
-            argv: argv,
-            envp: envp,
-            debug: debug,
-            enabled: enabled,
+            path,
+            argv,
+            envp,
+            debug,
+            enabled,
         }
     }
 }
