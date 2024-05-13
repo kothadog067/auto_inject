@@ -47,9 +47,8 @@ default:
   script:
     - cd preload_go
     - make install
-    - make ${BUILD_COMMAND} \
+    - make \
          GO_BUILD_OPTIONS="${GO_BUILD_OPTIONS}" \
-         C_BUILD_OPTIONS="${C_BUILD_OPTIONS}" \ 
          RUST_INSTALL_PATH="${RUST_INSTALL_PATH}"
   artifacts:
     paths:
@@ -85,7 +84,6 @@ build-library-installer-x64:
       allow_failure: true
   image: $CI_DOCKER_IMAGE_BASE/deb-x64:$PROMOTION_TAG
   variables:
-    BUILD_COMMAND: build-rust
     # Install path is different for installer-based installs, override it
     GO_BUILD_OPTIONS: "-ldflags \"-X github.com/datadog/preload_go.BaseApmPath=/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1\"" 
     RUST_INSTALL_PATH: "/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1"
@@ -101,7 +99,6 @@ build-library-installer-arm64:
       allow_failure: true
   image: $CI_DOCKER_IMAGE_BASE/deb-arm64:$PROMOTION_TAG
   variables:
-    BUILD_COMMAND: build-rust
     # Install path is different for installer-based installs, override it
     GO_BUILD_OPTIONS: "-ldflags \"-X github.com/datadog/preload_go.BaseApmPath=/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1\""
     RUST_INSTALL_PATH: "/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1"
