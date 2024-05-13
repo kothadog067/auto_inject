@@ -117,8 +117,14 @@ var binsWithContext = map[string]detectorCreatorFn{
 	"node":      newNodeDetector,
 }
 
-func ExtractServiceMetadata(ctx DetectionContext) (ServiceMetadata, bool) {
-	cmd := ctx.args
+func ExtractServiceMetadata(logger *zap.Logger, args []string, envs []string) (ServiceMetadata, bool) {
+	dc := DetectionContext{
+		logger: logger,
+		args:   args,
+		envs:   envs,
+		fs:     RealFs{},
+	}
+	cmd := dc.args
 	if len(cmd) == 0 || len(cmd[0]) == 0 {
 		return ServiceMetadata{}, false
 	}
@@ -142,7 +148,7 @@ func ExtractServiceMetadata(ctx DetectionContext) (ServiceMetadata, bool) {
 	}
 
 	if detectorProvider, ok := binsWithContext[exe]; ok {
-		return detectorProvider(ctx).detect(cmd[1:])
+		return detectorProvider(dc).detect(cmd[1:])
 	}
 
 	// trim trailing file extensions
