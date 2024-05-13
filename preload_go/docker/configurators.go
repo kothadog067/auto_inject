@@ -44,6 +44,70 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 	}
 
 	var additionalEnvs []string
+	var additionalMounts []specs.Mount
+
+	// Always add a mount to the base apm path for libraries
+	additionalMounts = append(additionalMounts, specs.Mount{
+		Destination: preload_go.BaseApmPath,
+		Type:        "none",
+		Source:      preload_go.BaseApmPath,
+		Options:     []string{"bind", "ro"},
+	})
+
+	// Always add a mount for the installer path for libraries if it exists
+	if _, err := os.Stat(preload_go.DatadogInstallerBase); err != nil {
+		d.Logger.Debug("no installer path at " + preload_go.DatadogInstallerBase + " not mounting")
+	} else {
+		additionalMounts = append(additionalMounts, specs.Mount{
+			Destination: preload_go.DatadogInstallerBase,
+			Type:        "none",
+			Source:      preload_go.DatadogInstallerBase,
+			Options:     []string{"bind", "ro"},
+		})
+	}
+
+	// Always add a mount & env var for the dsd socket if it exists
+	// (won't exist for agent container or for a misconfigured agent)
+	if _, err := os.Stat(preload_go.DogstatsDSocketPath); err != nil {
+		d.Logger.Debug("no dsd socket at " + preload_go.DogstatsDSocketPath + " not mounting")
+	} else {
+		additionalEnvs = append(
+			additionalEnvs,
+			fmt.Sprintf("%s=%s",
+				preload_go.DogstatsDSocketEnvVar,
+				preload_go.DogstatsDSocketPath,
+			),
+		)
+		additionalMounts = append(additionalMounts, specs.Mount{
+			Destination: preload_go.DogstatsDSocketPath,
+			Type:        "none",
+			Source:      preload_go.DogstatsDSocketPath,
+			Options:     []string{"bind"},
+		},
+		)
+	}
+
+	// Always add a mount & env var for the apm socket if it exists
+	// (won't exist for misconfigured agent)
+	if _, err := os.Stat(preload_go.UnixDomainSocketPath); err != nil {
+		d.Logger.Debug("no apm socket at " + preload_go.UnixDomainSocketPath + " not mounting")
+	} else {
+		additionalEnvs = append(
+			additionalEnvs,
+			fmt.Sprintf("%s=%s",
+				preload_go.UnixDomainSocketEnvVar,
+				preload_go.UnixDomainSocketPath,
+			),
+		)
+		additionalMounts = append(additionalMounts, specs.Mount{
+			Destination: preload_go.UnixDomainSocketPath,
+			Type:        "none",
+			Source:      preload_go.UnixDomainSocketPath,
+			Options:     []string{"bind"},
+		},
+		)
+	}
+
 	if !pir.Found {
 		// if we don't find a known process name, mount the preload library and the tracer libraries and hope for the best.
 		// alpine is special. It uses musl, which is a different libc implementation than other linux distros that use
@@ -58,42 +122,8 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 			isAlpine = true
 			alpineVersion.Close()
 		}
-		injectMounts := []specs.Mount{
-			{
-				Destination: preload_go.BaseApmPath,
-				Type:        "none",
-				Source:      preload_go.BaseApmPath,
-				Options:     []string{"bind", "ro"},
-			},
-		}
-
-		// add a mount for the installer path if it exists
-		if _, err := os.Stat(preload_go.DatadogInstallerBase); err != nil {
-			d.Logger.Debug("no installer path at " + preload_go.DatadogInstallerBase + " not mounting")
-		} else {
-			injectMounts = append(injectMounts, specs.Mount{
-				Destination: preload_go.DatadogInstallerBase,
-				Type:        "none",
-				Source:      preload_go.DatadogInstallerBase,
-				Options:     []string{"bind", "ro"},
-			})
-		}
-
-		// add a mount for the dsd socket at /var/run/datadog/dsd.socket if it exists
-		// (won't exist for agent container or for a misconfigured agent)
-		if _, err := os.Stat(preload_go.DogstatsDSocketPath); err != nil {
-			d.Logger.Debug("no dsd socket at " + preload_go.DogstatsDSocketPath + " not mounting at " + preload_go.DefaultDSocketPath)
-		} else {
-			injectMounts = append(injectMounts, specs.Mount{
-				Destination: preload_go.DefaultDSocketPath,
-				Type:        "none",
-				Source:      preload_go.DogstatsDSocketPath,
-				Options:     []string{"bind"},
-			},
-			)
-		}
 		if !isAlpine {
-			injectMounts = append(injectMounts, specs.Mount{
+			additionalMounts = append(additionalMounts, specs.Mount{
 				Destination: "/etc/ld.so.preload",
 				Type:        "none",
 				Source:      preload_go.BinaryInstallPath + "/ld.so.preload",
@@ -101,7 +131,7 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 			})
 		}
 		// need to create a mount for each potential config path on local disk.
-		injectMounts = append(injectMounts, d.buildLocalDocMounts(props)...)
+		additionalMounts = append(additionalMounts, d.buildLocalDocMounts(props)...)
 		additionalEnvs = []string{
 			fmt.Sprintf("DD_CONFIG_SOURCES=%s", d.Cfg.ConfigSources),
 			// make sure that the host injector labels this as docker, since it's in a container
@@ -119,7 +149,7 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 		additionalEnvs = append(additionalEnvs, envVars...)
 		return ConfigUpdates{
 			NewArgs:          args,
-			AdditionalMounts: injectMounts,
+			AdditionalMounts: additionalMounts,
 			AdditionalEnvs:   additionalEnvs,
 		}, nil
 	}
@@ -135,29 +165,9 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 
 	// if we instrument, then we don't need to mount the preload library, just the tracing libraries!
 	updates := ConfigUpdates{
-		NewArgs:        pir.Args,
-		AdditionalEnvs: append(pir.Envs, additionalEnvs...),
-		AdditionalMounts: []specs.Mount{
-			{
-				Destination: preload_go.BaseApmPath,
-				Type:        "none",
-				Source:      preload_go.BaseApmPath,
-				Options:     []string{"bind", "ro"},
-			},
-		},
-	}
-	// add a mount for the dsd socket at /var/run/datadog/dsd.socket if it exists
-	// (won't exist for agent container or for a misconfigured agent)
-	if _, err := os.Stat(preload_go.DogstatsDSocketPath); err != nil {
-		d.Logger.Debug("no dsd socket at " + preload_go.DogstatsDSocketPath + " not mounting at " + preload_go.DefaultDSocketPath)
-	} else {
-		updates.AdditionalMounts = append(updates.AdditionalMounts, specs.Mount{
-			Destination: preload_go.DefaultDSocketPath,
-			Type:        "none",
-			Source:      preload_go.DogstatsDSocketPath,
-			Options:     []string{"bind"},
-		},
-		)
+		NewArgs:          pir.Args,
+		AdditionalEnvs:   append(pir.Envs, additionalEnvs...),
+		AdditionalMounts: additionalMounts,
 	}
 	return updates, nil
 }
