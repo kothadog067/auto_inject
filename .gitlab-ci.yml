@@ -2,7 +2,7 @@
 variables:
   DOCKER_REGISTRY: registry.ddbuild.io
   CI_DOCKER_IMAGE_BASE: $DOCKER_REGISTRY/ci/auto_inject
-  PROMOTION_TAG: current
+  PROMOTION_TAG: 34124966
   AGENT_BUILDIMAGE_VERSION: v27950662-17e84032
 
 stages:
