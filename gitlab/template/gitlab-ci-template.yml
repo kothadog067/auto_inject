@@ -247,7 +247,7 @@ onboarding_tests_container:
   parallel:
       matrix:
         - TEST_LIBRARY: [java]
-          ONBOARDING_FILTER_WEBLOG: [test-app-java-container, test-app-java-alpine, test-app-java-buildpack]
+          ONBOARDING_FILTER_WEBLOG: [test-app-java-container,test-app-java-container,test-app-java-container-jdk15,test-app-java-alpine,test-app-java-alpine-jdk15,test-app-java-alpine-jdk21,test-app-java-buildpack]
         - TEST_LIBRARY: [nodejs]
           ONBOARDING_FILTER_WEBLOG: [test-app-nodejs-container, test-app-nodejs-alpine]
         - TEST_LIBRARY: [python]
