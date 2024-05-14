@@ -173,7 +173,7 @@ package-auto-inject-arm:
 package-auto-inject-oci:
   stage: package
   extends: .package-oci
-  needs: [ build-library-installer-x64, build-library-musl-x64 ]
+  needs: [ build-library-installer-x64, build-library-installer-musl-x64 ]
   rules:
     - if: $INJECT_VERSION
       when: on_success
