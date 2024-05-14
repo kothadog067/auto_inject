@@ -5,13 +5,7 @@
 GO_BUILD_OPTIONS ?=
 RUST_INSTALL_PATH ?=
 
-build: build-go
-	INSTALL_PATH="${RUST_INSTALL_PATH}" cargo build --release --manifest-path=../Cargo.toml
-	cp ../target/release/libdd_hook.so ./launcher.preload.so 
-
-build-rust-musl:
-	RUSTFLAGS="-C target-feature=-crt-static" INSTALL_PATH="${RUST_INSTALL_PATH}" cargo build --release --manifest-path=../Cargo.toml
-	cp ../target/release/libdd_hook.so ./musl-launcher.preload.so
+build: build-go build-rust
 
 build-go: install generate test
 	CGO_ENABLED=0 go build ${GO_BUILD_OPTIONS} ./cmd/process
@@ -24,6 +18,14 @@ build-go-linux-x64: generate test
 build-go-linux-arm64: generate test
 	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build ${GO_BUILD_OPTIONS} ./cmd/process
 	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build ${GO_BUILD_OPTIONS} ./cmd/auto_inject_runc
+
+build-rust:
+	INSTALL_PATH="${RUST_INSTALL_PATH}" cargo build --release --manifest-path=../Cargo.toml
+	cp ../target/release/libdd_hook.so ./launcher.preload.so
+
+build-rust-musl:
+	RUSTFLAGS="-C target-feature=-crt-static" INSTALL_PATH="${RUST_INSTALL_PATH}" cargo build --release --manifest-path=../Cargo.toml
+	cp ../target/release/libdd_hook.so ./musl-launcher.preload.so
 
 test: generate fmt vet
 	go test ./... -cover

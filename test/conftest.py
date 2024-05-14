@@ -83,7 +83,7 @@ RUN make install
 
 # Only copy the source code to cache
 ADD ./preload_go /src/preload_go
-RUN make build
+RUN make build-go
 """
     dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
     dockerfile_path.write_text(dockerfile)
@@ -97,19 +97,26 @@ def build_inject_rust(tmp_path_factory, injector_version):
 # Use an old version of Ubuntu to avoid libc conflicts
 FROM ubuntu:16.04
 
+WORKDIR /src
+ENV INSTALL_PATH=/opt/datadog/apm
+
+# Install Rust
 RUN apt-get update && apt-get install -y curl gcc
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | bash -s -- -y
 ENV PATH="/root/.cargo/bin:$PATH"
-WORKDIR /src
+
 # Cache dependencies to speed up builds
 ADD ./Cargo.toml ./Cargo.lock /src/
+
 # Create dummy file to prebuild the dependencies
 RUN touch dd_hook.rs
 RUN cargo fetch
-ENV INSTALL_PATH=/opt/datadog/apm
 RUN cargo build
+
 # Add only rust files to improve caching
 ADD *.rs /src
+
+# TODO: move to the makefile build
 RUN cargo build --release
 RUN cp /src/target/release/libdd_hook.so /libdd_hook.so
 """
