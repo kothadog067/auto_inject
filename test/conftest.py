@@ -67,7 +67,6 @@ FROM ubuntu:22.04
 RUN apt-get update && apt-get install -y \
     curl \
     build-essential \
-    gcc \
     musl-dev \
     musl-tools \
     uuid-dev
@@ -84,7 +83,6 @@ RUN make install
 
 # Only copy the source code to cache
 ADD ./preload_go /src/preload_go
-ADD ./preload_go_c /src/preload_go_c
 RUN make build
 """
     dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
@@ -139,7 +137,6 @@ FROM {build_inject_rust.image} AS base-rust
 {image_contents}
 
 COPY --from=base /src/preload_go/process /opt/datadog/apm/inject/process
-COPY --from=base /src/preload_go/launcher.preload.so /opt/datadog/apm/inject/libdd_hook_c.so
 COPY --from=base-rust /libdd_hook.so /opt/datadog/apm/inject/libdd_hook_rust.so
 RUN echo "/opt/datadog/apm/inject/libdd_hook_{injector_version}.so" >> /etc/ld.so.preload
 """
