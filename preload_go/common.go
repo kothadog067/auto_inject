@@ -1,6 +1,7 @@
 package preload_go
 
 import (
+	"bufio"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -15,31 +16,52 @@ var (
 	LibrariesInstallBase string = BaseApmPath + "/library"
 	UnixDomainSocketPath string = resolveAPMSocketPath()
 	DogstatsDSocketPath  string = resolvedDogstatsdPath()
+	envFilePath          string = "/etc/environment"
 )
 
 const (
-	DatadogInstallerBase string = "/opt/datadog-packages"
-	DefaultDSocketPath   string = "/var/run/datadog/dsd.socket"
+	DatadogInstallerBase   string = "/opt/datadog-packages"
+	UnixDomainSocketEnvVar string = "DD_APM_RECEIVER_SOCKET"
+	DogstatsDSocketEnvVar  string = "DD_DOGSTATSD_SOCKET"
 )
 
 func resolveAPMSocketPath() string {
-	// socket path will now be defined in /etc/environment by the install script & installer
-	// if it is not defined, we will default to the old behavior
-	apmSocket := os.Getenv("DD_APM_RECEIVER_SOCKET")
-	if apmSocket != "" {
-		return apmSocket
-	}
-	return filepath.Join(BinaryInstallPath, "/run/apm.socket")
+	return resolveSocketPath(
+		UnixDomainSocketEnvVar,
+		filepath.Join(BinaryInstallPath, "/run/apm.socket"),
+	)
 }
 
 func resolvedDogstatsdPath() string {
-	// socket path will now be defined in /etc/environment by the install script & installer
-	// if it is not defined, we will default to the old behavior
-	dsdSocket := os.Getenv("DD_DOGSTATSD_SOCKET")
-	if dsdSocket != "" {
-		return dsdSocket
+	return resolveSocketPath(
+		DogstatsDSocketEnvVar,
+		filepath.Join(BinaryInstallPath, "/run/dsd.socket"),
+	)
+}
+
+func resolveSocketPath(envVar string, defaultPath string) string {
+	// Socket path will now be defined in /etc/environment by the
+	// install script & installer. It is where the agent reads its env vars by default.
+	// If it is not defined either in the env or in the file, we will default to the old behavior
+	// Shell env var > /etc/environment > default
+
+	if path := os.Getenv(envVar); path != "" {
+		return path
 	}
-	return filepath.Join(BinaryInstallPath, "/run/dsd.socket")
+	envFile, err := os.Open(envFilePath)
+	if err != nil {
+		return defaultPath
+	}
+	defer envFile.Close()
+	fileScanner := bufio.NewScanner(envFile)
+	fileScanner.Split(bufio.ScanLines)
+	for fileScanner.Scan() {
+		line := fileScanner.Text()
+		if strings.HasPrefix(line, envVar+"=") {
+			return strings.TrimPrefix(line, envVar+"=")
+		}
+	}
+	return defaultPath
 }
 
 // mergeMaps merges two maps, the values in the second map take precedence in case the same keys exist in both maps.
