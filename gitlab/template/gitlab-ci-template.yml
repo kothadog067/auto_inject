@@ -124,7 +124,7 @@ build-library-oci-musl-x64:
       when: on_success
     - when: manual
       allow_failure: true
-  image: $CI_DOCKER_IMAGE_BASE/deb-x64:$PROMOTION_TAG
+  image: $CI_DOCKER_IMAGE_BASE/musl-x64:$PROMOTION_TAG
   variables:
     # Install path is different for oci-based installs, override it
     RUST_INSTALL_PATH: "/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1"
@@ -139,7 +139,7 @@ build-library-oci-musl-arm64:
       when: on_success
     - when: manual
       allow_failure: true
-  image: $CI_DOCKER_IMAGE_BASE/deb-arm64:$PROMOTION_TAG
+  image: $CI_DOCKER_IMAGE_BASE/musl-arm64:$PROMOTION_TAG
   variables:
     # Install path is different for oci-based installs, override it
     RUST_INSTALL_PATH: "/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1"
