@@ -2,8 +2,6 @@ ARG AGENT_BUILDIMAGE_VERSION
 
 FROM 486234852809.dkr.ecr.us-east-1.amazonaws.com/ci/datadog-agent-buildimages/deb_arm64:$AGENT_BUILDIMAGE_VERSION
 
-RUN apt-get install -y musl-tools
-
 # Install Rust
 RUN apt-get update && apt-get install -y curl gcc
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | bash -s -- -y
