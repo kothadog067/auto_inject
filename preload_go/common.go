@@ -14,8 +14,8 @@ var (
 	BaseApmPath          string = "/opt/datadog/apm"
 	BinaryInstallPath    string = BaseApmPath + "/inject"
 	LibrariesInstallBase string = BaseApmPath + "/library"
-	UnixDomainSocketPath string = resolveAPMSocketPath()
-	DogstatsDSocketPath  string = resolvedDogstatsdPath()
+	UnixDomainSocketPath string
+	DogstatsDSocketPath  string
 	envFilePath          string = "/etc/environment"
 )
 
@@ -25,43 +25,52 @@ const (
 	DogstatsDSocketEnvVar  string = "DD_DOGSTATSD_SOCKET"
 )
 
-func resolveAPMSocketPath() string {
-	return resolveSocketPath(
-		UnixDomainSocketEnvVar,
-		filepath.Join(BinaryInstallPath, "/run/apm.socket"),
-	)
+func init() {
+	UnixDomainSocketPath, DogstatsDSocketPath = resolveSocketPaths()
 }
 
-func resolvedDogstatsdPath() string {
-	return resolveSocketPath(
-		DogstatsDSocketEnvVar,
-		filepath.Join(BinaryInstallPath, "/run/dsd.socket"),
-	)
-}
-
-func resolveSocketPath(envVar string, defaultPath string) string {
+func resolveSocketPaths() (string, string) {
 	// Socket path will now be defined in /etc/environment by the
 	// install script & installer. It is where the agent reads its env vars by default.
 	// If it is not defined either in the env or in the file, we will default to the old behavior
 	// Shell env var > /etc/environment > default
 
-	if path := os.Getenv(envVar); path != "" {
-		return path
+	// Default values
+	apmSocketPath := filepath.Join(BinaryInstallPath, "/run/apm.socket")
+	dogstatsdSocketPath := filepath.Join(BinaryInstallPath, "/run/dsd.socket")
+
+	// Shell env vars
+	envsSet := map[string]bool{}
+	if path := os.Getenv(UnixDomainSocketEnvVar); path != "" {
+		apmSocketPath = path
+		envsSet[UnixDomainSocketEnvVar] = true
 	}
+	if path := os.Getenv(DogstatsDSocketEnvVar); path != "" {
+		dogstatsdSocketPath = path
+		envsSet[DogstatsDSocketEnvVar] = true
+	}
+	if len(envsSet) == 2 {
+		// Don't bother reading the file if both env vars are set
+		return apmSocketPath, dogstatsdSocketPath
+	}
+
+	// /etc/environment file
 	envFile, err := os.Open(envFilePath)
 	if err != nil {
-		return defaultPath
+		return apmSocketPath, dogstatsdSocketPath
 	}
 	defer envFile.Close()
 	fileScanner := bufio.NewScanner(envFile)
 	fileScanner.Split(bufio.ScanLines)
 	for fileScanner.Scan() {
 		line := fileScanner.Text()
-		if strings.HasPrefix(line, envVar+"=") {
-			return strings.TrimPrefix(line, envVar+"=")
+		if strings.HasPrefix(line, UnixDomainSocketEnvVar+"=") && !envsSet[UnixDomainSocketEnvVar] {
+			apmSocketPath = strings.TrimPrefix(line, UnixDomainSocketEnvVar+"=")
+		} else if strings.HasPrefix(line, DogstatsDSocketEnvVar+"=") && !envsSet[DogstatsDSocketEnvVar] {
+			dogstatsdSocketPath = strings.TrimPrefix(line, DogstatsDSocketEnvVar+"=")
 		}
 	}
-	return defaultPath
+	return apmSocketPath, dogstatsdSocketPath
 }
 
 // mergeMaps merges two maps, the values in the second map take precedence in case the same keys exist in both maps.
