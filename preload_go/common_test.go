@@ -23,6 +23,16 @@ func TestResolveSocketsPath(t *testing.T) {
 		t.Errorf("Expected default DSD path %s, got %s", expectedDSDDefault, dsdPath)
 	}
 
+	// Test with wrong value in file
+	os.WriteFile(envFilePath, []byte("DD_APM_RECEIVER_SOCKET=banana\nDD_DOGSTATSD_SOCKET=potato\n"), 0644)
+	apmPath, dsdPath = resolveSocketPaths()
+	if apmPath != expectedAPMDefault {
+		t.Errorf("Expected default APM path %s, got %s", expectedAPMDefault, apmPath)
+	}
+	if dsdPath != expectedDSDDefault {
+		t.Errorf("Expected default DSD path %s, got %s", expectedDSDDefault, dsdPath)
+	}
+
 	// Test with environment variable set in env file
 	os.WriteFile(envFilePath, []byte("DD_APM_RECEIVER_SOCKET=/tmp/test/apm.socket\nDD_DOGSTATSD_SOCKET=/tmp/test/dsd.socket"), 0644)
 	apmPath, dsdPath = resolveSocketPaths()
@@ -52,6 +62,18 @@ func TestResolveSocketsPath(t *testing.T) {
 	}
 	if dsdPath != "/tmp/test/env/dsd.socket" {
 		t.Errorf("Expected DSD path /tmp/test/env/dsd.socket, got %s", dsdPath)
+	}
+
+	// Test with wrong env vars
+	os.Remove(envFilePath)
+	os.Setenv("DD_APM_RECEIVER_SOCKET", "banana")
+	os.Setenv("DD_DOGSTATSD_SOCKET", "potato")
+	apmPath, dsdPath = resolveSocketPaths()
+	if apmPath != expectedAPMDefault {
+		t.Errorf("Expected default APM path %s, got %s", expectedAPMDefault, apmPath)
+	}
+	if dsdPath != expectedDSDDefault {
+		t.Errorf("Expected default DSD path %s, got %s", expectedDSDDefault, dsdPath)
 	}
 }
 

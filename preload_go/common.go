@@ -41,11 +41,11 @@ func resolveSocketPaths() (string, string) {
 
 	// Shell env vars
 	envsSet := map[string]bool{}
-	if path := os.Getenv(UnixDomainSocketEnvVar); path != "" {
+	if path := os.Getenv(UnixDomainSocketEnvVar); validateSocketPath(path) {
 		apmSocketPath = path
 		envsSet[UnixDomainSocketEnvVar] = true
 	}
-	if path := os.Getenv(DogstatsDSocketEnvVar); path != "" {
+	if path := os.Getenv(DogstatsDSocketEnvVar); validateSocketPath(path) {
 		dogstatsdSocketPath = path
 		envsSet[DogstatsDSocketEnvVar] = true
 	}
@@ -63,14 +63,28 @@ func resolveSocketPaths() (string, string) {
 	fileScanner := bufio.NewScanner(envFile)
 	fileScanner.Split(bufio.ScanLines)
 	for fileScanner.Scan() {
-		line := fileScanner.Text()
-		if strings.HasPrefix(line, UnixDomainSocketEnvVar+"=") && !envsSet[UnixDomainSocketEnvVar] {
-			apmSocketPath = strings.TrimPrefix(line, UnixDomainSocketEnvVar+"=")
-		} else if strings.HasPrefix(line, DogstatsDSocketEnvVar+"=") && !envsSet[DogstatsDSocketEnvVar] {
-			dogstatsdSocketPath = strings.TrimPrefix(line, DogstatsDSocketEnvVar+"=")
+		line := strings.Split(strings.TrimSpace(fileScanner.Text()), "=")
+		if len(line) < 2 {
+			continue
+		}
+		key := line[0]
+		value := strings.Join(line[1:], "=")
+
+		if strings.TrimSpace(key) == UnixDomainSocketEnvVar &&
+			!envsSet[UnixDomainSocketEnvVar] &&
+			validateSocketPath(value) {
+			apmSocketPath = value
+		} else if strings.TrimSpace(key) == DogstatsDSocketEnvVar &&
+			!envsSet[DogstatsDSocketEnvVar] &&
+			validateSocketPath(value) {
+			dogstatsdSocketPath = value
 		}
 	}
 	return apmSocketPath, dogstatsdSocketPath
+}
+
+func validateSocketPath(path string) bool {
+	return strings.HasPrefix(path, "/") && strings.HasSuffix(path, ".socket")
 }
 
 // mergeMaps merges two maps, the values in the second map take precedence in case the same keys exist in both maps.
