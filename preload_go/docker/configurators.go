@@ -22,6 +22,13 @@ type DefaultConfigurator struct {
 	ConfigPropsFinder preload_go.ConfigPropsFinder
 }
 
+const (
+	libgccLocations = []string{
+		"/lib/libgcc_s.so.1",
+		"/usr/lib/libgcc_s.so.1",
+	}
+)
+
 func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars []string, findFile preload_go.FileFinder) (ConfigUpdates, error) {
 	fileName := ""
 	if len(args) > 0 {
@@ -48,16 +55,28 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 		// if we don't find a known process name, mount the preload library and the tracer libraries and hope for the best.
 		// alpine is special. It uses musl, which is a different libc implementation than other linux distros that use
 		// glibc.
-		// For musl, use the LD_PRELOAD environment variable to inject the preload library.
+		// For musl*, use the LD_PRELOAD environment variable to inject the preload library.
 		// For glibc, use /etc/ld.so.preload.
 		// The current version of the preload library should work for both.
 		// check if this is alpine or not
+		// * the preload library has a hard dependency on libgcc, we only inject if we detect it on the system.
 		isAlpine := false
 		alpineVersion, _ := findFile("/etc/alpine-release")
 		if alpineVersion != nil {
 			isAlpine = true
 			alpineVersion.Close()
 		}
+
+		hasLibGcc := false
+		for _, loc := range libgccLocations {
+			libGccFile, _ := findFile(loc)
+			if libGccFile != nil {
+				hasLibGcc = true
+				libGccFile.Close()
+				break
+			}
+		}
+
 		injectMounts := []specs.Mount{
 			{
 				Destination: preload_go.BaseApmPath,
@@ -111,7 +130,7 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 			// if we're not generating the service name on the image, don't generate it via the injector in the container
 			fmt.Sprintf("DD_GENERATE_DD_SERVICE=%v", d.Cfg.GenerateDDService),
 		}
-		if isAlpine {
+		if isAlpine && hasLibGcc {
 			additionalEnvs = append(additionalEnvs, fmt.Sprintf("LD_PRELOAD=%s/musl-launcher.preload.so", preload_go.BinaryInstallPath))
 		}
 		additionalEnvs = append(additionalEnvs, maybeAddVars(props, envVars)...)
