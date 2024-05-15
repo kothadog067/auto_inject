@@ -26,20 +26,53 @@ static mut REAL_EXECVE: Option<
     unsafe extern "C" fn(*const c_char, *const *const c_char, *const *const c_char) -> c_int,
 > = None;
 
+// Path to the installation directory, this varies depending on whether the installer
+// is packaged in deb/rpms vs OCI images.
+static INSTALL_PATH: &str = env!("INSTALL_PATH");
+
 #[derive(Debug, Clone, Copy)]
 struct ExecContext {
-    debug: bool,
     path: *const c_char,
     argv: *const *const c_char,
     envp: *const *const c_char,
+    debug: bool,
+    enabled: bool,
 }
-
-static INSTALL_PATH: &str = env!("INSTALL_PATH");
 
 macro_rules! debugln {
     ($exec_ctx:expr, $($arg:tt)*) => {
         if $exec_ctx.debug {
             eprintln!($($arg)*);
+        }
+    }
+}
+
+impl ExecContext {
+    fn new(path: *const c_char, argv: *const *const c_char, envp: *const *const c_char) -> Self {
+        let mut debug = false;
+        let mut enabled = true;
+
+        for e in unsafe { env::EnvpIter::new(envp) } {
+            let Some((k, v)) = e else {
+                continue;
+            };
+            match k {
+                b"DD_APM_INSTRUMENTATION_DEBUG" => {
+                    debug = !falsy(v);
+                }
+                b"DD_INSTRUMENT_SERVICE_WITH_APM" => {
+                    enabled = !falsy(v);
+                }
+                _ => {}
+            }
+        }
+
+        Self {
+            path,
+            argv,
+            envp,
+            debug,
+            enabled,
         }
     }
 }
@@ -94,12 +127,11 @@ fn parse_process_output(output: &[u8]) -> Result<ProcessOutput, rmp_serde::decod
     rmp_serde::from_slice(&output)
 }
 
-fn datadog_hook(
-    exec_ctx: ExecContext,
-    filename: &OsStr,
-    args: &[&OsStr],
-    envs: &[(&OsStr, &OsStr)],
-) -> Result<ProcessOutput, io::Error> {
+fn datadog_hook(exec_ctx: ExecContext) -> Result<ProcessOutput, io::Error> {
+    let filename: &OsStr = OsStr::from_bytes(unsafe { CStr::from_ptr(exec_ctx.path).to_bytes() });
+    let args: Vec<&OsStr> = unsafe { parse_args(exec_ctx.argv) };
+    let envs: Vec<(&OsStr, &OsStr)> = parse_envp(exec_ctx.envp);
+
     debugln!(exec_ctx, "calling go processor");
     let process_path = Path::new(INSTALL_PATH).join("inject").join("process");
     if !process_path.exists() {
@@ -145,39 +177,35 @@ unsafe fn parse_args<'a>(argv: *const *const c_char) -> Vec<&'a OsStr> {
     args
 }
 
+fn parse_envp<'a>(envp: *const *const c_char) -> Vec<(&'a OsStr, &'a OsStr)> {
+    let mut env: Vec<(&OsStr, &OsStr)> = vec![];
+
+    for e in unsafe { env::EnvpIter::new(envp) } {
+        let Some((k, v)) = e else {
+            continue;
+        };
+        env.push((OsStr::from_bytes(k), OsStr::from_bytes(v)));
+    }
+    env
+}
+
 extern "C" fn alarm_handler(_: c_int) {
     if DEBUG_MODE.load(Ordering::Relaxed) {
         eprintln!("handling SIGALRM, arg processing timed out")
     }
 }
 
-unsafe fn datadog_execve(
-    mut exec_ctx: ExecContext,
+fn datadog_execve(
+    path: *const c_char,
+    argv: *const *const c_char,
+    envp: *const *const c_char,
 ) -> Result<(CString, *const *const c_char, *const *const c_char), io::Error> {
-    let mut enabled = true;
-    let mut env: Vec<(&OsStr, &OsStr)> = vec![];
-
-    let args: Vec<&OsStr> = parse_args(exec_ctx.argv);
-
-    for e in env::EnvpIter::new(exec_ctx.envp) {
-        let Some((k, v)) = e else {
-            continue;
-        };
-        env.push((OsStr::from_bytes(k), OsStr::from_bytes(v)));
-        match k {
-            b"DD_APM_INSTRUMENTATION_DEBUG" => {
-                exec_ctx.debug = !falsy(v);
-                DEBUG_MODE.store(exec_ctx.debug, Ordering::Relaxed);
-                debugln!(exec_ctx, "debug enabled")
-            }
-            b"DD_INSTRUMENT_SERVICE_WITH_APM" => {
-                enabled = !falsy(v);
-            }
-            _ => {}
-        }
+    let exec_ctx = ExecContext::new(path, argv, envp);
+    if exec_ctx.debug {
+        debugln!(exec_ctx, "debug enabled");
+        DEBUG_MODE.store(true, Ordering::Relaxed);
     }
-
-    if !enabled {
+    if !exec_ctx.enabled {
         debugln!(exec_ctx, "flag set, not injecting");
         return Err(io::Error::new(
             io::ErrorKind::Other,
@@ -185,10 +213,8 @@ unsafe fn datadog_execve(
         ));
     }
 
-    let filename: &OsStr = OsStr::from_bytes(CStr::from_ptr(exec_ctx.path).to_bytes());
-
     debugln!(exec_ctx, "waiting...");
-    let process_out = with_sigalrm(exec_ctx, || datadog_hook(exec_ctx, filename, &args, &env))??;
+    let process_out = with_sigalrm(exec_ctx, || datadog_hook(exec_ctx))??;
     debugln!(exec_ctx, "done waiting!");
 
     let result_fn = CString::new(process_out.filename).unwrap();
@@ -231,15 +257,9 @@ pub unsafe extern "C" fn execve(
     argv: *const *const c_char,
     envp: *const *const c_char,
 ) -> c_int {
-    let exec_ctx = ExecContext {
-        path,
-        argv,
-        envp,
-        debug: false,
-    };
-
     // Catch any panics to safely short-circuit in the case of an error.
-    let result = panic::catch_unwind(|| datadog_execve(exec_ctx));
+    // Note that only unwinding panics are caught.
+    let result = panic::catch_unwind(|| datadog_execve(path, argv, envp));
     match result {
         Ok(Ok((result_fn, result_args, result_envs))) => {
             sys_execve(result_fn.as_ptr(), result_args, result_envs)

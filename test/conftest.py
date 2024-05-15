@@ -80,7 +80,6 @@ FROM ubuntu:22.04
 RUN apt-get update && apt-get install -y \
     curl \
     build-essential \
-    gcc \
     musl-dev \
     musl-tools \
     uuid-dev
@@ -97,8 +96,7 @@ RUN make install
 
 # Only copy the source code to cache
 ADD ./preload_go /src/preload_go
-ADD ./preload_go_c /src/preload_go_c
-RUN make build
+RUN make build-go
 """
     dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
     dockerfile_path.write_text(dockerfile)
@@ -112,19 +110,26 @@ def build_inject_rust(tmp_path_factory, injector_version):
 # Use an old version of Ubuntu to avoid libc conflicts
 FROM ubuntu:16.04
 
+WORKDIR /src
+ENV INSTALL_PATH=/opt/datadog/apm
+
+# Install Rust
 RUN apt-get update && apt-get install -y curl gcc
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | bash -s -- -y
 ENV PATH="/root/.cargo/bin:$PATH"
-WORKDIR /src
+
 # Cache dependencies to speed up builds
 ADD ./Cargo.toml ./Cargo.lock /src/
+
 # Create dummy file to prebuild the dependencies
 RUN touch dd_hook.rs
 RUN cargo fetch
-ENV INSTALL_PATH=/opt/datadog/apm
 RUN cargo build
+
 # Add only rust files to improve caching
 ADD *.rs /src
+
+# TODO: move to the makefile build
 RUN cargo build --release
 RUN cp /src/target/release/libdd_hook.so /libdd_hook.so
 """
@@ -184,7 +189,6 @@ FROM {build_inject_rust_musl.image} AS base-rust-musl
 {image_contents}
 
 COPY --from=base /src/preload_go/process /opt/datadog/apm/inject/process
-COPY --from=base /src/preload_go/launcher.preload.so /opt/datadog/apm/inject/libdd_hook_c.so
 COPY --from=base-rust /libdd_hook.so /opt/datadog/apm/inject/libdd_hook_rust.so
 COPY --from=base-rust-musl /libdd_hook.so /opt/datadog/apm/inject/libdd_hook_rust_musl.so
 RUN echo "/opt/datadog/apm/inject/libdd_hook_{injector_version}{musl_postfix}.so" >> /etc/ld.so.preload

@@ -110,7 +110,7 @@ def test_no_process_binary(base_image, build_base, injector_version):
     if injector_version == "c":
         # C version print out "error reading file /tmp/dd_process_info_6b297beb-fea4-3a0e-4146-acf71796cdd6"
         logs = "\n".join([l for l in logs.split("\n") if not l.startswith("error")])
-    assert logs == "libdd_hook_c.so\nlibdd_hook_rust.so\nrun\n"
+    assert logs == "libdd_hook_rust.so\nrun\n"
 
 
 def test_bad_process_binary(base_image, build_base, injector_version):
@@ -129,7 +129,8 @@ def test_bad_process_binary(base_image, build_base, injector_version):
     if injector_version == "c":
         # C version print out "error reading file /tmp/dd_process_info_6b297beb-fea4-3a0e-4146-acf71796cdd6" twice
         logs = "\n".join([l for l in logs.split("\n") if not l.startswith("error")])
-    assert logs == "libdd_hook_c.so\nlibdd_hook_rust.so\nprocess\nrun\n"
+    assert logs == "libdd_hook_rust.so\nprocess\nrun\n"
+
 
 
 @pytest.mark.parametrize(
