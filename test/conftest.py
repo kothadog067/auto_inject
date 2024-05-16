@@ -7,7 +7,20 @@ import subprocess
 import pytest
 
 from ddapm_test_agent.client import TestAgentClient
-from .docker import arch, docker_build, docker_run
+from .docker import get_platform, docker_build, docker_run
+
+
+@pytest.fixture(scope="session")
+def platform():
+    """
+    Allow overriding the platform used to build and run the tests.
+    """
+    return get_platform()
+
+
+@pytest.fixture
+def is_musl():
+    return False
 
 
 @pytest.fixture(scope="session")
@@ -60,7 +73,7 @@ def injector_version():
 
 
 @pytest.fixture(scope="session")
-def build_inject(tmp_path_factory):
+def build_inject(tmp_path_factory, platform):
     dockerfile = f"""
 FROM ubuntu:22.04
 
@@ -70,7 +83,7 @@ RUN apt-get update && apt-get install -y \
     musl-dev \
     musl-tools \
     uuid-dev
-RUN curl -L -o go.tgz https://golang.org/dl/go1.21.7.linux-{arch()}.tar.gz
+RUN curl -L -o go.tgz https://golang.org/dl/go1.21.7.linux-{platform}.tar.gz
 RUN tar -C /usr/local -xzf go.tgz
 ENV PATH="/usr/local/go/bin:/root/go/bin/:$PATH"
 
@@ -126,9 +139,39 @@ RUN cp /src/target/release/libdd_hook.so /libdd_hook.so
 
 
 @pytest.fixture(scope="session")
+def build_inject_rust_musl(tmp_path_factory, injector_version):
+    # Old version of Ubuntu used since Rust links against the system's libc
+    dockerfile = f"""
+# Use an old version of Ubuntu to avoid libc conflicts
+FROM rust:alpine
+
+RUN apk add --no-cache musl-dev
+# RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | bash -s -- -y
+# ENV PATH="/root/.cargo/bin:$PATH"
+WORKDIR /src
+# Cache dependencies to speed up builds
+ADD ./Cargo.toml ./Cargo.lock /src/
+# Create dummy file to prebuild the dependencies
+RUN touch dd_hook.rs
+RUN cargo fetch
+ENV INSTALL_PATH=/opt/datadog/apm
+ENV RUSTFLAGS="-C target-feature=-crt-static"
+RUN cargo build
+# Add only rust files to improve caching
+ADD *.rs /src
+RUN cargo build --release
+RUN cp /src/target/release/libdd_hook.so /libdd_hook.so
+"""
+    dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
+    dockerfile_path.write_text(dockerfile)
+    return docker_build("ddinjector_rust_musl", dockerfile_path, ".")
+
+
+@pytest.fixture(scope="session")
 def build_inject_image(
     build_inject,
     build_inject_rust,
+    build_inject_rust_musl,
     injector_version,
     tmp_path_factory,
     docker_network,
@@ -136,16 +179,19 @@ def build_inject_image(
     _test_agent,
 ):
 
-    def _build_inject_image(image, image_contents):
+    def _build_inject_image(image, image_contents, is_musl):
+        musl_postfix = "_musl" if is_musl else ""
         dockerfile = f"""
 FROM {build_inject.image} AS base
 FROM {build_inject_rust.image} AS base-rust
+FROM {build_inject_rust_musl.image} AS base-rust-musl
 
 {image_contents}
 
 COPY --from=base /src/preload_go/process /opt/datadog/apm/inject/process
 COPY --from=base-rust /libdd_hook.so /opt/datadog/apm/inject/libdd_hook_rust.so
-RUN echo "/opt/datadog/apm/inject/libdd_hook_{injector_version}.so" >> /etc/ld.so.preload
+COPY --from=base-rust-musl /libdd_hook.so /opt/datadog/apm/inject/libdd_hook_rust_musl.so
+RUN echo "/opt/datadog/apm/inject/libdd_hook_{injector_version}{musl_postfix}.so" >> /etc/ld.so.preload
 """
         dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
         dockerfile_path.write_text(dockerfile)
@@ -178,7 +224,11 @@ def docker_network(docker_network_name):
 
 @pytest.fixture(scope="session")
 def base_inject_image(build_inject_image):
-    return build_inject_image("inject-ubuntu24.04", "FROM ubuntu:24.04\n")
+    return build_inject_image(
+        "inject-ubuntu24.04",
+        "FROM ubuntu:24.04\n",
+        is_musl=False,
+    )
 
 
 @pytest.fixture(scope="session")
@@ -215,13 +265,14 @@ def base_image_dockerfile():
 
 
 @pytest.fixture
-def build_base(build_inject_image, base_image, base_image_dockerfile):
+def build_base(build_inject_image, base_image, base_image_dockerfile, is_musl):
     return build_inject_image(
         f"inject-base-{base_image}",
         f"""
 FROM {base_image}
 {base_image_dockerfile}
 """,
+        is_musl,
     )
 
 
@@ -231,11 +282,12 @@ def library_dockerfile():
 
 
 @pytest.fixture
-def build_library_image(build_inject_image, library_dockerfile):
+def build_library_image(build_inject_image, library_dockerfile, is_musl):
     dockerfile_hash = hashlib.md5(library_dockerfile.encode()).hexdigest()[0:8]
     image_name = f"inject-base-library-{dockerfile_hash}"
     yield build_inject_image(
         image_name,
         library_dockerfile,
+        is_musl,
     )
     print(f"To debug this test case run:\n docker run -it {image_name}")
