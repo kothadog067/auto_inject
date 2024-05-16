@@ -24,19 +24,21 @@ def _scrub_logs(s: str) -> str:
         "fedora:40",
     ],
 )
-def test_disabled(base_image, build_base, shell):
+def test_disabled(base_image, build_base, shell, is_musl):
     logs = build_base.run(
         [
             shell,
             "-c",
-            "ls home",
+            "ls /opt/datadog/apm/inject/",
         ],
         env={
             "DD_INSTRUMENT_SERVICE_WITH_APM": "false",
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
         },
     )
-    assert logs.decode().startswith("debug enabled\nflag set, not injecting\n")
+    logs = logs.decode()
+    assert "debug enabled\nflag set, not injecting\n" in logs
+    assert "process" in logs
 
 
 def test_deny_list(base_image, build_base):
@@ -108,7 +110,7 @@ def test_no_process_binary(base_image, build_base, injector_version):
     if injector_version == "c":
         # C version print out "error reading file /tmp/dd_process_info_6b297beb-fea4-3a0e-4146-acf71796cdd6"
         logs = "\n".join([l for l in logs.split("\n") if not l.startswith("error")])
-    assert logs == "libdd_hook_rust.so\nrun\n"
+    assert logs == "libdd_hook_rust.so\nlibdd_hook_rust_musl.so\nrun\n"
 
 
 def test_bad_process_binary(base_image, build_base, injector_version):
@@ -127,7 +129,7 @@ def test_bad_process_binary(base_image, build_base, injector_version):
     if injector_version == "c":
         # C version print out "error reading file /tmp/dd_process_info_6b297beb-fea4-3a0e-4146-acf71796cdd6" twice
         logs = "\n".join([l for l in logs.split("\n") if not l.startswith("error")])
-    assert logs == "libdd_hook_rust.so\nprocess\nrun\n"
+    assert logs == "libdd_hook_rust.so\nlibdd_hook_rust_musl.so\nprocess\nrun\n"
 
 
 @pytest.mark.parametrize(
@@ -175,3 +177,30 @@ def test_arguments_envs(base_image, build_base):
     )
     logs = logs.decode()
     assert logs == "/opt/datadog/apm/inject/process\n"
+
+
+def alpine_image_gcc(alpine_version):
+    return f"""
+FROM alpine:{alpine_version}
+
+# Currently the injector requires libgcc to be present on the system
+RUN apk add libgcc
+"""
+
+
+@pytest.mark.parametrize("library_dockerfile,is_musl", [(alpine_image_gcc("3.14"), True)])
+def test_musl_disabled(build_library_image, library_dockerfile, is_musl):
+    logs = build_library_image.run(
+        [
+            "/bin/sh",
+            "-c",
+            "ls",
+        ],
+        env={
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+            "DD_INSTRUMENT_SERVICE_WITH_APM": "false",
+            "LD_PRELOAD": "/opt/datadog/apm/inject/libdd_hook_rust_musl.so",
+        },
+    )
+    logs = logs.decode()
+    assert "debug enabled\nflag set, not injecting\n" in logs
