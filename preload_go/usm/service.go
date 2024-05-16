@@ -115,6 +115,7 @@ var binsWithContext = map[string]detectorCreatorFn{
 	"java":      newJavaDetector,
 	"sudo":      newSimpleDetector,
 	"node":      newNodeDetector,
+	"php":       newPhpDetector,
 }
 
 func ExtractServiceMetadata(logger *zap.Logger, args []string, envs []string) (ServiceMetadata, bool) {
