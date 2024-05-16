@@ -14,7 +14,7 @@ import (
 	"github.com/datadog/preload_go"
 )
 
-const (
+var (
 	libgccLocations = []string{
 		"/lib/libgcc_s.so.1",
 		"/usr/lib/libgcc_s.so.1",
