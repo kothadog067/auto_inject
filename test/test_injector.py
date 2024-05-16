@@ -179,15 +179,16 @@ def test_arguments_envs(base_image, build_base):
     assert logs == "/opt/datadog/apm/inject/process\n"
 
 
-def alpine_image(alpine_version):
+def alpine_image_gcc(alpine_version):
     return f"""
 FROM alpine:{alpine_version}
+
+# Currently the injector requires libgcc to be present on the system
 RUN apk add libgcc
 """
 
 
-@pytest.mark.parametrize("library_dockerfile", [alpine_image("3.14")])
-@pytest.mark.parametrize("is_musl", [True])
+@pytest.mark.parametrize("library_dockerfile,is_musl", [(alpine_image_gcc("3.14"), True)])
 def test_musl_disabled(build_library_image, library_dockerfile, is_musl):
     logs = build_library_image.run(
         [
