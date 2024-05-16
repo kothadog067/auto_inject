@@ -224,7 +224,11 @@ def docker_network(docker_network_name):
 
 @pytest.fixture(scope="session")
 def base_inject_image(build_inject_image):
-    return build_inject_image("inject-ubuntu24.04", "FROM ubuntu:24.04\n")
+    return build_inject_image(
+        "inject-ubuntu24.04",
+        "FROM ubuntu:24.04\n",
+        is_musl=False,
+    )
 
 
 @pytest.fixture(scope="session")

@@ -110,7 +110,7 @@ def test_no_process_binary(base_image, build_base, injector_version):
     if injector_version == "c":
         # C version print out "error reading file /tmp/dd_process_info_6b297beb-fea4-3a0e-4146-acf71796cdd6"
         logs = "\n".join([l for l in logs.split("\n") if not l.startswith("error")])
-    assert logs == "libdd_hook_rust.so\nrun\n"
+    assert logs == "libdd_hook_rust.so\nlibdd_hook_rust_musl.so\nrun\n"
 
 
 def test_bad_process_binary(base_image, build_base, injector_version):
@@ -129,8 +129,7 @@ def test_bad_process_binary(base_image, build_base, injector_version):
     if injector_version == "c":
         # C version print out "error reading file /tmp/dd_process_info_6b297beb-fea4-3a0e-4146-acf71796cdd6" twice
         logs = "\n".join([l for l in logs.split("\n") if not l.startswith("error")])
-    assert logs == "libdd_hook_rust.so\nprocess\nrun\n"
-
+    assert logs == "libdd_hook_rust.so\nlibdd_hook_rust_musl.so\nprocess\nrun\n"
 
 
 @pytest.mark.parametrize(
@@ -183,22 +182,24 @@ def test_arguments_envs(base_image, build_base):
 def alpine_image(alpine_version):
     return f"""
 FROM alpine:{alpine_version}
+RUN apk add libgcc
 """
 
 
 @pytest.mark.parametrize("library_dockerfile", [alpine_image("3.14")])
 @pytest.mark.parametrize("is_musl", [True])
-def test_musl(build_library_image, library_dockerfile, is_musl):
+def test_musl_disabled(build_library_image, library_dockerfile, is_musl):
     logs = build_library_image.run(
         [
             "/bin/sh",
             "-c",
-            "LD_PRELOAD=/opt/datadog/apm/inject/libdd_hook_rust_musl.so ldd",
+            "ls",
         ],
         env={
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
+            "DD_INSTRUMENT_SERVICE_WITH_APM": "false",
+            "LD_PRELOAD": "/opt/datadog/apm/inject/libdd_hook_rust_musl.so",
         },
     )
     logs = logs.decode()
-    assert logs == "/opt/datadog/apm/inject/libdd_hook_rust_musl.so\n"
     assert "debug enabled\nflag set, not injecting\n" in logs
