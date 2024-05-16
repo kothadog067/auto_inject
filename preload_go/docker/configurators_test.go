@@ -2,8 +2,10 @@ package docker
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"os"
+	"strings"
 	"testing"
 
 	"golang.org/x/exp/slices"
@@ -60,7 +62,7 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 	}
 	expectedCu := ConfigUpdates{
 		NewArgs:          cmdLine,
-		AdditionalEnvs:   []string{"DD_CONFIG_SOURCES=BASIC", "DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=true", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=stderr", "DD_GENERATE_DD_SERVICE=true", "DD_SERVICE=java", "DD_INJECTION_ENABLED=tracer,service_name"},
+		NewEnvs:          []string{"DD_CONFIG_SOURCES=BASIC", "DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=true", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=stderr", "DD_GENERATE_DD_SERVICE=true", "DD_SERVICE=java", "DD_INJECTION_ENABLED=tracer,service_name"},
 		AdditionalMounts: mounts,
 	}
 	if diff := cmp.Diff(cu, expectedCu); diff != "" {
@@ -264,6 +266,101 @@ func TestDefaultConfigurator_buildLocalDocMounts(t *testing.T) {
 			mounts := dc.buildLocalDocMounts(d.props)
 			if diff := cmp.Diff(mounts, d.mounts); diff != "" {
 				t.Error(diff)
+			}
+		})
+	}
+}
+
+func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
+	dc := DefaultConfigurator{
+		Cfg:               Config{},
+		ConfigReader:      nil,
+		Logger:            zap.NewNop(),
+		CLE:               preload_go.CommandLineEvaluator{},
+		ConfigPropsFinder: nil,
+	}
+	props := preload_go.ConfigProps{}
+	var envVars []string
+	var args []string
+	apmMount := specs.Mount{
+		Destination: "/opt/datadog/apm",
+		Type:        "none",
+		Source:      "/opt/datadog/apm",
+		Options:     []string{"bind", "ro"},
+	}
+	commonEnvs := []string{"DD_CONFIG_SOURCES=", "DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=false", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=", "DD_GENERATE_DD_SERVICE=false"}
+	data := []struct {
+		name             string
+		isAlpine         bool
+		isGlibc          bool
+		additionalEnvs   []string
+		additionalMounts []specs.Mount
+	}{
+		{
+			name:             "glibc",
+			isAlpine:         false,
+			isGlibc:          false,
+			additionalEnvs:   nil,
+			additionalMounts: []specs.Mount{{Destination: "/etc/ld.so.preload", Type: "none", Source: "/opt/datadog/apm/inject/ld.so.preload", Options: []string{"bind", "ro"}}},
+		},
+		{
+			name:             "alpine-musl",
+			isAlpine:         true,
+			isGlibc:          false,
+			additionalEnvs:   []string{"LD_PRELOAD=/opt/datadog/apm/inject/musl-launcher.preload.so"},
+			additionalMounts: nil,
+		},
+		{
+			name:             "alpine-glibc",
+			isAlpine:         true,
+			isGlibc:          true,
+			additionalEnvs:   []string{"LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so"},
+			additionalMounts: nil,
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			// we aren't checking the contents, just the existence
+			files := map[string]io.ReadCloser{}
+			if d.isAlpine {
+				files["/etc/alpine-release"] = io.NopCloser(strings.NewReader("exists"))
+			}
+			if d.isGlibc {
+				files["/usr/glibc-compat/lib/libc.so"] = io.NopCloser(strings.NewReader("exists"))
+			}
+			findFile := func(name string) (io.ReadCloser, bool) {
+				rc, found := files[name]
+				return rc, found
+			}
+			updates, err := dc.addInjectionToContainer(props, args, envVars, findFile)
+			fmt.Printf("%#v\n", updates.NewEnvs)
+			fmt.Printf("%#v\n", updates.AdditionalMounts)
+			if !slices.ContainsFunc(updates.AdditionalMounts, func(mount specs.Mount) bool {
+				return slices.Equal(mount.Options, apmMount.Options) && mount.Type == apmMount.Type &&
+					mount.Source == apmMount.Source && mount.Destination == apmMount.Destination
+			}) {
+				t.Error("missing mount", apmMount)
+			}
+			for _, cm := range d.additionalMounts {
+				if !slices.ContainsFunc(updates.AdditionalMounts, func(mount specs.Mount) bool {
+					return slices.Equal(mount.Options, cm.Options) && mount.Type == cm.Type &&
+						mount.Source == cm.Source && mount.Destination == cm.Destination
+				}) {
+					t.Error("missing mount", cm)
+				}
+			}
+			for _, ce := range commonEnvs {
+				if !slices.Contains(updates.NewEnvs, ce) {
+					t.Error("missing", ce)
+				}
+			}
+			for _, e := range d.additionalEnvs {
+				if !slices.Contains(updates.NewEnvs, e) {
+					t.Error("missing", e)
+				}
+			}
+			if err != nil {
+				t.Error("expected nil error")
 			}
 		})
 	}
