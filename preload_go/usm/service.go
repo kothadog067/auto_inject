@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 	"unicode"
@@ -16,6 +17,7 @@ type detectorCreatorFn func(ctx DetectionContext) detector
 const (
 	javaJarFlag      = "-jar"
 	javaJarExtension = ".jar"
+	dllExtension     = ".dll"
 	javaApachePrefix = "org.apache."
 	maxParseFileSize = 1024 * 1024
 )
@@ -52,11 +54,18 @@ type simpleDetector struct {
 	ctx DetectionContext
 }
 
+type dotnetDetector struct {
+	ctx DetectionContext
+}
+
 func newPythonDetector(ctx DetectionContext) detector {
 	return &pythonDetector{ctx: ctx}
 }
 func newSimpleDetector(ctx DetectionContext) detector {
 	return &simpleDetector{ctx: ctx}
+}
+func newDotnetDetector(ctx DetectionContext) detector {
+	return &dotnetDetector{ctx: ctx}
 }
 
 type DetectionContext struct {
@@ -115,6 +124,7 @@ var binsWithContext = map[string]detectorCreatorFn{
 	"java":      newJavaDetector,
 	"sudo":      newSimpleDetector,
 	"node":      newNodeDetector,
+	"dotnet":    newDotnetDetector,
 	"php":       newPhpDetector,
 }
 
@@ -162,7 +172,7 @@ func ExtractServiceMetadata(logger *zap.Logger, args []string, envs []string) (S
 
 func removeFilePath(s string) string {
 	if s != "" {
-		return path.Base(s)
+		return path.Base(filepath.ToSlash(s))
 	}
 	return s
 }
@@ -238,6 +248,24 @@ func (pythonDetector) detect(args []string) (ServiceMetadata, bool) {
 		prevArgIsFlag = hasFlagPrefix
 	}
 
+	return ServiceMetadata{}, false
+}
+
+func (dd dotnetDetector) detect(args []string) (ServiceMetadata, bool) {
+	for _, a := range args {
+		if strings.HasPrefix(a, "-") {
+			continue
+		}
+		// when running assembly's dll, the cli must be executed without command
+		// https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-run#description
+		if strings.HasSuffix(strings.ToLower(a), dllExtension) {
+			file := removeFilePath(a)
+			return NewServiceMetadata(file[:len(file)-len(dllExtension)]), true
+		}
+		// dotnet cli syntax is something like `dotnet <cmd> <args> <dll> <prog args>`
+		// if the first non arg (`-v, --something, ...) is not a dll file, exit early since nothing is matching a dll execute case
+		break
+	}
 	return ServiceMetadata{}, false
 }
 

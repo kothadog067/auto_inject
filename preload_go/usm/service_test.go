@@ -296,6 +296,26 @@ func TestExtractServiceMetadata(t *testing.T) {
 			expectedAdditionalServices: []string{"app2", "custom"},
 		},
 		{
+			name: "dotnet cmd with dll",
+			cmdline: []string{
+				"/usr/bin/dotnet", "./myservice.dll",
+			},
+			expectedServiceTag: "myservice",
+		},
+		{
+			name: "dotnet cmd with dll and options",
+			cmdline: []string{
+				"/usr/bin/dotnet", "-v", "--", "/app/lib/myservice.dll",
+			},
+			expectedServiceTag: "myservice",
+		},
+		{
+			name: "dotnet cmd with unrecognized options",
+			cmdline: []string{
+				"/usr/bin/dotnet", "run", "--project", "./projects/proj1/proj1.csproj",
+			},
+		},
+		{
 			name: "PHP Laravel",
 			cmdline: []string{
 				"php",
