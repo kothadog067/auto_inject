@@ -148,17 +148,17 @@ func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProp
 	// check if this is alpine or not
 	// * the preload library has a hard dependency on libgcc, we only inject if we detect it on the system.
 	isAlpine := exists(findFile, "/etc/alpine-release")
-	injectMounts := []specs.Mount{apmMount}
-
 	hasLibGcc := false
-	for _, loc := range libgccLocations {
-		libGccFile, _ := findFile(loc)
-		if libGccFile != nil {
-			hasLibGcc = true
-			libGccFile.Close()
-			break
+	if isAlpine {
+		for _, loc := range libgccLocations {
+			if exists(findFile, loc) {
+				hasLibGcc = true
+				break
+			}
 		}
 	}
+
+	injectMounts := []specs.Mount{apmMount}
 
 	// add a mount for the dsd socket at /var/run/datadog/dsd.socket if it exists
 	// (won't exist for agent container or for a misconfigured agent)
@@ -171,7 +171,7 @@ func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProp
 		injectMounts = append(injectMounts, installerMount)
 	}
 
-	if !isAlpine && hasLibGcc {
+	if !isAlpine {
 		injectMounts = append(injectMounts, ldSoPreloadMount)
 	}
 
@@ -186,7 +186,7 @@ func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProp
 		// if we're not generating the service name on the image, don't generate it via the injector in the container
 		fmt.Sprintf("DD_GENERATE_DD_SERVICE=%v", d.Cfg.GenerateDDService),
 	}
-	if isAlpine {
+	if isAlpine && hasLibGcc {
 		preloadLib := "musl-launcher.preload.so"
 		// alpine distros with glibc-compat installed should have LD_PRELOAD set to launcher.preload.so
 		// https://datadoghq.atlassian.net/browse/APMS-12035
