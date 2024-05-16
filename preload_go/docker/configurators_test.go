@@ -292,6 +292,7 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 	data := []struct {
 		name             string
 		isAlpine         bool
+		isLibgcc         bool
 		isGlibc          bool
 		additionalEnvs   []string
 		additionalMounts []specs.Mount
@@ -299,6 +300,7 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 		{
 			name:             "glibc",
 			isAlpine:         false,
+			isLibgcc:         false,
 			isGlibc:          false,
 			additionalEnvs:   nil,
 			additionalMounts: []specs.Mount{{Destination: "/etc/ld.so.preload", Type: "none", Source: "/opt/datadog/apm/inject/ld.so.preload", Options: []string{"bind", "ro"}}},
@@ -306,13 +308,23 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 		{
 			name:             "alpine-musl",
 			isAlpine:         true,
+			isLibgcc:         true,
 			isGlibc:          false,
 			additionalEnvs:   []string{"LD_PRELOAD=/opt/datadog/apm/inject/musl-launcher.preload.so"},
 			additionalMounts: nil,
 		},
 		{
+			name:             "alpine-musl-no-libgcc",
+			isAlpine:         true,
+			isLibgcc:         false,
+			isGlibc:          false,
+			additionalEnvs:   []string{},
+			additionalMounts: nil,
+		},
+		{
 			name:             "alpine-glibc",
 			isAlpine:         true,
+			isLibgcc:         false,
 			isGlibc:          true,
 			additionalEnvs:   []string{"LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so"},
 			additionalMounts: nil,
@@ -327,6 +339,9 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 			}
 			if d.isGlibc {
 				files["/usr/glibc-compat/lib/libc.so"] = io.NopCloser(strings.NewReader("exists"))
+			}
+			if d.isLibgcc {
+				files["/usr/lib/libgcc_s.so.1"] = io.NopCloser(strings.NewReader("exists"))
 			}
 			findFile := func(name string) (io.ReadCloser, bool) {
 				rc, found := files[name]

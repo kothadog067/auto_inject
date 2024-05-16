@@ -139,6 +139,15 @@ func (d DefaultConfigurator) existsNoOpening(path string) bool {
 	return false
 }
 
+func findLibGcc(findFile preload_go.FileFinder) bool {
+	for _, loc := range libgccLocations {
+		if exists(findFile, loc) {
+			return true
+		}
+	}
+	return false
+}
+
 func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProps, args []string, envVars []string, findFile preload_go.FileFinder) (ConfigUpdates, error) {
 	// if we don't find a known process name, mount the preload library and the tracer libraries and hope for the best.
 	// alpine is special. It uses musl, which is a different libc implementation than other linux distros that use
@@ -148,15 +157,6 @@ func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProp
 	// check if this is alpine or not
 	// * the preload library has a hard dependency on libgcc, we only inject if we detect it on the system.
 	isAlpine := exists(findFile, "/etc/alpine-release")
-	hasLibGcc := false
-	if isAlpine {
-		for _, loc := range libgccLocations {
-			if exists(findFile, loc) {
-				hasLibGcc = true
-				break
-			}
-		}
-	}
 
 	injectMounts := []specs.Mount{apmMount}
 
@@ -186,15 +186,22 @@ func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProp
 		// if we're not generating the service name on the image, don't generate it via the injector in the container
 		fmt.Sprintf("DD_GENERATE_DD_SERVICE=%v", d.Cfg.GenerateDDService),
 	}
-	if isAlpine && hasLibGcc {
-		preloadLib := "musl-launcher.preload.so"
-		// alpine distros with glibc-compat installed should have LD_PRELOAD set to launcher.preload.so
-		// https://datadoghq.atlassian.net/browse/APMS-12035
-		if exists(findFile, "/usr/glibc-compat/lib/libc.so") {
+	if isAlpine {
+		hasLibGcc := findLibGcc(findFile)
+		hasLibC := exists(findFile, "/usr/glibc-compat/lib/libc.so")
+
+		var preloadLib string
+		if hasLibC {
+			// alpine distros with glibc-compat installed should have LD_PRELOAD set to launcher.preload.so
+			// https://datadoghq.atlassian.net/browse/APMS-12035
 			preloadLib = "launcher.preload.so"
+		} else if hasLibGcc {
+			preloadLib = "musl-launcher.preload.so"
 		}
 
-		additionalEnvs = append(additionalEnvs, fmt.Sprintf("LD_PRELOAD=%s/%s", preload_go.BinaryInstallPath, preloadLib))
+		if preloadLib != "" {
+			additionalEnvs = append(additionalEnvs, fmt.Sprintf("LD_PRELOAD=%s/%s", preload_go.BinaryInstallPath, preloadLib))
+		}
 	}
 
 	additionalEnvs = append(additionalEnvs, maybeAddVars(props, envVars)...)
