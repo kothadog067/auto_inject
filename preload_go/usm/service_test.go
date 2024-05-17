@@ -7,12 +7,10 @@ package usm
 
 import (
 	"archive/zip"
-	"bytes"
 	"errors"
 	"io/fs"
 	"path"
 	"testing"
-	"testing/fstest"
 
 	"github.com/stretchr/testify/require"
 
@@ -23,21 +21,12 @@ const (
 	springBootApp = "app/app.jar"
 )
 
-func mockfs(t *testing.T) fs.SubFS {
-	writer := bytes.NewBuffer(nil)
-	createMockSpringBootApp(t, writer)
-	// use test data e mock data together
-	return &fstest.MapFS{
-		springBootApp: &fstest.MapFile{Data: writer.Bytes()},
-	}
-}
-
 func TestExtractServiceMetadata(t *testing.T) {
+	springBootAppFullPath := createMockSpringBootApp(t)
 	tests := []struct {
 		name                       string
 		cmdline                    []string
 		envs                       []string
-		fs                         fs.SubFS
 		expectedServiceTag         string
 		expectedAdditionalServices []string
 	}{
@@ -194,9 +183,8 @@ func TestExtractServiceMetadata(t *testing.T) {
 			cmdline: []string{
 				"java",
 				"-jar",
-				"app/app.jar",
+				springBootAppFullPath,
 			},
-			fs:                 mockfs(t),
 			expectedServiceTag: "default-app",
 		},
 		{
@@ -223,7 +211,6 @@ func TestExtractServiceMetadata(t *testing.T) {
 				"org.jboss.as.standalone",
 				"-Djboss.home.dir=testdata/jboss",
 				"-Djboss.server.base.dir=testdata/jboss/standalone"},
-			fs:                         RealFs{},
 			expectedServiceTag:         "jboss-modules",
 			expectedAdditionalServices: []string{"my-jboss-webapp", "some_context_root", "web3"},
 		},
@@ -308,16 +295,49 @@ func TestExtractServiceMetadata(t *testing.T) {
 			expectedServiceTag:         "catalina",
 			expectedAdditionalServices: []string{"app2", "custom"},
 		},
+		{
+			name: "dotnet cmd with dll",
+			cmdline: []string{
+				"/usr/bin/dotnet", "./myservice.dll",
+			},
+			expectedServiceTag: "myservice",
+		},
+		{
+			name: "dotnet cmd with dll and options",
+			cmdline: []string{
+				"/usr/bin/dotnet", "-v", "--", "/app/lib/myservice.dll",
+			},
+			expectedServiceTag: "myservice",
+		},
+		{
+			name: "dotnet cmd with unrecognized options",
+			cmdline: []string{
+				"/usr/bin/dotnet", "run", "--project", "./projects/proj1/proj1.csproj",
+			},
+		},
+		{
+			name: "PHP Laravel",
+			cmdline: []string{
+				"php",
+				"artisan",
+				"serve",
+			},
+			expectedServiceTag: "laravel",
+		},
+		{
+			name: "Plain PHP with INI",
+			cmdline: []string{
+				"php",
+				"-ddatadog.service=foo",
+				"swoole-server.php",
+			},
+			expectedServiceTag: "foo",
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			testFs := tt.fs
-			if testFs == nil {
-				testFs = &RealFs{}
-			}
-
-			meta, ok := ExtractServiceMetadata(NewDetectionContext(zap.NewNop(), tt.cmdline, tt.envs, testFs))
+			meta, ok := ExtractServiceMetadata(zap.NewNop(), tt.cmdline, tt.envs)
 			if len(tt.expectedServiceTag) == 0 {
 				require.False(t, ok)
 			} else {

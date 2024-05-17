@@ -1,9 +1,11 @@
+// Package usm provides functionality to detect the most appropriate service name for a process.
 package usm
 
 import (
 	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 	"unicode"
@@ -16,16 +18,19 @@ type detectorCreatorFn func(ctx DetectionContext) detector
 const (
 	javaJarFlag      = "-jar"
 	javaJarExtension = ".jar"
+	dllExtension     = ".dll"
 	javaApachePrefix = "org.apache."
 	maxParseFileSize = 1024 * 1024
 )
 
+// ServiceMetadata holds information about a service.
 type ServiceMetadata struct {
 	Name            string
 	AdditionalNames []string
 	// for future usage: we can detect also the type, vendor, frameworks, etc
 }
 
+// NewServiceMetadata initializes ServiceMetadata.
 func NewServiceMetadata(name string, additional ...string) ServiceMetadata {
 	if len(additional) > 1 {
 		// names are discovered in unpredictable order. We need to keep them sorted if we're going to join them
@@ -34,6 +39,7 @@ func NewServiceMetadata(name string, additional ...string) ServiceMetadata {
 	return ServiceMetadata{Name: name, AdditionalNames: additional}
 }
 
+// GetServiceKey returns the key for the service.
 func (s ServiceMetadata) GetServiceKey() string {
 	if len(s.AdditionalNames) > 0 {
 		return strings.Join(s.AdditionalNames, "_")
@@ -52,13 +58,21 @@ type simpleDetector struct {
 	ctx DetectionContext
 }
 
+type dotnetDetector struct {
+	ctx DetectionContext
+}
+
 func newPythonDetector(ctx DetectionContext) detector {
 	return &pythonDetector{ctx: ctx}
 }
 func newSimpleDetector(ctx DetectionContext) detector {
 	return &simpleDetector{ctx: ctx}
 }
+func newDotnetDetector(ctx DetectionContext) detector {
+	return &dotnetDetector{ctx: ctx}
+}
 
+// DetectionContext allows to detect ServiceMetadata.
 type DetectionContext struct {
 	logger *zap.Logger
 	args   []string
@@ -66,6 +80,7 @@ type DetectionContext struct {
 	fs     fs.SubFS
 }
 
+// NewDetectionContext initializes DetectionContext.
 func NewDetectionContext(logger *zap.Logger, args []string, envs []string, fs fs.SubFS) DetectionContext {
 	return DetectionContext{
 		logger: logger,
@@ -115,10 +130,19 @@ var binsWithContext = map[string]detectorCreatorFn{
 	"java":      newJavaDetector,
 	"sudo":      newSimpleDetector,
 	"node":      newNodeDetector,
+	"dotnet":    newDotnetDetector,
+	"php":       newPhpDetector,
 }
 
-func ExtractServiceMetadata(ctx DetectionContext) (ServiceMetadata, bool) {
-	cmd := ctx.args
+// ExtractServiceMetadata attempts to detect ServiceMetadata from the given process.
+func ExtractServiceMetadata(logger *zap.Logger, args []string, envs []string) (ServiceMetadata, bool) {
+	dc := DetectionContext{
+		logger: logger,
+		args:   args,
+		envs:   envs,
+		fs:     RealFs{},
+	}
+	cmd := dc.args
 	if len(cmd) == 0 || len(cmd[0]) == 0 {
 		return ServiceMetadata{}, false
 	}
@@ -142,7 +166,7 @@ func ExtractServiceMetadata(ctx DetectionContext) (ServiceMetadata, bool) {
 	}
 
 	if detectorProvider, ok := binsWithContext[exe]; ok {
-		return detectorProvider(ctx).detect(cmd[1:])
+		return detectorProvider(dc).detect(cmd[1:])
 	}
 
 	// trim trailing file extensions
@@ -155,7 +179,7 @@ func ExtractServiceMetadata(ctx DetectionContext) (ServiceMetadata, bool) {
 
 func removeFilePath(s string) string {
 	if s != "" {
-		return path.Base(s)
+		return path.Base(filepath.ToSlash(s))
 	}
 	return s
 }
@@ -234,11 +258,33 @@ func (pythonDetector) detect(args []string) (ServiceMetadata, bool) {
 	return ServiceMetadata{}, false
 }
 
+func (dd dotnetDetector) detect(args []string) (ServiceMetadata, bool) {
+	for _, a := range args {
+		if strings.HasPrefix(a, "-") {
+			continue
+		}
+		// when running assembly's dll, the cli must be executed without command
+		// https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-run#description
+		if strings.HasSuffix(strings.ToLower(a), dllExtension) {
+			file := removeFilePath(a)
+			return NewServiceMetadata(file[:len(file)-len(dllExtension)]), true
+		}
+		// dotnet cli syntax is something like `dotnet <cmd> <args> <dll> <prog args>`
+		// if the first non arg (`-v, --something, ...) is not a dll file, exit early since nothing is matching a dll execute case
+		break
+	}
+	return ServiceMetadata{}, false
+}
+
+// RealFs implements real fs operations.
 type RealFs struct{}
 
+// Open calls os.Open.
 func (RealFs) Open(name string) (fs.File, error) {
 	return os.Open(name)
 }
+
+// Sub calls os.DirFS.
 func (RealFs) Sub(dir string) (fs.FS, error) {
 	return os.DirFS(dir), nil
 }
