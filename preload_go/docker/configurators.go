@@ -2,6 +2,7 @@ package docker
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -19,6 +20,7 @@ var (
 		"/lib/libgcc_s.so.1",
 		"/usr/lib/libgcc_s.so.1",
 	}
+	NoLibgccErr = errors.New("libgcc not found on system, not injecting preload library")
 )
 
 type DefaultConfigurator struct {
@@ -197,11 +199,10 @@ func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProp
 			preloadLib = "launcher.preload.so"
 		} else if hasLibGcc {
 			preloadLib = "musl-launcher.preload.so"
+		} else {
+			return ConfigUpdates{}, NoLibgccErr
 		}
-
-		if preloadLib != "" {
-			additionalEnvs = append(additionalEnvs, fmt.Sprintf("LD_PRELOAD=%s/%s", preload_go.BinaryInstallPath, preloadLib))
-		}
+		additionalEnvs = append(additionalEnvs, fmt.Sprintf("LD_PRELOAD=%s/%s", preload_go.BinaryInstallPath, preloadLib))
 	}
 
 	additionalEnvs = append(additionalEnvs, maybeAddVars(props, envVars)...)

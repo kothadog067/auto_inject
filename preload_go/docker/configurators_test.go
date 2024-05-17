@@ -2,6 +2,7 @@ package docker
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -290,44 +291,46 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 	}
 	commonEnvs := []string{"DD_CONFIG_SOURCES=", "DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=false", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=", "DD_GENERATE_DD_SERVICE=false"}
 	data := []struct {
-		name             string
-		isAlpine         bool
-		isLibgcc         bool
-		isGlibc          bool
-		additionalEnvs   []string
-		additionalMounts []specs.Mount
+		name     string
+		isAlpine bool
+		isLibgcc bool
+		isGlibc  bool
+		envs     []string
+		mnts     []specs.Mount
+		err      error
 	}{
 		{
-			name:             "glibc",
-			isAlpine:         false,
-			isLibgcc:         false,
-			isGlibc:          false,
-			additionalEnvs:   nil,
-			additionalMounts: []specs.Mount{{Destination: "/etc/ld.so.preload", Type: "none", Source: "/opt/datadog/apm/inject/ld.so.preload", Options: []string{"bind", "ro"}}},
+			name:     "glibc",
+			isAlpine: false,
+			isLibgcc: false,
+			isGlibc:  false,
+			envs:     commonEnvs,
+			mnts:     []specs.Mount{apmMount, {Destination: "/etc/ld.so.preload", Type: "none", Source: "/opt/datadog/apm/inject/ld.so.preload", Options: []string{"bind", "ro"}}},
 		},
 		{
-			name:             "alpine-musl",
-			isAlpine:         true,
-			isLibgcc:         true,
-			isGlibc:          false,
-			additionalEnvs:   []string{"LD_PRELOAD=/opt/datadog/apm/inject/musl-launcher.preload.so"},
-			additionalMounts: nil,
+			name:     "alpine-musl",
+			isAlpine: true,
+			isLibgcc: true,
+			isGlibc:  false,
+			envs:     append([]string{"LD_PRELOAD=/opt/datadog/apm/inject/musl-launcher.preload.so"}, commonEnvs...),
+			mnts:     []specs.Mount{apmMount},
 		},
 		{
-			name:             "alpine-musl-no-libgcc",
-			isAlpine:         true,
-			isLibgcc:         false,
-			isGlibc:          false,
-			additionalEnvs:   []string{},
-			additionalMounts: nil,
+			name:     "alpine-musl-no-libgcc",
+			isAlpine: true,
+			isLibgcc: false,
+			isGlibc:  false,
+			envs:     []string{},
+			mnts:     []specs.Mount{},
+			err:      NoLibgccErr,
 		},
 		{
-			name:             "alpine-glibc",
-			isAlpine:         true,
-			isLibgcc:         false,
-			isGlibc:          true,
-			additionalEnvs:   []string{"LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so"},
-			additionalMounts: nil,
+			name:     "alpine-glibc",
+			isAlpine: true,
+			isLibgcc: false,
+			isGlibc:  true,
+			envs:     append([]string{"LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so"}, commonEnvs...),
+			mnts:     []specs.Mount{apmMount},
 		},
 	}
 	for _, d := range data {
@@ -350,13 +353,7 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 			updates, err := dc.addInjectionToContainer(props, args, envVars, findFile)
 			fmt.Printf("%#v\n", updates.NewEnvs)
 			fmt.Printf("%#v\n", updates.AdditionalMounts)
-			if !slices.ContainsFunc(updates.AdditionalMounts, func(mount specs.Mount) bool {
-				return slices.Equal(mount.Options, apmMount.Options) && mount.Type == apmMount.Type &&
-					mount.Source == apmMount.Source && mount.Destination == apmMount.Destination
-			}) {
-				t.Error("missing mount", apmMount)
-			}
-			for _, cm := range d.additionalMounts {
+			for _, cm := range d.mnts {
 				if !slices.ContainsFunc(updates.AdditionalMounts, func(mount specs.Mount) bool {
 					return slices.Equal(mount.Options, cm.Options) && mount.Type == cm.Type &&
 						mount.Source == cm.Source && mount.Destination == cm.Destination
@@ -364,18 +361,13 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 					t.Error("missing mount", cm)
 				}
 			}
-			for _, ce := range commonEnvs {
+			for _, ce := range d.envs {
 				if !slices.Contains(updates.NewEnvs, ce) {
 					t.Error("missing", ce)
 				}
 			}
-			for _, e := range d.additionalEnvs {
-				if !slices.Contains(updates.NewEnvs, e) {
-					t.Error("missing", e)
-				}
-			}
-			if err != nil {
-				t.Error("expected nil error")
+			if !errors.Is(err, d.err) {
+				t.Error("expected", d.err, "got", err)
 			}
 		})
 	}
