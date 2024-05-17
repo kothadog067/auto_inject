@@ -165,6 +165,8 @@ func ExtractServiceMetadata(logger *zap.Logger, args []string, envs []string) (S
 		exe = parseExeStartWithSymbol(exe)
 	}
 
+	exe = normalizeExeName(exe)
+
 	if detectorProvider, ok := binsWithContext[exe]; ok {
 		return detectorProvider(dc).detect(cmd[1:])
 	}
@@ -209,6 +211,32 @@ func parseExeStartWithSymbol(exe string) string {
 		result = result[:len(result)-1]
 	}
 	return result
+}
+
+func validVersion(str string) bool {
+	if len(str) == 0 {
+		return true
+	}
+	parts := strings.Split(str, ".")
+	for _, v := range parts {
+		for _, c := range v {
+			if !unicode.IsNumber(c) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func normalizeExeName(exe string) string {
+	// PHP Executable with version number - phpX.X
+	if strings.HasPrefix(exe, "php") {
+		suffix := exe[3:]
+		if validVersion(suffix) {
+			return "php"
+		}
+	}
+	return exe
 }
 
 func (simpleDetector) detect(args []string) (ServiceMetadata, bool) {

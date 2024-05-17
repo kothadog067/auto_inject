@@ -333,6 +333,40 @@ func TestExtractServiceMetadata(t *testing.T) {
 			},
 			expectedServiceTag: "foo",
 		},
+		{
+			name: "PHP with version number",
+			cmdline: []string{
+				"php8.3",
+				"artisan",
+				"migrate:fresh",
+			},
+			expectedServiceTag: "laravel",
+		},
+		{
+			name: "PHP with two-digit version number",
+			cmdline: []string{
+				"php8.10",
+				"artisan",
+				"migrate:fresh",
+			},
+			expectedServiceTag: "laravel",
+		},
+		{
+			name: "PHP-FPM shouldn't trigger php parsing",
+			cmdline: []string{
+				"php-fpm",
+				"artisan",
+			},
+			expectedServiceTag: "php-fpm",
+		},
+		{
+			name: "PHP-FPM with version number shouldn't trigger php parsing",
+			cmdline: []string{
+				"php8.1-fpm",
+				"artisan",
+			},
+			expectedServiceTag: "php8",
+		},
 	}
 
 	for _, tt := range tests {
