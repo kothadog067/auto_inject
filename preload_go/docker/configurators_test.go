@@ -54,7 +54,7 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 	// if the dogstatsd socket is on this machine, add it to the list of mounts
 	if _, err := os.Stat(preload_go.DogstatsDSocketPath); err == nil {
 		mounts = slices.Insert(mounts, 1, specs.Mount{
-			Destination: preload_go.DefaultDSocketPath,
+			Destination: preload_go.DogstatsDSocketPath,
 			Type:        "none",
 			Source:      preload_go.DogstatsDSocketPath,
 			Options:     []string{"bind"}},
