@@ -23,8 +23,15 @@ func newLaravelParser(ctx DetectionContext) *laravelParser {
 }
 
 func (l laravelParser) GetLaravelAppName(artisan string) string {
+	for _, env := range l.ctx.envs {
+		if strings.HasPrefix(env, "APP_NAME=") {
+			_, appName, _ := strings.Cut(env, "=")
+			return appName
+		}
+	}
+
 	laravelDir := path.Dir(artisan)
-	if name, ok := l.getLaravelAppNameFromEnv(laravelDir); ok {
+	if name, ok := l.getLaravelAppNameFromEnvFile(laravelDir); ok {
 		return name
 	} else if name, ok := l.getLaravelAppNameFromConfig(laravelDir); ok {
 		return name
@@ -56,7 +63,7 @@ func trimPrefixFromLine(fs fs.SubFS, file string, prefix string) (string, bool) 
 	return "", false
 }
 
-func (l laravelParser) getLaravelAppNameFromEnv(laravelDir string) (string, bool) {
+func (l laravelParser) getLaravelAppNameFromEnvFile(laravelDir string) (string, bool) {
 	envFileName := path.Join(laravelDir, ".env")
 	if l.ctx.fs != nil {
 		if name, ok := trimPrefixFromLine(l.ctx.fs, envFileName, "DD_SERVICE="); ok {

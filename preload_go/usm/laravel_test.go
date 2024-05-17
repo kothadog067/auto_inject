@@ -17,6 +17,7 @@ import (
 func TestGetLaravelAppNameFromEnv(t *testing.T) {
 	tests := []struct {
 		name       string
+		envs       []string
 		expected   string
 		filesystem fs.SubFS
 	}{
@@ -94,11 +95,16 @@ func TestGetLaravelAppNameFromEnv(t *testing.T) {
 		];`)},
 			},
 		},
+		{
+			name:     "APP_NAME passed as env variable",
+			expected: "my-first-name",
+			envs:     []string{"APP_NAME=my-first-name"},
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			name := newLaravelParser(NewDetectionContext(zap.NewExample(), nil, nil, tt.filesystem)).GetLaravelAppName("artisan")
+			name := newLaravelParser(NewDetectionContext(zap.NewExample(), nil, tt.envs, tt.filesystem)).GetLaravelAppName("artisan")
 			require.Equal(t, tt.expected, name)
 		})
 	}
