@@ -36,13 +36,13 @@ func resolveSocketPaths() (string, string) {
 	// Shell env var > /etc/environment > default
 
 	// Default values
-	apmSocketPath := filepath.Join(BinaryInstallPath, "/run/apm.socket")
+	unixDomainSocketPath := filepath.Join(BinaryInstallPath, "/run/apm.socket")
 	dogstatsdSocketPath := filepath.Join(BinaryInstallPath, "/run/dsd.socket")
 
 	// Shell env vars
 	envsSet := map[string]bool{}
 	if path := os.Getenv(UnixDomainSocketEnvVar); validateSocketPath(path) {
-		apmSocketPath = path
+		unixDomainSocketPath = path
 		envsSet[UnixDomainSocketEnvVar] = true
 	}
 	if path := os.Getenv(DogstatsDSocketEnvVar); validateSocketPath(path) {
@@ -51,13 +51,13 @@ func resolveSocketPaths() (string, string) {
 	}
 	if len(envsSet) == 2 {
 		// Don't bother reading the file if both env vars are set
-		return apmSocketPath, dogstatsdSocketPath
+		return unixDomainSocketPath, dogstatsdSocketPath
 	}
 
 	// /etc/environment file
 	envFile, err := os.Open(envFilePath)
 	if err != nil {
-		return apmSocketPath, dogstatsdSocketPath
+		return unixDomainSocketPath, dogstatsdSocketPath
 	}
 	defer envFile.Close()
 	fileScanner := bufio.NewScanner(envFile)
@@ -73,14 +73,14 @@ func resolveSocketPaths() (string, string) {
 		if strings.TrimSpace(key) == UnixDomainSocketEnvVar &&
 			!envsSet[UnixDomainSocketEnvVar] &&
 			validateSocketPath(value) {
-			apmSocketPath = value
+			unixDomainSocketPath = value
 		} else if strings.TrimSpace(key) == DogstatsDSocketEnvVar &&
 			!envsSet[DogstatsDSocketEnvVar] &&
 			validateSocketPath(value) {
 			dogstatsdSocketPath = value
 		}
 	}
-	return apmSocketPath, dogstatsdSocketPath
+	return unixDomainSocketPath, dogstatsdSocketPath
 }
 
 func validateSocketPath(path string) bool {
