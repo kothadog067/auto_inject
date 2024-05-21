@@ -29,6 +29,7 @@ func TestExtractServiceMetadata(t *testing.T) {
 		envs                       []string
 		expectedServiceTag         string
 		expectedAdditionalServices []string
+		fromDDService              bool
 	}{
 		{
 			name:               "empty",
@@ -271,6 +272,7 @@ func TestExtractServiceMetadata(t *testing.T) {
 				"/usr/bin/java", "-Ddd.service=custom", "-jar", "app.jar",
 			},
 			expectedServiceTag: "custom",
+			fromDDService:      true,
 		},
 		{
 			name: "Tomcat 10.X",
@@ -369,6 +371,27 @@ func TestExtractServiceMetadata(t *testing.T) {
 			},
 			expectedServiceTag: "php8",
 		},
+		{
+			name:               "DD_SERVICE_set_manually",
+			cmdline:            []string{"java", "-jar", "Foo.jar"},
+			envs:               []string{"DD_SERVICE=howdy"},
+			expectedServiceTag: "howdy",
+			fromDDService:      true,
+		},
+		{
+			name:               "DD_SERVICE_set_manually_tags",
+			cmdline:            []string{"java", "-jar", "Foo.jar"},
+			envs:               []string{"DD_TAGS=service:howdy"},
+			expectedServiceTag: "howdy",
+			fromDDService:      true,
+		},
+		{
+			name:               "DD_SERVICE_set_manually_injection",
+			cmdline:            []string{"java", "-jar", "Foo.jar"},
+			envs:               []string{"DD_SERVICE=howdy", "DD_INJECTION_ENABLED=tracer,service_name"},
+			expectedServiceTag: "howdy",
+			fromDDService:      false,
+		},
 	}
 
 	for _, tt := range tests {
@@ -380,6 +403,7 @@ func TestExtractServiceMetadata(t *testing.T) {
 				require.True(t, ok)
 				require.Equal(t, tt.expectedServiceTag, meta.Name)
 				require.Equal(t, tt.expectedAdditionalServices, meta.AdditionalNames)
+				require.Equal(t, tt.fromDDService, meta.FromDDService)
 			}
 		})
 	}

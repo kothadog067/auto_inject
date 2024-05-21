@@ -27,6 +27,7 @@ const (
 type ServiceMetadata struct {
 	Name            string
 	AdditionalNames []string
+	FromDDService   bool
 	// for future usage: we can detect also the type, vendor, frameworks, etc
 }
 
@@ -128,6 +129,23 @@ var binsWithContext = map[string]detectorCreatorFn{
 	"php":       newPhpDetector,
 }
 
+func checkForInjectionNaming(envs []string) bool {
+	fromDDService := true
+outer:
+	for _, v := range envs {
+		if strings.HasPrefix(v, "DD_INJECTION_ENABLED=") {
+			values := strings.Split(v[len("DD_INJECTION_ENABLED="):], ",")
+			for _, v := range values {
+				if v == "service_name" {
+					fromDDService = false
+					break outer
+				}
+			}
+		}
+	}
+	return fromDDService
+}
+
 // ExtractServiceMetadata attempts to detect ServiceMetadata from the given process.
 func ExtractServiceMetadata(logger *zap.Logger, args []string, envs []string) (ServiceMetadata, bool) {
 	dc := DetectionContext{
@@ -139,6 +157,13 @@ func ExtractServiceMetadata(logger *zap.Logger, args []string, envs []string) (S
 	cmd := dc.args
 	if len(cmd) == 0 || len(cmd[0]) == 0 {
 		return ServiceMetadata{}, false
+	}
+
+	if value, ok := chooseServiceNameFromEnvs(dc.envs); ok {
+		metadata := NewServiceMetadata(value)
+		// we only want to set FromDDService to true if the name wasn't assigned by injection
+		metadata.FromDDService = checkForInjectionNaming(dc.envs)
+		return metadata, true
 	}
 
 	exe := cmd[0]
@@ -231,6 +256,25 @@ func normalizeExeName(exe string) string {
 		}
 	}
 	return exe
+}
+
+// chooseServiceNameFromEnvs extracts the service name from usual tracer env variables (DD_SERVICE, DD_TAGS).
+// returns the service name, true if found, otherwise "", false
+func chooseServiceNameFromEnvs(envs []string) (string, bool) {
+	for _, env := range envs {
+		if strings.HasPrefix(env, "DD_SERVICE=") {
+			return strings.TrimPrefix(env, "DD_SERVICE="), true
+		}
+		if strings.HasPrefix(env, "DD_TAGS=") && strings.Contains(env, "service:") {
+			parts := strings.Split(strings.TrimPrefix(env, "DD_TAGS="), ",")
+			for _, p := range parts {
+				if strings.HasPrefix(p, "service:") {
+					return strings.TrimPrefix(p, "service:"), true
+				}
+			}
+		}
+	}
+	return "", false
 }
 
 func (simpleDetector) detect(args []string) (ServiceMetadata, bool) {
