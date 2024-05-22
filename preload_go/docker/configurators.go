@@ -2,6 +2,7 @@ package docker
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -12,6 +13,14 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go"
+)
+
+var (
+	libgccLocations = []string{
+		"/lib/libgcc_s.so.1",
+		"/usr/lib/libgcc_s.so.1",
+	}
+	NoLibgccErr = errors.New("libgcc not found on system, not injecting preload library")
 )
 
 type DefaultConfigurator struct {
@@ -151,14 +160,25 @@ func (d DefaultConfigurator) existsNoOpening(path string) bool {
 	return false
 }
 
+func findLibGcc(findFile preload_go.FileFinder) bool {
+	for _, loc := range libgccLocations {
+		if exists(findFile, loc) {
+			return true
+		}
+	}
+	return false
+}
+
 func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProps, args []string, envVars []string, findFile preload_go.FileFinder) (ConfigUpdates, error) {
 	// if we don't find a known process name, mount the preload library and the tracer libraries and hope for the best.
 	// alpine is special. It uses musl, which is a different libc implementation than other linux distros that use
 	// glibc.
-	// For musl, use the LD_PRELOAD environment variable to inject the preload library.
+	// For musl*, use the LD_PRELOAD environment variable to inject the preload library.
 	// For glibc, use /etc/ld.so.preload.
 	// check if this is alpine or not
+	// * the preload library has a hard dependency on libgcc, we only inject if we detect it on the system.
 	isAlpine := exists(findFile, "/etc/alpine-release")
+
 	injectMounts := []specs.Mount{apmMount}
 	additionalEnvs := []string{}
 
@@ -199,13 +219,19 @@ func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProp
 		fmt.Sprintf("DD_GENERATE_DD_SERVICE=%v", d.Cfg.GenerateDDService),
 	}...)
 	if isAlpine {
-		preloadLib := "musl-launcher.preload.so"
-		// alpine distros with glibc-compat installed should have LD_PRELOAD set to launcher.preload.so
-		// https://datadoghq.atlassian.net/browse/APMS-12035
-		if exists(findFile, "/usr/glibc-compat/lib/libc.so") {
-			preloadLib = "launcher.preload.so"
-		}
+		hasLibGcc := findLibGcc(findFile)
+		hasLibC := exists(findFile, "/usr/glibc-compat/lib/libc.so")
 
+		var preloadLib string
+		if hasLibC {
+			// alpine distros with glibc-compat installed should have LD_PRELOAD set to launcher.preload.so
+			// https://datadoghq.atlassian.net/browse/APMS-12035
+			preloadLib = "launcher.preload.so"
+		} else if hasLibGcc {
+			preloadLib = "musl-launcher.preload.so"
+		} else {
+			return ConfigUpdates{}, NoLibgccErr
+		}
 		additionalEnvs = append(additionalEnvs, fmt.Sprintf("LD_PRELOAD=%s/%s", preload_go.BinaryInstallPath, preloadLib))
 	}
 
