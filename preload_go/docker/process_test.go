@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/DataDog/datadog-go/v5/statsd"
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/opencontainers/runtime-spec/specs-go"
 
@@ -70,7 +71,9 @@ func TestProcessor_Process(t *testing.T) {
 					"java": "/",
 				},
 				MS: telemetry.MetricSender{
-					Client: telemetry.NewClient(telemetry.ClientConfig{URL: "foo", UnixDomainSocketPath: preload_go.UnixDomainSocketPath}, zap.NewNop()),
+					LocalTelemetry: &telemetry.LocalTelemetryClient{Writer: preload_go.Discard},
+					// InstruTelClient: telemetry.NewClient(telemetry.ClientConfig{URL: "foo", UnixDomainSocketPath: preload_go.UnixDomainSocketPath}, zap.NewNop()),
+					StatsClient: &statsd.NoOpClient{},
 				},
 				Platform:     telemetry.Docker,
 				Alternatives: nil,

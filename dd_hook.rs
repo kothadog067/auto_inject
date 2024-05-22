@@ -4,6 +4,7 @@ use serde::Deserialize;
 use std::ffi::{CStr, CString, OsStr};
 use std::io;
 use std::mem;
+use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
 use std::os::unix::prelude::OsStrExt;
 use std::panic;
 use std::path::Path;
@@ -13,7 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use libc::{c_char, c_int, dlsym, exit, RTLD_NEXT};
 use nix::sys::signal::{sigaction, SaFlags, SigAction, SigHandler, SigSet, Signal};
-use nix::unistd::alarm;
+use nix::unistd::{self, alarm};
 
 // global debug mode flag to enable debug logging in the timeout alarm handler
 // DO NOT USE for any other purpose. Instead, pass debug_mode as an argument to functions.
@@ -21,6 +22,8 @@ static DEBUG_MODE: AtomicBool = AtomicBool::new(false);
 
 // Timeout for the injection logic in seconds
 const DEFAULT_TIMEOUT_SEC: u32 = 1;
+
+const TELEMETRY_INJECTOR_PIPE_FD: &str = "_DD_TELEMETRY_INJECTOR_PIPE_FD";
 
 static mut REAL_EXECVE: Option<
     unsafe extern "C" fn(*const c_char, *const *const c_char, *const *const c_char) -> c_int,
@@ -99,6 +102,7 @@ fn datadog_hook(
     filename: &OsStr,
     args: &[&OsStr],
     envs: &[(&OsStr, &OsStr)],
+    telemetry_pipe: &Option<PipeTx>,
 ) -> Result<ProcessOutput, io::Error> {
     debugln!(exec_ctx, "calling go processor");
     let process_path = Path::new(INSTALL_PATH).join("inject").join("process");
@@ -110,11 +114,19 @@ fn datadog_hook(
         ));
     }
 
-    let child = Command::new(process_path)
+    let mut cmd = Command::new(process_path);
+    cmd.arg("process")
         .arg(filename)
         .args(args)
+        .env_clear()
         .envs(envs.iter().copied())
-        .stdout(Stdio::piped())
+        .stdout(Stdio::piped());
+
+    if let Some(pipe) = telemetry_pipe {
+        cmd.env(TELEMETRY_INJECTOR_PIPE_FD, pipe.fd.as_raw_fd().to_string());
+    }
+
+    let child = cmd
         .spawn()
         .inspect_err_shim(|e| debugln!(exec_ctx, "failed to spawn process: {}", e))?;
 
@@ -185,10 +197,15 @@ unsafe fn datadog_execve(
         ));
     }
 
-    let filename: &OsStr = OsStr::from_bytes(CStr::from_ptr(exec_ctx.path).to_bytes());
+    let telemetry_pipe = spawn_telemetry_watcher(exec_ctx)
+        .inspect_err_shim(|e| debugln!(exec_ctx, "error starting telemetry watcher {}", e))
+        .ok();
 
+    let filename: &OsStr = OsStr::from_bytes(CStr::from_ptr(exec_ctx.path).to_bytes());
     debugln!(exec_ctx, "waiting...");
-    let process_out = with_sigalrm(exec_ctx, || datadog_hook(exec_ctx, filename, &args, &env))??;
+    let process_out = with_sigalrm(exec_ctx, || {
+        datadog_hook(exec_ctx, filename, &args, &env, &telemetry_pipe)
+    })??;
     debugln!(exec_ctx, "done waiting!");
 
     let result_fn = CString::new(process_out.filename).unwrap();
@@ -273,5 +290,90 @@ fn init() {
             RTLD_NEXT,
             b"execve\0".as_ptr() as *const _,
         )));
+    }
+}
+
+// creates two pipe ends, and make the write end non-blocking
+fn pipe_non_blocking() -> io::Result<(RawFd, RawFd)> {
+    let (rx, tx) = unistd::pipe()?;
+    nix::fcntl::fcntl(
+        tx,
+        nix::fcntl::FcntlArg::F_SETFL(nix::fcntl::OFlag::O_NONBLOCK),
+    )?;
+    Ok((rx, tx))
+}
+
+fn spawn_telemetry_watcher(exec_ctx: ExecContext) -> Result<PipeTx, io::Error> {
+    let mut process_path: [u8; 4096] = [0; 4096];
+    let _written: usize = join_path(
+        &mut process_path[0..4095],
+        &[INSTALL_PATH, "inject", "process"],
+    );
+    let (stdin_rx, stdin_tx) = pipe_non_blocking()?;
+
+    let unistd::ForkResult::Child = unsafe { unistd::fork() }? else {
+            unistd::close(stdin_rx)?;
+            return Ok(
+                unsafe {
+                    PipeTx::from_raw_fd(stdin_tx)
+                }
+            );
+        };
+
+    // We're commited to it now, so ignore errors
+    let _ = unistd::close(stdin_tx);
+    let _ = unistd::dup2(stdin_rx, libc::STDIN_FILENO);
+    let _ = unistd::close(stdin_rx);
+
+    let path = process_path.as_ptr().cast::<libc::c_char>();
+    const CMD: *const c_char = b"telemetry\0".as_ptr().cast();
+    unsafe { sys_execve(path, [path, CMD, std::ptr::null()].as_ptr(), exec_ctx.envp) };
+    debugln!(
+        exec_ctx,
+        "failed to spawn telemetry_watcher {}",
+        io::Error::last_os_error()
+    );
+    unsafe { exit(0) }
+}
+
+fn join_path(path: &mut [u8], parts: &[&str]) -> usize {
+    let mut cursor = 0;
+    for &part in parts {
+        if cursor != 0 {
+            cursor += write(
+                std::path::MAIN_SEPARATOR_STR.as_bytes(),
+                &mut path[cursor..],
+            );
+        }
+        cursor += write(part.as_bytes(), &mut path[cursor..]);
+    }
+    cursor
+}
+
+fn write(src: &[u8], dest: &mut [u8]) -> usize {
+    dest[..src.len()].copy_from_slice(src);
+    src.len()
+}
+
+struct PipeTx {
+    fd: OwnedFd,
+}
+
+impl PipeTx {
+    unsafe fn from_raw_fd(fd: RawFd) -> Self {
+        Self {
+            fd: OwnedFd::from_raw_fd(fd),
+        }
+    }
+}
+
+impl std::io::Write for PipeTx {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        Ok(unistd::write(self.fd.as_raw_fd(), buf)?)
+    }
+
+    // Flushing a pipe does nothing
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
     }
 }

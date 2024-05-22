@@ -8,6 +8,8 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"gopkg.in/yaml.v3"
 
@@ -55,6 +57,7 @@ const (
 	rubyIgnoredArgs   = "DD_RUBY_IGNORED_ARGS"
 	pythonIgnoredArgs = "DD_PYTHON_IGNORED_ARGS"
 	generateDDService = "DD_GENERATE_DD_SERVICE"
+	senderType        = "DD_INJECT_SENDER_TYPE"
 )
 
 //go:generate go run ../deny_builder
@@ -62,49 +65,11 @@ const (
 func main() {
 	exitCode := 0           // default state
 	defer os.Exit(exitCode) // runs last
-	ctx := context.Background()
-	inEnvp := os.Environ()
 
 	cfg := getConfig("/etc/datadog-agent/inject/host_config.yaml")
+	envOverrideConfig(&cfg)
 
-	processOutputWriter := os.Stdout
-
-	// if the debug, output paths or ignored processes environment variables are set (most likely
-	// because we are running inside a docker container), override what's in the config.
-	if val, ok := os.LookupEnv(debug); ok {
-		if !preload_go.FalseFlags[val] {
-			cfg.LogLevel = "debug"
-		}
-	}
-	if val, ok := os.LookupEnv(outputPaths); ok {
-		cfg.OutputPaths = []string{val}
-	}
-	if val, ok := os.LookupEnv(ignoredProcesses); ok {
-		cfg.IgnoredProcesses = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(javaIgnoredArgs); ok {
-		cfg.IgnoredArguments.Java = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(dotnetIgnoredArgs); ok {
-		cfg.IgnoredArguments.DotNet = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(nodeIgnoredArgs); ok {
-		cfg.IgnoredArguments.Node = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(rubyIgnoredArgs); ok {
-		cfg.IgnoredArguments.Ruby = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(pythonIgnoredArgs); ok {
-		cfg.IgnoredArguments.Python = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(generateDDService); ok {
-		if generate, err := strconv.ParseBool(val); err == nil {
-			cfg.GenerateDDService = generate
-		}
-	}
-
-	logger, err := configureLogger(cfg)
-
+	logger, err := configureLogger(cfg, os.Args[1])
 	if err != nil {
 		// logger isn't set up yet, just kill the process
 		fmt.Fprintf(os.Stderr, "invalid logger config; exiting: %+v", err)
@@ -117,12 +82,43 @@ func main() {
 	defer logger.Debug("exiting process")
 
 	if len(os.Args) < 2 {
-		logger.Error("should have at least 2 args (guid, filename); exiting")
+		logger.Debug("should have at least 2 args (binary cmd ...)")
 		exitCode = 1
 		return
 	}
-	inFilename := os.Args[1]
-	inArgs := os.Args[2:]
+
+	cmd := os.Args[1]
+	switch cmd {
+	case "process":
+		err := processCmd(cfg, logger)
+		if err != nil {
+			logger.Debug("fatal error", zap.Error(err))
+			exitCode = 1
+		}
+	case "telemetry":
+		err = telemetryCmd(cfg, logger)
+		if err != nil {
+			logger.Debug("fatal error", zap.Error(err))
+			exitCode = 1
+		}
+	default:
+		logger.Debug("unrecognized command", zap.String("command", cmd))
+		exitCode = 1
+	}
+
+}
+
+func processCmd(cfg Config, logger *zap.Logger) (err error) {
+	ctx := context.Background()
+	inEnvp := os.Environ()
+
+	processOutputWriter := os.Stdout
+
+	if len(os.Args) < 3 {
+		return fmt.Errorf("should have at least 2 args (binary, filename)")
+	}
+	inFilename := os.Args[2]
+	inArgs := os.Args[3:]
 
 	logger.Debug("arguments", zap.String("inFilename", inFilename), zap.Strings("envs", security.FilterEnvs(inEnvp)))
 
@@ -130,45 +126,33 @@ func main() {
 	if preload_go.Deny(inFilename, inArgs) {
 		logger.Debug("not injecting; on deny list")
 		// write output file and exit
-		err := writeProcessOutput(processOutputWriter, inFilename, inArgs, inEnvp)
-		if err != nil {
-			logger.Error("error when writing file", zap.Error(err))
-			exitCode = 1
-			return
-		}
-		return
+		return writeProcessOutput(processOutputWriter, inFilename, inArgs, inEnvp)
 	}
 	// check to see if the inFilename and args comply with the user deny list patterns
 	if preload_go.UserIgnoredProcesses(logger, inFilename, cfg.IgnoredProcesses) {
 		logger.Debug("not injecting; on user deny list")
 		// write output file and exit
-		err := writeProcessOutput(processOutputWriter, inFilename, inArgs, inEnvp)
-		if err != nil {
-			logger.Error("error when writing file", zap.Error(err))
-			exitCode = 1
-			return
-		}
-		return
+		return writeProcessOutput(processOutputWriter, inFilename, inArgs, inEnvp)
 	}
 	cr := buildConfigReader(logger, cfg, os.Getenv(configSources))
 	if cr == nil {
 		logger.Debug("not injecting; configuration set to off")
 		// write output file and exit
-		err := writeProcessOutput(processOutputWriter, inFilename, inArgs, inEnvp)
-		if err != nil {
-			logger.Error("error when writing file", zap.Error(err))
-			exitCode = 1
-			return
-		}
-		return
+		return writeProcessOutput(processOutputWriter, inFilename, inArgs, inEnvp)
 	}
 
-	platform := telemetry.Direct
-	// check to see if the environment variable DD_INJECT_SENDER_TYPE is set. If so, use its value
-	if val, ok := os.LookupEnv("DD_INJECT_SENDER_TYPE"); ok {
-		platform = telemetry.Platform(val)
+	telemetryWriter := preload_go.Discard
+	for _, e := range os.Environ() {
+		if rest, found := strings.CutPrefix(e, "_DD_TELEMETRY_INJECTOR_PIPE_FD="); found {
+			fd, err := strconv.Atoi(rest)
+			if err != nil {
+				break
+			}
+			telemetryWriter = &telemetry.PipeWriter{Fd: fd}
+		}
 	}
-	cle := preload_go.NewCommandLineEvaluator(logger, "http://localhost/telemetry/proxy/api/v2/apmtelemetry", platform, cfg.IgnoredArguments)
+
+	cle := preload_go.NewCommandLineEvaluator(logger, telemetryWriter, cfg.Platform, cfg.IgnoredArguments)
 	p := preload_go.Processor{
 		Logger:       logger,
 		ConfigReader: cr,
@@ -187,21 +171,37 @@ func main() {
 			logger.Error("error when parsing", zap.Error(err))
 		}
 		// write output file and exit
-		err = writeProcessOutput(processOutputWriter, inFilename, inArgs, inEnvp)
-		if err != nil {
-			logger.Error("error when writing file", zap.Error(err))
-		}
-		exitCode = 1
-		return
+		return writeProcessOutput(processOutputWriter, inFilename, inArgs, inEnvp)
+
 	}
 	logger.Debug("results", zap.String("outFilename", updates.FileName), zap.Strings("envs", security.FilterEnvs(updates.Envs)))
 
 	// write output file
-	err = writeProcessOutput(processOutputWriter, updates.FileName, updates.Args, updates.Envs)
-	if err != nil {
-		logger.Error("error when writing file", zap.Error(err))
-		exitCode = 1
-	}
+	return writeProcessOutput(processOutputWriter, updates.FileName, updates.Args, updates.Envs)
+}
+
+func telemetryCmd(cfg Config, logger *zap.Logger) (err error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	watcher := telemetry.NewTelemetryWatcher(telemetry.ClientConfig{
+		URL:                  telemetry.DefaultURL,
+		UnixDomainSocketPath: preload_go.UnixDomainSocketPath,
+	}, cfg.Platform, logger)
+
+	g := sync.WaitGroup{}
+	g.Add(2)
+	go func() {
+		defer g.Done()
+		watcher.ForwardTelemetry(ctx, time.Second*2)
+	}()
+	go func() {
+		defer g.Done()
+		watcher.WatchParentProcess(ctx, time.Second*2)
+	}()
+	g.Wait()
+
+	return nil
 }
 
 func buildConfigReader(logger *zap.Logger, cfg Config, configSources string) preload_go.ConfigReader {
@@ -236,6 +236,7 @@ type Config struct {
 	IgnoredProcesses  []string                    `yaml:"ignored_processes"`
 	IgnoredArguments  preload_go.IgnoredArguments `yaml:"ignored_arguments"`
 	GenerateDDService bool                        `yaml:"generate_dd_service"`
+	Platform          telemetry.Platform          `yaml:"-"`
 }
 
 var positive = map[string]bool{
@@ -253,6 +254,7 @@ func getDefaultConfig() Config {
 		ConfigSources:     "BASIC",
 		Env:               "",
 		GenerateDDService: true,
+		Platform:          telemetry.Direct,
 	}
 }
 
@@ -274,7 +276,46 @@ func getConfig(path string) Config {
 	return cfg
 }
 
-func configureLogger(cfg Config) (*zap.Logger, error) {
+func envOverrideConfig(cfg *Config) {
+	// if the debug, output paths or ignored processes environment variables are set (most likely
+	// because we are running inside a docker container), override what's in the config.
+	if val, ok := os.LookupEnv(debug); ok {
+		if !preload_go.FalseFlags[val] {
+			cfg.LogLevel = "debug"
+		}
+	}
+	if val, ok := os.LookupEnv(outputPaths); ok {
+		cfg.OutputPaths = []string{val}
+	}
+	if val, ok := os.LookupEnv(ignoredProcesses); ok {
+		cfg.IgnoredProcesses = strings.Split(val, ",")
+	}
+	if val, ok := os.LookupEnv(javaIgnoredArgs); ok {
+		cfg.IgnoredArguments.Java = strings.Split(val, ",")
+	}
+	if val, ok := os.LookupEnv(dotnetIgnoredArgs); ok {
+		cfg.IgnoredArguments.DotNet = strings.Split(val, ",")
+	}
+	if val, ok := os.LookupEnv(nodeIgnoredArgs); ok {
+		cfg.IgnoredArguments.Node = strings.Split(val, ",")
+	}
+	if val, ok := os.LookupEnv(rubyIgnoredArgs); ok {
+		cfg.IgnoredArguments.Ruby = strings.Split(val, ",")
+	}
+	if val, ok := os.LookupEnv(pythonIgnoredArgs); ok {
+		cfg.IgnoredArguments.Python = strings.Split(val, ",")
+	}
+	if val, ok := os.LookupEnv(generateDDService); ok {
+		if generate, err := strconv.ParseBool(val); err == nil {
+			cfg.GenerateDDService = generate
+		}
+	}
+	if val, ok := os.LookupEnv(senderType); ok {
+		cfg.Platform = telemetry.Platform(val)
+	}
+}
+
+func configureLogger(cfg Config, command string) (*zap.Logger, error) {
 	if strings.EqualFold(cfg.LogLevel, "off") {
 		return zap.NewNop(), nil
 	}
@@ -285,7 +326,11 @@ func configureLogger(cfg Config) (*zap.Logger, error) {
 	}
 	logCfg.Level = zap.NewAtomicLevelAt(level)
 	logCfg.OutputPaths = cfg.OutputPaths
-	return logCfg.Build()
+	logger, err := logCfg.Build()
+	if err != nil {
+		return nil, err
+	}
+	return logger.With(zap.String("command", command)), nil
 }
 
 type ProcessOutput struct {
@@ -302,11 +347,11 @@ func writeProcessOutput(w io.Writer, outFilename string, outArgs []string, outEn
 		Envs:     stringSliceToBytesSlice(outEnvp),
 	})
 	if err != nil {
-		return err
+		return fmt.Errorf("error when marshalling process output: %w", err)
 	}
 	_, err = w.Write(output)
 	if err != nil {
-		return err
+		return fmt.Errorf("error when writing process output: %w", err)
 	}
 	return nil
 }

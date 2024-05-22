@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path"
 	"slices"
@@ -82,8 +83,7 @@ type CommandLineEvaluator struct {
 	IgnoredArguments      IgnoredArguments
 }
 
-func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, platform telemetry.Platform, ignoredArguments IgnoredArguments) CommandLineEvaluator {
-
+func NewCommandLineEvaluator(logger *zap.Logger, telemetryWriter io.WriteCloser, platform telemetry.Platform, ignoredArguments IgnoredArguments) CommandLineEvaluator {
 	var client telemetry.StatClient
 	client, err := statsd.New("unix://"+DogstatsDSocketPath, statsd.WithMaxMessagesPerPayload(1))
 	if err != nil {
@@ -95,8 +95,11 @@ func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, platform t
 		Languages:             map[string]LangProcessor{},
 		InstallationLocations: map[string]string{},
 		MS: telemetry.MetricSender{
-			Client:      telemetry.NewClient(telemetry.ClientConfig{URL: telemetryURL, UnixDomainSocketPath: UnixDomainSocketPath}, logger),
+			// InstruTelClient: telemetry.NewClient(telemetry.ClientConfig{URL: telemetryURL, UnixDomainSocketPath: UnixDomainSocketPath}, logger),
 			StatsClient: client,
+			LocalTelemetry: &telemetry.LocalTelemetryClient{
+				Writer: telemetryWriter,
+			},
 		},
 		Platform:         platform,
 		IgnoredArguments: ignoredArguments,
@@ -117,43 +120,23 @@ func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, platform t
 	return cle
 }
 
-type telemetryInfo struct {
-	err error
-	si  telemetry.ServiceInfo
-	ti  telemetry.TracerInfo
-}
-
-const unknownValue = "UNKNOWN"
-
-func (cle CommandLineEvaluator) telemetrySender(ctx context.Context, info telemetryInfo) {
+func (cle CommandLineEvaluator) telemetrySender(ctx context.Context, info telemetry.TelemetryInfo, infoErr error) {
 	f := cle.MS.Success
-	if info.err != nil {
+	if infoErr != nil {
 		f = cle.MS.Failure
 	}
-	// make sure the required fields are populated with at least UNKNOWN
-	if info.ti.Language == "" {
-		info.ti.Language = unknownValue
-	}
-	if info.ti.TracerVersion == "" {
-		info.ti.TracerVersion = unknownValue
-	}
-	if info.ti.LanguageVersion == "" {
-		info.ti.LanguageVersion = unknownValue
-	}
-	if info.si.Service == "" {
-		info.si.Service = unknownValue
-	}
+	telemetry.NormalizeTelemetryInfo(&info)
 	// only report unknown language when there's a failure.
 	// If there's a "success" with unknown language, don't send telemetry.
-	if info.err == nil && info.ti.Language == unknownValue {
+	if infoErr == nil && info.Ti.Language == telemetry.UnknownValue {
 		return
 	}
-	err := f(ctx, cle.Platform, info.si, info.ti)
+	err := f(ctx, cle.Platform, info)
 	if err != nil {
 		// log telemetry errors, don't stop processes from being instrumented
 		cle.Logger.Error("error sending telemetry", zap.Error(err))
 	} else {
-		cle.Logger.Debug("telemetry sent!", zap.Any("ServiceInfo", info.si), zap.Any("TracerInfo", info.ti))
+		cle.Logger.Debug("telemetry sent!", zap.Any("ServiceInfo", info.Si), zap.Any("TracerInfo", info.Ti))
 	}
 }
 
@@ -187,20 +170,20 @@ func (cle CommandLineEvaluator) findLangAndOffset(configLanguage string, props C
 }
 
 func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, pi ProcessInfo, cr ConfigReader) (_ ProcessInfoResult, err error) {
-	info := telemetryInfo{
-		si: telemetry.ServiceInfo{
+	info := telemetry.TelemetryInfo{
+		Si: telemetry.ServiceInfo{
 			Service: props.ServiceProps.ConfigKey,
 			Env:     props.Env,
 			Version: props.Version,
 		},
 	}
+	cle.MS.LocalTelemetry.WriteServiceInfo(info.Si)
 	defer func() {
-		info.err = err
 		// don't send telemetry if we are ignoring the process
 		if e := (IgnoreError{}); errors.As(err, &e) {
 			return
 		}
-		cle.telemetrySender(ctx, info)
+		cle.telemetrySender(ctx, info, err)
 	}()
 	config, err := cr.GetConfig(ctx, props)
 	if err != nil {
@@ -217,8 +200,9 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 			Found:       false,
 		}, nil
 	}
-	info.ti.Language = offsetInfo.language
+	info.Ti.Language = offsetInfo.language
 	lp, ok := cle.Languages[offsetInfo.language]
+	cle.MS.LocalTelemetry.WriteLanguage(info.Ti.Language)
 	if !ok {
 		return ProcessInfoResult{}, fmt.Errorf("unknown language %s", offsetInfo.language)
 	}
@@ -236,7 +220,8 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		return ProcessInfoResult{}, IgnoreError{Language: offsetInfo.language}
 	}
 
-	info.ti.TracerVersion = lp.Version()
+	info.Ti.TracerVersion = lp.Version()
+	cle.MS.LocalTelemetry.WriteTracerVersion(info.Ti.TracerVersion)
 	if !IsInstalled(cle.InstallationLocations[offsetInfo.language]) {
 		return ProcessInfoResult{}, MissingLanguageError{Language: offsetInfo.language}
 	}
@@ -510,3 +495,11 @@ func findOffset(args []string) offsetInfo {
 	}
 	return offsetInfo{pos: -1}
 }
+
+var Discard io.WriteCloser = WriterNopCloser{io.Discard}
+
+type WriterNopCloser struct {
+	io.Writer
+}
+
+func (WriterNopCloser) Close() error { return nil }

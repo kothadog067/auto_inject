@@ -3,6 +3,7 @@ import os
 import shutil
 import socket
 import subprocess
+import re
 
 import pytest
 
@@ -209,11 +210,18 @@ def base_image():
 def base_image_dockerfile():
     return ""
 
+@pytest.fixture
+def image_prefix():
+    return ""
 
 @pytest.fixture
-def build_base(build_inject_image, base_image, base_image_dockerfile):
+def build_base(build_inject_image, base_image, base_image_dockerfile, image_prefix):
+    image_name = f"inject-base-{base_image}"
+    if image_prefix != "":
+        image_name += f"-{image_prefix}"
+
     return build_inject_image(
-        f"inject-base-{base_image}",
+        image_name,
         f"""
 FROM {base_image}
 {base_image_dockerfile}
@@ -235,3 +243,8 @@ def build_library_image(build_inject_image, library_dockerfile):
         library_dockerfile,
     )
     print(f"To debug this test case run:\n docker run -it {image_name}")
+
+def _scrub_logs(s: str) -> str:
+    s = re.sub('"ts":[0-9]+.[0-9]+', '"ts": TIMESTAMP', s)
+    s = re.sub(r"([a-z]+)\.go:[0-9]+", r"\1.go:NNN", s)
+    return s

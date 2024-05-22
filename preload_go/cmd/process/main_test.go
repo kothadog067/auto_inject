@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/datadog/preload_go"
+	"github.com/datadog/preload_go/telemetry"
 
 	"github.com/google/go-cmp/cmp"
 )
@@ -55,6 +56,7 @@ func Test_getConfig(t *testing.T) {
 						},
 					},
 				},
+				Platform: telemetry.Platform("host"),
 			},
 		},
 		{
@@ -75,6 +77,7 @@ func Test_getConfig(t *testing.T) {
 				OutputPaths:       []string{"stderr"},
 				ConfigSources:     "BASIC",
 				GenerateDDService: true,
+				Platform:          telemetry.Platform("host"),
 			},
 		},
 		{
@@ -91,6 +94,7 @@ func Test_getConfig(t *testing.T) {
 				OutputPaths:       []string{"stderr"},
 				ConfigSources:     "BASIC",
 				GenerateDDService: true,
+				Platform:          telemetry.Platform("host"),
 			},
 		},
 		{
@@ -102,6 +106,7 @@ func Test_getConfig(t *testing.T) {
 				OutputPaths:       []string{"stderr"},
 				ConfigSources:     "BASIC",
 				GenerateDDService: true,
+				Platform:          telemetry.Platform("host"),
 			},
 		},
 	}
