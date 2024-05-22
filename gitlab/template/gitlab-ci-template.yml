@@ -216,7 +216,7 @@ oci-internal-publish:
     - when: manual
       allow_failure: true
   variables: 
-    PRODUCT_NAME: auto_inject
+    FLAVOR: datadog-apm-inject
 
 oci-internal-test-ecr-publish:
   stage: package
