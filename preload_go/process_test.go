@@ -9,6 +9,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path"
 	"slices"
 	"testing"
 
@@ -23,7 +25,7 @@ import (
 )
 
 func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
-	cle := NewCommandLineEvaluator(zap.NewNop(), "", telemetry.Docker, IgnoredArguments{})
+	cle := NewCommandLineEvaluator(zap.NewNop(), "", "", telemetry.Docker, IgnoredArguments{})
 	tempDir := t.TempDir()
 	var cr ConfigReader = DefaultConfigReader{}
 	data := []struct {
@@ -586,8 +588,8 @@ type captureClient struct {
 	sent []telemetry.Request
 }
 
-func (c *captureClient) Submit(ctx context.Context, r *telemetry.Request) error {
-	c.sent = append(c.sent, *r)
+func (c *captureClient) Submit(ctx context.Context, r telemetry.RequestContent) error {
+	c.sent = append(c.sent, *(r.(*telemetry.Request)))
 	return nil
 }
 
@@ -759,13 +761,17 @@ func TestCle_telementrySender(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer server.Close()
+	tempDir := t.TempDir()
+	installJSONLocation := path.Join(tempDir, "install.json")
+	os.WriteFile(installJSONLocation, []byte(`{"install_id":"af0d6ae2-f3a5-4e00-a203-9389ff13eea4","install_type":"linux_single_step_hst","install_time":1716240637}`), 0600)
 	c := telemetry.NewClient(telemetry.ClientConfig{
 		URL: server.URL,
 	}, zap.NewNop())
 	c.Client = server.Client()
 
 	ms := telemetry.MetricSender{
-		Client: c,
+		Client:              c,
+		InstallJSONLocation: installJSONLocation,
 	}
 	ms.StatsClient = &statsd.NoOpClient{}
 	cle := CommandLineEvaluator{

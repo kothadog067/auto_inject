@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/datadog/preload_go"
+	"github.com/datadog/preload_go/pointer"
 
 	"github.com/google/go-cmp/cmp"
 )
@@ -38,20 +39,20 @@ func Test_getConfig(t *testing.T) {
 						Name: ".*foo.*",
 						Config: preload_go.Config{
 							Version:             1,
-							Tracing:             preload_go.MakePointer(true),
-							LogInjection:        preload_go.MakePointer(true),
-							HealthMetrics:       preload_go.MakePointer(true),
-							RuntimeMetrics:      preload_go.MakePointer(true),
-							TracingSamplingRate: preload_go.MakePointer(1.0),
-							TracingRateLimit:    preload_go.MakePointer(100),
+							Tracing:             pointer.Make(true),
+							LogInjection:        pointer.Make(true),
+							HealthMetrics:       pointer.Make(true),
+							RuntimeMetrics:      pointer.Make(true),
+							TracingSamplingRate: pointer.Make(1.0),
+							TracingRateLimit:    pointer.Make(100),
 						},
 					},
 					{
 						Name: `/usr/local/bin/java.sh -jar bar.jar`,
 						Config: preload_go.Config{
 							Version:             1,
-							Tracing:             preload_go.MakePointer(true),
-							TracingSamplingRate: preload_go.MakePointer(0.2),
+							Tracing:             pointer.Make(true),
+							TracingSamplingRate: pointer.Make(0.2),
 						},
 					},
 				},

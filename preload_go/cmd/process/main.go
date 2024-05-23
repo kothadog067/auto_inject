@@ -168,7 +168,7 @@ func main() {
 	if val, ok := os.LookupEnv("DD_INJECT_SENDER_TYPE"); ok {
 		platform = telemetry.Platform(val)
 	}
-	cle := preload_go.NewCommandLineEvaluator(logger, "http://localhost/telemetry/proxy/api/v2/apmtelemetry", platform, cfg.IgnoredArguments)
+	cle := preload_go.NewCommandLineEvaluator(logger, "http://localhost/telemetry/proxy/api/v2/apmtelemetry", "/etc/datadog-agent/install.json", platform, cfg.IgnoredArguments)
 	p := preload_go.Processor{
 		Logger:       logger,
 		ConfigReader: cr,

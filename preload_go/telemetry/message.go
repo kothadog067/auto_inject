@@ -18,6 +18,10 @@ type Request struct {
 	Debug       bool        `json:"debug,omitempty"`
 }
 
+func (r Request) Type() RequestType {
+	return r.RequestType
+}
+
 // RequestType determines how the Payload of a request should be handled
 type RequestType string
 
@@ -34,6 +38,8 @@ const (
 	RequestTypeGenerateMetrics RequestType = "generate-metrics"
 	// RequestTypeAppClosing is sent when the telemetry client is stopped
 	RequestTypeAppClosing RequestType = "app-closing"
+	// 	InstallationRequestType is used for sending an onboarding event
+	InstallationRequestType RequestType = "apm-onboarding-event"
 )
 
 // Application is identifying information about the app itself

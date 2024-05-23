@@ -82,7 +82,7 @@ type CommandLineEvaluator struct {
 	IgnoredArguments      IgnoredArguments
 }
 
-func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, platform telemetry.Platform, ignoredArguments IgnoredArguments) CommandLineEvaluator {
+func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, installJSONLocation string, platform telemetry.Platform, ignoredArguments IgnoredArguments) CommandLineEvaluator {
 
 	var client telemetry.StatClient
 	client, err := statsd.New("unix://"+DogstatsDSocketPath, statsd.WithMaxMessagesPerPayload(1))
@@ -95,8 +95,9 @@ func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, platform t
 		Languages:             map[string]LangProcessor{},
 		InstallationLocations: map[string]string{},
 		MS: telemetry.MetricSender{
-			Client:      telemetry.NewClient(telemetry.ClientConfig{URL: telemetryURL, UnixDomainSocketPath: UnixDomainSocketPath}, logger),
-			StatsClient: client,
+			InstallJSONLocation: installJSONLocation,
+			Client:              telemetry.NewClient(telemetry.ClientConfig{URL: telemetryURL, UnixDomainSocketPath: UnixDomainSocketPath}, logger),
+			StatsClient:         client,
 		},
 		Platform:         platform,
 		IgnoredArguments: ignoredArguments,

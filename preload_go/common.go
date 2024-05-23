@@ -113,10 +113,6 @@ func envMapToSlice(envs map[string]string) []string {
 	return s
 }
 
-func MakePointer[T any](t T) *T {
-	return &t
-}
-
 var (
 	FalseFlags = map[string]bool{
 		"n":     true,

@@ -29,9 +29,10 @@ import (
 
 type Client struct {
 	// URL for the Datadog agent telemetry endpoint
-	URL    string
-	Client *http.Client
-	Logger *zap.Logger
+	URL                 string
+	Client              *http.Client
+	Logger              *zap.Logger
+	InstallJSONLocation string
 }
 
 type ClientConfig struct {
@@ -161,8 +162,8 @@ func (ms *MetricSender) newRequest(si ServiceInfo, ti TracerInfo) *Request {
 	}
 }
 
-// submit posts a telemetry request to the backend. This is for internal DD metric tracking
-func (c *Client) Submit(ctx context.Context, r *Request) error {
+// Submit posts a telemetry request to the backend. This is for internal DD metric tracking
+func (c *Client) Submit(ctx context.Context, r RequestContent) error {
 	b, err := json.Marshal(r)
 	if err != nil {
 		return err
@@ -177,7 +178,7 @@ func (c *Client) Submit(ctx context.Context, r *Request) error {
 	req.Header = http.Header{
 		"Content-Type":              {"application/json"},
 		"DD-Telemetry-API-Version":  {"v1"},
-		"DD-Telemetry-Request-Type": {string(r.RequestType)},
+		"DD-Telemetry-Request-Type": {string(r.Type())},
 	}
 	req.ContentLength = int64(len(b))
 
@@ -206,21 +207,26 @@ type StatClient interface {
 }
 
 type Submitter interface {
-	Submit(ctx context.Context, r *Request) error
+	Submit(ctx context.Context, r RequestContent) error
+}
+
+type RequestContent interface {
+	Type() RequestType
 }
 
 type MetricSender struct {
-	Client      Submitter
-	seqID       int64
-	StatsClient StatClient
+	Client              Submitter
+	seqID               int64
+	StatsClient         StatClient
+	InstallJSONLocation string
 }
 
 // Success is called to report that a tracer injection was successful.
 func (ms *MetricSender) Success(ctx context.Context, platform Platform, si ServiceInfo, ti TracerInfo) error {
-	return ms.doSend(ctx, platform, si, ti, "success")
+	return ms.doSend(ctx, platform, si, ti, Success)
 }
 
-func (ms *MetricSender) doSend(ctx context.Context, platform Platform, si ServiceInfo, ti TracerInfo, status string) error {
+func (ms *MetricSender) doSend(ctx context.Context, platform Platform, si ServiceInfo, ti TracerInfo, status Status) error {
 	m := makeMetric(
 		fmt.Sprintf("%s_lib_injection.%s", platform, status),
 		1,
@@ -231,6 +237,14 @@ func (ms *MetricSender) doSend(ctx context.Context, platform Platform, si Servic
 	if err != nil {
 		return err
 	}
+
+	// send info about onboarding
+	onboarding := ms.buildInstallationTelemetry(platform, si, ti, status)
+	err = ms.Client.Submit(ctx, onboarding)
+	if err != nil {
+		return err
+	}
+
 	// send user-visible information about lib injection via the agent
 	err = ms.StatsClient.Count(fmt.Sprintf("datadog.apm.%s_lib_injection.%s", platform, status),
 		1,
@@ -246,8 +260,15 @@ func (ms *MetricSender) doSend(ctx context.Context, platform Platform, si Servic
 
 // Failure is called to report that a tracer injection was unsuccessful.
 func (ms *MetricSender) Failure(ctx context.Context, platform Platform, si ServiceInfo, ti TracerInfo) error {
-	return ms.doSend(ctx, platform, si, ti, "failure")
+	return ms.doSend(ctx, platform, si, ti, Failure)
 }
+
+type Status string
+
+const (
+	Success Status = "success"
+	Failure Status = "failure"
+)
 
 type Platform string
 

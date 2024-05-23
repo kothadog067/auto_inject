@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/datadog/preload_go"
+	"github.com/datadog/preload_go/pointer"
 
 	"github.com/docker/docker/client"
 
@@ -157,24 +158,24 @@ image_configs:
 						Name: "github.com/datadog/image:tag",
 						Config: preload_go.Config{
 							Version:             1,
-							Tracing:             makePointer(true),
-							LogInjection:        makePointer(true),
-							HealthMetrics:       makePointer(true),
-							RuntimeMetrics:      makePointer(true),
-							TracingSamplingRate: makePointer(1.0),
-							TracingRateLimit:    makePointer(100),
+							Tracing:             pointer.Make(true),
+							LogInjection:        pointer.Make(true),
+							HealthMetrics:       pointer.Make(true),
+							RuntimeMetrics:      pointer.Make(true),
+							TracingSamplingRate: pointer.Make(1.0),
+							TracingRateLimit:    pointer.Make(100),
 						},
 					},
 					{
 						Name: "image:tag",
 						Config: preload_go.Config{
 							Version:             1,
-							Tracing:             makePointer(true),
-							LogInjection:        makePointer(true),
-							HealthMetrics:       makePointer(true),
-							RuntimeMetrics:      makePointer(false),
-							TracingSamplingRate: makePointer(1.0),
-							TracingRateLimit:    makePointer(100),
+							Tracing:             pointer.Make(true),
+							LogInjection:        pointer.Make(true),
+							HealthMetrics:       pointer.Make(true),
+							RuntimeMetrics:      pointer.Make(false),
+							TracingSamplingRate: pointer.Make(1.0),
+							TracingRateLimit:    pointer.Make(100),
 						},
 					},
 				},
@@ -204,8 +205,4 @@ image_configs:
 			}
 		})
 	}
-}
-
-func makePointer[T any](v T) *T {
-	return &v
 }

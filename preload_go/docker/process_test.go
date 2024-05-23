@@ -70,7 +70,8 @@ func TestProcessor_Process(t *testing.T) {
 					"java": "/",
 				},
 				MS: telemetry.MetricSender{
-					Client: telemetry.NewClient(telemetry.ClientConfig{URL: "foo", UnixDomainSocketPath: preload_go.UnixDomainSocketPath}, zap.NewNop()),
+					Client:              telemetry.NewClient(telemetry.ClientConfig{URL: "foo", UnixDomainSocketPath: preload_go.UnixDomainSocketPath}, zap.NewNop()),
+					InstallJSONLocation: "",
 				},
 				Platform:     telemetry.Docker,
 				Alternatives: nil,

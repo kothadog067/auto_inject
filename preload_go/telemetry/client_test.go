@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path"
 	"runtime"
 	"testing"
 
@@ -36,13 +38,17 @@ func TestMetricSender_Success(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer server.Close()
+	tempDir := t.TempDir()
+	installJSONLocation := path.Join(tempDir, "install.json")
+	os.WriteFile(installJSONLocation, []byte(`{"install_id":"af0d6ae2-f3a5-4e00-a203-9389ff13eea4","install_type":"linux_single_step_hst","install_time":1716240637}`), 0600)
 	c := NewClient(ClientConfig{
 		URL: server.URL,
 	}, zap.NewNop())
 	c.Client = server.Client()
 	ms := MetricSender{
-		Client: c,
-		seqID:  0,
+		Client:              c,
+		InstallJSONLocation: installJSONLocation,
+		seqID:               0,
 	}
 	ms.StatsClient = &statsd.NoOpClient{}
 	data := []struct {
