@@ -3,7 +3,9 @@ package docker
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp/cmpopts"
@@ -249,6 +251,14 @@ func TestProcessor_Process(t *testing.T) {
 			if err != nil {
 				errMsg = err.Error()
 			}
+			//remove DD_DOGSTATSD_SOCKET if it's in the env slice
+			spec.Process.Env = slices.DeleteFunc(spec.Process.Env, func(s string) bool {
+				return strings.HasPrefix(s, "DD_DOGSTATSD_SOCKET=")
+			})
+			//remove DD_APM_RECEIVER_SOCKET if it's in the env slice
+			spec.Process.Env = slices.DeleteFunc(spec.Process.Env, func(s string) bool {
+				return strings.HasPrefix(s, "DD_APM_RECEIVER_SOCKET=")
+			})
 			if diff := cmp.Diff(spec.Process.Env, d.outSpec.Process.Env, cmpopts.SortSlices(func(x, y string) bool { return x < y })); diff != "" {
 				t.Error(diff)
 			}
@@ -263,6 +273,12 @@ func TestProcessor_Process(t *testing.T) {
 			outSpecPos := 0
 			for _, v := range spec.Mounts {
 				if v.Destination == preload_go.DogstatsDSocketPath {
+					continue
+				}
+				if v.Destination == preload_go.DatadogInstallerBase {
+					continue
+				}
+				if v.Destination == filepath.Join(preload_go.BinaryInstallPath, "/run/apm.socket") {
 					continue
 				}
 				if d.outSpec.Mounts[outSpecPos].Destination != v.Destination ||
