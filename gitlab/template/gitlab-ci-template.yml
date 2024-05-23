@@ -216,7 +216,7 @@ oci-internal-publish:
     - when: manual
       allow_failure: true
   variables: 
-    PRODUCT_NAME: auto_inject
+    FLAVOR: datadog-apm-inject
 
 oci-internal-test-ecr-publish:
   stage: package
@@ -244,7 +244,7 @@ onboarding_tests_host:
   needs: [ package-auto-inject-arm, package-auto-inject ]
   allow_failure: true
   variables:
-    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines to speed up the build (only used in the nighly build).
+    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines to speed up the build (only used in the nightly build).
     SCENARIO: HOST_AUTO_INJECTION
   parallel:
       matrix:
@@ -266,7 +266,7 @@ onboarding_tests_host_block_list:
   needs: [ package-auto-inject-arm, package-auto-inject ]
   allow_failure: true
   variables:
-    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines to speed up the build (only used in the nighly build).
+    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines to speed up the build (only used in the nightly build).
     SCENARIO: HOST_AUTO_INJECTION_BLOCK_LIST
   parallel:
       matrix:
@@ -288,7 +288,7 @@ onboarding_tests_container:
   needs: [ package-auto-inject-arm, package-auto-inject ]
   allow_failure: true
   variables:  
-    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines (only used in the nighly build)
+    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines (only used in the nightly build)
     SCENARIO: CONTAINER_AUTO_INJECTION
   parallel:
       matrix:
@@ -310,6 +310,39 @@ onboarding_tests_container:
     - cd system-tests
     - ./build.sh -i runner
     - timeout 3600s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws
+
+onboarding_tests_installer:
+  extends: .base_job_onboarding_tests
+  stage: package
+  needs: [ oci-internal-test-ecr-publish ]
+  allow_failure: true
+  variables:  
+    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e # Exclude Ubuntu 18 machines (only used in the nightly build)
+    SCENARIO: INSTALLER_AUTO_INJECTION
+  parallel:
+      matrix:
+        # TODO(baptiste): Add ruby, nodejs, dotnet when they are available
+        - TEST_LIBRARY: [java]
+          ONBOARDING_FILTER_WEBLOG:
+            - test-app-java
+            - test-app-java-container
+            - test-app-java-container-jdk15
+            - test-app-java-alpine
+            - test-app-java-alpine-jdk15
+            - test-app-java-alpine-jdk21
+            - test-app-java-buildpack
+        - TEST_LIBRARY: [python]
+          ONBOARDING_FILTER_WEBLOG: 
+            - test-app-python
+            - test-app-python-container
+            - test-app-python-alpine
+  script:
+    - git clone https://git@github.com/DataDog/system-tests.git system-tests
+    - cd system-tests
+    - export DD_INSTALLER_INJECTOR_VERSION="pipeline-${CI_PIPELINE_ID}"
+    - ./build.sh -i runner
+    - timeout 3600s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws
+
 
 package-all-package:
   extends: .package
