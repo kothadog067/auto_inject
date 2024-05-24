@@ -175,6 +175,8 @@ release-prod-repo-package:
 .oci-internal-publish:
   image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
   tags: ["arch:amd64"]
+  variables:
+    FLAVOR: datadog-apm-inject
   before_script:
     # Install datadog-packages CLI tool
     - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ddbuild.io/DataDog/".insteadOf "https://github.com/DataDog/"
@@ -183,4 +185,4 @@ release-prod-repo-package:
   script:
     - cd packaging
     - datadog-package merge *${PACKAGE_FILTER}*.tar
-    - datadog-package push ${CI_ECR_IMAGE_BASE}/datadog-apm-inject:pipeline-${CI_PIPELINE_ID}-1 ./merged.tar
+    - datadog-package push ${CI_ECR_IMAGE_BASE}/${FLAVOR}:pipeline-${CI_PIPELINE_ID}-1 ./merged.tar

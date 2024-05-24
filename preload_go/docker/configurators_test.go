@@ -2,8 +2,12 @@ package docker
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"golang.org/x/exp/slices"
@@ -40,29 +44,45 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 		{Destination: preload_go.BaseApmPath, Type: "none", Source: preload_go.BaseApmPath, Options: []string{"bind", "ro"}},
 		{Destination: "/etc/ld.so.preload", Type: "none", Source: preload_go.BinaryInstallPath + "/ld.so.preload", Options: []string{"bind", "ro"}},
 	}
+	envs := []string{"DD_CONFIG_SOURCES=BASIC", "DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=true", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=stderr", "DD_GENERATE_DD_SERVICE=true", "DD_SERVICE=java", "DD_INJECTION_ENABLED=tracer,service_name"}
+	// if the dogstatsd socket is on this machine, add it to the list of mounts
+	if _, err := os.Stat(preload_go.DogstatsDSocketPath); err == nil {
+		mounts = slices.Insert(mounts, 1, specs.Mount{
+			Destination: preload_go.DogstatsDSocketPath,
+			Type:        "none",
+			Source:      preload_go.DogstatsDSocketPath,
+			Options:     []string{"bind"}},
+		)
+		envs = append([]string{"DD_DOGSTATSD_SOCKET=/opt/datadog/apm/inject/run/dsd.socket"}, envs...)
+	}
+
+	// if  apm.socket are on the machine, add them in
+	apm := filepath.Join(preload_go.BinaryInstallPath, "/run/apm.socket")
+	if _, err := os.Stat(apm); err == nil {
+		mounts = slices.Insert(mounts, 1, specs.Mount{
+			Destination: apm,
+			Type:        "none",
+			Source:      apm,
+			Options:     []string{"bind"}},
+		)
+		envs = append([]string{"DD_APM_RECEIVER_SOCKET=/opt/datadog/apm/inject/run/apm.socket"}, envs...)
+	}
 	// if the installer path is on this machine, add it to the list of mounts
 	if _, err := os.Stat(preload_go.DatadogInstallerBase); err == nil {
 		mounts = slices.Insert(mounts, 1, specs.Mount{
 			Destination: preload_go.DatadogInstallerBase,
 			Type:        "none",
 			Source:      preload_go.DatadogInstallerBase,
-			Options:     []string{"bind"}},
+			Options:     []string{"bind", "ro"}},
 		)
 	}
-	// if the dogstatsd socket is on this machine, add it to the list of mounts
-	if _, err := os.Stat(preload_go.DogstatsDSocketPath); err == nil {
-		mounts = slices.Insert(mounts, 1, specs.Mount{
-			Destination: preload_go.DefaultDSocketPath,
-			Type:        "none",
-			Source:      preload_go.DogstatsDSocketPath,
-			Options:     []string{"bind"}},
-		)
-	}
+
 	expectedCu := ConfigUpdates{
 		NewArgs:          cmdLine,
-		AdditionalEnvs:   []string{"DD_CONFIG_SOURCES=BASIC", "DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=true", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=stderr", "DD_GENERATE_DD_SERVICE=true", "DD_SERVICE=java", "DD_INJECTION_ENABLED=tracer,service_name"},
+		NewEnvs:          envs,
 		AdditionalMounts: mounts,
 	}
+
 	if diff := cmp.Diff(cu, expectedCu); diff != "" {
 		t.Error(diff)
 	}
@@ -264,6 +284,107 @@ func TestDefaultConfigurator_buildLocalDocMounts(t *testing.T) {
 			mounts := dc.buildLocalDocMounts(d.props)
 			if diff := cmp.Diff(mounts, d.mounts); diff != "" {
 				t.Error(diff)
+			}
+		})
+	}
+}
+
+func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
+	dc := DefaultConfigurator{
+		Cfg:               Config{},
+		ConfigReader:      nil,
+		Logger:            zap.NewNop(),
+		CLE:               preload_go.CommandLineEvaluator{},
+		ConfigPropsFinder: nil,
+	}
+	props := preload_go.ConfigProps{}
+	var envVars []string
+	var args []string
+	apmMount := specs.Mount{
+		Destination: "/opt/datadog/apm",
+		Type:        "none",
+		Source:      "/opt/datadog/apm",
+		Options:     []string{"bind", "ro"},
+	}
+	commonEnvs := []string{"DD_CONFIG_SOURCES=", "DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=false", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=", "DD_GENERATE_DD_SERVICE=false"}
+	data := []struct {
+		name     string
+		isAlpine bool
+		isLibgcc bool
+		isGlibc  bool
+		envs     []string
+		mnts     []specs.Mount
+		err      error
+	}{
+		{
+			name:     "glibc",
+			isAlpine: false,
+			isLibgcc: false,
+			isGlibc:  false,
+			envs:     commonEnvs,
+			mnts:     []specs.Mount{apmMount, {Destination: "/etc/ld.so.preload", Type: "none", Source: "/opt/datadog/apm/inject/ld.so.preload", Options: []string{"bind", "ro"}}},
+		},
+		{
+			name:     "alpine-musl",
+			isAlpine: true,
+			isLibgcc: true,
+			isGlibc:  false,
+			envs:     append([]string{"LD_PRELOAD=/opt/datadog/apm/inject/musl-launcher.preload.so"}, commonEnvs...),
+			mnts:     []specs.Mount{apmMount},
+		},
+		{
+			name:     "alpine-musl-no-libgcc",
+			isAlpine: true,
+			isLibgcc: false,
+			isGlibc:  false,
+			envs:     []string{},
+			mnts:     []specs.Mount{},
+			err:      NoLibgccErr,
+		},
+		{
+			name:     "alpine-glibc",
+			isAlpine: true,
+			isLibgcc: false,
+			isGlibc:  true,
+			envs:     append([]string{"LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so"}, commonEnvs...),
+			mnts:     []specs.Mount{apmMount},
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			// we aren't checking the contents, just the existence
+			files := map[string]io.ReadCloser{}
+			if d.isAlpine {
+				files["/etc/alpine-release"] = io.NopCloser(strings.NewReader("exists"))
+			}
+			if d.isGlibc {
+				files["/usr/glibc-compat/lib/libc.so"] = io.NopCloser(strings.NewReader("exists"))
+			}
+			if d.isLibgcc {
+				files["/usr/lib/libgcc_s.so.1"] = io.NopCloser(strings.NewReader("exists"))
+			}
+			findFile := func(name string) (io.ReadCloser, bool) {
+				rc, found := files[name]
+				return rc, found
+			}
+			updates, err := dc.addInjectionToContainer(props, args, envVars, findFile)
+			fmt.Printf("%#v\n", updates.NewEnvs)
+			fmt.Printf("%#v\n", updates.AdditionalMounts)
+			for _, cm := range d.mnts {
+				if !slices.ContainsFunc(updates.AdditionalMounts, func(mount specs.Mount) bool {
+					return slices.Equal(mount.Options, cm.Options) && mount.Type == cm.Type &&
+						mount.Source == cm.Source && mount.Destination == cm.Destination
+				}) {
+					t.Error("missing mount", cm)
+				}
+			}
+			for _, ce := range d.envs {
+				if !slices.Contains(updates.NewEnvs, ce) {
+					t.Error("missing", ce)
+				}
+			}
+			if !errors.Is(err, d.err) {
+				t.Error("expected", d.err, "got", err)
 			}
 		})
 	}

@@ -118,7 +118,6 @@ func (s *LocalTelemetryReceiver) waitForData(ctx context.Context) telemetryData 
 		}
 		marker := line[0]
 		msg := line[1:]
-		s.Logger.Debug("handling line", zap.Uint8("marker", marker), zap.String("msg", string(msg)))
 		err = s.handleLine(marker, msg)
 		if err != nil {
 			s.Logger.Debug("local telemetry receiver: failed message unmarshalling", zap.Uint8("marker", marker), zap.Error(err))

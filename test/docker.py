@@ -4,7 +4,9 @@ import shutil
 import subprocess
 from typing import Dict
 from typing import List
+from typing import Literal
 from typing import Optional
+from typing import Union
 
 import docker
 
@@ -12,7 +14,7 @@ import docker
 docker_client = docker.from_env()
 
 
-def arch():
+def get_platform() -> Union[Literal["amd64"], Literal["arm64"]]:
     p = platform.platform()
     if "x86_64" in p:
         return "amd64"
@@ -21,8 +23,8 @@ def arch():
     raise Exception(f"Unsupported architecture for '{p}'")
 
 
-def docker_arch():
-    a = arch()
+def docker_platform():
+    a = get_platform()
     if a == "amd64":
         return "linux/amd64"
     return "linux/arm64/v8"
@@ -32,14 +34,17 @@ def docker_build(
     tag,
     dockerfile,
     context,
+    platform=None,
     default_volumes=None,
     default_network=None,
     default_detach=None,
 ):
+    if platform is None:
+        platform = docker_platform()
     cmd = [
         shutil.which("docker"),
         "build",
-        f"--platform={docker_arch()}",
+        f"--platform={platform}",
         "--progress=plain",
         f"--tag={tag}",
         f"--file={dockerfile}",
@@ -72,6 +77,7 @@ class DockerImage:
         ports: List[Dict[str, str]] = [],
         network: Optional[str] = None,
         detach: Optional[bool] = None,
+        platform: Optional[str] = "",
     ):
         if network is None:
             network = self.default_network
@@ -79,11 +85,14 @@ class DockerImage:
             volumes = self.default_volumes
         if detach is None:
             detach = self.default_detach
+        if platform is None:
+            platform = docker_platform()
         return docker_run(
             image=self.image,
             command=cmd,
             environment=env,
             volumes=volumes,
+            platform=platform,
             ports=ports,
             network=network,
             detach=detach,

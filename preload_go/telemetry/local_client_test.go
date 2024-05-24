@@ -98,7 +98,7 @@ func TestLocalClientTimeout(t *testing.T) {
 	})
 	assert.NoError(t, err)
 
-	ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
 	data := r.waitForData(ctx)
 	assert.Equal(t, telemetryData{

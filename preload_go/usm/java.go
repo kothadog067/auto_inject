@@ -16,7 +16,9 @@ func newJavaDetector(ctx DetectionContext) detector {
 func (jd javaDetector) detect(args []string) (ServiceMetadata, bool) {
 	// Look for dd.service
 	if index := slices.IndexFunc(args, func(arg string) bool { return strings.HasPrefix(arg, "-Ddd.service=") }); index != -1 {
-		return NewServiceMetadata(strings.TrimPrefix(args[index], "-Ddd.service=")), true
+		metadata := NewServiceMetadata(strings.TrimPrefix(args[index], "-Ddd.service="))
+		metadata.FromDDService = true
+		return metadata, true
 	}
 	prevArgIsFlag := false
 	var additionalNames []string
@@ -33,11 +35,11 @@ func (jd javaDetector) detect(args []string) (ServiceMetadata, bool) {
 
 			if arg = trimColonRight(arg); isRuneLetterAt(arg, 0) {
 				// do JEE detection to see if we can extract additional service names from context roots.
-				additionalNames = jeeExtractor{ctx: jd.ctx}.extractServiceNamesForJEEServer()
+				additionalNames = jeeExtractor(jd).extractServiceNamesForJEEServer()
 				if strings.HasSuffix(arg, javaJarExtension) {
 					// try to see if the application is a spring boot archive and extract its application name
 					if len(additionalNames) == 0 {
-						if springAppName, ok := NewSpringBootParser(jd.ctx).GetSpringBootAppName(a); ok {
+						if springAppName, ok := newSpringBootParser(jd.ctx).GetSpringBootAppName(a); ok {
 							return NewServiceMetadata(springAppName), true
 						}
 					}

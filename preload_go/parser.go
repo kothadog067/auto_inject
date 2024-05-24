@@ -145,7 +145,7 @@ func (u USMConfigPropsFinder) FindEnvAndService(pi ProcessInfo) (ConfigProps, er
 	}
 	if props.ServiceProps.ConfigKey == "" && u.GenerateDDService {
 		u.Logger.Debug("using USM algorithm for service name")
-		if meta, ok := usm.ExtractServiceMetadata(usm.NewDetectionContext(u.Logger, pi.Args, pi.Envs, usm.RealFs{})); ok {
+		if meta, ok := usm.ExtractServiceMetadata(u.Logger, pi.Args, pi.Envs); ok {
 			props.ServiceProps.DDName = meta.Name
 			props.ServiceProps.ConfigKey = meta.GetServiceKey()
 			props.ServiceProps.Names = meta.AdditionalNames
