@@ -1,6 +1,6 @@
 import pytest
 from . import docker
-from .conftest import _scrub_logs
+from .conftest import scrub_logs
 
 @pytest.mark.parametrize(
     ("base_image_dockerfile", "image_prefix"),
@@ -20,9 +20,9 @@ def test_telemetry_sent(build_base: docker.DockerImage):
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
         }
     ).decode()
-    logs = _scrub_logs(logs)
+    logs = scrub_logs(logs)
 
-    assert '{"level":"debug","ts": TIMESTAMP,"caller":"telemetry/client.go:NNN","msg":"submitting telemetry metric","command":"process","name":"host_lib_injection.failure","value":1,"tags":[]}' in logs
+    assert '{"level":"debug","ts": TIMESTAMP,"caller":"telemetry/client.go:NNN","msg":"submitting telemetry metric","command":"telemetry","name":"host_lib_injection.failure","value":1,"tags":[]}' in logs
 
 def test_telemetry_process_started(build_base: docker.DockerImage):
     logs = build_base.run(
@@ -35,7 +35,7 @@ def test_telemetry_process_started(build_base: docker.DockerImage):
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
         }
     ).decode()
-    logs = _scrub_logs(logs)
+    logs = scrub_logs(logs)
     assert '{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"starting process","command":"telemetry"}' in logs
     assert '{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"exiting process","command":"telemetry"}' in logs
 
@@ -53,6 +53,7 @@ def test_telemetry_not_sent(build_base: docker.DockerImage):
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
         }
     ).decode()
-    logs = _scrub_logs(logs)
+    logs = scrub_logs(logs)
 
+    assert '"msg":"not injecting; on deny list"' in logs
     assert '"submitting telemetry metric"' not in logs

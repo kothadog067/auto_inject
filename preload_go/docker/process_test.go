@@ -71,9 +71,8 @@ func TestProcessor_Process(t *testing.T) {
 					"java": "/",
 				},
 				MS: telemetry.MetricSender{
-					LocalTelemetry: &telemetry.LocalTelemetryClient{Writer: preload_go.Discard},
-					// InstruTelClient: telemetry.NewClient(telemetry.ClientConfig{URL: "foo", UnixDomainSocketPath: preload_go.UnixDomainSocketPath}, zap.NewNop()),
-					StatsClient: &statsd.NoOpClient{},
+					TelemetryClient: telemetry.NewNoopLocalClient(),
+					StatsClient:     &statsd.NoOpClient{},
 				},
 				Platform:     telemetry.Docker,
 				Alternatives: nil,

@@ -244,7 +244,10 @@ def build_library_image(build_inject_image, library_dockerfile):
     )
     print(f"To debug this test case run:\n docker run -it {image_name}")
 
-def _scrub_logs(s: str) -> str:
+def scrub_logs(s: str) -> str:
     s = re.sub('"ts":[0-9]+.[0-9]+', '"ts": TIMESTAMP', s)
     s = re.sub(r"([a-z]+)\.go:[0-9]+", r"\1.go:NNN", s)
     return s
+
+def filter_origin_process(s: str):
+    return "\n".join((l for l in s.splitlines() if '"command":"telemetry"' not in l))

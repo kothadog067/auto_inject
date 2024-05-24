@@ -2,7 +2,7 @@ import os
 
 import pytest
 
-from .conftest import _scrub_logs
+from .conftest import scrub_logs, filter_origin_process
 
 @pytest.mark.parametrize("shell", ["/bin/bash", "/bin/sh"])
 @pytest.mark.parametrize(
@@ -49,16 +49,15 @@ def test_deny_list(base_image, build_base):
     )
     logs = logs.decode()
     assert (
-        _scrub_logs(logs)
+        filter_origin_process(scrub_logs(logs))
         == """debug enabled
 waiting...
 calling go processor
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"starting process"}
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"arguments","inFilename":"/usr/bin/ls","envs":["DD_APM_INSTRUMENTATION_DEBUG=true"]}
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"not injecting; on deny list"}
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"exiting process"}
-done waiting!
-"""
+{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"starting process","command":"process"}
+{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"arguments","command":"process","inFilename":"/usr/bin/ls","envs":["DD_APM_INSTRUMENTATION_DEBUG=true"]}
+{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"not injecting; on deny list","command":"process"}
+{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"exiting process","command":"process"}
+done waiting!"""
     )
 
 
@@ -149,14 +148,14 @@ waiting...
 calling go processor
 {"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"starting process"}
 {"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"arguments","inFilename":"/usr/bin/python3","envs":["DD_APM_INSTRUMENTATION_DEBUG=true"]}
-""" in _scrub_logs(logs)
+""" in scrub_logs(logs)
     )
     endswith = """{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"exiting process"}
 done waiting!
 True
 """
     assert (
-        endswith == _scrub_logs(logs)[-len(endswith):]
+        endswith == scrub_logs(logs)[-len(endswith):]
         )
 
 

@@ -8,7 +8,6 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -111,6 +110,14 @@ func main() {
 func processCmd(cfg Config, logger *zap.Logger) (err error) {
 	ctx := context.Background()
 	inEnvp := os.Environ()
+	telemetryClient := telemetry.NewNoopLocalClient()
+
+	ignoreProcess := true
+	defer func() {
+		if ignoreProcess {
+			telemetryClient.WriteIgnored()
+		}
+	}()
 
 	processOutputWriter := os.Stdout
 
@@ -121,6 +128,16 @@ func processCmd(cfg Config, logger *zap.Logger) (err error) {
 	inArgs := os.Args[3:]
 
 	logger.Debug("arguments", zap.String("inFilename", inFilename), zap.Strings("envs", security.FilterEnvs(inEnvp)))
+
+	for _, e := range os.Environ() {
+		if rest, found := strings.CutPrefix(e, "_DD_TELEMETRY_INJECTOR_PIPE_FD="); found {
+			fd, err := strconv.Atoi(rest)
+			if err != nil {
+				break
+			}
+			telemetryClient.Writer = &telemetry.PipeWriter{Fd: fd}
+		}
+	}
 
 	// check to see if the inFilename is on the deny list
 	if preload_go.Deny(inFilename, inArgs) {
@@ -141,18 +158,7 @@ func processCmd(cfg Config, logger *zap.Logger) (err error) {
 		return writeProcessOutput(processOutputWriter, inFilename, inArgs, inEnvp)
 	}
 
-	telemetryWriter := preload_go.Discard
-	for _, e := range os.Environ() {
-		if rest, found := strings.CutPrefix(e, "_DD_TELEMETRY_INJECTOR_PIPE_FD="); found {
-			fd, err := strconv.Atoi(rest)
-			if err != nil {
-				break
-			}
-			telemetryWriter = &telemetry.PipeWriter{Fd: fd}
-		}
-	}
-
-	cle := preload_go.NewCommandLineEvaluator(logger, telemetryWriter, cfg.Platform, cfg.IgnoredArguments)
+	cle := preload_go.NewCommandLineEvaluator(logger, telemetryClient, cfg.Platform, cfg.IgnoredArguments)
 	p := preload_go.Processor{
 		Logger:       logger,
 		ConfigReader: cr,
@@ -168,12 +174,13 @@ func processCmd(cfg Config, logger *zap.Logger) (err error) {
 		if e := (preload_go.IgnoreError{}); errors.As(err, &e) {
 			logger.Debug("skipping", zap.Error(err))
 		} else {
+			ignoreProcess = false
 			logger.Error("error when parsing", zap.Error(err))
 		}
 		// write output file and exit
 		return writeProcessOutput(processOutputWriter, inFilename, inArgs, inEnvp)
-
 	}
+	ignoreProcess = false
 	logger.Debug("results", zap.String("outFilename", updates.FileName), zap.Strings("envs", security.FilterEnvs(updates.Envs)))
 
 	// write output file
@@ -189,17 +196,7 @@ func telemetryCmd(cfg Config, logger *zap.Logger) (err error) {
 		UnixDomainSocketPath: preload_go.UnixDomainSocketPath,
 	}, cfg.Platform, logger)
 
-	g := sync.WaitGroup{}
-	g.Add(2)
-	go func() {
-		defer g.Done()
-		watcher.ForwardTelemetry(ctx, time.Second*2)
-	}()
-	go func() {
-		defer g.Done()
-		watcher.WatchParentProcess(ctx, time.Second*2)
-	}()
-	g.Wait()
+	watcher.ForwardTelemetry(ctx, time.Second*2)
 
 	return nil
 }

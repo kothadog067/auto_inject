@@ -24,10 +24,10 @@ func makeTestLocalTelemetryPair(t *testing.T) (*LocalTelemetryClient, *LocalTele
 		},
 	}
 	r := &LocalTelemetryReceiver{
-		reader: &PipeReader{
+		Reader: &PipeReader{
 			fd: fdPair[0],
 		},
-		logger: zap.NewExample(),
+		Logger: zap.NewExample(),
 	}
 	return c, r
 }
@@ -169,4 +169,35 @@ func TestLocalClientClosedReader(t *testing.T) {
 		},
 	}, data)
 	<-done
+}
+
+func TestIgnored(t *testing.T) {
+	c, r := makeTestLocalTelemetryPair(t)
+	defer func() {
+		assert.NoError(t, c.Close())
+	}()
+
+	defer func() {
+		assert.NoError(t, r.Close())
+	}()
+
+	err := c.WriteServiceInfo(ServiceInfo{
+		Service: "foo",
+		Env:     "prod",
+		Version: "1.0",
+	})
+	assert.NoError(t, err)
+	err = c.WriteIgnored()
+	assert.NoError(t, err)
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	data := r.waitForData(ctx)
+	assert.Equal(t, telemetryData{
+		info: TelemetryInfo{
+			Si: ServiceInfo{Service: "foo", Env: "prod", Version: "1.0"},
+			Ti: TracerInfo{Language: "UNKNOWN", TracerVersion: "UNKNOWN", LanguageVersion: "UNKNOWN"},
+		},
+		ignored: true,
+	}, data)
 }

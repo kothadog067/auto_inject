@@ -7,10 +7,9 @@ import (
 )
 
 type MetricSender struct {
-	LocalTelemetry *LocalTelemetryClient
-	// InstruTelClient *InstruTelClient
-	seqID       int64
-	StatsClient StatClient
+	seqID           int64
+	StatsClient     StatClient
+	TelemetryClient *LocalTelemetryClient
 }
 
 // Success is called to report that a tracer injection was successful.
@@ -19,7 +18,7 @@ func (ms *MetricSender) Success(ctx context.Context, platform Platform, info Tel
 }
 
 func (ms *MetricSender) doSend(ctx context.Context, platform Platform, info TelemetryInfo, status string) (err error) {
-	insrTelErr := ms.LocalTelemetry.WriteStatus(status)
+	insrTelErr := ms.TelemetryClient.WriteStatus(status)
 	// send user-visible information about lib injection via the agent
 	statsdErr := ms.StatsClient.Count(fmt.Sprintf("datadog.apm.%s_lib_injection.%s", platform, status),
 		1,

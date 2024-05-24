@@ -1,10 +1,20 @@
 package preload_go
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"slices"
+	"sync"
 	"testing"
+	"time"
 
+	"github.com/DataDog/datadog-go/v5/statsd"
 	"github.com/google/go-cmp/cmp/cmpopts"
 
 	"github.com/datadog/preload_go/telemetry"
@@ -13,553 +23,426 @@ import (
 	"go.uber.org/zap"
 )
 
-// func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
-// 	cle := NewCommandLineEvaluator(zap.NewNop(), Discard, telemetry.Docker, IgnoredArguments{})
-// 	tempDir := t.TempDir()
-// 	var cr ConfigReader = DefaultConfigReader{}
-// 	data := []struct {
-// 		name          string
-// 		langName      string
-// 		target        string
-// 		cr            ConfigReader
-// 		pi            ProcessInfo
-// 		configProps   *ConfigProps
-// 		pir           ProcessInfoResult
-// 		errMsg        string
-// 		telemetryInfo *telemetry.Request
-// 		countInfo     *statsData
-// 	}{
-// 		{
-// 			name:     "java",
-// 			langName: "java",
-// 			target:   "",
-// 			pi: ProcessInfo{
-// 				FileName: "java",
-// 				Args:     []string{"java", "-jar", "foo.jar"},
-// 			},
-// 			pir: ProcessInfoResult{
-// 				ProcessInfo: ProcessInfo{
-// 					FileName: "java",
-// 					Args:     []string{"java", "-jar", "foo.jar"},
-// 					Envs: []string{
-// 						"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
-// 						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
-// 						"DD_TRACE_ENABLED=true", "DD_LOGS_INJECTION=true",
-// 						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
-// 						"DD_TAGS=_dd.injection.mode:docker",
-// 						"DD_INJECTION_ENABLED=tracer",
-// 					},
-// 				},
-// 				Found: true,
-// 			},
-// 			errMsg: "",
-// 			telemetryInfo: &telemetry.Request{
-// 				APIVersion:  "v1",
-// 				RequestType: "generate-metrics",
-// 				SeqID:       1,
-// 				Application: telemetry.Application{ServiceName: "UNKNOWN", Env: "", ServiceVersion: "", TracerVersion: "UNKNOWN", LanguageName: "jvm", LanguageVersion: "UNKNOWN"},
-// 				Payload: &telemetry.Metrics{
-// 					Namespace:   "tracers",
-// 					LibLanguage: "jvm",
-// 					LibVersion:  "UNKNOWN",
-// 					Series: []telemetry.Series{
-// 						{
-// 							Metric: "docker_lib_injection.success",
-// 							Type:   "count",
-// 							Common: true,
-// 						},
-// 					},
-// 				},
-// 				Debug: false},
-// 			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.success", Value: 1, Tags: []string{"language:jvm", "version:UNKNOWN"}, Rate: 1},
-// 		},
-// 		{
-// 			name:     "java_ignore",
-// 			langName: "java",
-// 			target:   "",
-// 			pi: ProcessInfo{
-// 				FileName: "java",
-// 				Args:     []string{"java", "-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar", "-jar", "foo.jar"},
-// 			},
-// 			pir:           ProcessInfoResult{},
-// 			errMsg:        "skipping due to ignore rules for language java",
-// 			telemetryInfo: nil,
-// 			countInfo:     nil,
-// 		},
-// 		{
-// 			name:     "java_already_injection_enabled",
-// 			langName: "java",
-// 			target:   "",
-// 			pi: ProcessInfo{
-// 				FileName: "java",
-// 				Args:     []string{"java", "-jar", "foo.jar"},
-// 				Envs:     []string{"DD_SERVICE=foo", "DD_INJECTION_ENABLED=tracer,service_name"},
-// 			},
-// 			pir: ProcessInfoResult{
-// 				ProcessInfo: ProcessInfo{
-// 					FileName: "java",
-// 					Args:     []string{"java", "-jar", "foo.jar"},
-// 					Envs: []string{
-// 						"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
-// 						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
-// 						"DD_TRACE_ENABLED=true", "DD_LOGS_INJECTION=true",
-// 						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
-// 						"DD_TAGS=_dd.injection.mode:docker",
-// 						"DD_INJECTION_ENABLED=service_name,tracer",
-// 						"DD_SERVICE=foo",
-// 					},
-// 				},
-// 				Found: true,
-// 			},
-// 			errMsg: "",
-// 			telemetryInfo: &telemetry.Request{
-// 				APIVersion:  "v1",
-// 				RequestType: "generate-metrics",
-// 				SeqID:       1,
-// 				Application: telemetry.Application{ServiceName: "UNKNOWN", Env: "", ServiceVersion: "", TracerVersion: "UNKNOWN", LanguageName: "jvm", LanguageVersion: "UNKNOWN"},
-// 				Payload: &telemetry.Metrics{
-// 					Namespace:   "tracers",
-// 					LibLanguage: "jvm",
-// 					LibVersion:  "UNKNOWN",
-// 					Series: []telemetry.Series{
-// 						{
-// 							Metric: "docker_lib_injection.success",
-// 							Type:   "count",
-// 							Common: true,
-// 						},
-// 					},
-// 				},
-// 				Debug: false},
-// 			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.success", Value: 1, Tags: []string{"language:jvm", "version:UNKNOWN"}, Rate: 1},
-// 		},
-// 		{
-// 			name:     "java_tomcat",
-// 			langName: "java",
-// 			target:   "",
-// 			configProps: &ConfigProps{
-// 				ServiceNameGenerated: true,
-// 				ServiceProps: ServiceProps{
-// 					DDName:    "catalina",
-// 					ConfigKey: "catalina",
-// 				},
-// 			},
-// 			pi: ProcessInfo{
-// 				FileName: "java",
-// 				Args:     []string{"/usr/bin/java", "-Djava.util.logging.config.file=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/conf/logging.properties", "-Djava.util.logging.manager=org.apache.juli.ClassLoaderLogManager", "-Djdk.tls.ephemeralDHKeySize=2048", "-Djava.protocol.handler.pkgs=org.apache.catalina.webresources", "-Dorg.apache.catalina.security.SecurityListener.UMASK=0027", "-Dignore.endorsed.dirs=", "-classpath", "/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/bin/bootstrap.jar:/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/bin/tomcat-juli.jar", "-Dcatalina.base=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63", "-Dcatalina.home=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63", "-Djava.io.tmpdir=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/temp", "org.apache.catalina.startup.Bootstrap", "start"},
-// 			},
-// 			pir: ProcessInfoResult{
-// 				ProcessInfo: ProcessInfo{
-// 					FileName: "java",
-// 					Args:     []string{"/usr/bin/java", "-Djava.util.logging.config.file=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/conf/logging.properties", "-Djava.util.logging.manager=org.apache.juli.ClassLoaderLogManager", "-Djdk.tls.ephemeralDHKeySize=2048", "-Djava.protocol.handler.pkgs=org.apache.catalina.webresources", "-Dorg.apache.catalina.security.SecurityListener.UMASK=0027", "-Dignore.endorsed.dirs=", "-classpath", "/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/bin/bootstrap.jar:/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/bin/tomcat-juli.jar", "-Dcatalina.base=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63", "-Dcatalina.home=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63", "-Djava.io.tmpdir=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/temp", "org.apache.catalina.startup.Bootstrap", "start"},
-// 					Envs: []string{
-// 						"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
-// 						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
-// 						"DD_TRACE_ENABLED=true", "DD_LOGS_INJECTION=true",
-// 						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
-// 						"DD_TAGS=_dd.injection.mode:docker",
-// 						"DD_INJECTION_ENABLED=tracer",
-// 					},
-// 				},
-// 				Found: true,
-// 			},
-// 			errMsg: "",
-// 			telemetryInfo: &telemetry.Request{
-// 				APIVersion:  "v1",
-// 				RequestType: "generate-metrics",
-// 				SeqID:       1,
-// 				Application: telemetry.Application{ServiceName: "catalina", Env: "", ServiceVersion: "", TracerVersion: "UNKNOWN", LanguageName: "jvm", LanguageVersion: "UNKNOWN"},
-// 				Payload: &telemetry.Metrics{
-// 					Namespace:   "tracers",
-// 					LibLanguage: "jvm",
-// 					LibVersion:  "UNKNOWN",
-// 					Series: []telemetry.Series{
-// 						{
-// 							Metric: "docker_lib_injection.success",
-// 							Type:   "count",
-// 							Common: true,
-// 						},
-// 					},
-// 				},
-// 				Debug: false},
-// 			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.success", Value: 1, Tags: []string{"language:jvm", "version:UNKNOWN"}, Rate: 1},
-// 		},
-// 		{
-// 			name:     "java_with_dd_tags",
-// 			langName: "java",
-// 			target:   "",
-// 			cr: TestConfigReader{
-// 				func(props ConfigProps) (Config, error) {
-// 					cfg, _ := DefaultConfigReader{}.GetConfig(context.Background(), ConfigProps{})
-// 					cfg.TracingTags = append(cfg.TracingTags, "a:b")
-// 					return cfg, nil
-// 				},
-// 			},
-// 			pi: ProcessInfo{
-// 				FileName: "java",
-// 				Args:     []string{"java", "-jar", "foo.jar"},
-// 			},
-// 			pir: ProcessInfoResult{
-// 				ProcessInfo: ProcessInfo{
-// 					FileName: "java",
-// 					Args:     []string{"java", "-jar", "foo.jar"},
-// 					Envs: []string{
-// 						"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
-// 						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
-// 						"DD_TRACE_ENABLED=true", "DD_LOGS_INJECTION=true",
-// 						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
-// 						"DD_TAGS=a:b,_dd.injection.mode:docker",
-// 						"DD_INJECTION_ENABLED=tracer",
-// 					},
-// 				},
-// 				Found: true,
-// 			},
-// 			errMsg: "",
-// 			telemetryInfo: &telemetry.Request{
-// 				APIVersion:  "v1",
-// 				RequestType: "generate-metrics",
-// 				SeqID:       1,
-// 				Application: telemetry.Application{ServiceName: "UNKNOWN", Env: "", ServiceVersion: "", TracerVersion: "UNKNOWN", LanguageName: "jvm", LanguageVersion: "UNKNOWN"},
-// 				Payload: &telemetry.Metrics{
-// 					Namespace:   "tracers",
-// 					LibLanguage: "jvm",
-// 					LibVersion:  "UNKNOWN",
-// 					Series: []telemetry.Series{
-// 						{
-// 							Metric: "docker_lib_injection.success",
-// 							Type:   "count",
-// 							Common: true,
-// 						},
-// 					},
-// 				},
-// 				Debug: false},
-// 			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.success", Value: 1, Tags: []string{"language:jvm", "version:UNKNOWN"}, Rate: 1},
-// 		},
-// 		{
-// 			name:     "java_bad",
-// 			langName: "java",
-// 			target:   "no_such_file",
-// 			pi: ProcessInfo{
-// 				FileName: "java",
-// 				Args:     []string{"java", "-jar", "foo.jar"},
-// 			},
-// 			pir: ProcessInfoResult{
-// 				ProcessInfo: ProcessInfo{},
-// 				Found:       false,
-// 			},
-// 			errMsg: "java: no language support found",
-// 			telemetryInfo: &telemetry.Request{
-// 				APIVersion:  "v1",
-// 				RequestType: "generate-metrics",
-// 				SeqID:       1,
-// 				Application: telemetry.Application{ServiceName: "UNKNOWN", Env: "", ServiceVersion: "", TracerVersion: "UNKNOWN", LanguageName: "jvm", LanguageVersion: "UNKNOWN"},
-// 				Payload: &telemetry.Metrics{
-// 					Namespace:   "tracers",
-// 					LibLanguage: "jvm",
-// 					LibVersion:  "UNKNOWN",
-// 					Series: []telemetry.Series{
-// 						{
-// 							Metric: "docker_lib_injection.failure",
-// 							Type:   "count",
-// 							Common: true,
-// 						},
-// 					},
-// 				},
-// 				Debug: false},
-// 			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.failure", Value: 1, Tags: []string{"language:jvm", "version:UNKNOWN"}, Rate: 1},
-// 		},
-// 		{
-// 			name:     "node_bad",
-// 			langName: "node",
-// 			target:   "no_such_file",
-// 			pi: ProcessInfo{
-// 				FileName: "node",
-// 				Args:     []string{"node", "index.js"},
-// 			},
-// 			pir: ProcessInfoResult{
-// 				ProcessInfo: ProcessInfo{},
-// 				Found:       false,
-// 			},
-// 			errMsg:    "node: no language support found",
-// 			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.failure", Value: 1, Tags: []string{"language:nodejs", "version:UNKNOWN"}, Rate: 1},
-// 			telemetryInfo: &telemetry.Request{
-// 				APIVersion:  "v1",
-// 				RequestType: "generate-metrics",
-// 				SeqID:       1,
-// 				Application: telemetry.Application{ServiceName: "UNKNOWN", Env: "", ServiceVersion: "", TracerVersion: "UNKNOWN", LanguageName: "nodejs", LanguageVersion: "UNKNOWN"},
-// 				Payload: &telemetry.Metrics{
-// 					Namespace:   "tracers",
-// 					LibLanguage: "nodejs",
-// 					LibVersion:  "UNKNOWN",
-// 					Series: []telemetry.Series{
-// 						{
-// 							Metric: "docker_lib_injection.failure",
-// 							Type:   "count",
-// 							Common: true,
-// 						},
-// 					},
-// 				},
-// 				Debug: false},
-// 		},
-// 		{
-// 			name:     "nodemon_bad",
-// 			langName: "nodemon",
-// 			target:   "no_such_file",
-// 			pi: ProcessInfo{
-// 				FileName: "node",
-// 				Args:     []string{"nodemon", "index.js"},
-// 			},
-// 			pir: ProcessInfoResult{
-// 				ProcessInfo: ProcessInfo{},
-// 				Found:       false,
-// 			},
-// 			errMsg:    "nodemon: no language support found",
-// 			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.failure", Value: 1, Tags: []string{"language:nodejs", "version:UNKNOWN"}, Rate: 1},
-// 			telemetryInfo: &telemetry.Request{
-// 				APIVersion:  "v1",
-// 				RequestType: "generate-metrics",
-// 				SeqID:       1,
-// 				Application: telemetry.Application{ServiceName: "UNKNOWN", Env: "", ServiceVersion: "", TracerVersion: "UNKNOWN", LanguageName: "nodejs", LanguageVersion: "UNKNOWN"},
-// 				Payload: &telemetry.Metrics{
-// 					Namespace:   "tracers",
-// 					LibLanguage: "nodejs",
-// 					LibVersion:  "UNKNOWN",
-// 					Series: []telemetry.Series{
-// 						{
-// 							Metric: "docker_lib_injection.failure",
-// 							Type:   "count",
-// 							Common: true,
-// 						},
-// 					},
-// 				},
-// 				Debug: false},
-// 		},
-// 		{
-// 			name:     "dotnet_bad",
-// 			langName: "dotnet",
-// 			target:   "no_such_file",
-// 			pi: ProcessInfo{
-// 				FileName: "node",
-// 				Args:     []string{"dotnet", "foo"},
-// 				FindFile: findFile,
-// 			},
-// 			pir: ProcessInfoResult{
-// 				ProcessInfo: ProcessInfo{},
-// 				Found:       false,
-// 			},
-// 			errMsg:    "dotnet: no language support found",
-// 			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.failure", Value: 1, Tags: []string{"language:dotnet", "version:UNKNOWN"}, Rate: 1},
-// 			telemetryInfo: &telemetry.Request{
-// 				APIVersion:  "v1",
-// 				RequestType: "generate-metrics",
-// 				SeqID:       1,
-// 				Application: telemetry.Application{ServiceName: "UNKNOWN", Env: "", ServiceVersion: "", TracerVersion: "UNKNOWN", LanguageName: "dotnet", LanguageVersion: "UNKNOWN"},
-// 				Payload: &telemetry.Metrics{
-// 					Namespace:   "tracers",
-// 					LibLanguage: "dotnet",
-// 					LibVersion:  "UNKNOWN",
-// 					Series: []telemetry.Series{
-// 						{
-// 							Metric: "docker_lib_injection.failure",
-// 							Type:   "count",
-// 							Common: true,
-// 						},
-// 					},
-// 				},
-// 				Debug: false},
-// 		},
-// 		{
-// 			name:     "python_bad",
-// 			langName: "python",
-// 			target:   "no_such_file",
-// 			pi: ProcessInfo{
-// 				FileName: "python",
-// 				Args:     []string{"python", "foo.py"},
-// 			},
-// 			pir: ProcessInfoResult{
-// 				ProcessInfo: ProcessInfo{},
-// 				Found:       false,
-// 			},
-// 			errMsg:    "python: no language support found",
-// 			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.failure", Value: 1, Tags: []string{"language:python", "version:UNKNOWN"}, Rate: 1},
-// 			telemetryInfo: &telemetry.Request{
-// 				APIVersion:  "v1",
-// 				RequestType: "generate-metrics",
-// 				SeqID:       1,
-// 				Application: telemetry.Application{ServiceName: "UNKNOWN", Env: "", ServiceVersion: "", TracerVersion: "UNKNOWN", LanguageName: "python", LanguageVersion: "UNKNOWN"},
-// 				Payload: &telemetry.Metrics{
-// 					Namespace:   "tracers",
-// 					LibLanguage: "python",
-// 					LibVersion:  "UNKNOWN",
-// 					Series: []telemetry.Series{
-// 						{
-// 							Metric: "docker_lib_injection.failure",
-// 							Type:   "count",
-// 							Common: true,
-// 						},
-// 					},
-// 				},
-// 				Debug: false},
-// 		},
-// 		{
-// 			name:     "python3_bad",
-// 			langName: "python3",
-// 			target:   "no_such_file",
-// 			pi: ProcessInfo{
-// 				FileName: "python3",
-// 				Args:     []string{"python3", "foo.py"},
-// 			},
-// 			pir: ProcessInfoResult{
-// 				ProcessInfo: ProcessInfo{},
-// 				Found:       false,
-// 			},
-// 			errMsg:    "python3: no language support found",
-// 			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.failure", Value: 1, Tags: []string{"language:python", "version:UNKNOWN"}, Rate: 1},
-// 			telemetryInfo: &telemetry.Request{
-// 				APIVersion:  "v1",
-// 				RequestType: "generate-metrics",
-// 				SeqID:       1,
-// 				Application: telemetry.Application{ServiceName: "UNKNOWN", Env: "", ServiceVersion: "", TracerVersion: "UNKNOWN", LanguageName: "python", LanguageVersion: "UNKNOWN"},
-// 				Payload: &telemetry.Metrics{
-// 					Namespace:   "tracers",
-// 					LibLanguage: "python",
-// 					LibVersion:  "UNKNOWN",
-// 					Series: []telemetry.Series{
-// 						{
-// 							Metric: "docker_lib_injection.failure",
-// 							Type:   "count",
-// 							Common: true,
-// 						},
-// 					},
-// 				},
-// 				Debug: false},
-// 		},
-// 		{
-// 			name:     "BuildPackJava",
-// 			langName: "buildpackjava",
-// 			target:   "",
-// 			pi: ProcessInfo{
-// 				FileName: "/cnb/process/web",
-// 				Args:     []string{"/cnb/process/web"},
-// 			},
-// 			configProps: &ConfigProps{
-// 				Env: "dev",
-// 				ServiceProps: ServiceProps{
-// 					DDName:    "test-image",
-// 					ConfigKey: "test-image",
-// 				},
-// 				Version: "0.1",
-// 				ContainerProps: ContainerProps{
-// 					Labels: map[string]string{
-// 						"io.buildpacks.build.metadata": `{"buildpacks":[{"id":"paketo-buildpacks/ca-certificates","version":"3.6.0","homepage":"https://github.com/paketo-buildpacks/ca-certificates"},{"id":"paketo-buildpacks/bellsoft-liberica","version":"9.11.0","homepage":"https://github.com/paketo-buildpacks/bellsoft-liberica"},{"id":"paketo-buildpacks/syft","version":"1.26.0","homepage":"https://github.com/paketo-buildpacks/syft"},{"id":"paketo-buildpacks/executable-jar","version":"6.6.2","homepage":"https://github.com/paketo-buildpacks/executable-jar"},{"id":"paketo-buildpacks/dist-zip","version":"5.5.2","homepage":"https://github.com/paketo-buildpacks/dist-zip"},{"id":"paketo-buildpacks/spring-boot","version":"5.23.0","homepage":"https://github.com/paketo-buildpacks/spring-boot"}],"launcher":{"version":"0.16.0","source":{"git":{"repository":"github.com/buildpacks/lifecycle","commit":"1398dfa3"}}},"processes":[{"type":"executable-jar","command":"java","args":["org.springframework.boot.loader.JarLauncher"],"direct":true,"buildpackID":"paketo-buildpacks/executable-jar"},{"type":"task","command":"java","args":["org.springframework.boot.loader.JarLauncher"],"direct":true,"buildpackID":"paketo-buildpacks/executable-jar"},{"type":"web","command":"java","args":["org.springframework.boot.loader.JarLauncher"],"direct":true,"buildpackID":"paketo-buildpacks/executable-jar"}],"buildpack-default-process-type":"web"}`,
-// 					},
-// 				},
-// 			},
-// 			pir: ProcessInfoResult{
-// 				ProcessInfo: ProcessInfo{
-// 					FileName: "/cnb/process/web",
-// 					Args:     []string{"/cnb/process/web"},
-// 					Envs: []string{
-// 						fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", LibrariesInstallBase),
-// 						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
-// 						"DD_TRACE_ENABLED=true", "DD_LOGS_INJECTION=true",
-// 						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
-// 						"DD_TAGS=_dd.injection.mode:docker",
-// 						"DD_SERVICE=test-image",
-// 						"DD_ENV=dev",
-// 						"DD_VERSION=0.1",
-// 						"DD_INJECTION_ENABLED=tracer",
-// 					},
-// 				},
-// 				Found: true,
-// 			},
-// 			errMsg: "",
-// 			telemetryInfo: &telemetry.Request{
-// 				APIVersion:  "v1",
-// 				RequestType: "generate-metrics",
-// 				SeqID:       1,
-// 				Application: telemetry.Application{ServiceName: "test-image", Env: "dev", ServiceVersion: "0.1", TracerVersion: "UNKNOWN", LanguageName: "jvm", LanguageVersion: "UNKNOWN"},
-// 				Payload: &telemetry.Metrics{
-// 					Namespace:   "tracers",
-// 					LibLanguage: "jvm",
-// 					LibVersion:  "UNKNOWN",
-// 					Series: []telemetry.Series{
-// 						{
-// 							Metric: "docker_lib_injection.success",
-// 							Type:   "count",
-// 							Common: true,
-// 						},
-// 					},
-// 				},
-// 				Debug: false},
-// 			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.success", Value: 1, Tags: []string{"language:jvm", "version:UNKNOWN"}, Rate: 1},
-// 		},
-// 	}
-// 	for _, d := range data {
-// 		t.Run(d.name, func(t *testing.T) {
-// 			if d.target != "" {
-// 				cle.InstallationLocations[d.langName] = d.target
-// 			} else {
-// 				cle.InstallationLocations[d.langName] = tempDir
-// 			}
-// 			curCr := cr
-// 			if d.cr != nil {
-// 				curCr = d.cr
-// 			}
-// 			curConfigProps := d.configProps
-// 			if curConfigProps == nil {
-// 				curConfigProps = &ConfigProps{}
-// 			}
-// 			// clear each time
-// 			cle.MS.InstruTelClient = &telemetry.InstruTelClient{
-// 				Submitter: &captureClient{},
-// 				Logger:    zap.NewNop(),
-// 			}
-// 			cle.MS.StatsClient = &captureStatsClient{}
-// 			pir, err := cle.Process(context.Background(), *curConfigProps, d.pi, curCr)
-// 			var errMsg string
-// 			if err != nil {
-// 				errMsg = err.Error()
-// 			}
-// 			if diff := cmp.Diff(pir, d.pir, cmp.Comparer(pirComparator)); diff != "" {
-// 				t.Error(diff)
-// 			}
-// 			if diff := cmp.Diff(errMsg, d.errMsg); diff != "" {
-// 				t.Error(diff)
-// 			}
-// 			// check the telemetry
-// 			telemetrySent := cle.MS.InstruTelClient.Submitter.(*captureClient).sent
-// 			statsSent := cle.MS.StatsClient.(*captureStatsClient).sent
-// 			fmt.Printf("%#v\n", telemetrySent)
-// 			fmt.Printf("%#v\n", statsSent)
+func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
+	cle := NewCommandLineEvaluator(zap.NewNop(), telemetry.NewNoopLocalClient(), telemetry.Docker, IgnoredArguments{})
+	tempDir := t.TempDir()
+	var cr ConfigReader = DefaultConfigReader{}
+	data := []struct {
+		name          string
+		langName      string
+		target        string
+		cr            ConfigReader
+		pi            ProcessInfo
+		configProps   *ConfigProps
+		pir           ProcessInfoResult
+		errMsg        string
+		telemetryInfo []byte
+		countInfo     *statsData
+	}{
+		{
+			name:     "java",
+			langName: "java",
+			target:   "",
+			pi: ProcessInfo{
+				FileName: "java",
+				Args:     []string{"java", "-jar", "foo.jar"},
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "java",
+					Args:     []string{"java", "-jar", "foo.jar"},
+					Envs: []string{
+						"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
+						"DD_TRACE_ENABLED=true", "DD_LOGS_INJECTION=true",
+						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
+						"DD_TAGS=_dd.injection.mode:docker",
+						"DD_INJECTION_ENABLED=tracer",
+					},
+				},
+				Found: true,
+			},
+			errMsg: "",
+			telemetryInfo: concatBytes(
+				telemetry.SERVICE_INFO_MARKER, "{\"Service\":\"\",\"Env\":\"\",\"Version\":\"\"}\n",
+				telemetry.LANG_MARKER, "\"java\"\n",
+				telemetry.TRACER_VERSION_MARKER, "\"\"\n",
+				telemetry.STATUS_MARKER, "\"success\"\n",
+			),
+			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.success", Value: 1, Tags: []string{"language:jvm", "version:UNKNOWN"}, Rate: 1},
+		},
+		{
+			name:     "java_ignore",
+			langName: "java",
+			target:   "",
+			pi: ProcessInfo{
+				FileName: "java",
+				Args:     []string{"java", "-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar", "-jar", "foo.jar"},
+			},
+			pir:    ProcessInfoResult{},
+			errMsg: "skipping due to ignore rules for language java",
+			telemetryInfo: concatBytes(
+				telemetry.SERVICE_INFO_MARKER, "{\"Service\":\"\",\"Env\":\"\",\"Version\":\"\"}\n",
+				telemetry.LANG_MARKER, "\"java\"\n",
+				telemetry.IGNORED, "\n",
+			),
+			countInfo: nil,
+		},
+		{
+			name:     "java_already_injection_enabled",
+			langName: "java",
+			target:   "",
+			pi: ProcessInfo{
+				FileName: "java",
+				Args:     []string{"java", "-jar", "foo.jar"},
+				Envs:     []string{"DD_SERVICE=foo", "DD_INJECTION_ENABLED=tracer,service_name"},
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "java",
+					Args:     []string{"java", "-jar", "foo.jar"},
+					Envs: []string{
+						"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
+						"DD_TRACE_ENABLED=true", "DD_LOGS_INJECTION=true",
+						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
+						"DD_TAGS=_dd.injection.mode:docker",
+						"DD_INJECTION_ENABLED=service_name,tracer",
+						"DD_SERVICE=foo",
+					},
+				},
+				Found: true,
+			},
+			errMsg: "",
+			telemetryInfo: concatBytes(
+				telemetry.SERVICE_INFO_MARKER, "{\"Service\":\"\",\"Env\":\"\",\"Version\":\"\"}\n",
+				telemetry.LANG_MARKER, "\"java\"\n",
+				telemetry.TRACER_VERSION_MARKER, "\"\"\n",
+				telemetry.STATUS_MARKER, "\"success\"\n",
+			),
+			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.success", Value: 1, Tags: []string{"language:jvm", "version:UNKNOWN"}, Rate: 1},
+		},
+		{
+			name:     "java_tomcat",
+			langName: "java",
+			target:   "",
+			configProps: &ConfigProps{
+				ServiceNameGenerated: true,
+				ServiceProps: ServiceProps{
+					DDName:    "catalina",
+					ConfigKey: "catalina",
+				},
+			},
+			pi: ProcessInfo{
+				FileName: "java",
+				Args:     []string{"/usr/bin/java", "-Djava.util.logging.config.file=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/conf/logging.properties", "-Djava.util.logging.manager=org.apache.juli.ClassLoaderLogManager", "-Djdk.tls.ephemeralDHKeySize=2048", "-Djava.protocol.handler.pkgs=org.apache.catalina.webresources", "-Dorg.apache.catalina.security.SecurityListener.UMASK=0027", "-Dignore.endorsed.dirs=", "-classpath", "/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/bin/bootstrap.jar:/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/bin/tomcat-juli.jar", "-Dcatalina.base=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63", "-Dcatalina.home=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63", "-Djava.io.tmpdir=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/temp", "org.apache.catalina.startup.Bootstrap", "start"},
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "java",
+					Args:     []string{"/usr/bin/java", "-Djava.util.logging.config.file=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/conf/logging.properties", "-Djava.util.logging.manager=org.apache.juli.ClassLoaderLogManager", "-Djdk.tls.ephemeralDHKeySize=2048", "-Djava.protocol.handler.pkgs=org.apache.catalina.webresources", "-Dorg.apache.catalina.security.SecurityListener.UMASK=0027", "-Dignore.endorsed.dirs=", "-classpath", "/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/bin/bootstrap.jar:/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/bin/tomcat-juli.jar", "-Dcatalina.base=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63", "-Dcatalina.home=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63", "-Djava.io.tmpdir=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/temp", "org.apache.catalina.startup.Bootstrap", "start"},
+					Envs: []string{
+						"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
+						"DD_TRACE_ENABLED=true", "DD_LOGS_INJECTION=true",
+						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
+						"DD_TAGS=_dd.injection.mode:docker",
+						"DD_INJECTION_ENABLED=tracer",
+					},
+				},
+				Found: true,
+			},
+			errMsg: "",
+			telemetryInfo: concatBytes(
+				telemetry.SERVICE_INFO_MARKER, "{\"Service\":\"catalina\",\"Env\":\"\",\"Version\":\"\"}\n",
+				telemetry.LANG_MARKER, "\"java\"\n",
+				telemetry.TRACER_VERSION_MARKER, "\"\"\n",
+				telemetry.STATUS_MARKER, "\"success\"\n",
+			),
+			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.success", Value: 1, Tags: []string{"language:jvm", "version:UNKNOWN"}, Rate: 1},
+		},
+		{
+			name:     "java_with_dd_tags",
+			langName: "java",
+			target:   "",
+			cr: TestConfigReader{
+				func(props ConfigProps) (Config, error) {
+					cfg, _ := DefaultConfigReader{}.GetConfig(context.Background(), ConfigProps{})
+					cfg.TracingTags = append(cfg.TracingTags, "a:b")
+					return cfg, nil
+				},
+			},
+			pi: ProcessInfo{
+				FileName: "java",
+				Args:     []string{"java", "-jar", "foo.jar"},
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "java",
+					Args:     []string{"java", "-jar", "foo.jar"},
+					Envs: []string{
+						"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
+						"DD_TRACE_ENABLED=true", "DD_LOGS_INJECTION=true",
+						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
+						"DD_TAGS=a:b,_dd.injection.mode:docker",
+						"DD_INJECTION_ENABLED=tracer",
+					},
+				},
+				Found: true,
+			},
+			errMsg: "",
+			telemetryInfo: concatBytes(
+				telemetry.SERVICE_INFO_MARKER, "{\"Service\":\"\",\"Env\":\"\",\"Version\":\"\"}\n",
+				telemetry.LANG_MARKER, "\"java\"\n",
+				telemetry.TRACER_VERSION_MARKER, "\"\"\n",
+				telemetry.STATUS_MARKER, "\"success\"\n",
+			),
+			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.success", Value: 1, Tags: []string{"language:jvm", "version:UNKNOWN"}, Rate: 1},
+		},
+		{
+			name:     "java_bad",
+			langName: "java",
+			target:   "no_such_file",
+			pi: ProcessInfo{
+				FileName: "java",
+				Args:     []string{"java", "-jar", "foo.jar"},
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{},
+				Found:       false,
+			},
+			errMsg: "java: no language support found",
+			telemetryInfo: concatBytes(
+				telemetry.SERVICE_INFO_MARKER, "{\"Service\":\"\",\"Env\":\"\",\"Version\":\"\"}\n",
+				telemetry.LANG_MARKER, "\"java\"\n",
+				telemetry.TRACER_VERSION_MARKER, "\"\"\n",
+				telemetry.STATUS_MARKER, "\"failure\"\n",
+			),
+			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.failure", Value: 1, Tags: []string{"language:jvm", "version:UNKNOWN"}, Rate: 1},
+		},
+		{
+			name:     "node_bad",
+			langName: "node",
+			target:   "no_such_file",
+			pi: ProcessInfo{
+				FileName: "node",
+				Args:     []string{"node", "index.js"},
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{},
+				Found:       false,
+			},
+			errMsg:    "node: no language support found",
+			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.failure", Value: 1, Tags: []string{"language:nodejs", "version:UNKNOWN"}, Rate: 1},
+			telemetryInfo: concatBytes(
+				telemetry.SERVICE_INFO_MARKER, "{\"Service\":\"\",\"Env\":\"\",\"Version\":\"\"}\n",
+				telemetry.LANG_MARKER, "\"node\"\n",
+				telemetry.TRACER_VERSION_MARKER, "\"\"\n",
+				telemetry.STATUS_MARKER, "\"failure\"\n",
+			),
+		},
+		{
+			name:     "nodemon_bad",
+			langName: "nodemon",
+			target:   "no_such_file",
+			pi: ProcessInfo{
+				FileName: "node",
+				Args:     []string{"nodemon", "index.js"},
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{},
+				Found:       false,
+			},
+			errMsg:    "nodemon: no language support found",
+			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.failure", Value: 1, Tags: []string{"language:nodejs", "version:UNKNOWN"}, Rate: 1},
+			telemetryInfo: concatBytes(
+				telemetry.SERVICE_INFO_MARKER, "{\"Service\":\"\",\"Env\":\"\",\"Version\":\"\"}\n",
+				telemetry.LANG_MARKER, "\"nodemon\"\n",
+				telemetry.TRACER_VERSION_MARKER, "\"\"\n",
+				telemetry.STATUS_MARKER, "\"failure\"\n",
+			),
+		},
+		{
+			name:     "dotnet_bad",
+			langName: "dotnet",
+			target:   "no_such_file",
+			pi: ProcessInfo{
+				FileName: "node",
+				Args:     []string{"dotnet", "foo"},
+				FindFile: findFile,
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{},
+				Found:       false,
+			},
+			errMsg:    "dotnet: no language support found",
+			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.failure", Value: 1, Tags: []string{"language:dotnet", "version:UNKNOWN"}, Rate: 1},
+			telemetryInfo: concatBytes(
+				telemetry.SERVICE_INFO_MARKER, "{\"Service\":\"\",\"Env\":\"\",\"Version\":\"\"}\n",
+				telemetry.LANG_MARKER, "\"dotnet\"\n",
+				telemetry.TRACER_VERSION_MARKER, "\"\"\n",
+				telemetry.STATUS_MARKER, "\"failure\"\n",
+			),
+		},
+		{
+			name:     "python_bad",
+			langName: "python",
+			target:   "no_such_file",
+			pi: ProcessInfo{
+				FileName: "python",
+				Args:     []string{"python", "foo.py"},
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{},
+				Found:       false,
+			},
+			errMsg:    "python: no language support found",
+			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.failure", Value: 1, Tags: []string{"language:python", "version:UNKNOWN"}, Rate: 1},
+			telemetryInfo: concatBytes(
+				telemetry.SERVICE_INFO_MARKER, "{\"Service\":\"\",\"Env\":\"\",\"Version\":\"\"}\n",
+				telemetry.LANG_MARKER, "\"python\"\n",
+				telemetry.TRACER_VERSION_MARKER, "\"\"\n",
+				telemetry.STATUS_MARKER, "\"failure\"\n",
+			),
+		},
+		{
+			name:     "python3_bad",
+			langName: "python3",
+			target:   "no_such_file",
+			pi: ProcessInfo{
+				FileName: "python3",
+				Args:     []string{"python3", "foo.py"},
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{},
+				Found:       false,
+			},
+			errMsg:    "python3: no language support found",
+			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.failure", Value: 1, Tags: []string{"language:python", "version:UNKNOWN"}, Rate: 1},
+			telemetryInfo: concatBytes(
+				telemetry.SERVICE_INFO_MARKER, "{\"Service\":\"\",\"Env\":\"\",\"Version\":\"\"}\n",
+				telemetry.LANG_MARKER, "\"python3\"\n",
+				telemetry.TRACER_VERSION_MARKER, "\"\"\n",
+				telemetry.STATUS_MARKER, "\"failure\"\n",
+			),
+		},
+		{
+			name:     "BuildPackJava",
+			langName: "buildpackjava",
+			target:   "",
+			pi: ProcessInfo{
+				FileName: "/cnb/process/web",
+				Args:     []string{"/cnb/process/web"},
+			},
+			configProps: &ConfigProps{
+				Env: "dev",
+				ServiceProps: ServiceProps{
+					DDName:    "test-image",
+					ConfigKey: "test-image",
+				},
+				Version: "0.1",
+				ContainerProps: ContainerProps{
+					Labels: map[string]string{
+						"io.buildpacks.build.metadata": `{"buildpacks":[{"id":"paketo-buildpacks/ca-certificates","version":"3.6.0","homepage":"https://github.com/paketo-buildpacks/ca-certificates"},{"id":"paketo-buildpacks/bellsoft-liberica","version":"9.11.0","homepage":"https://github.com/paketo-buildpacks/bellsoft-liberica"},{"id":"paketo-buildpacks/syft","version":"1.26.0","homepage":"https://github.com/paketo-buildpacks/syft"},{"id":"paketo-buildpacks/executable-jar","version":"6.6.2","homepage":"https://github.com/paketo-buildpacks/executable-jar"},{"id":"paketo-buildpacks/dist-zip","version":"5.5.2","homepage":"https://github.com/paketo-buildpacks/dist-zip"},{"id":"paketo-buildpacks/spring-boot","version":"5.23.0","homepage":"https://github.com/paketo-buildpacks/spring-boot"}],"launcher":{"version":"0.16.0","source":{"git":{"repository":"github.com/buildpacks/lifecycle","commit":"1398dfa3"}}},"processes":[{"type":"executable-jar","command":"java","args":["org.springframework.boot.loader.JarLauncher"],"direct":true,"buildpackID":"paketo-buildpacks/executable-jar"},{"type":"task","command":"java","args":["org.springframework.boot.loader.JarLauncher"],"direct":true,"buildpackID":"paketo-buildpacks/executable-jar"},{"type":"web","command":"java","args":["org.springframework.boot.loader.JarLauncher"],"direct":true,"buildpackID":"paketo-buildpacks/executable-jar"}],"buildpack-default-process-type":"web"}`,
+					},
+				},
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "/cnb/process/web",
+					Args:     []string{"/cnb/process/web"},
+					Envs: []string{
+						fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", LibrariesInstallBase),
+						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
+						"DD_TRACE_ENABLED=true", "DD_LOGS_INJECTION=true",
+						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
+						"DD_TAGS=_dd.injection.mode:docker",
+						"DD_SERVICE=test-image",
+						"DD_ENV=dev",
+						"DD_VERSION=0.1",
+						"DD_INJECTION_ENABLED=tracer",
+					},
+				},
+				Found: true,
+			},
+			errMsg: "",
+			telemetryInfo: concatBytes(
+				telemetry.SERVICE_INFO_MARKER, "{\"Service\":\"test-image\",\"Env\":\"dev\",\"Version\":\"0.1\"}\n",
+				telemetry.LANG_MARKER, "\"buildpackjava\"\n",
+				telemetry.TRACER_VERSION_MARKER, "\"\"\n",
+				telemetry.STATUS_MARKER, "\"success\"\n",
+			),
+			countInfo: &statsData{Name: "datadog.apm.docker_lib_injection.success", Value: 1, Tags: []string{"language:jvm", "version:UNKNOWN"}, Rate: 1},
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			if d.target != "" {
+				cle.InstallationLocations[d.langName] = d.target
+			} else {
+				cle.InstallationLocations[d.langName] = tempDir
+			}
+			curCr := cr
+			if d.cr != nil {
+				curCr = d.cr
+			}
+			curConfigProps := d.configProps
+			if curConfigProps == nil {
+				curConfigProps = &ConfigProps{}
+			}
+			// clear each time
+			cle.MS.TelemetryClient = telemetry.NewCaptureLocalClient()
+			cle.MS.StatsClient = &captureStatsClient{}
+			pir, err := cle.Process(context.Background(), *curConfigProps, d.pi, curCr)
+			var errMsg string
+			if err != nil {
+				errMsg = err.Error()
+			}
+			if diff := cmp.Diff(pir, d.pir, cmp.Comparer(pirComparator)); diff != "" {
+				t.Error(diff)
+			}
+			if diff := cmp.Diff(errMsg, d.errMsg); diff != "" {
+				t.Error(diff)
+			}
+			// check the telemetry
+			telemetrySent := cle.MS.TelemetryClient.Writer.(telemetry.WriterNopCloser).Writer.(*bytes.Buffer).Bytes()
+			statsSent := cle.MS.StatsClient.(*captureStatsClient).sent
+			// fmt.Printf("%#v\n", string(telemetrySent))
+			fmt.Printf("%#v\n", statsSent)
 
-// 			if d.telemetryInfo != nil && len(telemetrySent) > 0 {
-// 				if diff := cmp.Diff(telemetrySent[0], *d.telemetryInfo, cmp.Comparer(telemetryRequestComparator)); diff != "" {
-// 					t.Error(diff)
-// 				}
-// 			} else {
-// 				if d.telemetryInfo == nil && len(telemetrySent) > 0 {
-// 					t.Errorf("unexpected telemetry sent: %#v", telemetrySent)
-// 				}
-// 				if d.telemetryInfo != nil && len(telemetrySent) == 0 {
-// 					t.Errorf("expected telemetry not sent: %#v", d.telemetryInfo)
-// 				}
-// 			}
+			if d.telemetryInfo != nil && len(telemetrySent) > 0 {
+				fmt.Printf("%#v\n", string(telemetrySent))
+				fmt.Printf("%#v\n", string(d.telemetryInfo))
 
-// 			if d.countInfo != nil && len(statsSent) > 0 {
-// 				if diff := cmp.Diff(statsSent[0], *d.countInfo); diff != "" {
-// 					t.Error(diff)
-// 				}
-// 			} else {
-// 				if d.countInfo == nil && len(statsSent) > 0 {
-// 					t.Errorf("unexpected stats sent: %#v", statsSent)
-// 				}
-// 				if d.countInfo != nil && len(statsSent) == 0 {
-// 					t.Errorf("expected stats not sent: %#v", d.countInfo)
-// 				}
-// 			}
-// 		})
-// 	}
-// }
+				if diff := cmp.Diff(telemetrySent, d.telemetryInfo); diff != "" {
+					t.Error(diff)
+				}
+			} else {
+				if d.telemetryInfo == nil && len(telemetrySent) > 0 {
+					t.Errorf("unexpected telemetry sent: %#v", telemetrySent)
+				}
+				if d.telemetryInfo != nil && len(telemetrySent) == 0 {
+					t.Errorf("expected telemetry not sent: %#v", d.telemetryInfo)
+				}
+			}
+
+			if d.countInfo != nil && len(statsSent) > 0 {
+				if diff := cmp.Diff(statsSent[0], *d.countInfo); diff != "" {
+					t.Error(diff)
+				}
+			} else {
+				if d.countInfo == nil && len(statsSent) > 0 {
+					t.Errorf("unexpected stats sent: %#v", statsSent)
+				}
+				if d.countInfo != nil && len(statsSent) == 0 {
+					t.Errorf("expected stats not sent: %#v", d.countInfo)
+				}
+			}
+		})
+		// t.Fail()
+	}
+}
 
 func telemetryRequestComparator(a, b telemetry.Request) bool {
 	return a.APIVersion == b.APIVersion &&
@@ -736,197 +619,226 @@ func TestCommandLineEvaluator_buildOutEnvp(t *testing.T) {
 	}
 }
 
-// func TestCle_telementrySender(t *testing.T) {
-// 	var content []byte
-// 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-// 		defer r.Body.Close()
-// 		var err error
-// 		content, err = io.ReadAll(r.Body)
-// 		if err != nil {
-// 			w.WriteHeader(http.StatusBadRequest)
-// 			return
-// 		}
-// 		if bytes.Index(content, []byte("xyzzy")) != -1 {
-// 			w.WriteHeader(http.StatusBadRequest)
-// 			return
-// 		}
-// 		w.WriteHeader(http.StatusOK)
-// 	}))
-// 	defer server.Close()
-// 	c := telemetry.NewClient(telemetry.ClientConfig{
-// 		URL: server.URL,
-// 	}, zap.NewNop())
-// 	c.Submitter.(*telemetry.InstruTelSubmitter).Client = server.Client()
+func TestCle_telementrySender(t *testing.T) {
+	var content []byte
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer r.Body.Close()
+		var err error
+		content, err = io.ReadAll(r.Body)
+		if err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if bytes.Index(content, []byte("xyzzy")) != -1 {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+	c := telemetry.NewClient(telemetry.ClientConfig{
+		URL: server.URL,
+	}, zap.NewNop())
+	c.Submitter.(*telemetry.InstruTelSubmitter).Client = server.Client()
 
-// 	ms := telemetry.MetricSender{
-// 		InstruTelClient: c,
-// 		StatsClient:     &statsd.NoOpClient{},
-// 	}
-// 	cle := CommandLineEvaluator{
-// 		Logger:                zap.NewNop(),
-// 		Languages:             nil,
-// 		InstallationLocations: nil,
-// 		MS:                    ms,
-// 		Platform:              telemetry.Direct,
-// 		Alternatives:          nil,
-// 	}
-// 	data := []struct {
-// 		name            string
-// 		info            telemetry.TelemetryInfo
-// 		infoErr         error
-// 		expectedRequest telemetry.Request
-// 		expectedNil     bool
-// 	}{
-// 		{
-// 			name: "success",
-// 			info: telemetry.TelemetryInfo{
-// 				Si: telemetry.ServiceInfo{
-// 					Service: "my_service",
-// 					Env:     "prod",
-// 					Version: "1.0",
-// 				},
-// 				Ti: telemetry.TracerInfo{
-// 					Language:        "java",
-// 					TracerVersion:   "",
-// 					LanguageVersion: "",
-// 				},
-// 			},
-// 			infoErr: nil,
-// 			expectedRequest: telemetry.Request{
-// 				APIVersion:  "v1",
-// 				RequestType: "generate-metrics",
-// 				SeqID:       1,
-// 				Application: telemetry.Application{
-// 					ServiceName:     "my_service",
-// 					Env:             "prod",
-// 					ServiceVersion:  "1.0",
-// 					TracerVersion:   "UNKNOWN",
-// 					LanguageName:    "jvm",
-// 					LanguageVersion: "UNKNOWN",
-// 				},
-// 				Payload: map[string]any{
-// 					"lib_language": "jvm",
-// 					"lib_version":  "UNKNOWN",
-// 					"namespace":    "tracers",
-// 					"series": []any{
-// 						map[string]any{
-// 							"common": true,
-// 							"metric": "host_lib_injection.success",
-// 							"points": []interface{}{
-// 								[]interface{}{
-// 									1.67155063e+09,
-// 									1,
-// 								},
-// 							},
-// 							"tags": nil,
-// 							"type": "count",
-// 						},
-// 					},
-// 				},
-// 				Debug: false,
-// 			},
-// 		},
-// 		{
-// 			name: "failure",
-// 			info: telemetry.TelemetryInfo{
-// 				Si: telemetry.ServiceInfo{
-// 					Service: "my_service",
-// 					Env:     "prod",
-// 					Version: "1.0",
-// 				},
-// 				Ti: telemetry.TracerInfo{
-// 					Language:        "java",
-// 					TracerVersion:   "",
-// 					LanguageVersion: "",
-// 				},
-// 			},
-// 			infoErr: errors.New("error"),
-// 			expectedRequest: telemetry.Request{
-// 				APIVersion:  "v1",
-// 				RequestType: "generate-metrics",
-// 				SeqID:       2,
-// 				Application: telemetry.Application{
-// 					ServiceName:     "my_service",
-// 					Env:             "prod",
-// 					ServiceVersion:  "1.0",
-// 					TracerVersion:   "UNKNOWN",
-// 					LanguageName:    "jvm",
-// 					LanguageVersion: "UNKNOWN",
-// 				},
-// 				Payload: map[string]any{
-// 					"lib_language": "jvm",
-// 					"lib_version":  "UNKNOWN",
-// 					"namespace":    "tracers",
-// 					"series": []any{
-// 						map[string]any{
-// 							"common": true,
-// 							"metric": "host_lib_injection.failure",
-// 							"points": []interface{}{
-// 								[]interface{}{
-// 									1.67155063e+09,
-// 									1,
-// 								},
-// 							},
-// 							"tags": nil,
-// 							"type": "count",
-// 						},
-// 					},
-// 				},
-// 				Debug: false,
-// 			},
-// 		},
-// 		{
-// 			name: "dont_send",
-// 			info: telemetry.TelemetryInfo{
-// 				Si: telemetry.ServiceInfo{
-// 					Service: "my_service",
-// 					Env:     "prod",
-// 					Version: "1.0",
-// 				},
-// 				Ti: telemetry.TracerInfo{
-// 					Language:        "",
-// 					TracerVersion:   "",
-// 					LanguageVersion: "",
-// 				},
-// 			},
-// 			infoErr:     nil,
-// 			expectedNil: true,
-// 		},
-// 	}
-// 	for _, d := range data {
-// 		t.Run(d.name, func(t *testing.T) {
-// 			content = nil
-// 			cle.telemetrySender(context.Background(), d.info, d.infoErr)
-// 			if d.expectedNil {
-// 				if len(content) != 0 {
-// 					t.Fatal("shouldn't have sent to server")
-// 				}
-// 				return
-// 			}
-// 			var out telemetry.Request
-// 			err := json.Unmarshal(content, &out)
-// 			if err != nil {
-// 				t.Fatal(err)
-// 			}
-// 			if diff := cmp.Diff(out, d.expectedRequest,
-// 				cmp.FilterPath(func(path cmp.Path) bool {
-// 					return path.String() == "TracerTime"
-// 				}, cmp.Ignore()),
-// 				cmp.FilterPath(func(path cmp.Path) bool {
-// 					return path.String() == "RuntimeID"
-// 				}, cmp.Ignore()),
-// 				cmp.FilterPath(func(path cmp.Path) bool {
-// 					return path.String() == "Host"
-// 				}, cmp.Ignore()),
-// 				cmp.FilterPath(func(path cmp.Path) bool {
-// 					return path.GoString() == `{telemetry.Request}.Payload.(map[string]any)["series"].([]any)[0].(map[string]any)["points"].([]any)[0]`
-// 				}, cmp.Ignore(),
-// 				)); diff != "" {
-// 				t.Error(diff)
-// 			}
-// 		})
-// 	}
-// }
+	r, w := io.Pipe()
+	defer r.Close()
+	defer w.Close()
+	telemetrWatcher := telemetry.TelemetryWatcher{
+		Receiver: &telemetry.LocalTelemetryReceiver{
+			Reader: r,
+			Logger: zap.NewNop(),
+		},
+		InstrTelClient: c,
+		Logger:         zap.NewNop(),
+		Platform:       telemetry.Direct,
+	}
+
+	ms := telemetry.MetricSender{
+		TelemetryClient: &telemetry.LocalTelemetryClient{
+			Writer: w,
+		},
+		StatsClient: &statsd.NoOpClient{},
+	}
+	cle := CommandLineEvaluator{
+		Logger:                zap.NewNop(),
+		Languages:             nil,
+		InstallationLocations: nil,
+		MS:                    ms,
+		Platform:              telemetry.Direct,
+		Alternatives:          nil,
+	}
+	data := []struct {
+		name            string
+		info            telemetry.TelemetryInfo
+		infoErr         error
+		expectedRequest telemetry.Request
+		expectedNil     bool
+	}{
+		{
+			name: "success",
+			info: telemetry.TelemetryInfo{
+				Si: telemetry.ServiceInfo{
+					Service: "my_service",
+					Env:     "prod",
+					Version: "1.0",
+				},
+				Ti: telemetry.TracerInfo{
+					Language:        "java",
+					TracerVersion:   "",
+					LanguageVersion: "",
+				},
+			},
+			infoErr: nil,
+			expectedRequest: telemetry.Request{
+				APIVersion:  "v1",
+				RequestType: "generate-metrics",
+				SeqID:       1,
+				Application: telemetry.Application{
+					ServiceName:     "my_service",
+					Env:             "prod",
+					ServiceVersion:  "1.0",
+					TracerVersion:   "UNKNOWN",
+					LanguageName:    "jvm",
+					LanguageVersion: "UNKNOWN",
+				},
+				Payload: map[string]any{
+					"lib_language": "jvm",
+					"lib_version":  "UNKNOWN",
+					"namespace":    "tracers",
+					"series": []any{
+						map[string]any{
+							"common": true,
+							"metric": "host_lib_injection.success",
+							"points": []interface{}{
+								[]interface{}{
+									1.67155063e+09,
+									1,
+								},
+							},
+							"tags": nil,
+							"type": "count",
+						},
+					},
+				},
+				Debug: false,
+			},
+		},
+		{
+			name: "failure",
+			info: telemetry.TelemetryInfo{
+				Si: telemetry.ServiceInfo{
+					Service: "my_service",
+					Env:     "prod",
+					Version: "1.0",
+				},
+				Ti: telemetry.TracerInfo{
+					Language:        "java",
+					TracerVersion:   "UNKNOWN",
+					LanguageVersion: "UNKNOWN",
+				},
+			},
+			infoErr: errors.New("error"),
+			expectedRequest: telemetry.Request{
+				APIVersion:  "v1",
+				RequestType: "generate-metrics",
+				SeqID:       2,
+				Application: telemetry.Application{
+					ServiceName:     "my_service",
+					Env:             "prod",
+					ServiceVersion:  "1.0",
+					TracerVersion:   "UNKNOWN",
+					LanguageName:    "jvm",
+					LanguageVersion: "UNKNOWN",
+				},
+				Payload: map[string]any{
+					"lib_language": "jvm",
+					"lib_version":  "UNKNOWN",
+					"namespace":    "tracers",
+					"series": []any{
+						map[string]any{
+							"common": true,
+							"metric": "host_lib_injection.failure",
+							"points": []interface{}{
+								[]interface{}{
+									1.67155063e+09,
+									1,
+								},
+							},
+							"tags": nil,
+							"type": "count",
+						},
+					},
+				},
+				Debug: false,
+			},
+		},
+		{
+			name: "dont_send",
+			info: telemetry.TelemetryInfo{
+				Si: telemetry.ServiceInfo{
+					Service: "my_service",
+					Env:     "prod",
+					Version: "1.0",
+				},
+				Ti: telemetry.TracerInfo{
+					Language:        "UNKNOWN",
+					TracerVersion:   "UNKNOWN",
+					LanguageVersion: "UNKNOWN",
+				},
+			},
+			infoErr:     nil,
+			expectedNil: true,
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			g := sync.WaitGroup{}
+			g.Add(1)
+			go func() {
+				telemetrWatcher.ForwardTelemetry(context.Background(), time.Second)
+				g.Done()
+			}()
+			content = nil
+			status := "success"
+			if d.infoErr != nil {
+				status = "failure"
+			}
+			cle.MS.TelemetryClient.WriteServiceInfo(d.info.Si)
+			cle.MS.TelemetryClient.WriteLanguage(d.info.Ti.Language)
+			cle.MS.TelemetryClient.WriteLanguageVersion(d.info.Ti.LanguageVersion)
+			cle.MS.TelemetryClient.WriteStatus(status)
+			g.Wait()
+			if d.expectedNil {
+				if len(content) != 0 {
+					t.Fatal("shouldn't have sent to server")
+				}
+				return
+			}
+			var out telemetry.Request
+			err := json.Unmarshal(content, &out)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if diff := cmp.Diff(out, d.expectedRequest,
+				cmp.FilterPath(func(path cmp.Path) bool {
+					return path.String() == "TracerTime"
+				}, cmp.Ignore()),
+				cmp.FilterPath(func(path cmp.Path) bool {
+					return path.String() == "RuntimeID"
+				}, cmp.Ignore()),
+				cmp.FilterPath(func(path cmp.Path) bool {
+					return path.String() == "Host"
+				}, cmp.Ignore()),
+				cmp.FilterPath(func(path cmp.Path) bool {
+					return path.GoString() == `{telemetry.Request}.Payload.(map[string]any)["series"].([]any)[0].(map[string]any)["points"].([]any)[0]`
+				}, cmp.Ignore(),
+				)); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
+}
 
 func buildString(strlen int) string {
 	b := make([]byte, strlen)
@@ -934,4 +846,17 @@ func buildString(strlen int) string {
 		b[i] = byte('A')
 	}
 	return string(b)
+}
+
+func concatBytes(parts ...any) []byte {
+	result := []byte{}
+	for _, p := range parts {
+		switch part := p.(type) {
+		case byte:
+			result = append(result, part)
+		case string:
+			result = append(result, []byte(part)...)
+		}
+	}
+	return result
 }

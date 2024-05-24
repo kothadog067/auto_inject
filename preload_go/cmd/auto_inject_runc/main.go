@@ -43,7 +43,7 @@ func main() {
 
 	cr := buildConfigReader(logger, cfg)
 
-	cle := preload_go.NewCommandLineEvaluator(logger, preload_go.Discard, telemetry.Docker, preload_go.IgnoredArguments{})
+	cle := preload_go.NewCommandLineEvaluator(logger, telemetry.NewNoopLocalClient(), telemetry.Docker, preload_go.IgnoredArguments{})
 
 	cpf := docker.ConfigPropsFinder{
 		Logger:            logger,
