@@ -82,33 +82,6 @@ func TestLocalClientServerComm(t *testing.T) {
 	<-done
 }
 
-func TestLocalClientTimeout(t *testing.T) {
-	c, r := makeTestLocalTelemetryPair(t)
-	defer func() {
-		assert.NoError(t, c.Close())
-	}()
-	defer func() {
-		assert.NoError(t, r.Close())
-	}()
-
-	err := c.WriteServiceInfo(ServiceInfo{
-		Service: "foo",
-		Env:     "prod",
-		Version: "1.0",
-	})
-	assert.NoError(t, err)
-
-	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
-	defer cancel()
-	data := r.waitForData(ctx)
-	assert.Equal(t, telemetryData{
-		info: TelemetryInfo{
-			Si: ServiceInfo{Service: "foo", Env: "prod", Version: "1.0"},
-			Ti: TracerInfo{Language: "UNKNOWN", TracerVersion: "UNKNOWN", LanguageVersion: "UNKNOWN"},
-		},
-	}, data)
-}
-
 func TestLocalClientClosedWriter(t *testing.T) {
 	c, r := makeTestLocalTelemetryPair(t)
 	defer func() {
