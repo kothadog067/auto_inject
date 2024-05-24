@@ -153,8 +153,6 @@ func (c *InstruTelSubmitter) Submit(ctx context.Context, r *Request) error {
 		return err
 	}
 
-	c.Logger.Debug("request json", zap.String("request", string(b)))
-
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.URL, bytes.NewReader(b))
 	if err != nil {
 		return err
