@@ -24,6 +24,7 @@ EOF
 source BINARY_INSTALL_PATH_PLACEHOLDER/common_functions.sh
 
 if [ -z "$uninstall_flag" ]; then
+  exit_on_installer_install
   if id dd-agent &>/dev/null; then
     if [ ! -d UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER ] ; then
       $sudo_cmd sh -c "mkdir -p UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER"

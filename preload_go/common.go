@@ -1,6 +1,7 @@
 package preload_go
 
 import (
+	"bufio"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,33 +14,77 @@ var (
 	BaseApmPath          string = "/opt/datadog/apm"
 	BinaryInstallPath    string = BaseApmPath + "/inject"
 	LibrariesInstallBase string = BaseApmPath + "/library"
-	UnixDomainSocketPath string = resolveAPMSocketPath()
-	DogstatsDSocketPath  string = resolvedDogstatsdPath()
+	UnixDomainSocketPath string
+	DogstatsDSocketPath  string
+	envFilePath          string = "/var/run/datadog/installer/environment"
 )
 
 const (
-	DatadogInstallerBase string = "/opt/datadog-packages"
-	DefaultDSocketPath   string = "/var/run/datadog/dsd.socket"
+	DatadogInstallerBase   string = "/opt/datadog-packages"
+	UnixDomainSocketEnvVar string = "DD_APM_RECEIVER_SOCKET"
+	DogstatsDSocketEnvVar  string = "DD_DOGSTATSD_SOCKET"
 )
 
-func resolveAPMSocketPath() string {
-	// socket path will now be defined in /etc/environment by the install script & installer
-	// if it is not defined, we will default to the old behavior
-	apmSocket := os.Getenv("DD_APM_RECEIVER_SOCKET")
-	if apmSocket != "" {
-		return apmSocket
-	}
-	return filepath.Join(BinaryInstallPath, "/run/apm.socket")
+func init() {
+	UnixDomainSocketPath, DogstatsDSocketPath = resolveSocketPaths()
 }
 
-func resolvedDogstatsdPath() string {
-	// socket path will now be defined in /etc/environment by the install script & installer
-	// if it is not defined, we will default to the old behavior
-	dsdSocket := os.Getenv("DD_DOGSTATSD_SOCKET")
-	if dsdSocket != "" {
-		return dsdSocket
+func resolveSocketPaths() (string, string) {
+	// Socket path will now be defined in /var/run/datadog/installer/environment by the
+	// install script & installer. It is where the agent reads its env vars by default.
+	// If it is not defined either in the env or in the file, we will default to the old behavior
+	// Shell env var > /var/run/datadog/installer/environment > default
+
+	// Default values
+	unixDomainSocketPath := filepath.Join(BinaryInstallPath, "/run/apm.socket")
+	dogstatsdSocketPath := filepath.Join(BinaryInstallPath, "/run/dsd.socket")
+
+	// Shell env vars
+	envsSet := map[string]bool{}
+	if path := os.Getenv(UnixDomainSocketEnvVar); validateSocketPath(path) {
+		unixDomainSocketPath = path
+		envsSet[UnixDomainSocketEnvVar] = true
 	}
-	return filepath.Join(BinaryInstallPath, "/run/dsd.socket")
+	if path := os.Getenv(DogstatsDSocketEnvVar); validateSocketPath(path) {
+		dogstatsdSocketPath = path
+		envsSet[DogstatsDSocketEnvVar] = true
+	}
+	if len(envsSet) == 2 {
+		// Don't bother reading the file if both env vars are set
+		return unixDomainSocketPath, dogstatsdSocketPath
+	}
+
+	// /var/run/datadog/installer/environment file
+	envFile, err := os.Open(envFilePath)
+	if err != nil {
+		return unixDomainSocketPath, dogstatsdSocketPath
+	}
+	defer envFile.Close()
+	fileScanner := bufio.NewScanner(envFile)
+	fileScanner.Split(bufio.ScanLines)
+	for fileScanner.Scan() {
+		line := strings.Split(strings.TrimSpace(fileScanner.Text()), "=")
+		if len(line) < 2 {
+			continue
+		}
+		key := line[0]
+		value := strings.Join(line[1:], "=")
+
+		if strings.TrimSpace(key) == UnixDomainSocketEnvVar &&
+			!envsSet[UnixDomainSocketEnvVar] &&
+			validateSocketPath(value) {
+			unixDomainSocketPath = value
+		} else if strings.TrimSpace(key) == DogstatsDSocketEnvVar &&
+			!envsSet[DogstatsDSocketEnvVar] &&
+			validateSocketPath(value) {
+			dogstatsdSocketPath = value
+		}
+	}
+	return unixDomainSocketPath, dogstatsdSocketPath
+}
+
+func validateSocketPath(path string) bool {
+	return strings.HasPrefix(path, "/") && strings.HasSuffix(path, ".socket")
 }
 
 // mergeMaps merges two maps, the values in the second map take precedence in case the same keys exist in both maps.

@@ -83,6 +83,11 @@ func (p Processor) Run() error {
 		return p.RunRealRuntime(realRuntime)
 	}
 
+	if errors.Is(err, NoLibgccErr) {
+		p.Logger.Debug("skipping", zap.Error(err))
+		return p.RunRealRuntime(realRuntime)
+	}
+
 	if err != nil {
 		return err
 	}
@@ -197,9 +202,9 @@ func (p Processor) Process(ctx context.Context, spec specs.Spec) (specs.Spec, er
 		return spec, errors.Wrap(err, "error in Process -- detectLanguageAndInstrument")
 	}
 
-	p.Logger.Debug("config updates", zap.Any("additionalVolumeMounts", configUpdate.AdditionalMounts), zap.Strings("additionalEnvs", security.FilterEnvs(configUpdate.AdditionalEnvs)))
+	p.Logger.Debug("config updates", zap.Any("additionalVolumeMounts", configUpdate.AdditionalMounts), zap.Strings("newEnvs", security.FilterEnvs(configUpdate.NewEnvs)))
 	spec.Process.Args = configUpdate.NewArgs
-	spec.Process.Env = configUpdate.AdditionalEnvs
+	spec.Process.Env = configUpdate.NewEnvs
 	// only add in a mount if it isn't already in the list (avoid rewriting a read-write mount to a read-only mount)
 	type mountKey struct {
 		Source      string
@@ -226,7 +231,7 @@ func (p Processor) Process(ctx context.Context, spec specs.Spec) (specs.Spec, er
 
 type ConfigUpdates struct {
 	NewArgs          []string
-	AdditionalEnvs   []string
+	NewEnvs          []string
 	AdditionalMounts []specs.Mount
 }
 

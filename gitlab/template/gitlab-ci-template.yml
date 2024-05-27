@@ -24,52 +24,67 @@ default:
   stage: build
   variables:
     FF_KUBERNETES_HONOR_ENTRYPOINT: 1
+    RUST_INSTALL_PATH: "/opt/datadog/apm"
   tags: [ "arch:amd64" ]
   script:
     - cd preload_go
     - make install
-    - make GO_BUILD_OPTIONS="${GO_BUILD_OPTIONS}" C_BUILD_OPTIONS="${C_BUILD_OPTIONS}"
+    - make ${BUILD_COMMAND} \
+         GO_BUILD_OPTIONS="${GO_BUILD_OPTIONS}" \
+         RUST_INSTALL_PATH="${RUST_INSTALL_PATH}"
   artifacts:
     paths:
       - preload_go/launcher.preload.so
-      - preload_go/musl-launcher.preload.so
       - preload_go/process
       - preload_go/auto_inject_runc
 
-.build-library-arm:
+.build-library-musl:
   stage: build
-  tags: [ "arch:arm64" ]
   variables:
     FF_KUBERNETES_HONOR_ENTRYPOINT: 1
+    RUST_INSTALL_PATH: "/opt/datadog/apm"
+  tags: [ "arch:amd64" ]
   script:
     - cd preload_go
-    - make install
-    - make GO_BUILD_OPTIONS="${GO_BUILD_OPTIONS}" C_BUILD_OPTIONS="${C_BUILD_OPTIONS}"
+    - make build-rust-musl \
+         RUST_INSTALL_PATH="${RUST_INSTALL_PATH}"
   artifacts:
     paths:
-      - preload_go/launcher.preload.so
       - preload_go/musl-launcher.preload.so
-      - preload_go/process
-      - preload_go/auto_inject_runc
+
+build-library-musl-x64:
+  extends: .build-library-musl
+  tags: [ "arch:amd64" ]
+  image: $CI_DOCKER_IMAGE_BASE/musl-x64:$PROMOTION_TAG
+
+build-library-musl-arm64:
+  extends: .build-library-musl
+  tags: [ "arch:arm64" ]
+  image: $CI_DOCKER_IMAGE_BASE/musl-arm64:$PROMOTION_TAG
 
 build-library-deb-x64:
   extends: .build-library
+  tags: [ "arch:amd64" ]
   image: $CI_DOCKER_IMAGE_BASE/deb-x64:$PROMOTION_TAG
 
 build-library-rpm-x64:
   extends: .build-library
+  tags: [ "arch:amd64" ]
   image: $CI_DOCKER_IMAGE_BASE/rpm-x64:$PROMOTION_TAG
 
 build-library-deb-arm64:
-  extends: .build-library-arm
+  extends: .build-library
+  tags: [ "arch:arm64" ]
   image: $CI_DOCKER_IMAGE_BASE/deb-arm64:$PROMOTION_TAG
 
 build-library-rpm-arm64:
-  extends: .build-library-arm
+  extends: .build-library
+  tags: [ "arch:arm64" ]
   image: $CI_DOCKER_IMAGE_BASE/rpm-arm64:$PROMOTION_TAG
 
-build-library-updater-x64:
+build-library-oci-x64:
   extends: .build-library
+  tags: [ "arch:amd64" ]
   rules:
     - if: $INJECT_VERSION
       when: on_success
@@ -79,12 +94,13 @@ build-library-updater-x64:
       allow_failure: true
   image: $CI_DOCKER_IMAGE_BASE/deb-x64:$PROMOTION_TAG
   variables:
-    # Install path is different for updater-based installs, override it
-    GO_BUILD_OPTIONS: "-ldflags \"-X github.com/datadog/preload_go.BaseApmPath=/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1\""
-    C_BUILD_OPTIONS: "-DINSTALL_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1\"'"
+    # Install path is different for oci-based installs, override it
+    GO_BUILD_OPTIONS: "-ldflags \"-X github.com/datadog/preload_go.BaseApmPath=/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1\"" 
+    RUST_INSTALL_PATH: "/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1"
 
-build-library-updater-arm64:
-  extends: .build-library-arm
+build-library-oci-arm64:
+  extends: .build-library
+  tags: [ "arch:arm64" ]
   rules:
     - if: $INJECT_VERSION
       when: on_success
@@ -94,13 +110,43 @@ build-library-updater-arm64:
       allow_failure: true
   image: $CI_DOCKER_IMAGE_BASE/deb-arm64:$PROMOTION_TAG
   variables:
-    # Install path is different for updater-based installs, override it
+    # Install path is different for oci-based installs, override it
     GO_BUILD_OPTIONS: "-ldflags \"-X github.com/datadog/preload_go.BaseApmPath=/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1\""
-    C_BUILD_OPTIONS: "-DINSTALL_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1\"'"
+    RUST_INSTALL_PATH: "/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1"
+
+build-library-oci-musl-x64:
+  extends: .build-library-musl
+  tags: [ "arch:amd64" ]
+  rules:
+    - if: $INJECT_VERSION
+      when: on_success
+    - if: $CI_COMMIT_TAG =~ /^inject.*/
+      when: on_success
+    - when: manual
+      allow_failure: true
+  image: $CI_DOCKER_IMAGE_BASE/musl-x64:$PROMOTION_TAG
+  variables:
+    # Install path is different for oci-based installs, override it
+    RUST_INSTALL_PATH: "/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1"
+
+build-library-oci-musl-arm64:
+  extends: .build-library-musl
+  tags: [ "arch:arm64" ]
+  rules:
+    - if: $INJECT_VERSION
+      when: on_success
+    - if: $CI_COMMIT_TAG =~ /^inject.*/
+      when: on_success
+    - when: manual
+      allow_failure: true
+  image: $CI_DOCKER_IMAGE_BASE/musl-arm64:$PROMOTION_TAG
+  variables:
+    # Install path is different for oci-based installs, override it
+    RUST_INSTALL_PATH: "/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1"
 
 package-auto-inject:
   extends: .package
-  needs: [ build-library-deb-x64, build-library-rpm-x64 ]
+  needs: [ build-library-deb-x64, build-library-rpm-x64, build-library-musl-x64 ]
   rules:
     - if: $INJECT_VERSION
       when: on_success
@@ -113,7 +159,7 @@ package-auto-inject:
 
 package-auto-inject-arm:
   extends: .package-arm
-  needs: [ build-library-deb-arm64, build-library-rpm-arm64 ]
+  needs: [ build-library-deb-arm64, build-library-rpm-arm64, build-library-musl-arm64 ]
   rules:
     - if: $INJECT_VERSION
       when: on_success
@@ -127,7 +173,7 @@ package-auto-inject-arm:
 package-auto-inject-oci:
   stage: package
   extends: .package-oci
-  needs: [ build-library-updater-x64 ]
+  needs: [ build-library-oci-x64, build-library-oci-musl-x64 ]
   rules:
     - if: $INJECT_VERSION
       when: on_success
@@ -144,7 +190,7 @@ package-auto-inject-oci:
 package-auto-inject-oci-arm:
   stage: package
   extends: .package-oci
-  needs: [ build-library-updater-arm64 ]
+  needs: [ build-library-oci-arm64, build-library-oci-musl-arm64 ]
   rules:
     - if: $INJECT_VERSION
       when: on_success
@@ -170,7 +216,7 @@ oci-internal-publish:
     - when: manual
       allow_failure: true
   variables: 
-    PRODUCT_NAME: auto_inject
+    FLAVOR: datadog-apm-inject
 
 oci-internal-test-ecr-publish:
   stage: package
@@ -196,9 +242,8 @@ onboarding_tests_host:
   extends: .base_job_onboarding_tests
   stage: package
   needs: [ package-auto-inject-arm, package-auto-inject ]
-  allow_failure: true
   variables:
-    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines to speed up the build (only used in the nighly build).
+    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines to speed up the build (only used in the nightly build).
     SCENARIO: HOST_AUTO_INJECTION
   parallel:
       matrix:
@@ -218,9 +263,8 @@ onboarding_tests_host_block_list:
   extends: .base_job_onboarding_tests
   stage: package
   needs: [ package-auto-inject-arm, package-auto-inject ]
-  allow_failure: true
   variables:
-    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines to speed up the build (only used in the nighly build).
+    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines to speed up the build (only used in the nightly build).
     SCENARIO: HOST_AUTO_INJECTION_BLOCK_LIST
   parallel:
       matrix:
@@ -240,14 +284,13 @@ onboarding_tests_container:
   extends: .base_job_onboarding_tests
   stage: package
   needs: [ package-auto-inject-arm, package-auto-inject ]
-  allow_failure: true
   variables:  
-    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines (only used in the nighly build)
+    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines (only used in the nightly build)
     SCENARIO: CONTAINER_AUTO_INJECTION
   parallel:
       matrix:
         - TEST_LIBRARY: [java]
-          ONBOARDING_FILTER_WEBLOG: [test-app-java-container, test-app-java-alpine, test-app-java-buildpack]
+          ONBOARDING_FILTER_WEBLOG: [test-app-java-container,test-app-java-container,test-app-java-container-jdk15,test-app-java-alpine,test-app-java-alpine-jdk15,test-app-java-alpine-jdk21,test-app-java-buildpack]
         - TEST_LIBRARY: [nodejs]
           ONBOARDING_FILTER_WEBLOG: [test-app-nodejs-container, test-app-nodejs-alpine]
         - TEST_LIBRARY: [python]
@@ -264,6 +307,38 @@ onboarding_tests_container:
     - cd system-tests
     - ./build.sh -i runner
     - timeout 3600s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws
+
+onboarding_tests_installer:
+  extends: .base_job_onboarding_tests
+  stage: package
+  needs: [ oci-internal-test-ecr-publish ]
+  variables:  
+    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e # Exclude Ubuntu 18 machines (only used in the nightly build)
+    SCENARIO: INSTALLER_AUTO_INJECTION
+  parallel:
+      matrix:
+        # TODO(baptiste): Add ruby, nodejs, dotnet when they are available
+        - TEST_LIBRARY: [java]
+          ONBOARDING_FILTER_WEBLOG:
+            - test-app-java
+            - test-app-java-container
+            - test-app-java-container-jdk15
+            - test-app-java-alpine
+            - test-app-java-alpine-jdk15
+            - test-app-java-alpine-jdk21
+            - test-app-java-buildpack
+        - TEST_LIBRARY: [python]
+          ONBOARDING_FILTER_WEBLOG: 
+            - test-app-python
+            - test-app-python-container
+            - test-app-python-alpine
+  script:
+    - git clone https://git@github.com/DataDog/system-tests.git system-tests
+    - cd system-tests
+    - export DD_INSTALLER_INJECTOR_VERSION="pipeline-${CI_PIPELINE_ID}"
+    - ./build.sh -i runner
+    - timeout 3600s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws
+
 
 package-all-package:
   extends: .package
