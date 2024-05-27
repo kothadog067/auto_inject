@@ -157,7 +157,7 @@ fn datadog_hook(exec_ctx: ExecContext) -> Result<ProcessOutput, io::Error> {
         .envs(envs.iter().copied())
         .stdout(Stdio::piped());
 
-    if let Some(pipe) = telemetry_pipe {
+    if let Some(pipe) = &telemetry_pipe {
         cmd.env(TELEMETRY_INJECTOR_PIPE_FD, pipe.fd.as_raw_fd().to_string());
     }
 
@@ -166,8 +166,14 @@ fn datadog_hook(exec_ctx: ExecContext) -> Result<ProcessOutput, io::Error> {
         .inspect_err_shim(|e| debugln!(exec_ctx, "failed to spawn process: {}", e))?;
 
     let output = child.wait_with_output()?;
+
+    // Ensure the telemetry pipe is not dropped before we wait for the process output
+    let _ = &telemetry_pipe;
+
     parse_process_output(&output.stdout)
-        .inspect_err_shim(|e| debugln!(exec_ctx, "failed to parse process output: {}", e))
+        .inspect_err_shim(|e| {
+            debugln!(exec_ctx, "failed to parse process output: {}", e);
+        })
         .map_err(|e| io::Error::new(io::ErrorKind::Other, e))
 }
 
@@ -316,7 +322,7 @@ fn pipe_non_blocking() -> io::Result<(RawFd, RawFd)> {
     let (rx, tx) = unistd::pipe()?;
     nix::fcntl::fcntl(
         tx,
-        nix::fcntl::FcntlArg::F_SETFL(nix::fcntl::OFlag::O_NONBLOCK),
+        nix::fcntl::FcntlArg::F_SETFL(nix::fcntl::OFlag::O_NONBLOCK | nix::fcntl::OFlag::O_WRONLY),
     )?;
     Ok((rx, tx))
 }
@@ -335,9 +341,22 @@ fn spawn_telemetry_watcher(exec_ctx: ExecContext) -> Result<PipeTx, io::Error> {
     };
 
     // We're commited to it now, so ignore errors
-    let _ = unistd::close(stdin_tx);
-    let _ = unistd::dup2(stdin_rx, libc::STDIN_FILENO);
-    let _ = unistd::close(stdin_rx);
+    let _ = unistd::close(stdin_tx)
+        .inspect_err_shim(|_| debugln!(exec_ctx, "closing tx {}", std::io::Error::last_os_error()));
+    let _ = unistd::dup2(stdin_rx, libc::STDIN_FILENO).inspect_err_shim(|_| {
+        debugln!(
+            exec_ctx,
+            "dup2 tx to stdin {}",
+            std::io::Error::last_os_error()
+        )
+    });
+    let _ = unistd::close(stdin_rx).inspect_err_shim(|_| {
+        debugln!(
+            exec_ctx,
+            "closing origin stdin {}",
+            std::io::Error::last_os_error()
+        )
+    });
 
     let path = process_path.as_ptr().cast::<libc::c_char>();
     const CMD: *const c_char = b"telemetry\0".as_ptr().cast();

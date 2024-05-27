@@ -115,7 +115,9 @@ func processCmd(cfg Config, logger *zap.Logger) (err error) {
 	ignoreProcess := true
 	defer func() {
 		if ignoreProcess {
-			telemetryClient.WriteIgnored()
+			if err := telemetryClient.WriteIgnored(); err != nil {
+				logger.Debug("writing telemetry ignored", zap.Error(err))
+			}
 		}
 	}()
 
@@ -135,7 +137,7 @@ func processCmd(cfg Config, logger *zap.Logger) (err error) {
 			if err != nil {
 				break
 			}
-			telemetryClient.Writer = &telemetry.PipeWriter{Fd: fd}
+			telemetryClient = telemetry.NewPipeFdLocalClient(fd)
 		}
 	}
 

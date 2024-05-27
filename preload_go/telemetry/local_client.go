@@ -5,10 +5,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"os"
 	"sync"
-	"syscall"
 
 	"go.uber.org/zap"
 )
@@ -35,7 +36,7 @@ func NewNoopLocalClient() *LocalTelemetryClient {
 
 func NewPipeFdLocalClient(fd int) *LocalTelemetryClient {
 	return &LocalTelemetryClient{
-		Writer: &PipeWriter{Fd: fd},
+		Writer: os.NewFile(uintptr(fd), "telemetry_client_pipe_fd"),
 	}
 }
 
@@ -102,14 +103,20 @@ type telemetryData struct {
 	platform        string
 	status          string
 	processTimedOut bool
+	readTimedOut    bool
 	ignored         bool
 }
 
 func (s *LocalTelemetryReceiver) waitForData(ctx context.Context) telemetryData {
 	reader := bufio.NewReader(s.Reader)
+outer:
 	for {
 		line, err := readLine(ctx, reader)
 		if err != nil {
+			if errors.Is(err, context.DeadlineExceeded) {
+				s.data.readTimedOut = true
+			}
+			s.Logger.Debug("Received error reveiving telemetry", zap.Error(err))
 			break
 		}
 		if len(line) == 0 {
@@ -125,7 +132,7 @@ func (s *LocalTelemetryReceiver) waitForData(ctx context.Context) telemetryData 
 
 		switch marker {
 		case STATUS_MARKER, PROCESS_TIMED_OUT, IGNORED:
-			break
+			break outer
 		}
 	}
 	return s.readData()
@@ -181,42 +188,6 @@ func readLine(ctx context.Context, reader *bufio.Reader) (line []byte, err error
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
-}
-
-var _ io.WriteCloser = (*PipeWriter)(nil)
-
-type PipeWriter struct {
-	Fd int
-}
-
-func (p *PipeWriter) Write(b []byte) (n int, err error) {
-	n, err = syscall.Write(p.Fd, b)
-	if n < 0 {
-		n = 0
-	}
-	return n, err
-}
-
-func (p *PipeWriter) Close() error {
-	return syscall.Close(p.Fd)
-}
-
-var _ io.ReadCloser = (*PipeReader)(nil)
-
-type PipeReader struct {
-	fd int
-}
-
-func (p *PipeReader) Read(b []byte) (n int, err error) {
-	n, err = syscall.Read(p.fd, b)
-	if n < 0 {
-		n = 0
-	}
-	return n, err
-}
-
-func (p *PipeReader) Close() error {
-	return syscall.Close(p.fd)
 }
 
 var Discard io.WriteCloser = WriterNopCloser{io.Discard}

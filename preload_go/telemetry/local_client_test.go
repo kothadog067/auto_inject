@@ -2,6 +2,8 @@ package telemetry
 
 import (
 	"context"
+	"io/fs"
+	"os"
 	"syscall"
 	"testing"
 	"time"
@@ -18,15 +20,9 @@ func makeTestLocalTelemetryPair(t *testing.T) (*LocalTelemetryClient, *LocalTele
 	err = syscall.SetNonblock(fdPair[1], true)
 	assert.NoError(t, err)
 
-	c := &LocalTelemetryClient{
-		Writer: &PipeWriter{
-			Fd: fdPair[1],
-		},
-	}
+	c := NewPipeFdLocalClient(fdPair[1])
 	r := &LocalTelemetryReceiver{
-		Reader: &PipeReader{
-			fd: fdPair[0],
-		},
+		Reader: os.NewFile(uintptr(fdPair[0]), "telemetry_receiver"),
 		Logger: zap.NewExample(),
 	}
 	return c, r
@@ -98,7 +94,7 @@ func TestLocalClientClosedWriter(t *testing.T) {
 			Env:     "prod",
 			Version: "1.0",
 		})
-		assert.ErrorIs(t, err, syscall.EBADF)
+		assert.ErrorIs(t, err, fs.ErrClosed)
 	}()
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
@@ -172,5 +168,26 @@ func TestIgnored(t *testing.T) {
 			Ti: TracerInfo{Language: "UNKNOWN", TracerVersion: "UNKNOWN", LanguageVersion: "UNKNOWN"},
 		},
 		ignored: true,
+	}, data)
+}
+
+func TestTimeoutRead(t *testing.T) {
+	c, r := makeTestLocalTelemetryPair(t)
+	defer func() {
+		assert.NoError(t, c.Close())
+	}()
+
+	defer func() {
+		assert.NoError(t, r.Close())
+	}()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Microsecond)
+	defer cancel()
+	data := r.waitForData(ctx)
+	assert.Equal(t, telemetryData{
+		info: TelemetryInfo{
+			Si: ServiceInfo{Service: "UNKNOWN", Env: "", Version: ""},
+			Ti: TracerInfo{Language: "UNKNOWN", TracerVersion: "UNKNOWN", LanguageVersion: "UNKNOWN"},
+		},
+		readTimedOut: true,
 	}, data)
 }

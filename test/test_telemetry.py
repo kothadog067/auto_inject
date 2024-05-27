@@ -47,7 +47,7 @@ def test_telemetry_not_sent(build_base: docker.DockerImage):
         [
             "/bin/bash",
             "-c",
-            "ls"
+            "sleep 5"
         ],
         {
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
