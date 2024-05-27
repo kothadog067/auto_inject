@@ -283,7 +283,7 @@ func (p Python) InstallationLocation() string {
 		return filepath.Join(LibrariesInstallBase, "python")
 	}
 	p.Logger.Debug("using updater path", zap.String("path", updaterPath))
-	return filepath.Join(updaterPath)
+	return updaterPath
 }
 
 // LanguageSupport sets up the environment to make the datadog python library available
@@ -401,16 +401,24 @@ func (n Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArgum
 	return false
 }
 
+const nodeInitJS = "/node_modules/dd-trace/init.js"
+
 // InstallationLocation returns the location where the tracer library is installed on the host file system
-func (Node) InstallationLocation() string {
-	return LibrariesInstallBase + "/nodejs/node_modules/dd-trace/init.js"
+func (n Node) InstallationLocation() string {
+	updaterPath, err := findUpdaterInstallationLocation("datadog-apm-library-js", nodeInitJS)
+	if err != nil {
+		n.Logger.Debug("unable to find updater path, using default location", zap.Error(err))
+		return filepath.Join(LibrariesInstallBase, "nodejs", nodeInitJS)
+	}
+	n.Logger.Debug("using updater path", zap.String("path", updaterPath))
+	return filepath.Join(updaterPath, nodeInitJS)
 }
 
-func (Node) LanguageSupport() ([]string, []string) {
+func (n Node) LanguageSupport() ([]string, []string) {
 	return nil,
 		[]string{
 			"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
-			fmt.Sprintf(`NODE_OPTIONS=--require %s`, LibrariesInstallBase+"/nodejs/node_modules/dd-trace/init"),
+			fmt.Sprintf(`NODE_OPTIONS=--require %s`, strings.TrimSuffix(n.InstallationLocation(), ".js")),
 		}
 }
 
@@ -752,7 +760,9 @@ func (j MVN) LanguageSupport() ([]string, []string) {
 		[]string{"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath}
 }
 
-type Ruby struct{}
+type Ruby struct {
+	logger *zap.Logger
+}
 
 func (Ruby) Version() string {
 	data, _ := os.ReadFile("")
@@ -773,8 +783,14 @@ func (Ruby) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
-func (Ruby) InstallationLocation() string {
-	return LibrariesInstallBase + "/ruby"
+func (r Ruby) InstallationLocation() string {
+	updaterPath, err := findUpdaterInstallationLocation("datadog-apm-library-ruby", "host_inject.rb")
+	if err != nil {
+		r.logger.Debug("unable to find updater path, using default location", zap.Error(err))
+		return filepath.Join(LibrariesInstallBase, "ruby")
+	}
+	r.logger.Debug("using updater path", zap.String("path", updaterPath))
+	return updaterPath
 }
 
 // LanguageSupport sets up the environment to make the datadog ruby library available
