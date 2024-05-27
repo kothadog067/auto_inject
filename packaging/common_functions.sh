@@ -9,6 +9,11 @@ export DOGSTATSD_SOCKET_PATH="$UNIX_DOMAIN_SOCKET_PATH_DIR/dsd.socket"
 export daemon_config_dir="/etc/docker"
 export daemon_config="/etc/docker/daemon.json"
 export daemon_config_backup="/etc/docker/daemon.json.bak"
+export INSTALLER_PATH="/opt/datadog-packages/datadog-apm-inject/stable/inject"
+export INSTALLER_PRELOAD="$INSTALLER_PATH/launcher.preload.so"
+export INSTALLER_SHIM="$INSTALLER_PATH/auto_inject_runc"
+export LD_SO_PRELOAD="/etc/ld.so.preload"
+
 
 # Root user detection
 if [ "$UID" = "0" ]; then
@@ -99,6 +104,33 @@ function dry_run_exit_success() {
   else
     exit 0
   fi
+}
+
+function log_already_instrumented_by_installer() {
+  echo "APM-injection is already instrumented by datadog-installer."
+  echo "To uninstall, use: 'datadog-installer remove datadog-apm-inject'"
+}
+
+function file_exists_and_contains() {
+  local file=$1
+  local content=$2
+  if [ -f "$file" ] && $sudo_cmd_test sh -c "grep -q '$content' '$file'"; then
+    return 0
+  else
+    return 1
+  fi
+}
+
+function exit_on_installer_install() {
+  if file_exists_and_contains "$LD_SO_PRELOAD" "$INSTALLER_PRELOAD"; then
+    log_already_instrumented_by_installer
+    exit 0
+  fi
+  if file_exists_and_contains "$daemon_config" "$INSTALLER_SHIM"; then
+    log_already_instrumented_by_installer
+    exit 0
+  fi
+  return 0
 }
 
 # Parse command line args
