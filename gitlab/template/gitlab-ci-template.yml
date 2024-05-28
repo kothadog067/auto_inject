@@ -332,6 +332,20 @@ onboarding_tests_installer:
             - test-app-python
             - test-app-python-container
             - test-app-python-alpine
+        - TEST_LIBRARY: [dotnet]
+          ONBOARDING_FILTER_WEBLOG: 
+            - test-app-dotnet
+            - test-app-dotnet-container
+        - TEST_LIBRARY: [nodejs]
+          ONBOARDING_FILTER_WEBLOG: 
+            - test-app-nodejs
+            - test-app-nodejs-container
+            - test-app-nodejs-alpine
+        # TODO(baptiste): Uncomment when Ruby's merged
+        # - TEST_LIBRARY: [ruby]
+        #   ONBOARDING_FILTER_WEBLOG: 
+        #     - test-app-nodejs
+        #     - test-app-nodejs-container
   script:
     - git clone https://git@github.com/DataDog/system-tests.git system-tests
     - cd system-tests
