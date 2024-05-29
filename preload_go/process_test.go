@@ -14,6 +14,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/datadog/preload_go/pointer"
+
 	"github.com/DataDog/datadog-go/v5/statsd"
 
 	"github.com/google/go-cmp/cmp/cmpopts"
@@ -37,7 +39,7 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 		configProps   *ConfigProps
 		pir           ProcessInfoResult
 		errMsg        string
-		telemetryInfo *telemetry.Request
+		telemetryInfo telemetry.RequestContent
 		countInfo     *statsData
 	}{
 		{
@@ -541,7 +543,7 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 			fmt.Printf("%#v\n", statsSent)
 
 			if d.telemetryInfo != nil && len(telemetrySent) > 0 {
-				if diff := cmp.Diff(telemetrySent[0], *d.telemetryInfo, cmp.Comparer(telemetryRequestComparator)); diff != "" {
+				if diff := cmp.Diff(telemetrySent[0], d.telemetryInfo, cmp.Comparer(telemetryRequestComparator)); diff != "" {
 					t.Error(diff)
 				}
 			} else {
@@ -585,11 +587,11 @@ func telemetryRequestComparator(a, b telemetry.Request) bool {
 }
 
 type captureClient struct {
-	sent []telemetry.Request
+	sent []telemetry.RequestContent
 }
 
 func (c *captureClient) Submit(ctx context.Context, r telemetry.RequestContent) error {
-	c.sent = append(c.sent, *(r.(*telemetry.Request)))
+	c.sent = append(c.sent, r)
 	return nil
 }
 
@@ -745,16 +747,17 @@ func TestCommandLineEvaluator_buildOutEnvp(t *testing.T) {
 }
 
 func TestCle_telementrySender(t *testing.T) {
-	var content []byte
+	var content [][]byte
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer r.Body.Close()
 		var err error
-		content, err = io.ReadAll(r.Body)
+		newContent, err := io.ReadAll(r.Body)
 		if err != nil {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		if bytes.Index(content, []byte("xyzzy")) != -1 {
+		content = append(content, newContent)
+		if bytes.Index(newContent, []byte("xyzzy")) != -1 {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
@@ -783,10 +786,10 @@ func TestCle_telementrySender(t *testing.T) {
 		Alternatives:          nil,
 	}
 	data := []struct {
-		name            string
-		info            telemetryInfo
-		expectedRequest telemetry.Request
-		expectedNil     bool
+		name             string
+		info             telemetryInfo
+		expectedRequests []telemetry.RequestContent
+		expectedNil      bool
 	}{
 		{
 			name: "success",
@@ -803,38 +806,61 @@ func TestCle_telementrySender(t *testing.T) {
 					LanguageVersion: "",
 				},
 			},
-			expectedRequest: telemetry.Request{
-				APIVersion:  "v1",
-				RequestType: "generate-metrics",
-				SeqID:       1,
-				Application: telemetry.Application{
-					ServiceName:     "my_service",
-					Env:             "prod",
-					ServiceVersion:  "1.0",
-					TracerVersion:   "UNKNOWN",
-					LanguageName:    "jvm",
-					LanguageVersion: "UNKNOWN",
-				},
-				Payload: map[string]any{
-					"lib_language": "jvm",
-					"lib_version":  "UNKNOWN",
-					"namespace":    "tracers",
-					"series": []any{
-						map[string]any{
-							"common": true,
-							"metric": "host_lib_injection.success",
-							"points": []interface{}{
-								[]interface{}{
-									1.67155063e+09,
-									1,
+			expectedRequests: []telemetry.RequestContent{
+				telemetry.Request{
+					APIVersion:  "v1",
+					RequestType: "generate-metrics",
+					SeqID:       1,
+					Application: telemetry.Application{
+						ServiceName:     "my_service",
+						Env:             "prod",
+						ServiceVersion:  "1.0",
+						TracerVersion:   "UNKNOWN",
+						LanguageName:    "jvm",
+						LanguageVersion: "UNKNOWN",
+					},
+					Payload: map[string]any{
+						"lib_language": "jvm",
+						"lib_version":  "UNKNOWN",
+						"namespace":    "tracers",
+						"series": []any{
+							map[string]any{
+								"common": true,
+								"metric": "host_lib_injection.success",
+								"points": []interface{}{
+									[]interface{}{
+										1.67155063e+09,
+										1,
+									},
 								},
+								"tags": nil,
+								"type": "count",
 							},
-							"tags": nil,
-							"type": "count",
 						},
 					},
+					Debug: false,
 				},
-				Debug: false,
+				telemetry.InstallationTelemetry{
+					RequestType: "apm-onboarding-event",
+					APIVersion:  "v2",
+					Payload: telemetry.InstallationPayload{
+						EventName: "service.library_injection.successful",
+						Tags: telemetry.InstallationTags{
+							ServiceName:   "my_service",
+							Env:           pointer.Make("prod"),
+							LibLanguage:   pointer.Make("jvm"),
+							LibVersion:    pointer.Make("UNKNOWN"),
+							InstallTime:   1716240637,
+							InstallType:   "linux_single_step_hst",
+							InstallID:     "af0d6ae2-f3a5-4e00-a203-9389ff13eea4",
+							Architecture:  "host",
+							InjectionTime: 1716585960,
+							AgentHostname: "COMP-R7KPQVHGGQ",
+							AgentVersion:  nil,
+						},
+					},
+					Error: telemetry.InstallationError{},
+				},
 			},
 		},
 		{
@@ -852,38 +878,61 @@ func TestCle_telementrySender(t *testing.T) {
 					LanguageVersion: "",
 				},
 			},
-			expectedRequest: telemetry.Request{
-				APIVersion:  "v1",
-				RequestType: "generate-metrics",
-				SeqID:       1,
-				Application: telemetry.Application{
-					ServiceName:     "my_service",
-					Env:             "prod",
-					ServiceVersion:  "1.0",
-					TracerVersion:   "UNKNOWN",
-					LanguageName:    "jvm",
-					LanguageVersion: "UNKNOWN",
-				},
-				Payload: map[string]any{
-					"lib_language": "jvm",
-					"lib_version":  "UNKNOWN",
-					"namespace":    "tracers",
-					"series": []any{
-						map[string]any{
-							"common": true,
-							"metric": "host_lib_injection.failure",
-							"points": []interface{}{
-								[]interface{}{
-									1.67155063e+09,
-									1,
+			expectedRequests: []telemetry.RequestContent{
+				telemetry.Request{
+					APIVersion:  "v1",
+					RequestType: "generate-metrics",
+					SeqID:       1,
+					Application: telemetry.Application{
+						ServiceName:     "my_service",
+						Env:             "prod",
+						ServiceVersion:  "1.0",
+						TracerVersion:   "UNKNOWN",
+						LanguageName:    "jvm",
+						LanguageVersion: "UNKNOWN",
+					},
+					Payload: map[string]any{
+						"lib_language": "jvm",
+						"lib_version":  "UNKNOWN",
+						"namespace":    "tracers",
+						"series": []any{
+							map[string]any{
+								"common": true,
+								"metric": "host_lib_injection.failure",
+								"points": []interface{}{
+									[]interface{}{
+										1.67155063e+09,
+										1,
+									},
 								},
+								"tags": nil,
+								"type": "count",
 							},
-							"tags": nil,
-							"type": "count",
 						},
 					},
+					Debug: false,
 				},
-				Debug: false,
+				telemetry.InstallationTelemetry{
+					RequestType: "apm-onboarding-event",
+					APIVersion:  "v2",
+					Payload: telemetry.InstallationPayload{
+						EventName: "service.library_injection.failed",
+						Tags: telemetry.InstallationTags{
+							ServiceName:   "my_service",
+							Env:           pointer.Make("prod"),
+							LibLanguage:   pointer.Make("jvm"),
+							LibVersion:    pointer.Make("UNKNOWN"),
+							InstallTime:   1716240637,
+							InstallType:   "linux_single_step_hst",
+							InstallID:     "af0d6ae2-f3a5-4e00-a203-9389ff13eea4",
+							Architecture:  "host",
+							InjectionTime: 1716585960,
+							AgentHostname: "COMP-R7KPQVHGGQ",
+							AgentVersion:  nil,
+						},
+					},
+					Error: telemetry.InstallationError{},
+				},
 			},
 		},
 		{
@@ -915,11 +964,11 @@ func TestCle_telementrySender(t *testing.T) {
 				return
 			}
 			var out telemetry.Request
-			err := json.Unmarshal(content, &out)
+			err := json.Unmarshal(content[0], &out)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if diff := cmp.Diff(out, d.expectedRequest,
+			if diff := cmp.Diff(out, d.expectedRequests[0],
 				cmp.FilterPath(func(path cmp.Path) bool {
 					return path.String() == "TracerTime"
 				}, cmp.Ignore()),
@@ -933,6 +982,22 @@ func TestCle_telementrySender(t *testing.T) {
 					return path.GoString() == `{telemetry.Request}.Payload.(map[string]any)["series"].([]any)[0].(map[string]any)["points"].([]any)[0]`
 				}, cmp.Ignore(),
 				)); diff != "" {
+				t.Error(diff)
+			}
+
+			var out2 telemetry.InstallationTelemetry
+			err = json.Unmarshal(content[1], &out2)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if diff := cmp.Diff(out2, d.expectedRequests[1],
+				cmp.FilterPath(func(path cmp.Path) bool {
+					return path.GoString() == `{telemetry.InstallationTelemetry}.Payload.Tags.AgentHostname`
+				}, cmp.Ignore()),
+				cmp.FilterPath(func(path cmp.Path) bool {
+					return path.GoString() == `{telemetry.InstallationTelemetry}.Payload.Tags.InjectionTime`
+				}, cmp.Ignore()),
+			); diff != "" {
 				t.Error(diff)
 			}
 		})

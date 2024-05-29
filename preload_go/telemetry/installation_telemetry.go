@@ -77,7 +77,7 @@ func (it InstallationTelemetry) Type() RequestType {
 }
 
 func (ms *MetricSender) buildInstallationTelemetry(platform Platform, si ServiceInfo, ti TracerInfo, status Status) InstallationTelemetry {
-	var error InstallationError
+	var instError InstallationError
 
 	eventName := InstallationEventNameSuccess
 	if status == Failure {
@@ -111,14 +111,14 @@ func (ms *MetricSender) buildInstallationTelemetry(platform Platform, si Service
 	contents, err := os.ReadFile(ms.InstallJSONLocation)
 	if err != nil {
 		// can't read file, populate to indicate that
-		error.Code = 18
-		error.Message = "CantFindInstallJson"
+		instError.Code = 18
+		instError.Message = "CantFindInstallJson"
 	} else {
 		err = json.Unmarshal(contents, &installInfo)
 		if err != nil {
 			// indicate an error
-			error.Code = 1
-			error.Message = err.Error()
+			instError.Code = 1
+			instError.Message = err.Error()
 		}
 		if installInfo.InstallID == "" {
 			installInfo.InstallID = "empty"
@@ -130,8 +130,8 @@ func (ms *MetricSender) buildInstallationTelemetry(platform Platform, si Service
 
 	hostname, err := os.Hostname()
 	if err != nil {
-		error.Code = 1
-		error.Message = err.Error()
+		instError.Code = 1
+		instError.Message = err.Error()
 	}
 
 	return InstallationTelemetry{
@@ -153,6 +153,6 @@ func (ms *MetricSender) buildInstallationTelemetry(platform Platform, si Service
 				AgentVersion:  nil,
 			},
 		},
-		Error: error,
+		Error: instError,
 	}
 }

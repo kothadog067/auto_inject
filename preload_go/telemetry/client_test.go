@@ -12,6 +12,8 @@ import (
 	"runtime"
 	"testing"
 
+	"github.com/datadog/preload_go/pointer"
+
 	"go.uber.org/zap"
 
 	"github.com/DataDog/datadog-go/v5/statsd"
@@ -20,18 +22,19 @@ import (
 )
 
 func TestMetricSender_Success(t *testing.T) {
-	var headers map[string][]string
-	var content []byte
+	var headers []map[string][]string
+	var content [][]byte
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		headers = r.Header
+		headers = append(headers, r.Header)
 		defer r.Body.Close()
 		var err error
-		content, err = io.ReadAll(r.Body)
+		newContent, err := io.ReadAll(r.Body)
 		if err != nil {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		if bytes.Index(content, []byte("xyzzy")) != -1 {
+		content = append(content, newContent)
+		if bytes.Index(newContent, []byte("xyzzy")) != -1 {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
@@ -59,7 +62,7 @@ func TestMetricSender_Success(t *testing.T) {
 		ti                  TracerInfo
 		p                   Platform
 		expectedApplication Application
-		expectedPayload     map[string]interface{}
+		expectedPayload     []any
 		errMsg              string
 	}{
 		{
@@ -85,22 +88,40 @@ func TestMetricSender_Success(t *testing.T) {
 				LanguageName:    "jvm",
 				LanguageVersion: "17",
 			},
-			expectedPayload: map[string]interface{}{
-				"lib_language": "jvm",
-				"lib_version":  "1.15",
-				"namespace":    "tracers",
-				"series": []interface{}{
-					map[string]interface{}{
-						"common": true,
-						"metric": "host_lib_injection.success",
-						"points": []interface{}{
-							[]interface{}{
-								1.67155063e+09,
-								1,
+			expectedPayload: []any{
+				map[string]any{
+					"lib_language": "jvm",
+					"lib_version":  "1.15",
+					"namespace":    "tracers",
+					"series": []any{
+						map[string]any{
+							"common": true,
+							"metric": "host_lib_injection.success",
+							"points": []any{
+								[]any{
+									1.67155063e+09,
+									1,
+								},
 							},
-						},
-						"tags": nil,
-						"type": "count"},
+							"tags": nil,
+							"type": "count"},
+					},
+				},
+				InstallationPayload{
+					EventName: "service.library_injection.successful",
+					Tags: InstallationTags{
+						ServiceName:   "my_service",
+						Env:           pointer.Make("prod"),
+						LibLanguage:   pointer.Make("jvm"),
+						LibVersion:    pointer.Make("1.15"),
+						InstallTime:   1716240637,
+						InstallType:   "linux_single_step_hst",
+						InstallID:     "af0d6ae2-f3a5-4e00-a203-9389ff13eea4",
+						Architecture:  "host",
+						InjectionTime: 12345,
+						AgentHostname: "Doesn't matter",
+						AgentVersion:  nil,
+					},
 				},
 			},
 		},
@@ -127,22 +148,40 @@ func TestMetricSender_Success(t *testing.T) {
 				LanguageName:    "nodejs",
 				LanguageVersion: "18",
 			},
-			expectedPayload: map[string]interface{}{
-				"lib_language": "nodejs",
-				"lib_version":  "1.10",
-				"namespace":    "tracers",
-				"series": []interface{}{
-					map[string]interface{}{
-						"common": true,
-						"metric": "docker_lib_injection.success",
-						"points": []interface{}{
-							[]interface{}{
-								1.67155063e+09,
-								1,
+			expectedPayload: []any{
+				map[string]any{
+					"lib_language": "nodejs",
+					"lib_version":  "1.10",
+					"namespace":    "tracers",
+					"series": []any{
+						map[string]any{
+							"common": true,
+							"metric": "docker_lib_injection.success",
+							"points": []any{
+								[]any{
+									1.67155063e+09,
+									1,
+								},
 							},
-						},
-						"tags": nil,
-						"type": "count"},
+							"tags": nil,
+							"type": "count"},
+					},
+				},
+				InstallationPayload{
+					EventName: "service.library_injection.successful",
+					Tags: InstallationTags{
+						ServiceName:   "my_service2",
+						Env:           pointer.Make("dev"),
+						LibLanguage:   pointer.Make("nodejs"),
+						LibVersion:    pointer.Make("1.10"),
+						InstallTime:   1716240637,
+						InstallType:   "linux_single_step_hst",
+						InstallID:     "af0d6ae2-f3a5-4e00-a203-9389ff13eea4",
+						Architecture:  "docker",
+						InjectionTime: 12345,
+						AgentHostname: "Doesn't matter",
+						AgentVersion:  nil,
+					},
 				},
 			},
 		},
@@ -169,22 +208,40 @@ func TestMetricSender_Success(t *testing.T) {
 				LanguageName:    "jvm",
 				LanguageVersion: "17",
 			},
-			expectedPayload: map[string]interface{}{
-				"lib_language": "jvm",
-				"lib_version":  "1.15",
-				"namespace":    "tracers",
-				"series": []interface{}{
-					map[string]interface{}{
-						"common": true,
-						"metric": "host_lib_injection.failure",
-						"points": []interface{}{
-							[]interface{}{
-								1.67155063e+09,
-								1,
+			expectedPayload: []any{
+				map[string]any{
+					"lib_language": "jvm",
+					"lib_version":  "1.15",
+					"namespace":    "tracers",
+					"series": []any{
+						map[string]any{
+							"common": true,
+							"metric": "host_lib_injection.failure",
+							"points": []any{
+								[]any{
+									1.67155063e+09,
+									1,
+								},
 							},
-						},
-						"tags": nil,
-						"type": "count"},
+							"tags": nil,
+							"type": "count"},
+					},
+				},
+				InstallationPayload{
+					EventName: "service.library_injection.failed",
+					Tags: InstallationTags{
+						ServiceName:   "my_service",
+						Env:           pointer.Make("prod"),
+						LibLanguage:   pointer.Make("jvm"),
+						LibVersion:    pointer.Make("1.15"),
+						InstallTime:   1716240637,
+						InstallType:   "linux_single_step_hst",
+						InstallID:     "af0d6ae2-f3a5-4e00-a203-9389ff13eea4",
+						Architecture:  "host",
+						InjectionTime: 12345,
+						AgentHostname: "Doesn't matter",
+						AgentVersion:  nil,
+					},
 				},
 			},
 		},
@@ -211,22 +268,40 @@ func TestMetricSender_Success(t *testing.T) {
 				LanguageName:    "nodejs",
 				LanguageVersion: "18",
 			},
-			expectedPayload: map[string]interface{}{
-				"lib_language": "nodejs",
-				"lib_version":  "1.10",
-				"namespace":    "tracers",
-				"series": []interface{}{
-					map[string]interface{}{
-						"common": true,
-						"metric": "docker_lib_injection.failure",
-						"points": []interface{}{
-							[]interface{}{
-								1.67155063e+09,
-								1,
+			expectedPayload: []any{
+				map[string]any{
+					"lib_language": "nodejs",
+					"lib_version":  "1.10",
+					"namespace":    "tracers",
+					"series": []any{
+						map[string]any{
+							"common": true,
+							"metric": "docker_lib_injection.failure",
+							"points": []any{
+								[]any{
+									1.67155063e+09,
+									1,
+								},
 							},
-						},
-						"tags": nil,
-						"type": "count"},
+							"tags": nil,
+							"type": "count"},
+					},
+				},
+				InstallationPayload{
+					EventName: "service.library_injection.failed",
+					Tags: InstallationTags{
+						ServiceName:   "my_service2",
+						Env:           pointer.Make("dev"),
+						LibLanguage:   pointer.Make("nodejs"),
+						LibVersion:    pointer.Make("1.10"),
+						InstallTime:   1716240637,
+						InstallType:   "linux_single_step_hst",
+						InstallID:     "af0d6ae2-f3a5-4e00-a203-9389ff13eea4",
+						Architecture:  "docker",
+						InjectionTime: 12345,
+						AgentHostname: "Doesn't matter",
+						AgentVersion:  nil,
+					},
 				},
 			},
 		},
@@ -248,10 +323,17 @@ func TestMetricSender_Success(t *testing.T) {
 			errMsg: `bad HTTP response status 400`,
 		},
 	}
-	expectedHeaders := map[string]string{
-		"Content-Type":              "application/json",
-		"Dd-Telemetry-Api-Version":  "v1",
-		"Dd-Telemetry-Request-Type": "generate-metrics",
+	expectedHeaders := []map[string]string{
+		{
+			"Content-Type":              "application/json",
+			"Dd-Telemetry-Api-Version":  "v1",
+			"Dd-Telemetry-Request-Type": "generate-metrics",
+		},
+		{
+			"Content-Type":              "application/json",
+			"Dd-Telemetry-Api-Version":  "v1",
+			"Dd-Telemetry-Request-Type": "apm-onboarding-event",
+		},
 	}
 	expectedRequest := Request{
 		APIVersion:  "v1",
@@ -269,9 +351,15 @@ func TestMetricSender_Success(t *testing.T) {
 			KernelVersion: "",
 		},
 	}
+	expectedRequestTelemetry := InstallationTelemetry{
+		RequestType: "apm-onboarding-event",
+		APIVersion:  "v2",
+	}
 
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
+			content = nil
+			headers = nil
 			err := d.f(context.Background(), d.p, d.si, d.ti)
 			if err != nil {
 				if err.Error() != d.errMsg {
@@ -281,44 +369,68 @@ func TestMetricSender_Success(t *testing.T) {
 			}
 
 			// check that headers have expected values
-			for k, v := range expectedHeaders {
-				val, ok := headers[k]
-				if !ok {
-					t.Error("missing header", k)
-					continue
-				}
-				if len(val) != 1 {
-					t.Error("duplicate values for header", k, val)
-				}
-				if v != val[0] {
-					t.Error("unexpected value for header", k, "expected", v, "got", val[0])
+			for i, individualExpectedHeaders := range expectedHeaders {
+				for k, v := range individualExpectedHeaders {
+					val, ok := headers[i][k]
+					if !ok {
+						t.Error("missing header", k)
+						continue
+					}
+					if len(val) != 1 {
+						t.Error("duplicate values for header", k, val)
+					}
+					if v != val[0] {
+						t.Error("unexpected value for header", k, "expected", v, "got", val[0])
+					}
 				}
 			}
 
 			expectedRequest.SeqID = d.seqID
 			expectedRequest.Application = d.expectedApplication
-			expectedRequest.Payload = d.expectedPayload
+			{
+				expectedRequest.Payload = (d.expectedPayload[0]).(map[string]any)
 
-			var out Request
-			err = json.Unmarshal(content, &out)
-			if err != nil {
-				t.Fatal(err)
+				var out Request
+				err = json.Unmarshal(content[0], &out)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if diff := cmp.Diff(out, expectedRequest,
+					cmp.FilterPath(func(path cmp.Path) bool {
+						return path.String() == "TracerTime"
+					}, cmp.Ignore()),
+					cmp.FilterPath(func(path cmp.Path) bool {
+						return path.String() == "RuntimeID"
+					}, cmp.Ignore()),
+					cmp.FilterPath(func(path cmp.Path) bool {
+						return path.String() == "Host"
+					}, cmp.Ignore()),
+					cmp.FilterPath(func(path cmp.Path) bool {
+						return path.GoString() == `{telemetry.Request}.Payload.(map[string]any)["series"].([]any)[0].(map[string]any)["points"].([]any)[0]`
+					}, cmp.Ignore(),
+					)); diff != "" {
+					t.Error(diff)
+				}
 			}
-			if diff := cmp.Diff(out, expectedRequest,
-				cmp.FilterPath(func(path cmp.Path) bool {
-					return path.String() == "TracerTime"
-				}, cmp.Ignore()),
-				cmp.FilterPath(func(path cmp.Path) bool {
-					return path.String() == "RuntimeID"
-				}, cmp.Ignore()),
-				cmp.FilterPath(func(path cmp.Path) bool {
-					return path.String() == "Host"
-				}, cmp.Ignore()),
-				cmp.FilterPath(func(path cmp.Path) bool {
-					return path.GoString() == `{telemetry.Request}.Payload.(map[string]any)["series"].([]any)[0].(map[string]any)["points"].([]any)[0]`
-				}, cmp.Ignore(),
-				)); diff != "" {
-				t.Error(diff)
+
+			{
+				expectedRequestTelemetry.Payload = (d.expectedPayload[1]).(InstallationPayload)
+
+				var out InstallationTelemetry
+				err = json.Unmarshal(content[1], &out)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if diff := cmp.Diff(out, expectedRequestTelemetry,
+					cmp.FilterPath(func(path cmp.Path) bool {
+						return path.GoString() == `{telemetry.InstallationTelemetry}.Payload.Tags.InjectionTime`
+					}, cmp.Ignore()),
+					cmp.FilterPath(func(path cmp.Path) bool {
+						return path.GoString() == `{telemetry.InstallationTelemetry}.Payload.Tags.AgentHostname`
+					}, cmp.Ignore()),
+				); diff != "" {
+					t.Error(diff)
+				}
 			}
 		})
 	}
