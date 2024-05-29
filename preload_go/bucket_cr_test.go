@@ -9,8 +9,6 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 	_ "gocloud.dev/blob/fileblob"
-
-	"github.com/datadog/preload_go/pointer"
 )
 
 func Test_downloadFromBucket(t *testing.T) {
@@ -79,7 +77,7 @@ func TestBucketConfigReader_GetConfig(t *testing.T) {
 			inputService: "test-svc",
 			expected: Config{
 				OverrideEnvVars:     true,
-				TracingSamplingRate: pointer.Make(0.5),
+				TracingSamplingRate: MakePointer(0.5),
 			},
 			wantErr: false,
 		},
@@ -90,7 +88,7 @@ func TestBucketConfigReader_GetConfig(t *testing.T) {
 			inputService: "test-svc",
 			expected: Config{
 				OverrideEnvVars:     true,
-				TracingSamplingRate: pointer.Make(0.5),
+				TracingSamplingRate: MakePointer(0.5),
 			},
 			wantErr: false,
 		},

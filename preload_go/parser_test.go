@@ -6,7 +6,6 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/datadog/preload_go/pointer"
 	"github.com/datadog/preload_go/telemetry"
 
 	"go.uber.org/zap"
@@ -210,9 +209,9 @@ func TestProcessor_Parser(t *testing.T) {
 			testName: "java",
 			f: func(props ConfigProps) (Config, error) {
 				return Config{
-					Tracing:             pointer.Make(true),
+					Tracing:             MakePointer(true),
 					ServiceLanguage:     "java",
-					LogInjection:        pointer.Make(true),
+					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
 				}, nil
 			},
@@ -246,9 +245,9 @@ func TestProcessor_Parser(t *testing.T) {
 			testName: "java_javaagent_set",
 			f: func(props ConfigProps) (Config, error) {
 				return Config{
-					Tracing:             pointer.Make(true),
+					Tracing:             MakePointer(true),
 					ServiceLanguage:     "java",
-					LogInjection:        pointer.Make(true),
+					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
 				}, nil
 			},
@@ -267,9 +266,9 @@ func TestProcessor_Parser(t *testing.T) {
 			testName: "java_javaagent_JAVA_TOOL_OPTIONS_set",
 			f: func(props ConfigProps) (Config, error) {
 				return Config{
-					Tracing:             pointer.Make(true),
+					Tracing:             MakePointer(true),
 					ServiceLanguage:     "java",
-					LogInjection:        pointer.Make(true),
+					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
 				}, nil
 			},
@@ -288,9 +287,9 @@ func TestProcessor_Parser(t *testing.T) {
 			testName: "java_javaagent__JAVA_OPTIONS_set",
 			f: func(props ConfigProps) (Config, error) {
 				return Config{
-					Tracing:             pointer.Make(true),
+					Tracing:             MakePointer(true),
 					ServiceLanguage:     "java",
-					LogInjection:        pointer.Make(true),
+					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
 				}, nil
 			},
@@ -309,9 +308,9 @@ func TestProcessor_Parser(t *testing.T) {
 			testName: "java_javaagent_JDK_JAVA_OPTIONS_set",
 			f: func(props ConfigProps) (Config, error) {
 				return Config{
-					Tracing:             pointer.Make(true),
+					Tracing:             MakePointer(true),
 					ServiceLanguage:     "java",
-					LogInjection:        pointer.Make(true),
+					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
 				}, nil
 			},
@@ -330,9 +329,9 @@ func TestProcessor_Parser(t *testing.T) {
 			testName: "java_javaagent_JAVA_OPTIONS_set",
 			f: func(props ConfigProps) (Config, error) {
 				return Config{
-					Tracing:             pointer.Make(true),
+					Tracing:             MakePointer(true),
 					ServiceLanguage:     "java",
-					LogInjection:        pointer.Make(true),
+					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
 				}, nil
 			},
@@ -351,9 +350,9 @@ func TestProcessor_Parser(t *testing.T) {
 			testName: "java_javaagent_CATALINA_OPTS_set",
 			f: func(props ConfigProps) (Config, error) {
 				return Config{
-					Tracing:             pointer.Make(true),
+					Tracing:             MakePointer(true),
 					ServiceLanguage:     "java",
-					LogInjection:        pointer.Make(true),
+					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
 				}, nil
 			},
@@ -372,9 +371,9 @@ func TestProcessor_Parser(t *testing.T) {
 			testName: "java_javaagent_JDPA_OPTS_set",
 			f: func(props ConfigProps) (Config, error) {
 				return Config{
-					Tracing:             pointer.Make(true),
+					Tracing:             MakePointer(true),
 					ServiceLanguage:     "java",
-					LogInjection:        pointer.Make(true),
+					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
 				}, nil
 			},
@@ -393,9 +392,9 @@ func TestProcessor_Parser(t *testing.T) {
 			testName: "java_JAVA_TOOL_OPTIONS_set",
 			f: func(props ConfigProps) (Config, error) {
 				return Config{
-					Tracing:             pointer.Make(true),
+					Tracing:             MakePointer(true),
 					ServiceLanguage:     "java",
-					LogInjection:        pointer.Make(true),
+					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
 				}, nil
 			},
@@ -430,10 +429,10 @@ func TestProcessor_Parser(t *testing.T) {
 			f: func(props ConfigProps) (Config, error) {
 				return Config{
 					Version:        1,
-					Tracing:        pointer.Make(true),
-					LogInjection:   pointer.Make(true),
-					HealthMetrics:  pointer.Make(true),
-					RuntimeMetrics: pointer.Make(true),
+					Tracing:        MakePointer(true),
+					LogInjection:   MakePointer(true),
+					HealthMetrics:  MakePointer(true),
+					RuntimeMetrics: MakePointer(true),
 				}, nil
 			},
 			pi: ProcessInfo{
@@ -467,10 +466,10 @@ func TestProcessor_Parser(t *testing.T) {
 			f: func(props ConfigProps) (Config, error) {
 				return Config{
 					Version:        1,
-					Tracing:        pointer.Make(true),
-					LogInjection:   pointer.Make(true),
-					HealthMetrics:  pointer.Make(true),
-					RuntimeMetrics: pointer.Make(true),
+					Tracing:        MakePointer(true),
+					LogInjection:   MakePointer(true),
+					HealthMetrics:  MakePointer(true),
+					RuntimeMetrics: MakePointer(true),
 				}, nil
 			},
 			pi: ProcessInfo{
@@ -505,10 +504,10 @@ func TestProcessor_Parser(t *testing.T) {
 				return Config{
 					Version:         1,
 					ServiceLanguage: "node",
-					Tracing:         pointer.Make(true),
-					LogInjection:    pointer.Make(true),
-					HealthMetrics:   pointer.Make(true),
-					RuntimeMetrics:  pointer.Make(true),
+					Tracing:         MakePointer(true),
+					LogInjection:    MakePointer(true),
+					HealthMetrics:   MakePointer(true),
+					RuntimeMetrics:  MakePointer(true),
 				}, nil
 			},
 			pi: ProcessInfo{
@@ -542,10 +541,10 @@ func TestProcessor_Parser(t *testing.T) {
 			f: func(props ConfigProps) (Config, error) {
 				return Config{
 					Version:        1,
-					Tracing:        pointer.Make(true),
-					LogInjection:   pointer.Make(true),
-					HealthMetrics:  pointer.Make(true),
-					RuntimeMetrics: pointer.Make(true),
+					Tracing:        MakePointer(true),
+					LogInjection:   MakePointer(true),
+					HealthMetrics:  MakePointer(true),
+					RuntimeMetrics: MakePointer(true),
 				}, nil
 			},
 			pi: ProcessInfo{
@@ -560,9 +559,9 @@ func TestProcessor_Parser(t *testing.T) {
 			testName: "java_ust_set",
 			f: func(props ConfigProps) (Config, error) {
 				return Config{
-					Tracing:             pointer.Make(true),
+					Tracing:             MakePointer(true),
 					ServiceLanguage:     "java",
-					LogInjection:        pointer.Make(true),
+					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
 					//ProfilingEnabled: true,
 				}, nil
@@ -599,9 +598,9 @@ func TestProcessor_Parser(t *testing.T) {
 			testName: "java_version",
 			f: func(props ConfigProps) (Config, error) {
 				return Config{
-					Tracing:             pointer.Make(true),
+					Tracing:             MakePointer(true),
 					ServiceLanguage:     "",
-					LogInjection:        pointer.Make(true),
+					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
 				}, nil
 			},
@@ -620,9 +619,9 @@ func TestProcessor_Parser(t *testing.T) {
 			testName: "dotnet_undetected",
 			f: func(props ConfigProps) (Config, error) {
 				return Config{
-					Tracing:             pointer.Make(true),
+					Tracing:             MakePointer(true),
 					ServiceLanguage:     "dotnet",
-					LogInjection:        pointer.Make(true),
+					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
 					//ProfilingEnabled: true,
 				}, nil
@@ -663,9 +662,9 @@ func TestProcessor_Parser(t *testing.T) {
 			testName: "dotnet",
 			f: func(props ConfigProps) (Config, error) {
 				return Config{
-					Tracing:             pointer.Make(true),
+					Tracing:             MakePointer(true),
 					ServiceLanguage:     "dotnet",
-					LogInjection:        pointer.Make(true),
+					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
 					//ProfilingEnabled: true,
 				}, nil
@@ -704,9 +703,9 @@ func TestProcessor_Parser(t *testing.T) {
 			testName: "dotnet_already_instrumented",
 			f: func(props ConfigProps) (Config, error) {
 				return Config{
-					Tracing:             pointer.Make(true),
+					Tracing:             MakePointer(true),
 					ServiceLanguage:     "dotnet",
-					LogInjection:        pointer.Make(true),
+					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
 					//ProfilingEnabled: true,
 				}, nil

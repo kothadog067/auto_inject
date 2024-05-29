@@ -14,8 +14,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/datadog/preload_go/pointer"
-
 	"github.com/DataDog/datadog-go/v5/statsd"
 
 	"github.com/google/go-cmp/cmp/cmpopts"
@@ -847,9 +845,9 @@ func TestCle_telementrySender(t *testing.T) {
 						EventName: "service.library_injection.successful",
 						Tags: telemetry.InstallationTags{
 							ServiceName:   "my_service",
-							Env:           pointer.Make("prod"),
-							LibLanguage:   pointer.Make("jvm"),
-							LibVersion:    pointer.Make("UNKNOWN"),
+							Env:           MakePointer("prod"),
+							LibLanguage:   MakePointer("jvm"),
+							LibVersion:    MakePointer("UNKNOWN"),
 							InstallTime:   1716240637,
 							InstallType:   "linux_single_step_hst",
 							InstallID:     "af0d6ae2-f3a5-4e00-a203-9389ff13eea4",
@@ -919,9 +917,9 @@ func TestCle_telementrySender(t *testing.T) {
 						EventName: "service.library_injection.failed",
 						Tags: telemetry.InstallationTags{
 							ServiceName:   "my_service",
-							Env:           pointer.Make("prod"),
-							LibLanguage:   pointer.Make("jvm"),
-							LibVersion:    pointer.Make("UNKNOWN"),
+							Env:           MakePointer("prod"),
+							LibLanguage:   MakePointer("jvm"),
+							LibVersion:    MakePointer("UNKNOWN"),
 							InstallTime:   1716240637,
 							InstallType:   "linux_single_step_hst",
 							InstallID:     "af0d6ae2-f3a5-4e00-a203-9389ff13eea4",

@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/datadog/preload_go"
-	"github.com/datadog/preload_go/pointer"
 
 	"github.com/docker/docker/client"
 
@@ -158,24 +157,24 @@ image_configs:
 						Name: "github.com/datadog/image:tag",
 						Config: preload_go.Config{
 							Version:             1,
-							Tracing:             pointer.Make(true),
-							LogInjection:        pointer.Make(true),
-							HealthMetrics:       pointer.Make(true),
-							RuntimeMetrics:      pointer.Make(true),
-							TracingSamplingRate: pointer.Make(1.0),
-							TracingRateLimit:    pointer.Make(100),
+							Tracing:             preload_go.MakePointer(true),
+							LogInjection:        preload_go.MakePointer(true),
+							HealthMetrics:       preload_go.MakePointer(true),
+							RuntimeMetrics:      preload_go.MakePointer(true),
+							TracingSamplingRate: preload_go.MakePointer(1.0),
+							TracingRateLimit:    preload_go.MakePointer(100),
 						},
 					},
 					{
 						Name: "image:tag",
 						Config: preload_go.Config{
 							Version:             1,
-							Tracing:             pointer.Make(true),
-							LogInjection:        pointer.Make(true),
-							HealthMetrics:       pointer.Make(true),
-							RuntimeMetrics:      pointer.Make(false),
-							TracingSamplingRate: pointer.Make(1.0),
-							TracingRateLimit:    pointer.Make(100),
+							Tracing:             preload_go.MakePointer(true),
+							LogInjection:        preload_go.MakePointer(true),
+							HealthMetrics:       preload_go.MakePointer(true),
+							RuntimeMetrics:      preload_go.MakePointer(false),
+							TracingSamplingRate: preload_go.MakePointer(1.0),
+							TracingRateLimit:    preload_go.MakePointer(100),
 						},
 					},
 				},

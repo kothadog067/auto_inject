@@ -5,16 +5,14 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
-
-	"github.com/datadog/preload_go/pointer"
 )
 
 func TestMultiServiceConfigReader_GetConfig(t *testing.T) {
 	config1 := Config{
-		RuntimeMetrics: pointer.Make(true),
+		RuntimeMetrics: MakePointer(true),
 	}
 	config2 := Config{
-		RuntimeMetrics: pointer.Make(false),
+		RuntimeMetrics: MakePointer(false),
 	}
 	config3 := Config{}
 	reader := DefaultConfigReader{}

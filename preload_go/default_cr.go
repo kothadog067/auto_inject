@@ -2,8 +2,6 @@ package preload_go
 
 import (
 	"context"
-
-	"github.com/datadog/preload_go/pointer"
 )
 
 type DefaultConfigReader struct{}
@@ -12,10 +10,10 @@ func (dcr DefaultConfigReader) GetConfig(_ context.Context, _ ConfigProps) (Conf
 	return Config{
 		Version:                        1,
 		ServiceLanguage:                "",
-		Tracing:                        pointer.Make(true),
-		LogInjection:                   pointer.Make(true),
-		HealthMetrics:                  pointer.Make(true),
-		RuntimeMetrics:                 pointer.Make(true),
+		Tracing:                        MakePointer(true),
+		LogInjection:                   MakePointer(true),
+		HealthMetrics:                  MakePointer(true),
+		RuntimeMetrics:                 MakePointer(true),
 		TracingTags:                    nil,
 		TracingServiceMapping:          nil,
 		TracingHeaderTags:              nil,

@@ -11,8 +11,6 @@ import (
 	"github.com/google/go-cmp/cmp/cmpopts"
 	_ "gocloud.dev/blob/fileblob"
 	_ "gocloud.dev/blob/s3blob"
-
-	"github.com/datadog/preload_go/pointer"
 )
 
 func TestUploadLocalTestConfigs(t *testing.T) {
@@ -34,7 +32,7 @@ func TestUploadLocalTestConfigs(t *testing.T) {
 			inputService: "test-svc",
 			expected: Config{
 				OverrideEnvVars:     true,
-				TracingSamplingRate: pointer.Make(0.5),
+				TracingSamplingRate: MakePointer(0.5),
 			},
 			wantErr: false,
 		},
@@ -45,7 +43,7 @@ func TestUploadLocalTestConfigs(t *testing.T) {
 			inputService: "test-svc",
 			expected: Config{
 				OverrideEnvVars:     true,
-				TracingSamplingRate: pointer.Make(0.5),
+				TracingSamplingRate: MakePointer(0.5),
 			},
 			wantErr: false,
 		},

@@ -113,6 +113,13 @@ func envMapToSlice(envs map[string]string) []string {
 	return s
 }
 
+// MakePointer returns a pointer to the provided value. This implementation is deprecated
+// and should be replaced with pointer.Make(). It remains in the current code to reduce the
+// noise in the PR but will be removed in a subsequent PR.
+func MakePointer[T any](t T) *T {
+	return &t
+}
+
 var (
 	FalseFlags = map[string]bool{
 		"n":     true,

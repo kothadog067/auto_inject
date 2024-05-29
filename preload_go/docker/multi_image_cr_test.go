@@ -7,15 +7,14 @@ import (
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/datadog/preload_go"
-	"github.com/datadog/preload_go/pointer"
 )
 
 func TestMultiImageConfigReader_GetConfig(t *testing.T) {
 	config1 := preload_go.Config{
-		RuntimeMetrics: pointer.Make(true),
+		RuntimeMetrics: preload_go.MakePointer(true),
 	}
 	config2 := preload_go.Config{
-		RuntimeMetrics: pointer.Make(false),
+		RuntimeMetrics: preload_go.MakePointer(false),
 	}
 	config3 := preload_go.Config{}
 	reader := preload_go.DefaultConfigReader{}
