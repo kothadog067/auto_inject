@@ -157,24 +157,24 @@ image_configs:
 						Name: "github.com/datadog/image:tag",
 						Config: preload_go.Config{
 							Version:             1,
-							Tracing:             preload_go.MakePointer(true),
-							LogInjection:        preload_go.MakePointer(true),
-							HealthMetrics:       preload_go.MakePointer(true),
-							RuntimeMetrics:      preload_go.MakePointer(true),
-							TracingSamplingRate: preload_go.MakePointer(1.0),
-							TracingRateLimit:    preload_go.MakePointer(100),
+							Tracing:             makePointer(true),
+							LogInjection:        makePointer(true),
+							HealthMetrics:       makePointer(true),
+							RuntimeMetrics:      makePointer(true),
+							TracingSamplingRate: makePointer(1.0),
+							TracingRateLimit:    makePointer(100),
 						},
 					},
 					{
 						Name: "image:tag",
 						Config: preload_go.Config{
 							Version:             1,
-							Tracing:             preload_go.MakePointer(true),
-							LogInjection:        preload_go.MakePointer(true),
-							HealthMetrics:       preload_go.MakePointer(true),
-							RuntimeMetrics:      preload_go.MakePointer(false),
-							TracingSamplingRate: preload_go.MakePointer(1.0),
-							TracingRateLimit:    preload_go.MakePointer(100),
+							Tracing:             makePointer(true),
+							LogInjection:        makePointer(true),
+							HealthMetrics:       makePointer(true),
+							RuntimeMetrics:      makePointer(false),
+							TracingSamplingRate: makePointer(1.0),
+							TracingRateLimit:    makePointer(100),
 						},
 					},
 				},
@@ -204,4 +204,11 @@ image_configs:
 			}
 		})
 	}
+}
+
+// makePointer returns a pointer to the provided value. This implementation is deprecated
+// and should be replaced with pointer.Make(). It remains in the current code to reduce the
+// noise in the PR but will be removed in a subsequent PR.
+func makePointer[T any](v T) *T {
+	return &v
 }

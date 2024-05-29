@@ -11,10 +11,10 @@ import (
 
 func TestMultiImageConfigReader_GetConfig(t *testing.T) {
 	config1 := preload_go.Config{
-		RuntimeMetrics: preload_go.MakePointer(true),
+		RuntimeMetrics: makePointer(true),
 	}
 	config2 := preload_go.Config{
-		RuntimeMetrics: preload_go.MakePointer(false),
+		RuntimeMetrics: makePointer(false),
 	}
 	config3 := preload_go.Config{}
 	reader := preload_go.DefaultConfigReader{}
