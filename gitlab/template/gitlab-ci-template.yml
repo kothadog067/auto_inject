@@ -370,6 +370,7 @@ package-all-package:
   parallel:
     matrix:
       - PRODUCT_NAME: [ auto_inject, auto_inject-all ]
+  needs: [ package-auto-inject-arm, package-auto-inject, package-auto-inject-oci, package-auto-inject-oci-arm ]
   rules:
     - if: $INJECT_VERSION
       when: manual
