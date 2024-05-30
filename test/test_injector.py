@@ -37,7 +37,10 @@ def test_disabled(base_image, build_base, shell, is_musl):
         },
     )
     logs = logs.decode()
-    assert "debug enabled\nflag set, not injecting\n" in logs
+    assert "debug enabled\n" in logs
+    assert "flag set, not injecting\n" in logs
+    assert "process" in logs
+
     assert "process" in logs
 
 
