@@ -268,29 +268,19 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 	data := []struct {
 		name             string
 		isAlpine         bool
-		isGlibc          bool
 		additionalEnvs   []string
 		additionalMounts []specs.Mount
 	}{
 		{
 			name:             "glibc",
 			isAlpine:         false,
-			isGlibc:          false,
 			additionalEnvs:   nil,
 			additionalMounts: []specs.Mount{{Destination: "/etc/ld.so.preload", Type: "none", Source: "/opt/datadog/apm/inject/ld.so.preload", Options: []string{"bind", "ro"}}},
 		},
 		{
 			name:             "alpine-musl",
 			isAlpine:         true,
-			isGlibc:          false,
 			additionalEnvs:   []string{"LD_PRELOAD=/opt/datadog/apm/inject/musl-launcher.preload.so"},
-			additionalMounts: nil,
-		},
-		{
-			name:             "alpine-glibc",
-			isAlpine:         true,
-			isGlibc:          true,
-			additionalEnvs:   []string{"LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so"},
 			additionalMounts: nil,
 		},
 	}
@@ -300,9 +290,6 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 			files := map[string]io.ReadCloser{}
 			if d.isAlpine {
 				files["/etc/alpine-release"] = io.NopCloser(strings.NewReader("exists"))
-			}
-			if d.isGlibc {
-				files["/usr/glibc-compat/lib/libc.so"] = io.NopCloser(strings.NewReader("exists"))
 			}
 			findFile := func(name string) (io.ReadCloser, bool) {
 				rc, found := files[name]

@@ -146,12 +146,6 @@ func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProp
 	}
 	if isAlpine {
 		preloadLib := "musl-launcher.preload.so"
-		// alpine distros with glibc-compat installed should have LD_PRELOAD set to launcher.preload.so
-		// https://datadoghq.atlassian.net/browse/APMS-12035
-		if exists(findFile, "/usr/glibc-compat/lib/libc.so") {
-			preloadLib = "launcher.preload.so"
-		}
-
 		additionalEnvs = append(additionalEnvs, fmt.Sprintf("LD_PRELOAD=%s/%s", preload_go.BinaryInstallPath, preloadLib))
 	}
 	additionalEnvs = append(additionalEnvs, maybeAddVars(props, envVars)...)
