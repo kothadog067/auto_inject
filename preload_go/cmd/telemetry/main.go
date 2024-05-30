@@ -4,13 +4,18 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
-	"github.com/DataDog/datadog-go/statsd"
 	"log"
 	"os"
+
+	"github.com/DataDog/datadog-go/statsd"
+	"go.uber.org/zap"
+
+	"github.com/datadog/preload_go/telemetry"
 )
 
 const (
-	MetricNamespace = "dd.instrumentation_telemetry_data.tracers"
+	MetricNamespace    = "datadog.apm.inject"
+	APMMetricNamespace = "dd.instrumentation_telemetry_data.tracers"
 )
 
 type TmpPayload struct {
@@ -33,26 +38,57 @@ type PayloadPoints struct {
 	Tags []string `json:"tags"`
 }
 
-func Incr(c *statsd.Client, name string, tags []string) {
-	err := c.Incr(name, tags, 1)
-	if err != nil {
-		// ignore error, nothing we can do
-	}
+type TelemetryClient struct {
+	sdClient     *statsd.Client
+	sdNamespace  string
+	apmClient    *telemetry.Client
+	apmNamespace string
 }
 
-func main() {
-	client, err := statsd.New("0.0.0.0:8125", statsd.WithNamespace(MetricNamespace))
+func NewTelemetryClient(cc telemetry.ClientConfig, sdNamespace string) *TelemetryClient {
+	sdClient, err := statsd.New(
+		// "unix://"+cc.UnixDomainSocketPath,
+		"0.0.0.0:8125",
+		statsd.WithNamespace(sdNamespace),
+		statsd.WithMaxMessagesPerPayload(1),
+	)
 	if err != nil {
 		log.Fatalf("Error creating DogStatsD client: %v", err)
 	}
+	apmClient := telemetry.NewClient(cc, zap.NewNop())
+	return &TelemetryClient{
+		sdClient:  sdClient,
+		apmClient: apmClient,
+	}
+}
+
+func (tc *TelemetryClient) Close() {
+	err := tc.sdClient.Close()
+	if err != nil {
+		log.Fatalf("Error closing DogStatsD client: %v", err)
+	}
+}
+
+func (tc *TelemetryClient) Incr(sdName, apmName string, tags []string) {
+	err := tc.sdClient.Incr(sdName, tags, 1)
+	if err != nil {
+		// ignore error, nothing we can do
+	}
+
+	// TODO: Implement APM telemetry
+	tc.apmClient.Incr
+}
+
+func main() {
+	tc := NewTelemetryClient(telemetry.ClientConfig{
+		UnixDomainSocketPath: "/var/run/datadog/apm.sock",
+	}, MetricNamespace)
 
 	reader := bufio.NewReader(os.Stdin)
 	var payload TmpPayload
-	err = json.NewDecoder(reader).Decode(&payload)
+	err := json.NewDecoder(reader).Decode(&payload)
 	if err != nil {
-		Incr(client, "entrypoint.telemetry.error", []string{"error:json_decode"})
-		_ = client.Flush()
-		log.Fatalf("Error closing DogStatsD client: %v", err)
+		tc.Incr("entrypoint.telemetry.error", "", []string{"error:json_decode"})
 	}
 
 	commonTags := []string{
@@ -65,11 +101,7 @@ func main() {
 	}
 	for _, point := range payload.Points {
 		tags := append(commonTags, point.Tags...)
-		Incr(client, point.Name, tags)
+		tc.Incr(point.Name, "", tags)
 	}
-
-	err = client.Flush()
-	if err != nil {
-		log.Fatalf("Error closing DogStatsD client: %v", err)
-	}
+	tc.Close()
 }

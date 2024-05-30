@@ -220,6 +220,29 @@ func (ms *MetricSender) Success(ctx context.Context, platform Platform, si Servi
 	return ms.doSend(ctx, platform, si, ti, "success")
 }
 
+type MetadataTags struct {
+	LanguageName    string
+	LanguageVersion string
+	RuntimeName     string
+	RuntimeVersion  string
+	TracerName      string
+	TracerVersion   string
+}
+
+func (ms *MetricSender) Incr(ctx context.Context, mt MetadataTags) error {
+	// TODO
+	m := makeMetric(
+		fmt.Sprintf("%s_lib_injection.%s", platform, status),
+		1,
+		nil,
+		true)
+	r := ms.buildMetricRequest(m, si, ti)
+	err := ms.Client.Submit(ctx, r)
+	if err != nil {
+		return err
+	}
+}
+
 func (ms *MetricSender) doSend(ctx context.Context, platform Platform, si ServiceInfo, ti TracerInfo, status string) error {
 	m := makeMetric(
 		fmt.Sprintf("%s_lib_injection.%s", platform, status),
