@@ -2997,19 +2997,27 @@ var denyPatterns = []string{
 	"**/.vscode-server/**",
 }
 
-func Deny(check string, args []string) bool {
+type DenyOption int
+
+const (
+	Allow DenyOption = iota
+	DenyKeepPreload
+	DenyStripPreload
+)
+
+func Deny(check string, args []string) DenyOption {
 	if denyFullPath[check] {
-		return true
+		return DenyKeepPreload
 	}
 	procName := filepath.Base(check)
 	if denyCmds[procName] {
-		return true
+		return DenyStripPreload
 	}
 	for _, v := range denyPatterns {
 		if match, _ := doublestar.Match(v, check); match {
-			return true
+			return DenyStripPreload
 		}
 	}
 
-	return false
+	return Allow
 }

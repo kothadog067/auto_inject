@@ -1022,7 +1022,7 @@ func Test_removeMuslPreloadLib(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			out := removeMuslPreloadLib(d.value)
+			out := RemoveMuslPreloadLib(d.value)
 			if diff := cmp.Diff(d.out, out); diff != "" {
 				t.Error(diff)
 			}

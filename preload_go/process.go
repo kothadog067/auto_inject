@@ -322,7 +322,7 @@ func (cle CommandLineEvaluator) buildOutEnvp(existingEnvs []string, additionalEn
 		case "DD_INJECTION_ENABLED":
 			existingInjectionEnabled = value
 		case "LD_PRELOAD":
-			m[key] = removeMuslPreloadLib(value)
+			m[key] = RemoveMuslPreloadLib(value)
 		default:
 			m[key] = value
 		}
@@ -398,11 +398,11 @@ func (cle CommandLineEvaluator) buildOutEnvp(existingEnvs []string, additionalEn
 	return outEnvp
 }
 
-// removeMuslPreloadLib removes the musl library from the value of LD_PRELOAD.
+// RemoveMuslPreloadLib removes the musl library from the value of LD_PRELOAD.
 // if LD_PRELOAD is set to the musl library and the Java version isn't compatible with musl (relies on glibc-compat)
 // then java crashes on startup. This is only the case when inside an Alpine image.
 // We don't need LD_PRELOAD set to the musl library once the process has been found, so just remove it
-func removeMuslPreloadLib(value string) string {
+func RemoveMuslPreloadLib(value string) string {
 	pathToCut := fmt.Sprintf("%s/%s", BinaryInstallPath, "musl-launcher.preload.so")
 	/*
 			according to the man page for ld.so (https://man7.org/linux/man-pages/man8/ld.so.8.html),

@@ -11,25 +11,25 @@ func TestDeny(t *testing.T) {
 		name   string
 		cmd    string
 		args   []string
-		result bool
+		result DenyOption
 	}{
 		{
 			name:   "match_full_name",
 			cmd:    "/usr/bin/ls",
 			args:   []string{"ls", "-l"},
-			result: true,
+			result: DenyKeepPreload,
 		},
 		{
 			name:   "match_cmd",
 			cmd:    "/usr/local/bin/jps",
 			args:   []string{"jps", "12345"},
-			result: true,
+			result: DenyStripPreload,
 		},
 		{
 			name:   "match_nothing",
 			cmd:    "/usr/local/bin/java",
 			args:   []string{"java", "-jar", "Foo.jar"},
-			result: false,
+			result: Allow,
 		},
 	}
 	for _, d := range data {
