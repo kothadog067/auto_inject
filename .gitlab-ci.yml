@@ -16,6 +16,7 @@ stages:
   - manual-images
   - build
   - package
+  - onboarding-tests
   - release
 
 default:
@@ -188,15 +189,14 @@ package-auto-inject-arm:
 
 onboarding_tests_host:
   extends: .base_job_onboarding_tests
-  stage: package
+  stage: onboarding-tests
   needs: [ package-auto-inject-arm, package-auto-inject ]
-  allow_failure: true
   variables:
-    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines to speed up the build (only used in the nighly build).
+    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines to speed up the build (only used in the nightly build).
+    SCENARIO: HOST_AUTO_INJECTION
   parallel:
       matrix:
         - TEST_LIBRARY: ["java","nodejs","python","dotnet","ruby"]
-          SCENARIO: ["HOST_AUTO_INJECTION", "HOST_AUTO_INJECTION_LD_PRELOAD"]
           
   script:
     - git clone https://git@github.com/DataDog/system-tests.git system-tests
@@ -208,22 +208,42 @@ onboarding_tests_host:
     #We run the onboarding test using the current datadpg-apm-inject version and releases for tracers
     - timeout 2700s ./run.sh $SCENARIO --vm-weblog test-app-${TEST_LIBRARY} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws
 
+onboarding_tests_host_block_list:
+  extends: .base_job_onboarding_tests
+  stage: onboarding-tests
+  needs: [ package-auto-inject-arm, package-auto-inject ]
+  variables:
+    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines to speed up the build (only used in the nightly build).
+    SCENARIO: HOST_AUTO_INJECTION_BLOCK_LIST
+  parallel:
+      matrix:
+        - TEST_LIBRARY: ["java","nodejs","python","dotnet","ruby"]
+          
+  script:
+    - git clone https://git@github.com/DataDog/system-tests.git system-tests
+    - cp packaging/*.rpm system-tests/binaries
+    - cp packaging/*.deb system-tests/binaries
+    - ls system-tests/binaries
+    - cd system-tests
+    - ./build.sh -i runner
+    #We run the onboarding test using the current datadpg-apm-inject version and releases for tracers
+    - timeout 2700s ./run.sh $SCENARIO --vm-weblog test-shell-script --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws
+
 onboarding_tests_container:
   extends: .base_job_onboarding_tests
-  stage: package
+  stage: onboarding-tests
   needs: [ package-auto-inject-arm, package-auto-inject ]
-  allow_failure: true
   variables:  
-    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines (only used in the nighly build)
+    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines (only used in the nightly build)
     SCENARIO: CONTAINER_AUTO_INJECTION
   parallel:
       matrix:
         - TEST_LIBRARY: [java]
-          ONBOARDING_FILTER_WEBLOG: [test-app-java-container, test-app-java-alpine, test-app-java-buildpack]
+          ONBOARDING_FILTER_WEBLOG: [test-app-java-container,test-app-java-container,test-app-java-container-jdk15,test-app-java-alpine-libgcc,test-app-java-buildpack]
         - TEST_LIBRARY: [nodejs]
-          ONBOARDING_FILTER_WEBLOG: [test-app-nodejs-container, test-app-nodejs-alpine]
+          ONBOARDING_FILTER_WEBLOG: [test-app-nodejs-container, test-app-nodejs-alpine-libgcc]
         - TEST_LIBRARY: [python]
-          ONBOARDING_FILTER_WEBLOG: [test-app-python-container, test-app-python-alpine]
+          ONBOARDING_FILTER_WEBLOG: [test-app-python-container, test-app-python-alpine-libgcc]
         - TEST_LIBRARY: [dotnet]
           ONBOARDING_FILTER_WEBLOG: [test-app-dotnet-container]
         - TEST_LIBRARY: [ruby]
@@ -235,7 +255,31 @@ onboarding_tests_container:
     - ls system-tests/binaries
     - cd system-tests
     - ./build.sh -i runner
-    - timeout 2700s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env dev --vm-library ${TEST_LIBRARY} --vm-provider aws
+    - timeout 3600s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws
+
+onboarding_tests_container_not_supported:
+  extends: .base_job_onboarding_tests
+  stage: onboarding-tests
+  needs: [ package-auto-inject-arm, package-auto-inject ]
+  variables:  
+    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines (only used in the nightly build)
+    SCENARIO: CONTAINER_NOT_SUPPORTED_AUTO_INJECTION
+  parallel:
+      matrix:
+        - TEST_LIBRARY: [java]
+          ONBOARDING_FILTER_WEBLOG: [test-app-java-alpine,test-app-java-alpine-jdk15,test-app-java-alpine-jdk21]
+        - TEST_LIBRARY: [nodejs]
+          ONBOARDING_FILTER_WEBLOG: [test-app-nodejs-alpine]
+        - TEST_LIBRARY: [python]
+          ONBOARDING_FILTER_WEBLOG: [test-app-python-alpine]
+  script:
+    - git clone https://git@github.com/DataDog/system-tests.git system-tests
+    - cp packaging/*.rpm system-tests/binaries
+    - cp packaging/*.deb system-tests/binaries
+    - ls system-tests/binaries
+    - cd system-tests
+    - ./build.sh -i runner
+    - timeout 3600s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws
 
 package-all-package:
   extends: .package
