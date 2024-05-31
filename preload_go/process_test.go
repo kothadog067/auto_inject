@@ -612,6 +612,7 @@ func (ecr EmptyConfigReader) GetConfig(_ context.Context, _ ConfigProps) (Config
 }
 
 func TestCommandLineEvaluator_buildOutEnvp(t *testing.T) {
+	pathToCut := fmt.Sprintf("%s/%s", BinaryInstallPath, "musl-launcher.preload.so")
 	data := []struct {
 		name         string
 		cfg          ConfigReader
@@ -632,6 +633,57 @@ func TestCommandLineEvaluator_buildOutEnvp(t *testing.T) {
 			cfg:          DefaultConfigReader{},
 			existingEnvp: []string{"DD_TRACE_SAMPLE_RATE=0.5", "FOO=BAR", "MONO_VALUE"},
 			outEnvp: []string{
+				"DD_TRACE_SAMPLE_RATE=0.5",
+				"DD_TRACE_ENABLED=true",
+				"DD_LOGS_INJECTION=true",
+				"DD_TRACE_HEALTH_METRICS_ENABLED=true",
+				"DD_TAGS=_dd.injection.mode:host",
+				"FOO=BAR",
+				"MONO_VALUE=",
+				"DD_TRACE_AGENT_URL=unix:///opt/datadog/apm/inject/run/apm.socket",
+				"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+			},
+		},
+		{
+			name:         "default_config_ld_preload_musl",
+			cfg:          DefaultConfigReader{},
+			existingEnvp: []string{"DD_TRACE_SAMPLE_RATE=0.5", "FOO=BAR", "MONO_VALUE", "LD_PRELOAD=" + pathToCut},
+			outEnvp: []string{
+				"LD_PRELOAD=",
+				"DD_TRACE_SAMPLE_RATE=0.5",
+				"DD_TRACE_ENABLED=true",
+				"DD_LOGS_INJECTION=true",
+				"DD_TRACE_HEALTH_METRICS_ENABLED=true",
+				"DD_TAGS=_dd.injection.mode:host",
+				"FOO=BAR",
+				"MONO_VALUE=",
+				"DD_TRACE_AGENT_URL=unix:///opt/datadog/apm/inject/run/apm.socket",
+				"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+			},
+		},
+		{
+			name:         "default_config_ld_preload_not_musl",
+			cfg:          DefaultConfigReader{},
+			existingEnvp: []string{"DD_TRACE_SAMPLE_RATE=0.5", "FOO=BAR", "MONO_VALUE", "LD_PRELOAD=path/to/lib.so"},
+			outEnvp: []string{
+				"LD_PRELOAD=path/to/lib.so",
+				"DD_TRACE_SAMPLE_RATE=0.5",
+				"DD_TRACE_ENABLED=true",
+				"DD_LOGS_INJECTION=true",
+				"DD_TRACE_HEALTH_METRICS_ENABLED=true",
+				"DD_TAGS=_dd.injection.mode:host",
+				"FOO=BAR",
+				"MONO_VALUE=",
+				"DD_TRACE_AGENT_URL=unix:///opt/datadog/apm/inject/run/apm.socket",
+				"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+			},
+		},
+		{
+			name:         "default_config_ld_preload_musl_plus",
+			cfg:          DefaultConfigReader{},
+			existingEnvp: []string{"DD_TRACE_SAMPLE_RATE=0.5", "FOO=BAR", "MONO_VALUE", "LD_PRELOAD=path/to/lib.so:" + pathToCut},
+			outEnvp: []string{
+				"LD_PRELOAD=path/to/lib.so",
 				"DD_TRACE_SAMPLE_RATE=0.5",
 				"DD_TRACE_ENABLED=true",
 				"DD_LOGS_INJECTION=true",
@@ -933,4 +985,47 @@ func buildString(strlen int) string {
 		b[i] = byte('A')
 	}
 	return string(b)
+}
+
+func Test_removeMuslPreloadLib(t *testing.T) {
+	pathToCut := fmt.Sprintf("%s/%s", BinaryInstallPath, "musl-launcher.preload.so")
+	data := []struct {
+		name  string
+		value string
+		out   string
+	}{
+		{
+			name:  "works",
+			value: pathToCut,
+			out:   "",
+		},
+		{
+			name:  "not_there",
+			value: "my/path/to/lib.so:another/path/lib.so space/separate/lib.so",
+			out:   "my/path/to/lib.so another/path/lib.so space/separate/lib.so",
+		},
+		{
+			name:  "middle",
+			value: "my/path/to/lib.so:another/path/lib.so " + pathToCut + " space/separate/lib.so",
+			out:   "my/path/to/lib.so another/path/lib.so space/separate/lib.so",
+		},
+		{
+			name:  "end",
+			value: "my/path/to/lib.so:another/path/lib.so space/separate/lib.so " + pathToCut,
+			out:   "my/path/to/lib.so another/path/lib.so space/separate/lib.so",
+		},
+		{
+			name:  "start",
+			value: pathToCut + ":my/path/to/lib.so:another/path/lib.so space/separate/lib.so",
+			out:   "my/path/to/lib.so another/path/lib.so space/separate/lib.so",
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			out := RemoveMuslPreloadLib(d.value)
+			if diff := cmp.Diff(d.out, out); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
 }

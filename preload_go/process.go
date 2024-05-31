@@ -1,6 +1,7 @@
 package preload_go
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -311,17 +312,20 @@ func BuildDDInjectionEnabled(props ConfigProps) string {
 	return "DD_INJECTION_ENABLED=" + strings.Join(injected, ",")
 }
 
-func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, additionalEnvs []string, overrideEnvVars bool) []string {
+func (cle CommandLineEvaluator) buildOutEnvp(existingEnvs []string, additionalEnvs []string, overrideEnvVars bool) []string {
 	// the default config (BASIC) does not override, the others do
 	m := map[string]string{}
 	var existingInjectionEnabled string
-	for _, v := range exitingEnvp {
+	for _, v := range existingEnvs {
 		key, value, _ := strings.Cut(v, "=")
-		if key == "DD_INJECTION_ENABLED" {
+		switch key {
+		case "DD_INJECTION_ENABLED":
 			existingInjectionEnabled = value
-			continue
+		case "LD_PRELOAD":
+			m[key] = RemoveMuslPreloadLib(value)
+		default:
+			m[key] = value
 		}
-		m[key] = value
 	}
 	var hasSpanTag bool
 	var toolOptions string
@@ -392,6 +396,41 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, additionalEnv
 		outEnvp = append(outEnvp, outVal)
 	}
 	return outEnvp
+}
+
+// RemoveMuslPreloadLib removes the musl library from the value of LD_PRELOAD.
+// if LD_PRELOAD is set to the musl library and the Java version isn't compatible with musl (relies on glibc-compat)
+// then java crashes on startup. This is only the case when inside an Alpine image.
+// We don't need LD_PRELOAD set to the musl library once the process has been found, so just remove it
+func RemoveMuslPreloadLib(value string) string {
+	pathToCut := fmt.Sprintf("%s/%s", BinaryInstallPath, "musl-launcher.preload.so")
+	/*
+			according to the man page for ld.so (https://man7.org/linux/man-pages/man8/ld.so.8.html),
+		    the rules for multiple values in LD_PRELOAD are:
+
+			    The items of the list can be separated by spaces or colons,
+			    and there is no support for escaping either separator.
+	*/
+	var parts []string
+	var curString bytes.Buffer
+	for _, v := range value {
+		switch v {
+		case ' ', ':':
+			curVal := curString.String()
+			if curVal != pathToCut {
+				parts = append(parts, curVal)
+			}
+			curString.Reset()
+		default:
+			curString.WriteRune(v)
+		}
+	}
+	// and then for the last part
+	curVal := curString.String()
+	if curVal != pathToCut {
+		parts = append(parts, curVal)
+	}
+	return strings.Join(parts, " ")
 }
 
 func IsInstalled(path string) bool {
