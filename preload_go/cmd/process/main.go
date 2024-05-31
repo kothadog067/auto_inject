@@ -126,14 +126,9 @@ func main() {
 	// check to see if the inFilename is on the deny list
 	if action := preload_go.Deny(inFilename, inArgs); action != preload_go.Allow {
 		logger.Debug("not injecting; on deny list")
-		// maybe strip LD_PRELOAD
+		// strip out LD_PRELOAD
 		if action == preload_go.DenyStripPreload {
-			for i, v := range inEnvp {
-				if strings.HasPrefix(v, "LD_PRELOAD=") {
-					_, val, _ := strings.Cut(v, "=")
-					inEnvp[i] = "LD_PRELOAD=" + preload_go.RemoveMuslPreloadLib(val)
-				}
-			}
+			inEnvp = stripLDPreload(inEnvp)
 		}
 
 		// write output file and exit
@@ -148,7 +143,8 @@ func main() {
 	// check to see if the inFilename and args comply with the user deny list patterns
 	if preload_go.UserIgnoredProcesses(logger, inFilename, cfg.IgnoredProcesses) {
 		logger.Debug("not injecting; on user deny list")
-		// todo strip out LD_PRELOAD
+		// strip out LD_PRELOAD
+		inEnvp = stripLDPreload(inEnvp)
 		// write output file and exit
 		err := writeFile(guid, inFilename, inArgs, inEnvp)
 		if err != nil {
@@ -191,6 +187,8 @@ func main() {
 	if err != nil {
 		if e := (preload_go.IgnoreError{}); errors.As(err, &e) {
 			logger.Debug("skipping", zap.Error(err))
+			// strip out LD_PRELOAD
+			inEnvp = stripLDPreload(inEnvp)
 		} else {
 			logger.Error("error when parsing", zap.Error(err))
 		}
@@ -210,6 +208,16 @@ func main() {
 		logger.Error("error when writing file", zap.Error(err))
 		exitCode = 1
 	}
+}
+
+func stripLDPreload(inEnvp []string) []string {
+	for i, v := range inEnvp {
+		if strings.HasPrefix(v, "LD_PRELOAD=") {
+			_, val, _ := strings.Cut(v, "=")
+			inEnvp[i] = "LD_PRELOAD=" + preload_go.RemoveMuslPreloadLib(val)
+		}
+	}
+	return inEnvp
 }
 
 func buildConfigReader(logger *zap.Logger, cfg Config, configSources string) preload_go.ConfigReader {
