@@ -1,6 +1,16 @@
 ARG AGENT_BUILDIMAGE_VERSION
 
-FROM 486234852809.dkr.ecr.us-east-1.amazonaws.com/ci/datadog-agent-buildimages/rpm_x64:$AGENT_BUILDIMAGE_VERSION
+FROM public.ecr.aws/docker/library/centos:centos7.9.2009
+
+RUN yum update -y
+RUN yum install -y curl gcc make
+
+# Install go
+RUN curl https://dl.google.com/go/go1.22.3.linux-amd64.tar.gz --output go.tar.gz
+RUN tar -C /usr/local -xzf go.tar.gz 
+ENV PATH="$PATH:/usr/local/go/bin"
+ENV PATH="$PATH:/root/go/bin"
+RUN go install golang.org/x/tools/cmd/goimports@latest
 
 # Install Rust
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | bash -s -- -y
