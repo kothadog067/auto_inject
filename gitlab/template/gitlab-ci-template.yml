@@ -93,7 +93,7 @@ build-library-oci-x64:
       when: on_success
     - when: manual
       allow_failure: true
-  image: $CI_DOCKER_IMAGE_BASE/deb-x64:$PROMOTION_TAG
+  image: $CI_DOCKER_IMAGE_BASE/rpm-x64:$PROMOTION_TAG
   variables:
     # Install path is different for oci-based installs, override it
     GO_BUILD_OPTIONS: "-ldflags \"-X github.com/datadog/preload_go.BaseApmPath=/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1\"" 
@@ -109,7 +109,7 @@ build-library-oci-arm64:
       when: on_success
     - when: manual
       allow_failure: true
-  image: $CI_DOCKER_IMAGE_BASE/deb-arm64:$PROMOTION_TAG
+  image: $CI_DOCKER_IMAGE_BASE/rpm-arm64:$PROMOTION_TAG
   variables:
     # Install path is different for oci-based installs, override it
     GO_BUILD_OPTIONS: "-ldflags \"-X github.com/datadog/preload_go.BaseApmPath=/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1\""
