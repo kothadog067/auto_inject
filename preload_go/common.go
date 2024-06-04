@@ -16,7 +16,7 @@ var (
 	LibrariesInstallBase string = BaseApmPath + "/library"
 	UnixDomainSocketPath string
 	DogstatsDSocketPath  string
-	envFilePath          string = "/var/run/datadog/installer/environment"
+	envFilePath          string = "/var/run/datadog-installer/environment"
 )
 
 const (
@@ -30,10 +30,10 @@ func init() {
 }
 
 func resolveSocketPaths() (string, string) {
-	// Socket path will now be defined in /var/run/datadog/installer/environment by the
+	// Socket path will now be defined in /var/run/datadog-installer/environment by the
 	// install script & installer. It is where the agent reads its env vars by default.
 	// If it is not defined either in the env or in the file, we will default to the old behavior
-	// Shell env var > /var/run/datadog/installer/environment > default
+	// Shell env var > /var/run/datadog-installer/environment > default
 
 	// Default values
 	unixDomainSocketPath := filepath.Join(BinaryInstallPath, "/run/apm.socket")
@@ -54,7 +54,7 @@ func resolveSocketPaths() (string, string) {
 		return unixDomainSocketPath, dogstatsdSocketPath
 	}
 
-	// /var/run/datadog/installer/environment file
+	// /var/run/datadog-installer/environment file
 	envFile, err := os.Open(envFilePath)
 	if err != nil {
 		return unixDomainSocketPath, dogstatsdSocketPath

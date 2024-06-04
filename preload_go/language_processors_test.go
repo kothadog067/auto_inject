@@ -1020,7 +1020,7 @@ func TestIgnoreNodejs(t *testing.T) {
 	}
 }
 func TestIgnoreRuby(t *testing.T) {
-	bpj := Ruby{}
+	bpj := Ruby{logger: zap.NewNop()}
 	data := []struct {
 		name              string
 		cmd               string
