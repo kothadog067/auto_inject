@@ -806,10 +806,10 @@ func (r Ruby) InstallationLocation() string {
 	updaterPath, err := findUpdaterInstallationLocation("datadog-apm-library-ruby", "host_inject.rb")
 	if err != nil {
 		if !os.IsNotExist(err) {
-			r.Logger.Debug("unable to evaluate oci path", zap.Error(err))
+			r.logger.Debug("unable to evaluate oci path", zap.Error(err))
 		}
 		path := filepath.Join(LibrariesInstallBase, "ruby")
-		r.Logger.Debug("using deb/rpm path", zap.String("path", path))
+		r.logger.Debug("using deb/rpm path", zap.String("path", path))
 		return path
 	}
 	r.logger.Debug("using oci path", zap.String("path", updaterPath))
