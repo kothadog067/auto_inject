@@ -108,13 +108,13 @@ def build_inject_rust(tmp_path_factory, injector_version):
     # Old version of Ubuntu used since Rust links against the system's libc
     dockerfile = f"""
 # Use an old version of Ubuntu to avoid libc conflicts
-FROM ubuntu:16.04
+FROM centos:7
 
 WORKDIR /src
 ENV INSTALL_PATH=/opt/datadog/apm
 
 # Install Rust
-RUN apt-get update && apt-get install -y curl gcc
+RUN yum update -y && yum install -y curl gcc
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | bash -s -- -y
 ENV PATH="/root/.cargo/bin:$PATH"
 
