@@ -1,5 +1,25 @@
 {
     "rust-analyzer.cargo.extraEnv": {
         "INSTALL_PATH": "/opt/datadog/apm"
-    }
+    },
+    "C_Cpp.clang_format_fallbackStyle": "{ BasedOnStyle: Google, IndentWidth: 2, TabWidth: 2}",
+    "files.associations": {
+        "system_error": "cpp",
+        "cerrno": "c",
+        "cmp.h": "c",
+        "__config": "c",
+        "iomanip": "c",
+        "istream": "c",
+        "locale": "c",
+        "*.tcc": "c",
+        "iosfwd": "c",
+        "limits": "c",
+        "sstream": "c",
+        "stop_token": "c",
+        "streambuf": "c",
+        "*.inc": "c",
+        "random": "c",
+        "cstdlib": "c",
+        "stddef.h": "c"
+    },
 }

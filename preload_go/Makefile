@@ -5,7 +5,23 @@
 GO_BUILD_OPTIONS ?=
 RUST_INSTALL_PATH ?=
 
+C_BUILD_OPTIONS ?= -Werror -Wall -Wextra -funsigned-char -fwrapv -Wconversion \
+				-Wno-sign-conversion -Wmissing-format-attribute \
+				-Wpointer-arith -Wformat-nonliteral -Winit-self \
+				-Wwrite-strings -Wshadow -Wenum-compare -Wempty-body \
+				-Wparentheses -Wcast-align -Wstrict-aliasing \
+				-Wmissing-prototypes -Wstrict-prototypes --pedantic-errors
+
 build: build-go build-rust
+
+cmp.o: ../preload_go_c/vendor/cmp-20/cmp.c
+	gcc -o cmp.o ${C_BUILD_OPTIONS} -c -g -I../preload_go_c/vendor/cmp-20  ../preload_go_c/vendor/cmp-20/cmp.c
+
+launcher.preload.so:  ../preload_go_c/preload.c cmp.o
+	gcc -std=c99 -fPIC -o launcher.preload.so -shared -g -ldl ${C_BUILD_OPTIONS} cmp.o ../preload_go_c/preload.c
+
+musl-launcher.preload.so: ../preload_go_c/preload.c
+	musl-gcc -std=c99 -fPIC -o musl-launcher.preload.so -shared ../preload_go_c/preload.c -Wall -Wfatal-errors -g -ldl ${C_BUILD_OPTIONS}
 
 build-go: install generate test
 	CGO_ENABLED=0 go build ${GO_BUILD_OPTIONS} ./cmd/process
