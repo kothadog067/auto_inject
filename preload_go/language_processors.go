@@ -148,11 +148,16 @@ const dotnetSO = "Datadog.Trace.ClrProfiler.Native.so"
 func (d DotNet) InstallationLocation() string {
 	updaterPath, err := findUpdaterInstallationLocation("datadog-apm-library-dotnet", dotnetSO)
 	if err != nil {
-		d.logger.Debug("unable to find updater path, using default location", zap.Error(err))
-		return filepath.Join(LibrariesInstallBase, "dotnet", dotnetSO)
+		if !os.IsNotExist(err) {
+			d.logger.Debug("unable to evaluate oci path", zap.Error(err))
+		}
+		path := filepath.Join(LibrariesInstallBase, "dotnet", dotnetSO)
+		d.logger.Debug("using deb/rpm path", zap.String("path", path))
+		return path
 	}
-	d.logger.Debug("using updater path", zap.String("path", updaterPath))
-	return filepath.Join(updaterPath, dotnetSO)
+	path := filepath.Join(updaterPath, dotnetSO)
+	d.logger.Debug("using oci path", zap.String("path", path))
+	return path
 }
 
 func (d DotNet) LanguageSupport() ([]string, []string) {
@@ -279,8 +284,12 @@ func (p Python) InstallationLocation() string {
 	// Check if updater path exists, use that if possible
 	updaterPath, err := findUpdaterInstallationLocation("datadog-apm-library-python", "version")
 	if err != nil {
-		p.Logger.Debug("unable to find updater path, using default location", zap.Error(err))
-		return filepath.Join(LibrariesInstallBase, "python")
+		if !os.IsNotExist(err) {
+			p.Logger.Debug("unable to evaluate oci path", zap.Error(err))
+		}
+		path := filepath.Join(LibrariesInstallBase, "python")
+		p.Logger.Debug("using deb/rpm path", zap.String("path", path))
+		return path
 	}
 	p.Logger.Debug("using updater path", zap.String("path", updaterPath))
 	return updaterPath
@@ -407,11 +416,16 @@ const nodeInitJS = "/node_modules/dd-trace/init.js"
 func (n Node) InstallationLocation() string {
 	updaterPath, err := findUpdaterInstallationLocation("datadog-apm-library-js", nodeInitJS)
 	if err != nil {
-		n.Logger.Debug("unable to find updater path, using default location", zap.Error(err))
-		return filepath.Join(LibrariesInstallBase, "nodejs", nodeInitJS)
+		if !os.IsNotExist(err) {
+			n.Logger.Debug("unable to evaluate oci path", zap.Error(err))
+		}
+		path := filepath.Join(LibrariesInstallBase, "nodejs", nodeInitJS)
+		n.Logger.Debug("using deb/rpm path", zap.String("path", path))
+		return path
 	}
-	n.Logger.Debug("using updater path", zap.String("path", updaterPath))
-	return filepath.Join(updaterPath, nodeInitJS)
+	path := filepath.Join(updaterPath, nodeInitJS)
+	n.Logger.Debug("using oci path", zap.String("path", path))
+	return path
 }
 
 func (n Node) LanguageSupport() ([]string, []string) {
@@ -597,11 +611,16 @@ func (j Java) InstallationLocation() string {
 	// Check if updater path exists, use that if possible
 	updaterPath, err := findUpdaterInstallationLocation("datadog-apm-library-java", datadogJavaAgent)
 	if err != nil {
-		j.Logger.Debug("unable to find updater path, using default location", zap.Error(err))
-		return filepath.Join(LibrariesInstallBase, "java", datadogJavaAgent)
+		if !os.IsNotExist(err) {
+			j.Logger.Debug("unable to evaluate oci path", zap.Error(err))
+		}
+		path := filepath.Join(LibrariesInstallBase, "java", datadogJavaAgent)
+		j.Logger.Debug("using deb/rpm path", zap.String("path", path))
+		return path
 	}
-	j.Logger.Debug("using updater path", zap.String("path", updaterPath))
-	return filepath.Join(updaterPath, datadogJavaAgent)
+	path := filepath.Join(updaterPath, datadogJavaAgent)
+	j.Logger.Debug("using oci path", zap.String("path", path))
+	return path
 }
 
 func (j Java) LanguageSupport() ([]string, []string) {
@@ -786,10 +805,14 @@ func (Ruby) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 func (r Ruby) InstallationLocation() string {
 	updaterPath, err := findUpdaterInstallationLocation("datadog-apm-library-ruby", "host_inject.rb")
 	if err != nil {
-		r.logger.Debug("unable to find updater path, using default location", zap.Error(err))
-		return filepath.Join(LibrariesInstallBase, "ruby")
+		if !os.IsNotExist(err) {
+			r.logger.Debug("unable to evaluate oci path", zap.Error(err))
+		}
+		path := filepath.Join(LibrariesInstallBase, "ruby")
+		r.logger.Debug("using deb/rpm path", zap.String("path", path))
+		return path
 	}
-	r.logger.Debug("using updater path", zap.String("path", updaterPath))
+	r.logger.Debug("using oci path", zap.String("path", updaterPath))
 	return updaterPath
 }
 
