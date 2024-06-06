@@ -108,15 +108,18 @@ def build_inject_rust(tmp_path_factory, injector_version):
     # Old version of Ubuntu used since Rust links against the system's libc
     dockerfile = f"""
 # Use an old version of Ubuntu to avoid libc conflicts
-FROM ubuntu:16.04
+FROM rust:latest
 
 WORKDIR /src
 ENV INSTALL_PATH=/opt/datadog/apm
 
 # Install Rust
-RUN apt-get update && apt-get install -y curl gcc build-essential
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | bash -s -- -y
-ENV PATH="/root/.cargo/bin:$PATH"
+RUN apt-get update && apt-get install -y curl gcc build-essential musl musl-tools
+# RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | bash -s -- -y
+# ENV PATH="/root/.cargo/bin:$PATH"
+RUN rustup target add aarch64-unknown-linux-musl
+RUN rustup toolchain add nightly-aarch64-unknown-linux-gnu
+RUN rustup +nightly target add aarch64-unknown-linux-musl
 
 # Cache dependencies to speed up builds
 ADD ./Cargo.toml ./Cargo.lock /src/
@@ -151,6 +154,7 @@ FROM rust:alpine
 
 WORKDIR /src
 
+RUN rustup toolchain add nightly-aarch64-unknown-linux-gnu
 RUN apk add --no-cache musl-dev && apk add --no-cache make
 
 # Cache dependencies to speed up builds

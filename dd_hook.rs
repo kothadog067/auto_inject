@@ -1,6 +1,9 @@
+#![feature(linkage)]
+
 mod env;
 
 use serde::Deserialize;
+use std::ffi;
 use std::ffi::{CStr, CString, OsStr};
 use std::io;
 use std::mem;
@@ -11,7 +14,7 @@ use std::process::{Command, Stdio};
 use std::ptr;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use libc::{c_char, c_int, dlsym, exit, RTLD_NEXT};
+use libc::{c_char, c_int, exit, RTLD_NEXT};
 use nix::sys::signal::{sigaction, SaFlags, SigAction, SigHandler, SigSet, Signal};
 use nix::unistd::alarm;
 
@@ -21,6 +24,18 @@ static DEBUG_MODE: AtomicBool = AtomicBool::new(false);
 
 // Timeout for the injection logic in seconds
 const DEFAULT_TIMEOUT_SEC: u32 = 1;
+
+std::arch::global_asm!(".symver dlsym_glibc,dlsym@GLIBC_2.17");
+
+extern "C" {
+    #[linkage = "extern_weak"]
+    static dlsym:
+        Option<unsafe extern "C" fn(*mut ffi::c_void, *const ffi::c_char) -> *mut ffi::c_void>;
+
+    #[linkage = "extern_weak"]
+    static dlsym_glibc:
+        Option<unsafe extern "C" fn(*mut ffi::c_void, *const ffi::c_char) -> *mut ffi::c_void>;
+}
 
 static mut REAL_EXECVE: Option<
     unsafe extern "C" fn(*const c_char, *const *const c_char, *const *const c_char) -> c_int,
@@ -284,12 +299,16 @@ impl<U, V> InspectResult<V> for std::result::Result<U, V> {
     }
 }
 
+fn find_dlsym() -> unsafe extern "C" fn(*mut ffi::c_void, *const ffi::c_char) -> *mut ffi::c_void {
+    unsafe { dlsym.or(dlsym_glibc).unwrap() }
+}
+
 // This function will be called automatically when the library is loaded
 #[ctor::ctor]
 fn init() {
     // Load the real execve function
     unsafe {
-        REAL_EXECVE = Some(mem::transmute(dlsym(
+        REAL_EXECVE = Some(mem::transmute(libc::dlsym(
             RTLD_NEXT,
             b"execve\0".as_ptr() as *const _,
         )));
