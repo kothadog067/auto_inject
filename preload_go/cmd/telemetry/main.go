@@ -4,12 +4,12 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
+	"github.com/datadog/preload_go"
+	"go.uber.org/zap"
 	"log"
 	"os"
 
 	"github.com/DataDog/datadog-go/statsd"
-	"go.uber.org/zap"
-
 	"github.com/datadog/preload_go/telemetry"
 )
 
@@ -41,7 +41,7 @@ type PayloadPoints struct {
 type TelemetryClient struct {
 	sdClient     *statsd.Client
 	sdNamespace  string
-	apmClient    *telemetry.Client
+	apmClient    *telemetry.MetricSender
 	apmNamespace string
 }
 
@@ -55,7 +55,11 @@ func NewTelemetryClient(cc telemetry.ClientConfig, sdNamespace string) *Telemetr
 	if err != nil {
 		log.Fatalf("Error creating DogStatsD client: %v", err)
 	}
-	apmClient := telemetry.NewClient(cc, zap.NewNop())
+	// apmClient := telemetry.NewClient(cc, zap.NewNop())
+	apmClient := &telemetry.MetricSender{
+		Client:      telemetry.NewClient(cc, zap.NewNop()),
+		StatsClient: nil,
+	}
 	return &TelemetryClient{
 		sdClient:  sdClient,
 		apmClient: apmClient,
@@ -69,26 +73,39 @@ func (tc *TelemetryClient) Close() {
 	}
 }
 
-func (tc *TelemetryClient) Incr(sdName, apmName string, tags []string) {
+func (tc *TelemetryClient) Incr(sdName string, apmName string, tags []string, pm PayloadMetadata) {
 	err := tc.sdClient.Incr(sdName, tags, 1)
 	if err != nil {
 		// ignore error, nothing we can do
 	}
 
-	// TODO: Implement APM telemetry
-	tc.apmClient.Incr
+	md := telemetry.MetadataTags{
+		LanguageName:    pm.LanguageName,
+		LanguageVersion: pm.LanguageVersion,
+		RuntimeName:     pm.RuntimeName,
+		RuntimeVersion:  pm.RuntimeVersion,
+		TracerName:      pm.TracerName,
+		TracerVersion:   pm.TracerVersion,
+	}
+	err = tc.apmClient.Incr(apmName, md)
+	if err != nil {
+		// ignore error, nothing we can do
+	}
 }
 
 func main() {
-	tc := NewTelemetryClient(telemetry.ClientConfig{
-		UnixDomainSocketPath: "/var/run/datadog/apm.sock",
-	}, MetricNamespace)
+	tc := NewTelemetryClient(
+		telemetry.ClientConfig{
+			URL:                  "http://localhost/telemetry/proxy/api/v2/apmtelemetry",
+			UnixDomainSocketPath: preload_go.ResolveAPMSocketPath(),
+		},
+		MetricNamespace)
 
 	reader := bufio.NewReader(os.Stdin)
 	var payload TmpPayload
 	err := json.NewDecoder(reader).Decode(&payload)
 	if err != nil {
-		tc.Incr("entrypoint.telemetry.error", "", []string{"error:json_decode"})
+		tc.Incr("entrypoint.telemetry.error", "", []string{"error:json_decode"}, payload.Metadata)
 	}
 
 	commonTags := []string{
@@ -101,7 +118,7 @@ func main() {
 	}
 	for _, point := range payload.Points {
 		tags := append(commonTags, point.Tags...)
-		tc.Incr(point.Name, "", tags)
+		tc.Incr(point.Name, point.Name, tags, payload.Metadata)
 	}
 	tc.Close()
 }

@@ -220,6 +220,7 @@ func (ms *MetricSender) Success(ctx context.Context, platform Platform, si Servi
 	return ms.doSend(ctx, platform, si, ti, "success")
 }
 
+// Standard tags for library entrypoint metrics
 type MetadataTags struct {
 	LanguageName    string
 	LanguageVersion string
@@ -229,18 +230,37 @@ type MetadataTags struct {
 	TracerVersion   string
 }
 
-func (ms *MetricSender) Incr(ctx context.Context, mt MetadataTags) error {
-	// TODO
+func (ms *MetricSender) Incr(name string, mt MetadataTags) error {
+	tags := []string{
+		fmt.Sprintf("language:%s", mt.LanguageName),
+		fmt.Sprintf("version:%s", mt.LanguageVersion),
+		fmt.Sprintf("runtime:%s", mt.RuntimeName),
+		fmt.Sprintf("runtime_version:%s", mt.RuntimeVersion),
+		fmt.Sprintf("tracer:%s", mt.TracerName),
+		fmt.Sprintf("tracer_version:%s", mt.TracerVersion),
+	}
 	m := makeMetric(
-		fmt.Sprintf("%s_lib_injection.%s", platform, status),
+		fmt.Sprintf(name),
 		1,
-		nil,
+		tags,
 		true)
+
+	si := ServiceInfo{
+		Service: os.Getenv("DD_SERVICE"),
+		Env:     os.Getenv("DD_ENV"),
+		Version: os.Getenv("DD_VERSION"),
+	}
+	ti := TracerInfo{
+		Language:        mt.LanguageName,
+		TracerVersion:   mt.TracerVersion,
+		LanguageVersion: mt.LanguageVersion,
+	}
 	r := ms.buildMetricRequest(m, si, ti)
-	err := ms.Client.Submit(ctx, r)
+	err := ms.Client.Submit(context.Background(), r)
 	if err != nil {
 		return err
 	}
+	return err
 }
 
 func (ms *MetricSender) doSend(ctx context.Context, platform Platform, si ServiceInfo, ti TracerInfo, status string) error {

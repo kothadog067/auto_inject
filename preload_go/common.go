@@ -13,7 +13,7 @@ var (
 	BaseApmPath          string = "/opt/datadog/apm"
 	BinaryInstallPath    string = BaseApmPath + "/inject"
 	LibrariesInstallBase string = BaseApmPath + "/library"
-	UnixDomainSocketPath string = resolveAPMSocketPath()
+	UnixDomainSocketPath string = ResolveAPMSocketPath()
 	DogstatsDSocketPath  string = resolvedDogstatsdPath()
 )
 
@@ -22,7 +22,7 @@ const (
 	DefaultDSocketPath   string = "/var/run/datadog/dsd.socket"
 )
 
-func resolveAPMSocketPath() string {
+func ResolveAPMSocketPath() string {
 	// socket path will now be defined in /etc/environment by the install script & installer
 	// if it is not defined, we will default to the old behavior
 	apmSocket := os.Getenv("DD_APM_RECEIVER_SOCKET")
