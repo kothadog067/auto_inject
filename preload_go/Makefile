@@ -24,7 +24,7 @@ build-rust:
 	gcc -nostdlib -shared -o ./launcher.preload.so -Wl,--version-script,version.map,--whole-archive ../target/release/libdd_hook.a
 
 build-rust-musl:
-	RUSTFLAGS="-C target-feature=-crt-static" INSTALL_PATH="${RUST_INSTALL_PATH}" cargo build --release --manifest-path=../Cargo.toml
+	RUSTFLAGS="-C target-feature=+crt-static" INSTALL_PATH="${RUST_INSTALL_PATH}" cargo build --release --manifest-path=../Cargo.toml
 	gcc -nostdlib -shared -o ./musl-launcher.preload.so -Wl,--version-script,version.map,--whole-archive ../target/release/libdd_hook.a
 
 test: generate fmt vet
