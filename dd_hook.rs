@@ -1,4 +1,6 @@
+mod deny;
 mod env;
+mod glob_match;
 
 use serde::Deserialize;
 use std::ffi::{CStr, CString, OsStr};
@@ -28,7 +30,7 @@ static mut REAL_EXECVE: Option<
 
 // Path to the installation directory, this varies depending on whether the installer
 // is packaged in deb/rpms vs OCI images.
-static INSTALL_PATH: &str = env!("INSTALL_PATH");
+const INSTALL_PATH: &'static str = env!("INSTALL_PATH");
 
 #[derive(Debug, Clone, Copy)]
 struct ExecContext {
@@ -129,6 +131,13 @@ fn parse_process_output(output: &[u8]) -> Result<ProcessOutput, rmp_serde::decod
 
 fn datadog_hook(exec_ctx: ExecContext) -> Result<ProcessOutput, io::Error> {
     let filename: &OsStr = OsStr::from_bytes(unsafe { CStr::from_ptr(exec_ctx.path).to_bytes() });
+    if !matches!(deny::is_denied(filename), deny::DenyResult::Pass) {
+        debugln!(exec_ctx, "executable has been denied");
+        return Err(io::Error::new(
+            io::ErrorKind::Other,
+            "injection not enabled",
+        ));
+    }
     let args: Vec<&OsStr> = unsafe { parse_args(exec_ctx.argv) };
     let envs: Vec<(&OsStr, &OsStr)> = parse_envp(exec_ctx.envp);
 
