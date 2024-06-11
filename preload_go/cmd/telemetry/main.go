@@ -8,6 +8,7 @@ import (
 	"go.uber.org/zap"
 	"log"
 	"os"
+	"strings"
 
 	"github.com/DataDog/datadog-go/statsd"
 	"github.com/datadog/preload_go/telemetry"
@@ -77,9 +78,10 @@ func (tc *TelemetryClient) Incr(sdName string, apmName string, tags []string, pm
 	err := tc.sdClient.Incr(sdName, tags, 1)
 	if err != nil {
 		// ignore error, nothing we can do
+		fmt.Println(err)
 	}
 
-	md := telemetry.MetadataTags{
+	md := telemetry.Metadata{
 		LanguageName:    pm.LanguageName,
 		LanguageVersion: pm.LanguageVersion,
 		RuntimeName:     pm.RuntimeName,
@@ -87,9 +89,9 @@ func (tc *TelemetryClient) Incr(sdName string, apmName string, tags []string, pm
 		TracerName:      pm.TracerName,
 		TracerVersion:   pm.TracerVersion,
 	}
-	err = tc.apmClient.Incr(apmName, md)
+	err = tc.apmClient.Incr(apmName, md, tags)
 	if err != nil {
-		// ignore error, nothing we can do
+		fmt.Println(err)
 	}
 }
 
@@ -101,9 +103,15 @@ func main() {
 		},
 		MetricNamespace)
 
-	reader := bufio.NewReader(os.Stdin)
 	var payload TmpPayload
-	err := json.NewDecoder(reader).Decode(&payload)
+	var decoder *json.Decoder
+	// Special case for .NET
+	if len(os.Args) == 3 && os.Args[1] == "library_entrypoint" {
+		decoder = json.NewDecoder(strings.NewReader(os.Args[2]))
+	} else {
+		decoder = json.NewDecoder(bufio.NewReader(os.Stdin))
+	}
+	err := decoder.Decode(&payload)
 	if err != nil {
 		tc.Incr("entrypoint.telemetry.error", "", []string{"error:json_decode"}, payload.Metadata)
 	}

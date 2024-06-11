@@ -221,7 +221,7 @@ func (ms *MetricSender) Success(ctx context.Context, platform Platform, si Servi
 }
 
 // Standard tags for library entrypoint metrics
-type MetadataTags struct {
+type Metadata struct {
 	LanguageName    string
 	LanguageVersion string
 	RuntimeName     string
@@ -230,7 +230,7 @@ type MetadataTags struct {
 	TracerVersion   string
 }
 
-func (ms *MetricSender) Incr(name string, mt MetadataTags) error {
+func (ms *MetricSender) Incr(name string, mt Metadata, t []string) error {
 	tags := []string{
 		fmt.Sprintf("language:%s", mt.LanguageName),
 		fmt.Sprintf("version:%s", mt.LanguageVersion),
@@ -239,6 +239,7 @@ func (ms *MetricSender) Incr(name string, mt MetadataTags) error {
 		fmt.Sprintf("tracer:%s", mt.TracerName),
 		fmt.Sprintf("tracer_version:%s", mt.TracerVersion),
 	}
+	tags = append(tags, t...)
 	m := makeMetric(
 		fmt.Sprintf(name),
 		1,
