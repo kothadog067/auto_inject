@@ -1,3 +1,5 @@
+#define _GNU_SOURCE
+
 #include <dlfcn.h>
 #include <unistd.h>
 #include <sys/syscall.h>
@@ -109,7 +111,7 @@ static void __attribute__((constructor)) init_execve_datadog(void) {
 static int original_execve_shim(const char *path, char *const argv[], char *const envp[]) {
     if (original_execve == NULL) {
         // If we failed to grab the original execve, we ultimately invoke the syscall
-        return syscall(SYS_execve, path, argv, envp);
+        return (int)syscall(SYS_execve, path, argv, envp);
     }
     return original_execve(path, argv, envp);
 }
