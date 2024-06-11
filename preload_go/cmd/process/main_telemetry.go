@@ -15,11 +15,10 @@ import (
 )
 
 const (
-	MetricNamespace    = "datadog.apm.inject"
-	APMMetricNamespace = "dd.instrumentation_telemetry_data.tracers"
+	MetricNamespace = "datadog.apm.inject"
 )
 
-type TmpPayload struct {
+type LibraryEntryPointTelemetry struct {
 	Metadata PayloadMetadata `json:"metadata"`
 	Points   []PayloadPoints `json:"points"`
 }
@@ -46,19 +45,17 @@ type TelemetryClient struct {
 	apmNamespace string
 }
 
-func NewTelemetryClient(cc telemetry.ClientConfig, sdNamespace string) *TelemetryClient {
+func NewTelemetryClient(logger *zap.Logger, cc telemetry.ClientConfig, sdNamespace string) *TelemetryClient {
 	sdClient, err := statsd.New(
-		// "unix://"+cc.UnixDomainSocketPath,
-		"0.0.0.0:8125",
+		"unix://"+preload_go.DogstatsDSocketPath,
 		statsd.WithNamespace(sdNamespace),
 		statsd.WithMaxMessagesPerPayload(1),
 	)
 	if err != nil {
 		log.Fatalf("Error creating DogStatsD client: %v", err)
 	}
-	// apmClient := telemetry.NewClient(cc, zap.NewNop())
 	apmClient := &telemetry.MetricSender{
-		Client:      telemetry.NewClient(cc, zap.NewNop()),
+		Client:      telemetry.NewClient(cc, logger),
 		StatsClient: nil,
 	}
 	return &TelemetryClient{
@@ -74,14 +71,13 @@ func (tc *TelemetryClient) Close() {
 	}
 }
 
-func (tc *TelemetryClient) Incr(sdName string, apmName string, tags []string, pm PayloadMetadata) {
+func (tc *TelemetryClient) Incr(sdName string, apmName string, tags []string, pm PayloadMetadata) error {
 	err := tc.sdClient.Incr(sdName, tags, 1)
 	if err != nil {
-		// ignore error, nothing we can do
-		fmt.Println(err)
+		return err
 	}
 
-	md := telemetry.Metadata{
+	md := telemetry.RuntimeMetadata{
 		LanguageName:    pm.LanguageName,
 		LanguageVersion: pm.LanguageVersion,
 		RuntimeName:     pm.RuntimeName,
@@ -91,29 +87,39 @@ func (tc *TelemetryClient) Incr(sdName string, apmName string, tags []string, pm
 	}
 	err = tc.apmClient.Incr(apmName, md, tags)
 	if err != nil {
-		fmt.Println(err)
+		// report errors about the apm telemetry with the sd client
+		tc.sdClient.Incr("entrypoint.telemetry.error", []string{"error:apm_telemetry_send"}, 1)
 	}
+	return err
 }
 
-func main() {
+func HandleEntryPointTelemetry(logger *zap.Logger, args []string) int {
 	tc := NewTelemetryClient(
+		logger,
 		telemetry.ClientConfig{
 			URL:                  "http://localhost/telemetry/proxy/api/v2/apmtelemetry",
 			UnixDomainSocketPath: preload_go.ResolveAPMSocketPath(),
 		},
 		MetricNamespace)
 
-	var payload TmpPayload
+	var payload LibraryEntryPointTelemetry
 	var decoder *json.Decoder
-	// Special case for .NET
-	if len(os.Args) == 3 && os.Args[1] == "library_entrypoint" {
-		decoder = json.NewDecoder(strings.NewReader(os.Args[2]))
-	} else {
+
+	// Special case for .NET which in an old version passes the json via the second argument
+	if len(args) == 3 && args[1] == "library_entrypoint" {
+		decoder = json.NewDecoder(strings.NewReader(args[2]))
+	} else if len(args) < 3 {
 		decoder = json.NewDecoder(bufio.NewReader(os.Stdin))
+	} else {
+		logger.Error("invalid number of arguments", zap.Int("args", len(args)))
+		return 1
 	}
+
 	err := decoder.Decode(&payload)
 	if err != nil {
 		tc.Incr("entrypoint.telemetry.error", "", []string{"error:json_decode"}, payload.Metadata)
+		logger.Error("error decoding entrypoint telemetry payload", zap.Error(err))
+		return 1
 	}
 
 	commonTags := []string{
@@ -126,7 +132,12 @@ func main() {
 	}
 	for _, point := range payload.Points {
 		tags := append(commonTags, point.Tags...)
-		tc.Incr(point.Name, point.Name, tags, payload.Metadata)
+		err = tc.Incr(point.Name, point.Name, tags, payload.Metadata)
+		if err != nil {
+			logger.Error("error sending entrypoint telemetry", zap.Error(err))
+			return 1
+		}
 	}
 	tc.Close()
+	return 0
 }

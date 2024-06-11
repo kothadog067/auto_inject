@@ -102,19 +102,23 @@ func main() {
 			cfg.GenerateDDService = generate
 		}
 	}
-
 	logger, err := configureLogger(cfg)
-
 	if err != nil {
 		// logger isn't set up yet, just kill the process
 		fmt.Fprintf(os.Stderr, "invalid logger config; exiting: %+v", err)
 		exitCode = 1
 		return
 	}
-
 	defer logger.Sync() // flushes buffer, if any
 	logger.Debug("starting process")
 	defer logger.Debug("exiting process")
+
+	// if the first argument is "library_entrypoint", this is running in the library entrypoint
+	// to forward telemetry before libraries fully initialize.
+	if len(os.Args) > 1 && os.Args[1] == "library_entrypoint" {
+		exitCode = HandleEntryPointTelemetry(logger, os.Args)
+		return
+	}
 
 	if len(os.Args) < 2 {
 		logger.Error("should have at least 2 args (guid, filename); exiting")
