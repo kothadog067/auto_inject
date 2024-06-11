@@ -26,16 +26,19 @@ default:
   variables:
     FF_KUBERNETES_HONOR_ENTRYPOINT: 1
     RUST_INSTALL_PATH: "/opt/datadog/apm"
+    C_BUILD_OPTIONS: "-DLAUNCHER_PRELOAD_PATH='\"/opt/datadog/apm/inject/glibc-launcher.preload.so\"' -DMUSL_LAUNCHER_PRELOAD_PATH='\"/opt/datadog/apm/inject/musl-launcher.preload.so\"'"
   tags: [ "arch:amd64" ]
   script:
     - cd preload_go
     - make install
     - make ${BUILD_COMMAND} \
          GO_BUILD_OPTIONS="${GO_BUILD_OPTIONS}" \
-         RUST_INSTALL_PATH="${RUST_INSTALL_PATH}"
+         RUST_INSTALL_PATH="${RUST_INSTALL_PATH}" \
+         C_BUILD_OPTIONS="${C_BUILD_OPTIONS}"
   artifacts:
     paths:
       - preload_go/launcher.preload.so
+      - preload_go/glibc-launcher.preload.so
       - preload_go/process
       - preload_go/auto_inject_runc
 
@@ -98,6 +101,7 @@ build-library-oci-x64:
     # Install path is different for oci-based installs, override it
     GO_BUILD_OPTIONS: "-ldflags \"-X github.com/datadog/preload_go.BaseApmPath=/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1\"" 
     RUST_INSTALL_PATH: "/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1"
+    C_BUILD_OPTIONS: "-DLAUNCHER_PRELOAD_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1/inject/glibc-launcher.preload.so\"' -DMUSL_LAUNCHER_PRELOAD_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1/inject/musl-launcher.preload.so\"'"
 
 build-library-oci-arm64:
   extends: .build-library
@@ -114,6 +118,7 @@ build-library-oci-arm64:
     # Install path is different for oci-based installs, override it
     GO_BUILD_OPTIONS: "-ldflags \"-X github.com/datadog/preload_go.BaseApmPath=/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1\""
     RUST_INSTALL_PATH: "/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1"
+    C_BUILD_OPTIONS: "-DLAUNCHER_PRELOAD_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1/inject/glibc-launcher.preload.so\"' -DMUSL_LAUNCHER_PRELOAD_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1/inject/musl-launcher.preload.so\"'"
 
 build-library-oci-musl-x64:
   extends: .build-library-musl

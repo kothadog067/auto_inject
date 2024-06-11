@@ -228,7 +228,7 @@ func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProp
 			// https://datadoghq.atlassian.net/browse/APMS-12035
 			preloadLib = "launcher.preload.so"
 		} else if hasLibGcc {
-			preloadLib = "musl-launcher.preload.so"
+			preloadLib = "launcher.preload.so"
 		} else {
 			return ConfigUpdates{}, NoLibgccErr
 		}

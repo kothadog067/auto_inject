@@ -3,7 +3,6 @@ mod env;
 use serde::Deserialize;
 use std::ffi::{CStr, CString, OsStr};
 use std::io;
-use std::mem;
 use std::os::unix::prelude::OsStrExt;
 use std::panic;
 use std::path::Path;
@@ -11,9 +10,12 @@ use std::process::{Command, Stdio};
 use std::ptr;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use libc::{c_char, c_int, dlsym, exit, RTLD_NEXT};
+use libc::{c_char, c_int, syscall, SYS_execve};
 use nix::sys::signal::{sigaction, SaFlags, SigAction, SigHandler, SigSet, Signal};
 use nix::unistd::alarm;
+
+#[cfg(not(any(target_os = "linux")))]
+compile_error!("This platform is not supported.");
 
 // global debug mode flag to enable debug logging in the timeout alarm handler
 // DO NOT USE for any other purpose. Instead, pass debug_mode as an argument to functions.
@@ -21,10 +23,6 @@ static DEBUG_MODE: AtomicBool = AtomicBool::new(false);
 
 // Timeout for the injection logic in seconds
 const DEFAULT_TIMEOUT_SEC: u32 = 1;
-
-static mut REAL_EXECVE: Option<
-    unsafe extern "C" fn(*const c_char, *const *const c_char, *const *const c_char) -> c_int,
-> = None;
 
 // Path to the installation directory, this varies depending on whether the installer
 // is packaged in deb/rpms vs OCI images.
@@ -105,14 +103,7 @@ unsafe fn sys_execve(
     argv: *const *const c_char,
     envp: *const *const c_char,
 ) -> c_int {
-    // Call the real execve with the updated env vars
-    if let Some(real_execve) = REAL_EXECVE {
-        real_execve(path, argv, envp)
-    } else {
-        // TODO(paullgdc) use raw syscall here
-        eprintln!("execve does not exist");
-        exit(1)
-    }
+    return syscall(SYS_execve, path, argv, envp) as c_int;
 }
 
 #[derive(Debug, Deserialize)]
@@ -252,7 +243,7 @@ fn with_sigalrm<T, F: FnOnce() -> T>(exec_ctx: ExecContext, f: F) -> Result<T, i
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn execve(
+pub unsafe extern "C" fn execve_datadog(
     path: *const c_char,
     argv: *const *const c_char,
     envp: *const *const c_char,
@@ -281,17 +272,5 @@ impl<U, V> InspectResult<V> for std::result::Result<U, V> {
             f(e);
         }
         self
-    }
-}
-
-// This function will be called automatically when the library is loaded
-#[ctor::ctor]
-fn init() {
-    // Load the real execve function
-    unsafe {
-        REAL_EXECVE = Some(mem::transmute(dlsym(
-            RTLD_NEXT,
-            b"execve\0".as_ptr() as *const _,
-        )));
     }
 }

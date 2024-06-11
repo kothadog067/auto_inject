@@ -37,7 +37,7 @@ def test_disabled(base_image, build_base, shell, is_musl):
         },
     )
     logs = logs.decode()
-    assert "debug enabled\nflag set, not injecting\n" in logs
+    assert "flag set, not injecting\n" in logs
     assert "process" in logs
 
 
@@ -59,7 +59,12 @@ def test_deny_list(base_image, build_base):
     logs = logs.decode()
     assert (
         _scrub_logs(logs)
-        == """debug enabled
+        == """START_DEBUG_ROUTER
+glibc detected, version: 2.35
+loaded execve_datadog symbol from: /opt/datadog/apm/inject/libdd_hook_rust.so
+END_DEBUG_ROUTER
+calling datadog execve
+debug enabled
 waiting...
 calling go processor
 {"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"starting process"}
@@ -110,8 +115,25 @@ def test_no_process_binary(base_image, build_base, injector_version):
     if injector_version == "c":
         # C version print out "error reading file /tmp/dd_process_info_6b297beb-fea4-3a0e-4146-acf71796cdd6"
         logs = "\n".join([l for l in logs.split("\n") if not l.startswith("error")])
-    assert logs == "libdd_hook_rust.so\nlibdd_hook_rust_musl.so\nrun\n"
+    assert logs == "launcher.preload.so\nlibdd_hook_rust.so\nlibdd_hook_rust_musl.so\nrun\n"
 
+def test_no_rust_library(base_image, build_base, injector_version):
+    """
+    When the process binary does not exist
+        Then the hook should not break the application
+    """
+    logs = build_base.run(
+        [
+            "/bin/bash",
+            "-c",
+            "rm /opt/datadog/apm/inject/libdd_hook_rust.so && rm /opt/datadog/apm/inject/libdd_hook_rust_musl.so && ls /opt/datadog/apm/inject/",
+        ],
+    )
+    logs = logs.decode()
+    if injector_version == "c":
+        # C version print out "error reading file /tmp/dd_process_info_6b297beb-fea4-3a0e-4146-acf71796cdd6"
+        logs = "\n".join([l for l in logs.split("\n") if not l.startswith("error")])
+    assert logs == "launcher.preload.so\nprocess\nrun\n"
 
 def test_bad_process_binary(base_image, build_base, injector_version):
     """
@@ -129,7 +151,7 @@ def test_bad_process_binary(base_image, build_base, injector_version):
     if injector_version == "c":
         # C version print out "error reading file /tmp/dd_process_info_6b297beb-fea4-3a0e-4146-acf71796cdd6" twice
         logs = "\n".join([l for l in logs.split("\n") if not l.startswith("error")])
-    assert logs == "libdd_hook_rust.so\nlibdd_hook_rust_musl.so\nprocess\nrun\n"
+    assert logs == "launcher.preload.so\nlibdd_hook_rust.so\nlibdd_hook_rust_musl.so\nprocess\nrun\n"
 
 
 @pytest.mark.parametrize(
@@ -199,8 +221,8 @@ def test_musl_disabled(build_library_image, library_dockerfile, is_musl):
         env={
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
             "DD_INSTRUMENT_SERVICE_WITH_APM": "false",
-            "LD_PRELOAD": "/opt/datadog/apm/inject/libdd_hook_rust_musl.so",
+            "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
         },
     )
     logs = logs.decode()
-    assert "debug enabled\nflag set, not injecting\n" in logs
+    assert "flag set, not injecting\n" in logs

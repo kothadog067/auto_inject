@@ -111,10 +111,9 @@ def build_inject_rust(tmp_path_factory, injector_version):
 FROM ubuntu:16.04
 
 WORKDIR /src
-ENV INSTALL_PATH=/opt/datadog/apm
 
 # Install Rust
-RUN apt-get update && apt-get install -y curl gcc
+RUN apt-get update && apt-get install -y curl gcc build-essential
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | bash -s -- -y
 ENV PATH="/root/.cargo/bin:$PATH"
 
@@ -126,12 +125,20 @@ RUN touch dd_hook.rs
 RUN cargo fetch
 RUN cargo build
 
-# Add only rust files to improve caching
+# Add only required files to improve caching
+ADD ./preload_go/Makefile /src/preload_go/
 ADD *.rs /src
+ADD *.c /src
 
-# TODO: move to the makefile build
-RUN cargo build --release
-RUN cp /src/target/release/libdd_hook.so /libdd_hook.so
+WORKDIR /src/preload_go
+ENV C_BUILD_OPTIONS="-DLAUNCHER_PRELOAD_PATH='\\"/opt/datadog/apm/inject/libdd_hook_rust.so\\"' -DMUSL_LAUNCHER_PRELOAD_PATH='\\"/opt/datadog/apm/inject/libdd_hook_rust_musl.so\\"'"
+ENV RUST_INSTALL_PATH=/opt/datadog/apm
+ENV INSTALL_PATH=/opt/datadog/apm
+RUN make build-rust
+RUN make build-c
+
+RUN cp ./launcher.preload.so /launcher.preload.so
+RUN cp ./glibc-launcher.preload.so /libdd_hook.so
 """
     dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
     dockerfile_path.write_text(dockerfile)
@@ -160,7 +167,7 @@ RUN cargo build
 # Add only rust files to improve caching
 ADD *.rs /src
 RUN cargo build --release
-RUN cp /src/target/release/libdd_hook.so /libdd_hook.so
+RUN cp /src/target/release/libdd_hook.so /libdd_hook_rust_musl.so
 """
     dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
     dockerfile_path.write_text(dockerfile)
@@ -190,8 +197,9 @@ FROM {build_inject_rust_musl.image} AS base-rust-musl
 
 COPY --from=base /src/preload_go/process /opt/datadog/apm/inject/process
 COPY --from=base-rust /libdd_hook.so /opt/datadog/apm/inject/libdd_hook_rust.so
-COPY --from=base-rust-musl /libdd_hook.so /opt/datadog/apm/inject/libdd_hook_rust_musl.so
-RUN echo "/opt/datadog/apm/inject/libdd_hook_{injector_version}{musl_postfix}.so" >> /etc/ld.so.preload
+COPY --from=base-rust /launcher.preload.so /opt/datadog/apm/inject/launcher.preload.so
+COPY --from=base-rust-musl /libdd_hook_rust_musl.so /opt/datadog/apm/inject/libdd_hook_rust_musl.so
+RUN echo "/opt/datadog/apm/inject/launcher.preload.so" >> /etc/ld.so.preload
 """
         dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
         dockerfile_path.write_text(dockerfile)

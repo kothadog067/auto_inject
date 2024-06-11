@@ -329,7 +329,7 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 			isAlpine: true,
 			isLibgcc: true,
 			isGlibc:  false,
-			envs:     append([]string{"LD_PRELOAD=/opt/datadog/apm/inject/musl-launcher.preload.so"}, commonEnvs...),
+			envs:     append([]string{"LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so"}, commonEnvs...),
 			mnts:     []specs.Mount{apmMount},
 		},
 		{
