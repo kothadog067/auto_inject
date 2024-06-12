@@ -101,7 +101,7 @@ func HandleEntryPointTelemetry(logger *zap.Logger, args []string) int {
 		logger,
 		telemetry.ClientConfig{
 			URL:                  "http://localhost/telemetry/proxy/api/v2/apmtelemetry",
-			UnixDomainSocketPath: preload_go.ResolveAPMSocketPath(),
+			UnixDomainSocketPath: preload_go.UnixDomainSocketPath,
 		},
 		MetricNamespace)
 

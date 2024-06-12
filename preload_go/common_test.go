@@ -14,14 +14,14 @@ func TestResolveAPMSocketPath(t *testing.T) {
 
 	// Test with no environment variable set
 	os.Unsetenv("DD_APM_RECEIVER_SOCKET")
-	if path := ResolveAPMSocketPath(); path != expectedDefault {
+	if path := resolveAPMSocketPath(); path != expectedDefault {
 		t.Errorf("Expected default path %s, got %s", expectedDefault, path)
 	}
 
 	// Test with environment variable set
 	testPath := "/tmp/test/apm.socket"
 	os.Setenv("DD_APM_RECEIVER_SOCKET", testPath)
-	if path := ResolveAPMSocketPath(); path != testPath {
+	if path := resolveAPMSocketPath(); path != testPath {
 		t.Errorf("Expected environment path %s, got %s", testPath, path)
 	}
 }
