@@ -10,11 +10,11 @@ use std::process::{Command, Stdio};
 use std::ptr;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use libc::{c_char, c_int, syscall, SYS_execve};
+use libc::{c_char, c_int};
 use nix::sys::signal::{sigaction, SaFlags, SigAction, SigHandler, SigSet, Signal};
 use nix::unistd::alarm;
 
-#[cfg(not(any(target_os = "linux")))]
+#[cfg(not(unix))]
 compile_error!("This platform is not supported.");
 
 // global debug mode flag to enable debug logging in the timeout alarm handler
@@ -98,13 +98,11 @@ pub fn convert_to_char_ptr_array(strings: Vec<Vec<u8>>) -> *const *const c_char 
     raw_ptr
 }
 
-unsafe fn sys_execve(
+type ExecveFun = unsafe extern "C" fn(
     path: *const c_char,
     argv: *const *const c_char,
     envp: *const *const c_char,
-) -> c_int {
-    return syscall(SYS_execve, path, argv, envp) as c_int;
-}
+) -> c_int;
 
 #[derive(Debug, Deserialize)]
 struct ProcessOutput {
@@ -247,15 +245,16 @@ pub unsafe extern "C" fn execve_datadog(
     path: *const c_char,
     argv: *const *const c_char,
     envp: *const *const c_char,
+    execve: ExecveFun,
 ) -> c_int {
     // Catch any panics to safely short-circuit in the case of an error.
     // Note that only unwinding panics are caught.
     let result = panic::catch_unwind(|| datadog_execve(path, argv, envp));
     match result {
         Ok(Ok((result_fn, result_args, result_envs))) => {
-            sys_execve(result_fn.as_ptr(), result_args, result_envs)
+            execve(result_fn.as_ptr(), result_args, result_envs)
         }
-        _ => sys_execve(path, argv, envp),
+        _ => execve(path, argv, envp),
     }
 }
 

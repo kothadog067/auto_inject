@@ -1,10 +1,15 @@
+#define _GNU_SOURCE
+
 #include <dlfcn.h>
 #include <unistd.h>
 #include <sys/syscall.h>
 #include <stdio.h>
 #include <string.h>
 
-static int (*new_execve)(const char *, char *const [], char *const []) = NULL;
+typedef int(*execve_t)(const char *, char *const [], char *const []);
+
+static execve_t original_execve;
+static int (*execve_datadog)(const char *, char *const [], char *const [], execve_t original_execve) = NULL;
 static const char* (*get_libc_version)(void) = NULL;
 
 // Creating a debug buffer at constructor time as the env variable
@@ -56,9 +61,24 @@ static void __attribute__((constructor)) init_execve_datadog(void) {
         add_constructor_debug_message(version);
         lib_path = LAUNCHER_PRELOAD_PATH;
     } else {
-        add_constructor_debug_message(error);
+        if (error != NULL) {
+            add_constructor_debug_message(error);
+        }
         add_constructor_debug_message("\nmusl default, glibc not found");
         lib_path = MUSL_LAUNCHER_PRELOAD_PATH;
+    }
+
+    *(void **)(&original_execve) = dlsym(RTLD_NEXT, "execve");
+    error = dlerror();
+    if (error != NULL || original_execve == NULL || original_execve == execve) {
+        if (original_execve == execve) {
+            add_constructor_debug_message("\nthe execve adress we got from dlsym is the same as our override");
+        }
+        add_constructor_debug_message("\nfailed to get the original execve symbol: ");
+        if (error != NULL) {
+            add_constructor_debug_message(error);
+        }
+        original_execve = NULL;
     }
 
     // datadog_lib is loaded successfully if
@@ -75,16 +95,20 @@ static void __attribute__((constructor)) init_execve_datadog(void) {
     if (!datadog_lib || error != NULL) {
         add_constructor_debug_message("\nfailed opening datadog_lib: ");
         add_constructor_debug_message(lib_path);
-        add_constructor_debug_message(error);
+        if (error != NULL) {
+            add_constructor_debug_message(error);
+        }
         dlclose(default_scope);
         return;
     }
-    *(void **) (&new_execve) = dlsym(datadog_lib, "execve_datadog");
+    *(void **) (&execve_datadog) = dlsym(datadog_lib, "execve_datadog");
     error = dlerror();
-    if (error != NULL || new_execve == NULL) {
+    if (error != NULL || execve_datadog == NULL) {
         add_constructor_debug_message("\nfailed finding execve_datadog: ");
-        add_constructor_debug_message(error);
-        new_execve = NULL;
+        if (error != NULL) {
+            add_constructor_debug_message(error);
+        }
+        execve_datadog = NULL;
         dlclose(datadog_lib);
         dlclose(default_scope);
         return;
@@ -95,12 +119,20 @@ static void __attribute__((constructor)) init_execve_datadog(void) {
     dlclose(default_scope);
 }
 
+static int original_execve_shim(const char *path, char *const argv[], char *const envp[]) {
+    if (original_execve == NULL) {
+        // If we failed to grab the original execve, we ultimately invoke the syscall
+        return (int)syscall(SYS_execve, path, argv, envp);
+    }
+    return original_execve(path, argv, envp);
+}
+
 __attribute__((visibility("default")))
 int execve(const char *path, char *const argv[], char *const envp[]) {
-    if (new_execve == NULL) {
-        print_on_debug("falling back to syscall", envp);
-        return syscall(SYS_execve, path, argv, envp);
+    if (execve_datadog == NULL) {
+        print_on_debug("falling back to original execve", envp);
+        return original_execve_shim(path, argv, envp);
     }
     print_on_debug("calling datadog execve", envp);
-    return new_execve(path, argv, envp);
+    return execve_datadog(path, argv, envp, original_execve_shim);
 }
