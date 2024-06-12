@@ -1,3 +1,6 @@
-FROM rust:alpine
+FROM public.ecr.aws/docker/library/alpine
 
-RUN apk add musl-dev make bash
+# Install Rust
+RUN apk add musl-dev make bash curl gcc
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | bash -s -- -y
+ENV PATH="/root/.cargo/bin:$PATH"
