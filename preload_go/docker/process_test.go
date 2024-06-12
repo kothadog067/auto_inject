@@ -3,6 +3,7 @@ package docker
 import (
 	"context"
 	"errors"
+	"os"
 	"slices"
 	"testing"
 
@@ -117,6 +118,7 @@ func TestProcessor_Process(t *testing.T) {
 						"DD_VERSION=1.0",
 						"DD_TAGS=_dd.injection.mode:docker",
 						"DD_INJECTION_ENABLED=tracer",
+						"DD_TELEMETRY_FORWARDER_PATH=" + os.Args[0],
 						"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
 					},
 					Args: []string{"java", "-jar", "Foo.jar"},

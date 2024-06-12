@@ -283,6 +283,12 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	// add the DD_INJECTION_ENABLED env var
 	additionalEnvs = append(additionalEnvs, BuildDDInjectionEnabled(props))
 
+	// add the forwarder path to the environment to tell the library where to find us
+	// this is used for the library to reuse this process to submit telemetry before
+	// the library is fully initialized.
+	execName := os.Args[0]
+	additionalEnvs = append(additionalEnvs, "DD_TELEMETRY_FORWARDER_PATH="+execName)
+
 	outEnvp := cle.buildOutEnvp(pi.Envs, additionalEnvs, config.OverrideEnvVars)
 
 	return ProcessInfoResult{

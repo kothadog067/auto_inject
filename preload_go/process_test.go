@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"testing"
 
@@ -57,6 +58,7 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
 						"DD_TAGS=_dd.injection.mode:docker",
 						"DD_INJECTION_ENABLED=tracer",
+						"DD_TELEMETRY_FORWARDER_PATH=" + os.Args[0],
 					},
 				},
 				Found: true,
@@ -116,6 +118,7 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 						"DD_TAGS=_dd.injection.mode:docker",
 						"DD_INJECTION_ENABLED=service_name,tracer",
 						"DD_SERVICE=foo",
+						"DD_TELEMETRY_FORWARDER_PATH=" + os.Args[0],
 					},
 				},
 				Found: true,
@@ -167,6 +170,7 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
 						"DD_TAGS=_dd.injection.mode:docker",
 						"DD_INJECTION_ENABLED=tracer",
+						"DD_TELEMETRY_FORWARDER_PATH=" + os.Args[0],
 					},
 				},
 				Found: true,
@@ -218,6 +222,7 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
 						"DD_TAGS=a:b,_dd.injection.mode:docker",
 						"DD_INJECTION_ENABLED=tracer",
+						"DD_TELEMETRY_FORWARDER_PATH=" + os.Args[0],
 					},
 				},
 				Found: true,
@@ -477,6 +482,7 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 						"DD_ENV=dev",
 						"DD_VERSION=0.1",
 						"DD_INJECTION_ENABLED=tracer",
+						"DD_TELEMETRY_FORWARDER_PATH=" + os.Args[0],
 					},
 				},
 				Found: true,

@@ -3,6 +3,7 @@ package preload_go
 import (
 	"context"
 	"fmt"
+	"os"
 	"testing"
 
 	"github.com/datadog/preload_go/telemetry"
@@ -127,6 +128,7 @@ func TestCLIEvaluator_Process(t *testing.T) {
 						"DD_TAGS=_dd.injection.mode:docker",
 						"JAVA_TOOL_OPTIONS=-javaagent:" + LibrariesInstallBase + "/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
 						"DD_INJECTION_ENABLED=tracer",
+						"DD_TELEMETRY_FORWARDER_PATH=" + os.Args[0],
 					},
 				},
 				Found: true,
@@ -169,6 +171,7 @@ func TestCLIEvaluator_Process(t *testing.T) {
 						"DD_TAGS=_dd.injection.mode:docker",
 						fmt.Sprintf(`NODE_OPTIONS=--require %s`, LibrariesInstallBase+"/nodejs/node_modules/dd-trace/init"),
 						"DD_INJECTION_ENABLED=tracer",
+						"DD_TELEMETRY_FORWARDER_PATH=" + os.Args[0],
 					},
 				},
 				Found: true,
@@ -215,6 +218,7 @@ func TestCLIEvaluator_Process(t *testing.T) {
 						"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
 						"CORECLR_PROFILER_PATH=" + LibrariesInstallBase + "/dotnet/Datadog.Trace.ClrProfiler.Native.so",
 						"DD_INJECTION_ENABLED=tracer",
+						"DD_TELEMETRY_FORWARDER_PATH=" + os.Args[0],
 					},
 				},
 				Found: true,
@@ -240,6 +244,7 @@ func TestCLIEvaluator_Process(t *testing.T) {
 						"DD_LOGS_INJECTION=true",
 						"DD_RUNTIME_METRICS_ENABLED=true",
 						"DD_INJECTION_ENABLED=tracer",
+						"DD_TELEMETRY_FORWARDER_PATH=" + os.Args[0],
 					},
 				},
 				Found: true,

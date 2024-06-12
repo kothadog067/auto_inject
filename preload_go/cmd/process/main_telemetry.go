@@ -4,13 +4,16 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
-	"github.com/datadog/preload_go"
-	"go.uber.org/zap"
 	"log"
 	"os"
 	"strings"
 
+	"go.uber.org/zap"
+
+	"github.com/datadog/preload_go"
+
 	"github.com/DataDog/datadog-go/statsd"
+
 	"github.com/datadog/preload_go/telemetry"
 )
 
