@@ -61,7 +61,9 @@ static void __attribute__((constructor)) init_execve_datadog(void) {
         add_constructor_debug_message(version);
         lib_path = LAUNCHER_PRELOAD_PATH;
     } else {
-        add_constructor_debug_message(error);
+        if (error != NULL) {
+            add_constructor_debug_message(error);
+        }
         add_constructor_debug_message("\nmusl default, glibc not found");
         lib_path = MUSL_LAUNCHER_PRELOAD_PATH;
     }
@@ -69,9 +71,14 @@ static void __attribute__((constructor)) init_execve_datadog(void) {
     *(void **)(&original_execve) = dlsym(RTLD_NEXT, "execve");
     error = dlerror();
     if (error != NULL || original_execve == NULL || original_execve == execve) {
-        original_execve = NULL;
+        if (original_execve == execve) {
+            add_constructor_debug_message("\nthe execve adress we got from dlsym is the same as our override");
+        }
         add_constructor_debug_message("\nfailed to get the original execve symbol: ");
-        add_constructor_debug_message(error);
+        if (error != NULL) {
+            add_constructor_debug_message(error);
+        }
+        original_execve = NULL;
     }
 
     // datadog_lib is loaded successfully if
@@ -88,7 +95,9 @@ static void __attribute__((constructor)) init_execve_datadog(void) {
     if (!datadog_lib || error != NULL) {
         add_constructor_debug_message("\nfailed opening datadog_lib: ");
         add_constructor_debug_message(lib_path);
-        add_constructor_debug_message(error);
+        if (error != NULL) {
+            add_constructor_debug_message(error);
+        }
         dlclose(default_scope);
         return;
     }
@@ -96,7 +105,9 @@ static void __attribute__((constructor)) init_execve_datadog(void) {
     error = dlerror();
     if (error != NULL || execve_datadog == NULL) {
         add_constructor_debug_message("\nfailed finding execve_datadog: ");
-        add_constructor_debug_message(error);
+        if (error != NULL) {
+            add_constructor_debug_message(error);
+        }
         execve_datadog = NULL;
         dlclose(datadog_lib);
         dlclose(default_scope);
@@ -119,7 +130,7 @@ static int original_execve_shim(const char *path, char *const argv[], char *cons
 __attribute__((visibility("default")))
 int execve(const char *path, char *const argv[], char *const envp[]) {
     if (execve_datadog == NULL) {
-        print_on_debug("falling back to syscall", envp);
+        print_on_debug("falling back to original execve", envp);
         return original_execve_shim(path, argv, envp);
     }
     print_on_debug("calling datadog execve", envp);

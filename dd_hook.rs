@@ -14,7 +14,7 @@ use libc::{c_char, c_int};
 use nix::sys::signal::{sigaction, SaFlags, SigAction, SigHandler, SigSet, Signal};
 use nix::unistd::alarm;
 
-#[cfg(not(any(unix)))]
+#[cfg(not(unix))]
 compile_error!("This platform is not supported.");
 
 // global debug mode flag to enable debug logging in the timeout alarm handler
