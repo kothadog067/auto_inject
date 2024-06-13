@@ -11,6 +11,9 @@ if [ -z "${INJECT_VERSION}" ]; then
   fi
 fi
 
+# shellcheck disable=SC2001
+INJECT_VERSION=$(echo "$INJECT_VERSION" | sed 's/-/~/')
+
 echo -n "$INJECT_VERSION" > auto_inject.version
 
 ./render_templates.sh
