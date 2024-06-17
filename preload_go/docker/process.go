@@ -83,6 +83,11 @@ func (p Processor) Run() error {
 		return p.RunRealRuntime(realRuntime)
 	}
 
+	if errors.Is(err, NoLibgccErr) {
+		p.Logger.Debug("skipping", zap.Error(err))
+		return p.RunRealRuntime(realRuntime)
+	}
+
 	if err != nil {
 		return err
 	}

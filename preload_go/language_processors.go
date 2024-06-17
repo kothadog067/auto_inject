@@ -17,6 +17,8 @@ import (
 	"github.com/valyala/fastjson"
 )
 
+const debRPMPath = "/opt/datadog/apm/library"
+
 func checkAddVal[T int | string | bool](s []string, key string, value *T) []string {
 	if value != nil {
 		s = append(s, fmt.Sprintf("%s=%v", key, *value))
@@ -148,11 +150,16 @@ const dotnetSO = "Datadog.Trace.ClrProfiler.Native.so"
 func (d DotNet) InstallationLocation() string {
 	updaterPath, err := findUpdaterInstallationLocation("datadog-apm-library-dotnet", dotnetSO)
 	if err != nil {
-		d.logger.Debug("unable to find updater path, using default location", zap.Error(err))
-		return filepath.Join(LibrariesInstallBase, "dotnet", dotnetSO)
+		if !os.IsNotExist(err) {
+			d.logger.Debug("unable to evaluate oci path", zap.Error(err))
+		}
+		path := filepath.Join(debRPMPath, "dotnet", dotnetSO)
+		d.logger.Debug("using deb/rpm path", zap.String("path", path))
+		return path
 	}
-	d.logger.Debug("using updater path", zap.String("path", updaterPath))
-	return filepath.Join(updaterPath, dotnetSO)
+	path := filepath.Join(updaterPath, dotnetSO)
+	d.logger.Debug("using oci path", zap.String("path", path))
+	return path
 }
 
 func (d DotNet) LanguageSupport() ([]string, []string) {
@@ -279,11 +286,15 @@ func (p Python) InstallationLocation() string {
 	// Check if updater path exists, use that if possible
 	updaterPath, err := findUpdaterInstallationLocation("datadog-apm-library-python", "version")
 	if err != nil {
-		p.Logger.Debug("unable to find updater path, using default location", zap.Error(err))
-		return filepath.Join(LibrariesInstallBase, "python")
+		if !os.IsNotExist(err) {
+			p.Logger.Debug("unable to evaluate oci path", zap.Error(err))
+		}
+		path := filepath.Join(debRPMPath, "python")
+		p.Logger.Debug("using deb/rpm path", zap.String("path", path))
+		return path
 	}
 	p.Logger.Debug("using updater path", zap.String("path", updaterPath))
-	return filepath.Join(updaterPath)
+	return updaterPath
 }
 
 // LanguageSupport sets up the environment to make the datadog python library available
@@ -401,16 +412,29 @@ func (n Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArgum
 	return false
 }
 
+const nodeInitJS = "/node_modules/dd-trace/init.js"
+
 // InstallationLocation returns the location where the tracer library is installed on the host file system
-func (Node) InstallationLocation() string {
-	return LibrariesInstallBase + "/nodejs/node_modules/dd-trace/init.js"
+func (n Node) InstallationLocation() string {
+	updaterPath, err := findUpdaterInstallationLocation("datadog-apm-library-js", nodeInitJS)
+	if err != nil {
+		if !os.IsNotExist(err) {
+			n.Logger.Debug("unable to evaluate oci path", zap.Error(err))
+		}
+		path := filepath.Join(debRPMPath, "nodejs", nodeInitJS)
+		n.Logger.Debug("using deb/rpm path", zap.String("path", path))
+		return path
+	}
+	path := filepath.Join(updaterPath, nodeInitJS)
+	n.Logger.Debug("using oci path", zap.String("path", path))
+	return path
 }
 
-func (Node) LanguageSupport() ([]string, []string) {
+func (n Node) LanguageSupport() ([]string, []string) {
 	return nil,
 		[]string{
 			"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
-			fmt.Sprintf(`NODE_OPTIONS=--require %s`, LibrariesInstallBase+"/nodejs/node_modules/dd-trace/init"),
+			fmt.Sprintf(`NODE_OPTIONS=--require %s`, strings.TrimSuffix(n.InstallationLocation(), ".js")),
 		}
 }
 
@@ -589,11 +613,16 @@ func (j Java) InstallationLocation() string {
 	// Check if updater path exists, use that if possible
 	updaterPath, err := findUpdaterInstallationLocation("datadog-apm-library-java", datadogJavaAgent)
 	if err != nil {
-		j.Logger.Debug("unable to find updater path, using default location", zap.Error(err))
-		return filepath.Join(LibrariesInstallBase, "java", datadogJavaAgent)
+		if !os.IsNotExist(err) {
+			j.Logger.Debug("unable to evaluate oci path", zap.Error(err))
+		}
+		path := filepath.Join(debRPMPath, "java", datadogJavaAgent)
+		j.Logger.Debug("using deb/rpm path", zap.String("path", path))
+		return path
 	}
-	j.Logger.Debug("using updater path", zap.String("path", updaterPath))
-	return filepath.Join(updaterPath, datadogJavaAgent)
+	path := filepath.Join(updaterPath, datadogJavaAgent)
+	j.Logger.Debug("using oci path", zap.String("path", path))
+	return path
 }
 
 func (j Java) LanguageSupport() ([]string, []string) {
@@ -752,7 +781,9 @@ func (j MVN) LanguageSupport() ([]string, []string) {
 		[]string{"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath}
 }
 
-type Ruby struct{}
+type Ruby struct {
+	logger *zap.Logger
+}
 
 func (Ruby) Version() string {
 	data, _ := os.ReadFile("")
@@ -773,8 +804,18 @@ func (Ruby) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
-func (Ruby) InstallationLocation() string {
-	return LibrariesInstallBase + "/ruby"
+func (r Ruby) InstallationLocation() string {
+	updaterPath, err := findUpdaterInstallationLocation("datadog-apm-library-ruby", "host_inject.rb")
+	if err != nil {
+		if !os.IsNotExist(err) {
+			r.logger.Debug("unable to evaluate oci path", zap.Error(err))
+		}
+		path := filepath.Join(debRPMPath, "ruby")
+		r.logger.Debug("using deb/rpm path", zap.String("path", path))
+		return path
+	}
+	r.logger.Debug("using oci path", zap.String("path", updaterPath))
+	return updaterPath
 }
 
 // LanguageSupport sets up the environment to make the datadog ruby library available

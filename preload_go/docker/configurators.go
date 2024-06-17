@@ -2,6 +2,7 @@ package docker
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -12,6 +13,14 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go"
+)
+
+var (
+	libgccLocations = []string{
+		"/lib/libgcc_s.so.1",
+		"/usr/lib/libgcc_s.so.1",
+	}
+	NoLibgccErr = errors.New("libgcc not found on system, not injecting preload library")
 )
 
 type DefaultConfigurator struct {
@@ -66,21 +75,40 @@ func (d DefaultConfigurator) addTracingToContainer(props preload_go.ConfigProps,
 		NewEnvs:          append(pir.Envs, additionalEnvs...),
 		AdditionalMounts: []specs.Mount{apmMount},
 	}
-	// add a mount for the dsd socket at /var/run/datadog/dsd.socket if it exists
-	// (won't exist for agent container or for a misconfigured agent)
-	if _, err := os.Stat(preload_go.DogstatsDSocketPath); err != nil {
-		d.Logger.Debug("no dsd socket at " + preload_go.DogstatsDSocketPath + " not mounting at " + preload_go.DefaultDSocketPath)
+	// add a mount for the installer libraries if they exist
+	if d.existsNoOpening(preload_go.DatadogInstallerBase) {
+		updates.AdditionalMounts = append(updates.AdditionalMounts, installerMount)
+	}
+	// add a mount & env var for the unix domain socket if it exists
+	// as it may be in a different location than the apmMount
+	if d.existsNoOpening(preload_go.UnixDomainSocketPath) {
+		updates.NewEnvs = append(updates.NewEnvs, fmt.Sprintf("%s=%s", preload_go.UnixDomainSocketEnvVar, preload_go.UnixDomainSocketPath))
+		updates.AdditionalMounts = append(updates.AdditionalMounts, unixDomainMount)
 	} else {
+		d.Logger.Debug("no unix domain socket at " + preload_go.UnixDomainSocketPath + " not mounting")
+	}
+	// add a mount & env var for the dsd socket if it exists
+	// (won't exist for agent container or for a misconfigured agent)
+	if d.existsNoOpening(preload_go.DogstatsDSocketPath) {
+		updates.NewEnvs = append(updates.NewEnvs, fmt.Sprintf("%s=%s", preload_go.DogstatsDSocketEnvVar, preload_go.DogstatsDSocketPath))
 		updates.AdditionalMounts = append(updates.AdditionalMounts, dsdMount)
+	} else {
+		d.Logger.Debug("no dsd socket at " + preload_go.DogstatsDSocketPath + " not mounting")
 	}
 	return updates, nil
 }
 
 var (
 	dsdMount = specs.Mount{
-		Destination: preload_go.DefaultDSocketPath,
+		Destination: preload_go.DogstatsDSocketPath,
 		Type:        "none",
 		Source:      preload_go.DogstatsDSocketPath,
+		Options:     []string{"bind"},
+	}
+	unixDomainMount = specs.Mount{
+		Destination: preload_go.UnixDomainSocketPath,
+		Type:        "none",
+		Source:      preload_go.UnixDomainSocketPath,
 		Options:     []string{"bind"},
 	}
 	apmMount = specs.Mount{
@@ -125,9 +153,18 @@ func (d DefaultConfigurator) existsNoOpening(path string) bool {
 	if err == nil {
 		return true
 	} else if os.IsNotExist(err) {
-		d.Logger.Debug(fmt.Sprintf("no path %s: mount skiped", path))
+		d.Logger.Debug(fmt.Sprintf("no path %s: mount skipped", path))
 	} else {
 		d.Logger.Debug("error checking for path", zap.Error(err))
+	}
+	return false
+}
+
+func findLibGcc(findFile preload_go.FileFinder) bool {
+	for _, loc := range libgccLocations {
+		if exists(findFile, loc) {
+			return true
+		}
 	}
 	return false
 }
@@ -136,21 +173,34 @@ func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProp
 	// if we don't find a known process name, mount the preload library and the tracer libraries and hope for the best.
 	// alpine is special. It uses musl, which is a different libc implementation than other linux distros that use
 	// glibc.
-	// For musl, use the LD_PRELOAD environment variable to inject the preload library.
+	// For musl*, use the LD_PRELOAD environment variable to inject the preload library.
 	// For glibc, use /etc/ld.so.preload.
 	// check if this is alpine or not
+	// * the preload library has a hard dependency on libgcc, we only inject if we detect it on the system.
 	isAlpine := exists(findFile, "/etc/alpine-release")
-	injectMounts := []specs.Mount{apmMount}
 
-	// add a mount for the dsd socket at /var/run/datadog/dsd.socket if it exists
-	// (won't exist for agent container or for a misconfigured agent)
-	if _, err := os.Stat(preload_go.DogstatsDSocketPath); err != nil {
-		d.Logger.Debug("no dsd socket at " + preload_go.DogstatsDSocketPath + " not mounting at " + preload_go.DefaultDSocketPath)
-	} else {
-		injectMounts = append(injectMounts, dsdMount)
-	}
+	injectMounts := []specs.Mount{apmMount}
+	additionalEnvs := []string{}
+
+	// add a mount for the installer libraries if they exist
 	if d.existsNoOpening(preload_go.DatadogInstallerBase) {
 		injectMounts = append(injectMounts, installerMount)
+	}
+	// add a mount & env var for the unix domain socket if it exists
+	// as it may be in a different location than the apmMount
+	if d.existsNoOpening(preload_go.UnixDomainSocketPath) {
+		additionalEnvs = append(additionalEnvs, fmt.Sprintf("%s=%s", preload_go.UnixDomainSocketEnvVar, preload_go.UnixDomainSocketPath))
+		injectMounts = append(injectMounts, unixDomainMount)
+	} else {
+		d.Logger.Debug("no unix domain socket at " + preload_go.UnixDomainSocketPath + " not mounting")
+	}
+	// add a mount & env var for the dsd socket if it exists
+	// (won't exist for agent container or for a misconfigured agent)
+	if d.existsNoOpening(preload_go.DogstatsDSocketPath) {
+		additionalEnvs = append(additionalEnvs, fmt.Sprintf("%s=%s", preload_go.DogstatsDSocketEnvVar, preload_go.DogstatsDSocketPath))
+		injectMounts = append(injectMounts, dsdMount)
+	} else {
+		d.Logger.Debug("no dsd socket at " + preload_go.DogstatsDSocketPath + " not mounting")
 	}
 
 	if !isAlpine {
@@ -159,7 +209,7 @@ func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProp
 
 	// need to create a mount for each potential config path on local disk.
 	injectMounts = append(injectMounts, d.buildLocalDocMounts(props)...)
-	additionalEnvs := []string{
+	additionalEnvs = append(additionalEnvs, []string{
 		fmt.Sprintf("DD_CONFIG_SOURCES=%s", d.Cfg.ConfigSources),
 		// make sure that the host injector labels this as docker, since it's in a container
 		fmt.Sprintf("DD_INJECT_SENDER_TYPE=%s", telemetry.Docker),
@@ -167,15 +217,21 @@ func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProp
 		fmt.Sprintf("DD_APM_INSTRUMENTATION_OUTPUT_PATHS=%s", strings.Join(d.Cfg.OutputPaths, ",")),
 		// if we're not generating the service name on the image, don't generate it via the injector in the container
 		fmt.Sprintf("DD_GENERATE_DD_SERVICE=%v", d.Cfg.GenerateDDService),
-	}
+	}...)
 	if isAlpine {
-		preloadLib := "musl-launcher.preload.so"
-		// alpine distros with glibc-compat installed should have LD_PRELOAD set to launcher.preload.so
-		// https://datadoghq.atlassian.net/browse/APMS-12035
-		if exists(findFile, "/usr/glibc-compat/lib/libc.so") {
-			preloadLib = "launcher.preload.so"
-		}
+		hasLibGcc := findLibGcc(findFile)
+		hasLibC := exists(findFile, "/usr/glibc-compat/lib/libc.so")
 
+		var preloadLib string
+		if hasLibC {
+			// alpine distros with glibc-compat installed should have LD_PRELOAD set to launcher.preload.so
+			// https://datadoghq.atlassian.net/browse/APMS-12035
+			preloadLib = "launcher.preload.so"
+		} else if hasLibGcc {
+			preloadLib = "launcher.preload.so"
+		} else {
+			return ConfigUpdates{}, NoLibgccErr
+		}
 		additionalEnvs = append(additionalEnvs, fmt.Sprintf("LD_PRELOAD=%s/%s", preload_go.BinaryInstallPath, preloadLib))
 	}
 

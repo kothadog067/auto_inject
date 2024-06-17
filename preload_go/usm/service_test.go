@@ -29,6 +29,7 @@ func TestExtractServiceMetadata(t *testing.T) {
 		envs                       []string
 		expectedServiceTag         string
 		expectedAdditionalServices []string
+		fromDDService              bool
 	}{
 		{
 			name:               "empty",
@@ -67,11 +68,12 @@ func TestExtractServiceMetadata(t *testing.T) {
 				"/opt/python/2.7.11/bin/python2.7", "flask", "run", "--host=0.0.0.0",
 			},
 			expectedServiceTag: "flask",
+			envs:               []string{"PWD=testdata/python"},
 		},
 		{
 			name: "python - flask argument in path",
 			cmdline: []string{
-				"/opt/python/2.7.11/bin/python2.7", "/opt/dogweb/bin/flask", "run", "--host=0.0.0.0", "--without-threads",
+				"/opt/python/2.7.11/bin/python2.7", "testdata/python/flask", "run", "--host=0.0.0.0", "--without-threads",
 			},
 			expectedServiceTag: "flask",
 		},
@@ -80,6 +82,7 @@ func TestExtractServiceMetadata(t *testing.T) {
 			cmdline: []string{
 				"/opt/python/2.7.11/bin/python2.7 flask run --host=0.0.0.0",
 			},
+			envs:               []string{"PWD=testdata/python"},
 			expectedServiceTag: "flask",
 		},
 		{
@@ -95,6 +98,16 @@ func TestExtractServiceMetadata(t *testing.T) {
 				"ruby", "/usr/sbin/td-agent", "--log", "/var/log/td-agent/td-agent.log", "--daemon", "/var/run/td-agent/td-agent.pid",
 			},
 			expectedServiceTag: "td-agent",
+		},
+		{
+			name: "Ruby on Rails with a valid application.rb file",
+			cmdline: []string{
+				"ruby",
+				"bin/rails",
+				"server",
+			},
+			envs:               []string{"PWD=testdata/rails"},
+			expectedServiceTag: "my_http_rails_app_x",
 		},
 		{
 			name: "java using the -jar flag to define the service",
@@ -269,6 +282,7 @@ func TestExtractServiceMetadata(t *testing.T) {
 				"/usr/bin/java", "-Ddd.service=custom", "-jar", "app.jar",
 			},
 			expectedServiceTag: "custom",
+			fromDDService:      true,
 		},
 		{
 			name: "Tomcat 10.X",
@@ -333,6 +347,137 @@ func TestExtractServiceMetadata(t *testing.T) {
 			},
 			expectedServiceTag: "foo",
 		},
+		{
+			name: "PHP with version number",
+			cmdline: []string{
+				"php8.3",
+				"artisan",
+				"migrate:fresh",
+			},
+			expectedServiceTag: "laravel",
+		},
+		{
+			name: "PHP with two-digit version number",
+			cmdline: []string{
+				"php8.10",
+				"artisan",
+				"migrate:fresh",
+			},
+			expectedServiceTag: "laravel",
+		},
+		{
+			name: "PHP-FPM shouldn't trigger php parsing",
+			cmdline: []string{
+				"php-fpm",
+				"artisan",
+			},
+			expectedServiceTag: "php-fpm",
+		},
+		{
+			name: "PHP-FPM with version number shouldn't trigger php parsing",
+			cmdline: []string{
+				"php8.1-fpm",
+				"artisan",
+			},
+			expectedServiceTag: "php8",
+		},
+		{
+			name:               "DD_SERVICE_set_manually",
+			cmdline:            []string{"java", "-jar", "Foo.jar"},
+			envs:               []string{"DD_SERVICE=howdy"},
+			expectedServiceTag: "howdy",
+			fromDDService:      true,
+		},
+		{
+			name:               "DD_SERVICE_set_manually_tags",
+			cmdline:            []string{"java", "-jar", "Foo.jar"},
+			envs:               []string{"DD_TAGS=service:howdy"},
+			expectedServiceTag: "howdy",
+			fromDDService:      true,
+		},
+		{
+			name:               "DD_SERVICE_set_manually_injection",
+			cmdline:            []string{"java", "-jar", "Foo.jar"},
+			envs:               []string{"DD_SERVICE=howdy", "DD_INJECTION_ENABLED=tracer,service_name"},
+			expectedServiceTag: "howdy",
+			fromDDService:      false,
+		},
+		{
+			name: "gunicorn simple",
+			cmdline: []string{
+				"gunicorn",
+				"--workers=2",
+				"test:app",
+			},
+			expectedServiceTag: "test",
+		},
+		{
+			name: "gunicorn from name",
+			cmdline: []string{
+				"gunicorn",
+				"--workers=2",
+				"-b",
+				"0.0.0.0",
+				"-n",
+				"dummy",
+				"test:app",
+			},
+			expectedServiceTag: "dummy",
+		},
+		{
+			name: "gunicorn from name (long arg)",
+			cmdline: []string{
+				"gunicorn",
+				"--workers=2",
+				"-b",
+				"0.0.0.0",
+				"--name=dummy",
+				"test:app",
+			},
+			expectedServiceTag: "dummy",
+		},
+		{
+			name: "gunicorn from name in env",
+			cmdline: []string{
+				"gunicorn",
+				"test:app",
+			},
+			envs:               []string{"GUNICORN_CMD_ARGS=--bind=127.0.0.1:8080 --workers=3 -n dummy"},
+			expectedServiceTag: "dummy",
+		},
+		{
+			name: "gunicorn without app found",
+			cmdline: []string{
+				"gunicorn",
+			},
+			envs:               []string{"GUNICORN_CMD_ARGS=--bind=127.0.0.1:8080 --workers=3"},
+			expectedServiceTag: "gunicorn",
+		},
+		{
+			name: "gunicorn with partial wsgi app",
+			cmdline: []string{
+				"gunicorn",
+				"my.package",
+			},
+			expectedServiceTag: "my.package",
+		},
+		{
+			name: "gunicorn with empty WSGI_APP env",
+			cmdline: []string{
+				"gunicorn",
+				"my.package",
+			},
+			envs:               []string{"WSGI_APP="},
+			expectedServiceTag: "my.package",
+		},
+		{
+			name: "gunicorn with WSGI_APP env",
+			cmdline: []string{
+				"gunicorn",
+			},
+			envs:               []string{"WSGI_APP=test:app"},
+			expectedServiceTag: "test",
+		},
 	}
 
 	for _, tt := range tests {
@@ -344,6 +489,7 @@ func TestExtractServiceMetadata(t *testing.T) {
 				require.True(t, ok)
 				require.Equal(t, tt.expectedServiceTag, meta.Name)
 				require.Equal(t, tt.expectedAdditionalServices, meta.AdditionalNames)
+				require.Equal(t, tt.fromDDService, meta.FromDDService)
 			}
 		})
 	}

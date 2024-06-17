@@ -32,6 +32,7 @@ mkdir -p sources/inject/run # Empty run dir, used for sockets
 cp auto_inject.version sources/
 cp ../preload_go/auto_inject_runc sources/inject/auto_inject_runc
 cp ../preload_go/launcher.preload.so sources/inject/launcher.preload.so
+cp ../preload_go/glibc-launcher.preload.so sources/inject/glibc-launcher.preload.so
 cp ../preload_go/musl-launcher.preload.so sources/inject/musl-launcher.preload.so
 cp ../preload_go/process sources/inject/process
 cp generated/ld.so.preload sources/inject/ld.so.preload

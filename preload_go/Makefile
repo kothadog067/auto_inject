@@ -4,8 +4,9 @@
 
 GO_BUILD_OPTIONS ?=
 RUST_INSTALL_PATH ?=
+C_BUILD_OPTIONS ?=
 
-build: build-go build-rust
+build: build-go build-rust build-c
 
 build-go: install generate test
 	CGO_ENABLED=0 go build ${GO_BUILD_OPTIONS} ./cmd/process
@@ -19,9 +20,18 @@ build-go-linux-arm64: generate test
 	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build ${GO_BUILD_OPTIONS} ./cmd/process
 	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build ${GO_BUILD_OPTIONS} ./cmd/auto_inject_runc
 
+build-c: 
+	gcc -std=c99 -shared -fPIC -o ./launcher.preload.so ../librouter.c -ldl -fvisibility=hidden ${C_BUILD_OPTIONS} \
+-Werror -Wall -Wextra -funsigned-char -fwrapv -Wconversion \
+-Wno-sign-conversion -Wmissing-format-attribute \
+-Wpointer-arith -Wformat-nonliteral -Winit-self \
+-Wwrite-strings -Wshadow -Wenum-compare -Wempty-body \
+-Wparentheses -Wcast-align -Wstrict-aliasing \
+--pedantic-errors -Wno-implicit-function-declaration
+
 build-rust:
 	INSTALL_PATH="${RUST_INSTALL_PATH}" cargo build --release --manifest-path=../Cargo.toml
-	cp ../target/release/libdd_hook.so ./launcher.preload.so
+	cp ../target/release/libdd_hook.so ./glibc-launcher.preload.so
 
 build-rust-musl:
 	RUSTFLAGS="-C target-feature=-crt-static" INSTALL_PATH="${RUST_INSTALL_PATH}" cargo build --release --manifest-path=../Cargo.toml

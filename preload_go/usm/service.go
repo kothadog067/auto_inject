@@ -1,3 +1,4 @@
+// Package usm provides functionality to detect the most appropriate service name for a process.
 package usm
 
 import (
@@ -22,12 +23,15 @@ const (
 	maxParseFileSize = 1024 * 1024
 )
 
+// ServiceMetadata holds information about a service.
 type ServiceMetadata struct {
 	Name            string
 	AdditionalNames []string
+	FromDDService   bool
 	// for future usage: we can detect also the type, vendor, frameworks, etc
 }
 
+// NewServiceMetadata initializes ServiceMetadata.
 func NewServiceMetadata(name string, additional ...string) ServiceMetadata {
 	if len(additional) > 1 {
 		// names are discovered in unpredictable order. We need to keep them sorted if we're going to join them
@@ -36,6 +40,7 @@ func NewServiceMetadata(name string, additional ...string) ServiceMetadata {
 	return ServiceMetadata{Name: name, AdditionalNames: additional}
 }
 
+// GetServiceKey returns the key for the service.
 func (s ServiceMetadata) GetServiceKey() string {
 	if len(s.AdditionalNames) > 0 {
 		return strings.Join(s.AdditionalNames, "_")
@@ -47,9 +52,6 @@ type detector interface {
 	detect(remainingArgs []string) (ServiceMetadata, bool)
 }
 
-type pythonDetector struct {
-	ctx DetectionContext
-}
 type simpleDetector struct {
 	ctx DetectionContext
 }
@@ -58,9 +60,6 @@ type dotnetDetector struct {
 	ctx DetectionContext
 }
 
-func newPythonDetector(ctx DetectionContext) detector {
-	return &pythonDetector{ctx: ctx}
-}
 func newSimpleDetector(ctx DetectionContext) detector {
 	return &simpleDetector{ctx: ctx}
 }
@@ -68,6 +67,7 @@ func newDotnetDetector(ctx DetectionContext) detector {
 	return &dotnetDetector{ctx: ctx}
 }
 
+// DetectionContext allows to detect ServiceMetadata.
 type DetectionContext struct {
 	logger *zap.Logger
 	args   []string
@@ -75,6 +75,7 @@ type DetectionContext struct {
 	fs     fs.SubFS
 }
 
+// NewDetectionContext initializes DetectionContext.
 func NewDetectionContext(logger *zap.Logger, args []string, envs []string, fs fs.SubFS) DetectionContext {
 	return DetectionContext{
 		logger: logger,
@@ -86,14 +87,19 @@ func NewDetectionContext(logger *zap.Logger, args []string, envs []string, fs fs
 
 // workingDirFromEnvs returns the current working dir extracted from the PWD env
 func workingDirFromEnvs(envs []string) (string, bool) {
-	wd := ""
+	return extractEnvVar(envs, "PWD")
+}
+
+func extractEnvVar(envs []string, name string) (string, bool) {
+	value := ""
+	prefix := name + "="
 	for _, v := range envs {
-		if strings.HasPrefix(v, "PWD=") {
-			_, wd, _ = strings.Cut(v, "=")
+		if strings.HasPrefix(v, prefix) {
+			_, value, _ = strings.Cut(v, "=")
 			break
 		}
 	}
-	return wd, len(wd) > 0
+	return value, len(value) > 0
 }
 
 // abs returns the path itself if already absolute or the absolute path by joining cwd with path
@@ -119,15 +125,34 @@ var binsWithContext = map[string]detectorCreatorFn{
 	"python2.7": newPythonDetector,
 	"python3":   newPythonDetector,
 	"python3.7": newPythonDetector,
-	"ruby2.3":   newSimpleDetector,
-	"ruby":      newSimpleDetector,
+	"ruby2.3":   newRubyDetector,
+	"ruby":      newRubyDetector,
 	"java":      newJavaDetector,
 	"sudo":      newSimpleDetector,
 	"node":      newNodeDetector,
 	"dotnet":    newDotnetDetector,
 	"php":       newPhpDetector,
+	"gunicorn":  newGunicornDetector,
 }
 
+func checkForInjectionNaming(envs []string) bool {
+	fromDDService := true
+outer:
+	for _, v := range envs {
+		if strings.HasPrefix(v, "DD_INJECTION_ENABLED=") {
+			values := strings.Split(v[len("DD_INJECTION_ENABLED="):], ",")
+			for _, v := range values {
+				if v == "service_name" {
+					fromDDService = false
+					break outer
+				}
+			}
+		}
+	}
+	return fromDDService
+}
+
+// ExtractServiceMetadata attempts to detect ServiceMetadata from the given process.
 func ExtractServiceMetadata(logger *zap.Logger, args []string, envs []string) (ServiceMetadata, bool) {
 	dc := DetectionContext{
 		logger: logger,
@@ -138,6 +163,13 @@ func ExtractServiceMetadata(logger *zap.Logger, args []string, envs []string) (S
 	cmd := dc.args
 	if len(cmd) == 0 || len(cmd[0]) == 0 {
 		return ServiceMetadata{}, false
+	}
+
+	if value, ok := chooseServiceNameFromEnvs(dc.envs); ok {
+		metadata := NewServiceMetadata(value)
+		// we only want to set FromDDService to true if the name wasn't assigned by injection
+		metadata.FromDDService = checkForInjectionNaming(dc.envs)
+		return metadata, true
 	}
 
 	exe := cmd[0]
@@ -157,6 +189,8 @@ func ExtractServiceMetadata(logger *zap.Logger, args []string, envs []string) (S
 	if !isRuneLetterAt(exe, 0) {
 		exe = parseExeStartWithSymbol(exe)
 	}
+
+	exe = normalizeExeName(exe)
 
 	if detectorProvider, ok := binsWithContext[exe]; ok {
 		return detectorProvider(dc).detect(cmd[1:])
@@ -204,6 +238,51 @@ func parseExeStartWithSymbol(exe string) string {
 	return result
 }
 
+func validVersion(str string) bool {
+	if len(str) == 0 {
+		return true
+	}
+	parts := strings.Split(str, ".")
+	for _, v := range parts {
+		for _, c := range v {
+			if !unicode.IsNumber(c) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func normalizeExeName(exe string) string {
+	// PHP Executable with version number - phpX.X
+	if strings.HasPrefix(exe, "php") {
+		suffix := exe[3:]
+		if validVersion(suffix) {
+			return "php"
+		}
+	}
+	return exe
+}
+
+// chooseServiceNameFromEnvs extracts the service name from usual tracer env variables (DD_SERVICE, DD_TAGS).
+// returns the service name, true if found, otherwise "", false
+func chooseServiceNameFromEnvs(envs []string) (string, bool) {
+	for _, env := range envs {
+		if strings.HasPrefix(env, "DD_SERVICE=") {
+			return strings.TrimPrefix(env, "DD_SERVICE="), true
+		}
+		if strings.HasPrefix(env, "DD_TAGS=") && strings.Contains(env, "service:") {
+			parts := strings.Split(strings.TrimPrefix(env, "DD_TAGS="), ",")
+			for _, p := range parts {
+				if strings.HasPrefix(p, "service:") {
+					return strings.TrimPrefix(p, "service:"), true
+				}
+			}
+		}
+	}
+	return "", false
+}
+
 func (simpleDetector) detect(args []string) (ServiceMetadata, bool) {
 	// In most cases, the best context is the first non-argument / environment variable, if it exists
 	var prevArgIsFlag bool
@@ -216,33 +295,6 @@ func (simpleDetector) detect(args []string) (ServiceMetadata, bool) {
 			if c := trimColonRight(removeFilePath(a)); isRuneLetterAt(c, 0) {
 				return NewServiceMetadata(c), true
 			}
-		}
-
-		prevArgIsFlag = hasFlagPrefix
-	}
-
-	return ServiceMetadata{}, false
-}
-
-func (pythonDetector) detect(args []string) (ServiceMetadata, bool) {
-	var (
-		prevArgIsFlag bool
-		moduleFlag    bool
-	)
-
-	for _, a := range args {
-		hasFlagPrefix, isEnvVariable := strings.HasPrefix(a, "-"), strings.ContainsRune(a, '=')
-
-		shouldSkipArg := prevArgIsFlag || hasFlagPrefix || isEnvVariable
-
-		if !shouldSkipArg || moduleFlag {
-			if c := trimColonRight(removeFilePath(a)); isRuneLetterAt(c, 0) {
-				return NewServiceMetadata(c), true
-			}
-		}
-
-		if hasFlagPrefix && a == "-m" {
-			moduleFlag = true
 		}
 
 		prevArgIsFlag = hasFlagPrefix
@@ -269,11 +321,15 @@ func (dd dotnetDetector) detect(args []string) (ServiceMetadata, bool) {
 	return ServiceMetadata{}, false
 }
 
+// RealFs implements real fs operations.
 type RealFs struct{}
 
+// Open calls os.Open.
 func (RealFs) Open(name string) (fs.File, error) {
 	return os.Open(name)
 }
+
+// Sub calls os.DirFS.
 func (RealFs) Sub(dir string) (fs.FS, error) {
 	return os.DirFS(dir), nil
 }

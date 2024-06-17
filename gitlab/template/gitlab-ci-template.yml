@@ -15,6 +15,7 @@ variables:
 stages:
   - build
   - package
+  - onboarding-tests
   - release
 
 default:
@@ -25,16 +26,19 @@ default:
   variables:
     FF_KUBERNETES_HONOR_ENTRYPOINT: 1
     RUST_INSTALL_PATH: "/opt/datadog/apm"
+    C_BUILD_OPTIONS: "-DLAUNCHER_PRELOAD_PATH='\"/opt/datadog/apm/inject/glibc-launcher.preload.so\"' -DMUSL_LAUNCHER_PRELOAD_PATH='\"/opt/datadog/apm/inject/musl-launcher.preload.so\"'"
   tags: [ "arch:amd64" ]
   script:
     - cd preload_go
     - make install
     - make ${BUILD_COMMAND} \
          GO_BUILD_OPTIONS="${GO_BUILD_OPTIONS}" \
-         RUST_INSTALL_PATH="${RUST_INSTALL_PATH}"
+         RUST_INSTALL_PATH="${RUST_INSTALL_PATH}" \
+         C_BUILD_OPTIONS="${C_BUILD_OPTIONS}"
   artifacts:
     paths:
       - preload_go/launcher.preload.so
+      - preload_go/glibc-launcher.preload.so
       - preload_go/process
       - preload_go/auto_inject_runc
 
@@ -92,11 +96,12 @@ build-library-oci-x64:
       when: on_success
     - when: manual
       allow_failure: true
-  image: $CI_DOCKER_IMAGE_BASE/deb-x64:$PROMOTION_TAG
+  image: $CI_DOCKER_IMAGE_BASE/rpm-x64:$PROMOTION_TAG
   variables:
     # Install path is different for oci-based installs, override it
     GO_BUILD_OPTIONS: "-ldflags \"-X github.com/datadog/preload_go.BaseApmPath=/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1\"" 
     RUST_INSTALL_PATH: "/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1"
+    C_BUILD_OPTIONS: "-DLAUNCHER_PRELOAD_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1/inject/glibc-launcher.preload.so\"' -DMUSL_LAUNCHER_PRELOAD_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1/inject/musl-launcher.preload.so\"'"
 
 build-library-oci-arm64:
   extends: .build-library
@@ -108,11 +113,12 @@ build-library-oci-arm64:
       when: on_success
     - when: manual
       allow_failure: true
-  image: $CI_DOCKER_IMAGE_BASE/deb-arm64:$PROMOTION_TAG
+  image: $CI_DOCKER_IMAGE_BASE/rpm-arm64:$PROMOTION_TAG
   variables:
     # Install path is different for oci-based installs, override it
     GO_BUILD_OPTIONS: "-ldflags \"-X github.com/datadog/preload_go.BaseApmPath=/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1\""
     RUST_INSTALL_PATH: "/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1"
+    C_BUILD_OPTIONS: "-DLAUNCHER_PRELOAD_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1/inject/glibc-launcher.preload.so\"' -DMUSL_LAUNCHER_PRELOAD_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1/inject/musl-launcher.preload.so\"'"
 
 build-library-oci-musl-x64:
   extends: .build-library-musl
@@ -216,7 +222,7 @@ oci-internal-publish:
     - when: manual
       allow_failure: true
   variables: 
-    PRODUCT_NAME: auto_inject
+    FLAVOR: datadog-apm-inject
 
 oci-internal-test-ecr-publish:
   stage: package
@@ -240,11 +246,10 @@ oci-internal-test-ecr-publish:
 
 onboarding_tests_host:
   extends: .base_job_onboarding_tests
-  stage: package
+  stage: onboarding-tests
   needs: [ package-auto-inject-arm, package-auto-inject ]
-  allow_failure: true
   variables:
-    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines to speed up the build (only used in the nighly build).
+    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines to speed up the build (only used in the nightly build).
     SCENARIO: HOST_AUTO_INJECTION
   parallel:
       matrix:
@@ -262,11 +267,10 @@ onboarding_tests_host:
 
 onboarding_tests_host_block_list:
   extends: .base_job_onboarding_tests
-  stage: package
+  stage: onboarding-tests
   needs: [ package-auto-inject-arm, package-auto-inject ]
-  allow_failure: true
   variables:
-    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines to speed up the build (only used in the nighly build).
+    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines to speed up the build (only used in the nightly build).
     SCENARIO: HOST_AUTO_INJECTION_BLOCK_LIST
   parallel:
       matrix:
@@ -284,20 +288,19 @@ onboarding_tests_host_block_list:
 
 onboarding_tests_container:
   extends: .base_job_onboarding_tests
-  stage: package
+  stage: onboarding-tests
   needs: [ package-auto-inject-arm, package-auto-inject ]
-  allow_failure: true
   variables:  
-    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines (only used in the nighly build)
+    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines (only used in the nightly build)
     SCENARIO: CONTAINER_AUTO_INJECTION
   parallel:
       matrix:
         - TEST_LIBRARY: [java]
-          ONBOARDING_FILTER_WEBLOG: [test-app-java-container,test-app-java-container,test-app-java-container-jdk15,test-app-java-alpine,test-app-java-alpine-jdk15,test-app-java-alpine-jdk21,test-app-java-buildpack]
+          ONBOARDING_FILTER_WEBLOG: [test-app-java-container,test-app-java-container,test-app-java-container-jdk15,test-app-java-alpine-libgcc,test-app-java-buildpack]
         - TEST_LIBRARY: [nodejs]
-          ONBOARDING_FILTER_WEBLOG: [test-app-nodejs-container, test-app-nodejs-alpine]
+          ONBOARDING_FILTER_WEBLOG: [test-app-nodejs-container, test-app-nodejs-alpine-libgcc]
         - TEST_LIBRARY: [python]
-          ONBOARDING_FILTER_WEBLOG: [test-app-python-container, test-app-python-alpine]
+          ONBOARDING_FILTER_WEBLOG: [test-app-python-container, test-app-python-alpine-libgcc]
         - TEST_LIBRARY: [dotnet]
           ONBOARDING_FILTER_WEBLOG: [test-app-dotnet-container]
         - TEST_LIBRARY: [ruby]
@@ -310,6 +313,72 @@ onboarding_tests_container:
     - cd system-tests
     - ./build.sh -i runner
     - timeout 3600s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws
+
+onboarding_tests_installer:
+  extends: .base_job_onboarding_tests
+  stage: onboarding-tests
+  needs: [ oci-internal-test-ecr-publish ]
+  variables:  
+    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e # Exclude Ubuntu 18 machines (only used in the nightly build)
+    SCENARIO: INSTALLER_AUTO_INJECTION
+  parallel:
+      matrix:
+        - TEST_LIBRARY: [java]
+          ONBOARDING_FILTER_WEBLOG:
+            - test-app-java
+            - test-app-java-container
+            - test-app-java-container-jdk15
+            - test-app-java-alpine-libgcc
+            - test-app-java-buildpack
+        - TEST_LIBRARY: [python]
+          ONBOARDING_FILTER_WEBLOG: 
+            - test-app-python
+            - test-app-python-container
+            - test-app-python-alpine-libgcc
+        - TEST_LIBRARY: [dotnet]
+          ONBOARDING_FILTER_WEBLOG: 
+            - test-app-dotnet
+            - test-app-dotnet-container
+        - TEST_LIBRARY: [nodejs]
+          ONBOARDING_FILTER_WEBLOG: 
+            - test-app-nodejs
+            - test-app-nodejs-container
+            - test-app-nodejs-alpine-libgcc
+        - TEST_LIBRARY: [ruby]
+          ONBOARDING_FILTER_WEBLOG: 
+            - test-app-ruby
+            - test-app-ruby-container
+  script:
+    - git clone https://git@github.com/DataDog/system-tests.git system-tests
+    - cd system-tests
+    - export DD_INSTALLER_INJECTOR_VERSION="pipeline-${CI_PIPELINE_ID}"
+    - ./build.sh -i runner
+    - timeout 3600s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws
+
+onboarding_tests_container_not_supported:
+  extends: .base_job_onboarding_tests
+  stage: onboarding-tests
+  needs: [ package-auto-inject-arm, package-auto-inject ]
+  variables:  
+    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines (only used in the nightly build)
+    SCENARIO: CONTAINER_NOT_SUPPORTED_AUTO_INJECTION
+  parallel:
+      matrix:
+        - TEST_LIBRARY: [java]
+          ONBOARDING_FILTER_WEBLOG: [test-app-java-alpine,test-app-java-alpine-jdk15,test-app-java-alpine-jdk21]
+        - TEST_LIBRARY: [nodejs]
+          ONBOARDING_FILTER_WEBLOG: [test-app-nodejs-alpine]
+        - TEST_LIBRARY: [python]
+          ONBOARDING_FILTER_WEBLOG: [test-app-python-alpine]
+  script:
+    - git clone https://git@github.com/DataDog/system-tests.git system-tests
+    - cp packaging/*.rpm system-tests/binaries
+    - cp packaging/*.deb system-tests/binaries
+    - ls system-tests/binaries
+    - cd system-tests
+    - ./build.sh -i runner
+    - timeout 3600s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws
+
 
 package-all-package:
   extends: .package
@@ -327,6 +396,7 @@ package-all-package:
   parallel:
     matrix:
       - PRODUCT_NAME: [ auto_inject, auto_inject-all ]
+  needs: [ package-auto-inject-arm, package-auto-inject, package-auto-inject-oci, package-auto-inject-oci-arm ]
   rules:
     - if: $INJECT_VERSION
       when: manual

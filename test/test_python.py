@@ -21,6 +21,13 @@ RUN apt-get update && apt-get install -y python3
 RUN /opt/datadog-installer/bin/installer/installer install "oci://docker.io/datadog/apm-library-python-package-dev:2.8.2-dev-1"
 """
 
+def injetor_oci_python_migration(ubuntu_version):
+    return f"""
+FROM ubuntu:{ubuntu_version}
+RUN apt-get update && apt-get install -y python3
+{DATADOG_INSTALLER_UBUNTU}
+RUN apt-get install -y datadog-apm-library-python
+"""
 
 @pytest.mark.parametrize("library_dockerfile", [ubuntu_python_image("22.04")])
 def test_library_injected(build_library_image, library_dockerfile):
@@ -40,6 +47,7 @@ def test_library_injected(build_library_image, library_dockerfile):
         ubuntu_python_image("20.04"),
         ubuntu_python_image("22.04"),
         ubuntu_installer_python_image("22.04"),
+        injetor_oci_python_migration("22.04"),
     ],
 )
 def test_library_traces(build_library_image, library_dockerfile, test_agent):
