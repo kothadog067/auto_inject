@@ -1,9 +1,55 @@
-# Auto-injection experiments
+# Auto-injection
 
 This repo is dedicated to inject tracers in new processes runtime on linux hosts.
 
-
 ## Setup
+
+### With datadog-installer
+
+Install on linux
+```bash
+# setup datadog-installer
+DD_NO_AGENT_INSTALL=true DD_INSTALLER=true DD_API_KEY=deadbeef DD_SITE="datadoghq.com"  bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script_agent7.sh)" 
+# install datadog-agent (required)
+sudo datadog-installer install "oci://gcr.io/datadoghq/agent-package:latest"
+# install and injector instruments host and docker by default
+sudo datadog-installer install "oci://gcr.io/datadoghq/apm-inject-package:latest"
+# install java tracer
+sudo datadog-installer install "oci://gcr.io/datadoghq/apm-library-java-package:latest"
+```
+
+| Variable       | Context             | Values                                                                                     |
+|----------------|---------------------|--------------------------------------------------------------------------------------------|
+| `$PACKAGE`     | prod release        | agent-package, apm-inject-package, apm-library-java-package, apm-library-dotnet-package,   |
+|                |                     | apm-library-ruby-package, apm-library-python-package, apm-library-js-package               |
+| `$PACKAGE`     | staging release     | installer-package-dev                                                                      |
+| `$REPOSITORY`  | public              | public.ecr.aws/datadog, docker.io/datadog, gcr.io/datadoghq                                |
+| `$REPOSITORY`  | internal            | registry.ddbuild.io/ci/remote-updates, 669783387624.dkr.ecr.us-east-1.amazonaws.com        |
+
+Discover available packages on a repository
+```bash
+# install crane with `brew install crane`
+# crane ls $REPOSITORY:$PACKAGE
+crane ls gcr.io/datadoghq/apm-inject-package
+```
+
+Download an OCI on your machine
+```bash
+# install datadog-packages cli with `go install github.com/DataDog/datadog-packages/cmd/datadog-package`
+datadog-package decompose --os linux $REPOSITORY/$PACKAGE_NAME:$IMAGE_TAG ./decompose_oci
+```
+Instrument, uninstrument with datadog-installer cli
+```bash
+sudo datadog-installer apm
+Interact with the APM auto-injector
+
+Usage:
+  datadog-installer apm [command]
+
+Available Commands:
+  instrument   Instrument APM auto-injection for a host or docker. Defaults to both.
+  uninstrument Uninstrument APM auto-injection for a host or docker. Defaults to both.
+```
 
 ### With DEB/RPM packages
 
@@ -18,21 +64,6 @@ sudo apt-get install -y datadog-apm-library-java
 # install tracers (rpm)
 # sudo yum -y install datadog-apm-library-java
 # sudo yum -y install datadog-apm-library-(java|js|python|dotnet|ruby) 
-```
-
-### With datadog-installer
-
-```bash
-# setup datadog-installer
-DD_NO_AGENT_INSTALL=true DD_INSTALLER=true DD_API_KEY=deadbeef DD_SITE="datadoghq.com"  bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script_agent7.sh)" 
-# install datadog-agent (required)
-sudo datadog-installer install "oci://gcr.io/datadoghq/agent-package:latest"
-# install and injector instruments execve and docker
-sudo datadog-installer install "oci://gcr.io/datadoghq/apm-inject-package:latest"
-# install java tracer
-sudo datadog-installer install "oci://gcr.io/datadoghq/apm-library-java-package:latest"
-# install dotnet tracer
-sudo datadog-installer install "oci://gcr.io/datadoghq/apm-library-dotnet-package:latest"
 ```
 
 ## Integration tests
@@ -59,6 +90,10 @@ pytest -v -n auto
 # run particular tests matching test_java*
 pytest -vv -k test_java
 ```
+
+## Release OCI
+
+[Link to instructions](https://datadoghq.atlassian.net/wiki/spaces/FAU/pages/3803938937/Release+Promote+the+APM+Injector)
 
 ## GitLab CI
 
