@@ -3,14 +3,16 @@ package main
 import (
 	"bytes"
 	_ "embed"
-	"github.com/DataDog/datadog-go/v5/statsd"
-	"github.com/datadog/preload_go/telemetry"
-	"go.uber.org/zap"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/DataDog/datadog-go/v5/statsd"
+	"go.uber.org/zap"
+
+	"github.com/datadog/preload_go/telemetry"
 )
 
 //go:embed testdata/library_entrypoint_telemetry_abort.json

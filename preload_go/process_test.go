@@ -617,6 +617,11 @@ func (c *captureStatsClient) Close() error {
 	return nil
 }
 
+func (c *captureStatsClient) Incr(name string, tags []string, amt float64) error {
+	c.sent = append(c.sent, statsData{name, 0, tags, amt})
+	return nil
+}
+
 type EmptyConfigReader struct{}
 
 func (ecr EmptyConfigReader) GetConfig(_ context.Context, _ ConfigProps) (Config, error) {
