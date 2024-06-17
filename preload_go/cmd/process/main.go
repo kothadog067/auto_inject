@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
@@ -116,7 +117,19 @@ func main() {
 	// if the first argument is "library_entrypoint", this is running in the library entrypoint
 	// to forward telemetry before libraries fully initialize.
 	if len(os.Args) > 1 && os.Args[1] == "library_entrypoint" {
-		exitCode = HandleEntryPointTelemetry(logger, os.Args)
+		tc := NewTelemetryClient(
+			logger,
+			telemetry.ClientConfig{
+				URL:                  "http://localhost/telemetry/proxy/api/v2/apmtelemetry",
+				UnixDomainSocketPath: preload_go.UnixDomainSocketPath,
+			},
+			"datadog.apm.inject.library_entrypoint",
+		)
+		err = HandleEntryPointTelemetry(logger, tc, os.Args, bufio.NewReader(os.Stdin))
+		if err != nil {
+			logger.Error("error handling entrypoint telemetry", zap.Error(err))
+			exitCode = 1
+		}
 		return
 	}
 

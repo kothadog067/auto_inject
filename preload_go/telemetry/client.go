@@ -202,6 +202,7 @@ https://github.com/DataDog/instrumentation-telemetry-api-docs/blob/main/Generate
 
 type StatClient interface {
 	Count(name string, value int64, tags []string, rate float64) error
+	Incr(name string, tags []string, amt float64) error
 	Close() error
 }
 

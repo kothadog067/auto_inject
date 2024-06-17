@@ -1,24 +1,19 @@
 package main
 
 import (
-	"bufio"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
-	"os"
 	"strings"
 
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go"
 
-	"github.com/DataDog/datadog-go/statsd"
+	"github.com/DataDog/datadog-go/v5/statsd"
 
 	"github.com/datadog/preload_go/telemetry"
-)
-
-const (
-	MetricNamespace = "datadog.apm.inject"
 )
 
 type LibraryEntryPointTelemetry struct {
@@ -42,10 +37,9 @@ type PayloadPoints struct {
 }
 
 type TelemetryClient struct {
-	sdClient     *statsd.Client
-	sdNamespace  string
-	apmClient    *telemetry.MetricSender
-	apmNamespace string
+	sdClient    telemetry.StatClient
+	sdNamespace string
+	apmClient   telemetry.MetricSender
 }
 
 func NewTelemetryClient(logger *zap.Logger, cc telemetry.ClientConfig, sdNamespace string) *TelemetryClient {
@@ -57,7 +51,7 @@ func NewTelemetryClient(logger *zap.Logger, cc telemetry.ClientConfig, sdNamespa
 	if err != nil {
 		log.Fatalf("Error creating DogStatsD client: %v", err)
 	}
-	apmClient := &telemetry.MetricSender{
+	apmClient := telemetry.MetricSender{
 		Client:      telemetry.NewClient(cc, logger),
 		StatsClient: nil,
 	}
@@ -96,33 +90,25 @@ func (tc *TelemetryClient) Incr(sdName string, apmName string, tags []string, pm
 	return err
 }
 
-func HandleEntryPointTelemetry(logger *zap.Logger, args []string) int {
-	tc := NewTelemetryClient(
-		logger,
-		telemetry.ClientConfig{
-			URL:                  "http://localhost/telemetry/proxy/api/v2/apmtelemetry",
-			UnixDomainSocketPath: preload_go.UnixDomainSocketPath,
-		},
-		MetricNamespace)
-
+func HandleEntryPointTelemetry(logger *zap.Logger, tc *TelemetryClient, args []string, stdin io.Reader) error {
 	var payload LibraryEntryPointTelemetry
 	var decoder *json.Decoder
 
 	// Special case for .NET which in an old version passes the json via the second argument
 	if len(args) == 3 && args[1] == "library_entrypoint" {
 		decoder = json.NewDecoder(strings.NewReader(args[2]))
-	} else if len(args) < 3 {
-		decoder = json.NewDecoder(bufio.NewReader(os.Stdin))
+	} else if len(args) == 2 && args[1] == "library_entrypoint" {
+		decoder = json.NewDecoder(stdin)
 	} else {
 		logger.Error("invalid number of arguments", zap.Int("args", len(args)))
-		return 1
+		return fmt.Errorf("invalid number of arguments: %d", len(args))
 	}
 
 	err := decoder.Decode(&payload)
 	if err != nil {
 		tc.Incr("entrypoint.telemetry.error", "", []string{"error:json_decode"}, payload.Metadata)
 		logger.Error("error decoding entrypoint telemetry payload", zap.Error(err))
-		return 1
+		return err
 	}
 
 	commonTags := []string{
@@ -138,9 +124,9 @@ func HandleEntryPointTelemetry(logger *zap.Logger, args []string) int {
 		err = tc.Incr(point.Name, point.Name, tags, payload.Metadata)
 		if err != nil {
 			logger.Error("error sending entrypoint telemetry", zap.Error(err))
-			return 1
+			return err
 		}
 	}
 	tc.Close()
-	return 0
+	return nil
 }
