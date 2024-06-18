@@ -4,12 +4,13 @@ import (
 	"bytes"
 	_ "embed"
 	"encoding/json"
-	"github.com/google/go-cmp/cmp"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/google/go-cmp/cmp"
 
 	"github.com/DataDog/datadog-go/v5/statsd"
 	"go.uber.org/zap"
