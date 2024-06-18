@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -114,9 +115,9 @@ func main() {
 	logger.Debug("starting process")
 	defer logger.Debug("exiting process")
 
-	// if the first argument is "library_entrypoint", this is running in the library entrypoint
-	// to forward telemetry before libraries fully initialize.
-	if len(os.Args) > 1 && os.Args[1] == "library_entrypoint" {
+	// If the executable name is library_entrypoint_forwarder then our job is to forward the given telemetry encoded in
+	// json and passed via arg[2] or stdin.
+	if filepath.Base(os.Args[0]) == "library_entrypoint_forwarder" {
 		tc := NewTelemetryClient(
 			logger,
 			telemetry.ClientConfig{

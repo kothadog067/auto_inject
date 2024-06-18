@@ -36,6 +36,8 @@ type PayloadPoints struct {
 	Tags []string `json:"tags"`
 }
 
+// TelemetryClient is used to send telemetry data to both StatsD and APM so metrics are available for customers and
+// Datadog engineers.
 type TelemetryClient struct {
 	sdClient    telemetry.StatClient
 	sdNamespace string

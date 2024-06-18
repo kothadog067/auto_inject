@@ -82,6 +82,51 @@ func TestHandleEntryPointTelemetry(t *testing.T) {
 				},
 			},
 		},
+		{
+			name:  "Input via args",
+			args:  []string{"/bin/...", "library_entrypoint", string(TelemetryAbortInput)},
+			stdin: "",
+			expectedRequest: telemetry.Request{
+				Application: telemetry.Application{
+					TracerVersion:   "2.8.3",
+					LanguageName:    "python",
+					LanguageVersion: "3.12.1",
+				},
+				Payload: map[string]interface{}{
+					"lib_language": "python",
+					"lib_version":  "2.8.3",
+					"namespace":    "tracers",
+					"series": []interface{}{
+						map[string]interface{}{
+							"common": true,
+							"metric": "library_entrypoint.abort.integration",
+							"points": []interface{}{
+								[]interface{}{
+									1.718726662e+09,
+									1,
+								},
+							},
+							"tags": []interface{}{
+								"language:python",
+								"version:3.12.1",
+								"runtime:cpython",
+								"runtime_version:3.12.1",
+								"tracer:",
+								"tracer_version:2.8.3",
+								"language_name:python",
+								"language_version:3.12.1",
+								"runtime_name:cpython",
+								"runtime_version:3.12.1",
+								"tracer_name:",
+								"tracer_version:2.8.3",
+								"integration_name:flask",
+								"integration_version:0.28.1",
+							},
+							"type": "count"},
+					},
+				},
+			},
+		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
