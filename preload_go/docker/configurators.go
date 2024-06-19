@@ -182,7 +182,7 @@ func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProp
 	injectMounts := []specs.Mount{}
 	additionalEnvs := []string{}
 
-	// add a mount for the old deb and rpm if it exists on host
+	// add a mount for the old deb and rpm paths if it exists
 	if d.existsNoOpening(debRPMMount.Source) {
 		injectMounts = append(injectMounts, debRPMMount)
 	}
