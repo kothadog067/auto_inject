@@ -120,7 +120,7 @@ var (
 	debRpmLibraryMount = specs.Mount{
 		Destination: preload_go.DebRPMLibraryPath,
 		Type:        "none",
-		Source:      preload_go.BaseApmPath,
+		Source:      preload_go.DebRPMLibraryPath,
 		Options:     []string{"bind", "ro"},
 	}
 	ldSoPreloadMount = specs.Mount{
