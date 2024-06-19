@@ -9,9 +9,9 @@ ARCH := $(shell uname -m | sed -e 's/aarch64/arm64/' -e 's/x86_64/amd64/')
 
 build: build-go build-rust build-c
 
-build-go: # install generate test
-	CGO_ENABLED=0 go build ${GO_BUILD_OPTIONS} ./cmd/process
-	CGO_ENABLED=0 go build ${GO_BUILD_OPTIONS} ./cmd/auto_inject_runc
+build-go: install generate test
+	CGO_ENABLED=0 go build -ldflags="-s -w" ${GO_BUILD_OPTIONS} ./cmd/process
+	CGO_ENABLED=0 go build -ldflags="-s -w" ${GO_BUILD_OPTIONS} ./cmd/auto_inject_runc
 	./upx-4.2.4-$(ARCH)_linux/upx -7 ./process
 	./upx-4.2.4-$(ARCH)_linux/upx -7 ./auto_inject_runc
 
