@@ -73,7 +73,7 @@ func (d DefaultConfigurator) addTracingToContainer(props preload_go.ConfigProps,
 	updates := ConfigUpdates{
 		NewArgs:          pir.Args,
 		NewEnvs:          append(pir.Envs, additionalEnvs...),
-		AdditionalMounts: []specs.Mount{apmMount},
+		AdditionalMounts: []specs.Mount{debRPMMount},
 	}
 	// add a mount for the installer libraries if they exist
 	if d.existsNoOpening(preload_go.DatadogInstallerBase) {
@@ -111,10 +111,10 @@ var (
 		Source:      preload_go.UnixDomainSocketPath,
 		Options:     []string{"bind"},
 	}
-	apmMount = specs.Mount{
-		Destination: preload_go.BaseApmPath,
+	debRPMMount = specs.Mount{
+		Destination: preload_go.DebRPMBasePath,
 		Type:        "none",
-		Source:      preload_go.BaseApmPath,
+		Source:      preload_go.DebRPMBasePath,
 		Options:     []string{"bind", "ro"},
 	}
 	ldSoPreloadMount = specs.Mount{
@@ -179,8 +179,13 @@ func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProp
 	// * the preload library has a hard dependency on libgcc, we only inject if we detect it on the system.
 	isAlpine := exists(findFile, "/etc/alpine-release")
 
-	injectMounts := []specs.Mount{apmMount}
+	injectMounts := []specs.Mount{}
 	additionalEnvs := []string{}
+
+	// add a mount for the old deb and rpm paths if it exists
+	if d.existsNoOpening(debRPMMount.Source) {
+		injectMounts = append(injectMounts, debRPMMount)
+	}
 
 	// add a mount for the installer libraries if they exist
 	if d.existsNoOpening(preload_go.DatadogInstallerBase) {
