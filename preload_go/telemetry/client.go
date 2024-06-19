@@ -210,9 +210,10 @@ type Submitter interface {
 }
 
 type MetricSender struct {
-	Client      Submitter
-	seqID       int64
-	StatsClient StatClient
+	Client        Submitter
+	seqID         int64
+	StatsClient   StatClient
+	TelemetryTags []string
 }
 
 // Success is called to report that a tracer injection was successful.
@@ -224,7 +225,7 @@ func (ms *MetricSender) doSend(ctx context.Context, platform Platform, si Servic
 	m := makeMetric(
 		fmt.Sprintf("%s_lib_injection.%s", platform, status),
 		1,
-		nil,
+		ms.TelemetryTags,
 		true)
 	r := ms.buildMetricRequest(m, si, ti)
 	err := ms.Client.Submit(ctx, r)
