@@ -16,11 +16,13 @@ build-go-linux-x64: generate test
 	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="-s -w" ${GO_BUILD_OPTIONS} ./cmd/process
 	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="-s -w" ${GO_BUILD_OPTIONS} ./cmd/auto_inject_runc
 	./upx/upx-4.2.4-amd64_linux/upx -7 ./process
+	./upx/upx-4.2.4-amd64_linux/upx -7 ./auto_inject_runc
 
 build-go-linux-arm64: generate test
 	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -ldflags="-s -w" ${GO_BUILD_OPTIONS} ./cmd/process
 	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -ldflags="-s -w" ${GO_BUILD_OPTIONS} ./cmd/auto_inject_runc
-	./upx/upx-4.2.4-amd64_linux/upx -7 ./process
+	./upx/upx-4.2.4-arm64_linux/upx -7 ./process
+	./upx/upx-4.2.4-arm64_linux/upx -7 ./auto_inject_runc
 
 build-c: 
 	gcc -std=c99 -shared -fPIC -o ./launcher.preload.so ../librouter.c -ldl -fvisibility=hidden ${C_BUILD_OPTIONS} \
@@ -62,9 +64,12 @@ generate:
 
 install:
 	go install golang.org/x/tools/cmd/goimports@latest
-	mkdir upx
-	curl -OL https://github.com/upx/upx/releases/download/v4.2.4/upx-4.2.4-amd64_linux.tar.xz upx/upx-4.2.4-{arm64,amd64}_linux.tar.xz
-	tar -xvf upx-4.2.4-{arm64,amd64}_linux.tar.xz
+	mkdir -p upx
+	curl -OL https://github.com/upx/upx/releases/download/v4.2.4/upx-4.2.4-amd64_linux.tar.xz
+	tar -xvf upx-4.2.4-amd64_linux.tar.xz
+	curl -OL https://github.com/upx/upx/releases/download/v4.2.4/upx-4.2.4-arm64_linux.tar.xz
+	tar -xvf upx-4.2.4-arm64_linux.tar.xz
+	cd ..
 
 deny_list:
 	go run cmd/deny_builder/deny_list/main.go -file cmd/deny_builder/deny_list/deny.txt
