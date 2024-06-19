@@ -179,8 +179,13 @@ func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProp
 	// * the preload library has a hard dependency on libgcc, we only inject if we detect it on the system.
 	isAlpine := exists(findFile, "/etc/alpine-release")
 
-	injectMounts := []specs.Mount{debRPMMount}
+	injectMounts := []specs.Mount{}
 	additionalEnvs := []string{}
+
+	// add a mount for the old deb and rpm if it exists on host
+	if d.existsNoOpening(debRPMMount.Source) {
+		injectMounts = append(injectMounts, debRPMMount)
+	}
 
 	// add a mount for the installer libraries if they exist
 	if d.existsNoOpening(preload_go.DatadogInstallerBase) {
