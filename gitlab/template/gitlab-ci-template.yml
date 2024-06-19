@@ -98,8 +98,8 @@ build-library-oci-x64:
       allow_failure: true
   image: $CI_DOCKER_IMAGE_BASE/rpm-x64:$PROMOTION_TAG
   variables:
-    # Install path is different for oci-based installs, override it
-    GO_BUILD_OPTIONS: "-ldflags \"-X github.com/datadog/preload_go.BaseApmPath=/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1\"" 
+    # Install path is different for oci-based installs, override it
+    GO_BUILD_OPTIONS: "-ldflags=\"-s -w -X github.com/datadog/preload_go.BaseApmPath=/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1\""
     RUST_INSTALL_PATH: "/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1"
     C_BUILD_OPTIONS: "-DLAUNCHER_PRELOAD_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1/inject/glibc-launcher.preload.so\"' -DMUSL_LAUNCHER_PRELOAD_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1/inject/musl-launcher.preload.so\"'"
 
@@ -115,8 +115,8 @@ build-library-oci-arm64:
       allow_failure: true
   image: $CI_DOCKER_IMAGE_BASE/rpm-arm64:$PROMOTION_TAG
   variables:
-    # Install path is different for oci-based installs, override it
-    GO_BUILD_OPTIONS: "-ldflags \"-X github.com/datadog/preload_go.BaseApmPath=/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1\""
+    # Install path is different for oci-based installs, override it
+    GO_BUILD_OPTIONS: "-ldflags=\"-s -w -X github.com/datadog/preload_go.BaseApmPath=/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1\""
     RUST_INSTALL_PATH: "/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1"
     C_BUILD_OPTIONS: "-DLAUNCHER_PRELOAD_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1/inject/glibc-launcher.preload.so\"' -DMUSL_LAUNCHER_PRELOAD_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1/inject/musl-launcher.preload.so\"'"
 
