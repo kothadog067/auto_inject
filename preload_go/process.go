@@ -60,6 +60,7 @@ type IgnoredArguments struct {
 	Python []string `yaml:"Python"`
 	Node   []string `yaml:"Node"`
 	Ruby   []string `yaml:"Ruby"`
+	PHP    []string `yaml:"PHP"`
 }
 
 type CommandLineEvaluator struct {
