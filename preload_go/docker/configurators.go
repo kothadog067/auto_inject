@@ -73,8 +73,14 @@ func (d DefaultConfigurator) addTracingToContainer(props preload_go.ConfigProps,
 	updates := ConfigUpdates{
 		NewArgs:          pir.Args,
 		NewEnvs:          append(pir.Envs, additionalEnvs...),
-		AdditionalMounts: []specs.Mount{debRPMMount},
+		AdditionalMounts: []specs.Mount{},
 	}
+
+	// add a mount for the old deb and rpm paths if it exists
+	if d.existsNoOpening(debRPMMount.Source) {
+		updates.AdditionalMounts = append(updates.AdditionalMounts, debRPMMount)
+	}
+
 	// add a mount for the installer libraries if they exist
 	if d.existsNoOpening(preload_go.DatadogInstallerBase) {
 		updates.AdditionalMounts = append(updates.AdditionalMounts, installerMount)
