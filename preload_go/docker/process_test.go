@@ -133,12 +133,6 @@ func TestProcessor_Process(t *testing.T) {
 						Source:      "/tmp/my_stuff",
 						Options:     []string{"bind", "ro"},
 					},
-					{
-						Destination: "/opt/datadog/apm",
-						Type:        "none",
-						Source:      "/opt/datadog/apm",
-						Options:     []string{"bind", "ro"},
-					},
 				},
 			},
 			errMsg: "",
@@ -186,12 +180,6 @@ func TestProcessor_Process(t *testing.T) {
 						Destination: "/tmp/my_stuff",
 						Type:        "none",
 						Source:      "/tmp/my_stuff",
-						Options:     []string{"bind", "ro"},
-					},
-					{
-						Destination: "/opt/datadog/apm",
-						Type:        "none",
-						Source:      "/opt/datadog/apm",
 						Options:     []string{"bind", "ro"},
 					},
 					{
@@ -243,7 +231,7 @@ func TestProcessor_Process(t *testing.T) {
 			errMsg: "",
 		},
 	}
-	for _, d := range data {
+	for caseIdx, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			spec, err := p.Process(context.Background(), d.inSpec)
 			var errMsg string
@@ -270,6 +258,9 @@ func TestProcessor_Process(t *testing.T) {
 
 			// if the dogstatsd socket is on this machine, skip it in the list of mounts
 			outSpecPos := 0
+			if len(spec.Mounts) != len(d.outSpec.Mounts) {
+				t.Errorf("case %v: mounts not equal\nexpected: %+v\nactual: %+v", caseIdx, d.outSpec.Mounts, spec.Mounts)
+			}
 			for _, v := range spec.Mounts {
 				if v.Destination == preload_go.DogstatsDSocketPath {
 					continue

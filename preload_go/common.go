@@ -14,9 +14,12 @@ var (
 	BaseApmPath          string = "/opt/datadog/apm"
 	BinaryInstallPath    string = BaseApmPath + "/inject"
 	LibrariesInstallBase string = BaseApmPath + "/library"
+	DebRPMBasePath       string = "/opt/datadog/apm"
+	DebRPMLibraryPath    string = DebRPMBasePath + "/library"
 	UnixDomainSocketPath string
 	DogstatsDSocketPath  string
 	envFilePath          string = "/var/run/datadog-installer/environment"
+	InjecterVersion      string = "unknown"
 )
 
 const (

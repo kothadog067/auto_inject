@@ -95,8 +95,9 @@ func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, platform t
 		Languages:             map[string]LangProcessor{},
 		InstallationLocations: map[string]string{},
 		MS: telemetry.MetricSender{
-			Client:      telemetry.NewClient(telemetry.ClientConfig{URL: telemetryURL, UnixDomainSocketPath: UnixDomainSocketPath}, logger),
-			StatsClient: client,
+			Client:        telemetry.NewClient(telemetry.ClientConfig{URL: telemetryURL, UnixDomainSocketPath: UnixDomainSocketPath}, logger),
+			StatsClient:   client,
+			TelemetryTags: []string{"injecter_version:" + InjecterVersion},
 		},
 		Platform:         platform,
 		IgnoredArguments: ignoredArguments,
