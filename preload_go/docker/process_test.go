@@ -133,12 +133,6 @@ func TestProcessor_Process(t *testing.T) {
 						Source:      "/tmp/my_stuff",
 						Options:     []string{"bind", "ro"},
 					},
-					{
-						Destination: "/opt/datadog/apm",
-						Type:        "none",
-						Source:      "/opt/datadog/apm",
-						Options:     []string{"bind", "ro"},
-					},
 				},
 			},
 			errMsg: "",
