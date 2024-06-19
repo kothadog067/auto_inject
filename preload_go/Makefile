@@ -58,6 +58,7 @@ fmt:
 
 clean:
 	go clean
+	rm -r upx
 
 generate:
 	go generate ./cmd/process
