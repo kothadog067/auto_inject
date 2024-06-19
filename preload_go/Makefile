@@ -6,26 +6,27 @@ GO_BUILD_OPTIONS ?= -ldflags="-s -w"
 RUST_INSTALL_PATH ?=
 C_BUILD_OPTIONS ?=
 ARCH := $(shell uname -m | sed -e 's/aarch64/arm64/' -e 's/x86_64/amd64/')
+UPX_OPTIONS ?= --lzma --best
 
 build: build-go build-rust build-c
 
 build-go: install generate test
 	CGO_ENABLED=0 go build ${GO_BUILD_OPTIONS} ./cmd/process
 	CGO_ENABLED=0 go build ${GO_BUILD_OPTIONS} ./cmd/auto_inject_runc
-	./upx-4.2.4-$(ARCH)_linux/upx -7 ./process
-	./upx-4.2.4-$(ARCH)_linux/upx -7 ./auto_inject_runc
+	./upx-4.2.4-${ARCH}_linux/upx ${UPX_OPTIONS} ./process
+	./upx-4.2.4-${ARCH}_linux/upx ${UPX_OPTIONS} ./auto_inject_runc
 
 build-go-linux-x64: generate test
 	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build ${GO_BUILD_OPTIONS} ./cmd/process
 	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build ${GO_BUILD_OPTIONS} ./cmd/auto_inject_runc
-	./upx-4.2.4-amd64_linux/upx -7 ./process
-	./upx-4.2.4-amd64_linux/upx -7 ./auto_inject_runc
+	./upx-4.2.4-amd64_linux/upx ${UPX_OPTIONS} ./process
+	./upx-4.2.4-amd64_linux/upx ${UPX_OPTIONS} ./auto_inject_runc
 
 build-go-linux-arm64: generate test
 	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build ${GO_BUILD_OPTIONS} ./cmd/process
 	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build ${GO_BUILD_OPTIONS} ./cmd/auto_inject_runc
-	./upx-4.2.4-arm64_linux/upx -7 ./process
-	./upx-4.2.4-arm64_linux/upx -7 ./auto_inject_runc
+	./upx-4.2.4-arm64_linux/upx ${UPX_OPTIONS} ./process
+	./upx-4.2.4-arm64_linux/upx ${UPX_OPTIONS} ./auto_inject_runc
 
 build-c: 
 	gcc -std=c99 -shared -fPIC -o ./launcher.preload.so ../librouter.c -ldl -fvisibility=hidden ${C_BUILD_OPTIONS} \
