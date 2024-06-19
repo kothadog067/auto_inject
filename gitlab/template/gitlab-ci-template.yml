@@ -25,6 +25,7 @@ default:
   stage: build
   variables:
     FF_KUBERNETES_HONOR_ENTRYPOINT: 1
+    GO_BUILD_OPTIONS: "-ldflags=\"-s -w\""
     RUST_INSTALL_PATH: "/opt/datadog/apm"
     C_BUILD_OPTIONS: "-DLAUNCHER_PRELOAD_PATH='\"/opt/datadog/apm/inject/glibc-launcher.preload.so\"' -DMUSL_LAUNCHER_PRELOAD_PATH='\"/opt/datadog/apm/inject/musl-launcher.preload.so\"'"
   tags: [ "arch:amd64" ]
