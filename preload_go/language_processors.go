@@ -17,8 +17,6 @@ import (
 	"github.com/valyala/fastjson"
 )
 
-const debRPMPath = "/opt/datadog/apm/library"
-
 func checkAddVal[T int | string | bool](s []string, key string, value *T) []string {
 	if value != nil {
 		s = append(s, fmt.Sprintf("%s=%v", key, *value))
@@ -153,7 +151,7 @@ func (d DotNet) InstallationLocation() string {
 		if !os.IsNotExist(err) {
 			d.logger.Debug("unable to evaluate oci path", zap.Error(err))
 		}
-		path := filepath.Join(debRPMPath, "dotnet", dotnetSO)
+		path := filepath.Join(DebRPMLibraryPath, "dotnet", dotnetSO)
 		d.logger.Debug("using deb/rpm path", zap.String("path", path))
 		return path
 	}
@@ -289,7 +287,7 @@ func (p Python) InstallationLocation() string {
 		if !os.IsNotExist(err) {
 			p.Logger.Debug("unable to evaluate oci path", zap.Error(err))
 		}
-		path := filepath.Join(debRPMPath, "python")
+		path := filepath.Join(DebRPMLibraryPath, "python")
 		p.Logger.Debug("using deb/rpm path", zap.String("path", path))
 		return path
 	}
@@ -421,7 +419,7 @@ func (n Node) InstallationLocation() string {
 		if !os.IsNotExist(err) {
 			n.Logger.Debug("unable to evaluate oci path", zap.Error(err))
 		}
-		path := filepath.Join(debRPMPath, "nodejs", nodeInitJS)
+		path := filepath.Join(DebRPMLibraryPath, "nodejs", nodeInitJS)
 		n.Logger.Debug("using deb/rpm path", zap.String("path", path))
 		return path
 	}
@@ -616,7 +614,7 @@ func (j Java) InstallationLocation() string {
 		if !os.IsNotExist(err) {
 			j.Logger.Debug("unable to evaluate oci path", zap.Error(err))
 		}
-		path := filepath.Join(debRPMPath, "java", datadogJavaAgent)
+		path := filepath.Join(DebRPMLibraryPath, "java", datadogJavaAgent)
 		j.Logger.Debug("using deb/rpm path", zap.String("path", path))
 		return path
 	}
@@ -810,7 +808,7 @@ func (r Ruby) InstallationLocation() string {
 		if !os.IsNotExist(err) {
 			r.logger.Debug("unable to evaluate oci path", zap.Error(err))
 		}
-		path := filepath.Join(debRPMPath, "ruby")
+		path := filepath.Join(DebRPMLibraryPath, "ruby")
 		r.logger.Debug("using deb/rpm path", zap.String("path", path))
 		return path
 	}

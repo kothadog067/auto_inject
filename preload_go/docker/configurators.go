@@ -117,6 +117,12 @@ var (
 		Source:      preload_go.BaseApmPath,
 		Options:     []string{"bind", "ro"},
 	}
+	debRpmLibraryMount = specs.Mount{
+		Destination: preload_go.DebRPMLibraryPath,
+		Type:        "none",
+		Source:      preload_go.BaseApmPath,
+		Options:     []string{"bind", "ro"},
+	}
 	ldSoPreloadMount = specs.Mount{
 		Destination: "/etc/ld.so.preload",
 		Type:        "none",
@@ -179,7 +185,7 @@ func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProp
 	// * the preload library has a hard dependency on libgcc, we only inject if we detect it on the system.
 	isAlpine := exists(findFile, "/etc/alpine-release")
 
-	injectMounts := []specs.Mount{apmMount}
+	injectMounts := []specs.Mount{apmMount, debRpmLibraryMount}
 	additionalEnvs := []string{}
 
 	// add a mount for the installer libraries if they exist
