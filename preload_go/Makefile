@@ -5,24 +5,27 @@
 GO_BUILD_OPTIONS ?=
 RUST_INSTALL_PATH ?=
 C_BUILD_OPTIONS ?=
+ARCH := $(shell uname -m | sed -e 's/aarch64/arm64/' -e 's/x86_64/amd64/')
 
 build: build-go build-rust build-c
 
-build-go: install generate test
+build-go: # install generate test
 	CGO_ENABLED=0 go build ${GO_BUILD_OPTIONS} ./cmd/process
 	CGO_ENABLED=0 go build ${GO_BUILD_OPTIONS} ./cmd/auto_inject_runc
+	./upx-4.2.4-$(ARCH)_linux/upx -7 ./process
+	./upx-4.2.4-$(ARCH)_linux/upx -7 ./auto_inject_runc
 
 build-go-linux-x64: generate test
 	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="-s -w" ${GO_BUILD_OPTIONS} ./cmd/process
 	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="-s -w" ${GO_BUILD_OPTIONS} ./cmd/auto_inject_runc
-	./upx/upx-4.2.4-amd64_linux/upx -7 ./process
-	./upx/upx-4.2.4-amd64_linux/upx -7 ./auto_inject_runc
+	./upx-4.2.4-amd64_linux/upx -7 ./process
+	./upx-4.2.4-amd64_linux/upx -7 ./auto_inject_runc
 
 build-go-linux-arm64: generate test
 	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -ldflags="-s -w" ${GO_BUILD_OPTIONS} ./cmd/process
 	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -ldflags="-s -w" ${GO_BUILD_OPTIONS} ./cmd/auto_inject_runc
-	./upx/upx-4.2.4-arm64_linux/upx -7 ./process
-	./upx/upx-4.2.4-arm64_linux/upx -7 ./auto_inject_runc
+	./upx-4.2.4-arm64_linux/upx -7 ./process
+	./upx-4.2.4-arm64_linux/upx -7 ./auto_inject_runc
 
 build-c: 
 	gcc -std=c99 -shared -fPIC -o ./launcher.preload.so ../librouter.c -ldl -fvisibility=hidden ${C_BUILD_OPTIONS} \
@@ -58,19 +61,19 @@ fmt:
 
 clean:
 	go clean
-	rm -r upx
+	rm ./process
+	rm ./auto_inject_runc
+	rm -r upx-4.2.4*
 
 generate:
 	go generate ./cmd/process
 
 install:
 	go install golang.org/x/tools/cmd/goimports@latest
-	mkdir -p upx
 	curl -OL https://github.com/upx/upx/releases/download/v4.2.4/upx-4.2.4-amd64_linux.tar.xz
-	tar -xvf upx-4.2.4-amd64_linux.tar.xz
+	tar -xvf upx-4.2.4-amd64_linux.tar.xz && rm upx-4.2.4-amd64_linux.tar.xz
 	curl -OL https://github.com/upx/upx/releases/download/v4.2.4/upx-4.2.4-arm64_linux.tar.xz
-	tar -xvf upx-4.2.4-arm64_linux.tar.xz
-	cd ..
+	tar -xvf upx-4.2.4-arm64_linux.tar.xz && rm upx-4.2.4-arm64_linux.tar.xz
 
 deny_list:
 	go run cmd/deny_builder/deny_list/main.go -file cmd/deny_builder/deny_list/deny.txt
