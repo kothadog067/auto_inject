@@ -9,13 +9,12 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/datadog/preload_go/security"
+	"github.com/datadog/preload_go/telemetry"
+
 	"gopkg.in/yaml.v3"
 
 	"github.com/vmihailenco/msgpack/v5"
-
-	"github.com/datadog/preload_go/security"
-
-	"github.com/datadog/preload_go/telemetry"
 
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
@@ -62,12 +61,7 @@ const (
 func main() {
 	exitCode := 0           // default state
 	defer os.Exit(exitCode) // runs last
-	ctx := context.Background()
-	inEnvp := os.Environ()
-
 	cfg := getConfig("/etc/datadog-agent/inject/host_config.yaml")
-
-	processOutputWriter := os.Stdout
 
 	// if the debug, output paths or ignored processes environment variables are set (most likely
 	// because we are running inside a docker container), override what's in the config.
@@ -117,12 +111,28 @@ func main() {
 	defer logger.Debug("exiting process")
 
 	if len(os.Args) < 2 {
-		logger.Error("should have at least 2 args (guid, filename); exiting")
+		logger.Error("should have at least 1 arg (subcommand); exiting")
 		exitCode = 1
 		return
 	}
-	inFilename := os.Args[1]
-	inArgs := os.Args[2:]
+	cmd := os.Args[1]
+	switch cmd {
+	case "inject":
+		err := injectCmd(os.Args, os.Environ(), cfg, logger)
+		if err != nil {
+			logger.Error("error injecting", zap.Error(err))
+			exitCode = 1
+		}
+	default:
+		logger.Error("unknown subcommand", zap.String("cmd", cmd))
+	}
+}
+
+func injectCmd(args []string, inEnvp []string, cfg Config, logger *zap.Logger) error {
+	ctx := context.Background()
+	inFilename := args[2]
+	inArgs := args[3:]
+	processOutputWriter := os.Stdout
 
 	logger.Debug("arguments", zap.String("inFilename", inFilename), zap.Strings("envs", security.FilterEnvs(inEnvp)))
 
@@ -132,35 +142,31 @@ func main() {
 		// write output file and exit
 		err := writeProcessOutput(processOutputWriter, inFilename, inArgs, inEnvp)
 		if err != nil {
-			logger.Error("error when writing file", zap.Error(err))
-			exitCode = 1
-			return
+			return fmt.Errorf("error when writing file: %w", err)
 		}
-		return
+		return nil
 	}
+
 	// check to see if the inFilename and args comply with the user deny list patterns
 	if preload_go.UserIgnoredProcesses(logger, inFilename, cfg.IgnoredProcesses) {
 		logger.Debug("not injecting; on user deny list")
 		// write output file and exit
 		err := writeProcessOutput(processOutputWriter, inFilename, inArgs, inEnvp)
 		if err != nil {
-			logger.Error("error when writing file", zap.Error(err))
-			exitCode = 1
-			return
+			return fmt.Errorf("error when writing file: %w", err)
 		}
-		return
+		return nil
 	}
+
 	cr := buildConfigReader(logger, cfg, os.Getenv(configSources))
 	if cr == nil {
 		logger.Debug("not injecting; configuration set to off")
 		// write output file and exit
 		err := writeProcessOutput(processOutputWriter, inFilename, inArgs, inEnvp)
 		if err != nil {
-			logger.Error("error when writing file", zap.Error(err))
-			exitCode = 1
-			return
+			return fmt.Errorf("error when writing file: %w", err)
 		}
-		return
+		return nil
 	}
 
 	platform := telemetry.Direct
@@ -191,17 +197,16 @@ func main() {
 		if err != nil {
 			logger.Error("error when writing file", zap.Error(err))
 		}
-		exitCode = 1
-		return
+		return fmt.Errorf("error when parsing: %w", err)
 	}
 	logger.Debug("results", zap.String("outFilename", updates.FileName), zap.Strings("envs", security.FilterEnvs(updates.Envs)))
 
 	// write output file
 	err = writeProcessOutput(processOutputWriter, updates.FileName, updates.Args, updates.Envs)
 	if err != nil {
-		logger.Error("error when writing file", zap.Error(err))
-		exitCode = 1
+		return fmt.Errorf("error when writing file: %w", err)
 	}
+	return nil
 }
 
 func buildConfigReader(logger *zap.Logger, cfg Config, configSources string) preload_go.ConfigReader {
