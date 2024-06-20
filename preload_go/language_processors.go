@@ -773,10 +773,11 @@ func (MVN) Adjust(args []string) (int, error) {
 }
 
 func (j MVN) LanguageSupport() ([]string, []string) {
-	return []string{
-			fmt.Sprintf(`-Dspring-boot.run.jvmArguments="-javaagent:%s"`, j.InstallationLocation()),
-		},
-		[]string{"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath}
+	return nil,
+		[]string{
+			fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation()),
+			fmt.Sprintf("DD_TRACE_AGENT_URL=unix://%s", UnixDomainSocketPath),
+		}
 }
 
 type Ruby struct {
