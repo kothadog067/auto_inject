@@ -132,6 +132,7 @@ fn datadog_hook(exec_ctx: ExecContext) -> Result<ProcessOutput, io::Error> {
     }
 
     let child = Command::new(process_path)
+        .arg("inject")
         .arg(filename)
         .args(args)
         .envs(envs.iter().copied())
