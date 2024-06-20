@@ -642,10 +642,7 @@ func TestBuildPackJava_Match(t *testing.T) {
 
 func TestBuildPackJava_LanguageSupport(t *testing.T) {
 	bpj := BuildPackJava{Java{Logger: zap.NewNop()}}
-	args, env := bpj.LanguageSupport()
-	if args != nil {
-		t.Error("expected nil args")
-	}
+	env := bpj.LanguageSupport()
 	if diff := cmp.Diff(env, []string{
 		"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
 		"DD_TRACE_AGENT_URL=unix:///opt/datadog/apm/inject/run/apm.socket",
@@ -656,10 +653,7 @@ func TestBuildPackJava_LanguageSupport(t *testing.T) {
 
 func TestMVNJava_LanguageSupport(t *testing.T) {
 	m := MVN{Java{Logger: zap.NewNop()}}
-	args, env := m.LanguageSupport()
-	if args != nil {
-		t.Error("expected nil args")
-	}
+	env := m.LanguageSupport()
 	if diff := cmp.Diff(env, []string{
 		"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
 		"DD_TRACE_AGENT_URL=unix:///opt/datadog/apm/inject/run/apm.socket",

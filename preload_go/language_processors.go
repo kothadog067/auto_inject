@@ -160,15 +160,14 @@ func (d DotNet) InstallationLocation() string {
 	return path
 }
 
-func (d DotNet) LanguageSupport() ([]string, []string) {
-	return nil,
-		[]string{
-			"DD_DOTNET_TRACER_HOME=" + filepath.Dir(d.InstallationLocation()),
-			"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
-			"CORECLR_ENABLE_PROFILING=1",
-			"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
-			"CORECLR_PROFILER_PATH=" + d.InstallationLocation(),
-		}
+func (d DotNet) LanguageSupport() []string {
+	return []string{
+		"DD_DOTNET_TRACER_HOME=" + filepath.Dir(d.InstallationLocation()),
+		"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
+		"CORECLR_ENABLE_PROFILING=1",
+		"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
+		"CORECLR_PROFILER_PATH=" + d.InstallationLocation(),
+	}
 }
 
 func (DotNet) Configuration(config Config) ([]string, []string) {
@@ -296,8 +295,8 @@ func (p Python) InstallationLocation() string {
 }
 
 // LanguageSupport sets up the environment to make the datadog python library available
-func (p Python) LanguageSupport() ([]string, []string) {
-	return nil, []string{
+func (p Python) LanguageSupport() []string {
+	return []string{
 		"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 		"PYTHONPATH=" + p.InstallationLocation(),
 	}
@@ -428,12 +427,11 @@ func (n Node) InstallationLocation() string {
 	return path
 }
 
-func (n Node) LanguageSupport() ([]string, []string) {
-	return nil,
-		[]string{
-			"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
-			fmt.Sprintf(`NODE_OPTIONS=--require %s`, strings.TrimSuffix(n.InstallationLocation(), ".js")),
-		}
+func (n Node) LanguageSupport() []string {
+	return []string{
+		"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
+		fmt.Sprintf(`NODE_OPTIONS=--require %s`, strings.TrimSuffix(n.InstallationLocation(), ".js")),
+	}
 }
 
 func (Node) Configuration(config Config) ([]string, []string) {
@@ -623,13 +621,12 @@ func (j Java) InstallationLocation() string {
 	return path
 }
 
-func (j Java) LanguageSupport() ([]string, []string) {
-	return nil,
-		[]string{
-			// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the upload script
-			fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation()),
-			"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
-		}
+func (j Java) LanguageSupport() []string {
+	return []string{
+		// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the upload script
+		fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation()),
+		"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
+	}
 }
 
 func (Java) Configuration(config Config) ([]string, []string) {
@@ -707,13 +704,12 @@ func (BuildPackJava) Names() []string {
 	return []string{"buildpackjava"}
 }
 
-func (j BuildPackJava) LanguageSupport() ([]string, []string) {
-	return nil,
-		[]string{
-			// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the upload script
-			fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation()),
-			fmt.Sprintf("DD_TRACE_AGENT_URL=unix://%s", UnixDomainSocketPath),
-		}
+func (j BuildPackJava) LanguageSupport() []string {
+	return []string{
+		// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the upload script
+		fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation()),
+		fmt.Sprintf("DD_TRACE_AGENT_URL=unix://%s", UnixDomainSocketPath),
+	}
 }
 
 type PythonScript struct {
@@ -772,12 +768,11 @@ func (MVN) Adjust(args []string) (int, error) {
 	return 0, ErrSkipInjection
 }
 
-func (j MVN) LanguageSupport() ([]string, []string) {
-	return nil,
-		[]string{
-			fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation()),
-			fmt.Sprintf("DD_TRACE_AGENT_URL=unix://%s", UnixDomainSocketPath),
-		}
+func (j MVN) LanguageSupport() []string {
+	return []string{
+		fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation()),
+		fmt.Sprintf("DD_TRACE_AGENT_URL=unix://%s", UnixDomainSocketPath),
+	}
 }
 
 type Ruby struct {
@@ -818,7 +813,7 @@ func (r Ruby) InstallationLocation() string {
 }
 
 // LanguageSupport sets up the environment to make the datadog ruby library available
-func (r Ruby) LanguageSupport() ([]string, []string) {
+func (r Ruby) LanguageSupport() []string {
 	/*
 		GEM_PATH isn't set here. Instead, it's set in the host_inject.rb file. The following lines should be present:
 			Gem.paths = {
@@ -827,7 +822,7 @@ func (r Ruby) LanguageSupport() ([]string, []string) {
 
 			ENV['GEM_PATH']=Gem.path.join(":")
 	*/
-	return nil, []string{
+	return []string{
 		"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 		fmt.Sprintf("RUBYOPT=-r%s/host_inject", r.InstallationLocation()),
 	}
