@@ -12,7 +12,6 @@ if [ -z "${INJECT_VERSION}" ]; then
 if [ -n "$CI_COMMIT_TAG" ]; then
     echo "INJECT_VERSION is available as a commit tag"
     export INJECT_VERSION="${CI_COMMIT_TAG#inject-}"
-fi
 else
     echo "INJECT_VERSION not available as an environment variable or as a commit tag."
     echo " Running patch_dev_version.sh" 
