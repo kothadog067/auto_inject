@@ -271,6 +271,20 @@ func (Python) Names() []string {
 		"python3.9", "python3.8", "python3.7"}
 }
 
+func (Python) Matches(args []string, env []string) bool {
+	if len(args) < 0 {
+		return false
+	}
+	name := filepath.Base(args[0])
+	for _, x := range []string{"python", "python3", "python3.11", "python3.10",
+		"python3.9", "python3.8", "python3.7"} {
+		if name == x {
+			return true
+		}
+	}
+	return false
+}
+
 func (Python) GenerateDDService([]string, []string) bool {
 	return true
 }

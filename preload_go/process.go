@@ -44,6 +44,9 @@ type LangProcessor interface {
 	// Names returns a slice of the names of the launching process
 	Names() []string
 
+	// Returns true if the process is a match for this language
+	Matches(args []string, envs []string) bool
+
 	// InstallationLocation returns the location where the tracer library is installed on the host file system
 	InstallationLocation() string
 	Version() string
