@@ -42,8 +42,13 @@ type DotNet struct {
 	logger *zap.Logger
 }
 
-func (DotNet) Version() string {
-	data, _ := os.ReadFile("")
+func (d DotNet) Version() string {
+	fileName := filepath.Join(d.InstallationLocation(), "version")
+	data, err := os.ReadFile(fileName)
+	if err != nil {
+		d.logger.Debug("error reading version file", zap.String("file", fileName), zap.Error(err))
+		return ""
+	}
 	return string(data)
 }
 
@@ -254,8 +259,13 @@ type Python struct {
 	Logger *zap.Logger
 }
 
-func (Python) Version() string {
-	data, _ := os.ReadFile("")
+func (p Python) Version() string {
+	fileName := filepath.Join(p.InstallationLocation(), "version")
+	data, err := os.ReadFile(fileName)
+	if err != nil {
+		p.logger.Debug("error reading version file", zap.String("file", fileName), zap.Error(err))
+		return ""
+	}
 	return string(data)
 }
 
@@ -342,8 +352,13 @@ type Node struct {
 	Logger *zap.Logger
 }
 
-func (Node) Version() string {
-	data, _ := os.ReadFile("")
+func (n Node) Version() string {
+	fileName := filepath.Join(n.InstallationLocation(), "version")
+	data, err := os.ReadFile(fileName)
+	if err != nil {
+		n.logger.Debug("error reading version file", zap.String("file", fileName), zap.Error(err))
+		return ""
+	}
 	return string(data)
 }
 
@@ -483,8 +498,13 @@ type Java struct {
 	Logger *zap.Logger
 }
 
-func (Java) Version() string {
-	data, _ := os.ReadFile("")
+func (j Java) Version() string {
+	fileName := filepath.Join(j.InstallationLocation(), "version")
+	data, err := os.ReadFile(fileName)
+	if err != nil {
+		j.logger.Debug("error reading version file", zap.String("file", fileName), zap.Error(err))
+		return ""
+	}
 	return string(data)
 }
 
@@ -784,8 +804,13 @@ type Ruby struct {
 	logger *zap.Logger
 }
 
-func (Ruby) Version() string {
-	data, _ := os.ReadFile("")
+func (r Ruby) Version() string {
+	fileName := filepath.Join(r.InstallationLocation(), "version")
+	data, err := os.ReadFile(fileName)
+	if err != nil {
+		r.logger.Debug("error reading version file", zap.String("file", fileName), zap.Error(err))
+		return ""
+	}
 	return string(data)
 }
 
