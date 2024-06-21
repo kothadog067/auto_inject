@@ -108,7 +108,6 @@ type ExecveFun = unsafe extern "C" fn(
 struct ProcessOutput {
     #[serde(alias = "fileName")]
     filename: Vec<u8>,
-    args: Vec<Vec<u8>>,
     envs: Vec<Vec<u8>>,
 }
 
@@ -188,7 +187,7 @@ fn datadog_execve(
     path: *const c_char,
     argv: *const *const c_char,
     envp: *const *const c_char,
-) -> Result<(CString, *const *const c_char, *const *const c_char), io::Error> {
+) -> Result<(CString, *const *const c_char), io::Error> {
     let exec_ctx = ExecContext::new(path, argv, envp);
     if exec_ctx.debug {
         debugln!(exec_ctx, "debug enabled");
@@ -207,9 +206,8 @@ fn datadog_execve(
     debugln!(exec_ctx, "done waiting!");
 
     let result_fn = CString::new(process_out.filename).unwrap();
-    let result_args = convert_to_char_ptr_array(process_out.args);
     let result_envs = convert_to_char_ptr_array(process_out.envs);
-    return Ok((result_fn, result_args, result_envs));
+    return Ok((result_fn, result_envs));
 }
 
 fn with_sigalrm<T, F: FnOnce() -> T>(exec_ctx: ExecContext, f: F) -> Result<T, io::Error> {
@@ -251,8 +249,8 @@ pub unsafe extern "C" fn execve_datadog(
     // Note that only unwinding panics are caught.
     let result = panic::catch_unwind(|| datadog_execve(path, argv, envp));
     match result {
-        Ok(Ok((result_fn, result_args, result_envs))) => {
-            execve(result_fn.as_ptr(), result_args, result_envs)
+        Ok(Ok((result_fn, result_envs))) => {
+            execve(result_fn.as_ptr(), argv, result_envs)
         }
         _ => execve(path, argv, envp),
     }

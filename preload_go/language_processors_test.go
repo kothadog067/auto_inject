@@ -107,13 +107,11 @@ func TestDotNet_Configuration(t *testing.T) {
 	data := []struct {
 		name   string
 		in     Config
-		outCmd []string
 		outEnv []string
 	}{
 		{
 			name:   "empty",
 			in:     Config{},
-			outCmd: nil,
 			outEnv: nil,
 		},
 		{
@@ -166,7 +164,6 @@ func TestDotNet_Configuration(t *testing.T) {
 					},
 				},
 			},
-			outCmd: nil,
 			outEnv: []string{
 				"DD_TRACE_ENABLED=true",
 				"DD_LOGS_INJECTION=true",
@@ -189,10 +186,7 @@ func TestDotNet_Configuration(t *testing.T) {
 	dn := DotNet{}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			outCmd, outEnv := dn.Configuration(d.in)
-			if diff := cmp.Diff(outCmd, d.outCmd); diff != "" {
-				t.Error(diff)
-			}
+			outEnv := dn.Configuration(d.in)
 			if diff := cmp.Diff(outEnv, d.outEnv); diff != "" {
 				t.Error(diff)
 			}
@@ -205,13 +199,11 @@ func TestJava_Configuration(t *testing.T) {
 	data := []struct {
 		name   string
 		in     Config
-		outCmd []string
 		outEnv []string
 	}{
 		{
 			name:   "empty",
 			in:     Config{},
-			outCmd: nil,
 			outEnv: nil,
 		},
 		{
@@ -264,7 +256,6 @@ func TestJava_Configuration(t *testing.T) {
 					},
 				},
 			},
-			outCmd: nil,
 			outEnv: []string{
 				"DD_TRACE_ENABLED=true",
 				"DD_LOGS_INJECTION=true",
@@ -284,10 +275,7 @@ func TestJava_Configuration(t *testing.T) {
 	j := Java{Logger: zap.NewNop()}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			outCmd, outEnv := j.Configuration(d.in)
-			if diff := cmp.Diff(outCmd, d.outCmd); diff != "" {
-				t.Error(diff)
-			}
+			outEnv := j.Configuration(d.in)
 			if diff := cmp.Diff(outEnv, d.outEnv); diff != "" {
 				t.Error(diff)
 			}
@@ -299,13 +287,11 @@ func TestMVN_Configuration(t *testing.T) {
 	data := []struct {
 		name   string
 		in     Config
-		outCmd []string
 		outEnv []string
 	}{
 		{
 			name:   "empty",
 			in:     Config{},
-			outCmd: nil,
 			outEnv: nil,
 		},
 		{
@@ -358,7 +344,6 @@ func TestMVN_Configuration(t *testing.T) {
 					},
 				},
 			},
-			outCmd: nil,
 			outEnv: []string{
 				"DD_TRACE_ENABLED=true",
 				"DD_LOGS_INJECTION=true",
@@ -378,10 +363,7 @@ func TestMVN_Configuration(t *testing.T) {
 	m := MVN{}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			outCmd, outEnv := m.Configuration(d.in)
-			if diff := cmp.Diff(outCmd, d.outCmd); diff != "" {
-				t.Error(diff)
-			}
+			outEnv := m.Configuration(d.in)
 			if diff := cmp.Diff(outEnv, d.outEnv); diff != "" {
 				t.Error(diff)
 			}
@@ -394,13 +376,11 @@ func TestNode_Configuration(t *testing.T) {
 	data := []struct {
 		name   string
 		in     Config
-		outCmd []string
 		outEnv []string
 	}{
 		{
 			name:   "empty",
 			in:     Config{},
-			outCmd: nil,
 			outEnv: nil,
 		},
 		{
@@ -453,7 +433,6 @@ func TestNode_Configuration(t *testing.T) {
 					},
 				},
 			},
-			outCmd: nil,
 			outEnv: []string{
 				"DD_TRACING_ENABLED=true",
 				"DD_LOGS_INJECTION=true",
@@ -473,10 +452,7 @@ func TestNode_Configuration(t *testing.T) {
 	n := Node{Logger: zap.NewNop()}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			outCmd, outEnv := n.Configuration(d.in)
-			if diff := cmp.Diff(outCmd, d.outCmd); diff != "" {
-				t.Error(diff)
-			}
+			outEnv := n.Configuration(d.in)
 			if diff := cmp.Diff(outEnv, d.outEnv); diff != "" {
 				t.Error(diff)
 			}
@@ -489,13 +465,11 @@ func TestPython_Configuration(t *testing.T) {
 	data := []struct {
 		name   string
 		in     Config
-		outCmd []string
 		outEnv []string
 	}{
 		{
 			name:   "empty",
 			in:     Config{},
-			outCmd: nil,
 			outEnv: nil,
 		},
 		{
@@ -548,7 +522,6 @@ func TestPython_Configuration(t *testing.T) {
 					},
 				},
 			},
-			outCmd: nil,
 			outEnv: []string{
 				"DD_TRACE_ENABLED=true",
 				"DD_LOGS_INJECTION=true",
@@ -571,10 +544,7 @@ func TestPython_Configuration(t *testing.T) {
 	dn := Python{}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			outCmd, outEnv := dn.Configuration(d.in)
-			if diff := cmp.Diff(outCmd, d.outCmd); diff != "" {
-				t.Error(diff)
-			}
+			outEnv := dn.Configuration(d.in)
 			if diff := cmp.Diff(outEnv, d.outEnv); diff != "" {
 				t.Error(diff)
 			}

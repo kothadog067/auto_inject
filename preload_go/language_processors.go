@@ -110,7 +110,6 @@ func (DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArgum
 			}
 		}
 	}
-
 	// does the binary contain the string Datadog.Trace.ClrProfiler.Native (this should cover all single-file deployments)
 	// if so, it's already instrumented with Datadog, ignore the process
 	if f, ok := findFile(args[0]); ok {
@@ -170,8 +169,7 @@ func (d DotNet) LanguageSupport() []string {
 	}
 }
 
-func (DotNet) Configuration(config Config) ([]string, []string) {
-	var outArgs []string
+func (DotNet) Configuration(config Config) []string {
 	var outEnv []string
 
 	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.Tracing)
@@ -209,7 +207,7 @@ func (DotNet) Configuration(config Config) ([]string, []string) {
 		}
 	}
 
-	return outArgs, outEnv
+	return outEnv
 }
 
 func buildTraceHeaderTags(entries []TracingHeaderTagEntry) string {
@@ -302,8 +300,7 @@ func (p Python) LanguageSupport() []string {
 	}
 }
 
-func (Python) Configuration(config Config) ([]string, []string) {
-	var outArgs []string
+func (Python) Configuration(config Config) []string {
 	var outEnv []string
 
 	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.Tracing)
@@ -334,7 +331,7 @@ func (Python) Configuration(config Config) ([]string, []string) {
 		}
 	}
 
-	return outArgs, outEnv
+	return outEnv
 }
 
 type Node struct {
@@ -434,8 +431,7 @@ func (n Node) LanguageSupport() []string {
 	}
 }
 
-func (Node) Configuration(config Config) ([]string, []string) {
-	var outArgs []string
+func (Node) Configuration(config Config) []string {
 	var outEnv []string
 
 	//if config.ProfilingEnabled {
@@ -472,7 +468,7 @@ func (Node) Configuration(config Config) ([]string, []string) {
 		}
 	}
 
-	return outArgs, outEnv
+	return outEnv
 }
 
 var ErrSkipInjection = errors.New("skip injection -- unable to adjust offset")
@@ -629,12 +625,10 @@ func (j Java) LanguageSupport() []string {
 	}
 }
 
-func (Java) Configuration(config Config) ([]string, []string) {
-	var outArgs []string
+func (Java) Configuration(config Config) []string {
 	var outEnv []string
 
 	//if config.ProfilingEnabled {
-	//	outArgs = append(outArgs, "-XX:FlightRecorderOptions=stackdepth=256")
 	//	outEnv = append(outEnv, "DD_PROFILING_ENABLED=true")
 	//}
 
@@ -674,7 +668,7 @@ func (Java) Configuration(config Config) ([]string, []string) {
 		}
 	}
 
-	return outArgs, outEnv
+	return outEnv
 }
 
 type BuildPackJava struct {
@@ -757,22 +751,22 @@ func (MVN) Names() []string {
 	return []string{"mvn"}
 }
 
-func (MVN) Adjust(args []string) (int, error) {
-	if len(args) < 2 {
-		return 0, ErrSkipInjection
-	}
-	switch args[1] {
-	case "spring-boot:run":
-		return 1, nil
-	}
-	return 0, ErrSkipInjection
-}
-
 func (j MVN) LanguageSupport() []string {
 	return []string{
 		fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation()),
 		fmt.Sprintf("DD_TRACE_AGENT_URL=unix://%s", UnixDomainSocketPath),
 	}
+}
+
+func (m MVN) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
+	if len(args) < 2 {
+		return true
+	}
+	switch args[1] {
+	case "spring-boot:run":
+		return false
+	}
+	return true
 }
 
 type Ruby struct {
@@ -828,8 +822,7 @@ func (r Ruby) LanguageSupport() []string {
 	}
 }
 
-func (Ruby) Configuration(config Config) ([]string, []string) {
-	var outArgs []string
+func (Ruby) Configuration(config Config) []string {
 	var outEnv []string
 
 	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.Tracing)
@@ -860,7 +853,7 @@ func (Ruby) Configuration(config Config) ([]string, []string) {
 		}
 	}
 
-	return outArgs, outEnv
+	return outEnv
 }
 
 type RubyScript struct {
