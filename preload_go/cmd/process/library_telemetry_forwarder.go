@@ -71,7 +71,16 @@ func (tc *TelemetryClient) Close() {
 }
 
 func (tc *TelemetryClient) Incr(sdName string, apmName string, tags []string, pm PayloadMetadata) error {
-	err := tc.sdClient.Incr(sdName, tags, 1)
+	sdTags := []string{
+		fmt.Sprintf("language_name:%s", pm.LanguageName),
+		fmt.Sprintf("language_version:%s", pm.LanguageVersion),
+		fmt.Sprintf("runtime_name:%s", pm.RuntimeName),
+		fmt.Sprintf("runtime_version:%s", pm.RuntimeVersion),
+		fmt.Sprintf("tracer_name:%s", pm.TracerName),
+		fmt.Sprintf("tracer_version:%s", pm.TracerVersion),
+	}
+	sdTags = append(sdTags, tags...)
+	err := tc.sdClient.Incr(sdName, sdTags, 1)
 	if err != nil {
 		return err
 	}
@@ -97,9 +106,9 @@ func HandleEntryPointTelemetry(logger *zap.Logger, tc *TelemetryClient, args []s
 	var decoder *json.Decoder
 
 	// Special case for .NET which in an old version passes the json via the second argument
-	if len(args) == 3 && args[1] == "library_entrypoint" {
+	if len(args) == 3 {
 		decoder = json.NewDecoder(strings.NewReader(args[2]))
-	} else if len(args) == 2 && args[1] == "library_entrypoint" {
+	} else if len(args) == 2 {
 		decoder = json.NewDecoder(stdin)
 	} else {
 		logger.Error("invalid number of arguments", zap.Int("args", len(args)))
@@ -113,17 +122,8 @@ func HandleEntryPointTelemetry(logger *zap.Logger, tc *TelemetryClient, args []s
 		return err
 	}
 
-	commonTags := []string{
-		fmt.Sprintf("language_name:%s", payload.Metadata.LanguageName),
-		fmt.Sprintf("language_version:%s", payload.Metadata.LanguageVersion),
-		fmt.Sprintf("runtime_name:%s", payload.Metadata.RuntimeName),
-		fmt.Sprintf("runtime_version:%s", payload.Metadata.RuntimeVersion),
-		fmt.Sprintf("tracer_name:%s", payload.Metadata.TracerName),
-		fmt.Sprintf("tracer_version:%s", payload.Metadata.TracerVersion),
-	}
 	for _, point := range payload.Points {
-		tags := append(commonTags, point.Tags...)
-		err = tc.Incr(point.Name, point.Name, tags, payload.Metadata)
+		err = tc.Incr(point.Name, point.Name, point.Tags, payload.Metadata)
 		if err != nil {
 			logger.Error("error sending entrypoint telemetry", zap.Error(err))
 			return err

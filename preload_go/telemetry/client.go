@@ -232,20 +232,7 @@ type RuntimeMetadata struct {
 }
 
 func (ms *MetricSender) Incr(name string, mt RuntimeMetadata, t []string) error {
-	tags := []string{
-		fmt.Sprintf("language:%s", mt.LanguageName),
-		fmt.Sprintf("version:%s", mt.LanguageVersion),
-		fmt.Sprintf("runtime:%s", mt.RuntimeName),
-		fmt.Sprintf("runtime_version:%s", mt.RuntimeVersion),
-		fmt.Sprintf("tracer:%s", mt.TracerName),
-		fmt.Sprintf("tracer_version:%s", mt.TracerVersion),
-	}
-	tags = append(tags, t...)
-	m := makeMetric(
-		fmt.Sprintf(name),
-		1,
-		tags,
-		true)
+	m := makeMetric(fmt.Sprintf(name), 1, t, true)
 
 	si := ServiceInfo{
 		Service: os.Getenv("DD_SERVICE"),
@@ -254,8 +241,8 @@ func (ms *MetricSender) Incr(name string, mt RuntimeMetadata, t []string) error 
 	}
 	ti := TracerInfo{
 		Language:        mt.LanguageName,
-		TracerVersion:   mt.TracerVersion,
 		LanguageVersion: mt.LanguageVersion,
+		TracerVersion:   mt.TracerVersion,
 	}
 	r := ms.buildMetricRequest(m, si, ti)
 	err := ms.Client.Submit(context.Background(), r)
