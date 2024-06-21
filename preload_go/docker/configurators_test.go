@@ -41,8 +41,16 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 		t.Error("expected no error, got", err)
 	}
 	mounts := []specs.Mount{
-		{Destination: preload_go.BaseApmPath, Type: "none", Source: preload_go.BaseApmPath, Options: []string{"bind", "ro"}},
 		{Destination: "/etc/ld.so.preload", Type: "none", Source: preload_go.BinaryInstallPath + "/ld.so.preload", Options: []string{"bind", "ro"}},
+	}
+
+	if _, err := os.Stat(preload_go.DebRPMBasePath); err == nil {
+		mounts = slices.Insert(mounts, 0, specs.Mount{
+			Destination: preload_go.DebRPMBasePath,
+			Type:        "none",
+			Source:      preload_go.DebRPMBasePath,
+			Options:     []string{"bind"}},
+		)
 	}
 	envs := []string{"DD_CONFIG_SOURCES=BASIC", "DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=true", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=stderr", "DD_GENERATE_DD_SERVICE=true", "DD_SERVICE=java", "DD_INJECTION_ENABLED=tracer,service_name"}
 	// if the dogstatsd socket is on this machine, add it to the list of mounts
@@ -300,12 +308,6 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 	props := preload_go.ConfigProps{}
 	var envVars []string
 	var args []string
-	apmMount := specs.Mount{
-		Destination: "/opt/datadog/apm",
-		Type:        "none",
-		Source:      "/opt/datadog/apm",
-		Options:     []string{"bind", "ro"},
-	}
 	commonEnvs := []string{"DD_CONFIG_SOURCES=", "DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=false", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=", "DD_GENERATE_DD_SERVICE=false"}
 	data := []struct {
 		name     string
@@ -322,7 +324,7 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 			isLibgcc: false,
 			isGlibc:  false,
 			envs:     commonEnvs,
-			mnts:     []specs.Mount{apmMount, {Destination: "/etc/ld.so.preload", Type: "none", Source: "/opt/datadog/apm/inject/ld.so.preload", Options: []string{"bind", "ro"}}},
+			mnts:     []specs.Mount{{Destination: "/etc/ld.so.preload", Type: "none", Source: "/opt/datadog/apm/inject/ld.so.preload", Options: []string{"bind", "ro"}}},
 		},
 		{
 			name:     "alpine-musl",
@@ -330,7 +332,7 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 			isLibgcc: true,
 			isGlibc:  false,
 			envs:     append([]string{"LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so"}, commonEnvs...),
-			mnts:     []specs.Mount{apmMount},
+			mnts:     []specs.Mount{},
 		},
 		{
 			name:     "alpine-musl-no-libgcc",
@@ -347,10 +349,10 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 			isLibgcc: false,
 			isGlibc:  true,
 			envs:     append([]string{"LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so"}, commonEnvs...),
-			mnts:     []specs.Mount{apmMount},
+			mnts:     []specs.Mount{},
 		},
 	}
-	for _, d := range data {
+	for caseIdx, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			// we aren't checking the contents, just the existence
 			files := map[string]io.ReadCloser{}
@@ -375,7 +377,7 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 					return slices.Equal(mount.Options, cm.Options) && mount.Type == cm.Type &&
 						mount.Source == cm.Source && mount.Destination == cm.Destination
 				}) {
-					t.Error("missing mount", cm)
+					t.Errorf("case %v: missing mount %v", caseIdx, cm)
 				}
 			}
 			for _, ce := range d.envs {
