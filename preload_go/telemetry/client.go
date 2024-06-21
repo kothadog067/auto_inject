@@ -233,8 +233,8 @@ type RuntimeMetadata struct {
 }
 
 func (ms *MetricSender) Incr(name string, mt RuntimeMetadata, t []string) error {
+	t = append(t, ms.TelemetryTags...)
 	m := makeMetric(fmt.Sprintf(name), 1, t, true)
-
 	si := ServiceInfo{
 		Service: os.Getenv("DD_SERVICE"),
 		Env:     os.Getenv("DD_ENV"),

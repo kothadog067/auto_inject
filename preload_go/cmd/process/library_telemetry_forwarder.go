@@ -54,8 +54,9 @@ func NewTelemetryClient(logger *zap.Logger, cc telemetry.ClientConfig, sdNamespa
 		log.Fatalf("Error creating DogStatsD client: %v", err)
 	}
 	apmClient := telemetry.MetricSender{
-		Client:      telemetry.NewClient(cc, logger),
-		StatsClient: nil,
+		Client:        telemetry.NewClient(cc, logger),
+		StatsClient:   nil,
+		TelemetryTags: []string{"injector_version:" + preload_go.InjectorVersion},
 	}
 	return &TelemetryClient{
 		sdClient:  sdClient,

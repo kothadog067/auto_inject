@@ -65,6 +65,7 @@ func TestHandleEntryPointTelemetry(t *testing.T) {
 							"tags": []interface{}{
 								"integration_name:flask",
 								"integration_version:0.28.1",
+								"injector_version:unknown",
 							},
 							"type": "count"},
 					},
@@ -98,6 +99,7 @@ func TestHandleEntryPointTelemetry(t *testing.T) {
 							"tags": []interface{}{
 								"integration_name:flask",
 								"integration_version:0.28.1",
+								"injector_version:unknown",
 							},
 							"type": "count"},
 					},
@@ -133,10 +135,7 @@ func TestHandleEntryPointTelemetry(t *testing.T) {
 				URL: server.URL,
 			}, zap.NewNop())
 			c.Client = server.Client()
-			tc.apmClient = telemetry.MetricSender{
-				Client:      c,
-				StatsClient: tc.sdClient,
-			}
+			tc.apmClient.Client = c
 			err := HandleEntryPointTelemetry(zap.NewNop(), tc, d.args, stdin)
 			if err != nil {
 				if err.Error() != d.error {
