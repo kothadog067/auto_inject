@@ -4,20 +4,24 @@ from .common import DATADOG_INSTALLER_UBUNTU
 from .common import DEBIAN_ADD_DATADOG_REPOSITORY
 
 
+def python_library_version():
+    return "2.8.3"
+
+
 def ubuntu_python_image(ubuntu_version):
     return f"""
 FROM ubuntu:{ubuntu_version}
 RUN apt-get update && apt-get install -y curl python3
 RUN {DEBIAN_ADD_DATADOG_REPOSITORY}
-RUN apt-get install -y datadog-apm-library-python
+RUN apt-get install -y datadog-apm-library-python={python_library_version()}-1
 """
 
-def injetor_oci_python_migration(ubuntu_version):
+def injector_oci_python_migration(ubuntu_version):
     return f"""
 FROM ubuntu:{ubuntu_version}
 RUN apt-get update && apt-get install -y python3
 {DATADOG_INSTALLER_UBUNTU}
-RUN apt-get install -y datadog-apm-library-python
+RUN apt-get install -y datadog-apm-library-python={python_library_version()}-1
 """
 
 @pytest.mark.parametrize("library_dockerfile", [ubuntu_python_image("22.04")])
@@ -37,7 +41,7 @@ def test_library_injected(build_library_image, library_dockerfile):
     [
         ubuntu_python_image("20.04"),
         ubuntu_python_image("22.04"),
-        injetor_oci_python_migration("22.04"),
+        injector_oci_python_migration("22.04"),
     ],
 )
 def test_library_traces(build_library_image, library_dockerfile, test_agent):
@@ -51,3 +55,7 @@ def test_library_traces(build_library_image, library_dockerfile, test_agent):
     assert logs == b""
     span = test_agent.wait_for_num_traces(1)[0][0]
     assert span["name"] == "test"
+
+    telemetry_reqs = test_agent.telemetry()
+    assert len(telemetry_reqs) > 0
+    assert telemetry_reqs[0]["application"]["tracer_version"] == python_library_version()

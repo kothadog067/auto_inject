@@ -263,7 +263,7 @@ func (p Python) Version() string {
 	fileName := filepath.Join(p.InstallationLocation(), "version")
 	data, err := os.ReadFile(fileName)
 	if err != nil {
-		p.logger.Debug("error reading version file", zap.String("file", fileName), zap.Error(err))
+		p.Logger.Debug("error reading version file", zap.String("file", fileName), zap.Error(err))
 		return ""
 	}
 	return string(data)
@@ -356,7 +356,7 @@ func (n Node) Version() string {
 	fileName := filepath.Join(n.InstallationLocation(), "version")
 	data, err := os.ReadFile(fileName)
 	if err != nil {
-		n.logger.Debug("error reading version file", zap.String("file", fileName), zap.Error(err))
+		n.Logger.Debug("error reading version file", zap.String("file", fileName), zap.Error(err))
 		return ""
 	}
 	return string(data)
@@ -502,7 +502,7 @@ func (j Java) Version() string {
 	fileName := filepath.Join(j.InstallationLocation(), "version")
 	data, err := os.ReadFile(fileName)
 	if err != nil {
-		j.logger.Debug("error reading version file", zap.String("file", fileName), zap.Error(err))
+		j.Logger.Debug("error reading version file", zap.String("file", fileName), zap.Error(err))
 		return ""
 	}
 	return string(data)
