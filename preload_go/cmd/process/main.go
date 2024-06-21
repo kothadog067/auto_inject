@@ -118,7 +118,7 @@ func main() {
 	cmd := os.Args[1]
 	switch cmd {
 	case "inject":
-		err := injectCmd(os.Args, os.Environ(), cfg, logger)
+		err := injectCmd(os.Args[2:], os.Environ(), cfg, logger)
 		if err != nil {
 			logger.Error("error injecting", zap.Error(err))
 			exitCode = 1
@@ -130,8 +130,11 @@ func main() {
 
 func injectCmd(args []string, inEnvp []string, cfg Config, logger *zap.Logger) error {
 	ctx := context.Background()
-	inFilename := args[2]
-	inArgs := args[3:]
+	if len(args) < 2 {
+		return fmt.Errorf("should have at least 2 args (inFilename and inArgs); got %d", len(args))
+	}
+	inFilename := args[0]
+	inArgs := args[1:]
 	processOutputWriter := os.Stdout
 
 	logger.Debug("arguments", zap.String("inFilename", inFilename), zap.Strings("envs", security.FilterEnvs(inEnvp)))
