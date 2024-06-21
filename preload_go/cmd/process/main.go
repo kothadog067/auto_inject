@@ -130,11 +130,14 @@ func main() {
 
 func injectCmd(args []string, inEnvp []string, cfg Config, logger *zap.Logger) error {
 	ctx := context.Background()
-	if len(args) < 2 {
-		return fmt.Errorf("should have at least 2 args (inFilename and inArgs); got %d", len(args))
+	if len(args) < 1 {
+		return fmt.Errorf("invalid number of args, at least 1 arg (filename) is required; got %d", len(args))
 	}
 	inFilename := args[0]
-	inArgs := args[1:]
+	var inArgs []string
+	if len(args) > 1 {
+		inArgs = args[1:]
+	}
 	processOutputWriter := os.Stdout
 
 	logger.Debug("arguments", zap.String("inFilename", inFilename), zap.Strings("envs", security.FilterEnvs(inEnvp)))

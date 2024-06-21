@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	_ "embed"
+	"fmt"
 	"io"
 	"os"
 	"testing"
@@ -244,6 +245,39 @@ func Test_buildConfigReader(t *testing.T) {
 			}
 		})
 	}
+}
+
+func Test_injectCmd(t *testing.T) {
+	data := []struct {
+		name     string
+		args     []string
+		env      []string
+		expected []string
+		err      error
+	}{
+		{
+			name: "wrong num args",
+			args: []string{},
+			err:  fmt.Errorf("invalid number of args, at least 1 arg (filename) is required; got 0"),
+		},
+		{
+			name: "one arg",
+			args: []string{"/bin/ls"},
+			err:  nil,
+		},
+		{
+			name: "multi arg",
+			args: []string{"/bin/ls", "-lah", "/tmp"},
+			err:  nil,
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			err := injectCmd(d.args, d.env, Config{}, zap.NewNop())
+			assert.Equal(t, d.err, err)
+		})
+	}
+
 }
 
 func Test_writeFile(t *testing.T) {
