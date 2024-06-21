@@ -249,39 +249,34 @@ func Test_buildConfigReader(t *testing.T) {
 func Test_writeFile(t *testing.T) {
 	data := []struct {
 		name        string
-		outFilename string
 		outEnvp     []string
 		expectedOut string
 	}{
 		{
 			name:        "all_fields",
-			outFilename: "myfile1",
 			outEnvp:     []string{"x=y", "r=w"},
-			expectedOut: "\x82\xa8fileName\xc4\amyfile1\xa4envs\x92\xc4\x03x=y\xc4\x03r=w",
+			expectedOut: "\x81\xa4envs\x92\xc4\x03x=y\xc4\x03r=w",
 		},
 		{
 			name:        "all_fields_multi_line_arg",
-			outFilename: "myfile1",
 			outEnvp:     []string{"x=y", "r=w"},
-			expectedOut: "\x82\xa8fileName\xc4\amyfile1\xa4envs\x92\xc4\x03x=y\xc4\x03r=w",
+			expectedOut: "\x81\xa4envs\x92\xc4\x03x=y\xc4\x03r=w",
 		},
 		{
 			name:        "no_args",
-			outFilename: "myfile1",
 			outEnvp:     []string{"x=y", "r=w"},
-			expectedOut: "\x82\xa8fileName\xc4\amyfile1\xa4envs\x92\xc4\x03x=y\xc4\x03r=w",
+			expectedOut: "\x81\xa4envs\x92\xc4\x03x=y\xc4\x03r=w",
 		},
 		{
 			name:        "no_env",
-			outFilename: "myfile1",
 			outEnvp:     []string{},
-			expectedOut: "\x82\xa8fileName\xc4\amyfile1\xa4envs\x90",
+			expectedOut: "\x81\xa4envs\x90",
 		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			r, w, _ := os.Pipe()
-			writeProcessOutput(w, d.outFilename, d.outEnvp)
+			writeProcessOutput(w, d.outEnvp)
 			w.Close()
 
 			var buf bytes.Buffer
