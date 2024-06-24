@@ -143,7 +143,7 @@ func injectCmd(args []string, inEnvp []string, cfg Config, logger *zap.Logger) e
 	logger.Debug("arguments", zap.String("inFilename", inFilename), zap.Strings("envs", security.FilterEnvs(inEnvp)))
 
 	// check to see if the inFilename is on the deny list
-	if preload_go.Deny(inFilename, inArgs) {
+	if preload_go.Deny(inFilename) {
 		logger.Debug("not injecting; on deny list")
 		// write output file and exit
 		err := writeProcessOutput(processOutputWriter, inEnvp)
