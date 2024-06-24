@@ -128,11 +128,21 @@ fn datadog_hook(exec_ctx: ExecContext) -> Result<ProcessOutput, io::Error> {
         ));
     }
 
+
+    // stderr only on debug mode
+    let stderr = if !exec_ctx.debug {
+        Stdio::null()
+    } else {
+        Stdio::inherit()
+    };
+
     let child = Command::new(process_path)
         .arg(filename)
         .args(args)
         .envs(envs.iter().copied())
+        .stdin(Stdio::piped())
         .stdout(Stdio::piped())
+        .stderr(stderr)
         .spawn()
         .inspect_err_shim(|e| debugln!(exec_ctx, "failed to spawn process: {}", e))?;
 
