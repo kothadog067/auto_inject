@@ -615,7 +615,6 @@ func TestBuildPackJava_LanguageSupport(t *testing.T) {
 	env := bpj.LanguageSupport()
 	if diff := cmp.Diff(env, []string{
 		"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
-		"DD_TRACE_AGENT_URL=unix:///opt/datadog/apm/inject/run/apm.socket",
 	}); diff != "" {
 		t.Error(diff)
 	}
@@ -626,7 +625,6 @@ func TestMVNJava_LanguageSupport(t *testing.T) {
 	env := m.LanguageSupport()
 	if diff := cmp.Diff(env, []string{
 		"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
-		"DD_TRACE_AGENT_URL=unix:///opt/datadog/apm/inject/run/apm.socket",
 	}); diff != "" {
 		t.Error(diff)
 	}

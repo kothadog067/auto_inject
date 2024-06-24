@@ -52,7 +52,6 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 					Args:     []string{"java", "-jar", "foo.jar"},
 					Envs: []string{
 						"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
-						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 						"DD_TRACE_ENABLED=true", "DD_LOGS_INJECTION=true",
 						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
 						"DD_TAGS=_dd.injection.mode:docker",
@@ -111,7 +110,6 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 					Args:     []string{"java", "-jar", "foo.jar"},
 					Envs: []string{
 						"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
-						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 						"DD_TRACE_ENABLED=true", "DD_LOGS_INJECTION=true",
 						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
 						"DD_TAGS=_dd.injection.mode:docker",
@@ -164,7 +162,6 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 					Args:     []string{"/usr/bin/java", "-Djava.util.logging.config.file=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/conf/logging.properties", "-Djava.util.logging.manager=org.apache.juli.ClassLoaderLogManager", "-Djdk.tls.ephemeralDHKeySize=2048", "-Djava.protocol.handler.pkgs=org.apache.catalina.webresources", "-Dorg.apache.catalina.security.SecurityListener.UMASK=0027", "-Dignore.endorsed.dirs=", "-classpath", "/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/bin/bootstrap.jar:/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/bin/tomcat-juli.jar", "-Dcatalina.base=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63", "-Dcatalina.home=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63", "-Djava.io.tmpdir=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/temp", "org.apache.catalina.startup.Bootstrap", "start"},
 					Envs: []string{
 						"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
-						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 						"DD_TRACE_ENABLED=true", "DD_LOGS_INJECTION=true",
 						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
 						"DD_TAGS=_dd.injection.mode:docker",
@@ -216,7 +213,6 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 					Args:     []string{"java", "-jar", "foo.jar"},
 					Envs: []string{
 						"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
-						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 						"DD_TRACE_ENABLED=true", "DD_LOGS_INJECTION=true",
 						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
 						"DD_TAGS=a:b,_dd.injection.mode:docker",
@@ -479,7 +475,6 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 					Args:     []string{"/cnb/process/web"},
 					Envs: []string{
 						fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", LibrariesInstallBase),
-						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 						"DD_TRACE_ENABLED=true", "DD_LOGS_INJECTION=true",
 						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
 						"DD_TAGS=_dd.injection.mode:docker",
@@ -640,7 +635,6 @@ func TestCommandLineEvaluator_buildOutEnvp(t *testing.T) {
 			cfg:          EmptyConfigReader{},
 			existingEnvp: []string{"DD_TRACE_SAMPLE_RATE=0.5"},
 			outEnvp: []string{"DD_TRACE_SAMPLE_RATE=0.5", "DD_TAGS=_dd.injection.mode:host",
-				"DD_TRACE_AGENT_URL=unix:///opt/datadog/apm/inject/run/apm.socket",
 				"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
 			},
 		},
@@ -656,7 +650,6 @@ func TestCommandLineEvaluator_buildOutEnvp(t *testing.T) {
 				"DD_TAGS=_dd.injection.mode:host",
 				"FOO=BAR",
 				"MONO_VALUE=",
-				"DD_TRACE_AGENT_URL=unix:///opt/datadog/apm/inject/run/apm.socket",
 				"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
 			},
 		},
@@ -672,7 +665,6 @@ func TestCommandLineEvaluator_buildOutEnvp(t *testing.T) {
 				"DD_TAGS=_dd.injection.mode:host",
 				"FOO=BAR",
 				"MONO_VALUE=",
-				"DD_TRACE_AGENT_URL=unix:///opt/datadog/apm/inject/run/apm.socket",
 				"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -Xasddf",
 			},
 		},
@@ -691,7 +683,6 @@ func TestCommandLineEvaluator_buildOutEnvp(t *testing.T) {
 				"DD_TAGS=_dd.injection.mode:host",
 				"FOO=BAR",
 				"MONO_VALUE=",
-				"DD_TRACE_AGENT_URL=unix:///opt/datadog/apm/inject/run/apm.socket",
 				// this needs to be at least 965 characters long
 				"JAVA_TOOL_OPTIONS=" + buildString(966),
 			},
@@ -711,7 +702,6 @@ func TestCommandLineEvaluator_buildOutEnvp(t *testing.T) {
 				"FOO=BAR",
 				"FOO2=BAR2",
 				"MONO_VALUE=",
-				"DD_TRACE_AGENT_URL=unix:///opt/datadog/apm/inject/run/apm.socket",
 				"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
 			},
 		},
@@ -728,7 +718,6 @@ func TestCommandLineEvaluator_buildOutEnvp(t *testing.T) {
 				"DD_TRACE_AGENT_TIMEOUT=1",
 				"DD_TRACE_PARTIAL_FLUSH_MIN_SPANS=1",
 				"FOO=BAR",
-				"DD_TRACE_AGENT_URL=unix:///opt/datadog/apm/inject/run/apm.socket",
 				"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
 			},
 		},
