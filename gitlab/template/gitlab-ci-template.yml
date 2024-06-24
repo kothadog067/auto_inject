@@ -261,6 +261,7 @@ onboarding_tests_host:
     - cp packaging/*.deb system-tests/binaries
     - ls system-tests/binaries
     - cd system-tests
+    - git checkout baptiste.foy/FA/flakey-3
     - ./build.sh -i runner
     #We run the onboarding test using the current datadpg-apm-inject version and releases for tracers
     - timeout 2700s ./run.sh $SCENARIO --vm-weblog test-app-${TEST_LIBRARY} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws
@@ -282,6 +283,7 @@ onboarding_tests_host_block_list:
     - cp packaging/*.deb system-tests/binaries
     - ls system-tests/binaries
     - cd system-tests
+    - git checkout baptiste.foy/FA/flakey-3
     - ./build.sh -i runner
     #We run the onboarding test using the current datadpg-apm-inject version and releases for tracers
     - timeout 2700s ./run.sh $SCENARIO --vm-weblog test-shell-script --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws
@@ -311,6 +313,7 @@ onboarding_tests_container:
     - cp packaging/*.deb system-tests/binaries
     - ls system-tests/binaries
     - cd system-tests
+    - git checkout baptiste.foy/FA/flakey-3
     - ./build.sh -i runner
     - timeout 3600s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws
 
@@ -351,6 +354,7 @@ onboarding_tests_installer:
   script:
     - git clone https://git@github.com/DataDog/system-tests.git system-tests
     - cd system-tests
+    - git checkout baptiste.foy/FA/flakey-3
     - export DD_INSTALLER_INJECTOR_VERSION="pipeline-${CI_PIPELINE_ID}"
     - ./build.sh -i runner
     - timeout 3600s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws
@@ -376,6 +380,7 @@ onboarding_tests_container_not_supported:
     - cp packaging/*.deb system-tests/binaries
     - ls system-tests/binaries
     - cd system-tests
+    - git checkout baptiste.foy/FA/flakey-3
     - ./build.sh -i runner
     - timeout 3600s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws
 
