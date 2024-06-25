@@ -148,7 +148,7 @@ func (ms *MetricSender) newRequest(si ServiceInfo, ti TracerInfo) *Request {
 			Env:             si.Env,
 			ServiceVersion:  si.Version,
 			TracerVersion:   ti.TracerVersion,
-			LanguageName:    mapLanguage(ti.Language),
+			LanguageName:    ti.Language,
 			LanguageVersion: ti.LanguageVersion,
 		},
 		Host: Host{
@@ -236,7 +236,7 @@ func (ms *MetricSender) doSend(ctx context.Context, platform Platform, si Servic
 	err = ms.StatsClient.Count(fmt.Sprintf("datadog.apm.%s_lib_injection.%s", platform, status),
 		1,
 		[]string{
-			fmt.Sprintf("language:%s", mapLanguage(ti.Language)),
+			fmt.Sprintf("language:%s", ti.Language),
 			fmt.Sprintf("version:%s", ti.TracerVersion)},
 		1)
 	if err != nil {
