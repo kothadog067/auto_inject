@@ -40,7 +40,7 @@ type LangProcessor interface {
 	// environment variables for this language
 	Configuration(config Config) []string
 
-	// Name returns the name of the processor
+	// Name returns the name of the processor used for telemetry, identification, etc.
 	Name() string
 
 	// Returns true if the process is a match for this language
@@ -53,11 +53,6 @@ type LangProcessor interface {
 	GenerateDDService(args []string, envs []string) bool
 }
 
-type ExtendedProcessor interface {
-	LangProcessor
-	Match(props ConfigProps, pi ProcessInfo) bool
-}
-
 type IgnoredArguments struct {
 	Java   []string `yaml:"Java"`
 	DotNet []string `yaml:"DotNet"`
@@ -67,16 +62,14 @@ type IgnoredArguments struct {
 }
 
 type CommandLineEvaluator struct {
-	Logger             *zap.Logger
-	Processors         []LangProcessor
-	ExtendedProcessors []ExtendedProcessor
+	Logger     *zap.Logger
+	Processors []LangProcessor
 	// InstallationLocations is used to check in the file system to see if a tracer is installed.
 	// Use this instead of directly calling LangProcessor.InstallationLocation so that it can
 	// be overriden for tests
 	InstallationLocations map[string]string
 	MS                    telemetry.MetricSender
 	Platform              telemetry.Platform
-	Alternatives          []ExtendedProcessor
 	IgnoredArguments      IgnoredArguments
 }
 
@@ -96,8 +89,6 @@ func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, platform t
 			Python{logger},
 			DotNet{logger},
 			Ruby{logger},
-		},
-		ExtendedProcessors: []ExtendedProcessor{
 			BuildPackJava{Java{logger}},
 			PythonScript{Python{logger}},
 			RubyScript{Ruby{logger}},

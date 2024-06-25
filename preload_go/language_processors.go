@@ -371,7 +371,7 @@ func (n Node) Version() string {
 }
 
 func (Node) Name() string {
-	return "node" // TODO this might be diff like node.js or js
+	return "nodejs"
 }
 
 func (n Node) Match(_ ConfigProps, pi ProcessInfo) bool {
@@ -521,7 +521,7 @@ func (j Java) Version() string {
 }
 
 func (Java) Name() string {
-	return "java"
+	return "jvm"
 }
 
 func (j Java) Match(_ ConfigProps, pi ProcessInfo) bool {
@@ -800,11 +800,6 @@ func hasScript(r io.Reader, name string) bool {
 	return bytes.Contains(buf, []byte(name))
 }
 
-// Names returns a slice of the names of the launching process
-func (PythonScript) Names() []string {
-	return []string{"pythonscript"}
-}
-
 type Ruby struct {
 	logger *zap.Logger
 }
@@ -913,11 +908,6 @@ func (RubyScript) Match(_ ConfigProps, pi ProcessInfo) bool {
 	return hasScript(f, "ruby")
 }
 
-// Names returns a slice of the names of the launching process
-func (RubyScript) Names() []string {
-	return []string{"rubyscript"}
-}
-
 type DotNetBinary struct {
 	DotNet
 }
@@ -932,9 +922,4 @@ func (DotNetBinary) Match(_ ConfigProps, pi ProcessInfo) bool {
 	// as far as I know, all .net binaries have the string "DOTNET_ROOT" in them
 	offset, err := reader.Index(f, "DOTNET_ROOT")
 	return offset > -1 && err == nil
-}
-
-// Names returns a slice of the names of the launching process
-func (DotNetBinary) Names() []string {
-	return []string{"dotnetbinary"}
 }
