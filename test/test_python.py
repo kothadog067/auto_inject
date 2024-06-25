@@ -24,6 +24,7 @@ RUN apt-get update && apt-get install -y python3
 RUN apt-get install -y datadog-apm-library-python={python_library_version()}-1
 """
 
+
 @pytest.mark.parametrize("library_dockerfile", [ubuntu_python_image("22.04")])
 def test_library_injected(build_library_image, library_dockerfile):
     logs = build_library_image.run(
@@ -59,3 +60,24 @@ def test_library_traces(build_library_image, library_dockerfile, test_agent):
     telemetry_reqs = test_agent.telemetry()
     assert len(telemetry_reqs) > 0
     assert telemetry_reqs[0]["application"]["tracer_version"] == python_library_version()
+
+
+def ubuntu_multi_exec_image():
+    return f"""
+FROM ubuntu:22.04
+RUN apt-get update && apt-get install -y python3
+{DATADOG_INSTALLER_UBUNTU}
+RUN apt-get install -y datadog-apm-library-python
+RUN ln -s /usr/bin/python3 /usr/bin/python
+"""
+
+
+@pytest.mark.parametrize("library_dockerfile", [ubuntu_multi_exec_image()])
+@pytest.mark.parametrize(
+    "exec", ["python", "python3", "python", "python3.10", "/usr/bin/python3"]
+)
+def test_diff_execs(build_library_image, library_dockerfile, exec):
+    logs = build_library_image.run(
+        ["bash", "-c", f"{exec} -c 'import ddtrace; print(ddtrace)'"]
+    )
+    assert b"<module 'ddtrace'" in logs

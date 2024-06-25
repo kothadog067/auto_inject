@@ -117,6 +117,7 @@ def test_no_process_binary(base_image, build_base, injector_version):
         logs = "\n".join([l for l in logs.split("\n") if not l.startswith("error")])
     assert logs == "launcher.preload.so\nlibdd_hook_rust.so\nlibdd_hook_rust_musl.so\n"
 
+
 def test_no_rust_library(base_image, build_base, injector_version):
     """
     When the process binary does not exist
@@ -134,6 +135,7 @@ def test_no_rust_library(base_image, build_base, injector_version):
         # C version print out "error reading file /tmp/dd_process_info_6b297beb-fea4-3a0e-4146-acf71796cdd6"
         logs = "\n".join([l for l in logs.split("\n") if not l.startswith("error")])
     assert logs == "launcher.preload.so\nprocess\n"
+
 
 def test_bad_process_binary(base_image, build_base, injector_version):
     """
@@ -210,7 +212,9 @@ RUN apk add libgcc
 """
 
 
-@pytest.mark.parametrize("library_dockerfile,is_musl", [(alpine_image_gcc("3.14"), True)])
+@pytest.mark.parametrize(
+    "library_dockerfile,is_musl", [(alpine_image_gcc("3.14"), True)]
+)
 def test_musl_disabled(build_library_image, library_dockerfile, is_musl):
     logs = build_library_image.run(
         [
