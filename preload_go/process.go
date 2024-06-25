@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path"
 	"slices"
 	"strings"
@@ -146,35 +147,6 @@ func (cle CommandLineEvaluator) telemetrySender(ctx context.Context, info teleme
 	}
 }
 
-func (cle CommandLineEvaluator) findLangAndOffset(configLanguage string, props ConfigProps, pi ProcessInfo) offsetInfo {
-	offsetInfo := findOffset(pi.Args)
-	cle.Logger.Debug("offset info found", zap.Any("offsetInfo", offsetInfo))
-
-	if offsetInfo.language == "" && configLanguage != "" {
-		cle.Logger.Debug("no language found, using config language",
-			zap.String("config_val", configLanguage))
-		offsetInfo.language = configLanguage
-	} else if offsetInfo.language != "" && configLanguage != "" {
-		// log that what was specified in the config didn't match what was found
-		cle.Logger.Debug("overriding config language",
-			zap.String("config_val", configLanguage),
-			zap.String("found_val", offsetInfo.language))
-	}
-
-	// if we can't figure out a language from the command line, try alternate methods
-	if offsetInfo.language == "" {
-		cle.Logger.Debug("trying alternate methods")
-		for _, alternate := range cle.Alternatives {
-			if alternate.Match(props, pi) {
-				cle.Logger.Debug(fmt.Sprintf("%T matched", alternate))
-				offsetInfo.language = alternate.Name()
-				break
-			}
-		}
-	}
-	return offsetInfo
-}
-
 func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, pi ProcessInfo, cr ConfigReader) (_ ProcessInfoResult, err error) {
 	info := telemetryInfo{
 		si: telemetry.ServiceInfo{
@@ -210,19 +182,16 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		}
 	}
 
-	for _, p := range cle.ExtendedProcessors {
-		if p.Match(props, pi) {
-			piResult.Found = true
-			piResult.Processor = p
-		}
-	}
-
 	if !piResult.Found {
 		cle.Logger.Debug("cannot detect language")
 		return ProcessInfoResult{
 			ProcessInfo: pi,
 			Found:       false,
 		}, nil
+	}
+
+	if !IsInstalled(piResult.Processor.InstallationLocation()) {
+		return ProcessInfoResult{}, MissingLanguageError{Language: piResult.Processor.Name()}
 	}
 
 	cle.Logger.Debug(fmt.Sprintf("%T matched", piResult.Processor))
@@ -362,6 +331,15 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, additionalEnv
 		outEnvp = append(outEnvp, outVal)
 	}
 	return outEnvp
+}
+
+func IsInstalled(path string) bool {
+	// check to see if path exists
+	// (or at least there is no error when stating it).
+	if _, err := os.Stat(path); err == nil {
+		return true
+	}
+	return false
 }
 
 /*
