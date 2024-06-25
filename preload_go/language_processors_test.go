@@ -282,94 +282,6 @@ func TestJava_Configuration(t *testing.T) {
 		})
 	}
 }
-func TestMVN_Configuration(t *testing.T) {
-	one := 1.0
-	data := []struct {
-		name   string
-		in     Config
-		outEnv []string
-	}{
-		{
-			name:   "empty",
-			in:     Config{},
-			outEnv: nil,
-		},
-		{
-			name: "everything",
-			in: Config{
-				Version:             1,
-				ServiceLanguage:     "java",
-				Tracing:             MakePointer(true),
-				LogInjection:        MakePointer(true),
-				HealthMetrics:       MakePointer(true),
-				RuntimeMetrics:      MakePointer(true),
-				TracingSamplingRate: &one,
-				TracingRateLimit:    MakePointer(50),
-				TracingTags:         []string{"tag=value", "tag2"},
-				TracingServiceMapping: []TracingServiceMapEntry{
-					{
-						FromKey: "mysql",
-						ToName:  "test-mysql",
-					},
-					{
-						FromKey: "postgres",
-						ToName:  "my-postgres",
-					},
-				},
-				TracingAgentTimeout: MakePointer(20),
-				TracingHeaderTags: []TracingHeaderTagEntry{
-					{
-						Header:  "header1",
-						TagName: "tag1",
-					},
-					{
-						Header:  "header2",
-						TagName: "tag2",
-					},
-				},
-				TracingPartialFlushMinSpans:    MakePointer(10),
-				TracingDebug:                   MakePointer(true),
-				TracingLogLevel:                MakePointer("debug"),
-				TracingMethods:                 []string{"package.ClassName[method1,method2,...]", "AnonymousClass$1[call]", "package.ClassName[*]"},
-				TracingPropagationStyleInject:  []string{"Datadog", "B3", "W3C"},
-				TracingPropagationStyleExtract: []string{"Datadog", "B3", "W3C"},
-				AdditionalEnvironmentVariables: []AdditionalEnvironmentVariable{
-					{
-						Key:   "env1",
-						Value: "val1",
-					},
-					{
-						Key:   "env2",
-						Value: "val2",
-					},
-				},
-			},
-			outEnv: []string{
-				"DD_TRACE_ENABLED=true",
-				"DD_LOGS_INJECTION=true",
-				"DD_TRACE_HEALTH_METRICS_ENABLED=true",
-				"DD_TRACE_SAMPLE_RATE=1.00",
-				"DD_TAGS=tag=value,tag2",
-				"DD_SERVICE_MAPPING=mysql:test-mysql, postgres:my-postgres",
-				"DD_TRACE_AGENT_TIMEOUT=20",
-				"DD_TRACE_HEADER_TAGS=header1:tag1, header2:tag2",
-				"DD_TRACE_PARTIAL_FLUSH_MIN_SPANS=10",
-				"DD_TRACE_METHODS=package.ClassName[method1,method2,...];AnonymousClass$1[call];package.ClassName[*]",
-				"env1=val1",
-				"env2=val2",
-			},
-		},
-	}
-	m := MVN{}
-	for _, d := range data {
-		t.Run(d.name, func(t *testing.T) {
-			outEnv := m.Configuration(d.in)
-			if diff := cmp.Diff(outEnv, d.outEnv); diff != "" {
-				t.Error(diff)
-			}
-		})
-	}
-}
 
 func TestNode_Configuration(t *testing.T) {
 	one := 1.0
@@ -613,16 +525,6 @@ func TestBuildPackJava_Match(t *testing.T) {
 func TestBuildPackJava_LanguageSupport(t *testing.T) {
 	bpj := BuildPackJava{Java{Logger: zap.NewNop()}}
 	env := bpj.LanguageSupport()
-	if diff := cmp.Diff(env, []string{
-		"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
-	}); diff != "" {
-		t.Error(diff)
-	}
-}
-
-func TestMVNJava_LanguageSupport(t *testing.T) {
-	m := MVN{Java{Logger: zap.NewNop()}}
-	env := m.LanguageSupport()
 	if diff := cmp.Diff(env, []string{
 		"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
 	}); diff != "" {
