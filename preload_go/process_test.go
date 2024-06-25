@@ -770,7 +770,6 @@ func TestCle_telementrySender(t *testing.T) {
 	ms.StatsClient = &statsd.NoOpClient{}
 	cle := CommandLineEvaluator{
 		Logger:                zap.NewNop(),
-		Languages:             nil,
 		InstallationLocations: nil,
 		MS:                    ms,
 		Platform:              telemetry.Direct,

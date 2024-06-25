@@ -506,8 +506,6 @@ func (Node) Configuration(config Config) []string {
 	return outEnv
 }
 
-var ErrSkipInjection = errors.New("skip injection -- unable to adjust offset")
-
 type Java struct {
 	Logger *zap.Logger
 }
@@ -528,7 +526,7 @@ func (Java) Name() string {
 
 func (j Java) Match(_ ConfigProps, pi ProcessInfo) bool {
 	name := filepath.Base(pi.FileName)
-	for _, x := range []string{"java"} {
+	for _, x := range []string{"java", "mvn"} {
 		if name == x {
 			return true
 		}
@@ -568,6 +566,16 @@ func (Java) GenerateDDService(args []string, _ []string) bool {
 }
 
 func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
+	if isMaven(args) {
+		if len(args) < 2 {
+			return true
+		}
+		switch args[1] {
+		case "spring-boot:run":
+			return false
+		}
+		return true
+	}
 
 	ignoreArgs := map[string]bool{
 		"-version":     true,
@@ -671,6 +679,14 @@ func (j Java) LanguageSupport() []string {
 		// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the upload script
 		fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation()),
 	}
+}
+
+func isMaven(args []string) bool {
+	if len(args) < 1 {
+		return false
+	}
+	base := filepath.Base(args[0])
+	return base == "mvn"
 }
 
 func (Java) Configuration(config Config) []string {
@@ -787,32 +803,6 @@ func hasScript(r io.Reader, name string) bool {
 // Names returns a slice of the names of the launching process
 func (PythonScript) Names() []string {
 	return []string{"pythonscript"}
-}
-
-type MVN struct {
-	Java
-}
-
-// Names returns a slice of the names of the launching process
-func (MVN) Names() []string {
-	return []string{"mvn"}
-}
-
-func (j MVN) LanguageSupport() []string {
-	return []string{
-		fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation()),
-	}
-}
-
-func (m MVN) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
-	if len(args) < 2 {
-		return true
-	}
-	switch args[1] {
-	case "spring-boot:run":
-		return false
-	}
-	return true
 }
 
 type Ruby struct {

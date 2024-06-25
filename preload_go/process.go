@@ -95,7 +95,6 @@ func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, platform t
 			Node{logger},
 			Python{logger},
 			DotNet{logger},
-			MVN{Java{logger}},
 			Ruby{logger},
 		},
 		ExtendedProcessors: []ExtendedProcessor{
