@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"go.uber.org/zap"
@@ -52,9 +53,18 @@ func (d DotNet) Version() string {
 	return string(data)
 }
 
-// Names returns a slice of the names of the launching process
-func (DotNet) Names() []string {
-	return []string{"dotnet"}
+func (DotNet) Name() string {
+	return "dotnet"
+}
+
+func (d DotNet) Match(_ ConfigProps, pi ProcessInfo) bool {
+	name := filepath.Base(pi.FileName)
+	for _, x := range []string{"dotnet"} {
+		if name == x {
+			return true
+		}
+	}
+	return false
 }
 
 func (DotNet) GenerateDDService([]string, []string) bool {
@@ -265,24 +275,14 @@ func (p Python) Version() string {
 	return string(data)
 }
 
-// Names returns a slice of the names of the launching process
-func (Python) Names() []string {
-	return []string{"python", "python3", "python3.11", "python3.10",
-		"python3.9", "python3.8", "python3.7"}
+func (Python) Name() string {
+	return "python"
 }
 
-func (Python) Matches(args []string, env []string) bool {
-	if len(args) < 0 {
-		return false
-	}
-	name := filepath.Base(args[0])
-	for _, x := range []string{"python", "python3", "python3.11", "python3.10",
-		"python3.9", "python3.8", "python3.7"} {
-		if name == x {
-			return true
-		}
-	}
-	return false
+func (p Python) Match(_ ConfigProps, pi ProcessInfo) bool {
+	// Regular expression to match python executables (e.g., python, python2, python3.x)
+	pythonRegex := regexp.MustCompile(`python(\d+(\.\d+)?)?$`)
+	return pythonRegex.MatchString(filepath.Base(pi.FileName))
 }
 
 func (Python) GenerateDDService([]string, []string) bool {
@@ -370,9 +370,18 @@ func (n Node) Version() string {
 	return string(data)
 }
 
-// Names returns a slice of the names of the launching process
-func (Node) Names() []string {
-	return []string{"node", "nodemon"}
+func (Node) Name() string {
+	return "node" // TODO this might be diff like node.js or js
+}
+
+func (n Node) Match(_ ConfigProps, pi ProcessInfo) bool {
+	name := filepath.Base(pi.FileName)
+	for _, x := range []string{"node", "nodemon"} {
+		if name == x {
+			return true
+		}
+	}
+	return false
 }
 
 func (Node) GenerateDDService([]string, []string) bool {
@@ -513,9 +522,18 @@ func (j Java) Version() string {
 	return string(data)
 }
 
-// Names returns a slice of the names of the launching process
-func (Java) Names() []string {
-	return []string{"java"}
+func (Java) Name() string {
+	return "java"
+}
+
+func (j Java) Match(_ ConfigProps, pi ProcessInfo) bool {
+	name := filepath.Base(pi.FileName)
+	for _, x := range []string{"java"} {
+		if name == x {
+			return true
+		}
+	}
+	return false
 }
 
 var applicationServerJars = map[string]bool{
@@ -811,9 +829,13 @@ func (r Ruby) Version() string {
 	return string(data)
 }
 
-// Names returns a slice of the names of the launching process
-func (Ruby) Names() []string {
-	return []string{"ruby", "bundle"}
+func (Ruby) Name() string {
+	return "ruby"
+}
+
+func (r Ruby) Match(_ ConfigProps, pi ProcessInfo) bool {
+	rbRegex := regexp.MustCompile(`ruby(\d+(\.\d+)?)?$`)
+	return rbRegex.MatchString(filepath.Base(pi.FileName))
 }
 
 func (Ruby) GenerateDDService([]string, []string) bool {

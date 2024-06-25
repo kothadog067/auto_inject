@@ -54,7 +54,8 @@ func (pi ProcessInfo) FileReader() (io.ReadCloser, bool) {
 
 type ProcessInfoResult struct {
 	ProcessInfo
-	Found bool
+	Found     bool
+	Processor LangProcessor
 }
 
 type ConfigReader interface {

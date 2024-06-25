@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"path"
 	"slices"
 	"strings"
@@ -41,11 +40,11 @@ type LangProcessor interface {
 	// environment variables for this language
 	Configuration(config Config) []string
 
-	// Names returns a slice of the names of the launching process
-	Names() []string
+	// Name returns the name of the processor
+	Name() string
 
 	// Returns true if the process is a match for this language
-	Matches(args []string, envs []string) bool
+	Match(props ConfigProps, pi ProcessInfo) bool
 
 	// InstallationLocation returns the location where the tracer library is installed on the host file system
 	InstallationLocation() string
@@ -68,8 +67,9 @@ type IgnoredArguments struct {
 }
 
 type CommandLineEvaluator struct {
-	Logger    *zap.Logger
-	Languages map[string]LangProcessor
+	Logger             *zap.Logger
+	Processors         []LangProcessor
+	ExtendedProcessors []ExtendedProcessor
 	// InstallationLocations is used to check in the file system to see if a tracer is installed.
 	// Use this instead of directly calling LangProcessor.InstallationLocation so that it can
 	// be overriden for tests
@@ -89,8 +89,21 @@ func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, platform t
 		client = &statsd.NoOpClient{}
 	}
 	cle := CommandLineEvaluator{
-		Logger:                logger,
-		Languages:             map[string]LangProcessor{},
+		Logger: logger,
+		Processors: []LangProcessor{
+			Java{logger},
+			Node{logger},
+			Python{logger},
+			DotNet{logger},
+			MVN{Java{logger}},
+			Ruby{logger},
+		},
+		ExtendedProcessors: []ExtendedProcessor{
+			BuildPackJava{Java{logger}},
+			PythonScript{Python{logger}},
+			RubyScript{Ruby{logger}},
+			DotNetBinary{DotNet{logger}},
+		},
 		InstallationLocations: map[string]string{},
 		MS: telemetry.MetricSender{
 			Client:        telemetry.NewClient(telemetry.ClientConfig{URL: telemetryURL, UnixDomainSocketPath: UnixDomainSocketPath}, logger),
@@ -99,19 +112,6 @@ func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, platform t
 		},
 		Platform:         platform,
 		IgnoredArguments: ignoredArguments,
-	}
-	for _, lp := range []LangProcessor{Java{logger}, Node{logger}, Python{logger}, DotNet{logger}, MVN{Java{logger}}, Ruby{logger}} {
-		for _, name := range lp.Names() {
-			cle.Languages[name] = lp
-			cle.InstallationLocations[name] = lp.InstallationLocation()
-		}
-	}
-	cle.Alternatives = []ExtendedProcessor{BuildPackJava{Java{logger}}, PythonScript{Python{logger}}, RubyScript{Ruby{logger}}, DotNetBinary{DotNet{logger}}}
-	for _, lp := range cle.Alternatives {
-		for _, name := range lp.Names() {
-			cle.Languages[name] = lp
-			cle.InstallationLocations[name] = lp.InstallationLocation()
-		}
 	}
 	return cle
 }
@@ -177,7 +177,7 @@ func (cle CommandLineEvaluator) findLangAndOffset(configLanguage string, props C
 		for _, alternate := range cle.Alternatives {
 			if alternate.Match(props, pi) {
 				cle.Logger.Debug(fmt.Sprintf("%T matched", alternate))
-				offsetInfo.language = alternate.Names()[0]
+				offsetInfo.language = alternate.Name()
 				break
 			}
 		}
@@ -206,63 +206,51 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		return ProcessInfoResult{}, fmt.Errorf("error loading config: %w", err)
 	}
 
-	offsetInfo := cle.findLangAndOffset(config.ServiceLanguage, props, pi)
-	// if we can't figure out a language, we can't Process, so let's just return without an error, but
-	// with found set to false
-	if offsetInfo.language == "" {
+	piResult := ProcessInfoResult{
+		ProcessInfo: pi,
+		Found:       false,
+		Processor:   nil,
+	}
+
+	// Try to detect the language based on the command line, environment and config.
+	for _, p := range cle.Processors {
+		if p.Match(props, pi) {
+			piResult.Found = true
+			piResult.Processor = p
+		}
+	}
+
+	// TODO: do the extended processors too
+
+	if !piResult.Found {
 		cle.Logger.Debug("cannot detect language")
 		return ProcessInfoResult{
 			ProcessInfo: pi,
 			Found:       false,
 		}, nil
 	}
-	info.ti.Language = offsetInfo.language
-	lp, ok := cle.Languages[offsetInfo.language]
-	if !ok {
-		return ProcessInfoResult{}, fmt.Errorf("unknown language %s", offsetInfo.language)
-	}
 
-	// if we don't have an offset location, just check the whole command line to see if the process should be ignored
-	var pos = offsetInfo.pos
-	if pos == -1 {
-		pos = 0
-	}
-	ff := pi.FindFile
-	if ff == nil {
-		ff = findFile
-	}
-	if lp.Ignore(pi.Args[pos:], pi.Envs, cle.IgnoredArguments, ff) {
-		return ProcessInfoResult{}, IgnoreError{Language: offsetInfo.language}
-	}
+	cle.Logger.Debug(fmt.Sprintf("%T matched", piResult.Processor))
+	info.ti.Language = piResult.Processor.Name()
+	info.ti.TracerVersion = piResult.Processor.Version()
 
-	info.ti.TracerVersion = lp.Version()
-	if !IsInstalled(cle.InstallationLocations[offsetInfo.language]) {
-		return ProcessInfoResult{}, MissingLanguageError{Language: offsetInfo.language}
+	// Check if the process should be ignored
+	if piResult.Processor.Ignore(pi.Args, pi.Envs, cle.IgnoredArguments, pi.FindFile) {
+		return ProcessInfoResult{}, IgnoreError{Language: info.ti.Language}
 	}
 
 	// remove the generated service name if we shouldn't generate one
-	if props.ServiceNameGenerated && !lp.GenerateDDService(pi.Args, pi.Envs) {
+	if props.ServiceNameGenerated && !piResult.Processor.GenerateDDService(pi.Args, pi.Envs) {
 		props.ServiceProps.DDName = ""
 		props.ServiceNameGenerated = false
 	}
 
 	var additionalEnvs []string
-	if offsetInfo.pos == -1 {
-		// if this happens, we can set environment variables (based on the value set for the language property of the config),
-		// but we can't fix the command line. This allows us to support .NET processes that aren't started with the
-		// .net launcher and Go/C++ processes that are instrumented manually, but need to be configured.
-		lsEnv := lp.LanguageSupport()
-		additionalEnvs = lp.Configuration(config)
-		additionalEnvs = append(additionalEnvs, lsEnv...)
-	} else {
-		additionalEnvs, err = buildEnv(config, lp)
-		if err != nil {
-			return ProcessInfoResult{
-				ProcessInfo: pi,
-				Found:       false,
-			}, err
-		}
-	}
+
+	// Add the language support and configuration to the environment
+	lsEnv := piResult.Processor.LanguageSupport()
+	additionalEnvs = piResult.Processor.Configuration(config)
+	additionalEnvs = append(additionalEnvs, lsEnv...)
 
 	// add any found DD_ENV, DD_SERVICE, DD_VERSION
 	if props.ServiceProps.DDName != "" {
@@ -278,17 +266,9 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	// add the DD_INJECTION_ENABLED env var
 	additionalEnvs = append(additionalEnvs, BuildDDInjectionEnabled(props))
 
-	outEnvp := cle.buildOutEnvp(pi.Envs, additionalEnvs, config.OverrideEnvVars)
+	piResult.ProcessInfo.Envs = cle.buildOutEnvp(pi.Envs, additionalEnvs, config.OverrideEnvVars)
 
-	return ProcessInfoResult{
-		ProcessInfo: ProcessInfo{
-			Args:     pi.Args,
-			Envs:     outEnvp,
-			FileName: pi.FileName,
-			FindFile: pi.FindFile,
-		},
-		Found: true,
-	}, nil
+	return piResult, nil
 }
 
 func BuildDDInjectionEnabled(props ConfigProps) string {
@@ -387,26 +367,6 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, additionalEnv
 		outEnvp = append(outEnvp, outVal)
 	}
 	return outEnvp
-}
-
-func IsInstalled(path string) bool {
-	// check to see if path exists
-	// (or at least there is no error when stating it).
-	if _, err := os.Stat(path); err == nil {
-		return true
-	}
-	return false
-}
-
-func buildEnv(config Config, lp LangProcessor) ([]string, error) {
-	var outEnv []string
-
-	lsEnv := lp.LanguageSupport()
-	configEnv := lp.Configuration(config)
-
-	outEnv = append(outEnv, lsEnv...)
-	outEnv = append(outEnv, configEnv...)
-	return outEnv, nil
 }
 
 /*
