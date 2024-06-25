@@ -4,8 +4,10 @@
 #include <string.h>
 #include <stdarg.h>
 
-static const char* (*get_libc_version)(void) = NULL;
 static int debug_enabled = 0;
+
+static const char* (*get_libc_version)(void) = NULL;
+static void (*instrument_datadog)(void) = NULL;
 
 static void set_debug_level() {
     char *debugEnv = getenv("DD_APM_INSTRUMENTATION_DEBUG");
@@ -65,6 +67,18 @@ static void __attribute__((constructor)) init_datadog(void) {
         dlclose(default_scope);
         return;
     }
+    *(void **) (&instrument_datadog) = dlsym(datadog_lib, "instrument_datadog");
+    error = dlerror();
+    if (error != NULL || instrument_datadog == NULL) {
+        debug_printf("failed finding datadog_instrument\n");
+        if (error != NULL) {
+            debug_printf("%s", error);
+        }
+        dlclose(datadog_lib);
+        dlclose(default_scope);
+        return;
+    }
+    instrument_datadog();
     dlclose(datadog_lib);
     dlclose(default_scope);
 }

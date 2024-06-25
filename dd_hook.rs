@@ -1,4 +1,3 @@
-use ctor::ctor;
 use serde::Deserialize;
 use std::env::{args_os, current_exe, set_var, var, vars_os};
 use std::ffi::{CString, OsStr, OsString};
@@ -195,7 +194,7 @@ fn with_sigalrm<T, F: FnOnce() -> T>(f: F) {
 
 static mut DEBUG_LEVEL: i32 = 0;
 
-fn datadog_instrument() {
+fn instrument_with_sigalarm() {
     match var("DD_APM_INSTRUMENTATION_DEBUG") {
         Ok(val) => {
             if !falsy(val.as_bytes()) {
@@ -222,10 +221,9 @@ fn datadog_instrument() {
     debugln!("done waiting!");
 }
 
-#[ctor]
-fn constructor() {
-    std::panic::catch_unwind(|| {
-        datadog_instrument();
-    })
-    .ok();
+#[no_mangle]
+pub fn instrument_datadog() {
+    let _ = std::panic::catch_unwind(|| {
+        instrument_with_sigalarm();
+    });
 }
