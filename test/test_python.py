@@ -16,6 +16,7 @@ RUN {DEBIAN_ADD_DATADOG_REPOSITORY}
 RUN apt-get install -y datadog-apm-library-python={python_library_version()}-1
 """
 
+
 def injector_oci_python_migration(ubuntu_version):
     return f"""
 FROM ubuntu:{ubuntu_version}
@@ -23,6 +24,7 @@ RUN apt-get update && apt-get install -y python3
 {DATADOG_INSTALLER_UBUNTU}
 RUN apt-get install -y datadog-apm-library-python={python_library_version()}-1
 """
+
 
 @pytest.mark.parametrize("library_dockerfile", [ubuntu_python_image("22.04")])
 def test_library_injected(build_library_image, library_dockerfile):
@@ -58,4 +60,6 @@ def test_library_traces(build_library_image, library_dockerfile, test_agent):
 
     telemetry_reqs = test_agent.telemetry()
     assert len(telemetry_reqs) > 0
-    assert telemetry_reqs[0]["application"]["tracer_version"] == python_library_version()
+    assert (
+        telemetry_reqs[0]["application"]["tracer_version"] == python_library_version()
+    )
