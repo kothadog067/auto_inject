@@ -194,12 +194,16 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		return ProcessInfoResult{}, MissingLanguageError{Language: piResult.Processor.Name()}
 	}
 
-	cle.Logger.Debug(fmt.Sprintf("%T matched", piResult.Processor))
+	cle.Logger.Debug(fmt.Sprintf("%v processor matched", piResult.Processor.Name()))
 	info.ti.Language = piResult.Processor.Name()
 	info.ti.TracerVersion = piResult.Processor.Version()
 
 	// Check if the process should be ignored
-	if piResult.Processor.Ignore(pi.Args, pi.Envs, cle.IgnoredArguments, pi.FindFile) {
+	ff := pi.FindFile
+	if ff == nil {
+		ff = findFile
+	}
+	if piResult.Processor.Ignore(pi.Args, pi.Envs, cle.IgnoredArguments, ff) {
 		return ProcessInfoResult{}, IgnoreError{Language: info.ti.Language}
 	}
 
