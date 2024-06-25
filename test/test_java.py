@@ -13,6 +13,7 @@ RUN {DEBIAN_ADD_DATADOG_REPOSITORY}
 RUN apt-get install -y datadog-apm-library-java
 """
 
+
 def injetor_oci_java_migration(ubuntu_version):
     return f"""
 FROM ubuntu:{ubuntu_version}
@@ -20,6 +21,7 @@ RUN apt-get update && apt-get install -y default-jre
 {DATADOG_INSTALLER_UBUNTU}
 RUN apt-get install -y datadog-apm-library-java
 """
+
 
 @pytest.mark.parametrize("library_dockerfile", [ubuntu_java_image("22.04")])
 def test_library_injected(build_library_image, library_dockerfile):
@@ -33,6 +35,7 @@ def test_library_injected(build_library_image, library_dockerfile):
     )
     # Assert datadog classes are loaded
     assert b"datadog.trace" in logs
+
 
 @pytest.mark.parametrize("library_dockerfile", [injetor_oci_java_migration("22.04")])
 def test_java_oci_migration(build_library_image, library_dockerfile):
