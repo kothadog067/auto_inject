@@ -304,10 +304,12 @@ RUN cp x /usr/bin/python
 RUN cp x /usr/bin/dotnet
 RUN cp x /usr/bin/node
 RUN cp x /usr/bin/ruby
+RUN cp x /usr/bin/php
 
 # Fake the paths of the libraries
 RUN mkdir -p /opt/datadog/apm/inject/library/java
 RUN mkdir -p /opt/datadog/apm/inject/library/python
+RUN mkdir -p /opt/datadog/apm/inject/library/php
 """
 
 
@@ -439,6 +441,19 @@ LIBRARY_DEFAULT_ENVS = [
                 "DD_INJECTION_ENABLED=tracer,service_name",
                 "DD_RUNTIME_METRICS_ENABLED=true",
                 "DD_SERVICE=app.rb",
+            ],
+        },
+        {
+            "name": "php_default_config",
+            "cmd": "php app.php",
+            "expected_env": LIBRARY_DEFAULT_ENVS
+            + [
+                "DD_TRACE_ENABLED=true",
+                "PHP_INI_SCAN_DIR=:/opt/datadog/apm/library/php",
+                "DD_LOADER_PACKAGE_PATH=/opt/datadog/apm/library/php",
+                "DD_INJECTION_ENABLED=tracer,service_name",
+                "DD_RUNTIME_METRICS_ENABLED=true",
+                "DD_SERVICE=app.php",
             ],
         },
         {

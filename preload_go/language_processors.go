@@ -992,7 +992,6 @@ func (p PHP) LanguageSupport() []string {
 	pkgRoot := filepath.Dir(p.InstallationLocation())
 
 	return []string{
-		"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 		"PHP_INI_SCAN_DIR=:" + pkgRoot,
 		"DD_LOADER_PACKAGE_PATH=" + pkgRoot,
 	}

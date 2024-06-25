@@ -217,6 +217,58 @@ func TestPythonScript_Match(t *testing.T) {
 	}
 }
 
+func TestPHPScript_Match(t *testing.T) {
+	ps := PHPScript{}
+	data := []struct {
+		name   string
+		inFile string
+		match  bool
+	}{
+		{
+			name:   "gunicorn",
+			inFile: "testdata/match/gunicorn",
+			match:  false,
+		},
+		{
+			name:   "tiny",
+			inFile: "testdata/match/python_script",
+			match:  false,
+		},
+		{
+			name:   "ruby",
+			inFile: "testdata/match/ruby_script",
+			match:  false,
+		},
+		{
+			name:   "not_script",
+			inFile: "testdata/match/sample",
+			match:  false,
+		},
+		{
+			name:   "no_file",
+			inFile: "testdata/match/no_file",
+			match:  false,
+		},
+		{
+			name:   "php",
+			inFile: "testdata/match/php_script",
+			match:  true,
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			match := ps.Match(ConfigProps{}, ProcessInfo{
+				FileName: d.inFile,
+				Args:     nil,
+				Envs:     nil,
+			})
+			if match != d.match {
+				t.Errorf("expected %v, got %v", d.match, match)
+			}
+		})
+	}
+}
+
 func stubFindFile(string) (io.ReadCloser, bool) {
 	return nil, false
 }
@@ -596,6 +648,67 @@ func TestIgnoreRuby(t *testing.T) {
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Ruby: d.ruby_ignored_args}, stubFindFile)
+			if diff := cmp.Diff(result, d.result); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
+}
+
+func TestIgnorePHP(t *testing.T) {
+	bpj := PHP{}
+	data := []struct {
+		name             string
+		cmd              string
+		args             []string
+		php_ignored_args []string
+		result           bool
+	}{
+		{
+			name:   "match_nothing",
+			cmd:    "php",
+			args:   []string{"php", "-r", "echo 'hello';"},
+			result: false,
+		},
+		{
+			name:             "match_ignore",
+			cmd:              "php",
+			args:             []string{"php", "myscript.php", "arg1", "arg2", "arg3"},
+			php_ignored_args: []string{"arg1", "arg33", "arg55"},
+			result:           true,
+		},
+		{
+			name:             "match_ignore_php7",
+			cmd:              "php7",
+			args:             []string{"php7", "myscript.php", "arg1", "arg2", "arg3"},
+			php_ignored_args: []string{"arg1", "arg33", "arg55"},
+			result:           true,
+		},
+		{
+			name:             "match_ignore_php8",
+			cmd:              "php8",
+			args:             []string{"php8", "myscript.php", "arg1", "arg2", "arg3"},
+			php_ignored_args: []string{"arg1", "arg33", "arg55"},
+			result:           true,
+		},
+		{
+			name:             "match_nothing_by_user",
+			cmd:              "php",
+			args:             []string{"php", "myscript.php", "arg1", "arg2", "arg3"},
+			php_ignored_args: []string{"arg11", "arg33", "arg55"},
+			result:           false,
+		},
+		{
+			name:             "match_ignore_2",
+			cmd:              "php",
+			args:             []string{"php", "myscript.php", "--help"},
+			php_ignored_args: []string{"--help"},
+			result:           true,
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{PHP: d.php_ignored_args}, stubFindFile)
 			if diff := cmp.Diff(result, d.result); diff != "" {
 				t.Error(diff)
 			}
