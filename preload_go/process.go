@@ -219,7 +219,12 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		}
 	}
 
-	// TODO: do the extended processors too
+	for _, p := range cle.ExtendedProcessors {
+		if p.Match(props, pi) {
+			piResult.Found = true
+			piResult.Processor = p
+		}
+	}
 
 	if !piResult.Found {
 		cle.Logger.Debug("cannot detect language")
