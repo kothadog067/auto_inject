@@ -16,6 +16,7 @@ RUN {DEBIAN_ADD_DATADOG_REPOSITORY}
 RUN apt-get install -y datadog-apm-library-python={python_library_version()}-1
 """
 
+
 def injector_oci_python_migration(ubuntu_version):
     return f"""
 FROM ubuntu:{ubuntu_version}
@@ -59,7 +60,9 @@ def test_library_traces(build_library_image, library_dockerfile, test_agent):
 
     telemetry_reqs = test_agent.telemetry()
     assert len(telemetry_reqs) > 0
-    assert telemetry_reqs[0]["application"]["tracer_version"] == python_library_version()
+    assert (
+        telemetry_reqs[0]["application"]["tracer_version"] == python_library_version()
+    )
 
 
 def ubuntu_multi_exec_image():
@@ -81,3 +84,6 @@ def test_diff_execs(build_library_image, library_dockerfile, exec):
         ["bash", "-c", f"{exec} -c 'import ddtrace; print(ddtrace)'"]
     )
     assert b"<module 'ddtrace'" in logs
+    assert (
+        telemetry_reqs[0]["application"]["tracer_version"] == python_library_version()
+    )

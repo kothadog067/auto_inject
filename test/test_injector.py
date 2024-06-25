@@ -1,3 +1,4 @@
+import json
 import os
 import re
 
@@ -9,6 +10,14 @@ def _scrub_logs(s: str) -> str:
     s = re.sub("main.go:[0-9]+", "main.go:NNN", s)
     s = re.sub("proc.go:[0-9]+", "proc.go:NNN", s)
     return s
+
+
+def _get_logged_telemetry_event(logs: bytes) -> dict | None:
+    logs = logs.decode()
+    for line in logs.split("\n"):
+        if "request json" in line:
+            return json.loads(json.loads(line)["request"])
+    return None
 
 
 @pytest.mark.parametrize("shell", ["/bin/bash", "/bin/sh"])
@@ -153,7 +162,10 @@ def test_bad_process_binary(base_image, build_base, injector_version):
     if injector_version == "c":
         # C version print out "error reading file /tmp/dd_process_info_6b297beb-fea4-3a0e-4146-acf71796cdd6" twice
         logs = "\n".join([l for l in logs.split("\n") if not l.startswith("error")])
-    assert logs == "launcher.preload.so\nlibdd_hook_rust.so\nlibdd_hook_rust_musl.so\nprocess\n"
+    assert (
+        logs
+        == "launcher.preload.so\nlibdd_hook_rust.so\nlibdd_hook_rust_musl.so\nprocess\n"
+    )
 
 
 @pytest.mark.parametrize(
@@ -230,3 +242,40 @@ def test_musl_disabled(build_library_image, library_dockerfile, is_musl):
     )
     logs = logs.decode()
     assert "flag set, not injecting\n" in logs
+
+
+def ubuntu_no_library_installed():
+    return f"""
+FROM ubuntu:22.04
+RUN apt-get update && apt-get install -y python3 default-jre
+"""
+
+
+@pytest.mark.parametrize("library_dockerfile", [ubuntu_no_library_installed()])
+@pytest.mark.parametrize(
+    "test",
+    [
+        ("python3 -c 'print(\"hello\")'", "python"),
+        ("java -verbose:class || true", "jvm"),
+    ],
+)
+def test_no_installation(build_library_image, library_dockerfile, test, test_agent):
+    """
+    Ensure that when the library is not installed the application does not break and telemetry is sent
+    """
+    command, lang_tag = test
+    logs = build_library_image.run(
+        [
+            "bash",
+            "-c",
+            command,
+        ],
+        env={
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+        },
+    )
+    assert b"no language support found" in logs
+
+    event = _get_logged_telemetry_event(logs)
+    assert event["application"]["language_name"] == lang_tag
+    assert event["payload"]["series"][0]["metric"] == "host_lib_injection.failure"
