@@ -226,3 +226,28 @@ def test_musl_disabled(build_library_image, library_dockerfile, is_musl):
     )
     logs = logs.decode()
     assert "flag set, not injecting\n" in logs
+
+
+def ubuntu_no_library_installed():
+    return f"""
+FROM ubuntu:22.04
+RUN apt-get update && apt-get install -y python3 default-jre
+"""
+
+
+@pytest.mark.parametrize("library_dockerfile", [ubuntu_no_library_installed()])
+@pytest.mark.parametrize("command", ["python3 -c 'print(\"hello\")'", "java -verbose:class || true"])
+def test_no_installation(build_library_image, library_dockerfile, test_agent):
+    """
+    Ensure that when the library is not installed the application does not break and telemetry is sent
+    """
+    build_library_image.run(
+        [
+            "bash",
+            "-c",
+            "python3 -c 'print(\"hello\")'",
+        ],
+    )
+    telemetry_reqs = test_agent.wait_for_telemetry_event("generate-metrics")
+    assert len(telemetry_reqs) > 0
+    assert telemetry_reqs[0]["payload"]["series"][0]["metric"] == "host_lib_injection.failure"
