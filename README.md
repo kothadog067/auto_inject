@@ -89,6 +89,8 @@ pip install -r requirements.txt
 pytest -v -n auto
 # run particular tests matching test_java*
 pytest -vv -k test_java
+# run particular parameterized test
+pytest -vv -k test_injection[java_default_config-ubuntu]
 ```
 
 ## Release OCI
