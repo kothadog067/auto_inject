@@ -8,9 +8,10 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/datadog/preload_go/telemetry"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/datadog/preload_go/telemetry"
 
 	"go.uber.org/zap"
 
@@ -199,6 +200,17 @@ func TestProcessor_Parser(t *testing.T) {
 			pi:     ProcessInfo{FileName: "tfunc", Args: []string{"a", "b"}, Envs: []string{"x=y"}},
 			pir:    ProcessInfoResult{},
 			errMsg: "error loading config: error",
+		},
+		{
+			testName: "unknown_language",
+			f: func(props ConfigProps) (Config, error) {
+				return Config{
+					ServiceLanguage: "rust",
+				}, nil
+			},
+			pi:     ProcessInfo{FileName: "tfunc", Args: []string{"a", "b"}, Envs: []string{"x=y"}},
+			pir:    ProcessInfoResult{},
+			errMsg: "unknown language rust",
 		},
 		{
 			testName: "java",
@@ -597,49 +609,47 @@ func TestProcessor_Parser(t *testing.T) {
 			},
 			errMsg: "skipping due to ignore rules for language jvm",
 		},
-		/*
-			{
-				testName: "dotnet_undetected",
-				f: func(props ConfigProps) (Config, error) {
-					return Config{
-						Tracing:             MakePointer(true),
-						ServiceLanguage:     "dotnet",
-						LogInjection:        MakePointer(true),
-						TracingSamplingRate: nil,
-						//ProfilingEnabled: true,
-					}, nil
+		{
+			testName: "dotnet_undetected",
+			f: func(props ConfigProps) (Config, error) {
+				return Config{
+					Tracing:             MakePointer(true),
+					ServiceLanguage:     "dotnet",
+					LogInjection:        MakePointer(true),
+					TracingSamplingRate: nil,
+					//ProfilingEnabled: true,
+				}, nil
+			},
+			pi: ProcessInfo{
+				FileName: "myproc",
+				Args:     []string{"myproc"},
+				Envs: []string{
+					"FOO=BAR",
 				},
-				pi: ProcessInfo{
+				FindFile: findFile,
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
 					FileName: "myproc",
-					Args:     []string{"myproc"},
+					Args: []string{
+						"myproc",
+					},
 					Envs: []string{
 						"FOO=BAR",
+						"DD_TRACE_ENABLED=true",
+						"DD_LOGS_INJECTION=true",
+						"DD_DOTNET_TRACER_HOME=" + DebRPMLibraryPath + "/dotnet",
+						"DD_TAGS=_dd.injection.mode:docker",
+						"CORECLR_ENABLE_PROFILING=1",
+						"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
+						"CORECLR_PROFILER_PATH=" + DebRPMLibraryPath + "/dotnet/Datadog.Trace.ClrProfiler.Native.so",
+						"DD_SERVICE=myproc",
+						"DD_INJECTION_ENABLED=tracer,service_name",
 					},
-					FindFile: findFile,
 				},
-				pir: ProcessInfoResult{
-					ProcessInfo: ProcessInfo{
-						FileName: "myproc",
-						Args: []string{
-							"myproc",
-						},
-						Envs: []string{
-							"FOO=BAR",
-							"DD_TRACE_ENABLED=true",
-							"DD_LOGS_INJECTION=true",
-							"DD_DOTNET_TRACER_HOME=" + DebRPMLibraryPath + "/dotnet",
-							"DD_TAGS=_dd.injection.mode:docker",
-							"CORECLR_ENABLE_PROFILING=1",
-							"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
-							"CORECLR_PROFILER_PATH=" + DebRPMLibraryPath + "/dotnet/Datadog.Trace.ClrProfiler.Native.so",
-							"DD_SERVICE=myproc",
-							"DD_INJECTION_ENABLED=tracer,service_name",
-						},
-					},
-					Found: true,
-				},
+				Found: true,
 			},
-		*/
+		},
 		{
 			testName: "dotnet",
 			f: func(props ConfigProps) (Config, error) {
