@@ -14,7 +14,7 @@ def _scrub_logs(s: str) -> str:
     return s
 
 
-def _get_logged_telemetry_event(logs: bytes) -> dict | None:
+def _get_logged_telemetry_event(logs: bytes):
     logs = logs.decode()
     for line in logs.split("\n"):
         if "request json" in line:

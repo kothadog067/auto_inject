@@ -79,10 +79,11 @@ RUN ln -s /usr/bin/python3 /usr/bin/python
 @pytest.mark.parametrize(
     "exec", ["python", "python3", "python", "python3.10", "/usr/bin/python3"]
 )
-def test_diff_execs(build_library_image, library_dockerfile, exec):
+def test_diff_execs(build_library_image, library_dockerfile, test_agent):
     logs = build_library_image.run(
         ["bash", "-c", f"{exec} -c 'import ddtrace; print(ddtrace)'"]
     )
+    telemetry_reqs = test_agent.telemetry()
     assert b"<module 'ddtrace'" in logs
     assert (
         telemetry_reqs[0]["application"]["tracer_version"] == python_library_version()
