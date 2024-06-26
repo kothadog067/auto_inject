@@ -3,6 +3,8 @@ package preload_go
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/datadog/preload_go/telemetry"
@@ -249,11 +251,16 @@ func TestCLIEvaluator_Process(t *testing.T) {
 	cle := NewCommandLineEvaluator(logger, "", telemetry.Docker, IgnoredArguments{})
 	// put in placeholder install locations
 	tempDir := t.TempDir()
-	replacementLocations := map[string]string{}
-	for k := range cle.InstallationLocations {
-		replacementLocations[k] = tempDir
+	// create directories for the libraries
+	for _, lang := range []string{"java", "python", "ruby", "nodejs", "dotnet"} {
+		_ = os.MkdirAll(filepath.Join(tempDir, lang), 0755)
 	}
-	cle.InstallationLocations = replacementLocations
+	prevInstallPath := DebRPMLibraryPath
+	DebRPMLibraryPath = tempDir
+	defer func() {
+		DebRPMLibraryPath = prevInstallPath
+	}()
+
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			pir, err := cle.Process(context.Background(), ConfigProps{}, d.pi, cr)

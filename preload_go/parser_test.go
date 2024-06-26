@@ -3,6 +3,8 @@ package preload_go
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 
@@ -158,11 +160,14 @@ func TestProcessor_Parser(t *testing.T) {
 	// set up placeholder installation locations for testing
 	// put in placeholder install locations
 	tempDir := t.TempDir()
-	replacementLocations := map[string]string{}
-	for k := range cle.InstallationLocations {
-		replacementLocations[k] = tempDir
+	for _, lang := range []string{"java", "python", "ruby", "nodejs", "dotnet"} {
+		_ = os.MkdirAll(filepath.Join(tempDir, lang), 0755)
 	}
-	cle.InstallationLocations = replacementLocations
+	prevInstallPath := DebRPMLibraryPath
+	DebRPMLibraryPath = tempDir
+	defer func() {
+		DebRPMLibraryPath = prevInstallPath
+	}()
 	p := Processor{ConfigReader: TestConfigReader{}, Logger: logger, CLE: cle,
 		ConfigPropsFinder: USMConfigPropsFinder{
 			Logger:            logger,

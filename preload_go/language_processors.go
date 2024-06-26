@@ -665,11 +665,11 @@ func (j Java) InstallationLocation() string {
 		if !os.IsNotExist(err) {
 			j.Logger.Debug("unable to evaluate oci path", zap.Error(err))
 		}
-		path := filepath.Join(DebRPMLibraryPath, "java", datadogJavaAgent)
+		path := filepath.Join(DebRPMLibraryPath, "java")
 		j.Logger.Debug("using deb/rpm path", zap.String("path", path))
 		return path
 	}
-	path := filepath.Join(updaterPath, datadogJavaAgent)
+	path := updaterPath
 	j.Logger.Debug("using oci path", zap.String("path", path))
 	return path
 }
@@ -677,7 +677,7 @@ func (j Java) InstallationLocation() string {
 func (j Java) LanguageSupport() []string {
 	return []string{
 		// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the upload script
-		fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation()),
+		fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", filepath.Join(j.InstallationLocation(), datadogJavaAgent)),
 	}
 }
 
@@ -765,7 +765,7 @@ func (BuildPackJava) Names() []string {
 func (j BuildPackJava) LanguageSupport() []string {
 	return []string{
 		// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the upload script
-		fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation()),
+		fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", filepath.Join(j.InstallationLocation(), datadogJavaAgent)),
 	}
 }
 

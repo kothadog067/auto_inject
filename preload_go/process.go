@@ -63,15 +63,11 @@ type IgnoredArguments struct {
 }
 
 type CommandLineEvaluator struct {
-	Logger     *zap.Logger
-	Processors []LangProcessor
-	// InstallationLocations is used to check in the file system to see if a tracer is installed.
-	// Use this instead of directly calling LangProcessor.InstallationLocation so that it can
-	// be overriden for tests
-	InstallationLocations map[string]string
-	MS                    telemetry.MetricSender
-	Platform              telemetry.Platform
-	IgnoredArguments      IgnoredArguments
+	Logger           *zap.Logger
+	Processors       []LangProcessor
+	MS               telemetry.MetricSender
+	Platform         telemetry.Platform
+	IgnoredArguments IgnoredArguments
 }
 
 func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, platform telemetry.Platform, ignoredArguments IgnoredArguments) CommandLineEvaluator {
@@ -95,7 +91,6 @@ func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, platform t
 			RubyScript{Ruby{logger}},
 			DotNetBinary{DotNet{logger}},
 		},
-		InstallationLocations: map[string]string{},
 		MS: telemetry.MetricSender{
 			Client:        telemetry.NewClient(telemetry.ClientConfig{URL: telemetryURL, UnixDomainSocketPath: UnixDomainSocketPath}, logger),
 			StatsClient:   client,
