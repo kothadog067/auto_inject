@@ -44,15 +44,19 @@ func (t testConfigPropsFinder) FindEnvAndService(pi preload_go.ProcessInfo) (pre
 }
 
 func TestProcessor_Process(t *testing.T) {
-	tempDir := t.TempDir()
+	tmpDebRPMBasePath := t.TempDir()
+	prevPath := preload_go.DebRPMBasePath
+	prevLibPath := preload_go.DebRPMLibraryPath
+	preload_go.DebRPMBasePath = tmpDebRPMBasePath
+	preload_go.DebRPMLibraryPath = filepath.Join(tmpDebRPMBasePath, "library")
+
 	// create directories for the libraries
 	for _, lang := range []string{"java", "python", "ruby", "nodejs", "dotnet"} {
-		_ = os.MkdirAll(filepath.Join(tempDir, lang), 0755)
+		_ = os.MkdirAll(filepath.Join(preload_go.DebRPMLibraryPath, lang), 0755)
 	}
-	prevInstallPath := preload_go.DebRPMBasePath
-	preload_go.DebRPMLibraryPath = tempDir
 	defer func() {
-		preload_go.DebRPMLibraryPath = prevInstallPath
+		preload_go.DebRPMBasePath = prevPath
+		preload_go.DebRPMLibraryPath = prevLibPath
 	}()
 
 	p := Processor{
@@ -103,7 +107,7 @@ func TestProcessor_Process(t *testing.T) {
 						"DD_VERSION=1.0",
 						"DD_TAGS=_dd.injection.mode:docker",
 						"DD_INJECTION_ENABLED=tracer",
-						fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", tempDir),
+						fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", tmpDebRPMBasePath),
 					},
 					Args: []string{"java", "-jar", "Foo.jar"},
 				},
@@ -112,9 +116,9 @@ func TestProcessor_Process(t *testing.T) {
 				},
 				Mounts: []specs.Mount{
 					{
-						Destination: "/opt/datadog/apm",
+						Destination: tmpDebRPMBasePath,
 						Type:        "none",
-						Source:      "/opt/datadog/apm",
+						Source:      tmpDebRPMBasePath,
 						Options:     []string{"bind", "ro"},
 					},
 					{
@@ -178,9 +182,9 @@ func TestProcessor_Process(t *testing.T) {
 						Options:     []string{"bind", "ro"},
 					},
 					{
-						Destination: "/opt/datadog/apm",
+						Destination: tmpDebRPMBasePath,
 						Type:        "none",
-						Source:      "/opt/datadog/apm",
+						Source:      tmpDebRPMBasePath,
 						Options:     []string{"bind", "ro"},
 					},
 				},
