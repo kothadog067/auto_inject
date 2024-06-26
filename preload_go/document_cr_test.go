@@ -33,7 +33,6 @@ func Test_yamlProcessor(t *testing.T) {
 				`
 {
 	"version": 1,
-	"service_language": "json",
 	"tracing_enabled": true,
 	"log_injection_enabled": true,
 	"health_metrics_enabled": true,
@@ -60,7 +59,6 @@ func Test_yamlProcessor(t *testing.T) {
 			out: Config{
 				OverrideEnvVars:     true,
 				Version:             1,
-				ServiceLanguage:     "json",
 				Tracing:             MakePointer(true),
 				LogInjection:        MakePointer(true),
 				HealthMetrics:       MakePointer(true),
@@ -103,7 +101,6 @@ func Test_yamlProcessor(t *testing.T) {
 				`
 {
 	"version": 1,
-	"service_language": "json",
 	"tracing_enabled": true,
 	"health_metrics_enabled": true,
 	"runtime_metrics_enabled": true,
@@ -123,7 +120,6 @@ func Test_yamlProcessor(t *testing.T) {
 			out: Config{
 				OverrideEnvVars: true,
 				Version:         1,
-				ServiceLanguage: "json",
 				Tracing:         MakePointer(true),
 				HealthMetrics:   MakePointer(true),
 				RuntimeMetrics:  MakePointer(true),
@@ -156,7 +152,6 @@ func Test_yamlProcessor(t *testing.T) {
 				`
 ---
 version: 1
-service_language: json
 tracing_enabled: true
 log_injection_enabled: true
 health_metrics_enabled: true
@@ -185,7 +180,6 @@ additional_environment_variables:
 			out: Config{
 				OverrideEnvVars:     true,
 				Version:             1,
-				ServiceLanguage:     "json",
 				Tracing:             MakePointer(true),
 				LogInjection:        MakePointer(true),
 				HealthMetrics:       MakePointer(true),
@@ -228,7 +222,6 @@ additional_environment_variables:
 				`
 ---
 version: 1
-service_language: json
 tracing_enabled: true
 health_metrics_enabled: true
 runtime_metrics_enabled: true
@@ -250,7 +243,6 @@ additional_environment_variables:
 			out: Config{
 				OverrideEnvVars: true,
 				Version:         1,
-				ServiceLanguage: "json",
 				Tracing:         MakePointer(true),
 				HealthMetrics:   MakePointer(true),
 				RuntimeMetrics:  MakePointer(true),
@@ -323,7 +315,6 @@ func TestDocumentConfigReader_GetConfig(t *testing.T) {
 			cfg: Config{
 				OverrideEnvVars:     true,
 				Version:             1,
-				ServiceLanguage:     "json",
 				Tracing:             MakePointer(true),
 				LogInjection:        MakePointer(true),
 				HealthMetrics:       MakePointer(true),
@@ -366,7 +357,6 @@ func TestDocumentConfigReader_GetConfig(t *testing.T) {
 			cfg: Config{
 				OverrideEnvVars: true,
 				Version:         1,
-				ServiceLanguage: "json",
 				Tracing:         MakePointer(true),
 				HealthMetrics:   MakePointer(true),
 				RuntimeMetrics:  MakePointer(true),
