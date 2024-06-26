@@ -173,7 +173,7 @@ def test_bad_process_binary(base_image, build_base, injector_version):
 @pytest.mark.parametrize(
     "base_image_dockerfile", ["RUN apt-get update && apt-get install -y python3\n"]
 )
-def test_non_utf8_env(base_image, build_base, injector_version, base_image_dockerfile):
+def test_non_utf8_env(build_base, base_image_dockerfile):
     """
     The hook and injector process handle non utf-8 envs correctly
     """
