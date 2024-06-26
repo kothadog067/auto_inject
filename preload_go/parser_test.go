@@ -229,7 +229,6 @@ func TestProcessor_Parser(t *testing.T) {
 					Envs: []string{
 						"FOO=BAR",
 						"DD_LOGS_INJECTION=true",
-						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 						"DD_TRACE_ENABLED=true",
 						"DD_TAGS=_dd.injection.mode:docker",
 						"DD_SERVICE=Foo",
@@ -412,7 +411,6 @@ func TestProcessor_Parser(t *testing.T) {
 					Envs: []string{
 						"FOO=BAR",
 						"DD_LOGS_INJECTION=true",
-						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 						"DD_TRACE_ENABLED=true",
 						"DD_TAGS=_dd.injection.mode:docker",
 						"DD_SERVICE=Foo",
@@ -448,7 +446,6 @@ func TestProcessor_Parser(t *testing.T) {
 					},
 					Envs: []string{
 						"DD_LOGS_INJECTION=true",
-						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 						"DD_TRACING_ENABLED=true",
 						"DD_TAGS=_dd.injection.mode:docker",
 						"DD_RUNTIME_METRICS_ENABLED=true",
@@ -485,7 +482,6 @@ func TestProcessor_Parser(t *testing.T) {
 					},
 					Envs: []string{
 						"DD_LOGS_INJECTION=true",
-						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 						"DD_TRACING_ENABLED=true",
 						"DD_TAGS=_dd.injection.mode:docker",
 						"DD_RUNTIME_METRICS_ENABLED=true",
@@ -523,7 +519,6 @@ func TestProcessor_Parser(t *testing.T) {
 					},
 					Envs: []string{
 						"NODE_OPTIONS=--require /opt/datadog/apm/library/nodejs/node_modules/dd-trace/init --require another/thing",
-						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 						"DD_TRACING_ENABLED=true",
 						"DD_LOGS_INJECTION=true",
 						"DD_RUNTIME_METRICS_ENABLED=true",
@@ -583,7 +578,6 @@ func TestProcessor_Parser(t *testing.T) {
 						"DD_SERVICE=my-service",
 						"DD_VERSION=1.0",
 						"DD_LOGS_INJECTION=true",
-						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 						"DD_TRACE_ENABLED=true",
 						"DD_TAGS=_dd.injection.mode:docker",
 						"JAVA_TOOL_OPTIONS=-javaagent:" + LibrariesInstallBase + "/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
@@ -645,7 +639,6 @@ func TestProcessor_Parser(t *testing.T) {
 						"DD_TRACE_ENABLED=true",
 						"DD_LOGS_INJECTION=true",
 						"DD_DOTNET_TRACER_HOME=" + LibrariesInstallBase + "/dotnet",
-						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 						"DD_TAGS=_dd.injection.mode:docker",
 						"CORECLR_ENABLE_PROFILING=1",
 						"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
@@ -686,7 +679,6 @@ func TestProcessor_Parser(t *testing.T) {
 						"DD_TRACE_ENABLED=true",
 						"DD_LOGS_INJECTION=true",
 						"DD_DOTNET_TRACER_HOME=" + LibrariesInstallBase + "/dotnet",
-						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 						"DD_TAGS=_dd.injection.mode:docker",
 						"CORECLR_ENABLE_PROFILING=1",
 						"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",

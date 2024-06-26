@@ -88,7 +88,6 @@ func (d DefaultConfigurator) addTracingToContainer(props preload_go.ConfigProps,
 	// add a mount & env var for the unix domain socket if it exists
 	// as it may be in a different location than the apmMount
 	if d.existsNoOpening(preload_go.UnixDomainSocketPath) {
-		updates.NewEnvs = append(updates.NewEnvs, fmt.Sprintf("%s=%s", preload_go.UnixDomainSocketEnvVar, preload_go.UnixDomainSocketPath))
 		updates.AdditionalMounts = append(updates.AdditionalMounts, unixDomainMount)
 	} else {
 		d.Logger.Debug("no unix domain socket at " + preload_go.UnixDomainSocketPath + " not mounting")
@@ -96,7 +95,6 @@ func (d DefaultConfigurator) addTracingToContainer(props preload_go.ConfigProps,
 	// add a mount & env var for the dsd socket if it exists
 	// (won't exist for agent container or for a misconfigured agent)
 	if d.existsNoOpening(preload_go.DogstatsDSocketPath) {
-		updates.NewEnvs = append(updates.NewEnvs, fmt.Sprintf("%s=%s", preload_go.DogstatsDSocketEnvVar, preload_go.DogstatsDSocketPath))
 		updates.AdditionalMounts = append(updates.AdditionalMounts, dsdMount)
 	} else {
 		d.Logger.Debug("no dsd socket at " + preload_go.DogstatsDSocketPath + " not mounting")
@@ -106,13 +104,13 @@ func (d DefaultConfigurator) addTracingToContainer(props preload_go.ConfigProps,
 
 var (
 	dsdMount = specs.Mount{
-		Destination: preload_go.DogstatsDSocketPath,
+		Destination: "/var/run/datadog/dsd.socket",
 		Type:        "none",
 		Source:      preload_go.DogstatsDSocketPath,
 		Options:     []string{"bind"},
 	}
 	unixDomainMount = specs.Mount{
-		Destination: preload_go.UnixDomainSocketPath,
+		Destination: "/var/run/datadog/apm.socket",
 		Type:        "none",
 		Source:      preload_go.UnixDomainSocketPath,
 		Options:     []string{"bind"},
@@ -200,7 +198,6 @@ func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProp
 	// add a mount & env var for the unix domain socket if it exists
 	// as it may be in a different location than the apmMount
 	if d.existsNoOpening(preload_go.UnixDomainSocketPath) {
-		additionalEnvs = append(additionalEnvs, fmt.Sprintf("%s=%s", preload_go.UnixDomainSocketEnvVar, preload_go.UnixDomainSocketPath))
 		injectMounts = append(injectMounts, unixDomainMount)
 	} else {
 		d.Logger.Debug("no unix domain socket at " + preload_go.UnixDomainSocketPath + " not mounting")
@@ -208,7 +205,6 @@ func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProp
 	// add a mount & env var for the dsd socket if it exists
 	// (won't exist for agent container or for a misconfigured agent)
 	if d.existsNoOpening(preload_go.DogstatsDSocketPath) {
-		additionalEnvs = append(additionalEnvs, fmt.Sprintf("%s=%s", preload_go.DogstatsDSocketEnvVar, preload_go.DogstatsDSocketPath))
 		injectMounts = append(injectMounts, dsdMount)
 	} else {
 		d.Logger.Debug("no dsd socket at " + preload_go.DogstatsDSocketPath + " not mounting")

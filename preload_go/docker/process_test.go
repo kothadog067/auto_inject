@@ -110,7 +110,6 @@ func TestProcessor_Process(t *testing.T) {
 					Env: []string{
 						"FOO=BAR",
 						"DD_API_KEY=asdf",
-						"DD_TRACE_AGENT_URL=unix:///opt/datadog/apm/inject/run/apm.socket",
 						"DD_TRACE_ENABLED=true",
 						"DD_LOGS_INJECTION=true",
 						"DD_SERVICE=my-service",

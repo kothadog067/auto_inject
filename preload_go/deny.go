@@ -2997,7 +2997,7 @@ var denyPatterns = []string{
 	"**/.vscode-server/**",
 }
 
-func Deny(check string) bool {
+func Deny(check string, args []string) bool {
 	if denyFullPath[check] {
 		return true
 	}

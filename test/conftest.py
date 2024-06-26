@@ -48,12 +48,11 @@ def _test_agent(docker_network, testagent_port, apm_socket_uds_dir):
     c = docker_run(
         image="ghcr.io/datadog/dd-apm-test-agent/ddapm-test-agent:v1.17.0",
         environment={
-            # Unix socket is the default communication method used when injecting the library.
-            "DD_APM_RECEIVER_SOCKET": "/opt/datadog/apm/inject/run/apm.socket",
+            "DD_APM_RECEIVER_SOCKET": "/var/run/datadog/apm.socket",
             # Still use the network port to communicate with the test suite.
             "PORT": testagent_port,
         },
-        volumes=[f"{apm_socket_uds_dir}:/opt/datadog/apm/inject/run/"],
+        volumes=[f"{apm_socket_uds_dir}:/var/run/datadog/"],
         ports={testagent_port: testagent_port},
         network=docker_network,
         detach=True,
@@ -207,7 +206,7 @@ RUN echo "/opt/datadog/apm/inject/launcher.preload.so" >> /etc/ld.so.preload
             image,
             dockerfile_path,
             ".",
-            default_volumes=[f"{apm_socket_uds_dir}:/opt/datadog/apm/inject/run/"],
+            default_volumes=[f"{apm_socket_uds_dir}:/var/run/datadog/"],
             default_network=docker_network,
             default_detach=False,
         )
@@ -245,7 +244,7 @@ def test_agent_ensure_uds(_test_agent, base_inject_image):
         [
             "bash",
             "-c",
-            "ls /opt/datadog/apm/inject/run",
+            "ls /var/run/datadog",
         ],
         detach=False,
     )
@@ -298,4 +297,6 @@ def build_library_image(build_inject_image, library_dockerfile, is_musl):
         library_dockerfile,
         is_musl,
     )
-    print(f"To debug this test case run:\n docker run -it {image_name}")
+    print(
+        f"To debug this test case run:\n docker run -it -e DD_APM_INSTRUMENTATION_DEBUG=true {image_name}"
+    )
