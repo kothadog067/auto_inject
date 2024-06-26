@@ -944,8 +944,13 @@ type PHP struct {
 	logger *zap.Logger
 }
 
-func (PHP) Version() string {
-	data, _ := os.ReadFile("")
+func (p PHP) Version() string {
+	fileName := filepath.Join(p.InstallationLocation(), "version")
+	data, err := os.ReadFile(fileName)
+	if err != nil {
+		p.logger.Debug("error reading version file", zap.String("file", fileName), zap.Error(err))
+		return ""
+	}
 	return string(data)
 }
 
@@ -989,7 +994,7 @@ func (p PHP) InstallationLocation() string {
 }
 
 func (p PHP) LanguageSupport() []string {
-	pkgRoot := filepath.Dir(p.InstallationLocation())
+	pkgRoot := p.InstallationLocation()
 
 	return []string{
 		"PHP_INI_SCAN_DIR=:" + pkgRoot,

@@ -410,7 +410,11 @@ func findOffset(args []string) offsetInfo {
 	if len(args) == 0 {
 		return offsetInfo{pos: -1}
 	}
-	supportedLangs := setFromSlice([]string{"java", "node", "nodemon", "python", "python3", "dotnet", "ruby", "bundle"})
+
+	langs := []string{"java", "node", "nodemon", "python", "python3", "dotnet", "ruby", "bundle"}
+	langs = append(langs, PHP{}.Names()...)
+
+	supportedLangs := setFromSlice(langs)
 	for i := 0; i < len(args); i++ {
 		procName := path.Base(args[i])
 		// if procName is a known language, return the pos and the language
