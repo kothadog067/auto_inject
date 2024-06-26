@@ -112,6 +112,12 @@ func TestProcessor_Process(t *testing.T) {
 				},
 				Mounts: []specs.Mount{
 					{
+						Destination: "/opt/datadog/apm",
+						Type:        "none",
+						Source:      "/opt/datadog/apm",
+						Options:     []string{"bind", "ro"},
+					},
+					{
 						Destination: "/tmp/my_stuff",
 						Type:        "none",
 						Source:      "/tmp/my_stuff",
@@ -169,6 +175,12 @@ func TestProcessor_Process(t *testing.T) {
 						Destination: "/etc/ld.so.preload",
 						Type:        "none",
 						Source:      "/opt/datadog/apm/inject/ld.so.preload",
+						Options:     []string{"bind", "ro"},
+					},
+					{
+						Destination: "/opt/datadog/apm",
+						Type:        "none",
+						Source:      "/opt/datadog/apm",
 						Options:     []string{"bind", "ro"},
 					},
 				},
