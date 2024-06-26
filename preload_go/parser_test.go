@@ -327,7 +327,7 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "skipping due to ignore rules for language java",
+			errMsg: "skipping due to ignore rules for language jvm",
 		},
 		{
 			testName: "java_javaagent_JAVA_OPTIONS_set",
@@ -348,7 +348,7 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "skipping due to ignore rules for language java",
+			errMsg: "skipping due to ignore rules for language jvm",
 		},
 		{
 			testName: "java_javaagent_CATALINA_OPTS_set",
@@ -369,7 +369,7 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "skipping due to ignore rules for language java",
+			errMsg: "skipping due to ignore rules for language jvm",
 		},
 		{
 			testName: "java_javaagent_JDPA_OPTS_set",
@@ -390,7 +390,7 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "skipping due to ignore rules for language java",
+			errMsg: "skipping due to ignore rules for language jvm",
 		},
 		{
 			testName: "java_JAVA_TOOL_OPTIONS_set",
@@ -612,7 +612,7 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "skipping due to ignore rules for language java",
+			errMsg: "skipping due to ignore rules for language jvm",
 		},
 		{
 			testName: "dotnet_undetected",

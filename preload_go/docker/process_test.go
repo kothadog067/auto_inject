@@ -3,6 +3,7 @@ package docker
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -43,16 +44,18 @@ func (t testConfigPropsFinder) FindEnvAndService(pi preload_go.ProcessInfo) (pre
 	}, nil
 }
 
-type TestJava struct {
-	preload_go.Java
-}
-
-// InstallationLocation returns the location where the tracer library is installed on the host file system
-func (TestJava) InstallationLocation() string {
-	return "/"
-}
-
 func TestProcessor_Process(t *testing.T) {
+	tempDir := t.TempDir()
+	// create directories for the libraries
+	for _, lang := range []string{"java", "python", "ruby", "nodejs", "dotnet"} {
+		_ = os.MkdirAll(filepath.Join(tempDir, lang), 0755)
+	}
+	prevInstallPath := preload_go.DebRPMBasePath
+	preload_go.DebRPMLibraryPath = tempDir
+	defer func() {
+		preload_go.DebRPMLibraryPath = prevInstallPath
+	}()
+
 	p := Processor{
 		Logger: zap.NewNop(),
 		Configurator: DefaultConfigurator{
@@ -61,9 +64,6 @@ func TestProcessor_Process(t *testing.T) {
 			Logger:       zap.NewNop(),
 			CLE: preload_go.CommandLineEvaluator{
 				Logger: zap.NewNop(),
-				InstallationLocations: map[string]string{
-					"java": "/",
-				},
 				MS: telemetry.MetricSender{
 					Client: telemetry.NewClient(telemetry.ClientConfig{URL: "foo", UnixDomainSocketPath: preload_go.UnixDomainSocketPath}, zap.NewNop()),
 				},

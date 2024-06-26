@@ -165,21 +165,21 @@ func (d DotNet) InstallationLocation() string {
 		if !os.IsNotExist(err) {
 			d.logger.Debug("unable to evaluate oci path", zap.Error(err))
 		}
-		path := filepath.Join(DebRPMLibraryPath, "dotnet", dotnetSO)
+		path := filepath.Join(DebRPMLibraryPath, "dotnet")
 		d.logger.Debug("using deb/rpm path", zap.String("path", path))
 		return path
 	}
-	path := filepath.Join(updaterPath, dotnetSO)
+	path := updaterPath
 	d.logger.Debug("using oci path", zap.String("path", path))
 	return path
 }
 
 func (d DotNet) LanguageSupport() []string {
 	return []string{
-		"DD_DOTNET_TRACER_HOME=" + filepath.Dir(d.InstallationLocation()),
+		"DD_DOTNET_TRACER_HOME=" + d.InstallationLocation(),
 		"CORECLR_ENABLE_PROFILING=1",
 		"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
-		"CORECLR_PROFILER_PATH=" + d.InstallationLocation(),
+		"CORECLR_PROFILER_PATH=" + filepath.Join(d.InstallationLocation(), dotnetSO),
 	}
 }
 
@@ -451,18 +451,18 @@ func (n Node) InstallationLocation() string {
 		if !os.IsNotExist(err) {
 			n.Logger.Debug("unable to evaluate oci path", zap.Error(err))
 		}
-		path := filepath.Join(DebRPMLibraryPath, "nodejs", nodeInitJS)
+		path := filepath.Join(DebRPMLibraryPath, "nodejs")
 		n.Logger.Debug("using deb/rpm path", zap.String("path", path))
 		return path
 	}
-	path := filepath.Join(updaterPath, nodeInitJS)
+	path := updaterPath
 	n.Logger.Debug("using oci path", zap.String("path", path))
 	return path
 }
 
 func (n Node) LanguageSupport() []string {
 	return []string{
-		fmt.Sprintf(`NODE_OPTIONS=--require %s`, strings.TrimSuffix(n.InstallationLocation(), ".js")),
+		fmt.Sprintf(`NODE_OPTIONS=--require %s`, strings.TrimSuffix(filepath.Join(n.InstallationLocation(), nodeInitJS), ".js")),
 	}
 }
 

@@ -104,6 +104,17 @@ func Test_findOffset(t *testing.T) {
 }
 
 func TestCLIEvaluator_Process(t *testing.T) {
+	tempDir := t.TempDir()
+	// create directories for the libraries
+	for _, lang := range []string{"java", "python", "ruby", "nodejs", "dotnet"} {
+		_ = os.MkdirAll(filepath.Join(tempDir, lang), 0755)
+	}
+	prevInstallPath := DebRPMLibraryPath
+	DebRPMLibraryPath = tempDir
+	defer func() {
+		DebRPMLibraryPath = prevInstallPath
+	}()
+
 	data := []struct {
 		name   string
 		pi     ProcessInfo
@@ -126,7 +137,7 @@ func TestCLIEvaluator_Process(t *testing.T) {
 						"DD_LOGS_INJECTION=true",
 						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
 						"DD_TAGS=_dd.injection.mode:docker",
-						"JAVA_TOOL_OPTIONS=-javaagent:" + LibrariesInstallBase + "/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+						"JAVA_TOOL_OPTIONS=-javaagent:" + tempDir + "/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
 						"DD_INJECTION_ENABLED=tracer",
 					},
 				},
@@ -167,7 +178,7 @@ func TestCLIEvaluator_Process(t *testing.T) {
 						"DD_TRACING_ENABLED=true",
 						"DD_LOGS_INJECTION=true",
 						"DD_TAGS=_dd.injection.mode:docker",
-						fmt.Sprintf(`NODE_OPTIONS=--require %s`, LibrariesInstallBase+"/nodejs/node_modules/dd-trace/init"),
+						fmt.Sprintf(`NODE_OPTIONS=--require %s`, tempDir+"/nodejs/node_modules/dd-trace/init"),
 						"DD_INJECTION_ENABLED=tracer",
 					},
 				},
@@ -207,12 +218,12 @@ func TestCLIEvaluator_Process(t *testing.T) {
 					Envs: []string{
 						"DD_LOGS_INJECTION=true",
 						"DD_RUNTIME_METRICS_ENABLED=true",
-						"DD_DOTNET_TRACER_HOME=" + LibrariesInstallBase + "/dotnet",
+						"DD_DOTNET_TRACER_HOME=" + tempDir + "/dotnet",
 						"DD_TRACE_ENABLED=true",
 						"DD_TAGS=_dd.injection.mode:docker",
 						"CORECLR_ENABLE_PROFILING=1",
 						"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
-						"CORECLR_PROFILER_PATH=" + LibrariesInstallBase + "/dotnet/Datadog.Trace.ClrProfiler.Native.so",
+						"CORECLR_PROFILER_PATH=" + tempDir + "/dotnet/Datadog.Trace.ClrProfiler.Native.so",
 						"DD_INJECTION_ENABLED=tracer",
 					},
 				},
@@ -233,7 +244,7 @@ func TestCLIEvaluator_Process(t *testing.T) {
 					Args:     []string{"python3", "app.py"},
 					Envs: []string{
 						"DD_TAGS=_dd.injection.mode:docker",
-						"PYTHONPATH=" + LibrariesInstallBase + "/python",
+						"PYTHONPATH=" + tempDir + "/python",
 						"DD_TRACE_ENABLED=true",
 						"DD_LOGS_INJECTION=true",
 						"DD_RUNTIME_METRICS_ENABLED=true",
@@ -249,17 +260,6 @@ func TestCLIEvaluator_Process(t *testing.T) {
 	cr := DefaultConfigReader{}
 	logger := zap.NewNop()
 	cle := NewCommandLineEvaluator(logger, "", telemetry.Docker, IgnoredArguments{})
-	// put in placeholder install locations
-	tempDir := t.TempDir()
-	// create directories for the libraries
-	for _, lang := range []string{"java", "python", "ruby", "nodejs", "dotnet"} {
-		_ = os.MkdirAll(filepath.Join(tempDir, lang), 0755)
-	}
-	prevInstallPath := DebRPMLibraryPath
-	DebRPMLibraryPath = tempDir
-	defer func() {
-		DebRPMLibraryPath = prevInstallPath
-	}()
 
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
