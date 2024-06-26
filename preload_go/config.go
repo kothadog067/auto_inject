@@ -9,9 +9,8 @@ import (
 
 // Config holds the tracer properties managed by Local and Remote Config
 type Config struct {
-	OverrideEnvVars bool   `yaml:"-" json:"-"`             // don't include in output
-	Version         int    `yaml:"version" json:"version"` //config schema version, not config version
-	ServiceLanguage string `yaml:"service_language" json:"service_language"`
+	OverrideEnvVars bool `yaml:"-" json:"-"`             // don't include in output
+	Version         int  `yaml:"version" json:"version"` //config schema version, not config version
 
 	Tracing        *bool `yaml:"tracing_enabled" json:"tracing_enabled"`
 	LogInjection   *bool `yaml:"log_injection_enabled" json:"log_injection_enabled"`

@@ -153,20 +153,9 @@ func (cle CommandLineEvaluator) telemetrySender(ctx context.Context, info teleme
 	}
 }
 
-func (cle CommandLineEvaluator) findLangAndOffset(configLanguage string, props ConfigProps, pi ProcessInfo) offsetInfo {
+func (cle CommandLineEvaluator) findLangAndOffset(props ConfigProps, pi ProcessInfo) offsetInfo {
 	offsetInfo := findOffset(pi.Args)
 	cle.Logger.Debug("offset info found", zap.Any("offsetInfo", offsetInfo))
-
-	if offsetInfo.language == "" && configLanguage != "" {
-		cle.Logger.Debug("no language found, using config language",
-			zap.String("config_val", configLanguage))
-		offsetInfo.language = configLanguage
-	} else if offsetInfo.language != "" && configLanguage != "" {
-		// log that what was specified in the config didn't match what was found
-		cle.Logger.Debug("overriding config language",
-			zap.String("config_val", configLanguage),
-			zap.String("found_val", offsetInfo.language))
-	}
 
 	// if we can't figure out a language from the command line, try alternate methods
 	if offsetInfo.language == "" {
@@ -203,7 +192,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		return ProcessInfoResult{}, fmt.Errorf("error loading config: %w", err)
 	}
 
-	offsetInfo := cle.findLangAndOffset(config.ServiceLanguage, props, pi)
+	offsetInfo := cle.findLangAndOffset(props, pi)
 	// if we can't figure out a language, we can't Process, so let's just return without an error, but
 	// with found set to false
 	if offsetInfo.language == "" {
