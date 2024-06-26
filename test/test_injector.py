@@ -197,7 +197,7 @@ calling go processor
         logs
     )
     assert _scrub_logs(logs).endswith(
-        """{"level":"error","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"error when parsing","error":"python3: no language support found","stacktrace":"main.main\\n\\t/src/preload_go/cmd/process/main.go:NNN\\nruntime.main\\n\\t/usr/local/go/src/runtime/proc.go:NNN"}
+        """{"level":"error","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"error when parsing","error":"python: no language support found","stacktrace":"main.main\\n\\t/src/preload_go/cmd/process/main.go:NNN\\nruntime.main\\n\\t/usr/local/go/src/runtime/proc.go:NNN"}
 {"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"exiting process"}
 done waiting!
 True
