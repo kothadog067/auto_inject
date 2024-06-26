@@ -297,4 +297,6 @@ def build_library_image(build_inject_image, library_dockerfile, is_musl):
         library_dockerfile,
         is_musl,
     )
-    print(f"To debug this test case run:\n docker run -it {image_name}")
+    print(
+        f"To debug this test case run:\n docker run -it -e DD_APM_INSTRUMENTATION_DEBUG=true {image_name}"
+    )

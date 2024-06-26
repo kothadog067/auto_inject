@@ -4,6 +4,8 @@ import re
 
 import pytest
 
+from .common import DATADOG_INSTALLER_UBUNTU
+
 
 def _scrub_logs(s: str) -> str:
     s = re.sub('"ts":[0-9]+.[0-9]+', '"ts": TIMESTAMP', s)
@@ -259,7 +261,7 @@ RUN apt-get update && apt-get install -y python3 default-jre
         ("java -verbose:class || true", "jvm"),
     ],
 )
-def test_no_installation(build_library_image, library_dockerfile, test, test_agent):
+def test_no_installation(build_library_image, library_dockerfile, test):
     """
     Ensure that when the library is not installed the application does not break and telemetry is sent
     """
@@ -279,3 +281,235 @@ def test_no_installation(build_library_image, library_dockerfile, test, test_age
     event = _get_logged_telemetry_event(logs)
     assert event["application"]["language_name"] == lang_tag
     assert event["payload"]["series"][0]["metric"] == "host_lib_injection.failure"
+
+
+def ubuntu_config_image():
+    """
+    Create an image with a bunch of phony executables that look like user applications but really just
+    run env and return.
+    """
+    return f"""
+FROM ubuntu:22.04
+RUN apt-get update && apt-get install -y curl
+{DATADOG_INSTALLER_UBUNTU}
+RUN apt-get install -y datadog-apm-library-*
+
+# Generate the phony executables
+RUN echo "#!/bin/bash\\nDD_INSTRUMENT_SERVICE_WITH_APM=false env" > x
+RUN chmod +x x
+
+RUN cp x /usr/bin/java
+RUN cp x /usr/bin/mvn
+RUN cp x /usr/bin/python
+RUN cp x /usr/bin/dotnet
+RUN cp x /usr/bin/node
+RUN cp x /usr/bin/ruby
+
+# Fake the paths of the libraries
+RUN mkdir -p /opt/datadog/apm/inject/library/java
+RUN mkdir -p /opt/datadog/apm/inject/library/python
+"""
+
+
+LIBRARY_DEFAULT_ENVS = [
+    "DD_LOGS_INJECTION=true",
+    "DD_TAGS=_dd.injection.mode:host",
+]
+
+
+@pytest.mark.parametrize("library_dockerfile", [ubuntu_config_image()], ids=["ubuntu"])
+@pytest.mark.parametrize(
+    "test",
+    [
+        {
+            "name": "java_default_config",
+            "cmd": "java -jar myjar.jar",
+            "expected_env": LIBRARY_DEFAULT_ENVS
+            + [
+                "DD_TRACE_ENABLED=true",
+                "DD_TRACE_HEALTH_METRICS_ENABLED=true",
+                "DD_INJECTION_ENABLED=tracer,service_name",
+                "DD_SERVICE=myjar",
+                (
+                    "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar "
+                    "-XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh "
+                    "-XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"
+                ),
+            ],
+            "expected_apm_metrics": [
+                {
+                    "name": "host_lib_injection.success",
+                    "tags": ["language_name:jvm", "injecter_version:unknown"],
+                },
+            ],
+        },
+        {
+            "name": "java_user_install_tracer",
+            "cmd": "java -jar myjar.jar -javaagent:/path/to/dd-java-agent.jar",
+            "expected_env": [],
+        },
+        {
+            "name": "java_tomcat",
+            "cmd": "/usr/bin/java -Djava.util.logging.config.file=/apache-tomcat-9.0.63/conf/logging.properties -Djava.util.logging.manager=org.apache.juli.ClassLoaderLogManager -Djdk.tls.ephemeralDHKeySize=2048 -Djava.protocol.handler.pkgs=org.apache.catalina.webresources -Dorg.apache.catalina.security.SecurityListener.UMASK=0027 -Dignore.endorsed.dirs= -classpath /apache-tomcat-9.0.63/bin/bootstrap.jar:/apache-tomcat-9.0.63/bin/tomcat-juli.jar -Dcatalina.base=/apache-tomcat-9.0.63 -Dcatalina.home=/apache-tomcat-9.0.63 -Djava.io.tmpdir=/apache-tomcat-9.0.63/temp org.apache.catalina.startup.Bootstrap start",
+            "expected_env": LIBRARY_DEFAULT_ENVS
+            + [
+                "DD_TRACE_ENABLED=true",
+                "DD_TRACE_HEALTH_METRICS_ENABLED=true",
+                "DD_INJECTION_ENABLED=tracer",
+                (
+                    "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar "
+                    "-XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh "
+                    "-XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"
+                ),
+            ],
+        },
+        {
+            "name": "java_user_env_var_config",
+            "cmd": "java -jar myjar.jar",
+            "input_env": [
+                "DD_SERVICE=myapp",
+            ],
+            "expected_env": LIBRARY_DEFAULT_ENVS
+            + [
+                "DD_TRACE_ENABLED=true",
+                "DD_TRACE_HEALTH_METRICS_ENABLED=true",
+                "DD_INJECTION_ENABLED=tracer",
+                "DD_SERVICE=myapp",
+                (
+                    "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar "
+                    "-XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh "
+                    "-XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"
+                ),
+            ],
+        },
+        {
+            "name": "python_default_config",
+            "cmd": "python app.py",
+            "expected_env": LIBRARY_DEFAULT_ENVS
+            + [
+                "DD_TRACE_ENABLED=true",
+                "DD_INJECTION_ENABLED=tracer",
+                "DD_RUNTIME_METRICS_ENABLED=true",
+                "PYTHONPATH=/opt/datadog/apm/library/python",
+            ],
+            "expected_apm_metrics": [
+                {
+                    "name": "host_lib_injection.success",
+                    "tags": ["language_name:python", "injecter_version:unknown"],
+                },
+            ],
+        },
+        {
+            "name": "dotnet_default_config",
+            "cmd": "dotnet app",
+            "expected_env": LIBRARY_DEFAULT_ENVS
+            + [
+                "DD_TRACE_ENABLED=true",
+                "CORECLR_ENABLE_PROFILING=1",
+                "CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
+                "CORECLR_PROFILER_PATH=/opt/datadog/apm/library/dotnet/Datadog.Trace.ClrProfiler.Native.so",
+                "DD_DOTNET_TRACER_HOME=/opt/datadog/apm/library/dotnet",
+                "DD_INJECTION_ENABLED=tracer",
+                "DD_RUNTIME_METRICS_ENABLED=true",
+            ],
+        },
+        {
+            "name": "dotnet_not_instrumented",
+            "cmd": "dotnet",
+            "expected_env": [],
+        },
+        {
+            "name": "nodejs_default_config",
+            "cmd": "node app.js",
+            "expected_env": LIBRARY_DEFAULT_ENVS
+            + [
+                "DD_TRACING_ENABLED=true",
+                "NODE_OPTIONS=--require /opt/datadog/apm/library/nodejs/node_modules/dd-trace/init",
+                "DD_INJECTION_ENABLED=tracer",
+                "DD_RUNTIME_METRICS_ENABLED=true",
+            ],
+        },
+        {
+            "name": "ruby_default_config",
+            "cmd": "ruby app.rb",
+            "expected_env": LIBRARY_DEFAULT_ENVS
+            + [
+                "DD_TRACE_ENABLED=true",
+                "RUBYOPT=-r/opt/datadog/apm/library/ruby/host_inject",
+                "DD_INJECTION_ENABLED=tracer,service_name",
+                "DD_RUNTIME_METRICS_ENABLED=true",
+                "DD_SERVICE=app.rb",
+            ],
+        },
+        {
+            "name": "java_ignore_arguments",
+            "cmd": "java -jar myjar.jar --ignore-me",
+            "input_env": ["DD_JAVA_IGNORED_ARGS=--ignore-me"],
+            "expected_env": ["DD_JAVA_IGNORED_ARGS=--ignore-me"],
+        },
+        {
+            "name": "mvn_not_instrumented",
+            "cmd": "mvn",
+            "expected_env": [],
+        },
+    ],
+    ids=lambda test: test["name"],
+)
+def test_injection(build_library_image, library_dockerfile, test, test_agent):
+    env = test.get("input_env", [])
+    env += ["DD_APM_RECEIVER_SOCKET=/var/run/datadog/apm.socket"]
+    logs = (
+        build_library_image.run(
+            [
+                "bash",
+                "-c",
+                test["cmd"],
+            ],
+            env=env,
+        )
+        .decode()
+        .strip()
+    )
+
+    # Opt for explicit ignoring of certain envs so that we can do an exact match on the envs
+    # This avoids accidentally injecting an env that we didn't expect.
+    def _ignore(e):
+        for name in [
+            "HOSTNAME=",
+            "PATH=",
+            "HOME=",
+            "PWD=",
+            "SHLVL=",
+            "_=",
+            "DD_INSTRUMENT_SERVICE_WITH_APM=",
+            "DD_APM_RECEIVER_SOCKET=",
+        ]:
+            if e.startswith(name):
+                return True
+        return False
+
+    # Sort the envs to make the diff more stable and easier to read
+    actual_envs = sorted([e for e in logs.split("\n") if not _ignore(e)])
+    expected_envs = sorted([e for e in test.get("expected_env", [])])
+    assert actual_envs == expected_envs
+
+    if "expected_apm_metrics" in test:
+        test_agent.wait_for_telemetry_event("generate-metrics")
+        events = [
+            e for e in test_agent.telemetry() if e["request_type"] == "generate-metrics"
+        ]
+        for m in test["expected_apm_metrics"]:
+            e = next(
+                (e for e in events if e["payload"]["series"][0]["metric"] == m["name"]),
+                None,
+            )
+            assert e is not None, f"Expected metric {m['name']} not found in telemetry"
+
+            for t in m["tags"]:
+                if t.startswith("language_name:"):
+                    assert e["application"]["language_name"] == t.split(":")[1]
+                    continue
+
+                assert any(
+                    t in s for s in e["payload"]["series"][0]["tags"]
+                ), f"Expected tag '{t}' not found in telemetry, got tags {e['payload']['series'][0]['tags']}"
