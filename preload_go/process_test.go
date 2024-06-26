@@ -568,7 +568,6 @@ func TestCle_telementrySender(t *testing.T) {
 		InstallationLocations: nil,
 		MS:                    ms,
 		Platform:              telemetry.Direct,
-		Alternatives:          nil,
 	}
 	data := []struct {
 		name            string

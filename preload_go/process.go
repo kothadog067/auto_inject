@@ -147,6 +147,15 @@ func (cle CommandLineEvaluator) telemetrySender(ctx context.Context, info teleme
 	}
 }
 
+func matchProcessor(processors []LangProcessor, props ConfigProps, pi ProcessInfo) (LangProcessor, bool) {
+	for _, p := range processors {
+		if p.Match(props, pi) {
+			return p, true
+		}
+	}
+	return nil, false
+}
+
 func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, pi ProcessInfo, cr ConfigReader) (_ ProcessInfoResult, err error) {
 	info := telemetryInfo{
 		si: telemetry.ServiceInfo{
@@ -168,21 +177,9 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		return ProcessInfoResult{}, fmt.Errorf("error loading config: %w", err)
 	}
 
-	piResult := ProcessInfoResult{
-		ProcessInfo: pi,
-		Found:       false,
-		Processor:   nil,
-	}
-
 	// Try to detect the language based on the command line, environment and config.
-	for _, p := range cle.Processors {
-		if p.Match(props, pi) {
-			piResult.Found = true
-			piResult.Processor = p
-		}
-	}
-
-	if !piResult.Found {
+	lp, ok := matchProcessor(cle.Processors, props, pi)
+	if !ok {
 		cle.Logger.Debug("cannot detect language")
 		return ProcessInfoResult{
 			ProcessInfo: pi,
@@ -190,25 +187,25 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		}, nil
 	}
 
-	if !IsInstalled(piResult.Processor.InstallationLocation()) {
-		return ProcessInfoResult{}, MissingLanguageError{Language: piResult.Processor.Name()}
-	}
+	cle.Logger.Debug(fmt.Sprintf("%v processor matched", lp.Name()))
+	info.ti.Language = lp.Name()
+	info.ti.TracerVersion = lp.Version()
 
-	cle.Logger.Debug(fmt.Sprintf("%v processor matched", piResult.Processor.Name()))
-	info.ti.Language = piResult.Processor.Name()
-	info.ti.TracerVersion = piResult.Processor.Version()
+	if !IsInstalled(lp.InstallationLocation()) {
+		return ProcessInfoResult{}, MissingLanguageError{Language: lp.Name()}
+	}
 
 	// Check if the process should be ignored
 	ff := pi.FindFile
 	if ff == nil {
 		ff = findFile
 	}
-	if piResult.Processor.Ignore(pi.Args, pi.Envs, cle.IgnoredArguments, ff) {
+	if lp.Ignore(pi.Args, pi.Envs, cle.IgnoredArguments, ff) {
 		return ProcessInfoResult{}, IgnoreError{Language: info.ti.Language}
 	}
 
 	// remove the generated service name if we shouldn't generate one
-	if props.ServiceNameGenerated && !piResult.Processor.GenerateDDService(pi.Args, pi.Envs) {
+	if props.ServiceNameGenerated && !lp.GenerateDDService(pi.Args, pi.Envs) {
 		props.ServiceProps.DDName = ""
 		props.ServiceNameGenerated = false
 	}
@@ -216,8 +213,8 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	var additionalEnvs []string
 
 	// Add the language support and configuration to the environment
-	lsEnv := piResult.Processor.LanguageSupport()
-	additionalEnvs = piResult.Processor.Configuration(config)
+	lsEnv := lp.LanguageSupport()
+	additionalEnvs = lp.Configuration(config)
 	additionalEnvs = append(additionalEnvs, lsEnv...)
 
 	// add any found DD_ENV, DD_SERVICE, DD_VERSION
@@ -234,9 +231,14 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	// add the DD_INJECTION_ENABLED env var
 	additionalEnvs = append(additionalEnvs, BuildDDInjectionEnabled(props))
 
-	piResult.ProcessInfo.Envs = cle.buildOutEnvp(pi.Envs, additionalEnvs, config.OverrideEnvVars)
-
-	return piResult, nil
+	return ProcessInfoResult{
+		ProcessInfo: ProcessInfo{
+			FileName: pi.FileName,
+			Args:     pi.Args,
+			Envs:     cle.buildOutEnvp(pi.Envs, additionalEnvs, config.OverrideEnvVars),
+		},
+		Found: true,
+	}, nil
 }
 
 func BuildDDInjectionEnabled(props ConfigProps) string {

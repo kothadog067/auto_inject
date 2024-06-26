@@ -61,21 +61,13 @@ func TestProcessor_Process(t *testing.T) {
 			Logger:       zap.NewNop(),
 			CLE: preload_go.CommandLineEvaluator{
 				Logger: zap.NewNop(),
-				Languages: map[string]preload_go.LangProcessor{
-					"java": TestJava{
-						Java: preload_go.Java{
-							Logger: zap.NewNop(),
-						},
-					},
-				},
 				InstallationLocations: map[string]string{
 					"java": "/",
 				},
 				MS: telemetry.MetricSender{
 					Client: telemetry.NewClient(telemetry.ClientConfig{URL: "foo", UnixDomainSocketPath: preload_go.UnixDomainSocketPath}, zap.NewNop()),
 				},
-				Platform:     telemetry.Docker,
-				Alternatives: nil,
+				Platform: telemetry.Docker,
 			},
 			ConfigPropsFinder: testConfigPropsFinder{},
 		},
