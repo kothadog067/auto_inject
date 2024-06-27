@@ -1,6 +1,5 @@
 ---
 version: 1
-service_language: json
 tracing_enabled: true
 health_metrics_enabled: true
 runtime_metrics_enabled: true
