@@ -701,3 +701,109 @@ func TestJava_GenerateDDService(t *testing.T) {
 		})
 	}
 }
+
+func TestPython_Match(t *testing.T) {
+	data := []struct {
+		name     string
+		execName string
+		args     []string
+		envs     []string
+		result   bool
+	}{
+		{
+			name:     "python",
+			execName: "python",
+			result:   true,
+		},
+		{
+			name:     "not python",
+			execName: "java",
+			result:   false,
+		},
+		{
+			name:     "python full path",
+			execName: "/usr/bin/python",
+			result:   true,
+		},
+		{
+			name:     "python full path with major",
+			execName: "/usr/bin/python3",
+			result:   true,
+		},
+		{
+			name:     "python full path with major/minor",
+			execName: "/usr/bin/python3.10",
+			result:   true,
+		},
+		{
+			name:     "python postfix",
+			execName: "/usr/bin/something_python",
+			result:   false,
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := Python{}.Match(ConfigProps{}, ProcessInfo{
+				FileName: d.execName,
+				Args:     d.args,
+				Envs:     d.envs,
+			})
+			if result != d.result {
+				t.Error("expected", d.result, "got", result)
+			}
+		})
+	}
+}
+
+func TestRuby_Match(t *testing.T) {
+	data := []struct {
+		name     string
+		execName string
+		args     []string
+		envs     []string
+		result   bool
+	}{
+		{
+			name:     "ruby",
+			execName: "ruby",
+			result:   true,
+		},
+		{
+			name:     "not ruby",
+			execName: "python",
+			result:   false,
+		},
+		{
+			name:     "ruby full path",
+			execName: "/usr/bin/ruby",
+			result:   true,
+		},
+		{
+			name:     "ruby full path with major",
+			execName: "/usr/bin/ruby2",
+			result:   true,
+		},
+		{
+			name:     "ruby full path with major/minor",
+			execName: "/usr/bin/ruby2.6",
+			result:   true,
+		},
+		{
+			name:     "ruby postfix",
+			execName: "/usr/bin/something_ruby",
+			result:   false,
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := Ruby{}.Match(ConfigProps{}, ProcessInfo{
+				FileName: d.execName,
+				Args:     d.args,
+				Envs:     d.envs,
+			})
+			if result != d.result {
+				t.Error("expected", d.result, "got", result)
+			}
+		})
+	}
+}

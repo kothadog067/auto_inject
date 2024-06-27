@@ -275,7 +275,7 @@ func (Python) Name() string {
 
 func (p Python) Match(_ ConfigProps, pi ProcessInfo) bool {
 	// Regular expression to match python executables (e.g., python, python2, python3.x)
-	pythonRegex := regexp.MustCompile(`python(\d+(\.\d+)?)?$`)
+	pythonRegex := regexp.MustCompile(`^python(\d+(\.\d+)?)?$`)
 	return pythonRegex.MatchString(filepath.Base(pi.FileName))
 }
 
@@ -813,7 +813,7 @@ func (Ruby) Name() string {
 }
 
 func (r Ruby) Match(_ ConfigProps, pi ProcessInfo) bool {
-	rbRegex := regexp.MustCompile(`ruby(\d+(\.\d+)?)?$`)
+	rbRegex := regexp.MustCompile(`^ruby(\d+(\.\d+)?)?$`)
 	return rbRegex.MatchString(filepath.Base(pi.FileName))
 }
 
