@@ -42,8 +42,13 @@ type DotNet struct {
 	logger *zap.Logger
 }
 
-func (DotNet) Version() string {
-	data, _ := os.ReadFile("")
+func (d DotNet) Version() string {
+	fileName := filepath.Join(d.InstallationLocation(), "version")
+	data, err := os.ReadFile(fileName)
+	if err != nil {
+		d.logger.Debug("error reading version file", zap.String("file", fileName), zap.Error(err))
+		return ""
+	}
 	return string(data)
 }
 
@@ -110,7 +115,6 @@ func (DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArgum
 			}
 		}
 	}
-
 	// does the binary contain the string Datadog.Trace.ClrProfiler.Native (this should cover all single-file deployments)
 	// if so, it's already instrumented with Datadog, ignore the process
 	if f, ok := findFile(args[0]); ok {
@@ -151,28 +155,25 @@ func (d DotNet) InstallationLocation() string {
 		if !os.IsNotExist(err) {
 			d.logger.Debug("unable to evaluate oci path", zap.Error(err))
 		}
-		path := filepath.Join(DebRPMLibraryPath, "dotnet", dotnetSO)
+		path := filepath.Join(DebRPMLibraryPath, "dotnet")
 		d.logger.Debug("using deb/rpm path", zap.String("path", path))
 		return path
 	}
-	path := filepath.Join(updaterPath, dotnetSO)
+	path := updaterPath
 	d.logger.Debug("using oci path", zap.String("path", path))
 	return path
 }
 
-func (d DotNet) LanguageSupport() ([]string, []string) {
-	return nil,
-		[]string{
-			"DD_DOTNET_TRACER_HOME=" + filepath.Dir(d.InstallationLocation()),
-			"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
-			"CORECLR_ENABLE_PROFILING=1",
-			"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
-			"CORECLR_PROFILER_PATH=" + d.InstallationLocation(),
-		}
+func (d DotNet) LanguageSupport() []string {
+	return []string{
+		"DD_DOTNET_TRACER_HOME=" + d.InstallationLocation(),
+		"CORECLR_ENABLE_PROFILING=1",
+		"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
+		"CORECLR_PROFILER_PATH=" + filepath.Join(d.InstallationLocation(), dotnetSO),
+	}
 }
 
-func (DotNet) Configuration(config Config) ([]string, []string) {
-	var outArgs []string
+func (DotNet) Configuration(config Config) []string {
 	var outEnv []string
 
 	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.Tracing)
@@ -210,7 +211,7 @@ func (DotNet) Configuration(config Config) ([]string, []string) {
 		}
 	}
 
-	return outArgs, outEnv
+	return outEnv
 }
 
 func buildTraceHeaderTags(entries []TracingHeaderTagEntry) string {
@@ -254,8 +255,13 @@ type Python struct {
 	Logger *zap.Logger
 }
 
-func (Python) Version() string {
-	data, _ := os.ReadFile("")
+func (p Python) Version() string {
+	fileName := filepath.Join(p.InstallationLocation(), "version")
+	data, err := os.ReadFile(fileName)
+	if err != nil {
+		p.Logger.Debug("error reading version file", zap.String("file", fileName), zap.Error(err))
+		return ""
+	}
 	return string(data)
 }
 
@@ -296,15 +302,13 @@ func (p Python) InstallationLocation() string {
 }
 
 // LanguageSupport sets up the environment to make the datadog python library available
-func (p Python) LanguageSupport() ([]string, []string) {
-	return nil, []string{
-		"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
+func (p Python) LanguageSupport() []string {
+	return []string{
 		"PYTHONPATH=" + p.InstallationLocation(),
 	}
 }
 
-func (Python) Configuration(config Config) ([]string, []string) {
-	var outArgs []string
+func (Python) Configuration(config Config) []string {
 	var outEnv []string
 
 	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.Tracing)
@@ -335,15 +339,20 @@ func (Python) Configuration(config Config) ([]string, []string) {
 		}
 	}
 
-	return outArgs, outEnv
+	return outEnv
 }
 
 type Node struct {
 	Logger *zap.Logger
 }
 
-func (Node) Version() string {
-	data, _ := os.ReadFile("")
+func (n Node) Version() string {
+	fileName := filepath.Join(n.InstallationLocation(), "version")
+	data, err := os.ReadFile(fileName)
+	if err != nil {
+		n.Logger.Debug("error reading version file", zap.String("file", fileName), zap.Error(err))
+		return ""
+	}
 	return string(data)
 }
 
@@ -419,25 +428,22 @@ func (n Node) InstallationLocation() string {
 		if !os.IsNotExist(err) {
 			n.Logger.Debug("unable to evaluate oci path", zap.Error(err))
 		}
-		path := filepath.Join(DebRPMLibraryPath, "nodejs", nodeInitJS)
+		path := filepath.Join(DebRPMLibraryPath, "nodejs")
 		n.Logger.Debug("using deb/rpm path", zap.String("path", path))
 		return path
 	}
-	path := filepath.Join(updaterPath, nodeInitJS)
+	path := updaterPath
 	n.Logger.Debug("using oci path", zap.String("path", path))
 	return path
 }
 
-func (n Node) LanguageSupport() ([]string, []string) {
-	return nil,
-		[]string{
-			"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
-			fmt.Sprintf(`NODE_OPTIONS=--require %s`, strings.TrimSuffix(n.InstallationLocation(), ".js")),
-		}
+func (n Node) LanguageSupport() []string {
+	return []string{
+		fmt.Sprintf(`NODE_OPTIONS=--require %s`, strings.TrimSuffix(filepath.Join(n.InstallationLocation(), nodeInitJS), ".js")),
+	}
 }
 
-func (Node) Configuration(config Config) ([]string, []string) {
-	var outArgs []string
+func (Node) Configuration(config Config) []string {
 	var outEnv []string
 
 	//if config.ProfilingEnabled {
@@ -474,17 +480,20 @@ func (Node) Configuration(config Config) ([]string, []string) {
 		}
 	}
 
-	return outArgs, outEnv
+	return outEnv
 }
-
-var ErrSkipInjection = errors.New("skip injection -- unable to adjust offset")
 
 type Java struct {
 	Logger *zap.Logger
 }
 
-func (Java) Version() string {
-	data, _ := os.ReadFile("")
+func (j Java) Version() string {
+	fileName := filepath.Join(j.InstallationLocation(), "version")
+	data, err := os.ReadFile(fileName)
+	if err != nil {
+		j.Logger.Debug("error reading version file", zap.String("file", fileName), zap.Error(err))
+		return ""
+	}
 	return string(data)
 }
 
@@ -614,30 +623,26 @@ func (j Java) InstallationLocation() string {
 		if !os.IsNotExist(err) {
 			j.Logger.Debug("unable to evaluate oci path", zap.Error(err))
 		}
-		path := filepath.Join(DebRPMLibraryPath, "java", datadogJavaAgent)
+		path := filepath.Join(DebRPMLibraryPath, "java")
 		j.Logger.Debug("using deb/rpm path", zap.String("path", path))
 		return path
 	}
-	path := filepath.Join(updaterPath, datadogJavaAgent)
+	path := updaterPath
 	j.Logger.Debug("using oci path", zap.String("path", path))
 	return path
 }
 
-func (j Java) LanguageSupport() ([]string, []string) {
-	return nil,
-		[]string{
-			// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the upload script
-			fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation()),
-			"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
-		}
+func (j Java) LanguageSupport() []string {
+	return []string{
+		// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the upload script
+		fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", filepath.Join(j.InstallationLocation(), datadogJavaAgent)),
+	}
 }
 
-func (Java) Configuration(config Config) ([]string, []string) {
-	var outArgs []string
+func (Java) Configuration(config Config) []string {
 	var outEnv []string
 
 	//if config.ProfilingEnabled {
-	//	outArgs = append(outArgs, "-XX:FlightRecorderOptions=stackdepth=256")
 	//	outEnv = append(outEnv, "DD_PROFILING_ENABLED=true")
 	//}
 
@@ -677,7 +682,7 @@ func (Java) Configuration(config Config) ([]string, []string) {
 		}
 	}
 
-	return outArgs, outEnv
+	return outEnv
 }
 
 type BuildPackJava struct {
@@ -707,13 +712,11 @@ func (BuildPackJava) Names() []string {
 	return []string{"buildpackjava"}
 }
 
-func (j BuildPackJava) LanguageSupport() ([]string, []string) {
-	return nil,
-		[]string{
-			// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the upload script
-			fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation()),
-			fmt.Sprintf("DD_TRACE_AGENT_URL=unix://%s", UnixDomainSocketPath),
-		}
+func (j BuildPackJava) LanguageSupport() []string {
+	return []string{
+		// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the upload script
+		fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", filepath.Join(j.InstallationLocation(), datadogJavaAgent)),
+	}
 }
 
 type PythonScript struct {
@@ -761,31 +764,34 @@ func (MVN) Names() []string {
 	return []string{"mvn"}
 }
 
-func (MVN) Adjust(args []string) (int, error) {
+func (j MVN) LanguageSupport() []string {
+	return []string{
+		fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation()),
+	}
+}
+
+func (m MVN) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
 	if len(args) < 2 {
-		return 0, ErrSkipInjection
+		return true
 	}
 	switch args[1] {
 	case "spring-boot:run":
-		return 1, nil
+		return false
 	}
-	return 0, ErrSkipInjection
-}
-
-func (j MVN) LanguageSupport() ([]string, []string) {
-	return nil,
-		[]string{
-			fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation()),
-			fmt.Sprintf("DD_TRACE_AGENT_URL=unix://%s", UnixDomainSocketPath),
-		}
+	return true
 }
 
 type Ruby struct {
 	logger *zap.Logger
 }
 
-func (Ruby) Version() string {
-	data, _ := os.ReadFile("")
+func (r Ruby) Version() string {
+	fileName := filepath.Join(r.InstallationLocation(), "version")
+	data, err := os.ReadFile(fileName)
+	if err != nil {
+		r.logger.Debug("error reading version file", zap.String("file", fileName), zap.Error(err))
+		return ""
+	}
 	return string(data)
 }
 
@@ -818,7 +824,7 @@ func (r Ruby) InstallationLocation() string {
 }
 
 // LanguageSupport sets up the environment to make the datadog ruby library available
-func (r Ruby) LanguageSupport() ([]string, []string) {
+func (r Ruby) LanguageSupport() []string {
 	/*
 		GEM_PATH isn't set here. Instead, it's set in the host_inject.rb file. The following lines should be present:
 			Gem.paths = {
@@ -827,14 +833,12 @@ func (r Ruby) LanguageSupport() ([]string, []string) {
 
 			ENV['GEM_PATH']=Gem.path.join(":")
 	*/
-	return nil, []string{
-		"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
+	return []string{
 		fmt.Sprintf("RUBYOPT=-r%s/host_inject", r.InstallationLocation()),
 	}
 }
 
-func (Ruby) Configuration(config Config) ([]string, []string) {
-	var outArgs []string
+func (Ruby) Configuration(config Config) []string {
 	var outEnv []string
 
 	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.Tracing)
@@ -865,7 +869,7 @@ func (Ruby) Configuration(config Config) ([]string, []string) {
 		}
 	}
 
-	return outArgs, outEnv
+	return outEnv
 }
 
 type RubyScript struct {

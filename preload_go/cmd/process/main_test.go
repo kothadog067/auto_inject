@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	_ "embed"
+	"fmt"
 	"io"
 	"os"
 	"testing"
@@ -246,48 +247,70 @@ func Test_buildConfigReader(t *testing.T) {
 	}
 }
 
+func Test_injectCmd(t *testing.T) {
+	data := []struct {
+		name     string
+		args     []string
+		env      []string
+		expected []string
+		err      error
+	}{
+		{
+			name: "wrong num args",
+			args: []string{},
+			err:  fmt.Errorf("invalid number of args, at least 1 arg (filename) is required; got 0"),
+		},
+		{
+			name: "one arg",
+			args: []string{"/bin/ls"},
+			err:  nil,
+		},
+		{
+			name: "multi arg",
+			args: []string{"/bin/ls", "-lah", "/tmp"},
+			err:  nil,
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			err := injectCmd(d.args, d.env, Config{}, zap.NewNop())
+			assert.Equal(t, d.err, err)
+		})
+	}
+
+}
+
 func Test_writeFile(t *testing.T) {
 	data := []struct {
 		name        string
-		outFilename string
-		outArgs     []string
 		outEnvp     []string
 		expectedOut string
 	}{
 		{
 			name:        "all_fields",
-			outFilename: "myfile1",
-			outArgs:     []string{"a", "b", "c"},
 			outEnvp:     []string{"x=y", "r=w"},
-			expectedOut: "\x83\xa8fileName\xc4\amyfile1\xa4args\x93\xc4\x01a\xc4\x01b\xc4\x01c\xa4envs\x92\xc4\x03x=y\xc4\x03r=w",
+			expectedOut: "\x81\xa4envs\x92\xc4\x03x=y\xc4\x03r=w",
 		},
 		{
 			name:        "all_fields_multi_line_arg",
-			outFilename: "myfile1",
-			outArgs: []string{"a", "b", `multi
-line`, "c"},
 			outEnvp:     []string{"x=y", "r=w"},
-			expectedOut: "\x83\xa8fileName\xc4\amyfile1\xa4args\x94\xc4\x01a\xc4\x01b\xc4\nmulti\nline\xc4\x01c\xa4envs\x92\xc4\x03x=y\xc4\x03r=w",
+			expectedOut: "\x81\xa4envs\x92\xc4\x03x=y\xc4\x03r=w",
 		},
 		{
 			name:        "no_args",
-			outFilename: "myfile1",
-			outArgs:     []string{},
 			outEnvp:     []string{"x=y", "r=w"},
-			expectedOut: "\x83\xa8fileName\xc4\amyfile1\xa4args\x90\xa4envs\x92\xc4\x03x=y\xc4\x03r=w",
+			expectedOut: "\x81\xa4envs\x92\xc4\x03x=y\xc4\x03r=w",
 		},
 		{
 			name:        "no_env",
-			outFilename: "myfile1",
-			outArgs:     []string{"a", "b", "c"},
 			outEnvp:     []string{},
-			expectedOut: "\x83\xa8fileName\xc4\amyfile1\xa4args\x93\xc4\x01a\xc4\x01b\xc4\x01c\xa4envs\x90",
+			expectedOut: "\x81\xa4envs\x90",
 		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			r, w, _ := os.Pipe()
-			writeProcessOutput(w, d.outFilename, d.outArgs, d.outEnvp)
+			writeProcessOutput(w, d.outEnvp)
 			w.Close()
 
 			var buf bytes.Buffer

@@ -34,13 +34,12 @@ func (ie IgnoreError) Error() string {
 }
 
 type LangProcessor interface {
-	// LanguageSupport returns a slice of command line arguments and a slice of environment variables
-	// that are needed to enable language support
-	LanguageSupport() (args []string, envs []string)
+	// LanguageSupport returns a slice of environment variables that are needed to enable language support
+	LanguageSupport() (envs []string)
 
 	// Configuration takes in the loaded [Config] and converts the configuration to the command
-	// line arguments and environment variables for this language
-	Configuration(config Config) ([]string, []string)
+	// environment variables for this language
+	Configuration(config Config) []string
 
 	// Names returns a slice of the names of the launching process
 	Names() []string
@@ -55,10 +54,6 @@ type LangProcessor interface {
 type ExtendedProcessor interface {
 	LangProcessor
 	Match(props ConfigProps, pi ProcessInfo) bool
-}
-
-type Adjuster interface {
-	Adjust(args []string) (int, error)
 }
 
 type IgnoredArguments struct {
@@ -158,20 +153,9 @@ func (cle CommandLineEvaluator) telemetrySender(ctx context.Context, info teleme
 	}
 }
 
-func (cle CommandLineEvaluator) findLangAndOffset(configLanguage string, props ConfigProps, pi ProcessInfo) offsetInfo {
+func (cle CommandLineEvaluator) findLangAndOffset(props ConfigProps, pi ProcessInfo) offsetInfo {
 	offsetInfo := findOffset(pi.Args)
 	cle.Logger.Debug("offset info found", zap.Any("offsetInfo", offsetInfo))
-
-	if offsetInfo.language == "" && configLanguage != "" {
-		cle.Logger.Debug("no language found, using config language",
-			zap.String("config_val", configLanguage))
-		offsetInfo.language = configLanguage
-	} else if offsetInfo.language != "" && configLanguage != "" {
-		// log that what was specified in the config didn't match what was found
-		cle.Logger.Debug("overriding config language",
-			zap.String("config_val", configLanguage),
-			zap.String("found_val", offsetInfo.language))
-	}
 
 	// if we can't figure out a language from the command line, try alternate methods
 	if offsetInfo.language == "" {
@@ -208,7 +192,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		return ProcessInfoResult{}, fmt.Errorf("error loading config: %w", err)
 	}
 
-	offsetInfo := cle.findLangAndOffset(config.ServiceLanguage, props, pi)
+	offsetInfo := cle.findLangAndOffset(props, pi)
 	// if we can't figure out a language, we can't Process, so let's just return without an error, but
 	// with found set to false
 	if offsetInfo.language == "" {
@@ -248,26 +232,22 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		props.ServiceNameGenerated = false
 	}
 
-	var newArgs []string
 	var additionalEnvs []string
 	if offsetInfo.pos == -1 {
 		// if this happens, we can set environment variables (based on the value set for the language property of the config),
 		// but we can't fix the command line. This allows us to support .NET processes that aren't started with the
 		// .net launcher and Go/C++ processes that are instrumented manually, but need to be configured.
-		_, lsEnv := lp.LanguageSupport()
-		_, additionalEnvs = lp.Configuration(config)
+		lsEnv := lp.LanguageSupport()
+		additionalEnvs = lp.Configuration(config)
 		additionalEnvs = append(additionalEnvs, lsEnv...)
-		newArgs = pi.Args
 	} else {
-		var replaceArgs []string
-		replaceArgs, additionalEnvs, err = buildArgsAndEnv(pi.Args[offsetInfo.pos:], config, lp)
+		additionalEnvs, err = buildEnv(config, lp)
 		if err != nil {
 			return ProcessInfoResult{
 				ProcessInfo: pi,
 				Found:       false,
 			}, err
 		}
-		newArgs = append(pi.Args[:offsetInfo.pos], replaceArgs...)
 	}
 
 	// add any found DD_ENV, DD_SERVICE, DD_VERSION
@@ -294,7 +274,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 
 	return ProcessInfoResult{
 		ProcessInfo: ProcessInfo{
-			Args:     newArgs,
+			Args:     pi.Args,
 			Envs:     outEnvp,
 			FileName: pi.FileName,
 			FindFile: pi.FindFile,
@@ -410,35 +390,15 @@ func IsInstalled(path string) bool {
 	return false
 }
 
-func buildArgsAndEnv(args []string, config Config, lp LangProcessor) ([]string, []string, error) {
+func buildEnv(config Config, lp LangProcessor) ([]string, error) {
 	var outEnv []string
-	var newArgs []string
 
-	lsArgs, lsEnv := lp.LanguageSupport()
-	configArgs, configEnv := lp.Configuration(config)
+	lsEnv := lp.LanguageSupport()
+	configEnv := lp.Configuration(config)
 
 	outEnv = append(outEnv, lsEnv...)
 	outEnv = append(outEnv, configEnv...)
-
-	newArgs = append(newArgs, lsArgs...)
-	newArgs = append(newArgs, configArgs...)
-
-	var outArgs []string
-	var inArgs = args
-	additionalOffset := 0
-	if doAdjust, ok := lp.(Adjuster); ok {
-		var err error
-		additionalOffset, err = doAdjust.Adjust(inArgs)
-		if err != nil {
-			return nil, nil, err
-		}
-	}
-	outArgs = make([]string, 0, len(inArgs)+len(newArgs))
-	outArgs = append(outArgs, inArgs[:additionalOffset+1]...)
-	outArgs = append(outArgs, newArgs...)
-	outArgs = append(outArgs, inArgs[additionalOffset+1:]...)
-
-	return outArgs, outEnv, nil
+	return outEnv, nil
 }
 
 /*

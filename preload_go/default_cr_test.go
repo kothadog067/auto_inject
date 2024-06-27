@@ -121,7 +121,6 @@ func TestCLIEvaluator_Process(t *testing.T) {
 					FileName: "java",
 					Args:     []string{"java", "-jar", "Foo.jar"},
 					Envs: []string{
-						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 						"DD_TRACE_ENABLED=true",
 						"DD_LOGS_INJECTION=true",
 						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
@@ -165,7 +164,6 @@ func TestCLIEvaluator_Process(t *testing.T) {
 					Args:     []string{"node", "index.js"},
 					Envs: []string{
 						"DD_RUNTIME_METRICS_ENABLED=true",
-						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 						"DD_TRACING_ENABLED=true",
 						"DD_LOGS_INJECTION=true",
 						"DD_TAGS=_dd.injection.mode:docker",
@@ -211,7 +209,6 @@ func TestCLIEvaluator_Process(t *testing.T) {
 						"DD_LOGS_INJECTION=true",
 						"DD_RUNTIME_METRICS_ENABLED=true",
 						"DD_DOTNET_TRACER_HOME=" + LibrariesInstallBase + "/dotnet",
-						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 						"DD_TRACE_ENABLED=true",
 						"DD_TAGS=_dd.injection.mode:docker",
 						"CORECLR_ENABLE_PROFILING=1",
@@ -238,7 +235,6 @@ func TestCLIEvaluator_Process(t *testing.T) {
 					Args:     []string{"python3", "app.py"},
 					Envs: []string{
 						"DD_TAGS=_dd.injection.mode:docker",
-						"DD_TRACE_AGENT_URL=unix:///opt/datadog/apm/inject/run/apm.socket",
 						"PYTHONPATH=" + LibrariesInstallBase + "/python",
 						"DD_TRACE_ENABLED=true",
 						"DD_LOGS_INJECTION=true",
@@ -298,7 +294,6 @@ func TestCLIEvaluator_Process(t *testing.T) {
 //				"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
 //				"CORECLR_PROFILER_PATH=" + LibrariesInstallBase + "/dotnet/Datadog.Trace.ClrProfiler.Native.so",
 //				"DD_DOTNET_TRACER_HOME=" + LibrariesInstallBase + "/dotnet",
-//				"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 //				"DD_TRACE_SAMPLE_RATE=1",
 //			},
 //		},
@@ -312,7 +307,6 @@ func TestCLIEvaluator_Process(t *testing.T) {
 //				"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
 //				"CORECLR_PROFILER_PATH=" + LibrariesInstallBase + "/dotnet/Datadog.Trace.ClrProfiler.Native.so",
 //				"DD_DOTNET_TRACER_HOME=" + LibrariesInstallBase + "/dotnet",
-//				"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 //				"DD_TRACE_SAMPLE_RATE=1",
 //			},
 //		},
@@ -386,7 +380,6 @@ func TestCLIEvaluator_Process(t *testing.T) {
 //			singleString: true,
 //			expectedArgs: []string{"nodemon --require " + LibrariesInstallBase + "/nodejs/node_modules/dd-trace/init index.js"},
 //			expectedEnv: []string{
-//				"DD_TRACE_AGENT_URL=unix:" + UnixDomainSocketPath,
 //				"DD_LOGS_INJECTION=true",
 //				"DD_TRACE_SAMPLE_RATE=1",
 //				"DD_PROFILING_ENABLED=true",
@@ -398,7 +391,6 @@ func TestCLIEvaluator_Process(t *testing.T) {
 //			singleString: false,
 //			expectedArgs: []string{"nodemon", "--require", LibrariesInstallBase + "/nodejs/node_modules/dd-trace/init", "index.js"},
 //			expectedEnv: []string{
-//				"DD_TRACE_AGENT_URL=unix:" + UnixDomainSocketPath,
 //				"DD_LOGS_INJECTION=true",
 //				"DD_TRACE_SAMPLE_RATE=1",
 //				"DD_PROFILING_ENABLED=true",
@@ -433,7 +425,6 @@ func TestCLIEvaluator_Process(t *testing.T) {
 //			singleString: true,
 //			expectedArgs: []string{"java -javaagent:" + LibrariesInstallBase + "/java/dd-java-agent.jar -XX:FlightRecorderOptions=stackdepth=256 -jar Foo.jar"},
 //			expectedEnv: []string{
-//				"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 //				"DD_LOGS_INJECTION=true",
 //				"DD_TRACE_SAMPLE_RATE=1",
 //				"DD_PROFILING_ENABLED=true",
@@ -445,7 +436,6 @@ func TestCLIEvaluator_Process(t *testing.T) {
 //			singleString: false,
 //			expectedArgs: []string{"java", "-javaagent:" + LibrariesInstallBase + "/java/dd-java-agent.jar", "-XX:FlightRecorderOptions=stackdepth=256", "-jar", "Foo.jar"},
 //			expectedEnv: []string{
-//				"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 //				"DD_LOGS_INJECTION=true",
 //				"DD_TRACE_SAMPLE_RATE=1",
 //				"DD_PROFILING_ENABLED=true",
@@ -509,7 +499,6 @@ func TestCLIEvaluator_Process(t *testing.T) {
 //					FileName: "java",
 //					Args:     []string{"java", "-javaagent:" + LibrariesInstallBase + "/java/dd-java-agent.jar", "-XX:FlightRecorderOptions=stackdepth=256", "-jar", "Foo.jar"},
 //					Envs: []string{
-//						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 //						"DD_LOGS_INJECTION=true",
 //						"DD_TRACE_SAMPLE_RATE=1",
 //						"DD_PROFILING_ENABLED=true",
@@ -553,7 +542,6 @@ func TestCLIEvaluator_Process(t *testing.T) {
 //						"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
 //						"CORECLR_PROFILER_PATH=" + LibrariesInstallBase + "/dotnet/Datadog.Trace.ClrProfiler.Native.so",
 //						"DD_DOTNET_TRACER_HOME=" + LibrariesInstallBase + "/dotnet",
-//						"DD_TRACE_AGENT_URL=unix://" + UnixDomainSocketPath,
 //						"DD_TRACE_SAMPLE_RATE=1",
 //					},
 //				},
@@ -575,7 +563,6 @@ func TestCLIEvaluator_Process(t *testing.T) {
 //					FileName: "node",
 //					Args:     []string{"nodemon", "--require", LibrariesInstallBase + "/nodejs/node_modules/dd-trace/init", "index.js"},
 //					Envs: []string{
-//						"DD_TRACE_AGENT_URL=unix:" + UnixDomainSocketPath,
 //						"DD_LOGS_INJECTION=true",
 //						"DD_TRACE_SAMPLE_RATE=1",
 //						"DD_PROFILING_ENABLED=true",
@@ -599,7 +586,6 @@ func TestCLIEvaluator_Process(t *testing.T) {
 //					FileName: "node",
 //					Args:     []string{"sh", "-c", "nodemon --require " + LibrariesInstallBase + "/nodejs/node_modules/dd-trace/init index.js"},
 //					Envs: []string{
-//						"DD_TRACE_AGENT_URL=unix:" + UnixDomainSocketPath,
 //						"DD_LOGS_INJECTION=true",
 //						"DD_TRACE_SAMPLE_RATE=1",
 //						"DD_PROFILING_ENABLED=true",

@@ -11,6 +11,9 @@ variables:
     description: "Specify the datadog-apm-inject version"
   ALL_PACKAGE_VERSION:
     description: "Specify datadog-apm-library-all version"
+  AUTO_RELEASE_STAGING: "false"
+  AUTO_RELEASE_PROD_BETA: "false"
+  AUTO_RELEASE_PROD_STABLE: "false"
 
 stages:
   - build

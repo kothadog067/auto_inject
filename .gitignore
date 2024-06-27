@@ -14,3 +14,4 @@ deb-sign
 target
 .venv
 *.pyc
+/venv

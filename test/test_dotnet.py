@@ -17,6 +17,7 @@ RUN dotnet restore
 RUN dotnet build /App
 """
 
+
 def injetor_oci_dotnet_migration():
     return f"""
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build-env
@@ -30,6 +31,7 @@ RUN dotnet restore
 RUN dotnet build /App
 """
 
+
 @pytest.mark.parametrize("library_dockerfile", [dotnet_image()])
 def test_dotnet_injected(build_library_image, library_dockerfile):
     logs = build_library_image.run(
@@ -40,6 +42,7 @@ def test_dotnet_injected(build_library_image, library_dockerfile):
         ]
     )
     assert b"Datadog.Trace.dll" in logs
+
 
 @pytest.mark.parametrize("library_dockerfile", [injetor_oci_dotnet_migration()])
 def test_dotnet_oci_migration(build_library_image, library_dockerfile):
