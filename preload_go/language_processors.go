@@ -58,13 +58,7 @@ func (DotNet) Name() string {
 }
 
 func (d DotNet) Match(_ ConfigProps, pi ProcessInfo) bool {
-	name := filepath.Base(pi.FileName)
-	for _, x := range []string{"dotnet"} {
-		if name == x {
-			return true
-		}
-	}
-	return false
+	return filepath.Base(pi.FileName) == "dotnet"
 }
 
 func (DotNet) GenerateDDService([]string, []string) bool {
