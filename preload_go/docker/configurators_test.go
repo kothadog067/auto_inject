@@ -51,7 +51,7 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 			Options:     []string{"bind"}},
 		)
 	}
-	envs := []string{"DD_CONFIG_SOURCES=BASIC", "DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=true", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=stderr", "DD_GENERATE_DD_SERVICE=true", "DD_SERVICE=java", "DD_INJECTION_ENABLED=tracer,service_name"}
+	envs := []string{"DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=true", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=stderr", "DD_GENERATE_DD_SERVICE=true", "DD_SERVICE=java", "DD_INJECTION_ENABLED=tracer,service_name"}
 	// if the dogstatsd socket is on this machine, add it to the list of mounts
 	if _, err := os.Stat(preload_go.DogstatsDSocketPath); err == nil {
 		mounts = slices.Insert(mounts, 1, specs.Mount{
@@ -307,7 +307,7 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 	props := preload_go.ConfigProps{}
 	var envVars []string
 	var args []string
-	commonEnvs := []string{"DD_CONFIG_SOURCES=", "DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=false", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=", "DD_GENERATE_DD_SERVICE=false"}
+	commonEnvs := []string{"DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=false", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=", "DD_GENERATE_DD_SERVICE=false"}
 	data := []struct {
 		name     string
 		isAlpine bool

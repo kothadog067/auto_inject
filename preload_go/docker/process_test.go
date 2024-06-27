@@ -160,7 +160,6 @@ func TestProcessor_Process(t *testing.T) {
 					Env: []string{
 						"FOO=BAR",
 						"DD_API_KEY=asdf",
-						"DD_CONFIG_SOURCES=BASIC",
 						"DD_ENV=dev",
 						"DD_APM_INSTRUMENTATION_DEBUG=false",
 						"DD_INJECT_SENDER_TYPE=docker",

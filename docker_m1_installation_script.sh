@@ -101,11 +101,11 @@ cd ../calendar/
 cd ../node-notes-app/
 npm install
 cd ../notes/
-DD_CONFIG_SOURCES=BASIC java -jar target/notes-0.0.1-SNAPSHOT.jar &
+java -jar target/notes-0.0.1-SNAPSHOT.jar &
 cd ../calendar/
-DD_CONFIG_SOURCES=BASIC java -jar target/calendar-0.0.1-SNAPSHOT.jar &
+java -jar target/calendar-0.0.1-SNAPSHOT.jar &
 cd ../node-notes-app/
-DD_CONFIG_SOURCES=BASIC node index.js &
+node index.js &
 
 # run some commands 
 curl localhost:4000/api/notes
