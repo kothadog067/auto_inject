@@ -70,7 +70,7 @@ def ubuntu_multi_exec_image():
 FROM ubuntu:22.04
 RUN apt-get update && apt-get install -y python3
 {DATADOG_INSTALLER_UBUNTU}
-RUN apt-get install -y datadog-apm-library-python
+RUN apt-get install -y datadog-apm-library-python={python_library_version()}-1
 RUN ln -s /usr/bin/python3 /usr/bin/python
 """
 
