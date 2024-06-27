@@ -26,8 +26,6 @@ type Config struct {
 	Runtimes []string `yaml:"runtimes"`
 	// OutputPaths defines the places where logs are written. Can be specified as "stdout", "stderr", or a file path (absolute or relative)
 	OutputPaths []string `yaml:"output_paths"`
-	// ConfigSources holds the ordered list of from where configurations can be loaded
-	ConfigSources string `yaml:"config_sources"`
 	// Env is the environment (analog of DD_ENV)
 	Env string `yaml:"env"`
 	// Host is the location of the docker.socket (if not specified, defaults to client.DefaultDockerHost)
@@ -39,7 +37,7 @@ type Config struct {
 	//  - the short name of an image with version
 	//  - the short name of an image without version
 	//
-	// An image that doesn't match any list configuration uses ConfigSources for its config.
+	// An image that doesn't match any list configuration uses the default config.
 	ImageConfigs []preload_go.NamedConfig `yaml:"image_configs"`
 
 	// GenerateDDService indicates whether the injection library should generate a DD service
@@ -60,7 +58,6 @@ func GetDefaultConfig() Config {
 			dockerRuncExecutableName,
 			runcExecutableName,
 		},
-		ConfigSources:     "BASIC",
 		Host:              dockerHost,
 		GenerateDDService: true,
 	}

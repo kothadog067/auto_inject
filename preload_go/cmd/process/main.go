@@ -24,28 +24,10 @@ import (
 )
 
 const (
-	// configSources is the env var that specifies where the config should be loaded from.
-	//
-	// The valid values are:
-	//
-	//   - REMOTE - load from remote config (not implemented yet)
-	//   - BLOB:URL - load from a blob store located at URL
-	//   - LOCAL:PATH - load from a local file located at PATH
-	//   - BASIC - (default) use hard-coded default values
-	//   - OFF -  do nothing
-	//
-	// Values can be separated by semicolons to indicate multiple possible locations. The first one that
-	// returns without an error will be used. Configuration is never merged across configuration sources.
-	//
-	// If the environment variable is _not_ supplied, the values in /etc/datadog-agent/inject/host_config.yaml
-	// are used.
-	//
-	// If /etc/datadog-agent/inject/host_config.yaml is not present, BASIC configuration is applied.
 	// ignoredProcesses: to set a list of processes(seperated by comma) to be ignored from instrumentation.
 	//					 We can use file path simple regex https://pkg.go.dev/path/filepath@go1.21.6#Match
 	//					 We support double star (**) matches in golang's path.Match. See https://github.com/bmatcuk/doublestar
 	// Use <lag>IgnoredArgs to set a list of arguments(seperated by comma). If a <lang> command contains one of these args the process will be ignored from instrumentation.
-	configSources     = "DD_CONFIG_SOURCES"
 	debug             = "DD_APM_INSTRUMENTATION_DEBUG"
 	outputPaths       = "DD_APM_INSTRUMENTATION_OUTPUT_PATHS"
 	ignoredProcesses  = "DD_IGNORED_PROCESSES"
@@ -150,7 +132,8 @@ func main() {
 		}
 		return
 	}
-	cr := buildConfigReader(logger, cfg, os.Getenv(configSources))
+	var cr preload_go.ConfigReader
+	cr = preload_go.DefaultConfigReader{}
 	if cr == nil {
 		logger.Debug("not injecting; configuration set to off")
 		// write output file and exit
@@ -204,53 +187,20 @@ func main() {
 	}
 }
 
-func buildConfigReader(logger *zap.Logger, cfg Config, configSources string) preload_go.ConfigReader {
-	var cr preload_go.ConfigReader
-	// if the configSources environment variable was set, use that
-	// if not, use what we have in the config file
-	if configSources != "" {
-		return preload_go.BuildConfigReader(logger, configSources)
-	}
-	if cfg.ConfigSources != "" {
-		cr = preload_go.BuildConfigReader(logger, cfg.ConfigSources)
-	} else {
-		logger.Debug("no config override provided; using default config")
-		cr = preload_go.DefaultConfigReader{}
-	}
-
-	if cfg.ServiceConfigs != nil {
-		cr = preload_go.MultiServiceConfigReader{
-			ServiceConfigs: cfg.ServiceConfigs,
-			Default:        cr,
-		}
-	}
-	return cr
-}
-
 type Config struct {
 	LogLevel          string                      `yaml:"log_level"`
 	OutputPaths       []string                    `yaml:"output_paths"`
 	Env               string                      `yaml:"env"`
-	ConfigSources     string                      `yaml:"config_sources"`
 	ServiceConfigs    []preload_go.NamedConfig    `yaml:"service_configs"`
 	IgnoredProcesses  []string                    `yaml:"ignored_processes"`
 	IgnoredArguments  preload_go.IgnoredArguments `yaml:"ignored_arguments"`
 	GenerateDDService bool                        `yaml:"generate_dd_service"`
 }
 
-var positive = map[string]bool{
-	"TRUE": true,
-	"true": true,
-	"1":    true,
-	"Y":    true,
-	"y":    true,
-}
-
 func getDefaultConfig() Config {
 	return Config{
 		LogLevel:          "off",
 		OutputPaths:       []string{"stderr"},
-		ConfigSources:     "BASIC",
 		Env:               "",
 		GenerateDDService: true,
 	}

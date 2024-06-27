@@ -4,7 +4,6 @@ output_paths:
   - stderr
 env: dev
 generate_dd_service: true
-config_sources: BASIC
 ignored_processes:
   - /**/myprocess # Ignore myprocess for any location
   - '**/myprocess' # Ignore myprocess for any location. It's the same as the previous line, but with single quotes (yml format)

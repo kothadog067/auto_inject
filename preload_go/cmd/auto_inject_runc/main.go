@@ -41,7 +41,8 @@ func main() {
 
 	id := os.Args[len(os.Args)-1]
 
-	cr := buildConfigReader(logger, cfg)
+	var cr preload_go.ConfigReader
+	cr = preload_go.DefaultConfigReader{}
 
 	cle := preload_go.NewCommandLineEvaluator(logger, "http://localhost/telemetry/proxy/api/v2/apmtelemetry", telemetry.Docker, preload_go.IgnoredArguments{})
 
@@ -73,23 +74,6 @@ func main() {
 			logger.Error("error", zap.Error(err))
 		}
 	}
-}
-
-func buildConfigReader(logger *zap.Logger, cfg docker.Config) preload_go.ConfigReader {
-	var cr preload_go.ConfigReader
-	if cfg.ConfigSources == "" {
-		logger.Debug("no config specified; using default config")
-		cr = preload_go.DefaultConfigReader{}
-	} else {
-		cr = preload_go.BuildConfigReader(logger, cfg.ConfigSources)
-	}
-	if cfg.ImageConfigs != nil {
-		cr = docker.MultiImageConfigReader{
-			ImageConfigs: cfg.ImageConfigs,
-			Default:      cr,
-		}
-	}
-	return cr
 }
 
 func configureLogger(cfg docker.Config) (*zap.Logger, error) {

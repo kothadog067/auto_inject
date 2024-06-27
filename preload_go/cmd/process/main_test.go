@@ -7,8 +7,6 @@ import (
 	"os"
 	"testing"
 
-	"go.uber.org/zap"
-
 	"github.com/stretchr/testify/assert"
 
 	"github.com/datadog/preload_go"
@@ -30,7 +28,6 @@ func Test_getConfig(t *testing.T) {
 				OutputPaths:       []string{"stderr"},
 				Env:               "dev",
 				GenerateDDService: true,
-				ConfigSources:     "BASIC",
 				IgnoredProcesses:  []string{"/**/myprocess", "**/myprocess", "/home/myuser/myprocess", "/home/myuser/*"},
 				IgnoredArguments:  preload_go.IgnoredArguments{Java: []string{"-D1", "-D2"}, Node: []string{"-node1", "-node2"}, DotNet: []string{"-dotnet1", "-dotnet2"}, Python: []string{"-python1", "-python2"}, Ruby: []string{"-ruby1", "-ruby2"}},
 				ServiceConfigs: []preload_go.NamedConfig{
@@ -73,7 +70,6 @@ func Test_getConfig(t *testing.T) {
 			config: Config{
 				LogLevel:          "debug",
 				OutputPaths:       []string{"stderr"},
-				ConfigSources:     "BASIC",
 				GenerateDDService: true,
 			},
 		},
@@ -89,7 +85,6 @@ func Test_getConfig(t *testing.T) {
 				LogLevel:          "debug",
 				Env:               "dev1",
 				OutputPaths:       []string{"stderr"},
-				ConfigSources:     "BASIC",
 				GenerateDDService: true,
 			},
 		},
@@ -100,7 +95,6 @@ func Test_getConfig(t *testing.T) {
 				LogLevel:          "debug",
 				Env:               "dev1",
 				OutputPaths:       []string{"stderr"},
-				ConfigSources:     "BASIC",
 				GenerateDDService: true,
 			},
 		},
@@ -109,137 +103,6 @@ func Test_getConfig(t *testing.T) {
 		t.Run(d.name, func(t *testing.T) {
 			cfg := getConfig(d.fileName)
 			if diff := cmp.Diff(cfg, d.config); diff != "" {
-				t.Error(diff)
-			}
-		})
-	}
-}
-
-func Test_buildConfigReader(t *testing.T) {
-	data := []struct {
-		name   string
-		envVar string
-		cfg    Config
-		cr     preload_go.ConfigReader
-	}{
-		{
-			name:   "all_set",
-			envVar: "LOCAL:/foo/bar",
-			cfg: Config{
-				ConfigSources:    "BASIC",
-				IgnoredProcesses: []string{},
-				ServiceConfigs: []preload_go.NamedConfig{
-					{
-						Name: ".*",
-						Config: preload_go.Config{
-							Version: 1,
-						},
-					},
-				},
-			},
-			cr: preload_go.DocumentConfigReader{
-				Path: "/foo/bar",
-			},
-		},
-		{
-			name:   "all_set_env_off",
-			envVar: "OFF",
-			cfg: Config{
-				ConfigSources:    "BASIC",
-				IgnoredProcesses: []string{},
-				ServiceConfigs: []preload_go.NamedConfig{
-					{
-						Name: ".*",
-						Config: preload_go.Config{
-							Version: 1,
-						},
-					},
-				},
-			},
-			cr: nil,
-		},
-		{
-			name:   "cfg_cs_set",
-			envVar: "",
-			cfg: Config{
-				ConfigSources: "OFF",
-			},
-			cr: nil,
-		},
-		{
-			name:   "cfg_cs_service_configs_set",
-			envVar: "",
-			cfg: Config{
-				ConfigSources:    "LOCAL:/foo/bar",
-				IgnoredProcesses: []string{},
-				ServiceConfigs: []preload_go.NamedConfig{
-					{
-						Name: ".*",
-						Config: preload_go.Config{
-							Version: 1,
-						},
-					},
-				},
-			},
-			cr: preload_go.MultiServiceConfigReader{
-				ServiceConfigs: []preload_go.NamedConfig{
-					{
-						Name: ".*",
-						Config: preload_go.Config{
-							Version: 1,
-						},
-					},
-				},
-				Default: preload_go.DocumentConfigReader{
-					Path: "/foo/bar",
-				},
-			},
-		},
-		{
-			name:   "cfg_service_configs_set",
-			envVar: "",
-			cfg: Config{
-				ServiceConfigs: []preload_go.NamedConfig{
-					{
-						Name: ".*",
-						Config: preload_go.Config{
-							Version: 1,
-						},
-					},
-				},
-			},
-			cr: preload_go.MultiServiceConfigReader{
-				ServiceConfigs: []preload_go.NamedConfig{
-					{
-						Name: ".*",
-						Config: preload_go.Config{
-							Version: 1,
-						},
-					},
-				},
-				Default: preload_go.DefaultConfigReader{},
-			},
-		},
-		{
-			name:   "nothing_set",
-			envVar: "",
-			cfg:    Config{},
-			cr:     preload_go.DefaultConfigReader{},
-		},
-		{
-			name:   "env_set",
-			envVar: "BLOB:/foo/bar",
-			cfg:    Config{},
-			cr: preload_go.BucketConfigReader{
-				Url: "/foo/bar",
-			},
-		},
-	}
-	logger := zap.NewNop()
-	for _, d := range data {
-		t.Run(d.name, func(t *testing.T) {
-			cr := buildConfigReader(logger, d.cfg, d.envVar)
-			if diff := cmp.Diff(cr, d.cr); diff != "" {
 				t.Error(diff)
 			}
 		})

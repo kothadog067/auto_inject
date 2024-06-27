@@ -217,7 +217,6 @@ func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProp
 	// need to create a mount for each potential config path on local disk.
 	injectMounts = append(injectMounts, d.buildLocalDocMounts(props)...)
 	additionalEnvs = append(additionalEnvs, []string{
-		fmt.Sprintf("DD_CONFIG_SOURCES=%s", d.Cfg.ConfigSources),
 		// make sure that the host injector labels this as docker, since it's in a container
 		fmt.Sprintf("DD_INJECT_SENDER_TYPE=%s", telemetry.Docker),
 		fmt.Sprintf("DD_APM_INSTRUMENTATION_DEBUG=%v", strings.EqualFold(d.Cfg.LogLevel, "debug")),

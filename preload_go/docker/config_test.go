@@ -36,14 +36,12 @@ func TestGetConfig(t *testing.T) {
 	"log_level": "debug",
 	"runtimes": ["asdf", "zxcv"],
 	"output_paths": ["qwerty"],
-	"config_sources": "BASIC"
 }
 `,
 			cfg: Config{
 				LogLevel:          "debug",
 				Runtimes:          []string{"asdf", "zxcv"},
 				OutputPaths:       []string{"qwerty"},
-				ConfigSources:     "BASIC",
 				Host:              dockerHost,
 				GenerateDDService: true,
 			},
@@ -58,13 +56,11 @@ runtimes:
 - zxcv
 output_paths:
 - qwerty
-config_sources: BASIC
 `,
 			cfg: Config{
 				LogLevel:          "debug",
 				Runtimes:          []string{"asdf", "zxcv"},
 				OutputPaths:       []string{"qwerty"},
-				ConfigSources:     "BASIC",
 				Host:              dockerHost,
 				GenerateDDService: true,
 			},
@@ -74,13 +70,11 @@ config_sources: BASIC
 			file: `
 ---
 log_level: debug
-config_sources: BASIC
 `,
 			cfg: Config{
 				LogLevel:          "debug",
 				Runtimes:          []string{"docker-runc", "runc"},
 				OutputPaths:       []string{"stderr"},
-				ConfigSources:     "BASIC",
 				Host:              dockerHost,
 				GenerateDDService: true,
 			},
@@ -90,14 +84,12 @@ config_sources: BASIC
 			file: `
 ---
 log_level: debug
-config_sources: BASIC
 docker_socket: unix:///foo/bar/docker.socket
 `,
 			cfg: Config{
 				LogLevel:          "debug",
 				Runtimes:          []string{"docker-runc", "runc"},
 				OutputPaths:       []string{"stderr"},
-				ConfigSources:     "BASIC",
 				Host:              "unix:///foo/bar/docker.socket",
 				GenerateDDService: true,
 			},
@@ -107,14 +99,12 @@ docker_socket: unix:///foo/bar/docker.socket
 			file: `
 ---
 log_level: debug
-config_sources: BASIC
 docker_socket: /foo/bar/docker.socket
 `,
 			cfg: Config{
 				LogLevel:          "debug",
 				Runtimes:          []string{"docker-runc", "runc"},
 				OutputPaths:       []string{"stderr"},
-				ConfigSources:     "BASIC",
 				Host:              "unix:///foo/bar/docker.socket",
 				GenerateDDService: true,
 			},
@@ -124,7 +114,6 @@ docker_socket: /foo/bar/docker.socket
 			file: `
 ---
 log_level: debug
-config_sources: BASIC
 image_configs:
 - name: github.com/datadog/image:tag
   config:
@@ -149,7 +138,6 @@ image_configs:
 				LogLevel:          "debug",
 				Runtimes:          []string{"docker-runc", "runc"},
 				OutputPaths:       []string{"stderr"},
-				ConfigSources:     "BASIC",
 				GenerateDDService: true,
 				Host:              dockerHost,
 				ImageConfigs: []preload_go.NamedConfig{

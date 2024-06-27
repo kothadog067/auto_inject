@@ -155,9 +155,6 @@ func BuildConfigReader(logger *zap.Logger, location string) ConfigReader {
 	case "BASIC":
 		logger.Debug("basic config found")
 		return DefaultConfigReader{}
-	case "BLOB":
-		logger.Debug("blob config found", zap.String("url", url))
-		return BucketConfigReader{Url: url}
 	case "LOCAL":
 		logger.Debug("local config found", zap.String("path", url))
 		return DocumentConfigReader{

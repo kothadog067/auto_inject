@@ -30,7 +30,6 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 		Cfg: Config{
 			LogLevel:          "debug",
 			OutputPaths:       []string{"stderr"},
-			ConfigSources:     "BASIC",
 			GenerateDDService: true,
 		}, ConfigReader: preload_go.DefaultConfigReader{}, Logger: logger, CLE: cle}
 	cmdLine := []string{"/usr/local/bin/java.sh", "-jar", "./app.jar", "--port=80"}
