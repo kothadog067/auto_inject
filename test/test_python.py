@@ -81,10 +81,9 @@ RUN ln -s /usr/bin/python3 /usr/bin/python
 )
 def test_diff_execs(build_library_image, library_dockerfile, exec, test_agent):
     logs = build_library_image.run(
-        ["bash", "-c", f"{exec} -c 'import ddtrace; print(ddtrace)'"]
+        ["bash", "-c", f"{exec} -c 'import ddtrace; print(ddtrace)'"],
+        env={"DD_APM_RECEIVER_SOCKET": "/var/run/datadog/apm.socket"},
     )
-    telemetry_reqs = test_agent.telemetry()
+    telemetry_req = test_agent.wait_for_telemetry_event("generate-metrics")
     assert b"<module 'ddtrace'" in logs
-    assert (
-        telemetry_reqs[0]["application"]["tracer_version"] == python_library_version()
-    )
+    assert telemetry_req["application"]["tracer_version"] == python_library_version()

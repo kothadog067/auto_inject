@@ -52,7 +52,6 @@ def test_java_oci_migration(build_library_image, library_dockerfile):
     assert b"datadog.trace" in logs
 
 
-
 @pytest.mark.parametrize("library_dockerfile", [ubuntu_java_image("22.04")])
 def test_mvn_configuration_default(build_library_image, library_dockerfile):
     logs = build_library_image.run(
