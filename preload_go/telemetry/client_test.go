@@ -66,7 +66,7 @@ func TestMetricSender_Success(t *testing.T) {
 				Version: "1.0",
 			},
 			ti: TracerInfo{
-				Language:        "java",
+				Language:        "jvm",
 				TracerVersion:   "1.15",
 				LanguageVersion: "17",
 			},
@@ -108,7 +108,7 @@ func TestMetricSender_Success(t *testing.T) {
 				Version: "2.0",
 			},
 			ti: TracerInfo{
-				Language:        "node",
+				Language:        "nodejs",
 				TracerVersion:   "1.10",
 				LanguageVersion: "18",
 			},
@@ -150,7 +150,7 @@ func TestMetricSender_Success(t *testing.T) {
 				Version: "1.0",
 			},
 			ti: TracerInfo{
-				Language:        "java",
+				Language:        "jvm",
 				TracerVersion:   "1.15",
 				LanguageVersion: "17",
 			},
@@ -192,7 +192,7 @@ func TestMetricSender_Success(t *testing.T) {
 				Version: "2.0",
 			},
 			ti: TracerInfo{
-				Language:        "node",
+				Language:        "nodejs",
 				TracerVersion:   "1.10",
 				LanguageVersion: "18",
 			},
@@ -234,7 +234,7 @@ func TestMetricSender_Success(t *testing.T) {
 				Version: "2.0",
 			},
 			ti: TracerInfo{
-				Language:        "node",
+				Language:        "nodejs",
 				TracerVersion:   "1.10",
 				LanguageVersion: "18",
 			},

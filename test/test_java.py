@@ -11,6 +11,8 @@ RUN apt-get update && apt-get install -y curl default-jre
 RUN {DEBIAN_ADD_DATADOG_REPOSITORY}
 # Test with the latest published version of the Java package
 RUN apt-get install -y datadog-apm-library-java
+RUN echo "#!/bin/bash\\nenv" > /usr/bin/mvn
+RUN chmod +x /usr/bin/mvn
 """
 
 
@@ -48,3 +50,21 @@ def test_java_oci_migration(build_library_image, library_dockerfile):
     )
     # Assert datadog classes are loaded
     assert b"datadog.trace" in logs
+
+
+@pytest.mark.parametrize("library_dockerfile", [ubuntu_java_image("22.04")])
+def test_mvn_configuration_default(build_library_image, library_dockerfile):
+    logs = build_library_image.run(
+        [
+            "bash",
+            "-c",
+            "mvn spring-boot:run",
+        ]
+    )
+    for env in [
+        b"DD_TRACE_ENABLED=true",
+        b"DD_LOGS_INJECTION=true",
+        b"DD_TRACE_HEALTH_METRICS_ENABLED=true",
+        b"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar",
+    ]:
+        assert env in logs

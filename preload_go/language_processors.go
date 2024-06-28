@@ -9,6 +9,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"unicode"
 
 	"go.uber.org/zap"
 
@@ -52,9 +53,12 @@ func (d DotNet) Version() string {
 	return string(data)
 }
 
-// Names returns a slice of the names of the launching process
-func (DotNet) Names() []string {
-	return []string{"dotnet"}
+func (DotNet) Name() string {
+	return "dotnet"
+}
+
+func (d DotNet) Match(_ ConfigProps, pi ProcessInfo) bool {
+	return filepath.Base(pi.FileName) == "dotnet"
 }
 
 func (DotNet) GenerateDDService([]string, []string) bool {
@@ -251,6 +255,21 @@ func IgnoreUserArgs(args []string, ignoredUserArgs []string) bool {
 	return false
 }
 
+func validVersion(str string) bool {
+	if len(str) == 0 {
+		return true
+	}
+	parts := strings.Split(str, ".")
+	for _, v := range parts {
+		for _, c := range v {
+			if !unicode.IsNumber(c) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 type Python struct {
 	Logger *zap.Logger
 }
@@ -265,10 +284,17 @@ func (p Python) Version() string {
 	return string(data)
 }
 
-// Names returns a slice of the names of the launching process
-func (Python) Names() []string {
-	return []string{"python", "python3", "python3.11", "python3.10",
-		"python3.9", "python3.8", "python3.7"}
+func (Python) Name() string {
+	return "python"
+}
+
+func (p Python) Match(_ ConfigProps, pi ProcessInfo) bool {
+	baseName := filepath.Base(pi.FileName)
+	if strings.HasPrefix(baseName, "python") {
+		suffix := baseName[6:]
+		return validVersion(suffix)
+	}
+	return false
 }
 
 func (Python) GenerateDDService([]string, []string) bool {
@@ -356,9 +382,18 @@ func (n Node) Version() string {
 	return string(data)
 }
 
-// Names returns a slice of the names of the launching process
-func (Node) Names() []string {
-	return []string{"node", "nodemon"}
+func (Node) Name() string {
+	return "nodejs"
+}
+
+func (n Node) Match(_ ConfigProps, pi ProcessInfo) bool {
+	name := filepath.Base(pi.FileName)
+	for _, x := range []string{"node", "nodemon"} {
+		if name == x {
+			return true
+		}
+	}
+	return false
 }
 
 func (Node) GenerateDDService([]string, []string) bool {
@@ -497,9 +532,18 @@ func (j Java) Version() string {
 	return string(data)
 }
 
-// Names returns a slice of the names of the launching process
-func (Java) Names() []string {
-	return []string{"java"}
+func (Java) Name() string {
+	return "jvm"
+}
+
+func (j Java) Match(_ ConfigProps, pi ProcessInfo) bool {
+	name := filepath.Base(pi.FileName)
+	for _, x := range []string{"java", "mvn"} {
+		if name == x {
+			return true
+		}
+	}
+	return false
 }
 
 var applicationServerJars = map[string]bool{
@@ -534,6 +578,16 @@ func (Java) GenerateDDService(args []string, _ []string) bool {
 }
 
 func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
+	if isMaven(args) {
+		if len(args) < 2 {
+			return true
+		}
+		switch args[1] {
+		case "spring-boot:run":
+			return false
+		}
+		return true
+	}
 
 	ignoreArgs := map[string]bool{
 		"-version":     true,
@@ -637,6 +691,14 @@ func (j Java) LanguageSupport() []string {
 		// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the upload script
 		fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", filepath.Join(j.InstallationLocation(), datadogJavaAgent)),
 	}
+}
+
+func isMaven(args []string) bool {
+	if len(args) < 1 {
+		return false
+	}
+	base := filepath.Base(args[0])
+	return base == "mvn"
 }
 
 func (Java) Configuration(config Config) []string {
@@ -750,37 +812,6 @@ func hasScript(r io.Reader, name string) bool {
 	return bytes.Contains(buf, []byte(name))
 }
 
-// Names returns a slice of the names of the launching process
-func (PythonScript) Names() []string {
-	return []string{"pythonscript"}
-}
-
-type MVN struct {
-	Java
-}
-
-// Names returns a slice of the names of the launching process
-func (MVN) Names() []string {
-	return []string{"mvn"}
-}
-
-func (j MVN) LanguageSupport() []string {
-	return []string{
-		fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation()),
-	}
-}
-
-func (m MVN) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
-	if len(args) < 2 {
-		return true
-	}
-	switch args[1] {
-	case "spring-boot:run":
-		return false
-	}
-	return true
-}
-
 type Ruby struct {
 	logger *zap.Logger
 }
@@ -795,9 +826,17 @@ func (r Ruby) Version() string {
 	return string(data)
 }
 
-// Names returns a slice of the names of the launching process
-func (Ruby) Names() []string {
-	return []string{"ruby", "bundle"}
+func (Ruby) Name() string {
+	return "ruby"
+}
+
+func (r Ruby) Match(_ ConfigProps, pi ProcessInfo) bool {
+	baseName := filepath.Base(pi.FileName)
+	if strings.HasPrefix(baseName, "ruby") {
+		suffix := baseName[4:]
+		return validVersion(suffix)
+	}
+	return false
 }
 
 func (Ruby) GenerateDDService([]string, []string) bool {
@@ -885,11 +924,6 @@ func (RubyScript) Match(_ ConfigProps, pi ProcessInfo) bool {
 	return hasScript(f, "ruby")
 }
 
-// Names returns a slice of the names of the launching process
-func (RubyScript) Names() []string {
-	return []string{"rubyscript"}
-}
-
 type DotNetBinary struct {
 	DotNet
 }
@@ -904,9 +938,4 @@ func (DotNetBinary) Match(_ ConfigProps, pi ProcessInfo) bool {
 	// as far as I know, all .net binaries have the string "DOTNET_ROOT" in them
 	offset, err := reader.Index(f, "DOTNET_ROOT")
 	return offset > -1 && err == nil
-}
-
-// Names returns a slice of the names of the launching process
-func (DotNetBinary) Names() []string {
-	return []string{"dotnetbinary"}
 }
