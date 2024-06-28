@@ -339,7 +339,7 @@ LIBRARY_DEFAULT_ENVS = [
             "expected_apm_metrics": [
                 {
                     "name": "host_lib_injection.success",
-                    "tags": ["language_name:jvm", "injecter_version:unknown"],
+                    "tags": ["language_name:jvm", "injector_version:unknown"],
                 },
             ],
         },
@@ -395,7 +395,7 @@ LIBRARY_DEFAULT_ENVS = [
             "expected_apm_metrics": [
                 {
                     "name": "host_lib_injection.success",
-                    "tags": ["language_name:python", "injecter_version:unknown"],
+                    "tags": ["language_name:python", "injector_version:unknown"],
                 },
             ],
         },
