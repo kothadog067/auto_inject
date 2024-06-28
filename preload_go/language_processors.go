@@ -8,8 +8,8 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"strings"
+	"unicode"
 
 	"go.uber.org/zap"
 
@@ -255,6 +255,21 @@ func IgnoreUserArgs(args []string, ignoredUserArgs []string) bool {
 	return false
 }
 
+func validVersion(str string) bool {
+	if len(str) == 0 {
+		return true
+	}
+	parts := strings.Split(str, ".")
+	for _, v := range parts {
+		for _, c := range v {
+			if !unicode.IsNumber(c) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 type Python struct {
 	Logger *zap.Logger
 }
@@ -274,9 +289,12 @@ func (Python) Name() string {
 }
 
 func (p Python) Match(_ ConfigProps, pi ProcessInfo) bool {
-	// Regular expression to match python executables (e.g., python, python2, python3.x)
-	pythonRegex := regexp.MustCompile(`^python(\d+(\.\d+)?)?$`)
-	return pythonRegex.MatchString(filepath.Base(pi.FileName))
+	baseName := filepath.Base(pi.FileName)
+	if strings.HasPrefix(baseName, "python") {
+		suffix := baseName[6:]
+		return validVersion(suffix)
+	}
+	return false
 }
 
 func (Python) GenerateDDService([]string, []string) bool {
@@ -813,8 +831,12 @@ func (Ruby) Name() string {
 }
 
 func (r Ruby) Match(_ ConfigProps, pi ProcessInfo) bool {
-	rbRegex := regexp.MustCompile(`^ruby(\d+(\.\d+)?)?$`)
-	return rbRegex.MatchString(filepath.Base(pi.FileName))
+	baseName := filepath.Base(pi.FileName)
+	if strings.HasPrefix(baseName, "ruby") {
+		suffix := baseName[4:]
+		return validVersion(suffix)
+	}
+	return false
 }
 
 func (Ruby) GenerateDDService([]string, []string) bool {
