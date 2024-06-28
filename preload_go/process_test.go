@@ -9,6 +9,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -25,11 +27,19 @@ import (
 func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 	cle := NewCommandLineEvaluator(zap.NewNop(), "", telemetry.Docker, IgnoredArguments{})
 	tempDir := t.TempDir()
+	// create directories for the libraries
+	for _, lang := range []string{"java", "python", "ruby", "nodejs", "dotnet"} {
+		_ = os.MkdirAll(filepath.Join(tempDir, lang), 0755)
+	}
+	prevInstallPath := DebRPMLibraryPath
+	DebRPMLibraryPath = tempDir
+	defer func() {
+		DebRPMLibraryPath = prevInstallPath
+	}()
 	var cr ConfigReader = DefaultConfigReader{}
 	data := []struct {
 		name          string
 		langName      string
-		target        string
 		cr            ConfigReader
 		pi            ProcessInfo
 		configProps   *ConfigProps
@@ -41,7 +51,6 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 		{
 			name:     "java_with_dd_tags",
 			langName: "java",
-			target:   "",
 			cr: TestConfigReader{
 				func(props ConfigProps) (Config, error) {
 					cfg, _ := DefaultConfigReader{}.GetConfig(context.Background(), ConfigProps{})
@@ -58,7 +67,7 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 					FileName: "java",
 					Args:     []string{"java", "-jar", "foo.jar"},
 					Envs: []string{
-						"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+						fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s ", filepath.Join(tempDir, "java", "dd-java-agent.jar")) + "-XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
 						"DD_TRACE_ENABLED=true", "DD_LOGS_INJECTION=true",
 						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
 						"DD_TAGS=a:b,_dd.injection.mode:docker",
@@ -92,7 +101,6 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 		{
 			name:     "BuildPackJava",
 			langName: "buildpackjava",
-			target:   "",
 			pi: ProcessInfo{
 				FileName: "/cnb/process/web",
 				Args:     []string{"/cnb/process/web"},
@@ -115,7 +123,7 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 					FileName: "/cnb/process/web",
 					Args:     []string{"/cnb/process/web"},
 					Envs: []string{
-						fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", LibrariesInstallBase),
+						fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s ", filepath.Join(tempDir, "java", "dd-java-agent.jar")) + "-XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
 						"DD_TRACE_ENABLED=true", "DD_LOGS_INJECTION=true",
 						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
 						"DD_TAGS=_dd.injection.mode:docker",
@@ -152,11 +160,6 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			if d.target != "" {
-				cle.InstallationLocations[d.langName] = d.target
-			} else {
-				cle.InstallationLocations[d.langName] = tempDir
-			}
 			curCr := cr
 			if d.cr != nil {
 				curCr = d.cr
@@ -410,12 +413,9 @@ func TestCle_telementrySender(t *testing.T) {
 	}
 	ms.StatsClient = &statsd.NoOpClient{}
 	cle := CommandLineEvaluator{
-		Logger:                zap.NewNop(),
-		Languages:             nil,
-		InstallationLocations: nil,
-		MS:                    ms,
-		Platform:              telemetry.Direct,
-		Alternatives:          nil,
+		Logger:   zap.NewNop(),
+		MS:       ms,
+		Platform: telemetry.Direct,
 	}
 	data := []struct {
 		name            string
@@ -433,7 +433,7 @@ func TestCle_telementrySender(t *testing.T) {
 					Version: "1.0",
 				},
 				ti: telemetry.TracerInfo{
-					Language:        "java",
+					Language:        "jvm",
 					TracerVersion:   "",
 					LanguageVersion: "",
 				},
@@ -482,7 +482,7 @@ func TestCle_telementrySender(t *testing.T) {
 					Version: "1.0",
 				},
 				ti: telemetry.TracerInfo{
-					Language:        "java",
+					Language:        "jvm",
 					TracerVersion:   "",
 					LanguageVersion: "",
 				},

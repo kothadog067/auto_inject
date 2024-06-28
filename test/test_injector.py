@@ -14,7 +14,7 @@ def _scrub_logs(s: str) -> str:
     return s
 
 
-def _get_logged_telemetry_event(logs: bytes) -> dict | None:
+def _get_logged_telemetry_event(logs: bytes):
     logs = logs.decode()
     for line in logs.split("\n"):
         if "request json" in line:
@@ -173,7 +173,7 @@ def test_bad_process_binary(base_image, build_base, injector_version):
 @pytest.mark.parametrize(
     "base_image_dockerfile", ["RUN apt-get update && apt-get install -y python3\n"]
 )
-def test_non_utf8_env(base_image, build_base, injector_version, base_image_dockerfile):
+def test_non_utf8_env(build_base, base_image_dockerfile):
     """
     The hook and injector process handle non utf-8 envs correctly
     """
@@ -197,7 +197,7 @@ calling go processor
         logs
     )
     assert _scrub_logs(logs).endswith(
-        """{"level":"error","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"error injecting","error":"error when parsing: python3: no language support found","stacktrace":"main.main\\n\\t/src/preload_go/cmd/process/main.go:NNN\\nruntime.main\\n\\t/usr/local/go/src/runtime/proc.go:NNN"}
+        """{"level":"error","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"error injecting","error":"error when parsing: python: no language support found","stacktrace":"main.main\\n\\t/src/preload_go/cmd/process/main.go:NNN\\nruntime.main\\n\\t/usr/local/go/src/runtime/proc.go:NNN"}
 {"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"exiting process"}
 done waiting!
 True

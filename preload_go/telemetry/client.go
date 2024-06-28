@@ -105,7 +105,7 @@ func (ms *MetricSender) buildMetricRequest(m metric, si ServiceInfo, ti TracerIn
 	r := ms.newRequest(si, ti)
 	payload := &Metrics{
 		Namespace:   "tracers",
-		LibLanguage: mapLanguage(ti.Language),
+		LibLanguage: ti.Language,
 		LibVersion:  ti.TracerVersion,
 	}
 	s := Series{
@@ -148,7 +148,7 @@ func (ms *MetricSender) newRequest(si ServiceInfo, ti TracerInfo) *Request {
 			Env:             si.Env,
 			ServiceVersion:  si.Version,
 			TracerVersion:   ti.TracerVersion,
-			LanguageName:    mapLanguage(ti.Language),
+			LanguageName:    ti.Language,
 			LanguageVersion: ti.LanguageVersion,
 		},
 		Host: Host{
@@ -236,7 +236,7 @@ func (ms *MetricSender) doSend(ctx context.Context, platform Platform, si Servic
 	err = ms.StatsClient.Count(fmt.Sprintf("datadog.apm.%s_lib_injection.%s", platform, status),
 		1,
 		[]string{
-			fmt.Sprintf("language:%s", mapLanguage(ti.Language)),
+			fmt.Sprintf("language:%s", ti.Language),
 			fmt.Sprintf("version:%s", ti.TracerVersion)},
 		1)
 	if err != nil {
@@ -257,36 +257,3 @@ const (
 	Docker Platform = "docker"
 	K8S    Platform = "k8s"
 )
-
-var langMap = map[string]string{
-	"java":          "jvm",
-	"buildpackjava": "jvm",
-	"mvn":           "jvm",
-	"node":          "nodejs",
-	"nodemon":       "nodejs",
-	"python":        "python",
-	"python3":       "python",
-	"python3.11":    "python",
-	"python3.10":    "python",
-	"python3.9":     "python",
-	"python3.8":     "python",
-	"python3.7":     "python",
-	"pythonscript":  "python",
-	"dotnet":        "dotnet",
-	"dotnetbinary":  "dotnet",
-	"ruby":          "ruby",
-	"bundle":        "ruby",
-	"rubyscript":    "ruby",
-	// not supported yet, should never be used, but include anyway
-	"go":  "go",
-	"php": "php",
-	"cpp": "cpp",
-}
-
-func mapLanguage(in string) string {
-	out, ok := langMap[in]
-	if !ok {
-		return in
-	}
-	return out
-}
