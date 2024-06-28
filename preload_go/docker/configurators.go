@@ -78,12 +78,12 @@ func (d DefaultConfigurator) addTracingToContainer(props preload_go.ConfigProps,
 
 	// add a mount for the old deb and rpm paths if it exists
 	if d.existsNoOpening(preload_go.DebRPMBasePath) {
-		updates.AdditionalMounts = append(updates.AdditionalMounts, mkDebRpmMount(preload_go.DebRPMBasePath))
+		updates.AdditionalMounts = append(updates.AdditionalMounts, mkMount(preload_go.DebRPMBasePath))
 	}
 
 	// add a mount for the installer libraries if they exist
 	if d.existsNoOpening(preload_go.DatadogInstallerBase) {
-		updates.AdditionalMounts = append(updates.AdditionalMounts, mkInstallerMount(preload_go.DatadogInstallerBase))
+		updates.AdditionalMounts = append(updates.AdditionalMounts, mkMount(preload_go.DatadogInstallerBase))
 	}
 	// add a mount & env var for the unix domain socket if it exists
 	// as it may be in a different location than the apmMount
@@ -161,20 +161,11 @@ func findLibGcc(findFile preload_go.FileFinder) bool {
 	return false
 }
 
-func mkInstallerMount(installerBase string) specs.Mount {
+func mkMount(path string) specs.Mount {
 	return specs.Mount{
-		Destination: installerBase,
+		Destination: path,
 		Type:        "none",
-		Source:      installerBase,
-		Options:     []string{"bind", "ro"},
-	}
-}
-
-func mkDebRpmMount(base string) specs.Mount {
-	return specs.Mount{
-		Destination: base,
-		Type:        "none",
-		Source:      base,
+		Source:      path,
 		Options:     []string{"bind", "ro"},
 	}
 }
@@ -194,12 +185,12 @@ func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProp
 
 	// add a mount for the old deb and rpm paths if it exists
 	if d.existsNoOpening(preload_go.DebRPMBasePath) {
-		injectMounts = append(injectMounts, mkDebRpmMount(preload_go.DebRPMBasePath))
+		injectMounts = append(injectMounts, mkMount(preload_go.DebRPMBasePath))
 	}
 
 	// add a mount for the installer libraries if they exist
 	if d.existsNoOpening(preload_go.DatadogInstallerBase) {
-		injectMounts = append(injectMounts, mkInstallerMount(preload_go.DatadogInstallerBase))
+		injectMounts = append(injectMounts, mkMount(preload_go.DatadogInstallerBase))
 	}
 	// add a mount & env var for the unix domain socket if it exists
 	// as it may be in a different location than the apmMount
