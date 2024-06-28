@@ -1,0 +1,29 @@
+#!/usr/bin/env python
+
+import shutil
+import subprocess
+import sys
+import uuid
+
+
+if not shutil.which("docker"):
+    print("Docker is not installed, please install docker and try again: https://docs.docker.com/engine/install/")
+    exit(1)
+
+
+p = subprocess.run(["docker", "info"], capture_output=True)
+if p.returncode != 0:
+    print("Docker is not running, please start docker and try again.")
+    exit(1)
+
+
+p = subprocess.run(["docker", "build", ".", "-t", "dd-inject-testrunner"], stderr=subprocess.PIPE)
+if p.returncode != 0:
+    print("Failed to build docker image: \n", p.stderr)
+    exit(1)
+
+
+# Create test network for the run
+network_name = f"dd-inject-test-{uuid.uuid4()}"
+
+subprocess.run(["docker", "run", f"--network={network_name}", "--rm", "dd-inject-testrunner", "pytest", "-vv", *sys.argv[1:]])
