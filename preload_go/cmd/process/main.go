@@ -115,10 +115,35 @@ func main() {
 		exitCode = 1
 		return
 	}
+
+	ctx := context.Background()
+
+	containerEnv := preload_go.ContainerEnvNone
+	if val, ok := os.LookupEnv("DD_INJECT_SENDER_TYPE"); ok {
+		switch val {
+		case "docker":
+			containerEnv = preload_go.ContainerEnvDocker
+		case "k8s":
+			containerEnv = preload_go.ContainerEnvK8s
+		}
+	}
+	tc := preload_go.NewTelemetryClient(
+		logger,
+		[]string{
+			fmt.Sprintf("injector_version:%s", preload_go.InjectorVersion),
+			fmt.Sprintf("container_env:%s", containerEnv),
+		},
+	)
+	defer func() {
+		if err := tc.Flush(ctx); err != nil {
+			logger.Error("error sending telemetry", zap.Error(err))
+		}
+	}()
+
 	cmd := os.Args[1]
 	switch cmd {
 	case "inject":
-		err := injectCmd(os.Args[2:], os.Environ(), cfg, logger)
+		err := injectCmd(ctx, os.Args[2:], os.Environ(), cfg, tc, logger)
 		if err != nil {
 			logger.Error("error injecting", zap.Error(err))
 			exitCode = 1
@@ -128,10 +153,28 @@ func main() {
 	}
 }
 
-func injectCmd(args []string, inEnvp []string, cfg Config, logger *zap.Logger) error {
-	ctx := context.Background()
+func injectCmd(ctx context.Context, args []string, inEnvp []string, cfg Config, tc *preload_go.TelemetryClient, logger *zap.Logger) (err error) {
+	var res preload_go.ProcessInfoResult
+	defer func() {
+		ti := telemetry.TelemetryInfo{
+			Ti: telemetry.TracerInfo{},
+			Si: telemetry.ServiceInfo{},
+		}
+
+		if err != nil {
+			if e := (preload_go.IgnoreError{}); errors.As(err, &e) {
+				tc.Incr(ti, "inject.skip", 1, nil)
+				return
+			}
+			// TODO error type
+			tc.Incr(ti, "inject.error", 1, nil)
+			return
+		}
+		tc.Incr(ti, "inject.success", 1, nil)
+	}()
 	if len(args) < 1 {
-		return fmt.Errorf("invalid number of args, at least 1 arg (filename) is required; got %d", len(args))
+		err = fmt.Errorf("invalid number of args, at least 1 arg (filename) is required; got %d", len(args))
+		return
 	}
 	inFilename := args[0]
 	var inArgs []string
@@ -146,9 +189,10 @@ func injectCmd(args []string, inEnvp []string, cfg Config, logger *zap.Logger) e
 	if preload_go.Deny(inFilename, inArgs) {
 		logger.Debug("not injecting; on deny list")
 		// write output file and exit
-		err := writeProcessOutput(processOutputWriter, inEnvp)
+		err = writeProcessOutput(processOutputWriter, inEnvp)
 		if err != nil {
-			return fmt.Errorf("error when writing file: %w", err)
+			err = fmt.Errorf("error when writing file: %w", err)
+			return
 		}
 		return nil
 	}
@@ -157,9 +201,10 @@ func injectCmd(args []string, inEnvp []string, cfg Config, logger *zap.Logger) e
 	if preload_go.UserIgnoredProcesses(logger, inFilename, cfg.IgnoredProcesses) {
 		logger.Debug("not injecting; on user deny list")
 		// write output file and exit
-		err := writeProcessOutput(processOutputWriter, inEnvp)
+		err = writeProcessOutput(processOutputWriter, inEnvp)
 		if err != nil {
-			return fmt.Errorf("error when writing file: %w", err)
+			err = fmt.Errorf("error when writing file: %w", err)
+			return
 		}
 		return nil
 	}
@@ -168,19 +213,15 @@ func injectCmd(args []string, inEnvp []string, cfg Config, logger *zap.Logger) e
 	if cr == nil {
 		logger.Debug("not injecting; configuration set to off")
 		// write output file and exit
-		err := writeProcessOutput(processOutputWriter, inEnvp)
+		err = writeProcessOutput(processOutputWriter, inEnvp)
 		if err != nil {
-			return fmt.Errorf("error when writing file: %w", err)
+			err = fmt.Errorf("error when writing file: %w", err)
+			return
 		}
 		return nil
 	}
 
-	platform := telemetry.Direct
-	// check to see if the environment variable DD_INJECT_SENDER_TYPE is set. If so, use its value
-	if val, ok := os.LookupEnv("DD_INJECT_SENDER_TYPE"); ok {
-		platform = telemetry.Platform(val)
-	}
-	cle := preload_go.NewCommandLineEvaluator(logger, "http://localhost/telemetry/proxy/api/v2/apmtelemetry", platform, cfg.IgnoredArguments)
+	cle := preload_go.NewCommandLineEvaluator(logger, cfg.IgnoredArguments)
 	p := preload_go.Processor{
 		Logger:       logger,
 		ConfigReader: cr,
@@ -191,7 +232,7 @@ func injectCmd(args []string, inEnvp []string, cfg Config, logger *zap.Logger) e
 			GenerateDDService: cfg.GenerateDDService,
 		},
 	}
-	updates, err := p.Parser(ctx, preload_go.ProcessInfo{FileName: inFilename, Args: inArgs, Envs: inEnvp})
+	res, err = p.Parser(ctx, preload_go.ProcessInfo{FileName: inFilename, Args: inArgs, Envs: inEnvp})
 	if err != nil {
 		if e := (preload_go.IgnoreError{}); errors.As(err, &e) {
 			logger.Debug("skipping", zap.Error(err))
@@ -205,10 +246,10 @@ func injectCmd(args []string, inEnvp []string, cfg Config, logger *zap.Logger) e
 		}
 		return fmt.Errorf("error when parsing: %v", err)
 	}
-	logger.Debug("results", zap.String("outFilename", updates.FileName), zap.Strings("envs", security.FilterEnvs(updates.Envs)))
+	logger.Debug("results", zap.Strings("envs", security.FilterEnvs(res.Envs)))
 
 	// write output file
-	err = writeProcessOutput(processOutputWriter, updates.Envs)
+	err = writeProcessOutput(processOutputWriter, res.Envs)
 	if err != nil {
 		return fmt.Errorf("error when writing file: %w", err)
 	}

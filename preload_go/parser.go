@@ -52,9 +52,15 @@ func (pi ProcessInfo) FileReader() (io.ReadCloser, bool) {
 	return fileFinder(pi.FileName)
 }
 
+type LibraryInfo struct {
+	Name    string
+	Version string
+}
+
 type ProcessInfoResult struct {
 	ProcessInfo
-	Found bool
+	Found       bool
+	LibraryInfo LibraryInfo
 }
 
 type ConfigReader interface {

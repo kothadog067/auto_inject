@@ -19,7 +19,6 @@ var (
 	UnixDomainSocketPath string
 	DogstatsDSocketPath  string
 	envFilePath          string = "/var/run/datadog-installer/environment"
-	InjectorVersion      string = "unknown"
 )
 
 const (

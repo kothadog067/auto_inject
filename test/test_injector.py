@@ -338,8 +338,8 @@ LIBRARY_DEFAULT_ENVS = [
             ],
             "expected_apm_metrics": [
                 {
-                    "name": "host_lib_injection.success",
-                    "tags": ["language_name:jvm", "injector_version:unknown"],
+                    "name": "inject.success",
+                    "tags": ["language_name:jvm", "injector_version:unknown", "containerization:host"],
                 },
             ],
         },
@@ -446,6 +446,12 @@ LIBRARY_DEFAULT_ENVS = [
             "cmd": "java -jar myjar.jar --ignore-me",
             "input_env": ["DD_JAVA_IGNORED_ARGS=--ignore-me"],
             "expected_env": ["DD_JAVA_IGNORED_ARGS=--ignore-me"],
+            "expected_apm_metrics": [
+                {
+                    "name": "host_lib_injection.success",
+                    "tags": ["language_name:jvm", "injector_version:unknown"],
+                },
+            ],
         },
         {
             "name": "mvn_not_instrumented",
