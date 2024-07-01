@@ -1,6 +1,7 @@
 use serde::Deserialize;
 use std::env::{args_os, current_exe, set_var, var, vars_os};
-use std::ffi::{OsString};
+use std::ffi::{OsString, OsStr};
+use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
@@ -32,8 +33,8 @@ fn debug_enabled() -> bool {
 
 #[derive(Debug, Deserialize)]
 struct Env {
-    k: OsString,
-    v: OsString,
+    k: Vec<u8>,
+    v: Vec<u8>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -81,6 +82,7 @@ fn datadog_hook() {
         Stdio::null()
     };
     let child = Command::new(process_path)
+        .arg("inject")
         .arg(path)
         .args(argv)
         .envs(envp)
@@ -128,7 +130,7 @@ fn datadog_hook() {
         }
     }
     for env in parsed_output.envs.iter() {
-        set_var(env.k.clone(), env.v.clone());
+        set_var(OsStr::from_bytes(&env.k.clone()), OsStr::from_bytes(&env.v.clone()));
     }
 }
 

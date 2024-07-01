@@ -300,32 +300,30 @@ func configureLogger(cfg Config) (*zap.Logger, error) {
 }
 
 type ProcessOutput struct {
-	Envs []preload_go.EnvVar `msgpack:"envs"`
+	Envs []Env `msgpack:"envs"`
 }
 
 type Env struct {
-	Key   string `msgpack:"key"`
-	Value string `msgpack:"value"`
+	Key   []byte `msgpack:"k"`
+	Value []byte `msgpack:"v"`
+}
+
+func convertEnvVarsToProcessOutput(envVars []preload_go.EnvVar) ProcessOutput {
+	envs := make([]Env, len(envVars))
+	for i, ev := range envVars {
+		envs[i] = Env{
+			Key:   []byte(ev.Key),
+			Value: []byte(ev.Value),
+		}
+	}
+	return ProcessOutput{Envs: envs}
 }
 
 func writeProcessOutput(w io.Writer, envs []preload_go.EnvVar) error {
-	output, err := msgpack.Marshal(ProcessOutput{
-		Envs: envs,
-	})
+	output, err := msgpack.Marshal(convertEnvVarsToProcessOutput(envs))
 	if err != nil {
 		return err
 	}
 	_, err = w.Write(output)
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
-func stringSliceToBytesSlice(sl []string) [][]byte {
-	bl := make([][]byte, len(sl))
-	for i, s := range sl {
-		bl[i] = []byte(s)
-	}
-	return bl
+	return err
 }

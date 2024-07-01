@@ -256,8 +256,8 @@ func BuildDDInjectionEnabled(props ConfigProps) string {
 
 // EnvVar is a key value pair for an environment variable
 type EnvVar struct {
-	Key   string `msgpack:"k"`
-	Value string `msgpack:"v"`
+	Key   string
+	Value string
 }
 
 func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, additionalEnvs []string, overrideEnvVars bool) ([]string, []EnvVar) {

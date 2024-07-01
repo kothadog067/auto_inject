@@ -288,13 +288,13 @@ func Test_writeFile(t *testing.T) {
 	}{
 		{
 			name:        "all_fields",
-			outEnvp:     []preload_go.EnvVar{{"x", "y"}, {"r", "w"}},
-			expectedOut: "\x81\xa4envs\x92\x82\xa1k\xa1x\xa1v\xa1y\x82\xa1k\xa1r\xa1v\xa1w",
+			outEnvp:     []preload_go.EnvVar{{Key: "x", Value: "y"}, {Key: "r", Value: "w"}},
+			expectedOut: "\x81\xa4envs\x92\x82\xa1k\xc4\x01x\xa1v\xc4\x01y\x82\xa1k\xc4\x01r\xa1v\xc4\x01w",
 		},
 		{
 			name:        "no_env",
 			outEnvp:     nil,
-			expectedOut: "\x81\xa4envs\xc0",
+			expectedOut: "\x81\xa4envs\x90",
 		},
 	}
 	for _, d := range data {
