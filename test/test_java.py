@@ -8,11 +8,10 @@ def ubuntu_java_image(ubuntu_version):
     return f"""
 FROM ubuntu:{ubuntu_version}
 RUN apt-get update && apt-get install -y curl default-jre
+RUN apt-get install -y maven
 RUN {DEBIAN_ADD_DATADOG_REPOSITORY}
 # Test with the latest published version of the Java package
 RUN apt-get install -y datadog-apm-library-java
-RUN echo "#!/bin/bash\\nenv" > /usr/bin/mvn
-RUN chmod +x /usr/bin/mvn
 """
 
 
@@ -58,13 +57,7 @@ def test_mvn_configuration_default(build_library_image, library_dockerfile):
         [
             "bash",
             "-c",
-            "mvn spring-boot:run",
+            "mvn --version",
         ]
     )
-    for env in [
-        b"DD_TRACE_ENABLED=true",
-        b"DD_LOGS_INJECTION=true",
-        b"DD_TRACE_HEALTH_METRICS_ENABLED=true",
-        b"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar",
-    ]:
-        assert env in logs
+    assert b"Picked up JAVA_TOOL_OPTIONS: -javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log\n" in logs
