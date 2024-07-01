@@ -35,7 +35,7 @@ func (ie IgnoreError) Error() string {
 
 type LangProcessor interface {
 	// LanguageSupport returns a slice of environment variables that are needed to enable language support
-	LanguageSupport() (envs []string)
+	LanguageSupport(env []string) []string
 
 	// Configuration takes in the loaded [Config] and converts the configuration to the command
 	// environment variables for this language
@@ -151,6 +151,30 @@ func matchProcessor(processors []LangProcessor, props ConfigProps, pi ProcessInf
 	return nil, false
 }
 
+func updateEnvs(oldEnvs []string, newEnvs []string) []string {
+	retEnv := make([]string, 0, len(oldEnvs))
+
+	// If a new env var is in oldEnvs, skip it (we'll add the new ones to the end)
+	for _, oldEnv := range oldEnvs {
+		hasNewEnv := false
+		for _, newEnv := range newEnvs {
+			newEnvName := strings.Split(newEnv, "=")[0]
+			if strings.HasPrefix(oldEnv, newEnvName) {
+				hasNewEnv = true
+			}
+		}
+		if !hasNewEnv {
+			retEnv = append(retEnv, oldEnv)
+		}
+	}
+
+	// Add the new envs
+	for _, newEnv := range newEnvs {
+		retEnv = append(retEnv, newEnv)
+	}
+	return retEnv
+}
+
 func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, pi ProcessInfo, cr ConfigReader) (_ ProcessInfoResult, err error) {
 	info := telemetryInfo{
 		si: telemetry.ServiceInfo{
@@ -208,10 +232,10 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	var additionalEnvs []string
 
 	// Add the language support and configuration to the environment
-	lsEnv := lp.LanguageSupport()
-	additionalEnvs = lp.Configuration(config)
-	additionalEnvs = append(additionalEnvs, lsEnv...)
+	langEnvs := lp.LanguageSupport(pi.Envs)
+	newEnv := updateEnvs(pi.Envs, langEnvs)
 
+	additionalEnvs = lp.Configuration(config)
 	// add any found DD_ENV, DD_SERVICE, DD_VERSION
 	if props.ServiceProps.DDName != "" {
 		additionalEnvs = append(additionalEnvs, "DD_SERVICE="+props.ServiceProps.DDName)
@@ -230,7 +254,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		ProcessInfo: ProcessInfo{
 			FileName: pi.FileName,
 			Args:     pi.Args,
-			Envs:     cle.buildOutEnvp(pi.Envs, additionalEnvs, config.OverrideEnvVars),
+			Envs:     cle.buildOutEnvp(newEnv, additionalEnvs, config.OverrideEnvVars),
 		},
 		Found: true,
 	}, nil
@@ -264,8 +288,6 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, additionalEnv
 		m[key] = value
 	}
 	var hasSpanTag bool
-	var toolOptions string
-	var nodeOptions string
 	for _, v := range additionalEnvs {
 		// mark spans with a tag to indicate they were injected and how they were injected
 		if strings.HasPrefix(v, "DD_TAGS=") {
@@ -287,14 +309,6 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, additionalEnv
 			slices.Sort(allValSlice)
 			v = fmt.Sprintf("DD_INJECTION_ENABLED=%s", strings.Join(allValSlice, ","))
 		}
-		if strings.HasPrefix(v, "JAVA_TOOL_OPTIONS=") {
-			_, toolOptions, _ = strings.Cut(v, "=")
-			continue // don't do the next part
-		}
-		if strings.HasPrefix(v, "NODE_OPTIONS=") {
-			_, nodeOptions, _ = strings.Cut(v, "=")
-			continue // don't do the next part
-		}
 		key, value, _ := strings.Cut(v, "=")
 		if _, ok := m[key]; !ok || overrideEnvVars {
 			m[key] = value
@@ -302,26 +316,6 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, additionalEnv
 	}
 	if !hasSpanTag {
 		m["DD_TAGS"] = fmt.Sprintf(`_dd.injection.mode:%s`, cle.Platform)
-	}
-	// if additionalEnvs and existingEnvp both have JAVA_TOOL_OPTIONS, merge the two
-	// unless the resulting value's length is > 1024. In that case, log a warning and leave
-	// the existing JAVA_TOOL_OPTIONS
-	if toolOptions != "" {
-		if val, ok := m["JAVA_TOOL_OPTIONS"]; ok {
-			toolOptions = toolOptions + " " + val
-		}
-		if len(toolOptions) > 1024 {
-			cle.Logger.Warn("cannot instrument -- JAVA_TOOL_OPTIONS length exceeded")
-		} else {
-			m["JAVA_TOOL_OPTIONS"] = toolOptions
-		}
-	}
-	// if additionalEnvs and existingEnvp both have NODE_OPTIONS, merge the two
-	if nodeOptions != "" {
-		if val, ok := m["NODE_OPTIONS"]; ok {
-			nodeOptions = nodeOptions + " " + val
-		}
-		m["NODE_OPTIONS"] = nodeOptions
 	}
 	outEnvp := make([]string, 0, len(m))
 	for k, v := range m {

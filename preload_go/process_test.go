@@ -176,6 +176,8 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 			if err != nil {
 				errMsg = err.Error()
 			}
+			fmt.Printf("%#v\n", pir.Envs)
+			fmt.Printf("%#v\n", d.pir.Envs)
 			if diff := cmp.Diff(pir, d.pir, cmp.Comparer(pirComparator)); diff != "" {
 				t.Error(diff)
 			}
@@ -309,7 +311,7 @@ func TestCommandLineEvaluator_buildOutEnvp(t *testing.T) {
 				"DD_TAGS=_dd.injection.mode:host",
 				"FOO=BAR",
 				"MONO_VALUE=",
-				"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -Xasddf",
+				"JAVA_TOOL_OPTIONS=-Xasddf",
 			},
 		},
 		{
@@ -374,7 +376,7 @@ func TestCommandLineEvaluator_buildOutEnvp(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			lsEnv := lp.LanguageSupport()
+			lsEnv := lp.LanguageSupport([]string{})
 			additionalEnvs := lp.Configuration(cfg)
 			additionalEnvs = append(additionalEnvs, lsEnv...)
 			outEnvp := cle.buildOutEnvp(d.existingEnvp, additionalEnvs, cfg.OverrideEnvVars)

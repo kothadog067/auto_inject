@@ -39,6 +39,15 @@ func checkAddStringSlice(s []string, key string, value []string, sep string) []s
 	return s
 }
 
+func mergeEnvVar(env string, val string, sep string) string {
+	name, oldVal, _ := strings.Cut(env, "=")
+	if name == "" {
+		return env
+	}
+	newValue := fmt.Sprintf("%s%s%s", oldVal, sep, val)
+	return fmt.Sprintf("%s=%s", name, newValue)
+}
+
 type DotNet struct {
 	logger *zap.Logger
 }
@@ -168,7 +177,8 @@ func (d DotNet) InstallationLocation() string {
 	return path
 }
 
-func (d DotNet) LanguageSupport() []string {
+func (d DotNet) LanguageSupport(env []string) []string {
+
 	return []string{
 		"DD_DOTNET_TRACER_HOME=" + d.InstallationLocation(),
 		"CORECLR_ENABLE_PROFILING=1",
@@ -328,7 +338,15 @@ func (p Python) InstallationLocation() string {
 }
 
 // LanguageSupport sets up the environment to make the datadog python library available
-func (p Python) LanguageSupport() []string {
+func (p Python) LanguageSupport(env []string) []string {
+	for _, v := range env {
+		if strings.HasPrefix(v, "PYTHONPATH=") {
+			return []string{
+				mergeEnvVar(v, p.InstallationLocation(), ":"),
+			}
+		}
+	}
+
 	return []string{
 		"PYTHONPATH=" + p.InstallationLocation(),
 	}
@@ -472,9 +490,17 @@ func (n Node) InstallationLocation() string {
 	return path
 }
 
-func (n Node) LanguageSupport() []string {
+func (n Node) LanguageSupport(env []string) []string {
+	envVal := fmt.Sprintf("--require %s", strings.TrimSuffix(filepath.Join(n.InstallationLocation(), nodeInitJS), ".js"))
+	for _, v := range env {
+		if strings.HasPrefix(v, "NODE_OPTIONS=") {
+			return []string{
+				mergeEnvVar(v, envVal, " "),
+			}
+		}
+	}
 	return []string{
-		fmt.Sprintf(`NODE_OPTIONS=--require %s`, strings.TrimSuffix(filepath.Join(n.InstallationLocation(), nodeInitJS), ".js")),
+		"NODE_OPTIONS=" + envVal,
 	}
 }
 
@@ -686,10 +712,18 @@ func (j Java) InstallationLocation() string {
 	return path
 }
 
-func (j Java) LanguageSupport() []string {
+func (j Java) LanguageSupport(env []string) []string {
+	envVal := fmt.Sprintf("-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", filepath.Join(j.InstallationLocation(), datadogJavaAgent))
+	for _, v := range env {
+		if strings.HasPrefix(v, "JAVA_TOOL_OPTIONS=") {
+			return []string{
+				mergeEnvVar(v, envVal, " "),
+			}
+		}
+	}
 	return []string{
 		// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the upload script
-		fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", filepath.Join(j.InstallationLocation(), datadogJavaAgent)),
+		"JAVA_TOOL_OPTIONS=" + envVal,
 	}
 }
 
@@ -774,7 +808,7 @@ func (BuildPackJava) Names() []string {
 	return []string{"buildpackjava"}
 }
 
-func (j BuildPackJava) LanguageSupport() []string {
+func (j BuildPackJava) LanguageSupport(env []string) []string {
 	return []string{
 		// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the upload script
 		fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", filepath.Join(j.InstallationLocation(), datadogJavaAgent)),
@@ -863,7 +897,7 @@ func (r Ruby) InstallationLocation() string {
 }
 
 // LanguageSupport sets up the environment to make the datadog ruby library available
-func (r Ruby) LanguageSupport() []string {
+func (r Ruby) LanguageSupport(env []string) []string {
 	/*
 		GEM_PATH isn't set here. Instead, it's set in the host_inject.rb file. The following lines should be present:
 			Gem.paths = {
@@ -872,8 +906,18 @@ func (r Ruby) LanguageSupport() []string {
 
 			ENV['GEM_PATH']=Gem.path.join(":")
 	*/
+	envVal := fmt.Sprintf("-r%s/host_inject", r.InstallationLocation())
+
+	for _, v := range env {
+		if strings.HasPrefix(v, "RUBYOPT=") {
+			return []string{
+				mergeEnvVar(v, envVal, " "),
+			}
+		}
+	}
+
 	return []string{
-		fmt.Sprintf("RUBYOPT=-r%s/host_inject", r.InstallationLocation()),
+		"RUBYOPT=" + envVal,
 	}
 }
 
