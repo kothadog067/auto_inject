@@ -146,7 +146,7 @@ func injectCmd(args []string, inEnvp []string, cfg Config, logger *zap.Logger) e
 	if preload_go.Deny(inFilename, inArgs) {
 		logger.Debug("not injecting; on deny list")
 		// write output file and exit
-		err := writeProcessOutput(processOutputWriter, inEnvp)
+		err := writeProcessOutput(processOutputWriter, nil)
 		if err != nil {
 			return fmt.Errorf("error when writing file: %w", err)
 		}
@@ -157,7 +157,7 @@ func injectCmd(args []string, inEnvp []string, cfg Config, logger *zap.Logger) e
 	if preload_go.UserIgnoredProcesses(logger, inFilename, cfg.IgnoredProcesses) {
 		logger.Debug("not injecting; on user deny list")
 		// write output file and exit
-		err := writeProcessOutput(processOutputWriter, inEnvp)
+		err := writeProcessOutput(processOutputWriter, nil)
 		if err != nil {
 			return fmt.Errorf("error when writing file: %w", err)
 		}
@@ -168,7 +168,7 @@ func injectCmd(args []string, inEnvp []string, cfg Config, logger *zap.Logger) e
 	if cr == nil {
 		logger.Debug("not injecting; configuration set to off")
 		// write output file and exit
-		err := writeProcessOutput(processOutputWriter, inEnvp)
+		err := writeProcessOutput(processOutputWriter, nil)
 		if err != nil {
 			return fmt.Errorf("error when writing file: %w", err)
 		}
@@ -199,13 +199,13 @@ func injectCmd(args []string, inEnvp []string, cfg Config, logger *zap.Logger) e
 			logger.Error("error when parsing", zap.Error(err))
 		}
 		// write output file and exit
-		e := writeProcessOutput(processOutputWriter, inEnvp)
+		e := writeProcessOutput(processOutputWriter, nil)
 		if e != nil {
 			logger.Error("error when writing file", zap.Error(e))
 		}
 		return fmt.Errorf("error when parsing: %v", err)
 	}
-	logger.Debug("results", zap.String("outFilename", updates.FileName), zap.Strings("envs", security.FilterEnvs(updates.NewEnvs)))
+	logger.Debug("results", zap.String("outFilename", updates.FileName), zap.Strings("envs", security.FilterEnvs(updates.Envs)))
 
 	// write output file
 	err = writeProcessOutput(processOutputWriter, updates.NewEnvs)
@@ -300,12 +300,17 @@ func configureLogger(cfg Config) (*zap.Logger, error) {
 }
 
 type ProcessOutput struct {
-	Envs [][]byte `msgpack:"envs"`
+	Envs []preload_go.EnvVar `msgpack:"envs"`
 }
 
-func writeProcessOutput(w io.Writer, outEnvp []string) error {
+type Env struct {
+	Key   string `msgpack:"key"`
+	Value string `msgpack:"value"`
+}
+
+func writeProcessOutput(w io.Writer, envs []preload_go.EnvVar) error {
 	output, err := msgpack.Marshal(ProcessOutput{
-		Envs: stringSliceToBytesSlice(outEnvp),
+		Envs: envs,
 	})
 	if err != nil {
 		return err

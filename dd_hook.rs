@@ -1,12 +1,10 @@
 use serde::Deserialize;
 use std::env::{args_os, current_exe, set_var, var, vars_os};
-use std::ffi::{CString, OsStr, OsString};
-use std::os::unix::ffi::OsStrExt;
+use std::ffi::{OsString};
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
-use std::ptr;
 
-use libc::{c_char, c_int};
+use libc::c_int;
 use nix::sys::signal::{sigaction, SaFlags, SigAction, SigHandler, SigSet, Signal};
 use nix::unistd::alarm;
 
@@ -32,32 +30,15 @@ fn debug_enabled() -> bool {
     unsafe { DEBUG_LEVEL > 0 }
 }
 
-pub fn convert_to_char_ptr_array(strings: Vec<Vec<u8>>) -> *const *const c_char {
-    // Allocate memory for an array of *mut c_char
-    let mut char_ptr_array: Vec<*mut c_char> = Vec::with_capacity(strings.len() + 1); // +1 for the null pointer
-
-    // Convert each string to a CString and store its *mut c_char in the array
-    for s in strings {
-        let c_str = CString::new(s).expect("CString::new failed");
-        let c_str_ptr = c_str.into_raw();
-        char_ptr_array.push(c_str_ptr);
-    }
-
-    // Add a null pointer at the end of the array to indicate the end
-    char_ptr_array.push(ptr::null_mut());
-
-    // Transfer ownership of the Vec to a Box to prevent its deallocation
-    let boxed_array = char_ptr_array.into_boxed_slice();
-
-    // Get a raw pointer to the boxed slice
-    let raw_ptr = Box::into_raw(boxed_array) as *const *const c_char;
-
-    raw_ptr
+#[derive(Debug, Deserialize)]
+struct Env {
+    k: OsString,
+    v: OsString,
 }
 
 #[derive(Debug, Deserialize)]
 struct ProcessOutput {
-    envs: Vec<Vec<u8>>,
+    envs: Vec<Env>,
 }
 
 fn parse_process_output(output: &[u8]) -> Result<ProcessOutput, rmp_serde::decode::Error> {
@@ -147,22 +128,7 @@ fn datadog_hook() {
         }
     }
     for env in parsed_output.envs.iter() {
-        // Convert Vec<u8> to OsString
-        if let Some((key, value)) = split_env(env) {
-            set_var(key, value);
-        } else {
-            debugln!("invalid format for environment variable: {:?}", env);
-        }
-    }
-}
-
-fn split_env(bytes: &Vec<u8>) -> Option<(&OsStr, &OsStr)> {
-    if let Some(pos) = bytes.iter().position(|&b| b == b'=') {
-        let (left, right) = bytes.split_at(pos);
-        let right = &right[1..]; // Skip the delimiter
-        Some((OsStr::from_bytes(left), OsStr::from_bytes(right)))
-    } else {
-        None
+        set_var(env.k.clone(), env.v.clone());
     }
 }
 

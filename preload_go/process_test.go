@@ -377,7 +377,7 @@ func TestCommandLineEvaluator_buildOutEnvp(t *testing.T) {
 			lsEnv := lp.LanguageSupport()
 			additionalEnvs := lp.Configuration(cfg)
 			additionalEnvs = append(additionalEnvs, lsEnv...)
-			outEnvp := cle.buildOutEnvp(d.existingEnvp, additionalEnvs, cfg.OverrideEnvVars)
+			outEnvp, _ := cle.buildOutEnvp(d.existingEnvp, additionalEnvs, cfg.OverrideEnvVars)
 			less := func(a, b string) bool { return a < b }
 			if diff := cmp.Diff(outEnvp, d.outEnvp, cmpopts.SortSlices(less)); diff != "" {
 				t.Error(diff)

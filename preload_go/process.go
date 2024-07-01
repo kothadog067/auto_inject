@@ -226,12 +226,14 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	// add the DD_INJECTION_ENABLED env var
 	additionalEnvs = append(additionalEnvs, BuildDDInjectionEnabled(props))
 
+	mergedEnvs, newEnvs := cle.buildOutEnvp(pi.Envs, additionalEnvs, config.OverrideEnvVars)
+
 	return ProcessInfoResult{
 		ProcessInfo: ProcessInfo{
 			FileName: pi.FileName,
 			Args:     pi.Args,
-			Envs:     cle.buildOutEnvp(pi.Envs, additionalEnvs, config.OverrideEnvVars),
-			NewEnvs:  cle.buildOutEnvp(nil, additionalEnvs, config.OverrideEnvVars),
+			Envs:     mergedEnvs,
+			NewEnvs:  newEnvs,
 		},
 		Found: true,
 	}, nil
@@ -252,9 +254,16 @@ func BuildDDInjectionEnabled(props ConfigProps) string {
 	return "DD_INJECTION_ENABLED=" + strings.Join(injected, ",")
 }
 
-func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, additionalEnvs []string, overrideEnvVars bool) []string {
+// EnvVar is a key value pair for an environment variable
+type EnvVar struct {
+	Key   string `msgpack:"k"`
+	Value string `msgpack:"v"`
+}
+
+func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, additionalEnvs []string, overrideEnvVars bool) ([]string, []EnvVar) {
 	// the default config (BASIC) does not override, the others do
 	m := map[string]string{}
+	initialEnvs := map[string]string{}
 	var existingInjectionEnabled string
 	for _, v := range exitingEnvp {
 		key, value, _ := strings.Cut(v, "=")
@@ -263,6 +272,7 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, additionalEnv
 			continue
 		}
 		m[key] = value
+		initialEnvs[key] = value
 	}
 	var hasSpanTag bool
 	var toolOptions string
@@ -325,14 +335,18 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, additionalEnv
 		m["NODE_OPTIONS"] = nodeOptions
 	}
 	outEnvp := make([]string, 0, len(m))
+	updatedVars := make([]EnvVar, 0, len(m))
 	for k, v := range m {
+		if v != initialEnvs[k] {
+			updatedVars = append(updatedVars, EnvVar{Key: k, Value: v})
+		}
 		outVal := k + "="
 		if v != "" {
 			outVal = outVal + v
 		}
 		outEnvp = append(outEnvp, outVal)
 	}
-	return outEnvp
+	return outEnvp, updatedVars
 }
 
 func IsInstalled(path string) bool {
