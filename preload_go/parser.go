@@ -18,6 +18,7 @@ type ProcessInfo struct {
 	FileName string
 	Args     []string
 	Envs     []string
+	NewEnvs  []string
 	FindFile FileFinder
 }
 

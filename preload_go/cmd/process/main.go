@@ -205,10 +205,10 @@ func injectCmd(args []string, inEnvp []string, cfg Config, logger *zap.Logger) e
 		}
 		return fmt.Errorf("error when parsing: %v", err)
 	}
-	logger.Debug("results", zap.String("outFilename", updates.FileName), zap.Strings("envs", security.FilterEnvs(updates.Envs)))
+	logger.Debug("results", zap.String("outFilename", updates.FileName), zap.Strings("envs", security.FilterEnvs(updates.NewEnvs)))
 
 	// write output file
-	err = writeProcessOutput(processOutputWriter, updates.Envs)
+	err = writeProcessOutput(processOutputWriter, updates.NewEnvs)
 	if err != nil {
 		return fmt.Errorf("error when writing file: %w", err)
 	}

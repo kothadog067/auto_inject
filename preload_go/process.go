@@ -231,6 +231,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 			FileName: pi.FileName,
 			Args:     pi.Args,
 			Envs:     cle.buildOutEnvp(pi.Envs, additionalEnvs, config.OverrideEnvVars),
+			NewEnvs:  cle.buildOutEnvp(nil, additionalEnvs, config.OverrideEnvVars),
 		},
 		Found: true,
 	}, nil
