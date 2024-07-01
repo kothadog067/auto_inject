@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"unicode"
 
@@ -960,14 +961,12 @@ func (PHP) Name() string {
 
 func (p PHP) Match(_ ConfigProps, pi ProcessInfo) bool {
 	baseName := filepath.Base(pi.FileName)
-
-	for s := range []string{"apache", "apache2", "httpd", "frankenphp"} {
+	for _, s := range []string{"apache", "apache2", "httpd", "frankenphp"} {
 		if s == baseName {
 			return true
 		}
 	}
-
-	return strings.HasPrefix("php")
+	return strings.HasPrefix(baseName, "php")
 }
 
 func (PHP) GenerateDDService([]string, []string) bool {
@@ -996,8 +995,13 @@ func (p PHP) InstallationLocation() string {
 func (p PHP) LanguageSupport() []string {
 	pkgRoot := p.InstallationLocation()
 
+	iniScanDirSeparator := ":"
+	if runtime.GOOS == "windows" {
+		iniScanDirSeparator = ";"
+	}
+
 	return []string{
-		"PHP_INI_SCAN_DIR=:" + pkgRoot,
+		"PHP_INI_SCAN_DIR=" + iniScanDirSeparator + pkgRoot,
 		"DD_LOADER_PACKAGE_PATH=" + pkgRoot,
 	}
 }

@@ -920,3 +920,61 @@ func TestRuby_Match(t *testing.T) {
 		})
 	}
 }
+
+func TestPHP_Match(t *testing.T) {
+	data := []struct {
+		name     string
+		execName string
+		args     []string
+		envs     []string
+		result   bool
+	}{
+		{
+			name:     "php",
+			execName: "php",
+			result:   true,
+		},
+		{
+			name:     "not php",
+			execName: "python",
+			result:   false,
+		},
+		{
+			name:     "php full path",
+			execName: "/usr/bin/php",
+			result:   true,
+		},
+		{
+			name:     "php full path with major",
+			execName: "/usr/bin/php8",
+			result:   true,
+		},
+		{
+			name:     "php full path with major/minor",
+			execName: "/usr/bin/php8.3",
+			result:   true,
+		},
+		{
+			name:     "php postfix",
+			execName: "/usr/bin/something_php",
+			result:   false,
+		},
+		{
+			name:     "php apache",
+			execName: "/usr/bin/apache",
+			result:   true,
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := PHP{}.Match(ConfigProps{}, ProcessInfo{
+				FileName: d.execName,
+				Args:     d.args,
+				Envs:     d.envs,
+			})
+			if result != d.result {
+				t.Error("expected", d.result, "got", result)
+			}
+		})
+	}
+}

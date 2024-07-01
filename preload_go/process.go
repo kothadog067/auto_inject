@@ -87,10 +87,12 @@ func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, platform t
 			Python{logger},
 			DotNet{logger},
 			Ruby{logger},
+			PHP{logger},
 			BuildPackJava{Java{logger}},
 			PythonScript{Python{logger}},
 			RubyScript{Ruby{logger}},
 			DotNetBinary{DotNet{logger}},
+			PHPScript{PHP{logger}},
 		},
 		MS: telemetry.MetricSender{
 			Client:        telemetry.NewClient(telemetry.ClientConfig{URL: telemetryURL, UnixDomainSocketPath: UnixDomainSocketPath}, logger),
@@ -410,11 +412,7 @@ func findOffset(args []string) offsetInfo {
 	if len(args) == 0 {
 		return offsetInfo{pos: -1}
 	}
-
-	langs := []string{"java", "node", "nodemon", "python", "python3", "dotnet", "ruby", "bundle"}
-	langs = append(langs, PHP{}.Names()...)
-
-	supportedLangs := setFromSlice(langs)
+	supportedLangs := setFromSlice([]string{"java", "node", "nodemon", "python", "python3", "dotnet", "ruby", "bundle", "php"})
 	for i := 0; i < len(args); i++ {
 		procName := path.Base(args[i])
 		// if procName is a known language, return the pos and the language

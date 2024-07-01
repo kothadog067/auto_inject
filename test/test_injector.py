@@ -310,9 +310,9 @@ RUN cp x /usr/bin/php
 RUN mkdir -p /opt/datadog/apm/inject/library/java
 RUN mkdir -p /opt/datadog/apm/inject/library/python
 
-# Temporary fix because PHP has not package yet
-RUN mkdir -p /opt/datadog/apm/library/php \
-    && touch /opt/datadog/apm/library/php/dd_library_loader.ini
+# Temporary fix because PHP has no Debian package
+RUN mkdir -p /opt/datadog-packages/datadog-apm-library-php/stable \
+    && touch /opt/datadog-packages/datadog-apm-library-php/stable/dd_library_loader.ini
 """
 
 
@@ -452,8 +452,8 @@ LIBRARY_DEFAULT_ENVS = [
             "expected_env": LIBRARY_DEFAULT_ENVS
             + [
                 "DD_TRACE_ENABLED=true",
-                "PHP_INI_SCAN_DIR=:/opt/datadog/apm/library/php",
-                "DD_LOADER_PACKAGE_PATH=/opt/datadog/apm/library/php",
+                "PHP_INI_SCAN_DIR=:/opt/datadog-packages/datadog-apm-library-php/stable",
+                "DD_LOADER_PACKAGE_PATH=/opt/datadog-packages/datadog-apm-library-php/stable",
                 "DD_INJECTION_ENABLED=tracer",
             ],
         },
