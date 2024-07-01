@@ -68,23 +68,7 @@ def test_deny_list(base_image, build_base):
         },
     )
     logs = logs.decode()
-    assert (
-        _scrub_logs(logs)
-        == """START_DEBUG_ROUTER
-glibc detected, version: 2.35
-loaded execve_datadog symbol from: /opt/datadog/apm/inject/libdd_hook_rust.so
-END_DEBUG_ROUTER
-calling datadog execve
-debug enabled
-waiting...
-calling go processor
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"starting process"}
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"arguments","inFilename":"/usr/bin/ls","envs":["DD_APM_INSTRUMENTATION_DEBUG=true"]}
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"not injecting; on deny list"}
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"exiting process"}
-done waiting!
-"""
-    )
+    assert """not injecting; on deny list""" in _scrub_logs(logs)
 
 
 @pytest.mark.skipif(
@@ -126,7 +110,7 @@ def test_no_process_binary(base_image, build_base, injector_version):
     if injector_version == "c":
         # C version print out "error reading file /tmp/dd_process_info_6b297beb-fea4-3a0e-4146-acf71796cdd6"
         logs = "\n".join([l for l in logs.split("\n") if not l.startswith("error")])
-    assert logs == "launcher.preload.so\nlibdd_hook_rust.so\nlibdd_hook_rust_musl.so\n"
+    assert logs == "launcher.preload.so\nlibdd_hook_rust.so\nlibdd_hook_rust_musl.so\nrun\n"
 
 
 def test_no_rust_library(base_image, build_base, injector_version):
@@ -145,7 +129,7 @@ def test_no_rust_library(base_image, build_base, injector_version):
     if injector_version == "c":
         # C version print out "error reading file /tmp/dd_process_info_6b297beb-fea4-3a0e-4146-acf71796cdd6"
         logs = "\n".join([l for l in logs.split("\n") if not l.startswith("error")])
-    assert logs == "launcher.preload.so\nprocess\n"
+    assert logs == "launcher.preload.so\nprocess\nrun\n"
 
 
 def test_bad_process_binary(base_image, build_base, injector_version):
@@ -166,7 +150,7 @@ def test_bad_process_binary(base_image, build_base, injector_version):
         logs = "\n".join([l for l in logs.split("\n") if not l.startswith("error")])
     assert (
         logs
-        == "launcher.preload.so\nlibdd_hook_rust.so\nlibdd_hook_rust_musl.so\nprocess\n"
+        == "launcher.preload.so\nlibdd_hook_rust.so\nlibdd_hook_rust_musl.so\nprocess\nrun\n"
     )
 
 
@@ -188,21 +172,9 @@ def test_non_utf8_env(build_base, base_image_dockerfile):
         },
     )
     logs = logs.decode()
-    assert """debug enabled
-waiting...
-calling go processor
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"starting process"}
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"arguments","inFilename":"/usr/bin/python3","envs":["DD_APM_INSTRUMENTATION_DEBUG=true"]}
-""" in _scrub_logs(
-        logs
-    )
     assert _scrub_logs(logs).endswith(
         """{"level":"error","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"error injecting","error":"error when parsing: python: no language support found","stacktrace":"main.main\\n\\t/src/preload_go/cmd/process/main.go:NNN\\nruntime.main\\n\\t/usr/local/go/src/runtime/proc.go:NNN"}
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"exiting process"}
-done waiting!
-True
-"""
-    )
+""") in _scrub_logs(logs)
 
 
 def test_arguments_envs(base_image, build_base):

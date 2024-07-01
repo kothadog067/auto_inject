@@ -1,53 +1,34 @@
-#define _GNU_SOURCE
-
 #include <dlfcn.h>
-#include <unistd.h>
-#include <sys/syscall.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <stdarg.h>
 
-typedef int(*execve_t)(const char *, char *const [], char *const []);
-
-static execve_t original_execve;
-static int (*execve_datadog)(const char *, char *const [], char *const [], execve_t original_execve) = NULL;
 static const char* (*get_libc_version)(void) = NULL;
+static int debug_enabled = 0;
 
-// Creating a debug buffer at constructor time as the env variable
-// DD_APM_INSTRUMENTATION_DEBUG is available only on execve call
-#define MAX_DEBUG_LOG 1024
-static char constructor_debug_buffer[MAX_DEBUG_LOG] = {0};
-static size_t debug_index = 0;
-
-static void add_constructor_debug_message(const char *message) {
-    const size_t message_length = strlen(message);
-    if (debug_index + message_length + 1 < MAX_DEBUG_LOG) {
-        strncpy(&constructor_debug_buffer[debug_index], message, message_length);
-        debug_index += message_length;
+static void set_debug_level() {
+    char *debugEnv = getenv("DD_APM_INSTRUMENTATION_DEBUG");
+    if (debugEnv != NULL && strcmp(debugEnv, "true") == 0) {
+        debug_enabled = 1;
     }
 }
 
-static void print_on_debug(const char *caller_message, char *const envp[]) {
-    const char *target = "DD_APM_INSTRUMENTATION_DEBUG=true";
-    size_t target_len = strlen(target);
-    if (envp == NULL) {
-        return;
+__attribute__((format(printf, 1, 2)))
+static void debug_printf(const char *format, ...) {
+    if (debug_enabled && format != NULL) {
+	va_list args;
+        va_start(args, format);
+        vfprintf(stderr, format, args);
+	va_end(args);
     }
-    for (int i = 0; envp[i] != NULL; i++) {
-        if (strncmp(envp[i], target, target_len) == 0) {
-            if (debug_index > 0) {
-                fprintf(stderr, "START_DEBUG_ROUTER%s\nEND_DEBUG_ROUTER\n", constructor_debug_buffer);
-	    }
-            fprintf(stderr, "%s\n", caller_message);
-            return;
-        }
-    }
-    return;
 }
 
-static void __attribute__((constructor)) init_execve_datadog(void) {
+static void __attribute__((constructor)) init_datadog(void) {
+    set_debug_level();
     void* default_scope = dlopen(NULL, RTLD_LAZY | RTLD_GLOBAL);
     if (!default_scope) {
-        add_constructor_debug_message("\ndefault scope not found?");
+        debug_printf("default scope not found?\n");
         return;
     }
     const char *error = dlerror();
@@ -57,28 +38,14 @@ static void __attribute__((constructor)) init_execve_datadog(void) {
     error = dlerror();
     if (error == NULL && get_libc_version != NULL) {
         const char* version = get_libc_version();
-        add_constructor_debug_message("\nglibc detected, version: ");
-        add_constructor_debug_message(version);
+        debug_printf("glibc detected, version: %s\n", version);
         lib_path = LAUNCHER_PRELOAD_PATH;
     } else {
         if (error != NULL) {
-            add_constructor_debug_message(error);
+            debug_printf("%s", error);
         }
-        add_constructor_debug_message("\nmusl default, glibc not found");
+        debug_printf("musl default, glibc not found\n");
         lib_path = MUSL_LAUNCHER_PRELOAD_PATH;
-    }
-
-    *(void **)(&original_execve) = dlsym(RTLD_NEXT, "execve");
-    error = dlerror();
-    if (error != NULL || original_execve == NULL || original_execve == execve) {
-        if (original_execve == execve) {
-            add_constructor_debug_message("\nthe execve adress we got from dlsym is the same as our override");
-        }
-        add_constructor_debug_message("\nfailed to get the original execve symbol: ");
-        if (error != NULL) {
-            add_constructor_debug_message(error);
-        }
-        original_execve = NULL;
     }
 
     // datadog_lib is loaded successfully if
@@ -88,51 +55,16 @@ static void __attribute__((constructor)) init_execve_datadog(void) {
     // just iterate over all libraries.
     // RTLD_NOW ensures that the library can be loaded and all of its symbols resolved
     // RTLD_LOCAL ensures that the library symbols are not exported to the global scope
-    // RTLD_NODELETE ensures that the library is not unloaded on dlclose, making
-    // execve_datadog always available
-    void* datadog_lib = dlopen(lib_path, RTLD_NOW | RTLD_LOCAL | RTLD_NODELETE);
+    void* datadog_lib = dlopen(lib_path, RTLD_NOW | RTLD_LOCAL);
     error = dlerror();
     if (!datadog_lib || error != NULL) {
-        add_constructor_debug_message("\nfailed opening datadog_lib: ");
-        add_constructor_debug_message(lib_path);
+        debug_printf("failed opening datadog_lib: %s\n", lib_path);
         if (error != NULL) {
-            add_constructor_debug_message(error);
+            debug_printf("%s", error);
         }
         dlclose(default_scope);
         return;
     }
-    *(void **) (&execve_datadog) = dlsym(datadog_lib, "execve_datadog");
-    error = dlerror();
-    if (error != NULL || execve_datadog == NULL) {
-        add_constructor_debug_message("\nfailed finding execve_datadog: ");
-        if (error != NULL) {
-            add_constructor_debug_message(error);
-        }
-        execve_datadog = NULL;
-        dlclose(datadog_lib);
-        dlclose(default_scope);
-        return;
-    }
-    add_constructor_debug_message("\nloaded execve_datadog symbol from: ");
-    add_constructor_debug_message(lib_path);
     dlclose(datadog_lib);
     dlclose(default_scope);
-}
-
-static int original_execve_shim(const char *path, char *const argv[], char *const envp[]) {
-    if (original_execve == NULL) {
-        // If we failed to grab the original execve, we ultimately invoke the syscall
-        return (int)syscall(SYS_execve, path, argv, envp);
-    }
-    return original_execve(path, argv, envp);
-}
-
-__attribute__((visibility("default")))
-int execve(const char *path, char *const argv[], char *const envp[]) {
-    if (execve_datadog == NULL) {
-        print_on_debug("falling back to original execve", envp);
-        return original_execve_shim(path, argv, envp);
-    }
-    print_on_debug("calling datadog execve", envp);
-    return execve_datadog(path, argv, envp, original_execve_shim);
 }
