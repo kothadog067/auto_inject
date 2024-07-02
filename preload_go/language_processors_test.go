@@ -825,6 +825,30 @@ func Test_mergedEnvVars(t *testing.T) {
 			},
 			result: []string{"FOO=BAR:ZAP", "FOO=BAZ:ZAP"},
 		},
+		{
+			name: "replace value",
+			envs: []string{"FOO=BAR"},
+			toMerge: []envValMerge{
+				{
+					Name:    "FOO",
+					Val:     "ZAP",
+					Replace: true,
+				},
+			},
+			result: []string{"FOO=ZAP"},
+		},
+		{
+			name: "replace value multi",
+			envs: []string{"FOO=BAR", "FOO=BAZ"},
+			toMerge: []envValMerge{
+				{
+					Name:    "FOO",
+					Val:     "ZAP",
+					Replace: true,
+				},
+			},
+			result: []string{"FOO=ZAP"},
+		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
@@ -1248,6 +1272,7 @@ func Test_PHPLanguageSupport(t *testing.T) {
 			name: "existing php scan dir",
 			env: []string{
 				"PHP_INI_SCAN_DIR=/some/path",
+				"DD_LOADER_PACKAGE_PATH=/some/other/path",
 			},
 			out: []string{
 				"PHP_INI_SCAN_DIR=/some/path:" + iniScanDir,

@@ -51,6 +51,8 @@ func mergeEnvVar(env string, val string, sep string) string {
 
 type envValMerge struct {
 	Name, Val, Sep string
+	// if true, replace the value entirely if it already exists, rather than merging
+	Replace bool
 }
 
 func mergedEnvVars(envs []string, toMerge []envValMerge) []string {
@@ -58,7 +60,7 @@ func mergedEnvVars(envs []string, toMerge []envValMerge) []string {
 	for _, v := range toMerge {
 		found := false
 		for _, env := range envs {
-			if strings.HasPrefix(env, v.Name+"=") {
+			if !v.Replace && strings.HasPrefix(env, v.Name+"=") {
 				mergedEnvs = append(mergedEnvs, mergeEnvVar(env, v.Val, v.Sep))
 				found = true
 				// We don't break here because there can be multiple env vars with the same name in the env
@@ -1038,18 +1040,25 @@ func (p PHP) InstallationLocation() string {
 	return updaterPath
 }
 
-func (p PHP) LanguageSupport() []string {
+func (p PHP) LanguageSupport(envs []string) []string {
 	pkgRoot := p.InstallationLocation()
-
 	iniScanDirSeparator := ":"
 	if runtime.GOOS == "windows" {
 		iniScanDirSeparator = ";"
 	}
 
-	return []string{
-		"PHP_INI_SCAN_DIR=" + iniScanDirSeparator + pkgRoot,
-		"DD_LOADER_PACKAGE_PATH=" + pkgRoot,
-	}
+	return mergedEnvVars(envs, []envValMerge{
+		{
+			Name: "PHP_INI_SCAN_DIR",
+			Val:  pkgRoot,
+			Sep:  iniScanDirSeparator,
+		},
+		{
+			Name:    "DD_LOADER_PACKAGE_PATH",
+			Val:     pkgRoot,
+			Replace: true,
+		},
+	})
 }
 
 func (PHP) Configuration(config Config) []string {
