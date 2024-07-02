@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path"
 	"slices"
 	"strings"
 
@@ -380,36 +379,3 @@ Args passed in to DoNothing: []string{"/sbin/docker-init", "--", "docker-entrypo
 	- python/python3
 	- node/nodemon
 */
-// returns position, language of Process
-type offsetInfo struct {
-	pos      int
-	language string
-}
-
-func (oi offsetInfo) String() string {
-	return fmt.Sprintf(`{pos:%d, language:%q}`, oi.pos, oi.language)
-}
-
-func setFromSlice[T comparable](vals []T) map[T]bool {
-	out := make(map[T]bool, len(vals))
-	for _, v := range vals {
-		out[v] = true
-	}
-	return out
-}
-
-func findOffset(args []string) offsetInfo {
-	// empty slice passed in
-	if len(args) == 0 {
-		return offsetInfo{pos: -1}
-	}
-	supportedLangs := setFromSlice([]string{"java", "node", "nodemon", "python", "python3", "dotnet", "ruby", "bundle"})
-	for i := 0; i < len(args); i++ {
-		procName := path.Base(args[i])
-		// if procName is a known language, return the pos and the language
-		if supportedLangs[procName] {
-			return offsetInfo{pos: i, language: procName}
-		}
-	}
-	return offsetInfo{pos: -1}
-}
