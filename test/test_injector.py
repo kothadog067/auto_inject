@@ -261,21 +261,18 @@ def ubuntu_config_image():
     run env and return.
     """
     return f"""
+FROM dd-inject-print-env AS print-env
 FROM ubuntu:22.04
 RUN apt-get update && apt-get install -y curl
 {DATADOG_INSTALLER_UBUNTU}
 RUN apt-get install -y datadog-apm-library-*
 
-# Generate the phony executables
-RUN echo "#!/bin/bash\\nDD_INSTRUMENT_SERVICE_WITH_APM=false env" > x
-RUN chmod +x x
-
-RUN cp x /usr/bin/java
-RUN cp x /usr/bin/mvn
-RUN cp x /usr/bin/python
-RUN cp x /usr/bin/dotnet
-RUN cp x /usr/bin/node
-RUN cp x /usr/bin/ruby
+COPY --from=print-env /src/print_env /usr/bin/java
+COPY --from=print-env /src/print_env /usr/bin/mvn
+COPY --from=print-env /src/print_env /usr/bin/python
+COPY --from=print-env /src/print_env /usr/bin/dotnet
+COPY --from=print-env /src/print_env /usr/bin/node
+COPY --from=print-env /src/print_env /usr/bin/ruby
 
 # Fake the paths of the libraries
 RUN mkdir -p /opt/datadog/apm/inject/library/java
@@ -427,21 +424,10 @@ LIBRARY_DEFAULT_ENVS = [
     ],
     ids=lambda test: test["name"],
 )
-def test_injection(build_library_image, library_dockerfile, test, test_agent):
+def test_injection(build_print_env, build_library_image, library_dockerfile, test, test_agent):
     env = test.get("input_env", [])
     env += ["DD_APM_RECEIVER_SOCKET=/var/run/datadog/apm.socket"]
-    logs = (
-        build_library_image.run(
-            [
-                "bash",
-                "-c",
-                test["cmd"],
-            ],
-            env=env,
-        )
-        .decode()
-        .strip()
-    )
+    logs = build_library_image.run(test["cmd"].split(" "), env=env).decode().strip()
 
     # Opt for explicit ignoring of certain envs so that we can do an exact match on the envs
     # This avoids accidentally injecting an env that we didn't expect.

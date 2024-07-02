@@ -51,6 +51,7 @@ static void __attribute__((constructor)) init_datadog(void) {
         const char* version = get_libc_version();
         debug_print("\nglibc detected, version: ");
         debug_print(version);
+        debug_print("\n");
         lib_path = LAUNCHER_PRELOAD_PATH;
     } else {
         debug_print("\nmusl default, glibc not found: ");
