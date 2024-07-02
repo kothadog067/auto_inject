@@ -55,17 +55,16 @@ extern "C" fn alarm_handler(_: c_int) {
 }
 
 fn datadog_hook() {
-    let path: OsString;
-    match current_exe() {
+    let path = match current_exe() {
         Ok(exe_path) => {
             debugln!("executable Path: {}", exe_path.display());
-            path = exe_path.into_os_string();
+            exe_path.into_os_string()
         }
         Err(e) => {
             debugln!("failed to get executable path: {}", e);
             return;
         }
-    }
+    };
     let argv: Vec<OsString> = args_os().collect();
     let envp: Vec<(OsString, OsString)> = vars_os().collect();
 
@@ -121,14 +120,13 @@ fn datadog_hook() {
             return;
         }
     }
-    let parsed_output: ProcessOutput;
-    match parse_process_output(&output.stdout) {
-        Ok(o) => parsed_output = o,
+    let parsed_output = match parse_process_output(&output.stdout) {
+        Ok(o) => o,
         Err(e) => {
             debugln!("failed to parse process output: {}", e);
             return;
         }
-    }
+    };
     for env in parsed_output.envs.iter() {
         set_var(OsStr::from_bytes(&env.k.clone()), OsStr::from_bytes(&env.v.clone()));
     }
