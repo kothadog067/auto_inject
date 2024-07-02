@@ -110,7 +110,7 @@ def test_no_process_binary(base_image, build_base, injector_version):
     if injector_version == "c":
         # C version print out "error reading file /tmp/dd_process_info_6b297beb-fea4-3a0e-4146-acf71796cdd6"
         logs = "\n".join([l for l in logs.split("\n") if not l.startswith("error")])
-    assert logs == "launcher.preload.so\nlibdd_hook_rust.so\nlibdd_hook_rust_musl.so\nrun\n"
+    assert logs == "launcher.preload.so\nlibdd_hook_rust.so\nlibdd_hook_rust_musl.so\n"
 
 
 def test_no_rust_library(base_image, build_base, injector_version):
@@ -129,7 +129,7 @@ def test_no_rust_library(base_image, build_base, injector_version):
     if injector_version == "c":
         # C version print out "error reading file /tmp/dd_process_info_6b297beb-fea4-3a0e-4146-acf71796cdd6"
         logs = "\n".join([l for l in logs.split("\n") if not l.startswith("error")])
-    assert logs == "launcher.preload.so\nprocess\nrun\n"
+    assert logs == "launcher.preload.so\nprocess\n"
 
 
 def test_bad_process_binary(base_image, build_base, injector_version):
@@ -150,7 +150,7 @@ def test_bad_process_binary(base_image, build_base, injector_version):
         logs = "\n".join([l for l in logs.split("\n") if not l.startswith("error")])
     assert (
         logs
-        == "launcher.preload.so\nlibdd_hook_rust.so\nlibdd_hook_rust_musl.so\nprocess\nrun\n"
+        == "launcher.preload.so\nlibdd_hook_rust.so\nlibdd_hook_rust_musl.so\nprocess\n"
     )
 
 
@@ -171,10 +171,12 @@ def test_non_utf8_env(build_base, base_image_dockerfile):
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
         },
     )
-    logs = logs.decode()
-    assert _scrub_logs(logs).endswith(
-        """{"level":"error","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"error injecting","error":"error when parsing: python: no language support found","stacktrace":"main.main\\n\\t/src/preload_go/cmd/process/main.go:NNN\\nruntime.main\\n\\t/usr/local/go/src/runtime/proc.go:NNN"}
-""") in _scrub_logs(logs)
+    logs = _scrub_logs(logs.decode().strip()).split("\n")[-3:]
+    assert logs == [
+        """{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"exiting process"}""",
+        "done waiting!",
+        "True",
+    ]
 
 
 def test_arguments_envs(base_image, build_base):
