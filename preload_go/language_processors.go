@@ -48,6 +48,28 @@ func mergeEnvVar(env string, val string, sep string) string {
 	return fmt.Sprintf("%s=%s", name, newValue)
 }
 
+type envValMerge struct {
+	Name, Val, Sep string
+}
+
+func mergedEnvVars(envs []string, toMerge []envValMerge) []string {
+	mergedEnvs := make([]string, 0, len(toMerge))
+	for _, v := range toMerge {
+		found := false
+		for _, env := range envs {
+			if strings.HasPrefix(env, v.Name+"=") {
+				mergedEnvs = append(mergedEnvs, mergeEnvVar(env, v.Val, v.Sep))
+				found = true
+				// We don't break here because there can be multiple env vars with the same name in the env
+			}
+		}
+		if !found {
+			mergedEnvs = append(mergedEnvs, fmt.Sprintf("%s=%s", v.Name, v.Val))
+		}
+	}
+	return mergedEnvs
+}
+
 type DotNet struct {
 	logger *zap.Logger
 }
@@ -177,8 +199,7 @@ func (d DotNet) InstallationLocation() string {
 	return path
 }
 
-func (d DotNet) LanguageSupport(env []string) []string {
-
+func (d DotNet) LanguageSupport(_ []string) []string {
 	return []string{
 		"DD_DOTNET_TRACER_HOME=" + d.InstallationLocation(),
 		"CORECLR_ENABLE_PROFILING=1",
@@ -338,18 +359,14 @@ func (p Python) InstallationLocation() string {
 }
 
 // LanguageSupport sets up the environment to make the datadog python library available
-func (p Python) LanguageSupport(env []string) []string {
-	for _, v := range env {
-		if strings.HasPrefix(v, "PYTHONPATH=") {
-			return []string{
-				mergeEnvVar(v, p.InstallationLocation(), ":"),
-			}
-		}
-	}
-
-	return []string{
-		"PYTHONPATH=" + p.InstallationLocation(),
-	}
+func (p Python) LanguageSupport(envs []string) []string {
+	return mergedEnvVars(envs, []envValMerge{
+		{
+			Name: "PYTHONPATH",
+			Val:  p.InstallationLocation(),
+			Sep:  ":",
+		},
+	})
 }
 
 func (Python) Configuration(config Config) []string {
@@ -491,17 +508,13 @@ func (n Node) InstallationLocation() string {
 }
 
 func (n Node) LanguageSupport(env []string) []string {
-	envVal := fmt.Sprintf("--require %s", strings.TrimSuffix(filepath.Join(n.InstallationLocation(), nodeInitJS), ".js"))
-	for _, v := range env {
-		if strings.HasPrefix(v, "NODE_OPTIONS=") {
-			return []string{
-				mergeEnvVar(v, envVal, " "),
-			}
-		}
-	}
-	return []string{
-		"NODE_OPTIONS=" + envVal,
-	}
+	return mergedEnvVars(env, []envValMerge{
+		{
+			Name: "NODE_OPTIONS",
+			Val:  fmt.Sprintf("--require %s", strings.TrimSuffix(filepath.Join(n.InstallationLocation(), nodeInitJS), ".js")),
+			Sep:  " ",
+		},
+	})
 }
 
 func (Node) Configuration(config Config) []string {
@@ -713,18 +726,13 @@ func (j Java) InstallationLocation() string {
 }
 
 func (j Java) LanguageSupport(env []string) []string {
-	envVal := fmt.Sprintf("-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", filepath.Join(j.InstallationLocation(), datadogJavaAgent))
-	for _, v := range env {
-		if strings.HasPrefix(v, "JAVA_TOOL_OPTIONS=") {
-			return []string{
-				mergeEnvVar(v, envVal, " "),
-			}
-		}
-	}
-	return []string{
-		// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the upload script
-		"JAVA_TOOL_OPTIONS=" + envVal,
-	}
+	return mergedEnvVars(env, []envValMerge{
+		{
+			Name: "JAVA_TOOL_OPTIONS",
+			Val:  fmt.Sprintf("-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", filepath.Join(j.InstallationLocation(), datadogJavaAgent)),
+			Sep:  " ",
+		},
+	})
 }
 
 func isMaven(args []string) bool {
@@ -906,19 +914,13 @@ func (r Ruby) LanguageSupport(env []string) []string {
 
 			ENV['GEM_PATH']=Gem.path.join(":")
 	*/
-	envVal := fmt.Sprintf("-r%s/host_inject", r.InstallationLocation())
-
-	for _, v := range env {
-		if strings.HasPrefix(v, "RUBYOPT=") {
-			return []string{
-				mergeEnvVar(v, envVal, " "),
-			}
-		}
-	}
-
-	return []string{
-		"RUBYOPT=" + envVal,
-	}
+	return mergedEnvVars(env, []envValMerge{
+		{
+			Name: "RUBYOPT",
+			Val:  fmt.Sprintf("-r%s/host_inject", r.InstallationLocation()),
+			Sep:  " ",
+		},
+	})
 }
 
 func (Ruby) Configuration(config Config) []string {

@@ -658,6 +658,72 @@ func TestNodeIgnore(t *testing.T) {
 	}
 }
 
+func Test_mergedEnvVars(t *testing.T) {
+	data := []struct {
+		name    string
+		envs    []string
+		toMerge []envValMerge
+		result  []string
+	}{
+		{
+			name:    "empty",
+			envs:    []string{},
+			toMerge: []envValMerge{},
+			result:  []string{},
+		},
+		{
+			name: "single merge",
+			envs: []string{"FOO=BAR", "OTHER=VAL"},
+			toMerge: []envValMerge{
+				{
+					Name: "FOO",
+					Val:  "BAZ",
+					Sep:  ":",
+				},
+			},
+			result: []string{"FOO=BAR:BAZ"},
+		},
+		{
+			name: "double merge",
+			envs: []string{"FOO=BAR", "OTHER=VAL"},
+			toMerge: []envValMerge{
+				{
+					Name: "FOO",
+					Val:  "BAZ",
+					Sep:  ":",
+				},
+				{
+					Name: "OTHER",
+					Val:  "VAL2",
+					Sep:  ",",
+				},
+			},
+			result: []string{"FOO=BAR:BAZ", "OTHER=VAL,VAL2"},
+		},
+		{
+			name: "repeat value",
+			envs: []string{"FOO=BAR", "FOO=BAZ"},
+			toMerge: []envValMerge{
+				{
+					Name: "FOO",
+					Val:  "ZAP",
+					Sep:  ":",
+				},
+			},
+			result: []string{"FOO=BAR:ZAP", "FOO=BAZ:ZAP"},
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := mergedEnvVars(d.envs, d.toMerge)
+			if diff := cmp.Diff(result, d.result); diff != "" {
+				t.Error(diff)
+			}
+		})
+
+	}
+}
+
 func TestJava_GenerateDDService(t *testing.T) {
 	data := []struct {
 		name   string
