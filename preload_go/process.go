@@ -233,7 +233,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 
 	// Add the language support and configuration to the environment
 	langEnvs := lp.LanguageSupport(pi.Envs)
-	newEnv := updateEnvs(pi.Envs, langEnvs)
+	newEnvs := updateEnvs(pi.Envs, langEnvs)
 
 	additionalEnvs = lp.Configuration(config)
 	// add any found DD_ENV, DD_SERVICE, DD_VERSION
@@ -254,7 +254,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		ProcessInfo: ProcessInfo{
 			FileName: pi.FileName,
 			Args:     pi.Args,
-			Envs:     cle.buildOutEnvp(newEnv, additionalEnvs, config.OverrideEnvVars),
+			Envs:     cle.buildOutEnvp(newEnvs, additionalEnvs, config.OverrideEnvVars),
 		},
 		Found: true,
 	}, nil

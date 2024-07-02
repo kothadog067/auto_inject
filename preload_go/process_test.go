@@ -176,8 +176,6 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 			if err != nil {
 				errMsg = err.Error()
 			}
-			fmt.Printf("%#v\n", pir.Envs)
-			fmt.Printf("%#v\n", d.pir.Envs)
 			if diff := cmp.Diff(pir, d.pir, cmp.Comparer(pirComparator)); diff != "" {
 				t.Error(diff)
 			}
