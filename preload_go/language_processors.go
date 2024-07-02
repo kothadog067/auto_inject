@@ -40,6 +40,37 @@ func checkAddStringSlice(s []string, key string, value []string, sep string) []s
 	return s
 }
 
+func mergeEnvVar(env string, val string, sep string) string {
+	name, oldVal, _ := strings.Cut(env, "=")
+	if name == "" {
+		return env
+	}
+	newValue := fmt.Sprintf("%s%s%s", oldVal, sep, val)
+	return fmt.Sprintf("%s=%s", name, newValue)
+}
+
+type envValMerge struct {
+	Name, Val, Sep string
+}
+
+func mergedEnvVars(envs []string, toMerge []envValMerge) []string {
+	mergedEnvs := make([]string, 0, len(toMerge))
+	for _, v := range toMerge {
+		found := false
+		for _, env := range envs {
+			if strings.HasPrefix(env, v.Name+"=") {
+				mergedEnvs = append(mergedEnvs, mergeEnvVar(env, v.Val, v.Sep))
+				found = true
+				// We don't break here because there can be multiple env vars with the same name in the env
+			}
+		}
+		if !found {
+			mergedEnvs = append(mergedEnvs, fmt.Sprintf("%s=%s", v.Name, v.Val))
+		}
+	}
+	return mergedEnvs
+}
+
 type DotNet struct {
 	logger *zap.Logger
 }
@@ -169,7 +200,7 @@ func (d DotNet) InstallationLocation() string {
 	return path
 }
 
-func (d DotNet) LanguageSupport() []string {
+func (d DotNet) LanguageSupport(_ []string) []string {
 	return []string{
 		"DD_DOTNET_TRACER_HOME=" + d.InstallationLocation(),
 		"CORECLR_ENABLE_PROFILING=1",
@@ -329,10 +360,14 @@ func (p Python) InstallationLocation() string {
 }
 
 // LanguageSupport sets up the environment to make the datadog python library available
-func (p Python) LanguageSupport() []string {
-	return []string{
-		"PYTHONPATH=" + p.InstallationLocation(),
-	}
+func (p Python) LanguageSupport(envs []string) []string {
+	return mergedEnvVars(envs, []envValMerge{
+		{
+			Name: "PYTHONPATH",
+			Val:  p.InstallationLocation(),
+			Sep:  ":",
+		},
+	})
 }
 
 func (Python) Configuration(config Config) []string {
@@ -473,10 +508,14 @@ func (n Node) InstallationLocation() string {
 	return path
 }
 
-func (n Node) LanguageSupport() []string {
-	return []string{
-		fmt.Sprintf(`NODE_OPTIONS=--require %s`, strings.TrimSuffix(filepath.Join(n.InstallationLocation(), nodeInitJS), ".js")),
-	}
+func (n Node) LanguageSupport(env []string) []string {
+	return mergedEnvVars(env, []envValMerge{
+		{
+			Name: "NODE_OPTIONS",
+			Val:  fmt.Sprintf("--require %s", strings.TrimSuffix(filepath.Join(n.InstallationLocation(), nodeInitJS), ".js")),
+			Sep:  " ",
+		},
+	})
 }
 
 func (Node) Configuration(config Config) []string {
@@ -687,11 +726,14 @@ func (j Java) InstallationLocation() string {
 	return path
 }
 
-func (j Java) LanguageSupport() []string {
-	return []string{
-		// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the upload script
-		fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", filepath.Join(j.InstallationLocation(), datadogJavaAgent)),
-	}
+func (j Java) LanguageSupport(env []string) []string {
+	return mergedEnvVars(env, []envValMerge{
+		{
+			Name: "JAVA_TOOL_OPTIONS",
+			Val:  fmt.Sprintf("-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", filepath.Join(j.InstallationLocation(), datadogJavaAgent)),
+			Sep:  " ",
+		},
+	})
 }
 
 func isMaven(args []string) bool {
@@ -775,7 +817,7 @@ func (BuildPackJava) Names() []string {
 	return []string{"buildpackjava"}
 }
 
-func (j BuildPackJava) LanguageSupport() []string {
+func (j BuildPackJava) LanguageSupport(env []string) []string {
 	return []string{
 		// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the upload script
 		fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", filepath.Join(j.InstallationLocation(), datadogJavaAgent)),
@@ -864,7 +906,7 @@ func (r Ruby) InstallationLocation() string {
 }
 
 // LanguageSupport sets up the environment to make the datadog ruby library available
-func (r Ruby) LanguageSupport() []string {
+func (r Ruby) LanguageSupport(env []string) []string {
 	/*
 		GEM_PATH isn't set here. Instead, it's set in the host_inject.rb file. The following lines should be present:
 			Gem.paths = {
@@ -873,9 +915,13 @@ func (r Ruby) LanguageSupport() []string {
 
 			ENV['GEM_PATH']=Gem.path.join(":")
 	*/
-	return []string{
-		fmt.Sprintf("RUBYOPT=-r%s/host_inject", r.InstallationLocation()),
-	}
+	return mergedEnvVars(env, []envValMerge{
+		{
+			Name: "RUBYOPT",
+			Val:  fmt.Sprintf("-r%s/host_inject", r.InstallationLocation()),
+			Sep:  " ",
+		},
+	})
 }
 
 func (Ruby) Configuration(config Config) []string {
