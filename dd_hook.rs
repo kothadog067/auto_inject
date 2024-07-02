@@ -133,7 +133,7 @@ fn datadog_hook() {
 }
 
 fn with_sigalrm<T, F: FnOnce() -> T>(f: F) {
-    // Set a timeout fo/ the injection logic to make sure it doesn't
+    // Set a timeout for the injection logic to make sure it doesn't
     // block the process for too long.
     //     nix::unistd doesn't provide a `ualarm` so we're stuck with seconds
     //     with the current approach :(
