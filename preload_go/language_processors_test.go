@@ -1264,7 +1264,7 @@ func Test_PHPLanguageSupport(t *testing.T) {
 			name: "empty env",
 			env:  []string{},
 			out: []string{
-				"PHP_INI_SCAN_DIR=" + iniScanDir,
+				"PHP_INI_SCAN_DIR=:" + iniScanDir,
 				"DD_LOADER_PACKAGE_PATH=" + iniScanDir,
 			},
 		},

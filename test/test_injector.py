@@ -452,7 +452,7 @@ LIBRARY_DEFAULT_ENVS = [
             "expected_env": LIBRARY_DEFAULT_ENVS
             + [
                 "DD_TRACE_ENABLED=true",
-                "PHP_INI_SCAN_DIR=/opt/datadog-packages/datadog-apm-library-php/stable",
+                "PHP_INI_SCAN_DIR=:/opt/datadog-packages/datadog-apm-library-php/stable",
                 "DD_LOADER_PACKAGE_PATH=/opt/datadog-packages/datadog-apm-library-php/stable",
                 "DD_INJECTION_ENABLED=tracer",
             ],

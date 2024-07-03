@@ -1050,8 +1050,7 @@ func (p PHP) LanguageSupport(envs []string) []string {
 	return mergedEnvVars(envs, []envValMerge{
 		{
 			Name: "PHP_INI_SCAN_DIR",
-			Val:  pkgRoot,
-			Sep:  iniScanDirSeparator,
+			Val:  iniScanDirSeparator + pkgRoot,
 		},
 		{
 			Name:    "DD_LOADER_PACKAGE_PATH",
