@@ -204,27 +204,24 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		props.ServiceNameGenerated = false
 	}
 
-	var additionalEnvs []string
-
+	var cfgEnvs []string
 	// Add the language support and configuration to the environment
-	additionalEnvs = append(additionalEnvs, lp.LanguageSupport(pi.Envs)...)
-	additionalEnvs = append(additionalEnvs, lp.Configuration(config)...)
+	cfgEnvs = lp.Configuration(config)
 	// add any found DD_ENV, DD_SERVICE, DD_VERSION
 	if props.ServiceProps.DDName != "" {
-		additionalEnvs = append(additionalEnvs, "DD_SERVICE="+props.ServiceProps.DDName)
+		cfgEnvs = append(cfgEnvs, "DD_SERVICE="+props.ServiceProps.DDName)
 	}
 	if props.Env != "" {
-		additionalEnvs = append(additionalEnvs, "DD_ENV="+props.Env)
+		cfgEnvs = append(cfgEnvs, "DD_ENV="+props.Env)
 	}
 	if props.Version != "" {
-		additionalEnvs = append(additionalEnvs, "DD_VERSION="+props.Version)
+		cfgEnvs = append(cfgEnvs, "DD_VERSION="+props.Version)
 	}
 
 	// add the DD_INJECTION_ENABLED env var
-	additionalEnvs = append(additionalEnvs, BuildDDInjectionEnabled(props))
+	cfgEnvs = append(cfgEnvs, BuildDDInjectionEnabled(props))
 
-	mergedEnvs, newEnvs := cle.buildOutEnvp(pi.Envs, additionalEnvs, config.OverrideEnvVars)
-
+	mergedEnvs, newEnvs := cle.buildOutEnvp(pi.Envs, cfgEnvs, lp.LanguageSupport(pi.Envs))
 	return ProcessInfoResult{
 		ProcessInfo: ProcessInfo{
 			FileName: pi.FileName,
@@ -257,8 +254,7 @@ type EnvVar struct {
 	Value string
 }
 
-func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, additionalEnvs []string, overrideEnvVars bool) ([]string, []EnvVar) {
-	// the default config (BASIC) does not override, the others do
+func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, cfgEnvs []string, injectEnvs []string) ([]string, []EnvVar) {
 	m := map[string]string{}
 	initialEnvs := map[string]string{}
 	var existingInjectionEnabled string
@@ -272,7 +268,7 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, additionalEnv
 		initialEnvs[key] = value
 	}
 	var hasSpanTag bool
-	for _, v := range additionalEnvs {
+	for _, v := range cfgEnvs {
 		// mark spans with a tag to indicate they were injected and how they were injected
 		if strings.HasPrefix(v, "DD_TAGS=") {
 			v = fmt.Sprintf("%s,_dd.injection.mode:%s", v, cle.Platform)
@@ -294,13 +290,21 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, additionalEnv
 			v = fmt.Sprintf("DD_INJECTION_ENABLED=%s", strings.Join(allValSlice, ","))
 		}
 		key, value, _ := strings.Cut(v, "=")
-		if _, ok := m[key]; !ok || overrideEnvVars {
+
+		// Respect existing configuration values
+		if _, ok := m[key]; !ok {
 			m[key] = value
 		}
 	}
 	if !hasSpanTag {
 		m["DD_TAGS"] = fmt.Sprintf(`_dd.injection.mode:%s`, cle.Platform)
 	}
+
+	for _, v := range injectEnvs {
+		key, value, _ := strings.Cut(v, "=")
+		m[key] = value
+	}
+
 	outEnvp := make([]string, 0, len(m))
 	updatedVars := make([]EnvVar, 0, len(m))
 	for k, v := range m {

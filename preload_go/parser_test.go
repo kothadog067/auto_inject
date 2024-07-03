@@ -400,7 +400,7 @@ func TestProcessor_Parser(t *testing.T) {
 						"DD_TRACE_ENABLED=true",
 						"DD_TAGS=_dd.injection.mode:docker",
 						"DD_SERVICE=Foo",
-						"JAVA_TOOL_OPTIONS=-Xmx1024m",
+						"JAVA_TOOL_OPTIONS=-Xmx1024m -javaagent:" + DebRPMLibraryPath + "/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
 						"DD_INJECTION_ENABLED=tracer,service_name",
 					},
 					NewEnvs: []EnvVar{
@@ -473,7 +473,7 @@ func TestProcessor_Parser(t *testing.T) {
 						"DD_TAGS=_dd.injection.mode:docker",
 						"DD_RUNTIME_METRICS_ENABLED=true",
 						"DD_SERVICE=bank-login-app",
-						"NODE_OPTIONS=--require another/thing",
+						"NODE_OPTIONS=--require another/thing --require " + DebRPMLibraryPath + "/nodejs/node_modules/dd-trace/init",
 						"DD_INJECTION_ENABLED=tracer",
 					},
 					NewEnvs: []EnvVar{
@@ -506,7 +506,7 @@ func TestProcessor_Parser(t *testing.T) {
 						"/usr/local/bin/node", "usm/testdata/index.js",
 					},
 					Envs: []string{
-						"NODE_OPTIONS=--require another/thing",
+						"NODE_OPTIONS=--require another/thing --require " + DebRPMLibraryPath + "/nodejs/node_modules/dd-trace/init",
 						"DD_TRACING_ENABLED=true",
 						"DD_LOGS_INJECTION=true",
 						"DD_RUNTIME_METRICS_ENABLED=true",

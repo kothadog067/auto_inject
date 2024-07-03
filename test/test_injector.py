@@ -389,6 +389,29 @@ LIBRARY_DEFAULT_ENVS = [
             ],
         },
         {
+            "name": "python_existing_pythonpath_trace_config",
+            "cmd": "python app.py",
+            "input_env": [
+                "PYTHONPATH=/usr/lib/python3.8",
+                "DD_TRACE_ENABLED=false",
+                "DD_TAGS=host:a",
+            ],
+            "expected_env": [
+                "DD_LOGS_INJECTION=true",
+                "DD_TRACE_ENABLED=false",
+                "DD_INJECTION_ENABLED=tracer",
+                "DD_RUNTIME_METRICS_ENABLED=true",
+                "PYTHONPATH=/usr/lib/python3.8:/opt/datadog/apm/library/python",
+                "DD_TAGS=host:a,_dd.injection.mode:host",
+            ],
+            "expected_apm_metrics": [
+                {
+                    "name": "host_lib_injection.success",
+                    "tags": ["language_name:python", "injector_version:unknown"],
+                },
+            ],
+        },
+        {
             "name": "dotnet_default_config",
             "cmd": "dotnet app",
             "expected_env": LIBRARY_DEFAULT_ENVS
