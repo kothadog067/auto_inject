@@ -59,6 +59,7 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 			pi: ProcessInfo{
 				FileName: "java",
 				Args:     []string{"java", "-jar", "foo.jar"},
+				Envs:     []string{"DD_TAGS=d:e"},
 			},
 			pir: ProcessInfoResult{
 				ProcessInfo: ProcessInfo{
@@ -71,7 +72,7 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 					{Key: "DD_TRACE_ENABLED", Value: "true"},
 					{Key: "DD_LOGS_INJECTION", Value: "true"},
 					{Key: "DD_TRACE_HEALTH_METRICS_ENABLED", Value: "true"},
-					{Key: "DD_TAGS", Value: "a:b,_dd.injection.mode:docker"},
+					{Key: "DD_TAGS", Value: "d:e,a:b,_dd.injection.mode:docker"},
 					{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
 				},
 			},

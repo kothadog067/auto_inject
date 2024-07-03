@@ -286,25 +286,30 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, cfgEnvs []str
 	m := map[string]string{}
 	initialEnvs := map[string]string{}
 	var existingInjectionEnabled string
+	var tags string
 	for _, v := range exitingEnvp {
 		key, value, _ := strings.Cut(v, "=")
 		if key == "DD_INJECTION_ENABLED" {
 			existingInjectionEnabled = value
 			continue
 		}
+		// mark spans with a tag to indicate they were injected and how they were injected
+		if key == "DD_TAGS" {
+			tags = value
+		}
 		m[key] = value
 		initialEnvs[key] = value
 	}
-	var hasSpanTag bool
+
 	for _, v := range cfgEnvs {
-		// mark spans with a tag to indicate they were injected and how they were injected
-		if strings.HasPrefix(v, "DD_TAGS=") {
-			v = fmt.Sprintf("%s,_dd.injection.mode:%s", v, cle.Platform)
-			hasSpanTag = true
+		key, value, _ := strings.Cut(v, "=")
+
+		if key == "DD_TAGS" {
+			tags = tags + "," + value
 		}
+
 		// if there was already an injection enabled var, append on the values here
-		if strings.HasPrefix(v, "DD_INJECTION_ENABLED=") && existingInjectionEnabled != "" {
-			_, value, _ := strings.Cut(v, "=")
+		if key == "DD_INJECTION_ENABLED" && existingInjectionEnabled != "" {
 			// build a set of all values, then join them together, then sort
 			allVals := map[string]bool{}
 			for _, val := range strings.Split(existingInjectionEnabled, ",") {
@@ -317,16 +322,17 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, cfgEnvs []str
 			slices.Sort(allValSlice)
 			v = fmt.Sprintf("DD_INJECTION_ENABLED=%s", strings.Join(allValSlice, ","))
 		}
-		key, value, _ := strings.Cut(v, "=")
 
 		// Respect existing configuration values
 		if _, ok := m[key]; !ok {
 			m[key] = value
 		}
 	}
-	if !hasSpanTag {
-		m["DD_TAGS"] = fmt.Sprintf(`_dd.injection.mode:%s`, cle.Platform)
+	if tags != "" {
+		tags += ","
 	}
+	tags += fmt.Sprintf("_dd.injection.mode:%s", cle.Platform)
+	m["DD_TAGS"] = tags
 
 	for _, v := range injectEnvs {
 		key, value, _ := strings.Cut(v, "=")
