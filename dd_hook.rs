@@ -1,6 +1,6 @@
 use serde::Deserialize;
 use std::env::{args_os, current_exe, set_var, var, vars_os};
-use std::ffi::{OsString, OsStr};
+use std::ffi::{OsStr, OsString};
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
@@ -128,7 +128,10 @@ fn datadog_hook() {
         }
     };
     for env in parsed_output.envs.iter() {
-        set_var(OsStr::from_bytes(&env.k.clone()), OsStr::from_bytes(&env.v.clone()));
+        set_var(
+            OsStr::from_bytes(&env.k.clone()),
+            OsStr::from_bytes(&env.v.clone()),
+        );
     }
 }
 
