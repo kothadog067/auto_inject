@@ -1,8 +1,11 @@
 package preload_go
 
 import (
+	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"go.uber.org/zap"
@@ -162,7 +165,7 @@ func TestBuildPackJava_Match(t *testing.T) {
 
 func TestBuildPackJava_LanguageSupport(t *testing.T) {
 	bpj := BuildPackJava{Java{Logger: zap.NewNop()}}
-	env := bpj.LanguageSupport()
+	env := bpj.LanguageSupport([]string{})
 	if diff := cmp.Diff(env, []string{
 		"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
 	}); diff != "" {
@@ -655,6 +658,72 @@ func TestNodeIgnore(t *testing.T) {
 	}
 }
 
+func Test_mergedEnvVars(t *testing.T) {
+	data := []struct {
+		name    string
+		envs    []string
+		toMerge []envValMerge
+		result  []string
+	}{
+		{
+			name:    "empty",
+			envs:    []string{},
+			toMerge: []envValMerge{},
+			result:  []string{},
+		},
+		{
+			name: "single merge",
+			envs: []string{"FOO=BAR", "OTHER=VAL"},
+			toMerge: []envValMerge{
+				{
+					Name: "FOO",
+					Val:  "BAZ",
+					Sep:  ":",
+				},
+			},
+			result: []string{"FOO=BAR:BAZ"},
+		},
+		{
+			name: "double merge",
+			envs: []string{"FOO=BAR", "OTHER=VAL"},
+			toMerge: []envValMerge{
+				{
+					Name: "FOO",
+					Val:  "BAZ",
+					Sep:  ":",
+				},
+				{
+					Name: "OTHER",
+					Val:  "VAL2",
+					Sep:  ",",
+				},
+			},
+			result: []string{"FOO=BAR:BAZ", "OTHER=VAL,VAL2"},
+		},
+		{
+			name: "repeat value",
+			envs: []string{"FOO=BAR", "FOO=BAZ"},
+			toMerge: []envValMerge{
+				{
+					Name: "FOO",
+					Val:  "ZAP",
+					Sep:  ":",
+				},
+			},
+			result: []string{"FOO=BAR:ZAP", "FOO=BAZ:ZAP"},
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := mergedEnvVars(d.envs, d.toMerge)
+			if diff := cmp.Diff(result, d.result); diff != "" {
+				t.Error(diff)
+			}
+		})
+
+	}
+}
+
 func TestJava_GenerateDDService(t *testing.T) {
 	data := []struct {
 		name   string
@@ -803,6 +872,186 @@ func TestRuby_Match(t *testing.T) {
 			})
 			if result != d.result {
 				t.Error("expected", d.result, "got", result)
+			}
+		})
+	}
+}
+
+func Test_updateEnvs(t *testing.T) {
+	data := []struct {
+		name      string
+		oldEnv    []string
+		newEnv    []string
+		resultEnv []string
+	}{
+		{
+			name:      "empty",
+			oldEnv:    []string{},
+			newEnv:    []string{},
+			resultEnv: []string{},
+		},
+		{
+			name:      "add",
+			oldEnv:    []string{},
+			newEnv:    []string{"PYTHONPATH=1234"},
+			resultEnv: []string{"PYTHONPATH=1234"},
+		},
+		{
+			name:      "replace single var",
+			oldEnv:    []string{"FOO=BAR"},
+			newEnv:    []string{"FOO=BAZ"},
+			resultEnv: []string{"FOO=BAZ"},
+		},
+		{
+			name:      "replace two with same",
+			oldEnv:    []string{"FOO=BAR", "ABC=123"},
+			newEnv:    []string{"FOO=BAR", "ABC=456"},
+			resultEnv: []string{"FOO=BAR", "ABC=456"},
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := updateEnvs(d.oldEnv, d.newEnv)
+			if diff := cmp.Diff(result, d.resultEnv); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
+}
+
+func Test_JavaLanguageSupport(t *testing.T) {
+	j := Java{Logger: zap.NewNop()}
+	agentOpt := fmt.Sprintf("-javaagent:%s/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation())
+	data := []struct {
+		name string
+		env  []string
+		out  []string
+	}{
+		{
+			name: "empty env",
+			env:  []string{},
+			out: []string{
+				fmt.Sprintf("JAVA_TOOL_OPTIONS=%s", agentOpt),
+			},
+		},
+		{
+			name: "existing java tool options",
+			env: []string{
+				"JAVA_TOOL_OPTIONS=-agentlib:hprof",
+			},
+			out: []string{
+				fmt.Sprintf("JAVA_TOOL_OPTIONS=-agentlib:hprof %s", agentOpt),
+			},
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := j.LanguageSupport(d.env)
+			if diff := cmp.Diff(result, d.out); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
+}
+
+func Test_PythonLanguageSupport(t *testing.T) {
+	p := Python{Logger: zap.NewNop()}
+	data := []struct {
+		name string
+		env  []string
+		out  []string
+	}{
+		{
+			name: "empty env",
+			env:  []string{},
+			out: []string{
+				fmt.Sprintf("PYTHONPATH=%s", p.InstallationLocation()),
+			},
+		},
+		{
+			name: "existing python path",
+			env: []string{
+				"PYTHONPATH=/some/path",
+			},
+			out: []string{
+				fmt.Sprintf("PYTHONPATH=/some/path:%s", p.InstallationLocation()),
+			},
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := p.LanguageSupport(d.env)
+			if diff := cmp.Diff(result, d.out); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
+}
+
+func Test_NodejsLanguageSupport(t *testing.T) {
+	n := Node{Logger: zap.NewNop()}
+	envVal := fmt.Sprintf("--require %s", strings.TrimSuffix(filepath.Join(n.InstallationLocation(), nodeInitJS), ".js"))
+	data := []struct {
+		name string
+		env  []string
+		out  []string
+	}{
+		{
+			name: "empty env",
+			env:  []string{},
+			out: []string{
+				fmt.Sprintf("NODE_OPTIONS=%s", envVal),
+			},
+		},
+		{
+			name: "existing ruby opt",
+			env: []string{
+				"NODE_OPTIONS=--max-old-space-size=4096",
+			},
+			out: []string{
+				fmt.Sprintf("NODE_OPTIONS=--max-old-space-size=4096 " + envVal),
+			},
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := n.LanguageSupport(d.env)
+			if diff := cmp.Diff(result, d.out); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
+}
+
+func Test_RubyLanguageSupport(t *testing.T) {
+	ruby := Ruby{logger: zap.NewNop()}
+	data := []struct {
+		name string
+		env  []string
+		out  []string
+	}{
+		{
+			name: "empty env",
+			env:  []string{},
+			out: []string{
+				fmt.Sprintf("RUBYOPT=-r%s/host_inject", ruby.InstallationLocation()),
+			},
+		},
+		{
+			name: "existing ruby opt",
+			env: []string{
+				"RUBYOPT=-W0",
+			},
+			out: []string{
+				fmt.Sprintf("RUBYOPT=-W0 -r%s/host_inject", ruby.InstallationLocation()),
+			},
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := ruby.LanguageSupport(d.env)
+			if diff := cmp.Diff(result, d.out); diff != "" {
+				t.Error(diff)
 			}
 		})
 	}
