@@ -150,30 +150,6 @@ func matchProcessor(processors []LangProcessor, props ConfigProps, pi ProcessInf
 	return nil, false
 }
 
-func updateEnvs(oldEnvs []string, newEnvs []string) []string {
-	retEnv := make([]string, 0, len(oldEnvs))
-
-	// If a new env var is in oldEnvs, skip it (we'll add the new ones to the end)
-	for _, oldEnv := range oldEnvs {
-		hasNewEnv := false
-		for _, newEnv := range newEnvs {
-			newEnvName := strings.Split(newEnv, "=")[0]
-			if strings.HasPrefix(oldEnv, newEnvName) {
-				hasNewEnv = true
-			}
-		}
-		if !hasNewEnv {
-			retEnv = append(retEnv, oldEnv)
-		}
-	}
-
-	// Add the new envs
-	for _, newEnv := range newEnvs {
-		retEnv = append(retEnv, newEnv)
-	}
-	return retEnv
-}
-
 func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, pi ProcessInfo, cr ConfigReader) (_ ProcessInfoResult, err error) {
 	info := telemetryInfo{
 		si: telemetry.ServiceInfo{
@@ -231,10 +207,8 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	var additionalEnvs []string
 
 	// Add the language support and configuration to the environment
-	langEnvs := lp.LanguageSupport(pi.Envs)
-	newMergedEnvs := updateEnvs(pi.Envs, langEnvs)
-
-	additionalEnvs = lp.Configuration(config)
+	additionalEnvs = append(additionalEnvs, lp.LanguageSupport(pi.Envs)...)
+	additionalEnvs = append(additionalEnvs, lp.Configuration(config)...)
 	// add any found DD_ENV, DD_SERVICE, DD_VERSION
 	if props.ServiceProps.DDName != "" {
 		additionalEnvs = append(additionalEnvs, "DD_SERVICE="+props.ServiceProps.DDName)
@@ -249,7 +223,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	// add the DD_INJECTION_ENABLED env var
 	additionalEnvs = append(additionalEnvs, BuildDDInjectionEnabled(props))
 
-	mergedEnvs, newEnvs := cle.buildOutEnvp(newMergedEnvs, additionalEnvs, config.OverrideEnvVars)
+	mergedEnvs, newEnvs := cle.buildOutEnvp(pi.Envs, additionalEnvs, config.OverrideEnvVars)
 
 	return ProcessInfoResult{
 		ProcessInfo: ProcessInfo{

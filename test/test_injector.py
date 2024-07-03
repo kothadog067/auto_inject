@@ -371,6 +371,24 @@ LIBRARY_DEFAULT_ENVS = [
             ],
         },
         {
+            "name": "python_existing_pythonpath",
+            "cmd": "python app.py",
+            "input_env": ["PYTHONPATH=/usr/lib/python3.8"],
+            "expected_env": LIBRARY_DEFAULT_ENVS
+            + [
+                "DD_TRACE_ENABLED=true",
+                "DD_INJECTION_ENABLED=tracer",
+                "DD_RUNTIME_METRICS_ENABLED=true",
+                "PYTHONPATH=/usr/lib/python3.8:/opt/datadog/apm/library/python",
+            ],
+            "expected_apm_metrics": [
+                {
+                    "name": "host_lib_injection.success",
+                    "tags": ["language_name:python", "injector_version:unknown"],
+                },
+            ],
+        },
+        {
             "name": "dotnet_default_config",
             "cmd": "dotnet app",
             "expected_env": LIBRARY_DEFAULT_ENVS
@@ -426,7 +444,9 @@ LIBRARY_DEFAULT_ENVS = [
     ],
     ids=lambda test: test["name"],
 )
-def test_injection(build_print_env, build_library_image, library_dockerfile, test, test_agent):
+def test_injection(
+    build_print_env, build_library_image, library_dockerfile, test, test_agent
+):
     env = test.get("input_env", [])
     env += ["DD_APM_RECEIVER_SOCKET=/var/run/datadog/apm.socket"]
     logs = build_library_image.run(test["cmd"].split(" "), env=env).decode().strip()
