@@ -58,6 +58,8 @@ const (
 
 //go:generate go run ../deny_builder
 
+const telemetryPath = "/telemetry/proxy/api/v2/apmtelemetry"
+
 func main() {
 	exitCode := 0           // default state
 	defer os.Exit(exitCode) // runs last
@@ -176,12 +178,34 @@ func injectCmd(args []string, inEnvp []string, cfg Config, logger *zap.Logger) e
 		return nil
 	}
 
-	platform := telemetry.Direct
 	// check to see if the environment variable DD_INJECT_SENDER_TYPE is set. If so, use its value
+	platform := telemetry.Direct
 	if val, ok := os.LookupEnv("DD_INJECT_SENDER_TYPE"); ok {
 		platform = telemetry.Platform(val)
 	}
-	cle := preload_go.NewCommandLineEvaluator(logger, "http://localhost/telemetry/proxy/api/v2/apmtelemetry", false, platform, cfg.IgnoredArguments)
+
+	telemetryHost := "http://localhost"
+	statsdAddr := "unix://" + preload_go.DogstatsDSocketPath
+	if platform.IsK8S() {
+		if val, ok := os.LookupEnv("DD_TRACE_AGENT_URL"); ok {
+			telemetryHost = val
+		}
+		if val, ok := os.LookupEnv("DD_DOGSTATSD_URL"); ok {
+			statsdAddr = val
+		}
+	}
+
+	cle := preload_go.NewCommandLineEvaluator(preload_go.CommandLineEvaluatorOptions{
+		Logger: logger,
+		Telemetry: preload_go.TelemetryOptions{
+			Platform:  platform,
+			URL:       telemetryHost + telemetryPath,
+			Immediate: false,
+		},
+		StatsD:           preload_go.StatsDOptions{Address: statsdAddr},
+		IgnoredArguments: cfg.IgnoredArguments,
+	})
+
 	p := preload_go.Processor{
 		Logger:       logger,
 		ConfigReader: cr,

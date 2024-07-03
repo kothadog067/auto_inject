@@ -71,13 +71,38 @@ type CommandLineEvaluator struct {
 	ImmediateTelemetry bool
 }
 
-func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, immediateTelemetry bool, platform telemetry.Platform, ignoredArguments IgnoredArguments) CommandLineEvaluator {
+type TelemetryOptions struct {
+	Platform  telemetry.Platform
+	Immediate bool
+	URL       string
+}
+
+type StatsDOptions struct {
+	Address string
+}
+
+type CommandLineEvaluatorOptions struct {
+	Logger           *zap.Logger
+	Telemetry        TelemetryOptions
+	StatsD           StatsDOptions
+	IgnoredArguments IgnoredArguments
+}
+
+func NewCommandLineEvaluator(opts CommandLineEvaluatorOptions) CommandLineEvaluator {
+	logger := opts.Logger
 	var client telemetry.StatClient
-	client, err := statsd.New("unix://"+DogstatsDSocketPath, statsd.WithMaxMessagesPerPayload(1))
+
+	client, err := statsd.New(opts.StatsD.Address, statsd.WithMaxMessagesPerPayload(1))
 	if err != nil {
 		logger.Warn("customer telemetry fail", zap.Error(err))
 		client = &statsd.NoOpClient{}
 	}
+
+	socket := UnixDomainSocketPath
+	if opts.Telemetry.Platform.IsK8S() {
+		socket = ""
+	}
+
 	cle := CommandLineEvaluator{
 		Logger: logger,
 		Processors: []LangProcessor{
@@ -94,13 +119,19 @@ func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, immediateT
 			PHPScript{PHP{logger}},
 		},
 		MS: telemetry.MetricSender{
-			Client:        telemetry.NewClient(telemetry.ClientConfig{URL: telemetryURL, UnixDomainSocketPath: UnixDomainSocketPath}, logger),
+			Client: telemetry.NewClient(
+				telemetry.ClientConfig{
+					URL:                  opts.Telemetry.URL,
+					UnixDomainSocketPath: socket,
+				},
+				logger,
+			),
 			StatsClient:   client,
 			TelemetryTags: []string{"injector_version:" + InjectorVersion},
 		},
-		Platform:           platform,
-		IgnoredArguments:   ignoredArguments,
-		ImmediateTelemetry: immediateTelemetry,
+		Platform:           opts.Telemetry.Platform,
+		IgnoredArguments:   opts.IgnoredArguments,
+		ImmediateTelemetry: opts.Telemetry.Immediate,
 	}
 	return cle
 }

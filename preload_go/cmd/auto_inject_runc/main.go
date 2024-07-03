@@ -43,7 +43,15 @@ func main() {
 
 	cr := buildConfigReader(logger, cfg)
 
-	cle := preload_go.NewCommandLineEvaluator(logger, "http://localhost/telemetry/proxy/api/v2/apmtelemetry", false, telemetry.Docker, preload_go.IgnoredArguments{})
+	cle := preload_go.NewCommandLineEvaluator(preload_go.CommandLineEvaluatorOptions{
+		Logger: logger,
+		Telemetry: preload_go.TelemetryOptions{
+			URL:       "http://localhost/telemetry/proxy/api/v2/apmtelemetry",
+			Platform:  telemetry.Docker,
+			Immediate: false,
+		},
+		StatsD: preload_go.StatsDOptions{Address: preload_go.DogstatsDSocketPath},
+	})
 
 	cpf := docker.ConfigPropsFinder{
 		Logger:            logger,

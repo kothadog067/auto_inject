@@ -39,6 +39,17 @@ type ClientConfig struct {
 	UnixDomainSocketPath string
 }
 
+func (c ClientConfig) dialContext(ctx context.Context, network, address string) (net.Conn, error) {
+	d := &net.Dialer{
+		Timeout:   30 * time.Second,
+		KeepAlive: 30 * time.Second,
+	}
+	if c.UnixDomainSocketPath != "" {
+		return d.DialContext(ctx, "unix", c.UnixDomainSocketPath)
+	}
+	return d.DialContext(ctx, network, address)
+}
+
 // URL path is "telemetry/proxy/api/v2/apmtelemetry"
 
 func NewClient(config ClientConfig, logger *zap.Logger) *Client {
@@ -49,14 +60,8 @@ func NewClient(config ClientConfig, logger *zap.Logger) *Client {
 			// augmented with tracing, and we don't want these calls to be recorded.
 			// See https://golang.org/pkg/net/http/#DefaultTransport .
 			Transport: &http.Transport{
-				Proxy: http.ProxyFromEnvironment,
-				DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-					d := &net.Dialer{
-						Timeout:   30 * time.Second,
-						KeepAlive: 30 * time.Second,
-					}
-					return d.DialContext(ctx, "unix", config.UnixDomainSocketPath)
-				},
+				Proxy:                 http.ProxyFromEnvironment,
+				DialContext:           config.dialContext,
 				MaxIdleConns:          100,
 				IdleConnTimeout:       90 * time.Second,
 				TLSHandshakeTimeout:   10 * time.Second,
@@ -257,3 +262,8 @@ const (
 	Docker Platform = "docker"
 	K8S    Platform = "k8s"
 )
+
+// IsK8S returns true when we're in the kubernetes platform.
+func (p Platform) IsK8S() bool {
+	return p == K8S
+}

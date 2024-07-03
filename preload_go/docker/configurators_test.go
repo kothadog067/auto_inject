@@ -23,7 +23,13 @@ import (
 
 func TestDefaultConfigurator_Config(t *testing.T) {
 	logger := zap.NewNop()
-	cle := preload_go.NewCommandLineEvaluator(logger, "", true, telemetry.Docker, preload_go.IgnoredArguments{})
+	cle := preload_go.NewCommandLineEvaluator(preload_go.CommandLineEvaluatorOptions{
+		Logger: logger,
+		Telemetry: preload_go.TelemetryOptions{
+			Platform: telemetry.Docker,
+		},
+	})
+
 	//todo put in placeholder tracer locations for testing
 	dc := DefaultConfigurator{
 		ConfigPropsFinder: preload_go.USMConfigPropsFinder{Logger: logger, GenerateDDService: true},
