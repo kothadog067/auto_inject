@@ -153,6 +153,32 @@ func matchProcessor(processors []LangProcessor, props ConfigProps, pi ProcessInf
 	return nil, false
 }
 
+func UpdateEnvs(oldEnvs []string, newEnvs []string) []string {
+	retEnv := make([]string, len(oldEnvs))
+
+	// Keep track of the new envs that were updated in-place so that they aren't added again.
+	newEnvsAdded := make(map[string]bool, len(newEnvs))
+
+	for i, oldEnv := range oldEnvs {
+		retEnv[i] = oldEnv
+		for _, newEnv := range newEnvs {
+			newEnvName := strings.Split(newEnv, "=")[0]
+			if strings.HasPrefix(oldEnv, newEnvName) {
+				retEnv[i] = newEnv
+				newEnvsAdded[newEnvName] = true
+			}
+		}
+	}
+
+	// Add the new vars that haven't been seen yet.
+	for _, newEnv := range newEnvs {
+		if _, ok := newEnvsAdded[strings.Split(newEnv, "=")[0]]; !ok {
+			retEnv = append(retEnv, newEnv)
+		}
+	}
+	return retEnv
+}
+
 func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, pi ProcessInfo, cr ConfigReader) (_ ProcessInfoResult, err error) {
 	info := telemetryInfo{
 		si: telemetry.ServiceInfo{
@@ -224,15 +250,14 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	// add the DD_INJECTION_ENABLED env var
 	cfgEnvs = append(cfgEnvs, BuildDDInjectionEnabled(props))
 
-	mergedEnvs, newEnvs := cle.buildOutEnvp(pi.Envs, cfgEnvs, lp.LanguageSupport(pi.Envs))
+	newEnvs := cle.buildOutEnvp(pi.Envs, cfgEnvs, lp.LanguageSupport(pi.Envs))
 	return ProcessInfoResult{
 		ProcessInfo: ProcessInfo{
 			FileName: pi.FileName,
 			Args:     pi.Args,
-			Envs:     mergedEnvs,
-			NewEnvs:  newEnvs,
 		},
-		Found: true,
+		Found:        true,
+		EnvsToUpdate: newEnvs,
 	}, nil
 }
 
@@ -257,7 +282,7 @@ type EnvVar struct {
 	Value string
 }
 
-func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, cfgEnvs []string, injectEnvs []string) ([]string, []EnvVar) {
+func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, cfgEnvs []string, injectEnvs []string) []EnvVar {
 	m := map[string]string{}
 	initialEnvs := map[string]string{}
 	var existingInjectionEnabled string
@@ -308,7 +333,6 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, cfgEnvs []str
 		m[key] = value
 	}
 
-	outEnvp := make([]string, 0, len(m))
 	updatedVars := make([]EnvVar, 0, len(m))
 	for k, v := range m {
 		if v != initialEnvs[k] {
@@ -318,9 +342,8 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, cfgEnvs []str
 		if v != "" {
 			outVal = outVal + v
 		}
-		outEnvp = append(outEnvp, outVal)
 	}
-	return outEnvp, updatedVars
+	return updatedVars
 }
 
 func IsInstalled(path string) bool {

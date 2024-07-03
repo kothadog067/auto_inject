@@ -56,23 +56,30 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 		return d.addInjectionToContainer(props, args, envVars, findFile)
 	}
 
-	return d.addTracingToContainer(props, pir)
+	return d.addTracingToContainer(props, envVars, pir)
 }
 
-func (d DefaultConfigurator) addTracingToContainer(props preload_go.ConfigProps, pir preload_go.ProcessInfoResult) (ConfigUpdates, error) {
-	additionalEnvs := maybeAddVars(props, pir.Envs)
+func (d DefaultConfigurator) addTracingToContainer(props preload_go.ConfigProps, oldEnvs []string, pir preload_go.ProcessInfoResult) (ConfigUpdates, error) {
+	pirEnvs := make([]string, len(pir.EnvsToUpdate))
+	for i, e := range pir.EnvsToUpdate {
+		pirEnvs[i] = e.Key + "=" + e.Value
+	}
+
+	additionalEnvs := maybeAddVars(props, oldEnvs)
 
 	// the context that auto_inject_runc runs in means it doesn't see the local machine's
 	// env var, but it can read /etc/environment
 	etcEnvVarContent := d.readEtcEnv()
 	if etcEnvVarContent != "" {
-		additionalEnvs = append(additionalEnvs, maybeAddOtherProductVars(etcEnvVarContent, pir.Envs)...)
+		additionalEnvs = append(additionalEnvs, maybeAddOtherProductVars(etcEnvVarContent, oldEnvs)...)
 	}
+
+	newEnvs := preload_go.UpdateEnvs(preload_go.UpdateEnvs(oldEnvs, additionalEnvs), pirEnvs)
 
 	// if we instrument, then we don't need to mount the preload library, just the tracing libraries!
 	updates := ConfigUpdates{
 		NewArgs:          pir.Args,
-		NewEnvs:          append(pir.Envs, additionalEnvs...),
+		NewEnvs:          newEnvs,
 		AdditionalMounts: []specs.Mount{},
 	}
 

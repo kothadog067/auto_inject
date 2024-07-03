@@ -64,15 +64,16 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 				ProcessInfo: ProcessInfo{
 					FileName: "java",
 					Args:     []string{"java", "-jar", "foo.jar"},
-					Envs: []string{
-						fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s ", filepath.Join(tempDir, "java", "dd-java-agent.jar")) + "-XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
-						"DD_TRACE_ENABLED=true", "DD_LOGS_INJECTION=true",
-						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
-						"DD_TAGS=a:b,_dd.injection.mode:docker",
-						"DD_INJECTION_ENABLED=tracer",
-					},
 				},
 				Found: true,
+				EnvsToUpdate: []EnvVar{
+					{Key: "JAVA_TOOL_OPTIONS", Value: "-javaagent:" + filepath.Join(tempDir, "java", "dd-java-agent.jar") + " -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"},
+					{Key: "DD_TRACE_ENABLED", Value: "true"},
+					{Key: "DD_LOGS_INJECTION", Value: "true"},
+					{Key: "DD_TRACE_HEALTH_METRICS_ENABLED", Value: "true"},
+					{Key: "DD_TAGS", Value: "a:b,_dd.injection.mode:docker"},
+					{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
+				},
 			},
 			errMsg: "",
 			telemetryInfo: &telemetry.Request{
@@ -120,18 +121,19 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 				ProcessInfo: ProcessInfo{
 					FileName: "/cnb/process/web",
 					Args:     []string{"/cnb/process/web"},
-					Envs: []string{
-						fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s ", filepath.Join(tempDir, "java", "dd-java-agent.jar")) + "-XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
-						"DD_TRACE_ENABLED=true", "DD_LOGS_INJECTION=true",
-						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
-						"DD_TAGS=_dd.injection.mode:docker",
-						"DD_SERVICE=test-image",
-						"DD_ENV=dev",
-						"DD_VERSION=0.1",
-						"DD_INJECTION_ENABLED=tracer",
-					},
 				},
 				Found: true,
+				EnvsToUpdate: []EnvVar{
+					{Key: "JAVA_TOOL_OPTIONS", Value: "-javaagent:" + filepath.Join(tempDir, "java", "dd-java-agent.jar") + " -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"},
+					{Key: "DD_TRACE_ENABLED", Value: "true"},
+					{Key: "DD_LOGS_INJECTION", Value: "true"},
+					{Key: "DD_TRACE_HEALTH_METRICS_ENABLED", Value: "true"},
+					{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+					{Key: "DD_SERVICE", Value: "test-image"},
+					{Key: "DD_ENV", Value: "dev"},
+					{Key: "DD_VERSION", Value: "0.1"},
+					{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
+				},
 			},
 			errMsg: "",
 			telemetryInfo: &telemetry.Request{
@@ -447,10 +449,56 @@ func TestCle_telementrySender(t *testing.T) {
 	}
 }
 
-func buildString(strlen int) string {
-	b := make([]byte, strlen)
-	for i := 0; i < strlen; i++ {
-		b[i] = byte('A')
+func Test_updateEnvs(t *testing.T) {
+	data := []struct {
+		name       string
+		oldEnvs    []string
+		newEnvs    []string
+		resultEnvs []string
+	}{
+		{
+			name:       "empty",
+			oldEnvs:    []string{},
+			newEnvs:    []string{},
+			resultEnvs: []string{},
+		},
+		{
+			name:       "add",
+			oldEnvs:    []string{},
+			newEnvs:    []string{"PYTHONPATH=1234"},
+			resultEnvs: []string{"PYTHONPATH=1234"},
+		},
+		{
+			name:       "replace single var",
+			oldEnvs:    []string{"FOO=BAR"},
+			newEnvs:    []string{"FOO=BAZ"},
+			resultEnvs: []string{"FOO=BAZ"},
+		},
+		{
+			name:       "replace two with same",
+			oldEnvs:    []string{"FOO=BAR", "ABC=123"},
+			newEnvs:    []string{"FOO=BAR", "ABC=456"},
+			resultEnvs: []string{"FOO=BAR", "ABC=456"},
+		},
+		{
+			name:       "replace duplicate",
+			oldEnvs:    []string{"FOO=BAR", "ABC=123", "FOO=BAR", "FOO=BAR"},
+			newEnvs:    []string{"FOO=BAZ"},
+			resultEnvs: []string{"FOO=BAZ", "ABC=123", "FOO=BAZ", "FOO=BAZ"},
+		},
+		{
+			name:       "replace and new",
+			oldEnvs:    []string{"FOO=BAR", "FOO=BAR"},
+			newEnvs:    []string{"FOO=BAZ", "ABC=123"},
+			resultEnvs: []string{"FOO=BAZ", "FOO=BAZ", "ABC=123"},
+		},
 	}
-	return string(b)
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := UpdateEnvs(d.oldEnvs, d.newEnvs)
+			if diff := cmp.Diff(result, d.resultEnvs); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
 }

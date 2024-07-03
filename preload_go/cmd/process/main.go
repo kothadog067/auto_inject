@@ -208,7 +208,7 @@ func injectCmd(args []string, inEnvp []string, cfg Config, logger *zap.Logger) e
 	logger.Debug("results", zap.String("outFilename", updates.FileName), zap.Strings("envs", security.FilterEnvs(updates.Envs)))
 
 	// write output file
-	err = writeProcessOutput(processOutputWriter, updates.NewEnvs)
+	err = writeProcessOutput(processOutputWriter, updates.EnvsToUpdate)
 	if err != nil {
 		return fmt.Errorf("error when writing file: %w", err)
 	}

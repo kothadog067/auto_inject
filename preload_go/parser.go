@@ -55,7 +55,8 @@ func (pi ProcessInfo) FileReader() (io.ReadCloser, bool) {
 
 type ProcessInfoResult struct {
 	ProcessInfo
-	Found bool
+	Found        bool
+	EnvsToUpdate []EnvVar
 }
 
 type ConfigReader interface {
