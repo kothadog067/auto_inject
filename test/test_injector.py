@@ -275,10 +275,15 @@ COPY --from=print-env /src/print_env /usr/bin/python
 COPY --from=print-env /src/print_env /usr/bin/dotnet
 COPY --from=print-env /src/print_env /usr/bin/node
 COPY --from=print-env /src/print_env /usr/bin/ruby
+COPY --from=print-env /src/print_env /usr/bin/php
 
 # Fake the paths of the libraries
 RUN mkdir -p /opt/datadog/apm/inject/library/java
 RUN mkdir -p /opt/datadog/apm/inject/library/python
+
+# Temporary fix because PHP has no Debian package
+RUN mkdir -p /opt/datadog-packages/datadog-apm-library-php/stable \
+    && touch /opt/datadog-packages/datadog-apm-library-php/stable/dd_library_loader.ini
 """
 
 
@@ -451,6 +456,17 @@ LIBRARY_DEFAULT_ENVS = [
                 "DD_INJECTION_ENABLED=tracer,service_name",
                 "DD_RUNTIME_METRICS_ENABLED=true",
                 "DD_SERVICE=app.rb",
+            ],
+        },
+        {
+            "name": "php_default_config",
+            "cmd": "php app.php",
+            "expected_env": LIBRARY_DEFAULT_ENVS
+            + [
+                "DD_TRACE_ENABLED=true",
+                "PHP_INI_SCAN_DIR=:/opt/datadog-packages/datadog-apm-library-php/stable",
+                "DD_LOADER_PACKAGE_PATH=/opt/datadog-packages/datadog-apm-library-php/stable",
+                "DD_INJECTION_ENABLED=tracer",
             ],
         },
         {

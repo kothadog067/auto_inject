@@ -59,6 +59,7 @@ type IgnoredArguments struct {
 	Python []string `yaml:"Python"`
 	Node   []string `yaml:"Node"`
 	Ruby   []string `yaml:"Ruby"`
+	PHP    []string `yaml:"PHP"`
 }
 
 type CommandLineEvaluator struct {
@@ -85,10 +86,12 @@ func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, platform t
 			Python{logger},
 			DotNet{logger},
 			Ruby{logger},
+			PHP{logger},
 			BuildPackJava{Java{logger}},
 			PythonScript{Python{logger}},
 			RubyScript{Ruby{logger}},
 			DotNetBinary{DotNet{logger}},
+			PHPScript{PHP{logger}},
 		},
 		MS: telemetry.MetricSender{
 			Client:        telemetry.NewClient(telemetry.ClientConfig{URL: telemetryURL, UnixDomainSocketPath: UnixDomainSocketPath}, logger),

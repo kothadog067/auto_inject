@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"unicode"
 
@@ -50,6 +51,8 @@ func mergeEnvVar(env string, val string, sep string) string {
 
 type envValMerge struct {
 	Name, Val, Sep string
+	// if true, replace the value entirely if it already exists, rather than merging
+	Replace bool
 }
 
 func mergedEnvVars(envs []string, toMerge []envValMerge) []string {
@@ -57,7 +60,7 @@ func mergedEnvVars(envs []string, toMerge []envValMerge) []string {
 	for _, v := range toMerge {
 		found := false
 		for _, env := range envs {
-			if strings.HasPrefix(env, v.Name+"=") {
+			if !v.Replace && strings.HasPrefix(env, v.Name+"=") {
 				mergedEnvs = append(mergedEnvs, mergeEnvVar(env, v.Val, v.Sep))
 				found = true
 				// We don't break here because there can be multiple env vars with the same name in the env
@@ -984,4 +987,116 @@ func (DotNetBinary) Match(_ ConfigProps, pi ProcessInfo) bool {
 	// as far as I know, all .net binaries have the string "DOTNET_ROOT" in them
 	offset, err := reader.Index(f, "DOTNET_ROOT")
 	return offset > -1 && err == nil
+}
+
+type PHP struct {
+	logger *zap.Logger
+}
+
+func (p PHP) Version() string {
+	fileName := filepath.Join(p.InstallationLocation(), "version")
+	data, err := os.ReadFile(fileName)
+	if err != nil {
+		p.logger.Debug("error reading version file", zap.String("file", fileName), zap.Error(err))
+		return ""
+	}
+	return string(data)
+}
+
+func (PHP) Name() string {
+	return "php"
+}
+
+func (p PHP) Match(_ ConfigProps, pi ProcessInfo) bool {
+	baseName := filepath.Base(pi.FileName)
+	for _, s := range []string{"apache", "apache2", "httpd", "frankenphp"} {
+		if s == baseName {
+			return true
+		}
+	}
+	return strings.HasPrefix(baseName, "php")
+}
+
+func (PHP) GenerateDDService([]string, []string) bool {
+	return true
+}
+
+func (PHP) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
+	return IgnoreUserArgs(args, ignoredArguments.PHP)
+}
+
+// InstallationLocation returns the location where the tracer library is installed on the host file system
+func (p PHP) InstallationLocation() string {
+	updaterPath, err := findUpdaterInstallationLocation("datadog-apm-library-php", "dd_library_loader.ini")
+	if err != nil {
+		if !os.IsNotExist(err) {
+			p.logger.Debug("unable to evaluate oci path", zap.Error(err))
+		}
+		path := filepath.Join(DebRPMLibraryPath, "php")
+		p.logger.Debug("using deb/rpm path", zap.String("path", path))
+		return path
+	}
+	p.logger.Debug("using oci path", zap.String("path", updaterPath))
+	return updaterPath
+}
+
+func (p PHP) LanguageSupport(envs []string) []string {
+	pkgRoot := p.InstallationLocation()
+	iniScanDirSeparator := ":"
+	if runtime.GOOS == "windows" {
+		iniScanDirSeparator = ";"
+	}
+
+	return mergedEnvVars(envs, []envValMerge{
+		{
+			Name: "PHP_INI_SCAN_DIR",
+			Val:  iniScanDirSeparator + pkgRoot,
+		},
+		{
+			Name:    "DD_LOADER_PACKAGE_PATH",
+			Val:     pkgRoot,
+			Replace: true,
+		},
+	})
+}
+
+func (PHP) Configuration(config Config) []string {
+	var outEnv []string
+
+	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.Tracing)
+	outEnv = checkAddVal(outEnv, "DD_TRACE_DEBUG", config.TracingDebug)
+	outEnv = checkAddVal(outEnv, "DD_TRACE_LOG_LEVEL", config.TracingLogLevel)
+
+	outEnv = checkAddFloat(outEnv, "DD_TRACE_SAMPLE_RATE", config.TracingSamplingRate)
+	outEnv = checkAddVal(outEnv, "DD_LOGS_INJECTION", config.LogInjection)
+	outEnv = checkAddVal(outEnv, "DD_TRACE_RATE_LIMIT", config.TracingRateLimit)
+	outEnv = checkAddStringSlice(outEnv, "DD_TAGS", config.TracingTags, ",")
+	outEnv = checkAddStringSlice(outEnv, "DD_TRACE_PROPAGATION_STYLE_INJECT", config.TracingPropagationStyleInject, ",")
+	outEnv = checkAddStringSlice(outEnv, "DD_TRACE_PROPAGATION_STYLE_EXTRACT", config.TracingPropagationStyleExtract, ",")
+
+	if config.TracingServiceMapping != nil {
+		// PHP uses DD_SERVICE_MAPPING, not DD_TRACE_SERVICE_MAPPING
+		outEnv = append(outEnv, fmt.Sprintf("DD_SERVICE_MAPPING=%s", buildTraceServiceMapping(config.TracingServiceMapping)))
+	}
+
+	if config.AdditionalEnvironmentVariables != nil {
+		for _, v := range config.AdditionalEnvironmentVariables {
+			outEnv = append(outEnv, fmt.Sprintf("%s=%s", v.Key, v.Value))
+		}
+	}
+
+	return outEnv
+}
+
+type PHPScript struct {
+	PHP
+}
+
+func (PHPScript) Match(_ ConfigProps, pi ProcessInfo) bool {
+	f, found := pi.FileReader()
+	if !found {
+		return false
+	}
+	defer f.Close()
+	return hasScript(f, "php")
 }
