@@ -1,5 +1,5 @@
 use serde::Deserialize;
-use std::env::{args_os, current_exe, set_var, var, vars_os};
+use std::env::{args_os, current_exe, set_var, var};
 use std::ffi::{OsStr, OsString};
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
@@ -66,7 +66,6 @@ fn datadog_hook() {
         }
     };
     let argv: Vec<OsString> = args_os().collect();
-    let envp: Vec<(OsString, OsString)> = vars_os().collect();
 
     debugln!("calling go processor");
     let process_path = Path::new(INSTALL_PATH).join("inject").join("process");
@@ -84,7 +83,6 @@ fn datadog_hook() {
         .arg("inject")
         .arg(path)
         .args(argv)
-        .envs(envp)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(stderr)
