@@ -2,6 +2,7 @@ use serde::Deserialize;
 use std::env::{args_os, current_exe, set_var, var};
 use std::ffi::{OsStr, OsString};
 use std::os::unix::ffi::OsStrExt;
+use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
@@ -106,15 +107,12 @@ fn datadog_hook() {
         }
     };
     if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr); // Decode the stderr to a string.
         if let Some(code) = output.status.code() {
             // Extract the exit code if available.
             debugln!("command executed with failing error code: {}", code);
-            debugln!("error output: {}", stderr); // Print the error output.
             return;
         } else {
-            debugln!("command terminated by signal");
-            debugln!("error output: {}", stderr);
+            debugln!("command terminated by signal: {:?}", output.status.signal());
             return;
         }
     }
@@ -127,8 +125,8 @@ fn datadog_hook() {
     };
     for env in parsed_output.envs.iter() {
         set_var(
-            OsStr::from_bytes(&env.k.clone()),
-            OsStr::from_bytes(&env.v.clone()),
+            OsStr::from_bytes(&env.k),
+            OsStr::from_bytes(&env.v),
         );
     }
 }

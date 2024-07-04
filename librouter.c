@@ -35,7 +35,7 @@ static void setup_debugging() {
 }
 
 static void debug_print(const char *message) {
-    if (debug_enabled && message != NULL && datadog_fprint != NULL) {
+    if (debug_enabled && message != NULL && datadog_fprint != NULL && datadog_stderr != NULL) {
         datadog_fprint(*datadog_stderr, message);
     }
 }
