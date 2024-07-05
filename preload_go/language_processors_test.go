@@ -1264,7 +1264,7 @@ func Test_PHPLanguageSupport(t *testing.T) {
 			name: "empty env",
 			env:  []string{},
 			out: []string{
-				"PHP_INI_SCAN_DIR=:" + iniScanDir,
+				"PHP_INI_SCAN_DIR=:" + iniScanDir + "/linux-gnu/loader",
 				"DD_LOADER_PACKAGE_PATH=" + iniScanDir,
 			},
 		},
@@ -1275,7 +1275,7 @@ func Test_PHPLanguageSupport(t *testing.T) {
 				"DD_LOADER_PACKAGE_PATH=/some/other/path",
 			},
 			out: []string{
-				"PHP_INI_SCAN_DIR=/some/path:" + iniScanDir,
+				"PHP_INI_SCAN_DIR=/some/path:" + iniScanDir + "/linux-gnu/loader",
 				"DD_LOADER_PACKAGE_PATH=" + iniScanDir,
 			},
 		},
