@@ -359,6 +359,25 @@ LIBRARY_DEFAULT_ENVS = [
             ],
         },
         {
+            "name": "java_with_java_tool",
+            "cmd": "java -jar myjar.jar",
+            "input_env": [
+                "JAVA_TOOL_OPTIONS=-other_option:other",
+            ],
+            "expected_env": LIBRARY_DEFAULT_ENVS
+            + [
+                "DD_TRACE_ENABLED=true",
+                "DD_TRACE_HEALTH_METRICS_ENABLED=true",
+                "DD_INJECTION_ENABLED=tracer",
+                "DD_SERVICE=myapp",
+                (
+                    "JAVA_TOOL_OPTIONS=-other_option:other -javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar "
+                    "-XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh "
+                    "-XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"
+                ),
+            ],
+        },
+        {
             "name": "python_default_config",
             "cmd": "python app.py",
             "expected_env": LIBRARY_DEFAULT_ENVS
@@ -442,6 +461,20 @@ LIBRARY_DEFAULT_ENVS = [
             + [
                 "DD_TRACING_ENABLED=true",
                 "NODE_OPTIONS=--require /opt/datadog/apm/library/nodejs/node_modules/dd-trace/init",
+                "DD_INJECTION_ENABLED=tracer",
+                "DD_RUNTIME_METRICS_ENABLED=true",
+            ],
+        },
+        {
+            "name": "nodejs_with_node_options",
+            "cmd": "node app.js",
+            "input_env": [
+                "NODE_OPTIONS=--require another/thing",
+            ],
+            "expected_env": LIBRARY_DEFAULT_ENVS
+            + [
+                "DD_TRACING_ENABLED=true",
+                "NODE_OPTIONS=--require another/thing --require /opt/datadog/apm/library/nodejs/node_modules/dd-trace/init",
                 "DD_INJECTION_ENABLED=tracer",
                 "DD_RUNTIME_METRICS_ENABLED=true",
             ],
