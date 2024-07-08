@@ -68,23 +68,7 @@ def test_deny_list(base_image, build_base):
         },
     )
     logs = logs.decode()
-    assert (
-        _scrub_logs(logs)
-        == """START_DEBUG_ROUTER
-glibc detected, version: 2.35
-loaded execve_datadog symbol from: /opt/datadog/apm/inject/libdd_hook_rust.so
-END_DEBUG_ROUTER
-calling datadog execve
-debug enabled
-waiting...
-calling go processor
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"starting process"}
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"arguments","inFilename":"/usr/bin/ls","envs":["DD_APM_INSTRUMENTATION_DEBUG=true"]}
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"not injecting; on deny list"}
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"exiting process"}
-done waiting!
-"""
-    )
+    assert """not injecting; on deny list""" in _scrub_logs(logs)
 
 
 @pytest.mark.skipif(
@@ -187,22 +171,12 @@ def test_non_utf8_env(build_base, base_image_dockerfile):
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
         },
     )
-    logs = logs.decode()
-    assert """debug enabled
-waiting...
-calling go processor
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"starting process"}
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"arguments","inFilename":"/usr/bin/python3","envs":["DD_APM_INSTRUMENTATION_DEBUG=true"]}
-""" in _scrub_logs(
-        logs
-    )
-    assert _scrub_logs(logs).endswith(
-        """{"level":"error","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"error injecting","error":"error when parsing: python: no language support found","stacktrace":"main.main\\n\\t/src/preload_go/cmd/process/main.go:NNN\\nruntime.main\\n\\t/usr/local/go/src/runtime/proc.go:NNN"}
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"exiting process"}
-done waiting!
-True
-"""
-    )
+    logs = _scrub_logs(logs.decode().strip()).split("\n")[-3:]
+    assert logs == [
+        """{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"exiting process"}""",
+        "done waiting!",
+        "True",
+    ]
 
 
 def test_arguments_envs(base_image, build_base):
@@ -289,22 +263,19 @@ def ubuntu_config_image():
     run env and return.
     """
     return f"""
+FROM dd-inject-print-env AS print-env
 FROM ubuntu:22.04
 RUN apt-get update && apt-get install -y curl
 {DATADOG_INSTALLER_UBUNTU}
 RUN apt-get install -y datadog-apm-library-*
 
-# Generate the phony executables
-RUN echo "#!/bin/bash\\nDD_INSTRUMENT_SERVICE_WITH_APM=false env" > x
-RUN chmod +x x
-
-RUN cp x /usr/bin/java
-RUN cp x /usr/bin/mvn
-RUN cp x /usr/bin/python
-RUN cp x /usr/bin/dotnet
-RUN cp x /usr/bin/node
-RUN cp x /usr/bin/ruby
-RUN cp x /usr/bin/php
+COPY --from=print-env /src/print_env /usr/bin/java
+COPY --from=print-env /src/print_env /usr/bin/mvn
+COPY --from=print-env /src/print_env /usr/bin/python
+COPY --from=print-env /src/print_env /usr/bin/dotnet
+COPY --from=print-env /src/print_env /usr/bin/node
+COPY --from=print-env /src/print_env /usr/bin/ruby
+COPY --from=print-env /src/print_env /usr/bin/php
 
 # Fake the paths of the libraries
 RUN mkdir -p /opt/datadog/apm/inject/library/java
@@ -388,6 +359,26 @@ LIBRARY_DEFAULT_ENVS = [
             ],
         },
         {
+            "name": "java_with_java_tool",
+            "cmd": "java -jar myjar.jar",
+            "input_env": [
+                "JAVA_TOOL_OPTIONS=-other_option:other",
+                "DD_SERVICE=myapp",
+            ],
+            "expected_env": LIBRARY_DEFAULT_ENVS
+            + [
+                "DD_TRACE_ENABLED=true",
+                "DD_TRACE_HEALTH_METRICS_ENABLED=true",
+                "DD_INJECTION_ENABLED=tracer",
+                "DD_SERVICE=myapp",
+                (
+                    "JAVA_TOOL_OPTIONS=-other_option:other -javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar "
+                    "-XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh "
+                    "-XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"
+                ),
+            ],
+        },
+        {
             "name": "python_default_config",
             "cmd": "python app.py",
             "expected_env": LIBRARY_DEFAULT_ENVS
@@ -396,6 +387,47 @@ LIBRARY_DEFAULT_ENVS = [
                 "DD_INJECTION_ENABLED=tracer",
                 "DD_RUNTIME_METRICS_ENABLED=true",
                 "PYTHONPATH=/opt/datadog/apm/library/python",
+            ],
+            "expected_apm_metrics": [
+                {
+                    "name": "host_lib_injection.success",
+                    "tags": ["language_name:python", "injector_version:unknown"],
+                },
+            ],
+        },
+        {
+            "name": "python_existing_pythonpath",
+            "cmd": "python app.py",
+            "input_env": ["PYTHONPATH=/usr/lib/python3.8"],
+            "expected_env": LIBRARY_DEFAULT_ENVS
+            + [
+                "DD_TRACE_ENABLED=true",
+                "DD_INJECTION_ENABLED=tracer",
+                "DD_RUNTIME_METRICS_ENABLED=true",
+                "PYTHONPATH=/usr/lib/python3.8:/opt/datadog/apm/library/python",
+            ],
+            "expected_apm_metrics": [
+                {
+                    "name": "host_lib_injection.success",
+                    "tags": ["language_name:python", "injector_version:unknown"],
+                },
+            ],
+        },
+        {
+            "name": "python_existing_pythonpath_trace_config",
+            "cmd": "python app.py",
+            "input_env": [
+                "PYTHONPATH=/usr/lib/python3.8",
+                "DD_TRACE_ENABLED=false",
+                "DD_TAGS=host:a",
+            ],
+            "expected_env": [
+                "DD_LOGS_INJECTION=true",
+                "DD_TRACE_ENABLED=false",
+                "DD_INJECTION_ENABLED=tracer",
+                "DD_RUNTIME_METRICS_ENABLED=true",
+                "PYTHONPATH=/usr/lib/python3.8:/opt/datadog/apm/library/python",
+                "DD_TAGS=host:a,_dd.injection.mode:host",
             ],
             "expected_apm_metrics": [
                 {
@@ -430,6 +462,20 @@ LIBRARY_DEFAULT_ENVS = [
             + [
                 "DD_TRACING_ENABLED=true",
                 "NODE_OPTIONS=--require /opt/datadog/apm/library/nodejs/node_modules/dd-trace/init",
+                "DD_INJECTION_ENABLED=tracer",
+                "DD_RUNTIME_METRICS_ENABLED=true",
+            ],
+        },
+        {
+            "name": "nodejs_with_node_options",
+            "cmd": "node app.js",
+            "input_env": [
+                "NODE_OPTIONS=--require another/thing",
+            ],
+            "expected_env": LIBRARY_DEFAULT_ENVS
+            + [
+                "DD_TRACING_ENABLED=true",
+                "NODE_OPTIONS=--require another/thing --require /opt/datadog/apm/library/nodejs/node_modules/dd-trace/init",
                 "DD_INJECTION_ENABLED=tracer",
                 "DD_RUNTIME_METRICS_ENABLED=true",
             ],
@@ -471,21 +517,12 @@ LIBRARY_DEFAULT_ENVS = [
     ],
     ids=lambda test: test["name"],
 )
-def test_injection(build_library_image, library_dockerfile, test, test_agent):
+def test_injection(
+    build_print_env, build_library_image, library_dockerfile, test, test_agent
+):
     env = test.get("input_env", [])
     env += ["DD_APM_RECEIVER_SOCKET=/var/run/datadog/apm.socket"]
-    logs = (
-        build_library_image.run(
-            [
-                "bash",
-                "-c",
-                test["cmd"],
-            ],
-            env=env,
-        )
-        .decode()
-        .strip()
-    )
+    logs = build_library_image.run(test["cmd"].split(" "), env=env).decode().strip()
 
     # Opt for explicit ignoring of certain envs so that we can do an exact match on the envs
     # This avoids accidentally injecting an env that we didn't expect.

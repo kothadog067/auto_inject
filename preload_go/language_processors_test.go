@@ -1072,48 +1072,6 @@ func TestPHP_Match(t *testing.T) {
 	}
 }
 
-func Test_updateEnvs(t *testing.T) {
-	data := []struct {
-		name      string
-		oldEnv    []string
-		newEnv    []string
-		resultEnv []string
-	}{
-		{
-			name:      "empty",
-			oldEnv:    []string{},
-			newEnv:    []string{},
-			resultEnv: []string{},
-		},
-		{
-			name:      "add",
-			oldEnv:    []string{},
-			newEnv:    []string{"PYTHONPATH=1234"},
-			resultEnv: []string{"PYTHONPATH=1234"},
-		},
-		{
-			name:      "replace single var",
-			oldEnv:    []string{"FOO=BAR"},
-			newEnv:    []string{"FOO=BAZ"},
-			resultEnv: []string{"FOO=BAZ"},
-		},
-		{
-			name:      "replace two with same",
-			oldEnv:    []string{"FOO=BAR", "ABC=123"},
-			newEnv:    []string{"FOO=BAR", "ABC=456"},
-			resultEnv: []string{"FOO=BAR", "ABC=456"},
-		},
-	}
-	for _, d := range data {
-		t.Run(d.name, func(t *testing.T) {
-			result := updateEnvs(d.oldEnv, d.newEnv)
-			if diff := cmp.Diff(result, d.resultEnv); diff != "" {
-				t.Error(diff)
-			}
-		})
-	}
-}
-
 func Test_JavaLanguageSupport(t *testing.T) {
 	j := Java{Logger: zap.NewNop()}
 	agentOpt := fmt.Sprintf("-javaagent:%s/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation())

@@ -300,3 +300,22 @@ def build_library_image(build_inject_image, library_dockerfile, is_musl):
     print(
         f"To debug this test case run:\n docker run -it -e DD_APM_INSTRUMENTATION_DEBUG=true {image_name}"
     )
+
+
+@pytest.fixture(scope="session")
+def build_print_env(tmp_path_factory):
+    dockerfile = """
+FROM ubuntu:22.04
+RUN apt-get update && apt-get install -y build-essential
+WORKDIR /src
+COPY ./test/print_env.c .
+RUN gcc -o print_env print_env.c
+"""
+    dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
+    dockerfile_path.write_text(dockerfile)
+
+    return docker_build(
+        "dd-inject-print-env",
+        dockerfile_path,
+        ".",
+    )

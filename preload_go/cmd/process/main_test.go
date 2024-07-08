@@ -283,27 +283,17 @@ func Test_injectCmd(t *testing.T) {
 func Test_writeFile(t *testing.T) {
 	data := []struct {
 		name        string
-		outEnvp     []string
+		outEnvp     []preload_go.EnvVar
 		expectedOut string
 	}{
 		{
 			name:        "all_fields",
-			outEnvp:     []string{"x=y", "r=w"},
-			expectedOut: "\x81\xa4envs\x92\xc4\x03x=y\xc4\x03r=w",
-		},
-		{
-			name:        "all_fields_multi_line_arg",
-			outEnvp:     []string{"x=y", "r=w"},
-			expectedOut: "\x81\xa4envs\x92\xc4\x03x=y\xc4\x03r=w",
-		},
-		{
-			name:        "no_args",
-			outEnvp:     []string{"x=y", "r=w"},
-			expectedOut: "\x81\xa4envs\x92\xc4\x03x=y\xc4\x03r=w",
+			outEnvp:     []preload_go.EnvVar{{Key: "x", Value: "y"}, {Key: "r", Value: "w"}},
+			expectedOut: "\x81\xa4envs\x92\x82\xa1k\xc4\x01x\xa1v\xc4\x01y\x82\xa1k\xc4\x01r\xa1v\xc4\x01w",
 		},
 		{
 			name:        "no_env",
-			outEnvp:     []string{},
+			outEnvp:     nil,
 			expectedOut: "\x81\xa4envs\x90",
 		},
 	}
