@@ -1027,7 +1027,7 @@ func (PHP) Ignore(args []string, envs []string, ignoredArguments IgnoredArgument
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
 func (p PHP) InstallationLocation() string {
-	updaterPath, err := findUpdaterInstallationLocation("datadog-apm-library-php", "dd_library_loader.ini")
+	updaterPath, err := findUpdaterInstallationLocation("datadog-apm-library-php", "version")
 	if err != nil {
 		if !os.IsNotExist(err) {
 			p.logger.Debug("unable to evaluate oci path", zap.Error(err))
@@ -1043,14 +1043,25 @@ func (p PHP) InstallationLocation() string {
 func (p PHP) LanguageSupport(envs []string) []string {
 	pkgRoot := p.InstallationLocation()
 	iniScanDirSeparator := ":"
+	iniScanDirPath := pkgRoot
+
 	if runtime.GOOS == "windows" {
 		iniScanDirSeparator = ";"
+	} else if runtime.GOOS == "linux" {
+		isMusl := false // FIXME
+		if isMusl {
+			iniScanDirPath += "/linux-musl"
+		} else {
+			iniScanDirPath += "/linux-gnu"
+		}
 	}
+
+	iniScanDirPath += "/loader"
 
 	return mergedEnvVars(envs, []envValMerge{
 		{
 			Name: "PHP_INI_SCAN_DIR",
-			Val:  iniScanDirSeparator + pkgRoot,
+			Val:  iniScanDirSeparator + iniScanDirPath,
 		},
 		{
 			Name:    "DD_LOADER_PACKAGE_PATH",
