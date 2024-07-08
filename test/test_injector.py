@@ -363,6 +363,7 @@ LIBRARY_DEFAULT_ENVS = [
             "cmd": "java -jar myjar.jar",
             "input_env": [
                 "JAVA_TOOL_OPTIONS=-other_option:other",
+                "DD_SERVICE=myapp",
             ],
             "expected_env": LIBRARY_DEFAULT_ENVS
             + [
