@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"unicode"
 
@@ -37,6 +38,39 @@ func checkAddStringSlice(s []string, key string, value []string, sep string) []s
 		s = append(s, fmt.Sprintf("%s=%s", key, strings.Join(value, sep)))
 	}
 	return s
+}
+
+func mergeEnvVar(env string, val string, sep string) string {
+	name, oldVal, _ := strings.Cut(env, "=")
+	if name == "" {
+		return env
+	}
+	newValue := fmt.Sprintf("%s%s%s", oldVal, sep, val)
+	return fmt.Sprintf("%s=%s", name, newValue)
+}
+
+type envValMerge struct {
+	Name, Val, Sep string
+	// if true, replace the value entirely if it already exists, rather than merging
+	Replace bool
+}
+
+func mergedEnvVars(envs []string, toMerge []envValMerge) []string {
+	mergedEnvs := make([]string, 0, len(toMerge))
+	for _, v := range toMerge {
+		found := false
+		for _, env := range envs {
+			if !v.Replace && strings.HasPrefix(env, v.Name+"=") {
+				mergedEnvs = append(mergedEnvs, mergeEnvVar(env, v.Val, v.Sep))
+				found = true
+				// We don't break here because there can be multiple env vars with the same name in the env
+			}
+		}
+		if !found {
+			mergedEnvs = append(mergedEnvs, fmt.Sprintf("%s=%s", v.Name, v.Val))
+		}
+	}
+	return mergedEnvs
 }
 
 type DotNet struct {
@@ -168,7 +202,7 @@ func (d DotNet) InstallationLocation() string {
 	return path
 }
 
-func (d DotNet) LanguageSupport() []string {
+func (d DotNet) LanguageSupport(_ []string) []string {
 	return []string{
 		"DD_DOTNET_TRACER_HOME=" + d.InstallationLocation(),
 		"CORECLR_ENABLE_PROFILING=1",
@@ -328,10 +362,14 @@ func (p Python) InstallationLocation() string {
 }
 
 // LanguageSupport sets up the environment to make the datadog python library available
-func (p Python) LanguageSupport() []string {
-	return []string{
-		"PYTHONPATH=" + p.InstallationLocation(),
-	}
+func (p Python) LanguageSupport(envs []string) []string {
+	return mergedEnvVars(envs, []envValMerge{
+		{
+			Name: "PYTHONPATH",
+			Val:  p.InstallationLocation(),
+			Sep:  ":",
+		},
+	})
 }
 
 func (Python) Configuration(config Config) []string {
@@ -472,10 +510,14 @@ func (n Node) InstallationLocation() string {
 	return path
 }
 
-func (n Node) LanguageSupport() []string {
-	return []string{
-		fmt.Sprintf(`NODE_OPTIONS=--require %s`, strings.TrimSuffix(filepath.Join(n.InstallationLocation(), nodeInitJS), ".js")),
-	}
+func (n Node) LanguageSupport(env []string) []string {
+	return mergedEnvVars(env, []envValMerge{
+		{
+			Name: "NODE_OPTIONS",
+			Val:  fmt.Sprintf("--require %s", strings.TrimSuffix(filepath.Join(n.InstallationLocation(), nodeInitJS), ".js")),
+			Sep:  " ",
+		},
+	})
 }
 
 func (Node) Configuration(config Config) []string {
@@ -686,11 +728,14 @@ func (j Java) InstallationLocation() string {
 	return path
 }
 
-func (j Java) LanguageSupport() []string {
-	return []string{
-		// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the upload script
-		fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", filepath.Join(j.InstallationLocation(), datadogJavaAgent)),
-	}
+func (j Java) LanguageSupport(env []string) []string {
+	return mergedEnvVars(env, []envValMerge{
+		{
+			Name: "JAVA_TOOL_OPTIONS",
+			Val:  fmt.Sprintf("-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", filepath.Join(j.InstallationLocation(), datadogJavaAgent)),
+			Sep:  " ",
+		},
+	})
 }
 
 func isMaven(args []string) bool {
@@ -774,7 +819,7 @@ func (BuildPackJava) Names() []string {
 	return []string{"buildpackjava"}
 }
 
-func (j BuildPackJava) LanguageSupport() []string {
+func (j BuildPackJava) LanguageSupport(env []string) []string {
 	return []string{
 		// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the upload script
 		fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", filepath.Join(j.InstallationLocation(), datadogJavaAgent)),
@@ -863,7 +908,7 @@ func (r Ruby) InstallationLocation() string {
 }
 
 // LanguageSupport sets up the environment to make the datadog ruby library available
-func (r Ruby) LanguageSupport() []string {
+func (r Ruby) LanguageSupport(env []string) []string {
 	/*
 		GEM_PATH isn't set here. Instead, it's set in the host_inject.rb file. The following lines should be present:
 			Gem.paths = {
@@ -872,9 +917,13 @@ func (r Ruby) LanguageSupport() []string {
 
 			ENV['GEM_PATH']=Gem.path.join(":")
 	*/
-	return []string{
-		fmt.Sprintf("RUBYOPT=-r%s/host_inject", r.InstallationLocation()),
-	}
+	return mergedEnvVars(env, []envValMerge{
+		{
+			Name: "RUBYOPT",
+			Val:  fmt.Sprintf("-r%s/host_inject", r.InstallationLocation()),
+			Sep:  " ",
+		},
+	})
 }
 
 func (Ruby) Configuration(config Config) []string {
@@ -938,4 +987,127 @@ func (DotNetBinary) Match(_ ConfigProps, pi ProcessInfo) bool {
 	// as far as I know, all .net binaries have the string "DOTNET_ROOT" in them
 	offset, err := reader.Index(f, "DOTNET_ROOT")
 	return offset > -1 && err == nil
+}
+
+type PHP struct {
+	logger *zap.Logger
+}
+
+func (p PHP) Version() string {
+	fileName := filepath.Join(p.InstallationLocation(), "version")
+	data, err := os.ReadFile(fileName)
+	if err != nil {
+		p.logger.Debug("error reading version file", zap.String("file", fileName), zap.Error(err))
+		return ""
+	}
+	return string(data)
+}
+
+func (PHP) Name() string {
+	return "php"
+}
+
+func (p PHP) Match(_ ConfigProps, pi ProcessInfo) bool {
+	baseName := filepath.Base(pi.FileName)
+	for _, s := range []string{"apache", "apache2", "httpd", "frankenphp"} {
+		if s == baseName {
+			return true
+		}
+	}
+	return strings.HasPrefix(baseName, "php")
+}
+
+func (PHP) GenerateDDService([]string, []string) bool {
+	return true
+}
+
+func (PHP) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
+	return IgnoreUserArgs(args, ignoredArguments.PHP)
+}
+
+// InstallationLocation returns the location where the tracer library is installed on the host file system
+func (p PHP) InstallationLocation() string {
+	updaterPath, err := findUpdaterInstallationLocation("datadog-apm-library-php", "version")
+	if err != nil {
+		if !os.IsNotExist(err) {
+			p.logger.Debug("unable to evaluate oci path", zap.Error(err))
+		}
+		path := filepath.Join(DebRPMLibraryPath, "php")
+		p.logger.Debug("using deb/rpm path", zap.String("path", path))
+		return path
+	}
+	p.logger.Debug("using oci path", zap.String("path", updaterPath))
+	return updaterPath
+}
+
+func (p PHP) LanguageSupport(envs []string) []string {
+	pkgRoot := p.InstallationLocation()
+	iniScanDirSeparator := ":"
+	iniScanDirPath := pkgRoot
+
+	if runtime.GOOS == "windows" {
+		iniScanDirSeparator = ";"
+	} else if runtime.GOOS == "linux" {
+		isMusl := false // FIXME
+		if isMusl {
+			iniScanDirPath += "/linux-musl"
+		} else {
+			iniScanDirPath += "/linux-gnu"
+		}
+	}
+
+	iniScanDirPath += "/loader"
+
+	return mergedEnvVars(envs, []envValMerge{
+		{
+			Name: "PHP_INI_SCAN_DIR",
+			Val:  iniScanDirSeparator + iniScanDirPath,
+		},
+		{
+			Name:    "DD_LOADER_PACKAGE_PATH",
+			Val:     pkgRoot,
+			Replace: true,
+		},
+	})
+}
+
+func (PHP) Configuration(config Config) []string {
+	var outEnv []string
+
+	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.Tracing)
+	outEnv = checkAddVal(outEnv, "DD_TRACE_DEBUG", config.TracingDebug)
+	outEnv = checkAddVal(outEnv, "DD_TRACE_LOG_LEVEL", config.TracingLogLevel)
+
+	outEnv = checkAddFloat(outEnv, "DD_TRACE_SAMPLE_RATE", config.TracingSamplingRate)
+	outEnv = checkAddVal(outEnv, "DD_LOGS_INJECTION", config.LogInjection)
+	outEnv = checkAddVal(outEnv, "DD_TRACE_RATE_LIMIT", config.TracingRateLimit)
+	outEnv = checkAddStringSlice(outEnv, "DD_TAGS", config.TracingTags, ",")
+	outEnv = checkAddStringSlice(outEnv, "DD_TRACE_PROPAGATION_STYLE_INJECT", config.TracingPropagationStyleInject, ",")
+	outEnv = checkAddStringSlice(outEnv, "DD_TRACE_PROPAGATION_STYLE_EXTRACT", config.TracingPropagationStyleExtract, ",")
+
+	if config.TracingServiceMapping != nil {
+		// PHP uses DD_SERVICE_MAPPING, not DD_TRACE_SERVICE_MAPPING
+		outEnv = append(outEnv, fmt.Sprintf("DD_SERVICE_MAPPING=%s", buildTraceServiceMapping(config.TracingServiceMapping)))
+	}
+
+	if config.AdditionalEnvironmentVariables != nil {
+		for _, v := range config.AdditionalEnvironmentVariables {
+			outEnv = append(outEnv, fmt.Sprintf("%s=%s", v.Key, v.Value))
+		}
+	}
+
+	return outEnv
+}
+
+type PHPScript struct {
+	PHP
+}
+
+func (PHPScript) Match(_ ConfigProps, pi ProcessInfo) bool {
+	f, found := pi.FileReader()
+	if !found {
+		return false
+	}
+	defer f.Close()
+	return hasScript(f, "php")
 }

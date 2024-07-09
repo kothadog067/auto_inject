@@ -2,7 +2,6 @@ package preload_go
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -13,95 +12,6 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 )
-
-func Test_findOffset(t *testing.T) {
-	data := []struct {
-		name     string
-		args     []string
-		expected offsetInfo
-	}{
-		{
-			name: "nodemon",
-			args: []string{"nodemon", "index.js"},
-			expected: offsetInfo{
-				pos:      0,
-				language: "nodemon",
-			},
-		},
-		{
-			name: "docker_nodemon",
-			args: []string{"docker-entrypoint.sh", "nodemon", "index.js"},
-			expected: offsetInfo{
-				pos:      1,
-				language: "nodemon",
-			},
-		},
-		{
-			name: "docker_nodemon_sh_c",
-			args: []string{"docker-entrypoint.sh", "/bin/sh", "-c", "nodemon index.js"},
-			expected: offsetInfo{
-				pos:      -1,
-				language: "",
-			},
-		},
-		{
-			name: "docker_nodemon_dumbinit_sh_c",
-			args: []string{"/usr/bin/dumb-init", "--", "/bin/sh", "-c", "nodemon index.js"},
-			expected: offsetInfo{
-				pos:      -1,
-				language: "",
-			},
-		},
-		{
-			name: "docker_nodemon_dumbinit",
-			args: []string{"/usr/bin/dumb-init", "--", "nodemon", "index.js"},
-			expected: offsetInfo{
-				pos:      2,
-				language: "nodemon",
-			},
-		},
-		{
-			name: "tomcat",
-			args: []string{"/home/apache-tomcat-9.0.63/bin/catalina.sh", "run"},
-			expected: offsetInfo{
-				pos:      -1,
-				language: "",
-			},
-		},
-		{
-			name: "docker_init_nodemon",
-			args: []string{"/sbin/docker-init", "--", "nodemon", "index.js"},
-			expected: offsetInfo{
-				pos:      2,
-				language: "nodemon",
-			},
-		},
-		{
-			name: "docker_init_nodemon_script_first",
-			args: []string{"/sbin/docker-init", "--", "docker-entrypoint.sh", "nodemon", "index.js"},
-			expected: offsetInfo{
-				pos:      3,
-				language: "nodemon",
-			},
-		},
-		{
-			name: "docker_init_nodemon_path",
-			args: []string{"/sbin/docker-init", "--", "/usr/bin/nodemon", "index.js"},
-			expected: offsetInfo{
-				pos:      2,
-				language: "nodemon",
-			},
-		},
-	}
-	for _, d := range data {
-		t.Run(d.name, func(t *testing.T) {
-			actual := findOffset(d.args)
-			if diff := cmp.Diff(d.expected, actual, cmp.AllowUnexported(offsetInfo{})); diff != "" {
-				t.Error(diff)
-			}
-		})
-	}
-}
 
 func TestCLIEvaluator_Process(t *testing.T) {
 	tempDir := t.TempDir()
@@ -132,14 +42,14 @@ func TestCLIEvaluator_Process(t *testing.T) {
 				ProcessInfo: ProcessInfo{
 					FileName: "java",
 					Args:     []string{"java", "-jar", "Foo.jar"},
-					Envs: []string{
-						"DD_TRACE_ENABLED=true",
-						"DD_LOGS_INJECTION=true",
-						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
-						"DD_TAGS=_dd.injection.mode:docker",
-						"JAVA_TOOL_OPTIONS=-javaagent:" + tempDir + "/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
-						"DD_INJECTION_ENABLED=tracer",
-					},
+				},
+				EnvsToUpdate: []EnvVar{
+					{Key: "DD_TRACE_ENABLED", Value: "true"},
+					{Key: "DD_LOGS_INJECTION", Value: "true"},
+					{Key: "DD_TRACE_HEALTH_METRICS_ENABLED", Value: "true"},
+					{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+					{Key: "JAVA_TOOL_OPTIONS", Value: "-javaagent:" + tempDir + "/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"},
+					{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
 				},
 				Found: true,
 			},
@@ -173,14 +83,14 @@ func TestCLIEvaluator_Process(t *testing.T) {
 				ProcessInfo: ProcessInfo{
 					FileName: "node",
 					Args:     []string{"node", "index.js"},
-					Envs: []string{
-						"DD_RUNTIME_METRICS_ENABLED=true",
-						"DD_TRACING_ENABLED=true",
-						"DD_LOGS_INJECTION=true",
-						"DD_TAGS=_dd.injection.mode:docker",
-						fmt.Sprintf(`NODE_OPTIONS=--require %s`, tempDir+"/nodejs/node_modules/dd-trace/init"),
-						"DD_INJECTION_ENABLED=tracer",
-					},
+				},
+				EnvsToUpdate: []EnvVar{
+					{Key: "DD_LOGS_INJECTION", Value: "true"},
+					{Key: "DD_RUNTIME_METRICS_ENABLED", Value: "true"},
+					{Key: "DD_TRACING_ENABLED", Value: "true"},
+					{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+					{Key: "NODE_OPTIONS", Value: "--require " + tempDir + "/nodejs/node_modules/dd-trace/init"},
+					{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
 				},
 				Found: true,
 			},
@@ -215,17 +125,17 @@ func TestCLIEvaluator_Process(t *testing.T) {
 				ProcessInfo: ProcessInfo{
 					FileName: "dotnet",
 					Args:     []string{"dotnet", "sample"},
-					Envs: []string{
-						"DD_LOGS_INJECTION=true",
-						"DD_RUNTIME_METRICS_ENABLED=true",
-						"DD_DOTNET_TRACER_HOME=" + tempDir + "/dotnet",
-						"DD_TRACE_ENABLED=true",
-						"DD_TAGS=_dd.injection.mode:docker",
-						"CORECLR_ENABLE_PROFILING=1",
-						"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
-						"CORECLR_PROFILER_PATH=" + tempDir + "/dotnet/Datadog.Trace.ClrProfiler.Native.so",
-						"DD_INJECTION_ENABLED=tracer",
-					},
+				},
+				EnvsToUpdate: []EnvVar{
+					{Key: "DD_LOGS_INJECTION", Value: "true"},
+					{Key: "DD_RUNTIME_METRICS_ENABLED", Value: "true"},
+					{Key: "DD_TRACE_ENABLED", Value: "true"},
+					{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+					{Key: "DD_DOTNET_TRACER_HOME", Value: tempDir + "/dotnet"},
+					{Key: "CORECLR_ENABLE_PROFILING", Value: "1"},
+					{Key: "CORECLR_PROFILER", Value: "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}"},
+					{Key: "CORECLR_PROFILER_PATH", Value: tempDir + "/dotnet/Datadog.Trace.ClrProfiler.Native.so"},
+					{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
 				},
 				Found: true,
 			},
@@ -242,16 +152,16 @@ func TestCLIEvaluator_Process(t *testing.T) {
 				ProcessInfo: ProcessInfo{
 					FileName: "python3",
 					Args:     []string{"python3", "app.py"},
-					Envs: []string{
-						"DD_TAGS=_dd.injection.mode:docker",
-						"PYTHONPATH=" + tempDir + "/python",
-						"DD_TRACE_ENABLED=true",
-						"DD_LOGS_INJECTION=true",
-						"DD_RUNTIME_METRICS_ENABLED=true",
-						"DD_INJECTION_ENABLED=tracer",
-					},
 				},
 				Found: true,
+				EnvsToUpdate: []EnvVar{
+					{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+					{Key: "PYTHONPATH", Value: tempDir + "/python"},
+					{Key: "DD_TRACE_ENABLED", Value: "true"},
+					{Key: "DD_LOGS_INJECTION", Value: "true"},
+					{Key: "DD_RUNTIME_METRICS_ENABLED", Value: "true"},
+					{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
+				},
 			},
 			errMsg: "",
 		},

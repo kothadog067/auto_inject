@@ -18,6 +18,7 @@ type ProcessInfo struct {
 	FileName string
 	Args     []string
 	Envs     []string
+	NewEnvs  []EnvVar
 	FindFile FileFinder
 }
 
@@ -59,8 +60,9 @@ type LibraryInfo struct {
 
 type ProcessInfoResult struct {
 	ProcessInfo
-	Found       bool
-	LibraryInfo LibraryInfo
+	Found        bool
+	LibraryInfo  LibraryInfo
+	EnvsToUpdate []EnvVar
 }
 
 type ConfigReader interface {

@@ -1,8 +1,11 @@
 package preload_go
 
 import (
+	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"go.uber.org/zap"
@@ -162,7 +165,7 @@ func TestBuildPackJava_Match(t *testing.T) {
 
 func TestBuildPackJava_LanguageSupport(t *testing.T) {
 	bpj := BuildPackJava{Java{Logger: zap.NewNop()}}
-	env := bpj.LanguageSupport()
+	env := bpj.LanguageSupport([]string{})
 	if diff := cmp.Diff(env, []string{
 		"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
 	}); diff != "" {
@@ -201,6 +204,58 @@ func TestPythonScript_Match(t *testing.T) {
 			name:   "no_file",
 			inFile: "testdata/match/no_file",
 			match:  false,
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			match := ps.Match(ConfigProps{}, ProcessInfo{
+				FileName: d.inFile,
+				Args:     nil,
+				Envs:     nil,
+			})
+			if match != d.match {
+				t.Errorf("expected %v, got %v", d.match, match)
+			}
+		})
+	}
+}
+
+func TestPHPScript_Match(t *testing.T) {
+	ps := PHPScript{}
+	data := []struct {
+		name   string
+		inFile string
+		match  bool
+	}{
+		{
+			name:   "gunicorn",
+			inFile: "testdata/match/gunicorn",
+			match:  false,
+		},
+		{
+			name:   "tiny",
+			inFile: "testdata/match/python_script",
+			match:  false,
+		},
+		{
+			name:   "ruby",
+			inFile: "testdata/match/ruby_script",
+			match:  false,
+		},
+		{
+			name:   "not_script",
+			inFile: "testdata/match/sample",
+			match:  false,
+		},
+		{
+			name:   "no_file",
+			inFile: "testdata/match/no_file",
+			match:  false,
+		},
+		{
+			name:   "php",
+			inFile: "testdata/match/php_script",
+			match:  true,
 		},
 	}
 	for _, d := range data {
@@ -603,6 +658,67 @@ func TestIgnoreRuby(t *testing.T) {
 	}
 }
 
+func TestIgnorePHP(t *testing.T) {
+	bpj := PHP{}
+	data := []struct {
+		name             string
+		cmd              string
+		args             []string
+		php_ignored_args []string
+		result           bool
+	}{
+		{
+			name:   "match_nothing",
+			cmd:    "php",
+			args:   []string{"php", "-r", "echo 'hello';"},
+			result: false,
+		},
+		{
+			name:             "match_ignore",
+			cmd:              "php",
+			args:             []string{"php", "myscript.php", "arg1", "arg2", "arg3"},
+			php_ignored_args: []string{"arg1", "arg33", "arg55"},
+			result:           true,
+		},
+		{
+			name:             "match_ignore_php7",
+			cmd:              "php7",
+			args:             []string{"php7", "myscript.php", "arg1", "arg2", "arg3"},
+			php_ignored_args: []string{"arg1", "arg33", "arg55"},
+			result:           true,
+		},
+		{
+			name:             "match_ignore_php8",
+			cmd:              "php8",
+			args:             []string{"php8", "myscript.php", "arg1", "arg2", "arg3"},
+			php_ignored_args: []string{"arg1", "arg33", "arg55"},
+			result:           true,
+		},
+		{
+			name:             "match_nothing_by_user",
+			cmd:              "php",
+			args:             []string{"php", "myscript.php", "arg1", "arg2", "arg3"},
+			php_ignored_args: []string{"arg11", "arg33", "arg55"},
+			result:           false,
+		},
+		{
+			name:             "match_ignore_2",
+			cmd:              "php",
+			args:             []string{"php", "myscript.php", "--help"},
+			php_ignored_args: []string{"--help"},
+			result:           true,
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{PHP: d.php_ignored_args}, stubFindFile)
+			if diff := cmp.Diff(result, d.result); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
+}
+
 func TestNodeIgnore(t *testing.T) {
 	dir, err := os.Getwd()
 	if err != nil {
@@ -652,6 +768,96 @@ func TestNodeIgnore(t *testing.T) {
 				t.Errorf("expected %v, got %v", d.result, result)
 			}
 		})
+	}
+}
+
+func Test_mergedEnvVars(t *testing.T) {
+	data := []struct {
+		name    string
+		envs    []string
+		toMerge []envValMerge
+		result  []string
+	}{
+		{
+			name:    "empty",
+			envs:    []string{},
+			toMerge: []envValMerge{},
+			result:  []string{},
+		},
+		{
+			name: "single merge",
+			envs: []string{"FOO=BAR", "OTHER=VAL"},
+			toMerge: []envValMerge{
+				{
+					Name: "FOO",
+					Val:  "BAZ",
+					Sep:  ":",
+				},
+			},
+			result: []string{"FOO=BAR:BAZ"},
+		},
+		{
+			name: "double merge",
+			envs: []string{"FOO=BAR", "OTHER=VAL"},
+			toMerge: []envValMerge{
+				{
+					Name: "FOO",
+					Val:  "BAZ",
+					Sep:  ":",
+				},
+				{
+					Name: "OTHER",
+					Val:  "VAL2",
+					Sep:  ",",
+				},
+			},
+			result: []string{"FOO=BAR:BAZ", "OTHER=VAL,VAL2"},
+		},
+		{
+			name: "repeat value",
+			envs: []string{"FOO=BAR", "FOO=BAZ"},
+			toMerge: []envValMerge{
+				{
+					Name: "FOO",
+					Val:  "ZAP",
+					Sep:  ":",
+				},
+			},
+			result: []string{"FOO=BAR:ZAP", "FOO=BAZ:ZAP"},
+		},
+		{
+			name: "replace value",
+			envs: []string{"FOO=BAR"},
+			toMerge: []envValMerge{
+				{
+					Name:    "FOO",
+					Val:     "ZAP",
+					Replace: true,
+				},
+			},
+			result: []string{"FOO=ZAP"},
+		},
+		{
+			name: "replace value multi",
+			envs: []string{"FOO=BAR", "FOO=BAZ"},
+			toMerge: []envValMerge{
+				{
+					Name:    "FOO",
+					Val:     "ZAP",
+					Replace: true,
+				},
+			},
+			result: []string{"FOO=ZAP"},
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := mergedEnvVars(d.envs, d.toMerge)
+			if diff := cmp.Diff(result, d.result); diff != "" {
+				t.Error(diff)
+			}
+		})
+
 	}
 }
 
@@ -803,6 +1009,240 @@ func TestRuby_Match(t *testing.T) {
 			})
 			if result != d.result {
 				t.Error("expected", d.result, "got", result)
+			}
+		})
+	}
+}
+
+func TestPHP_Match(t *testing.T) {
+	data := []struct {
+		name     string
+		execName string
+		args     []string
+		envs     []string
+		result   bool
+	}{
+		{
+			name:     "php",
+			execName: "php",
+			result:   true,
+		},
+		{
+			name:     "not php",
+			execName: "python",
+			result:   false,
+		},
+		{
+			name:     "php full path",
+			execName: "/usr/bin/php",
+			result:   true,
+		},
+		{
+			name:     "php full path with major",
+			execName: "/usr/bin/php8",
+			result:   true,
+		},
+		{
+			name:     "php full path with major/minor",
+			execName: "/usr/bin/php8.3",
+			result:   true,
+		},
+		{
+			name:     "php postfix",
+			execName: "/usr/bin/something_php",
+			result:   false,
+		},
+		{
+			name:     "php apache",
+			execName: "/usr/bin/apache",
+			result:   true,
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := PHP{}.Match(ConfigProps{}, ProcessInfo{
+				FileName: d.execName,
+				Args:     d.args,
+				Envs:     d.envs,
+			})
+			if result != d.result {
+				t.Error("expected", d.result, "got", result)
+			}
+		})
+	}
+}
+
+func Test_JavaLanguageSupport(t *testing.T) {
+	j := Java{Logger: zap.NewNop()}
+	agentOpt := fmt.Sprintf("-javaagent:%s/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation())
+	data := []struct {
+		name string
+		env  []string
+		out  []string
+	}{
+		{
+			name: "empty env",
+			env:  []string{},
+			out: []string{
+				fmt.Sprintf("JAVA_TOOL_OPTIONS=%s", agentOpt),
+			},
+		},
+		{
+			name: "existing java tool options",
+			env: []string{
+				"JAVA_TOOL_OPTIONS=-agentlib:hprof",
+			},
+			out: []string{
+				fmt.Sprintf("JAVA_TOOL_OPTIONS=-agentlib:hprof %s", agentOpt),
+			},
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := j.LanguageSupport(d.env)
+			if diff := cmp.Diff(result, d.out); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
+}
+
+func Test_PythonLanguageSupport(t *testing.T) {
+	p := Python{Logger: zap.NewNop()}
+	data := []struct {
+		name string
+		env  []string
+		out  []string
+	}{
+		{
+			name: "empty env",
+			env:  []string{},
+			out: []string{
+				fmt.Sprintf("PYTHONPATH=%s", p.InstallationLocation()),
+			},
+		},
+		{
+			name: "existing python path",
+			env: []string{
+				"PYTHONPATH=/some/path",
+			},
+			out: []string{
+				fmt.Sprintf("PYTHONPATH=/some/path:%s", p.InstallationLocation()),
+			},
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := p.LanguageSupport(d.env)
+			if diff := cmp.Diff(result, d.out); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
+}
+
+func Test_NodejsLanguageSupport(t *testing.T) {
+	n := Node{Logger: zap.NewNop()}
+	envVal := fmt.Sprintf("--require %s", strings.TrimSuffix(filepath.Join(n.InstallationLocation(), nodeInitJS), ".js"))
+	data := []struct {
+		name string
+		env  []string
+		out  []string
+	}{
+		{
+			name: "empty env",
+			env:  []string{},
+			out: []string{
+				fmt.Sprintf("NODE_OPTIONS=%s", envVal),
+			},
+		},
+		{
+			name: "existing ruby opt",
+			env: []string{
+				"NODE_OPTIONS=--max-old-space-size=4096",
+			},
+			out: []string{
+				fmt.Sprintf("NODE_OPTIONS=--max-old-space-size=4096 " + envVal),
+			},
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := n.LanguageSupport(d.env)
+			if diff := cmp.Diff(result, d.out); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
+}
+
+func Test_RubyLanguageSupport(t *testing.T) {
+	ruby := Ruby{logger: zap.NewNop()}
+	data := []struct {
+		name string
+		env  []string
+		out  []string
+	}{
+		{
+			name: "empty env",
+			env:  []string{},
+			out: []string{
+				fmt.Sprintf("RUBYOPT=-r%s/host_inject", ruby.InstallationLocation()),
+			},
+		},
+		{
+			name: "existing ruby opt",
+			env: []string{
+				"RUBYOPT=-W0",
+			},
+			out: []string{
+				fmt.Sprintf("RUBYOPT=-W0 -r%s/host_inject", ruby.InstallationLocation()),
+			},
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := ruby.LanguageSupport(d.env)
+			if diff := cmp.Diff(result, d.out); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
+}
+
+func Test_PHPLanguageSupport(t *testing.T) {
+	php := PHP{logger: zap.NewNop()}
+	iniScanDir := php.InstallationLocation()
+	data := []struct {
+		name string
+		env  []string
+		out  []string
+	}{
+		{
+			name: "empty env",
+			env:  []string{},
+			out: []string{
+				"PHP_INI_SCAN_DIR=:" + iniScanDir + "/linux-gnu/loader",
+				"DD_LOADER_PACKAGE_PATH=" + iniScanDir,
+			},
+		},
+		{
+			name: "existing php scan dir",
+			env: []string{
+				"PHP_INI_SCAN_DIR=/some/path",
+				"DD_LOADER_PACKAGE_PATH=/some/other/path",
+			},
+			out: []string{
+				"PHP_INI_SCAN_DIR=/some/path:" + iniScanDir + "/linux-gnu/loader",
+				"DD_LOADER_PACKAGE_PATH=" + iniScanDir,
+			},
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := php.LanguageSupport(d.env)
+			if diff := cmp.Diff(result, d.out); diff != "" {
+				t.Error(diff)
 			}
 		})
 	}

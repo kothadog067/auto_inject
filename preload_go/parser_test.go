@@ -221,17 +221,16 @@ func TestProcessor_Parser(t *testing.T) {
 					Args: []string{
 						"java", "-jar", "Foo.jar",
 					},
-					Envs: []string{
-						"FOO=BAR",
-						"DD_LOGS_INJECTION=true",
-						"DD_TRACE_ENABLED=true",
-						"DD_TAGS=_dd.injection.mode:docker",
-						"DD_SERVICE=Foo",
-						"JAVA_TOOL_OPTIONS=-javaagent:" + DebRPMLibraryPath + "/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
-						"DD_INJECTION_ENABLED=tracer,service_name",
-					},
 				},
 				Found: true,
+				EnvsToUpdate: []EnvVar{
+					{Key: "JAVA_TOOL_OPTIONS", Value: "-javaagent:" + DebRPMLibraryPath + "/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"},
+					{Key: "DD_SERVICE", Value: "Foo"},
+					{Key: "DD_LOGS_INJECTION", Value: "true"},
+					{Key: "DD_TRACE_ENABLED", Value: "true"},
+					{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+					{Key: "DD_INJECTION_ENABLED", Value: "tracer,service_name"},
+				},
 			},
 		},
 		{
@@ -394,14 +393,13 @@ func TestProcessor_Parser(t *testing.T) {
 					Args: []string{
 						"java", "-jar", "Foo.jar",
 					},
-					Envs: []string{
-						"FOO=BAR",
-						"DD_LOGS_INJECTION=true",
-						"DD_TRACE_ENABLED=true",
-						"DD_TAGS=_dd.injection.mode:docker",
-						"DD_SERVICE=Foo",
-						"JAVA_TOOL_OPTIONS=-javaagent:" + DebRPMLibraryPath + "/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -Xmx1024m",
-						"DD_INJECTION_ENABLED=tracer,service_name",
+					NewEnvs: []EnvVar{
+						{Key: "JAVA_TOOL_OPTIONS", Value: "-Xmx1024m -javaagent:" + DebRPMLibraryPath + "/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"},
+						{Key: "DD_SERVICE", Value: "Foo"},
+						{Key: "DD_LOGS_INJECTION", Value: "true"},
+						{Key: "DD_TRACE_ENABLED", Value: "true"},
+						{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+						{Key: "DD_INJECTION_ENABLED", Value: "tracer,service_name"},
 					},
 				},
 				Found: true,
@@ -429,17 +427,18 @@ func TestProcessor_Parser(t *testing.T) {
 					Args: []string{
 						"/usr/local/bin/node", "--require", "@something/customer-boot/bootstrap", "server.js",
 					},
-					Envs: []string{
-						"DD_LOGS_INJECTION=true",
-						"DD_TRACING_ENABLED=true",
-						"DD_TAGS=_dd.injection.mode:docker",
-						"DD_RUNTIME_METRICS_ENABLED=true",
-						"DD_SERVICE=bank-login-app",
-						"NODE_OPTIONS=--require " + DebRPMLibraryPath + "/nodejs/node_modules/dd-trace/init",
-						"DD_INJECTION_ENABLED=tracer",
-					},
+					Envs: []string{},
 				},
 				Found: true,
+				EnvsToUpdate: []EnvVar{
+					{Key: "NODE_OPTIONS", Value: "--require " + DebRPMLibraryPath + "/nodejs/node_modules/dd-trace/init"},
+					{Key: "DD_SERVICE", Value: "bank-login-app"},
+					{Key: "DD_LOGS_INJECTION", Value: "true"},
+					{Key: "DD_TRACING_ENABLED", Value: "true"},
+					{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+					{Key: "DD_RUNTIME_METRICS_ENABLED", Value: "true"},
+					{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
+				},
 			},
 		},
 		{
@@ -464,14 +463,14 @@ func TestProcessor_Parser(t *testing.T) {
 					Args: []string{
 						"/usr/local/bin/node", "--require", "@something/customer-boot/bootstrap", "server.js",
 					},
-					Envs: []string{
-						"DD_LOGS_INJECTION=true",
-						"DD_TRACING_ENABLED=true",
-						"DD_TAGS=_dd.injection.mode:docker",
-						"DD_RUNTIME_METRICS_ENABLED=true",
-						"DD_SERVICE=bank-login-app",
-						"NODE_OPTIONS=--require " + DebRPMLibraryPath + "/nodejs/node_modules/dd-trace/init --require another/thing",
-						"DD_INJECTION_ENABLED=tracer",
+					NewEnvs: []EnvVar{
+						{Key: "NODE_OPTIONS", Value: "--require another/thing --require " + DebRPMLibraryPath + "/nodejs/node_modules/dd-trace/init"},
+						{Key: "DD_SERVICE", Value: "bank-login-app"},
+						{Key: "DD_LOGS_INJECTION", Value: "true"},
+						{Key: "DD_TRACING_ENABLED", Value: "true"},
+						{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+						{Key: "DD_RUNTIME_METRICS_ENABLED", Value: "true"},
+						{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
 					},
 				},
 				Found: true,
@@ -499,14 +498,14 @@ func TestProcessor_Parser(t *testing.T) {
 					Args: []string{
 						"/usr/local/bin/node", "usm/testdata/index.js",
 					},
-					Envs: []string{
-						"NODE_OPTIONS=--require " + DebRPMLibraryPath + "/nodejs/node_modules/dd-trace/init --require another/thing",
-						"DD_TRACING_ENABLED=true",
-						"DD_LOGS_INJECTION=true",
-						"DD_RUNTIME_METRICS_ENABLED=true",
-						"DD_SERVICE=my-awesome-package",
-						"DD_INJECTION_ENABLED=tracer,service_name",
-						"DD_TAGS=_dd.injection.mode:docker",
+					NewEnvs: []EnvVar{
+						{Key: "NODE_OPTIONS", Value: "--require another/thing --require " + DebRPMLibraryPath + "/nodejs/node_modules/dd-trace/init"},
+						{Key: "DD_LOGS_INJECTION", Value: "true"},
+						{Key: "DD_TRACING_ENABLED", Value: "true"},
+						{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+						{Key: "DD_RUNTIME_METRICS_ENABLED", Value: "true"},
+						{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
+						{Key: "DD_SERVICE", Value: "my-awesome-package"},
 					},
 				},
 				Found: true,
@@ -551,19 +550,19 @@ func TestProcessor_Parser(t *testing.T) {
 					Args: []string{
 						"java", "-jar", "Foo.jar",
 					},
-					Envs: []string{
-						"FOO=BAR",
-						"DD_ENV=dev",
-						"DD_SERVICE=my-service",
-						"DD_VERSION=1.0",
-						"DD_LOGS_INJECTION=true",
-						"DD_TRACE_ENABLED=true",
-						"DD_TAGS=_dd.injection.mode:docker",
-						"JAVA_TOOL_OPTIONS=-javaagent:" + DebRPMLibraryPath + "/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
-						"DD_INJECTION_ENABLED=tracer",
-					},
+					Envs: []string{},
 				},
 				Found: true,
+				EnvsToUpdate: []EnvVar{
+					{Key: "DD_SERVICE", Value: "my-service"},
+					{Key: "DD_VERSION", Value: "1.0"},
+					{Key: "DD_ENV", Value: "dev"},
+					{Key: "DD_LOGS_INJECTION", Value: "true"},
+					{Key: "DD_TRACE_ENABLED", Value: "true"},
+					{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+					{Key: "JAVA_TOOL_OPTIONS", Value: "-javaagent:" + DebRPMLibraryPath + "/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"},
+					{Key: "DD_INJECTION_ENABLED", Value: "tracer,service_name"},
+				},
 			},
 		},
 		{
@@ -608,20 +607,19 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{
 					FileName: "dotnet",
 					Args:     []string{"dotnet", "myproc.dll"},
-					Envs: []string{
-						"FOO=BAR",
-						"DD_TRACE_ENABLED=true",
-						"DD_LOGS_INJECTION=true",
-						"DD_DOTNET_TRACER_HOME=" + DebRPMLibraryPath + "/dotnet",
-						"DD_TAGS=_dd.injection.mode:docker",
-						"CORECLR_ENABLE_PROFILING=1",
-						"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
-						"CORECLR_PROFILER_PATH=" + DebRPMLibraryPath + "/dotnet/Datadog.Trace.ClrProfiler.Native.so",
-						"DD_SERVICE=myproc",
-						"DD_INJECTION_ENABLED=tracer,service_name",
-					},
 				},
 				Found: true,
+				EnvsToUpdate: []EnvVar{
+					{Key: "DD_SERVICE", Value: "myproc"},
+					{Key: "DD_LOGS_INJECTION", Value: "true"},
+					{Key: "DD_TRACE_ENABLED", Value: "true"},
+					{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+					{Key: "DD_DOTNET_TRACER_HOME", Value: DebRPMLibraryPath + "/dotnet"},
+					{Key: "CORECLR_ENABLE_PROFILING", Value: "1"},
+					{Key: "CORECLR_PROFILER", Value: "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}"},
+					{Key: "CORECLR_PROFILER_PATH", Value: DebRPMLibraryPath + "/dotnet/Datadog.Trace.ClrProfiler.Native.so"},
+					{Key: "DD_INJECTION_ENABLED", Value: "tracer,service_name"},
+				},
 			},
 		},
 		{
@@ -678,13 +676,13 @@ func pirComparator(a ProcessInfoResult, b ProcessInfoResult) bool {
 		return false
 	}
 	// compare env (add all to set, then remove all from set)
-	am := map[string]bool{}
-	for _, v := range a.Envs {
-		am[v] = true
+	am := map[string]string{}
+	for _, v := range a.EnvsToUpdate {
+		am[v.Key] = v.Value
 	}
-	bm := map[string]bool{}
-	for _, v := range b.Envs {
-		bm[v] = true
+	bm := map[string]string{}
+	for _, v := range b.EnvsToUpdate {
+		bm[v.Key] = v.Value
 	}
 	return reflect.DeepEqual(am, bm)
 }

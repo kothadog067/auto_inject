@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"path"
 	"slices"
 	"strings"
 
@@ -33,7 +32,7 @@ func (ie IgnoreError) Error() string {
 
 type LangProcessor interface {
 	// LanguageSupport returns a slice of environment variables that are needed to enable language support
-	LanguageSupport() (envs []string)
+	LanguageSupport(env []string) []string
 
 	// Configuration takes in the loaded [Config] and converts the configuration to the command
 	// environment variables for this language
@@ -58,6 +57,7 @@ type IgnoredArguments struct {
 	Python []string `yaml:"Python"`
 	Node   []string `yaml:"Node"`
 	Ruby   []string `yaml:"Ruby"`
+	PHP    []string `yaml:"PHP"`
 }
 
 type CommandLineEvaluator struct {
@@ -76,10 +76,12 @@ func NewCommandLineEvaluator(logger *zap.Logger, ignoredArguments IgnoredArgumen
 			Python{logger},
 			DotNet{logger},
 			Ruby{logger},
+			PHP{logger},
 			BuildPackJava{Java{logger}},
 			PythonScript{Python{logger}},
 			RubyScript{Ruby{logger}},
 			DotNetBinary{DotNet{logger}},
+			PHPScript{PHP{logger}},
 		},
 		TelClient: telemetry.NewClient(
 			telemetry.ClientConfig{
@@ -100,6 +102,32 @@ func matchProcessor(processors []LangProcessor, props ConfigProps, pi ProcessInf
 		}
 	}
 	return nil, false
+}
+
+func UpdateEnvs(oldEnvs []string, newEnvs []string) []string {
+	retEnv := make([]string, len(oldEnvs))
+
+	// Keep track of the new envs that were updated in-place so that they aren't added again.
+	newEnvsAdded := make(map[string]bool, len(newEnvs))
+
+	for i, oldEnv := range oldEnvs {
+		retEnv[i] = oldEnv
+		for _, newEnv := range newEnvs {
+			newEnvName := strings.Split(newEnv, "=")[0]
+			if strings.HasPrefix(oldEnv, newEnvName) {
+				retEnv[i] = newEnv
+				newEnvsAdded[newEnvName] = true
+			}
+		}
+	}
+
+	// Add the new vars that haven't been seen yet.
+	for _, newEnv := range newEnvs {
+		if _, ok := newEnvsAdded[strings.Split(newEnv, "=")[0]]; !ok {
+			retEnv = append(retEnv, newEnv)
+		}
+	}
+	return retEnv
 }
 
 func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, pi ProcessInfo, cr ConfigReader) (_ ProcessInfoResult, err error) {
@@ -144,38 +172,35 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		props.ServiceNameGenerated = false
 	}
 
-	var additionalEnvs []string
-
+	var cfgEnvs []string
 	// Add the language support and configuration to the environment
-	lsEnv := lp.LanguageSupport()
-	additionalEnvs = lp.Configuration(config)
-	additionalEnvs = append(additionalEnvs, lsEnv...)
-
+	cfgEnvs = lp.Configuration(config)
 	// add any found DD_ENV, DD_SERVICE, DD_VERSION
 	if props.ServiceProps.DDName != "" {
-		additionalEnvs = append(additionalEnvs, "DD_SERVICE="+props.ServiceProps.DDName)
+		cfgEnvs = append(cfgEnvs, "DD_SERVICE="+props.ServiceProps.DDName)
 	}
 	if props.Env != "" {
-		additionalEnvs = append(additionalEnvs, "DD_ENV="+props.Env)
+		cfgEnvs = append(cfgEnvs, "DD_ENV="+props.Env)
 	}
 	if props.Version != "" {
-		additionalEnvs = append(additionalEnvs, "DD_VERSION="+props.Version)
+		cfgEnvs = append(cfgEnvs, "DD_VERSION="+props.Version)
 	}
 
 	// add the DD_INJECTION_ENABLED env var
-	additionalEnvs = append(additionalEnvs, BuildDDInjectionEnabled(props))
+	cfgEnvs = append(cfgEnvs, BuildDDInjectionEnabled(props))
 
+	newEnvs := cle.buildOutEnvp(pi.Envs, cfgEnvs, lp.LanguageSupport(pi.Envs))
 	return ProcessInfoResult{
 		ProcessInfo: ProcessInfo{
 			FileName: pi.FileName,
 			Args:     pi.Args,
-			Envs:     cle.buildOutEnvp(pi.Envs, additionalEnvs, config.OverrideEnvVars),
 		},
 		Found: true,
 		LibraryInfo: LibraryInfo{
 			Name:    lp.Name(),
 			Version: lp.Version(),
 		},
+		EnvsToUpdate: newEnvs,
 	}, nil
 }
 
@@ -194,30 +219,40 @@ func BuildDDInjectionEnabled(props ConfigProps) string {
 	return "DD_INJECTION_ENABLED=" + strings.Join(injected, ",")
 }
 
-func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, additionalEnvs []string, overrideEnvVars bool) []string {
-	// the default config (BASIC) does not override, the others do
+// EnvVar is a key value pair for an environment variable
+type EnvVar struct {
+	Key   string
+	Value string
+}
+
+func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, cfgEnvs []string, injectEnvs []string) []EnvVar {
 	m := map[string]string{}
+	initialEnvs := map[string]string{}
 	var existingInjectionEnabled string
+	var tags string
 	for _, v := range exitingEnvp {
 		key, value, _ := strings.Cut(v, "=")
 		if key == "DD_INJECTION_ENABLED" {
 			existingInjectionEnabled = value
 			continue
 		}
-		m[key] = value
-	}
-	var hasSpanTag bool
-	var toolOptions string
-	var nodeOptions string
-	for _, v := range additionalEnvs {
 		// mark spans with a tag to indicate they were injected and how they were injected
-		if strings.HasPrefix(v, "DD_TAGS=") {
-			v = fmt.Sprintf("%s,_dd.inject:true", v)
-			hasSpanTag = true
+		if key == "DD_TAGS" {
+			tags = value
 		}
+		m[key] = value
+		initialEnvs[key] = value
+	}
+
+	for _, v := range cfgEnvs {
+		key, value, _ := strings.Cut(v, "=")
+
+		if key == "DD_TAGS" {
+			tags = tags + "," + value
+		}
+
 		// if there was already an injection enabled var, append on the values here
-		if strings.HasPrefix(v, "DD_INJECTION_ENABLED=") && existingInjectionEnabled != "" {
-			_, value, _ := strings.Cut(v, "=")
+		if key == "DD_INJECTION_ENABLED" && existingInjectionEnabled != "" {
 			// build a set of all values, then join them together, then sort
 			allVals := map[string]bool{}
 			for _, val := range strings.Split(existingInjectionEnabled, ",") {
@@ -230,51 +265,34 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, additionalEnv
 			slices.Sort(allValSlice)
 			v = fmt.Sprintf("DD_INJECTION_ENABLED=%s", strings.Join(allValSlice, ","))
 		}
-		if strings.HasPrefix(v, "JAVA_TOOL_OPTIONS=") {
-			_, toolOptions, _ = strings.Cut(v, "=")
-			continue // don't do the next part
-		}
-		if strings.HasPrefix(v, "NODE_OPTIONS=") {
-			_, nodeOptions, _ = strings.Cut(v, "=")
-			continue // don't do the next part
-		}
-		key, value, _ := strings.Cut(v, "=")
-		if _, ok := m[key]; !ok || overrideEnvVars {
+
+		// Respect existing configuration values
+		if _, ok := m[key]; !ok {
 			m[key] = value
 		}
 	}
-	if !hasSpanTag {
-		m["DD_TAGS"] = fmt.Sprintf("_dd.inject:true")
+	if tags != "" {
+		tags += ","
 	}
-	// if additionalEnvs and existingEnvp both have JAVA_TOOL_OPTIONS, merge the two
-	// unless the resulting value's length is > 1024. In that case, log a warning and leave
-	// the existing JAVA_TOOL_OPTIONS
-	if toolOptions != "" {
-		if val, ok := m["JAVA_TOOL_OPTIONS"]; ok {
-			toolOptions = toolOptions + " " + val
-		}
-		if len(toolOptions) > 1024 {
-			cle.Logger.Warn("cannot instrument -- JAVA_TOOL_OPTIONS length exceeded")
-		} else {
-			m["JAVA_TOOL_OPTIONS"] = toolOptions
-		}
+	tags += fmt.Sprintf("_dd.inject:true")
+	m["DD_TAGS"] = tags
+
+	for _, v := range injectEnvs {
+		key, value, _ := strings.Cut(v, "=")
+		m[key] = value
 	}
-	// if additionalEnvs and existingEnvp both have NODE_OPTIONS, merge the two
-	if nodeOptions != "" {
-		if val, ok := m["NODE_OPTIONS"]; ok {
-			nodeOptions = nodeOptions + " " + val
-		}
-		m["NODE_OPTIONS"] = nodeOptions
-	}
-	outEnvp := make([]string, 0, len(m))
+
+	updatedVars := make([]EnvVar, 0, len(m))
 	for k, v := range m {
+		if v != initialEnvs[k] {
+			updatedVars = append(updatedVars, EnvVar{Key: k, Value: v})
+		}
 		outVal := k + "="
 		if v != "" {
 			outVal = outVal + v
 		}
-		outEnvp = append(outEnvp, outVal)
 	}
-	return outEnvp
+	return updatedVars
 }
 
 func IsInstalled(path string) bool {
@@ -329,36 +347,3 @@ Args passed in to DoNothing: []string{"/sbin/docker-init", "--", "docker-entrypo
 	- python/python3
 	- node/nodemon
 */
-// returns position, language of Process
-type offsetInfo struct {
-	pos      int
-	language string
-}
-
-func (oi offsetInfo) String() string {
-	return fmt.Sprintf(`{pos:%d, language:%q}`, oi.pos, oi.language)
-}
-
-func setFromSlice[T comparable](vals []T) map[T]bool {
-	out := make(map[T]bool, len(vals))
-	for _, v := range vals {
-		out[v] = true
-	}
-	return out
-}
-
-func findOffset(args []string) offsetInfo {
-	// empty slice passed in
-	if len(args) == 0 {
-		return offsetInfo{pos: -1}
-	}
-	supportedLangs := setFromSlice([]string{"java", "node", "nodemon", "python", "python3", "dotnet", "ruby", "bundle"})
-	for i := 0; i < len(args); i++ {
-		procName := path.Base(args[i])
-		// if procName is a known language, return the pos and the language
-		if supportedLangs[procName] {
-			return offsetInfo{pos: i, language: procName}
-		}
-	}
-	return offsetInfo{pos: -1}
-}
