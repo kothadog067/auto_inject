@@ -514,6 +514,17 @@ LIBRARY_DEFAULT_ENVS = [
             "cmd": "mvn",
             "expected_env": [],
         },
+        {
+            "name": "too long JAVA_TOOL_OPTIONS",
+            "cmd": "java -jar myjar.jar",
+            "input_env": [
+                "JAVA_TOOL_OPTIONS=" + "A" * 1024,
+            ],
+            "expected_env": [
+                # Output not modified
+                "JAVA_TOOL_OPTIONS=" + "A" * 1024,
+            ],
+        },
     ],
     ids=lambda test: test["name"],
 )

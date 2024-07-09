@@ -165,7 +165,7 @@ func TestBuildPackJava_Match(t *testing.T) {
 
 func TestBuildPackJava_LanguageSupport(t *testing.T) {
 	bpj := BuildPackJava{Java{Logger: zap.NewNop()}}
-	env := bpj.LanguageSupport([]string{})
+	env, _ := bpj.LanguageSupport([]string{})
 	if diff := cmp.Diff(env, []string{
 		"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
 	}); diff != "" {
@@ -777,6 +777,7 @@ func Test_mergedEnvVars(t *testing.T) {
 		envs    []string
 		toMerge []envValMerge
 		result  []string
+		err     error
 	}{
 		{
 			name:    "empty",
@@ -849,10 +850,30 @@ func Test_mergedEnvVars(t *testing.T) {
 			},
 			result: []string{"FOO=ZAP"},
 		},
+		{
+			name: "val too long",
+			envs: []string{"FOO=BAR"},
+			toMerge: []envValMerge{
+				{
+					Name:   "FOO",
+					Val:    strings.Repeat("A", 1000),
+					MaxLen: 1000,
+				},
+			},
+			err: fmt.Errorf("env var FOO is too long to merge"),
+		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := mergedEnvVars(d.envs, d.toMerge)
+			result, err := mergedEnvVars(d.envs, d.toMerge)
+			if err != nil {
+				if d.err == nil {
+					t.Errorf("unexpected error: %v", err)
+				}
+				if d.err.Error() != err.Error() {
+					t.Errorf("expected error %v, got %v", d.err, err)
+				}
+			}
 			if diff := cmp.Diff(result, d.result); diff != "" {
 				t.Error(diff)
 			}
@@ -1079,6 +1100,7 @@ func Test_JavaLanguageSupport(t *testing.T) {
 		name string
 		env  []string
 		out  []string
+		err  error
 	}{
 		{
 			name: "empty env",
@@ -1096,10 +1118,26 @@ func Test_JavaLanguageSupport(t *testing.T) {
 				fmt.Sprintf("JAVA_TOOL_OPTIONS=-agentlib:hprof %s", agentOpt),
 			},
 		},
+		{
+			name: "existing java tool options too long",
+			env: []string{
+				"JAVA_TOOL_OPTIONS=" + strings.Repeat("a", 1024),
+			},
+			out: nil,
+			err: fmt.Errorf("env var JAVA_TOOL_OPTIONS is too long to merge"),
+		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := j.LanguageSupport(d.env)
+			result, err := j.LanguageSupport(d.env)
+			if err != nil {
+				if d.err == nil {
+					t.Errorf("unexpected error: %v", err)
+				}
+				if d.err.Error() != err.Error() {
+					t.Errorf("expected error %v, got %v", d.err, err)
+				}
+			}
 			if diff := cmp.Diff(result, d.out); diff != "" {
 				t.Error(diff)
 			}
@@ -1133,7 +1171,7 @@ func Test_PythonLanguageSupport(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := p.LanguageSupport(d.env)
+			result, _ := p.LanguageSupport(d.env)
 			if diff := cmp.Diff(result, d.out); diff != "" {
 				t.Error(diff)
 			}
@@ -1168,7 +1206,7 @@ func Test_NodejsLanguageSupport(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := n.LanguageSupport(d.env)
+			result, _ := n.LanguageSupport(d.env)
 			if diff := cmp.Diff(result, d.out); diff != "" {
 				t.Error(diff)
 			}
@@ -1202,7 +1240,7 @@ func Test_RubyLanguageSupport(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := ruby.LanguageSupport(d.env)
+			result, _ := ruby.LanguageSupport(d.env)
 			if diff := cmp.Diff(result, d.out); diff != "" {
 				t.Error(diff)
 			}
@@ -1240,7 +1278,7 @@ func Test_PHPLanguageSupport(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := php.LanguageSupport(d.env)
+			result, _ := php.LanguageSupport(d.env)
 			if diff := cmp.Diff(result, d.out); diff != "" {
 				t.Error(diff)
 			}

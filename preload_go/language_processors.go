@@ -40,28 +40,36 @@ func checkAddStringSlice(s []string, key string, value []string, sep string) []s
 	return s
 }
 
-func mergeEnvVar(env string, val string, sep string) string {
+func mergeEnvVar(env string, val string, sep string, maxlen int) (string, error) {
 	name, oldVal, _ := strings.Cut(env, "=")
 	if name == "" {
-		return env
+		return env, nil
+	}
+	if maxlen > 0 && len(oldVal)+len(sep)+len(val) > maxlen {
+		return "", fmt.Errorf("env var %s is too long to merge", name)
 	}
 	newValue := fmt.Sprintf("%s%s%s", oldVal, sep, val)
-	return fmt.Sprintf("%s=%s", name, newValue)
+	return fmt.Sprintf("%s=%s", name, newValue), nil
 }
 
 type envValMerge struct {
 	Name, Val, Sep string
 	// if true, replace the value entirely if it already exists, rather than merging
 	Replace bool
+	MaxLen  int
 }
 
-func mergedEnvVars(envs []string, toMerge []envValMerge) []string {
+func mergedEnvVars(envs []string, toMerge []envValMerge) ([]string, error) {
 	mergedEnvs := make([]string, 0, len(toMerge))
 	for _, v := range toMerge {
 		found := false
 		for _, env := range envs {
 			if !v.Replace && strings.HasPrefix(env, v.Name+"=") {
-				mergedEnvs = append(mergedEnvs, mergeEnvVar(env, v.Val, v.Sep))
+				m, err := mergeEnvVar(env, v.Val, v.Sep, v.MaxLen)
+				if err != nil {
+					return nil, err
+				}
+				mergedEnvs = append(mergedEnvs, m)
 				found = true
 				// We don't break here because there can be multiple env vars with the same name in the env
 			}
@@ -70,7 +78,7 @@ func mergedEnvVars(envs []string, toMerge []envValMerge) []string {
 			mergedEnvs = append(mergedEnvs, fmt.Sprintf("%s=%s", v.Name, v.Val))
 		}
 	}
-	return mergedEnvs
+	return mergedEnvs, nil
 }
 
 type DotNet struct {
@@ -202,13 +210,13 @@ func (d DotNet) InstallationLocation() string {
 	return path
 }
 
-func (d DotNet) LanguageSupport(_ []string) []string {
+func (d DotNet) LanguageSupport(_ []string) ([]string, error) {
 	return []string{
 		"DD_DOTNET_TRACER_HOME=" + d.InstallationLocation(),
 		"CORECLR_ENABLE_PROFILING=1",
 		"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
 		"CORECLR_PROFILER_PATH=" + filepath.Join(d.InstallationLocation(), dotnetSO),
-	}
+	}, nil
 }
 
 func (DotNet) Configuration(config Config) []string {
@@ -362,7 +370,7 @@ func (p Python) InstallationLocation() string {
 }
 
 // LanguageSupport sets up the environment to make the datadog python library available
-func (p Python) LanguageSupport(envs []string) []string {
+func (p Python) LanguageSupport(envs []string) ([]string, error) {
 	return mergedEnvVars(envs, []envValMerge{
 		{
 			Name: "PYTHONPATH",
@@ -510,7 +518,7 @@ func (n Node) InstallationLocation() string {
 	return path
 }
 
-func (n Node) LanguageSupport(env []string) []string {
+func (n Node) LanguageSupport(env []string) ([]string, error) {
 	return mergedEnvVars(env, []envValMerge{
 		{
 			Name: "NODE_OPTIONS",
@@ -728,12 +736,13 @@ func (j Java) InstallationLocation() string {
 	return path
 }
 
-func (j Java) LanguageSupport(env []string) []string {
+func (j Java) LanguageSupport(env []string) ([]string, error) {
 	return mergedEnvVars(env, []envValMerge{
 		{
-			Name: "JAVA_TOOL_OPTIONS",
-			Val:  fmt.Sprintf("-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", filepath.Join(j.InstallationLocation(), datadogJavaAgent)),
-			Sep:  " ",
+			Name:   "JAVA_TOOL_OPTIONS",
+			Val:    fmt.Sprintf("-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", filepath.Join(j.InstallationLocation(), datadogJavaAgent)),
+			Sep:    " ",
+			MaxLen: 1024,
 		},
 	})
 }
@@ -819,11 +828,11 @@ func (BuildPackJava) Names() []string {
 	return []string{"buildpackjava"}
 }
 
-func (j BuildPackJava) LanguageSupport(env []string) []string {
+func (j BuildPackJava) LanguageSupport(env []string) ([]string, error) {
 	return []string{
 		// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the upload script
 		fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", filepath.Join(j.InstallationLocation(), datadogJavaAgent)),
-	}
+	}, nil
 }
 
 type PythonScript struct {
@@ -908,7 +917,7 @@ func (r Ruby) InstallationLocation() string {
 }
 
 // LanguageSupport sets up the environment to make the datadog ruby library available
-func (r Ruby) LanguageSupport(env []string) []string {
+func (r Ruby) LanguageSupport(env []string) ([]string, error) {
 	/*
 		GEM_PATH isn't set here. Instead, it's set in the host_inject.rb file. The following lines should be present:
 			Gem.paths = {
@@ -1040,7 +1049,7 @@ func (p PHP) InstallationLocation() string {
 	return updaterPath
 }
 
-func (p PHP) LanguageSupport(envs []string) []string {
+func (p PHP) LanguageSupport(envs []string) ([]string, error) {
 	pkgRoot := p.InstallationLocation()
 	iniScanDirSeparator := ":"
 	iniScanDirPath := pkgRoot
