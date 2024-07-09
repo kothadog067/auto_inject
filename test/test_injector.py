@@ -272,7 +272,13 @@ FROM dd-inject-print-env AS print-env
 FROM ubuntu:22.04
 RUN apt-get update && apt-get install -y curl
 {DATADOG_INSTALLER_UBUNTU}
-RUN apt-get install -y datadog-apm-library-*
+RUN apt search datadog-apm
+RUN apt-get install -y datadog-apm-library-python=2.9.2-1
+RUN apt-get install -y datadog-apm-library-java=1.35.0-1
+RUN apt-get install -y datadog-apm-library-dotnet
+RUN apt-get install -y datadog-apm-library-js
+RUN apt-get install -y datadog-apm-library-ruby
+
 
 COPY --from=print-env /src/print_env /usr/bin/java
 COPY --from=print-env /src/print_env /usr/bin/mvn
@@ -281,10 +287,6 @@ COPY --from=print-env /src/print_env /usr/bin/dotnet
 COPY --from=print-env /src/print_env /usr/bin/node
 COPY --from=print-env /src/print_env /usr/bin/ruby
 COPY --from=print-env /src/print_env /usr/bin/php
-
-# Fake the paths of the libraries
-RUN mkdir -p /opt/datadog/apm/inject/library/java
-RUN mkdir -p /opt/datadog/apm/inject/library/python
 
 # Temporary fix because PHP has no Debian package
 RUN mkdir -p /opt/datadog-packages/datadog-apm-library-php/stable \
@@ -554,7 +556,7 @@ LIBRARY_DEFAULT_ENVS = [
                     "application": {
                         "service_name": "myjar",
                         "env": "",
-                        "tracer_version": "1.35.2",
+                        "tracer_version": "1.35.0",
                         "language_name": "jvm",
                         "language_version": "UNKNOWN",
                     },
