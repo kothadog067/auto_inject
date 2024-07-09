@@ -614,6 +614,11 @@ def test_injection(
             if "host" in m:
                 assert e["host"] == m["host"]
 
+            # Assert that metric is a count of 1
+            assert len(e["payload"]["series"]) == 1
+            assert e["payload"]["series"][0]["points"][0][1] == 1
+            assert e["payload"]["series"][0]["type"] == "count"
+
             # Check the tags
             for t in m["tags"]:
                 if t.startswith("language_name:"):
