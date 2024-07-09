@@ -742,3 +742,15 @@ func TestProcessInfo_FileReader(t *testing.T) {
 		})
 	}
 }
+
+func TestLibCParsing(t *testing.T) {
+	libc := LibC("glibc:2.32")
+	assert.True(t, libc.IsGlibc())
+	assert.False(t, libc.IsMusl())
+	assert.Equal(t, "2.32", libc.Version())
+
+	libc = LibC("musl")
+	assert.False(t, libc.IsGlibc())
+	assert.True(t, libc.IsMusl())
+	assert.Equal(t, "", libc.Version())
+}

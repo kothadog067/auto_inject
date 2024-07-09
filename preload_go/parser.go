@@ -15,12 +15,12 @@ import (
 type FileFinder func(string) (io.ReadCloser, bool)
 
 type ProcessInfo struct {
-	FileName    string
-	LibcVersion string
-	Args        []string
-	Envs        []string
-	NewEnvs     []EnvVar
-	FindFile    FileFinder
+	FileName string
+	Libc     LibC
+	Args     []string
+	Envs     []string
+	NewEnvs  []EnvVar
+	FindFile FileFinder
 }
 
 func findFile(fileName string) (io.ReadCloser, bool) {
@@ -165,4 +165,22 @@ func (u USMConfigPropsFinder) FindEnvAndService(pi ProcessInfo) (ConfigProps, er
 
 type ConfigPropsFinder interface {
 	FindEnvAndService(pi ProcessInfo) (ConfigProps, error)
+}
+
+type LibC string
+
+func (l LibC) IsMusl() bool {
+	return strings.HasPrefix(string(l), "musl")
+}
+
+func (l LibC) IsGlibc() bool {
+	return strings.HasPrefix(string(l), "glibc")
+}
+
+func (l LibC) Version() string {
+	parts := strings.SplitN(string(l), ":", 2)
+	if len(parts) < 2 {
+		return ""
+	}
+	return parts[1]
 }

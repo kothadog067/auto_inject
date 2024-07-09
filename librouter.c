@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 #include <stdio.h>
 #include <dlfcn.h>
+#include <string.h>
 
 static int debug_enabled = 0;
 
@@ -46,16 +47,16 @@ static void __attribute__((constructor)) init_datadog(void) {
     // gnu_get_libc_version is available since glibc 2.1
     *(void **) (&get_libc_version) = dlsym(RTLD_DEFAULT, "gnu_get_libc_version");
     const char* lib_path;
-    const char* libc_version;
+    char libc_version[16];
     error = dlerror();
     if (error == NULL && get_libc_version != NULL) {
-        libc_version = get_libc_version();
+        snprintf(libc_version, sizeof(libc_version), "glibc:%s", get_libc_version());
         debug_print("\nglibc detected, version: ");
         debug_print(libc_version);
         debug_print("\n");
         lib_path = LAUNCHER_PRELOAD_PATH;
     } else {
-        libc_version = "musl";
+        memcpy(libc_version, "musl", sizeof("musl"));
         debug_print("\nmusl default, glibc not found: ");
         debug_print(error);
         lib_path = MUSL_LAUNCHER_PRELOAD_PATH;

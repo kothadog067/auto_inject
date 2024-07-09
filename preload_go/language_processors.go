@@ -1057,7 +1057,7 @@ func (p PHP) LanguageSupport(pi ProcessInfo) ([]string, error) {
 	if runtime.GOOS == "windows" {
 		iniScanDirSeparator = ";"
 	} else if runtime.GOOS == "linux" {
-		if pi.LibcVersion == "musl" {
+		if pi.Libc.IsMusl() {
 			iniScanDirPath += "/linux-musl"
 		} else {
 			iniScanDirPath += "/linux-gnu"
