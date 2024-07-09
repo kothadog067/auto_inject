@@ -7,6 +7,11 @@ import pytest
 from .common import DATADOG_INSTALLER_UBUNTU
 
 
+class AnyStr:
+    def __eq__(self, other):
+        return isinstance(other, str)
+
+
 def _scrub_logs(s: str) -> str:
     s = re.sub('"ts":[0-9]+.[0-9]+', '"ts": TIMESTAMP', s)
     s = re.sub("main.go:[0-9]+", "main.go:NNN", s)
@@ -403,6 +408,12 @@ LIBRARY_DEFAULT_ENVS = [
                         "language_name": "python",
                         "language_version": "UNKNOWN",
                     },
+                    "host": {
+                        "hostname": AnyStr(),
+                        "os": "Ubuntu",
+                        "architecture": "arm64",
+                        "os_version": "22.04.1 LTS (Jammy Jellyfish)",
+                    }
                 },
             ],
         },
@@ -597,6 +608,10 @@ def test_injection(
             # Check the service info
             if "application" in m:
                 assert e["application"] == m["application"]
+
+            # Check the host info
+            if "host" in m:
+                assert e["host"] == m["host"]
 
             # Check the tags
             for t in m["tags"]:
