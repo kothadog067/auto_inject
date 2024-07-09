@@ -524,6 +524,12 @@ LIBRARY_DEFAULT_ENVS = [
                 # Output not modified
                 "JAVA_TOOL_OPTIONS=" + "A" * 1024,
             ],
+            "expected_apm_metrics": [
+                {
+                    "name": "host_lib_injection.failure",
+                    "tags": ["language_name:jvm", "injector_version:unknown"],
+                },
+            ],
         },
     ],
     ids=lambda test: test["name"],
