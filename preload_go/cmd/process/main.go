@@ -189,7 +189,7 @@ func injectCmd(ctx context.Context, args []string, inEnvp []string, cfg Config, 
 	if preload_go.Deny(inFilename, inArgs) {
 		logger.Debug("not injecting; on deny list")
 		// write output file and exit
-		err := writeProcessOutput(processOutputWriter, nil)
+		err = writeProcessOutput(processOutputWriter, nil)
 		if err != nil {
 			err = fmt.Errorf("error when writing file: %w", err)
 			return
@@ -201,7 +201,7 @@ func injectCmd(ctx context.Context, args []string, inEnvp []string, cfg Config, 
 	if preload_go.UserIgnoredProcesses(logger, inFilename, cfg.IgnoredProcesses) {
 		logger.Debug("not injecting; on user deny list")
 		// write output file and exit
-		err := writeProcessOutput(processOutputWriter, nil)
+		err = writeProcessOutput(processOutputWriter, nil)
 		if err != nil {
 			err = fmt.Errorf("error when writing file: %w", err)
 			return
@@ -213,7 +213,7 @@ func injectCmd(ctx context.Context, args []string, inEnvp []string, cfg Config, 
 	if cr == nil {
 		logger.Debug("not injecting; configuration set to off")
 		// write output file and exit
-		err := writeProcessOutput(processOutputWriter, nil)
+		err = writeProcessOutput(processOutputWriter, nil)
 		if err != nil {
 			err = fmt.Errorf("error when writing file: %w", err)
 			return
@@ -249,7 +249,7 @@ func injectCmd(ctx context.Context, args []string, inEnvp []string, cfg Config, 
 	logger.Debug("results", zap.Strings("envs", security.FilterEnvs(res.Envs)))
 
 	// write output file
-	err = writeProcessOutput(processOutputWriter, updates.EnvsToUpdate)
+	err = writeProcessOutput(processOutputWriter, res.EnvsToUpdate)
 	if err != nil {
 		return fmt.Errorf("error when writing file: %w", err)
 	}

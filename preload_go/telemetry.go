@@ -2,8 +2,10 @@ package preload_go
 
 import (
 	"context"
-	"github.com/datadog/preload_go/telemetry"
+
 	"go.uber.org/zap"
+
+	"github.com/datadog/preload_go/telemetry"
 )
 
 const (
