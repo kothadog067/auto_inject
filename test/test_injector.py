@@ -413,7 +413,7 @@ LIBRARY_DEFAULT_ENVS = [
                         "os": "Ubuntu",
                         "architecture": "arm64",
                         "os_version": "22.04.1 LTS (Jammy Jellyfish)",
-                    }
+                    },
                 },
             ],
         },
@@ -544,7 +544,8 @@ LIBRARY_DEFAULT_ENVS = [
             ],
             "expected_env": [
                 # Output not modified
-                "JAVA_TOOL_OPTIONS=" + "A" * 1024,
+                "JAVA_TOOL_OPTIONS="
+                + "A" * 1024,
             ],
             "expected_apm_metrics": [
                 {
