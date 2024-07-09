@@ -381,8 +381,11 @@ LIBRARY_DEFAULT_ENVS = [
         {
             "name": "python_default_config",
             "cmd": "python app.py",
+            "input_env": ["DD_ENV=dev", "DD_VERSION=1.0"],
             "expected_env": LIBRARY_DEFAULT_ENVS
             + [
+                "DD_ENV=dev",
+                "DD_VERSION=1.0",
                 "DD_TRACE_ENABLED=true",
                 "DD_INJECTION_ENABLED=tracer",
                 "DD_RUNTIME_METRICS_ENABLED=true",
@@ -392,6 +395,14 @@ LIBRARY_DEFAULT_ENVS = [
                 {
                     "name": "host_lib_injection.success",
                     "tags": ["language_name:python", "injector_version:unknown"],
+                    "application": {
+                        "service_name": "UNKNOWN",
+                        "env": "dev",
+                        "service_version": "1.0",
+                        "tracer_version": "2.9.2",
+                        "language_name": "python",
+                        "language_version": "UNKNOWN",
+                    },
                 },
             ],
         },
@@ -528,6 +539,13 @@ LIBRARY_DEFAULT_ENVS = [
                 {
                     "name": "host_lib_injection.failure",
                     "tags": ["language_name:jvm", "injector_version:unknown"],
+                    "application": {
+                        "service_name": "myjar",
+                        "env": "",
+                        "tracer_version": "1.35.2",
+                        "language_name": "jvm",
+                        "language_version": "UNKNOWN",
+                    },
                 },
             ],
         },
@@ -564,17 +582,23 @@ def test_injection(
     assert actual_envs == expected_envs
 
     if "expected_apm_metrics" in test:
+        expected_apm_metrics = test["expected_apm_metrics"]
         test_agent.wait_for_telemetry_event("generate-metrics")
         events = [
             e for e in test_agent.telemetry() if e["request_type"] == "generate-metrics"
         ]
-        for m in test["expected_apm_metrics"]:
+        for m in expected_apm_metrics:
             e = next(
                 (e for e in events if e["payload"]["series"][0]["metric"] == m["name"]),
                 None,
             )
             assert e is not None, f"Expected metric {m['name']} not found in telemetry"
 
+            # Check the service info
+            if "application" in m:
+                assert e["application"] == m["application"]
+
+            # Check the tags
             for t in m["tags"]:
                 if t.startswith("language_name:"):
                     assert e["application"]["language_name"] == t.split(":")[1]
