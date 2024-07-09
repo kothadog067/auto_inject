@@ -15,11 +15,12 @@ import (
 type FileFinder func(string) (io.ReadCloser, bool)
 
 type ProcessInfo struct {
-	FileName string
-	Args     []string
-	Envs     []string
-	NewEnvs  []EnvVar
-	FindFile FileFinder
+	FileName    string
+	LibcVersion string
+	Args        []string
+	Envs        []string
+	NewEnvs     []EnvVar
+	FindFile    FileFinder
 }
 
 func findFile(fileName string) (io.ReadCloser, bool) {

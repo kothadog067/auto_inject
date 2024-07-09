@@ -210,7 +210,7 @@ func (d DotNet) InstallationLocation() string {
 	return path
 }
 
-func (d DotNet) LanguageSupport(_ []string) ([]string, error) {
+func (d DotNet) LanguageSupport(_ ProcessInfo) ([]string, error) {
 	return []string{
 		"DD_DOTNET_TRACER_HOME=" + d.InstallationLocation(),
 		"CORECLR_ENABLE_PROFILING=1",
@@ -370,8 +370,8 @@ func (p Python) InstallationLocation() string {
 }
 
 // LanguageSupport sets up the environment to make the datadog python library available
-func (p Python) LanguageSupport(envs []string) ([]string, error) {
-	return mergedEnvVars(envs, []envValMerge{
+func (p Python) LanguageSupport(pi ProcessInfo) ([]string, error) {
+	return mergedEnvVars(pi.Envs, []envValMerge{
 		{
 			Name: "PYTHONPATH",
 			Val:  p.InstallationLocation(),
@@ -518,8 +518,8 @@ func (n Node) InstallationLocation() string {
 	return path
 }
 
-func (n Node) LanguageSupport(env []string) ([]string, error) {
-	return mergedEnvVars(env, []envValMerge{
+func (n Node) LanguageSupport(pi ProcessInfo) ([]string, error) {
+	return mergedEnvVars(pi.Envs, []envValMerge{
 		{
 			Name: "NODE_OPTIONS",
 			Val:  fmt.Sprintf("--require %s", strings.TrimSuffix(filepath.Join(n.InstallationLocation(), nodeInitJS), ".js")),
@@ -736,8 +736,8 @@ func (j Java) InstallationLocation() string {
 	return path
 }
 
-func (j Java) LanguageSupport(env []string) ([]string, error) {
-	return mergedEnvVars(env, []envValMerge{
+func (j Java) LanguageSupport(pi ProcessInfo) ([]string, error) {
+	return mergedEnvVars(pi.Envs, []envValMerge{
 		{
 			Name:   "JAVA_TOOL_OPTIONS",
 			Val:    fmt.Sprintf("-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", filepath.Join(j.InstallationLocation(), datadogJavaAgent)),
@@ -828,7 +828,7 @@ func (BuildPackJava) Names() []string {
 	return []string{"buildpackjava"}
 }
 
-func (j BuildPackJava) LanguageSupport(env []string) ([]string, error) {
+func (j BuildPackJava) LanguageSupport(_ ProcessInfo) ([]string, error) {
 	return []string{
 		// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the upload script
 		fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", filepath.Join(j.InstallationLocation(), datadogJavaAgent)),
@@ -917,7 +917,7 @@ func (r Ruby) InstallationLocation() string {
 }
 
 // LanguageSupport sets up the environment to make the datadog ruby library available
-func (r Ruby) LanguageSupport(env []string) ([]string, error) {
+func (r Ruby) LanguageSupport(pi ProcessInfo) ([]string, error) {
 	/*
 		GEM_PATH isn't set here. Instead, it's set in the host_inject.rb file. The following lines should be present:
 			Gem.paths = {
@@ -926,7 +926,7 @@ func (r Ruby) LanguageSupport(env []string) ([]string, error) {
 
 			ENV['GEM_PATH']=Gem.path.join(":")
 	*/
-	return mergedEnvVars(env, []envValMerge{
+	return mergedEnvVars(pi.Envs, []envValMerge{
 		{
 			Name: "RUBYOPT",
 			Val:  fmt.Sprintf("-r%s/host_inject", r.InstallationLocation()),
@@ -1049,7 +1049,7 @@ func (p PHP) InstallationLocation() string {
 	return updaterPath
 }
 
-func (p PHP) LanguageSupport(envs []string) ([]string, error) {
+func (p PHP) LanguageSupport(pi ProcessInfo) ([]string, error) {
 	pkgRoot := p.InstallationLocation()
 	iniScanDirSeparator := ":"
 	iniScanDirPath := pkgRoot
@@ -1057,8 +1057,7 @@ func (p PHP) LanguageSupport(envs []string) ([]string, error) {
 	if runtime.GOOS == "windows" {
 		iniScanDirSeparator = ";"
 	} else if runtime.GOOS == "linux" {
-		isMusl := false // FIXME
-		if isMusl {
+		if pi.LibcVersion == "musl" {
 			iniScanDirPath += "/linux-musl"
 		} else {
 			iniScanDirPath += "/linux-gnu"
@@ -1067,7 +1066,7 @@ func (p PHP) LanguageSupport(envs []string) ([]string, error) {
 
 	iniScanDirPath += "/loader"
 
-	return mergedEnvVars(envs, []envValMerge{
+	return mergedEnvVars(pi.Envs, []envValMerge{
 		{
 			Name: "PHP_INI_SCAN_DIR",
 			Val:  iniScanDirSeparator + iniScanDirPath,

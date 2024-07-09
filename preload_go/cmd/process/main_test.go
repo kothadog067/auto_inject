@@ -256,18 +256,23 @@ func Test_injectCmd(t *testing.T) {
 		err      error
 	}{
 		{
-			name: "wrong num args",
+			name: "wrong zero args",
 			args: []string{},
-			err:  fmt.Errorf("invalid number of args, at least 1 arg (filename) is required; got 0"),
+			err:  fmt.Errorf("invalid number of args, at least 2 args (libc version, filename) are required; got 0"),
 		},
 		{
-			name: "one arg",
+			name: "wrong one arg",
 			args: []string{"/bin/ls"},
+			err:  fmt.Errorf("invalid number of args, at least 2 args (libc version, filename) are required; got 1"),
+		},
+		{
+			name: "ok libc path",
+			args: []string{"2.35", "/bin/ls"},
 			err:  nil,
 		},
 		{
-			name: "multi arg",
-			args: []string{"/bin/ls", "-lah", "/tmp"},
+			name: "ok libc path args",
+			args: []string{"2.35", "/bin/ls", "-lah", "/tmp"},
 			err:  nil,
 		},
 	}
