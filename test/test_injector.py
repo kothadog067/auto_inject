@@ -19,6 +19,20 @@ class OneOf:
     def __eq__(self, other):
         return other in self.args
 
+    def __repr__(self):
+        return f"OneOf{self.args}"
+
+
+class RegexMatches:
+    def __init__(self, pattern):
+        self.pattern = pattern
+
+    def __eq__(self, other):
+        return re.match(self.pattern, other) is not None
+
+    def __repr__(self):
+        return f"RegexMatches({self.pattern})"
+
 
 def _scrub_logs(s: str) -> str:
     s = re.sub('"ts":[0-9]+.[0-9]+', '"ts": TIMESTAMP', s)
@@ -277,7 +291,7 @@ def ubuntu_config_image():
     """
     return f"""
 FROM dd-inject-print-env AS print-env
-FROM ubuntu:22.04.4
+FROM ubuntu:22.04
 RUN apt-get update && apt-get install -y curl
 {DATADOG_INSTALLER_UBUNTU}
 RUN apt search datadog-apm
@@ -422,7 +436,7 @@ LIBRARY_DEFAULT_ENVS = [
                         "hostname": AnyStr(),
                         "os": "Ubuntu",
                         "architecture": OneOf("amd64", "arm64"),
-                        "os_version": "22.04.1 LTS (Jammy Jellyfish)",
+                        "os_version": RegexMatches(r"22.04.* LTS \(Jammy Jellyfish\)"),
                     },
                 },
             ],
