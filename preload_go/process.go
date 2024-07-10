@@ -287,6 +287,15 @@ type EnvVar struct {
 	Value string
 }
 
+// EnvVarsToString converts a slice of EnvVar structs into a slice of strings in the format "key=value".
+func EnvVarsToString(envVars []EnvVar) []string {
+	result := make([]string, 0, len(envVars))
+	for _, envVar := range envVars {
+		result = append(result, fmt.Sprintf("%s=%s", envVar.Key, envVar.Value))
+	}
+	return result
+}
+
 func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, cfgEnvs []string, injectEnvs []string) []EnvVar {
 	m := map[string]string{}
 	initialEnvs := map[string]string{}
