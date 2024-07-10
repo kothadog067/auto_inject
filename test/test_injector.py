@@ -483,6 +483,26 @@ LIBRARY_DEFAULT_ENVS = [
             ],
         },
         {
+            "name": "python_docker_metrics",
+            "cmd": "python app.py",
+            "input_env": ["DD_INJECT_SENDER_TYPE=docker"],
+            "expected_env": [
+                "DD_INJECT_SENDER_TYPE=docker",
+                "DD_LOGS_INJECTION=true",
+                "DD_TRACE_ENABLED=true",
+                "DD_INJECTION_ENABLED=tracer",
+                "DD_RUNTIME_METRICS_ENABLED=true",
+                "PYTHONPATH=/opt/datadog/apm/library/python",
+                "DD_TAGS=_dd.injection.mode:docker",
+            ],
+            "expected_apm_metrics": [
+                {
+                    "name": "docker_lib_injection.success",
+                    "tags": ["language_name:python", "injector_version:unknown"],
+                },
+            ],
+        },
+        {
             "name": "dotnet_default_config",
             "cmd": "dotnet app",
             "expected_env": LIBRARY_DEFAULT_ENVS
