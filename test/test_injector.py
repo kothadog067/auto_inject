@@ -12,6 +12,14 @@ class AnyStr:
         return isinstance(other, str)
 
 
+class OneOf:
+    def __init__(self, *args):
+        self.args = args
+
+    def __eq__(self, other):
+        return other in self.args
+
+
 def _scrub_logs(s: str) -> str:
     s = re.sub('"ts":[0-9]+.[0-9]+', '"ts": TIMESTAMP', s)
     s = re.sub("main.go:[0-9]+", "main.go:NNN", s)
@@ -413,7 +421,7 @@ LIBRARY_DEFAULT_ENVS = [
                     "host": {
                         "hostname": AnyStr(),
                         "os": "Ubuntu",
-                        "architecture": "arm64",
+                        "architecture": OneOf("amd64", "arm64"),
                         "os_version": "22.04.1 LTS (Jammy Jellyfish)",
                     },
                 },
