@@ -269,7 +269,7 @@ def ubuntu_config_image():
     """
     return f"""
 FROM dd-inject-print-env AS print-env
-FROM ubuntu:22.04
+FROM ubuntu:22.04.4
 RUN apt-get update && apt-get install -y curl
 {DATADOG_INSTALLER_UBUNTU}
 RUN apt search datadog-apm
