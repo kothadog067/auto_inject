@@ -72,14 +72,7 @@ def test_deny_list(base_image, build_base, capture_logs):
     assert """not injecting; on deny list""" in _scrub_logs(logs)
 
 
-@pytest.mark.skipif(
-    "TEST_TIMEOUT" not in os.environ,
-    reason="TEST_TIMEOUT not set in environment",
-)
 def test_timeout(base_image, build_base, capture_logs):
-    """
-    Add a time.Sleep(2 * time.Second) to main.go for the go processor and run this test.
-    """
     logs = build_base.run(
         [
             "/bin/bash",
