@@ -515,6 +515,12 @@ LIBRARY_DEFAULT_ENVS = [
                 "DD_INJECTION_ENABLED=tracer",
                 "DD_RUNTIME_METRICS_ENABLED=true",
             ],
+            "expected_apm_metrics": [
+                {
+                    "name": "host_lib_injection.success",
+                    "tags": ["language_name:dotnet", "injector_version:unknown"],
+                },
+            ],
         },
         {
             "name": "dotnet_not_instrumented",
@@ -530,6 +536,12 @@ LIBRARY_DEFAULT_ENVS = [
                 "NODE_OPTIONS=--require /opt/datadog/apm/library/nodejs/node_modules/dd-trace/init",
                 "DD_INJECTION_ENABLED=tracer",
                 "DD_RUNTIME_METRICS_ENABLED=true",
+            ],
+            "expected_apm_metrics": [
+                {
+                    "name": "host_lib_injection.success",
+                    "tags": ["language_name:nodejs", "injector_version:unknown"],
+                },
             ],
         },
         {
@@ -557,6 +569,12 @@ LIBRARY_DEFAULT_ENVS = [
                 "DD_RUNTIME_METRICS_ENABLED=true",
                 "DD_SERVICE=app.rb",
             ],
+            "expected_apm_metrics": [
+                {
+                    "name": "host_lib_injection.success",
+                    "tags": ["language_name:ruby", "injector_version:unknown"],
+                },
+            ],
         },
         {
             "name": "php_default_config",
@@ -567,6 +585,12 @@ LIBRARY_DEFAULT_ENVS = [
                 "PHP_INI_SCAN_DIR=:/opt/datadog-packages/datadog-apm-library-php/stable/linux-gnu/loader",
                 "DD_LOADER_PACKAGE_PATH=/opt/datadog-packages/datadog-apm-library-php/stable",
                 "DD_INJECTION_ENABLED=tracer",
+            ],
+            "expected_apm_metrics": [
+                {
+                    "name": "host_lib_injection.success",
+                    "tags": ["language_name:php", "injector_version:unknown"],
+                },
             ],
         },
         {
