@@ -748,9 +748,16 @@ func TestLibCParsing(t *testing.T) {
 	assert.True(t, libc.IsGlibc())
 	assert.False(t, libc.IsMusl())
 	assert.Equal(t, "2.32", libc.Version())
+	assert.True(t, libc.AtLeastVersion("1"))
+	assert.True(t, libc.AtLeastVersion("2"))
+	assert.True(t, libc.AtLeastVersion("2.31"))
+	assert.True(t, libc.AtLeastVersion("2.32"))
+	assert.False(t, libc.AtLeastVersion("2.33"))
+	assert.False(t, libc.AtLeastVersion("3.0"))
 
 	libc = LibC("musl")
 	assert.False(t, libc.IsGlibc())
 	assert.True(t, libc.IsMusl())
 	assert.Equal(t, "", libc.Version())
+	assert.False(t, libc.AtLeastVersion("1"))
 }

@@ -1255,6 +1255,7 @@ func Test_PHPLanguageSupport(t *testing.T) {
 		name string
 		env  []string
 		out  []string
+		libc LibC
 	}{
 		{
 			name: "empty env",
@@ -1263,6 +1264,7 @@ func Test_PHPLanguageSupport(t *testing.T) {
 				"PHP_INI_SCAN_DIR=:" + iniScanDir + "/linux-gnu/loader",
 				"DD_LOADER_PACKAGE_PATH=" + iniScanDir,
 			},
+			libc: LibC("glibc:2.35"),
 		},
 		{
 			name: "existing php scan dir",
@@ -1274,11 +1276,33 @@ func Test_PHPLanguageSupport(t *testing.T) {
 				"PHP_INI_SCAN_DIR=/some/path:" + iniScanDir + "/linux-gnu/loader",
 				"DD_LOADER_PACKAGE_PATH=" + iniScanDir,
 			},
+			libc: LibC("glibc:2.17"),
+		},
+		{
+			name: "musl libc",
+			env:  []string{},
+			out: []string{
+				"PHP_INI_SCAN_DIR=:" + iniScanDir + "/linux-musl/loader",
+				"DD_LOADER_PACKAGE_PATH=" + iniScanDir,
+			},
+			libc: LibC("musl"),
+		},
+		{
+			name: "old glibc",
+			env:  []string{},
+			out:  nil,
+			libc: LibC("glibc:2.16"),
+		},
+		{
+			name: "unknown libc",
+			env:  []string{},
+			out:  nil,
+			libc: LibC("foo"),
 		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result, _ := php.LanguageSupport(ProcessInfo{Envs: d.env})
+			result, _ := php.LanguageSupport(ProcessInfo{Envs: d.env, Libc: d.libc})
 			if diff := cmp.Diff(result, d.out); diff != "" {
 				t.Error(diff)
 			}

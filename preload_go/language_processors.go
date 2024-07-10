@@ -1059,8 +1059,10 @@ func (p PHP) LanguageSupport(pi ProcessInfo) ([]string, error) {
 	} else if runtime.GOOS == "linux" {
 		if pi.Libc.IsMusl() {
 			iniScanDirPath += "/linux-musl"
-		} else {
+		} else if pi.Libc.IsGlibc() && pi.Libc.AtLeastVersion("2.17") {
 			iniScanDirPath += "/linux-gnu"
+		} else {
+			return nil, fmt.Errorf("PHP support requires musl or glibc >= 2.17. Got %s", string(pi.Libc))
 		}
 	}
 

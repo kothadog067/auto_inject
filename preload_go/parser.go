@@ -9,6 +9,7 @@ import (
 
 	"github.com/datadog/preload_go/usm"
 
+	"github.com/hashicorp/go-version"
 	"go.uber.org/zap"
 )
 
@@ -183,4 +184,17 @@ func (l LibC) Version() string {
 		return ""
 	}
 	return parts[1]
+}
+
+func (l LibC) AtLeastVersion(min string) bool {
+	minVer, err := version.NewVersion(min)
+	if err != nil {
+		return false
+	}
+	curVer, err := version.NewVersion(l.Version())
+	if err != nil {
+		return false
+	}
+
+	return curVer.GreaterThanOrEqual(minVer)
 }
