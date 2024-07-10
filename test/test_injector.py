@@ -153,6 +153,24 @@ def test_bad_process_binary(base_image, build_base, injector_version):
         == "launcher.preload.so\nlibdd_hook_rust.so\nlibdd_hook_rust_musl.so\nprocess\n"
     )
 
+@pytest.mark.parametrize(
+    "base_image_dockerfile", ["RUN apt-get update && apt-get install -y binutils\n"]
+)
+def test_restrict_unknown_symbols(base_image, build_base):
+    """
+    Enforcing that unknown symbols are from libdl https://github.com/DataDog/auto_inject/pull/256
+    """
+    logs = build_base.run(
+        [
+            "/bin/bash",
+            "-c",
+            "nm -D /opt/datadog/apm/inject/launcher.preload.so  | grep ' U ' | awk '{print $2}' | sed 's/@.*//' | sort",
+        ],
+    )
+    logs = logs.decode()
+    assert logs == "dlclose\ndlerror\ndlopen\ndlsym\n"
+
+
 
 @pytest.mark.parametrize(
     "base_image_dockerfile", ["RUN apt-get update && apt-get install -y python3\n"]
