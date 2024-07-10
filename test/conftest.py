@@ -3,6 +3,7 @@ import os
 import shutil
 import socket
 import subprocess
+import uuid
 
 import pytest
 
@@ -319,3 +320,18 @@ RUN gcc -o print_env print_env.c
         dockerfile_path,
         ".",
     )
+
+@pytest.fixture
+def capture_logs(request: pytest.FixtureRequest):
+    def capture_logs(logs):
+        if "TEST_CAPTURE_CONTAINER_LOGS" not in os.environ:
+            return
+        os.makedirs("test/logs", exist_ok=True)
+        filename = request.node.originalname
+        idx = uuid.uuid4()
+        with open(f"test/logs/{filename}_{idx}", "wb") as f:
+            if isinstance(logs, str):
+                f.write(logs.encode())
+            else:
+                f.write(logs)
+    return capture_logs
