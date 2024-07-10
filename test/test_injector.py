@@ -7,6 +7,33 @@ import pytest
 from .common import DATADOG_INSTALLER_UBUNTU
 
 
+class AnyStr:
+    def __eq__(self, other):
+        return isinstance(other, str)
+
+
+class OneOf:
+    def __init__(self, *args):
+        self.args = args
+
+    def __eq__(self, other):
+        return other in self.args
+
+    def __repr__(self):
+        return f"OneOf{self.args}"
+
+
+class RegexMatches:
+    def __init__(self, pattern):
+        self.pattern = pattern
+
+    def __eq__(self, other):
+        return re.match(self.pattern, other) is not None
+
+    def __repr__(self):
+        return f"RegexMatches({self.pattern})"
+
+
 def _scrub_logs(s: str) -> str:
     s = re.sub('"ts":[0-9]+.[0-9]+', '"ts": TIMESTAMP', s)
     s = re.sub("main.go:[0-9]+", "main.go:NNN", s)
@@ -285,7 +312,13 @@ FROM dd-inject-print-env AS print-env
 FROM ubuntu:22.04
 RUN apt-get update && apt-get install -y curl
 {DATADOG_INSTALLER_UBUNTU}
-RUN apt-get install -y datadog-apm-library-*
+RUN apt search datadog-apm
+RUN apt-get install -y datadog-apm-library-python=2.9.2-1
+RUN apt-get install -y datadog-apm-library-java=1.35.0-1
+RUN apt-get install -y datadog-apm-library-dotnet
+RUN apt-get install -y datadog-apm-library-js
+RUN apt-get install -y datadog-apm-library-ruby
+
 
 COPY --from=print-env /src/print_env /usr/bin/java
 COPY --from=print-env /src/print_env /usr/bin/mvn
@@ -294,10 +327,6 @@ COPY --from=print-env /src/print_env /usr/bin/dotnet
 COPY --from=print-env /src/print_env /usr/bin/node
 COPY --from=print-env /src/print_env /usr/bin/ruby
 COPY --from=print-env /src/print_env /usr/bin/php
-
-# Fake the paths of the libraries
-RUN mkdir -p /opt/datadog/apm/inject/library/java
-RUN mkdir -p /opt/datadog/apm/inject/library/python
 
 # Temporary fix because PHP has no Debian package
 RUN mkdir -p /opt/datadog-packages/datadog-apm-library-php/stable \
@@ -399,8 +428,11 @@ LIBRARY_DEFAULT_ENVS = [
         {
             "name": "python_default_config",
             "cmd": "python app.py",
+            "input_env": ["DD_ENV=dev", "DD_VERSION=1.0"],
             "expected_env": LIBRARY_DEFAULT_ENVS
             + [
+                "DD_ENV=dev",
+                "DD_VERSION=1.0",
                 "DD_TRACE_ENABLED=true",
                 "DD_INJECTION_ENABLED=tracer",
                 "DD_RUNTIME_METRICS_ENABLED=true",
@@ -410,6 +442,20 @@ LIBRARY_DEFAULT_ENVS = [
                 {
                     "name": "host_lib_injection.success",
                     "tags": ["language_name:python", "injector_version:unknown"],
+                    "application": {
+                        "service_name": "UNKNOWN",
+                        "env": "dev",
+                        "service_version": "1.0",
+                        "tracer_version": "2.9.2",
+                        "language_name": "python",
+                        "language_version": "UNKNOWN",
+                    },
+                    "host": {
+                        "hostname": AnyStr(),
+                        "os": "Ubuntu",
+                        "architecture": OneOf("amd64", "arm64"),
+                        "os_version": RegexMatches(r"22.04.* LTS \(Jammy Jellyfish\)"),
+                    },
                 },
             ],
         },
@@ -455,6 +501,26 @@ LIBRARY_DEFAULT_ENVS = [
             ],
         },
         {
+            "name": "python_docker_metrics",
+            "cmd": "python app.py",
+            "input_env": ["DD_INJECT_SENDER_TYPE=docker"],
+            "expected_env": [
+                "DD_INJECT_SENDER_TYPE=docker",
+                "DD_LOGS_INJECTION=true",
+                "DD_TRACE_ENABLED=true",
+                "DD_INJECTION_ENABLED=tracer",
+                "DD_RUNTIME_METRICS_ENABLED=true",
+                "PYTHONPATH=/opt/datadog/apm/library/python",
+                "DD_TAGS=_dd.injection.mode:docker",
+            ],
+            "expected_apm_metrics": [
+                {
+                    "name": "docker_lib_injection.success",
+                    "tags": ["language_name:python", "injector_version:unknown"],
+                },
+            ],
+        },
+        {
             "name": "dotnet_default_config",
             "cmd": "dotnet app",
             "expected_env": LIBRARY_DEFAULT_ENVS
@@ -466,6 +532,12 @@ LIBRARY_DEFAULT_ENVS = [
                 "DD_DOTNET_TRACER_HOME=/opt/datadog/apm/library/dotnet",
                 "DD_INJECTION_ENABLED=tracer",
                 "DD_RUNTIME_METRICS_ENABLED=true",
+            ],
+            "expected_apm_metrics": [
+                {
+                    "name": "host_lib_injection.success",
+                    "tags": ["language_name:dotnet", "injector_version:unknown"],
+                },
             ],
         },
         {
@@ -482,6 +554,12 @@ LIBRARY_DEFAULT_ENVS = [
                 "NODE_OPTIONS=--require /opt/datadog/apm/library/nodejs/node_modules/dd-trace/init",
                 "DD_INJECTION_ENABLED=tracer",
                 "DD_RUNTIME_METRICS_ENABLED=true",
+            ],
+            "expected_apm_metrics": [
+                {
+                    "name": "host_lib_injection.success",
+                    "tags": ["language_name:nodejs", "injector_version:unknown"],
+                },
             ],
         },
         {
@@ -509,6 +587,12 @@ LIBRARY_DEFAULT_ENVS = [
                 "DD_RUNTIME_METRICS_ENABLED=true",
                 "DD_SERVICE=app.rb",
             ],
+            "expected_apm_metrics": [
+                {
+                    "name": "host_lib_injection.success",
+                    "tags": ["language_name:ruby", "injector_version:unknown"],
+                },
+            ],
         },
         {
             "name": "php_default_config",
@@ -519,6 +603,12 @@ LIBRARY_DEFAULT_ENVS = [
                 "PHP_INI_SCAN_DIR=:/opt/datadog-packages/datadog-apm-library-php/stable/linux-gnu/loader",
                 "DD_LOADER_PACKAGE_PATH=/opt/datadog-packages/datadog-apm-library-php/stable",
                 "DD_INJECTION_ENABLED=tracer",
+            ],
+            "expected_apm_metrics": [
+                {
+                    "name": "host_lib_injection.success",
+                    "tags": ["language_name:php", "injector_version:unknown"],
+                },
             ],
         },
         {
@@ -540,7 +630,21 @@ LIBRARY_DEFAULT_ENVS = [
             ],
             "expected_env": [
                 # Output not modified
-                "JAVA_TOOL_OPTIONS=" + "A" * 1024,
+                "JAVA_TOOL_OPTIONS="
+                + "A" * 1024,
+            ],
+            "expected_apm_metrics": [
+                {
+                    "name": "host_lib_injection.failure",
+                    "tags": ["language_name:jvm", "injector_version:unknown"],
+                    "application": {
+                        "service_name": "myjar",
+                        "env": "",
+                        "tracer_version": "1.35.0",
+                        "language_name": "jvm",
+                        "language_version": "UNKNOWN",
+                    },
+                },
             ],
         },
     ],
@@ -576,17 +680,32 @@ def test_injection(
     assert actual_envs == expected_envs
 
     if "expected_apm_metrics" in test:
+        expected_apm_metrics = test["expected_apm_metrics"]
         test_agent.wait_for_telemetry_event("generate-metrics")
         events = [
             e for e in test_agent.telemetry() if e["request_type"] == "generate-metrics"
         ]
-        for m in test["expected_apm_metrics"]:
+        for m in expected_apm_metrics:
             e = next(
                 (e for e in events if e["payload"]["series"][0]["metric"] == m["name"]),
                 None,
             )
             assert e is not None, f"Expected metric {m['name']} not found in telemetry"
 
+            # Check the service info
+            if "application" in m:
+                assert e["application"] == m["application"]
+
+            # Check the host info
+            if "host" in m:
+                assert e["host"] == m["host"]
+
+            # Assert that metric is a count of 1
+            assert len(e["payload"]["series"]) == 1
+            assert e["payload"]["series"][0]["points"][0][1] == 1
+            assert e["payload"]["series"][0]["type"] == "count"
+
+            # Check the tags
             for t in m["tags"]:
                 if t.startswith("language_name:"):
                     assert e["application"]["language_name"] == t.split(":")[1]
