@@ -65,7 +65,7 @@ func TestProcessor_Process(t *testing.T) {
 			Cfg:               GetDefaultConfig(),
 			ConfigReader:      preload_go.DefaultConfigReader{},
 			Logger:            zap.NewNop(),
-			CLE:               preload_go.NewCommandLineEvaluator(zap.NewNop(), "", telemetry.Docker, preload_go.IgnoredArguments{}),
+			CLE:               preload_go.NewCommandLineEvaluator(zap.NewNop(), "", true, telemetry.Docker, preload_go.IgnoredArguments{}),
 			ConfigPropsFinder: testConfigPropsFinder{},
 		},
 	}

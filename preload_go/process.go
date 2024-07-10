@@ -63,15 +63,15 @@ type IgnoredArguments struct {
 }
 
 type CommandLineEvaluator struct {
-	Logger           *zap.Logger
-	Processors       []LangProcessor
-	MS               telemetry.MetricSender
-	Platform         telemetry.Platform
-	IgnoredArguments IgnoredArguments
+	Logger             *zap.Logger
+	Processors         []LangProcessor
+	MS                 telemetry.MetricSender
+	Platform           telemetry.Platform
+	IgnoredArguments   IgnoredArguments
+	ImmediateTelemetry bool
 }
 
-func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, platform telemetry.Platform, ignoredArguments IgnoredArguments) CommandLineEvaluator {
-
+func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, immediateTelemetry bool, platform telemetry.Platform, ignoredArguments IgnoredArguments) CommandLineEvaluator {
 	var client telemetry.StatClient
 	client, err := statsd.New("unix://"+DogstatsDSocketPath, statsd.WithMaxMessagesPerPayload(1))
 	if err != nil {
@@ -98,8 +98,9 @@ func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, platform t
 			StatsClient:   client,
 			TelemetryTags: []string{"injector_version:" + InjectorVersion},
 		},
-		Platform:         platform,
-		IgnoredArguments: ignoredArguments,
+		Platform:           platform,
+		IgnoredArguments:   ignoredArguments,
+		ImmediateTelemetry: immediateTelemetry,
 	}
 	return cle
 }
@@ -179,7 +180,7 @@ func UpdateEnvs(oldEnvs []string, newEnvs []string) []string {
 	return retEnv
 }
 
-func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, pi ProcessInfo, cr ConfigReader) (_ ProcessInfoResult, err error) {
+func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, pi ProcessInfo, cr ConfigReader) (res ProcessInfoResult, err error) {
 	info := telemetryInfo{
 		si: telemetry.ServiceInfo{
 			Service: props.ServiceProps.ConfigKey,
@@ -193,7 +194,13 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		if e := (IgnoreError{}); errors.As(err, &e) {
 			return
 		}
-		cle.telemetrySender(ctx, info)
+		if cle.ImmediateTelemetry {
+			cle.telemetrySender(ctx, info)
+		} else {
+			res.SendTelemetry = func() {
+				cle.telemetrySender(ctx, info)
+			}
+		}
 	}()
 	config, err := cr.GetConfig(ctx, props)
 	if err != nil {
