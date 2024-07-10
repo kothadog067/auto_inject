@@ -66,7 +66,7 @@ fn read_to_end<R: io::Read>(mut r: R, buf: &mut Vec<u8>) -> io::Result<usize> {
     let mut cursor: usize = start_len;
 
     loop {
-        // Unsure we always have more than DEFAULT_READ bytes available at the end of the buffer
+        // Make sure we always have more than DEFAULT_READ bytes available at the end of the buffer
         if buf.len() - cursor < DEFAULT_READ {
             buf.resize(cursor + DEFAULT_READ, 0);
         }
