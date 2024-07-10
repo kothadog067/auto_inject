@@ -84,7 +84,13 @@ def test_timeout(base_image, build_base, capture_logs):
         [
             "/bin/bash",
             "-c",
-            "ls /opt/datadog/apm/inject/process",
+            """
+            echo '#!/bin/bash
+            sleep 5
+            ' > /opt/datadog/apm/inject/process
+
+            ls /opt/datadog/apm/inject/process
+            """,
         ],
         env={
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
@@ -92,6 +98,8 @@ def test_timeout(base_image, build_base, capture_logs):
     )
     logs = logs.decode()
     capture_logs(logs)
+    assert re.search(r"Operation took 1\d{3}s", logs) is not None
+    assert "command failed terminated by signal: Some(9)" in logs
     assert "timed out" in logs
     assert "/opt/datadog/apm/inject/process" in logs
 
