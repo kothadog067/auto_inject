@@ -226,7 +226,7 @@ func TestProcessor_Parser(t *testing.T) {
 					{Key: "DD_SERVICE", Value: "Foo"},
 					{Key: "DD_LOGS_INJECTION", Value: "true"},
 					{Key: "DD_TRACE_ENABLED", Value: "true"},
-					{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+					{Key: "DD_TAGS", Value: "_dd.inject:true"},
 					{Key: "DD_INJECTION_ENABLED", Value: "tracer,service_name"},
 				},
 			},
@@ -396,7 +396,7 @@ func TestProcessor_Parser(t *testing.T) {
 						{Key: "DD_SERVICE", Value: "Foo"},
 						{Key: "DD_LOGS_INJECTION", Value: "true"},
 						{Key: "DD_TRACE_ENABLED", Value: "true"},
-						{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+						{Key: "DD_TAGS", Value: "_dd.inject:true"},
 						{Key: "DD_INJECTION_ENABLED", Value: "tracer,service_name"},
 					},
 				},
@@ -433,7 +433,7 @@ func TestProcessor_Parser(t *testing.T) {
 					{Key: "DD_SERVICE", Value: "bank-login-app"},
 					{Key: "DD_LOGS_INJECTION", Value: "true"},
 					{Key: "DD_TRACING_ENABLED", Value: "true"},
-					{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+					{Key: "DD_TAGS", Value: "_dd.inject:true"},
 					{Key: "DD_RUNTIME_METRICS_ENABLED", Value: "true"},
 					{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
 				},
@@ -466,7 +466,7 @@ func TestProcessor_Parser(t *testing.T) {
 						{Key: "DD_SERVICE", Value: "bank-login-app"},
 						{Key: "DD_LOGS_INJECTION", Value: "true"},
 						{Key: "DD_TRACING_ENABLED", Value: "true"},
-						{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+						{Key: "DD_TAGS", Value: "_dd.inject:true"},
 						{Key: "DD_RUNTIME_METRICS_ENABLED", Value: "true"},
 						{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
 					},
@@ -500,7 +500,7 @@ func TestProcessor_Parser(t *testing.T) {
 						{Key: "NODE_OPTIONS", Value: "--require another/thing --require " + DebRPMLibraryPath + "/nodejs/node_modules/dd-trace/init"},
 						{Key: "DD_LOGS_INJECTION", Value: "true"},
 						{Key: "DD_TRACING_ENABLED", Value: "true"},
-						{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+						{Key: "DD_TAGS", Value: "_dd.inject:true"},
 						{Key: "DD_RUNTIME_METRICS_ENABLED", Value: "true"},
 						{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
 						{Key: "DD_SERVICE", Value: "my-awesome-package"},
@@ -557,7 +557,7 @@ func TestProcessor_Parser(t *testing.T) {
 					{Key: "DD_ENV", Value: "dev"},
 					{Key: "DD_LOGS_INJECTION", Value: "true"},
 					{Key: "DD_TRACE_ENABLED", Value: "true"},
-					{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+					{Key: "DD_TAGS", Value: "_dd.inject:true"},
 					{Key: "JAVA_TOOL_OPTIONS", Value: "-javaagent:" + DebRPMLibraryPath + "/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"},
 					{Key: "DD_INJECTION_ENABLED", Value: "tracer,service_name"},
 				},
@@ -611,7 +611,7 @@ func TestProcessor_Parser(t *testing.T) {
 					{Key: "DD_SERVICE", Value: "myproc"},
 					{Key: "DD_LOGS_INJECTION", Value: "true"},
 					{Key: "DD_TRACE_ENABLED", Value: "true"},
-					{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+					{Key: "DD_TAGS", Value: "_dd.inject:true"},
 					{Key: "DD_DOTNET_TRACER_HOME", Value: DebRPMLibraryPath + "/dotnet"},
 					{Key: "CORECLR_ENABLE_PROFILING", Value: "1"},
 					{Key: "CORECLR_PROFILER", Value: "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}"},
@@ -739,4 +739,30 @@ func TestProcessInfo_FileReader(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestLibCParsing(t *testing.T) {
+	libc := LibC("glibc:2.32")
+	assert.True(t, libc.IsGlibc())
+	assert.False(t, libc.IsMusl())
+	assert.Equal(t, "2.32", libc.Version())
+	assert.True(t, libc.AtLeastVersion("1"))
+	assert.True(t, libc.AtLeastVersion("2"))
+	assert.True(t, libc.AtLeastVersion("2.31"))
+	assert.True(t, libc.AtLeastVersion("2.32"))
+	assert.False(t, libc.AtLeastVersion("2.33"))
+	assert.False(t, libc.AtLeastVersion("3.0"))
+
+	libc = LibC("musl")
+	assert.False(t, libc.IsGlibc())
+	assert.True(t, libc.IsMusl())
+	assert.Equal(t, "", libc.Version())
+	assert.False(t, libc.AtLeastVersion("1"))
+
+	badLibC := LibC("glibc:2.32:extra")
+	assert.False(t, badLibC.AtLeastVersion("2.32"))
+	assert.False(t, badLibC.AtLeastVersion("1.0.0"))
+	badLibC = LibC("glibc:2.32:2.33")
+	assert.False(t, badLibC.AtLeastVersion("2.32"))
+	assert.False(t, badLibC.AtLeastVersion("1.0.0"))
 }

@@ -172,18 +172,18 @@ func injectCmd(ctx context.Context, args []string, inEnvp []string, cfg Config, 
 		}
 		tc.Incr(ti, "inject.success", 1, nil)
 	}()
-	if len(args) < 1 {
-		err = fmt.Errorf("invalid number of args, at least 1 arg (filename) is required; got %d", len(args))
-		return
+	if len(args) < 2 {
+		return fmt.Errorf("invalid number of args, at least 2 args (libc, filename) are required; got %d", len(args))
 	}
-	inFilename := args[0]
+	libc := preload_go.LibC(args[0])
+	inFilename := args[1]
 	var inArgs []string
-	if len(args) > 1 {
-		inArgs = args[1:]
+	if len(args) > 2 {
+		inArgs = args[2:]
 	}
 	processOutputWriter := os.Stdout
 
-	logger.Debug("arguments", zap.String("inFilename", inFilename), zap.Strings("envs", security.FilterEnvs(inEnvp)))
+	logger.Debug("arguments", zap.String("inFilename", inFilename), zap.String("libc", string(libc)), zap.Strings("envs", security.FilterEnvs(inEnvp)))
 
 	// check to see if the inFilename is on the deny list
 	if preload_go.Deny(inFilename, inArgs) {
@@ -232,7 +232,7 @@ func injectCmd(ctx context.Context, args []string, inEnvp []string, cfg Config, 
 			GenerateDDService: cfg.GenerateDDService,
 		},
 	}
-	res, err = p.Parser(ctx, preload_go.ProcessInfo{FileName: inFilename, Args: inArgs, Envs: inEnvp})
+	res, err = p.Parser(ctx, preload_go.ProcessInfo{Libc: libc, FileName: inFilename, Args: inArgs, Envs: inEnvp})
 	if err != nil {
 		if e := (preload_go.IgnoreError{}); errors.As(err, &e) {
 			logger.Debug("skipping", zap.Error(err))

@@ -32,7 +32,7 @@ func (ie IgnoreError) Error() string {
 
 type LangProcessor interface {
 	// LanguageSupport returns a slice of environment variables that are needed to enable language support
-	LanguageSupport(env []string) ([]string, error)
+	LanguageSupport(pi ProcessInfo) ([]string, error)
 
 	// Configuration takes in the loaded [Config] and converts the configuration to the command
 	// environment variables for this language
@@ -189,7 +189,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	// add the DD_INJECTION_ENABLED env var
 	cfgEnvs = append(cfgEnvs, BuildDDInjectionEnabled(props))
 
-	lsEnvs, err := lp.LanguageSupport(pi.Envs)
+	lsEnvs, err := lp.LanguageSupport(pi)
 	if err != nil {
 		return ProcessInfoResult{}, err
 	}

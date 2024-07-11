@@ -8,6 +8,7 @@ require (
 	github.com/docker/docker v20.10.17+incompatible
 	github.com/google/go-cmp v0.5.9
 	github.com/google/uuid v1.3.0
+	github.com/hashicorp/go-version v1.2.0
 	github.com/jonbodner/multierr v1.0.0
 	github.com/opencontainers/image-spec v1.0.2
 	github.com/opencontainers/runtime-spec v1.0.3-0.20210326190908-1c3f411f0417

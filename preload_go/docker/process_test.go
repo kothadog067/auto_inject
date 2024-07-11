@@ -103,7 +103,7 @@ func TestProcessor_Process(t *testing.T) {
 						"DD_ENV=dev",
 						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
 						"DD_VERSION=1.0",
-						"DD_TAGS=_dd.injection.mode:docker",
+						"DD_TAGS=_dd.inject:true",
 						"DD_INJECTION_ENABLED=tracer",
 						fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", tmpDebRPMBasePath),
 					},

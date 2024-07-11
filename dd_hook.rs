@@ -1,12 +1,12 @@
 use serde::Deserialize;
 use std::env::{args_os, current_exe, set_var, var};
-use std::ffi::{OsStr, OsString};
+use std::ffi::{CStr, OsStr, OsString};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
-use libc::c_int;
+use libc::{c_char, c_int};
 use nix::sys::signal::{sigaction, SaFlags, SigAction, SigHandler, SigSet, Signal};
 use nix::unistd::alarm;
 
@@ -55,7 +55,7 @@ extern "C" fn alarm_handler(_: c_int) {
     debugln!("handling SIGALRM, arg processing timed out")
 }
 
-fn datadog_hook() {
+fn datadog_hook(libc_version: *const c_char) {
     let path = match current_exe() {
         Ok(exe_path) => {
             debugln!("executable Path: {}", exe_path.display());
@@ -71,7 +71,7 @@ fn datadog_hook() {
     debugln!("calling go processor");
     let process_path = Path::new(INSTALL_PATH).join("inject").join("process");
     if !process_path.exists() {
-        debugln!("process binary not found");
+        debugln!("process binary not found at path {}", process_path.display());
         return;
     }
     // stderr only on debug mode
@@ -82,6 +82,7 @@ fn datadog_hook() {
     };
     let child = Command::new(process_path)
         .arg("inject")
+        .arg(OsStr::from_bytes(unsafe { CStr::from_ptr(libc_version).to_bytes() }))
         .arg(path)
         .args(argv)
         .stdin(Stdio::piped())
@@ -159,7 +160,7 @@ fn with_sigalrm<T, F: FnOnce() -> T>(f: F) {
 
 static mut DEBUG_LEVEL: i32 = 0;
 
-fn instrument_with_sigalarm() {
+fn instrument_with_sigalarm(libc_version: *const c_char) {
     match var("DD_APM_INSTRUMENTATION_DEBUG") {
         Ok(val) => {
             if !falsy(val.as_bytes()) {
@@ -182,13 +183,13 @@ fn instrument_with_sigalarm() {
     }
 
     debugln!("waiting...");
-    with_sigalrm(|| datadog_hook());
+    with_sigalrm(|| datadog_hook(libc_version));
     debugln!("done waiting!");
 }
 
 #[no_mangle]
-pub fn instrument_datadog() {
+pub fn instrument_datadog(libc_version: *const c_char) {
     let _ = std::panic::catch_unwind(|| {
-        instrument_with_sigalarm();
+        instrument_with_sigalarm(libc_version);
     });
 }

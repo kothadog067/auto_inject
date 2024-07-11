@@ -336,7 +336,7 @@ RUN mkdir -p /opt/datadog-packages/datadog-apm-library-php/stable \
 
 LIBRARY_DEFAULT_ENVS = [
     "DD_LOGS_INJECTION=true",
-    "DD_TAGS=_dd.injection.mode:host",
+    "DD_TAGS=_dd.inject:true",
 ]
 
 
@@ -511,7 +511,7 @@ LIBRARY_DEFAULT_ENVS = [
                 "DD_INJECTION_ENABLED=tracer",
                 "DD_RUNTIME_METRICS_ENABLED=true",
                 "PYTHONPATH=/opt/datadog/apm/library/python",
-                "DD_TAGS=_dd.injection.mode:docker",
+                "DD_TAGS=_dd.inject:true",
             ],
             "expected_apm_metrics": [
                 {
