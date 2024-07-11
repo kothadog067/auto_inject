@@ -2,9 +2,14 @@
 #include <stdio.h>
 #include <dlfcn.h>
 
+#define LIBC_BUFFER_SIZE 16
+#define MUSL_PREFIX "musl"
+#define GLIBC_PREFIX "glibc:"
+#define GLIBC_PREFIX_SIZE sizeof(GLIBC_PREFIX)
+
 static int debug_enabled = 0;
 
-static void (*instrument_datadog)(void) = NULL;
+static void (*instrument_datadog)(const char *) = NULL;
 static void (*datadog_fprint)(FILE *restrict stream, const char *restrict format, ...) = NULL;
 static const char* (*get_libc_version)(void) = NULL;
 static const char* (*datadog_getenv)(const char *name) = NULL;
@@ -46,14 +51,24 @@ static void __attribute__((constructor)) init_datadog(void) {
     // gnu_get_libc_version is available since glibc 2.1
     *(void **) (&get_libc_version) = dlsym(RTLD_DEFAULT, "gnu_get_libc_version");
     const char* lib_path;
+    char libc_buffer[LIBC_BUFFER_SIZE] = GLIBC_PREFIX;
+    const char *libc = libc_buffer;
     error = dlerror();
-    if (error == NULL && get_libc_version != NULL) {
-        const char* version = get_libc_version();
+    if (error == NULL && libc_buffer != NULL) {
+        const char *version = get_libc_version();
+        if (version) {
+            int offset = GLIBC_PREFIX_SIZE - 1;
+            for (; *version && offset < (LIBC_BUFFER_SIZE - 1); ++offset, ++version) {
+                libc_buffer[offset] = *version;
+            }
+            libc_buffer[offset] = '\0';
+        }
         debug_print("\nglibc detected, version: ");
-        debug_print(version);
+        debug_print(libc);
         debug_print("\n");
         lib_path = LAUNCHER_PRELOAD_PATH;
     } else {
+        libc = MUSL_PREFIX;
         debug_print("\nmusl default, glibc not found: ");
         debug_print(error);
         lib_path = MUSL_LAUNCHER_PRELOAD_PATH;
@@ -83,6 +98,6 @@ static void __attribute__((constructor)) init_datadog(void) {
         dlclose(datadog_lib);
         return;
     }
-    instrument_datadog();
+    instrument_datadog(libc);
     dlclose(datadog_lib);
 }

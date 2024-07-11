@@ -165,7 +165,7 @@ func TestBuildPackJava_Match(t *testing.T) {
 
 func TestBuildPackJava_LanguageSupport(t *testing.T) {
 	bpj := BuildPackJava{Java{Logger: zap.NewNop()}}
-	env, _ := bpj.LanguageSupport([]string{})
+	env, _ := bpj.LanguageSupport(ProcessInfo{Envs: []string{}})
 	if diff := cmp.Diff(env, []string{
 		"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
 	}); diff != "" {
@@ -1129,7 +1129,7 @@ func Test_JavaLanguageSupport(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result, err := j.LanguageSupport(d.env)
+			result, err := j.LanguageSupport(ProcessInfo{Envs: d.env})
 			if err != nil {
 				if d.err == nil {
 					t.Errorf("unexpected error: %v", err)
@@ -1171,7 +1171,7 @@ func Test_PythonLanguageSupport(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result, _ := p.LanguageSupport(d.env)
+			result, _ := p.LanguageSupport(ProcessInfo{Envs: d.env})
 			if diff := cmp.Diff(result, d.out); diff != "" {
 				t.Error(diff)
 			}
@@ -1206,7 +1206,7 @@ func Test_NodejsLanguageSupport(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result, _ := n.LanguageSupport(d.env)
+			result, _ := n.LanguageSupport(ProcessInfo{Envs: d.env})
 			if diff := cmp.Diff(result, d.out); diff != "" {
 				t.Error(diff)
 			}
@@ -1240,7 +1240,7 @@ func Test_RubyLanguageSupport(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result, _ := ruby.LanguageSupport(d.env)
+			result, _ := ruby.LanguageSupport(ProcessInfo{Envs: d.env})
 			if diff := cmp.Diff(result, d.out); diff != "" {
 				t.Error(diff)
 			}
@@ -1255,6 +1255,7 @@ func Test_PHPLanguageSupport(t *testing.T) {
 		name string
 		env  []string
 		out  []string
+		libc LibC
 	}{
 		{
 			name: "empty env",
@@ -1263,6 +1264,7 @@ func Test_PHPLanguageSupport(t *testing.T) {
 				"PHP_INI_SCAN_DIR=:" + iniScanDir + "/linux-gnu/loader",
 				"DD_LOADER_PACKAGE_PATH=" + iniScanDir,
 			},
+			libc: LibC("glibc:2.35"),
 		},
 		{
 			name: "existing php scan dir",
@@ -1274,11 +1276,33 @@ func Test_PHPLanguageSupport(t *testing.T) {
 				"PHP_INI_SCAN_DIR=/some/path:" + iniScanDir + "/linux-gnu/loader",
 				"DD_LOADER_PACKAGE_PATH=" + iniScanDir,
 			},
+			libc: LibC("glibc:2.17"),
+		},
+		{
+			name: "musl libc",
+			env:  []string{},
+			out: []string{
+				"PHP_INI_SCAN_DIR=:" + iniScanDir + "/linux-musl/loader",
+				"DD_LOADER_PACKAGE_PATH=" + iniScanDir,
+			},
+			libc: LibC("musl"),
+		},
+		{
+			name: "old glibc",
+			env:  []string{},
+			out:  nil,
+			libc: LibC("glibc:2.16"),
+		},
+		{
+			name: "unknown libc",
+			env:  []string{},
+			out:  nil,
+			libc: LibC("foo"),
 		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result, _ := php.LanguageSupport(d.env)
+			result, _ := php.LanguageSupport(ProcessInfo{Envs: d.env, Libc: d.libc})
 			if diff := cmp.Diff(result, d.out); diff != "" {
 				t.Error(diff)
 			}
