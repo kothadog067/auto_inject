@@ -2,11 +2,14 @@ package main
 
 import (
 	"bytes"
+	"context"
 	_ "embed"
 	"fmt"
 	"io"
 	"os"
 	"testing"
+
+	"github.com/datadog/preload_go/telemetry"
 
 	"go.uber.org/zap"
 
@@ -16,6 +19,16 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 )
+
+type TestTelemetryClient struct {
+}
+
+func (tc TestTelemetryClient) Incr(telemetry.TelemetryInfo, string, float64, []string) {
+}
+
+func (tc TestTelemetryClient) Flush(context.Context) error {
+	return nil
+}
 
 func Test_getConfig(t *testing.T) {
 	data := []struct {
@@ -273,7 +286,8 @@ func Test_injectCmd(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			err := injectCmd(d.args, d.env, Config{}, zap.NewNop())
+			tc := TestTelemetryClient{}
+			err := injectCmd(context.Background(), d.args, d.env, Config{}, tc, zap.NewNop())
 			assert.Equal(t, d.err, err)
 		})
 	}

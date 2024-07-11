@@ -153,7 +153,7 @@ func main() {
 	}
 }
 
-func injectCmd(ctx context.Context, args []string, inEnvp []string, cfg Config, tc *preload_go.TelemetryClient, logger *zap.Logger) (err error) {
+func injectCmd(ctx context.Context, args []string, inEnvp []string, cfg Config, tc preload_go.TelemetryClientInterface, logger *zap.Logger) (err error) {
 	var res preload_go.ProcessInfoResult
 	defer func() {
 		ti := telemetry.TelemetryInfo{
@@ -246,12 +246,12 @@ func injectCmd(ctx context.Context, args []string, inEnvp []string, cfg Config, 
 		}
 		return fmt.Errorf("error when parsing: %v", err)
 	}
-	logger.Debug("results", zap.Strings("envs", security.FilterEnvs(res.Envs)))
+	logger.Debug("results", zap.Strings("envs", security.FilterEnvs(preload_go.EnvVarsToString(res.EnvsToUpdate))))
 
 	// write output file
 	err = writeProcessOutput(processOutputWriter, res.EnvsToUpdate)
 	if err != nil {
-		return fmt.Errorf("error when writing file: %w", err)
+		return fmt.Errorf("error when writing result: %w", err)
 	}
 	return nil
 }

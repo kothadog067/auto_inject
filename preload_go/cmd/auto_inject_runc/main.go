@@ -6,8 +6,6 @@ import (
 	"os"
 	"strings"
 
-	"github.com/datadog/preload_go/telemetry"
-
 	"github.com/opencontainers/runtime-spec/specs-go"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
@@ -43,7 +41,7 @@ func main() {
 
 	cr := buildConfigReader(logger, cfg)
 
-	cle := preload_go.NewCommandLineEvaluator(logger, "http://localhost/telemetry/proxy/api/v2/apmtelemetry", telemetry.Docker, preload_go.IgnoredArguments{})
+	cle := preload_go.NewCommandLineEvaluator(logger, preload_go.IgnoredArguments{})
 
 	cpf := docker.ConfigPropsFinder{
 		Logger:            logger,

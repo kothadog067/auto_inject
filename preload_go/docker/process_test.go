@@ -11,8 +11,6 @@ import (
 	"github.com/opencontainers/runtime-spec/specs-go"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/datadog/preload_go/telemetry"
-
 	"github.com/docker/docker/api/types"
 	"github.com/google/go-cmp/cmp"
 	"go.uber.org/zap"
@@ -65,7 +63,7 @@ func TestProcessor_Process(t *testing.T) {
 			Cfg:               GetDefaultConfig(),
 			ConfigReader:      preload_go.DefaultConfigReader{},
 			Logger:            zap.NewNop(),
-			CLE:               preload_go.NewCommandLineEvaluator(zap.NewNop(), "", telemetry.Docker, preload_go.IgnoredArguments{}),
+			CLE:               preload_go.NewCommandLineEvaluator(zap.NewNop(), preload_go.IgnoredArguments{}),
 			ConfigPropsFinder: testConfigPropsFinder{},
 		},
 	}

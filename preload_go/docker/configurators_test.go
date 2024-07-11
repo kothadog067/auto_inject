@@ -12,8 +12,6 @@ import (
 
 	"golang.org/x/exp/slices"
 
-	"github.com/datadog/preload_go/telemetry"
-
 	"github.com/google/go-cmp/cmp"
 	"github.com/opencontainers/runtime-spec/specs-go"
 	"go.uber.org/zap"
@@ -23,7 +21,7 @@ import (
 
 func TestDefaultConfigurator_Config(t *testing.T) {
 	logger := zap.NewNop()
-	cle := preload_go.NewCommandLineEvaluator(logger, "", telemetry.Docker, preload_go.IgnoredArguments{})
+	cle := preload_go.NewCommandLineEvaluator(logger, preload_go.IgnoredArguments{})
 	//todo put in placeholder tracer locations for testing
 	dc := DefaultConfigurator{
 		ConfigPropsFinder: preload_go.USMConfigPropsFinder{Logger: logger, GenerateDDService: true},

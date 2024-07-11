@@ -11,8 +11,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/datadog/preload_go/telemetry"
-
 	"go.uber.org/zap"
 
 	"github.com/google/go-cmp/cmp"
@@ -159,7 +157,7 @@ func (tcr TestConfigReader) GetConfig(ctx context.Context, props ConfigProps) (C
 
 func TestProcessor_Parser(t *testing.T) {
 	logger := zap.NewNop()
-	cle := NewCommandLineEvaluator(logger, "", telemetry.Docker, IgnoredArguments{})
+	cle := NewCommandLineEvaluator(logger, IgnoredArguments{})
 	// set up placeholder installation locations for testing
 	// put in placeholder install locations
 	tempDir := t.TempDir()
