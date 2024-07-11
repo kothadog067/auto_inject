@@ -1,5 +1,5 @@
 use std::env;
-use std::ffi::OsStr;
+use std::ffi::{CStr, OsStr};
 use std::io;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::process::ExitStatusExt;
@@ -8,7 +8,7 @@ use std::process::{Command, Stdio};
 
 use serde::Deserialize;
 
-use libc::c_int;
+use libc::{c_char, c_int};
 use nix::sys::signal::{sigaction, SaFlags, SigAction, SigHandler, SigSet, Signal};
 use nix::unistd::alarm;
 
@@ -92,7 +92,7 @@ extern "C" fn alarm_handler(_: c_int) {
     debugln!("handling SIGALRM, arg processing timed out")
 }
 
-fn inject_process() -> io::Result<Vec<u8>> {
+fn inject_process(libc_version: *const c_char) -> io::Result<Vec<u8>> {
     let path = match env::current_exe() {
         Ok(exe_path) => {
             debugln!("executable Path: {}", exe_path.display());
@@ -107,7 +107,11 @@ fn inject_process() -> io::Result<Vec<u8>> {
     debugln!("calling go processor");
     let process_path = Path::new(INSTALL_PATH).join("inject").join("process");
     let mut cmd = Command::new(process_path);
-    cmd.arg("inject").arg(path);
+    cmd.arg("inject")
+        .arg(OsStr::from_bytes(unsafe {
+            CStr::from_ptr(libc_version).to_bytes()
+        }))
+        .arg(path);
 
     for arg in env::args_os() {
         cmd.arg(&arg);
@@ -156,8 +160,8 @@ fn inject_process() -> io::Result<Vec<u8>> {
     Ok(output)
 }
 
-fn datadog_hook() {
-    let stdout = match inject_process() {
+fn datadog_hook(libc_version: *const c_char) {
+    let stdout = match inject_process(libc_version) {
         Ok(stdout) => stdout,
         Err(e) => {
             debugln!("Failed to get inject process output: {e}");
@@ -229,7 +233,7 @@ fn with_sigalrm<T, F: FnOnce() -> T>(f: F) -> io::Result<T> {
 
 static mut DEBUG_LEVEL: i32 = 0;
 
-fn instrument_with_sigalarm() {
+fn instrument_with_sigalarm(libc_version: *const c_char) {
     match env::var("DD_APM_INSTRUMENTATION_DEBUG") {
         Ok(val) => {
             if !falsy(val.as_bytes()) {
@@ -252,13 +256,13 @@ fn instrument_with_sigalarm() {
     }
 
     debugln!("waiting...");
-    datadog_hook();
+    datadog_hook(libc_version);
     debugln!("done waiting!");
 }
 
 #[no_mangle]
-pub fn instrument_datadog() {
+pub fn instrument_datadog(libc_version: *const c_char) {
     let _ = std::panic::catch_unwind(|| {
-        instrument_with_sigalarm();
+        instrument_with_sigalarm(libc_version);
     });
 }

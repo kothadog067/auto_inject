@@ -9,6 +9,7 @@ import (
 
 	"github.com/datadog/preload_go/usm"
 
+	"github.com/hashicorp/go-version"
 	"go.uber.org/zap"
 )
 
@@ -16,6 +17,7 @@ type FileFinder func(string) (io.ReadCloser, bool)
 
 type ProcessInfo struct {
 	FileName string
+	Libc     LibC
 	Args     []string
 	Envs     []string
 	NewEnvs  []EnvVar
@@ -165,4 +167,35 @@ func (u USMConfigPropsFinder) FindEnvAndService(pi ProcessInfo) (ConfigProps, er
 
 type ConfigPropsFinder interface {
 	FindEnvAndService(pi ProcessInfo) (ConfigProps, error)
+}
+
+type LibC string
+
+func (l LibC) IsMusl() bool {
+	return strings.HasPrefix(string(l), "musl")
+}
+
+func (l LibC) IsGlibc() bool {
+	return strings.HasPrefix(string(l), "glibc")
+}
+
+func (l LibC) Version() string {
+	parts := strings.SplitN(string(l), ":", 2)
+	if len(parts) < 2 {
+		return ""
+	}
+	return parts[1]
+}
+
+func (l LibC) AtLeastVersion(min string) bool {
+	minVer, err := version.NewVersion(min)
+	if err != nil {
+		return false
+	}
+	curVer, err := version.NewVersion(l.Version())
+	if err != nil {
+		return false
+	}
+
+	return curVer.GreaterThanOrEqual(minVer)
 }
