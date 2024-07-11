@@ -22,7 +22,7 @@ build-go-linux-arm64: generate test
 
 build-c:
 	gcc -std=c99 -shared -fPIC -o ./launcher.preload.so ../librouter.c -ldl -fvisibility=hidden ${C_BUILD_OPTIONS} \
--Werror -Wall -Wextra -funsigned-char -fwrapv -Wconversion \
+-Werror -Wall -Wextra -funsigned-char -fwrapv -fno-stack-protector -Wconversion \
 -Wno-sign-conversion -Wmissing-format-attribute \
 -Wpointer-arith -Wformat-nonliteral -Winit-self \
 -Wwrite-strings -Wshadow -Wenum-compare -Wempty-body \
