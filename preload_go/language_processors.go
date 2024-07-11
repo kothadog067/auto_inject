@@ -109,10 +109,10 @@ func (DotNet) GenerateDDService([]string, []string) bool {
 
 const datadogDotNetInstrumented = "Datadog.Trace.ClrProfiler.Native"
 
-func (DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
+func (DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreReason {
 	// if it's just the word `dotnet` by itself, don't instrument
 	if len(args) == 1 && args[0] == "dotnet" {
-		return true
+		return IgnoreReasonBuiltin
 	}
 
 	ignoreArgs := map[string]bool{
@@ -139,13 +139,13 @@ func (DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArgum
 		}
 	}
 	if foundFlags == 3 {
-		return true
+		return IgnoreReasonAlreadyInstrumented
 	}
 
 	if len(args) > 1 {
 		// Ignore only if the first arg match with the ignore list
 		if ignoreArgs[args[1]] {
-			return true
+			return IgnoreReasonBuiltin
 		}
 		// Check to see if there's a DLL on the command line that contain the string Datadog.Trace.ClrProfiler.Native
 		// If so, it's already instrumented with Datadog, ignore the process
@@ -155,7 +155,7 @@ func (DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArgum
 					defer f.Close()
 					offset, err := reader.Index(f, datadogDotNetInstrumented)
 					if offset != -1 && err == nil {
-						return true
+						return IgnoreReasonAlreadyInstrumented
 					}
 				}
 			}
@@ -167,7 +167,7 @@ func (DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArgum
 		defer f.Close()
 		offset, err := reader.Index(f, datadogDotNetInstrumented)
 		if offset != -1 && err == nil {
-			return true
+			return IgnoreReasonAlreadyInstrumented
 		}
 	}
 
@@ -178,7 +178,7 @@ func (DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArgum
 		defer f.Close()
 		offset, err := reader.Index(f, datadogDotNetInstrumented)
 		if offset != -1 && err == nil {
-			return true
+			return IgnoreReasonAlreadyInstrumented
 		}
 	}
 
@@ -186,10 +186,13 @@ func (DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArgum
 	// if so, it's already instrumented with Datadog, ignore the process
 	if f, ok := findFile("Datadog.Trace.dll"); ok {
 		f.Close()
-		return true
+		return IgnoreReasonAlreadyInstrumented
 	}
 
-	return IgnoreUserArgs(args, ignoredArguments.DotNet)
+	if IgnoreUserArgs(args, ignoredArguments.DotNet) {
+		return IgnoreReasonUserArg
+	}
+	return IgnoreReasonNone
 }
 
 const dotnetSO = "Datadog.Trace.ClrProfiler.Native.so"
@@ -343,14 +346,17 @@ func (Python) GenerateDDService([]string, []string) bool {
 	return true
 }
 
-func (Python) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
+func (Python) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreReason {
 	// check the command line for .py, see if it contains AnsiballZ
 	for _, v := range args {
 		if strings.HasSuffix(v, ".py") && strings.Contains(v, "AnsiballZ") {
-			return true
+			return IgnoreReasonBuiltin
 		}
 	}
-	return IgnoreUserArgs(args, ignoredArguments.Python)
+	if IgnoreUserArgs(args, ignoredArguments.Python) {
+		return IgnoreReasonUserArg
+	}
+	return IgnoreReasonNone
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
@@ -446,10 +452,10 @@ func (Node) GenerateDDService([]string, []string) bool {
 	return true
 }
 
-func (n Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
+func (n Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreReason {
 	// first check if we should ignore based on args
 	if IgnoreUserArgs(args, ignoredArguments.Node) {
-		return true
+		return IgnoreReasonUserArg
 	}
 
 	// check package.json, see if it has dd-trace in it.
@@ -464,7 +470,7 @@ func (n Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArgum
 	if wd == "" {
 		// don't know the working directory, just quit
 		n.Logger.Debug("unable to determine working directory, assuming injection should happen")
-		return false
+		return IgnoreReasonNone
 	}
 
 	// find package.json, see if already instrumented
@@ -490,14 +496,14 @@ func (n Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArgum
 		}
 		if offset != -1 {
 			_ = f.Close()
-			return true
+			return IgnoreReasonAlreadyInstrumented
 		}
 		// intentionally ignoring error here
 		_ = f.Close()
-		return false
+		return IgnoreReasonNone
 	}
 
-	return false
+	return IgnoreReasonNone
 }
 
 const nodeInitJS = "/node_modules/dd-trace/init.js"
@@ -627,16 +633,16 @@ func (Java) GenerateDDService(args []string, _ []string) bool {
 	return true
 }
 
-func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
+func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreReason {
 	if isMaven(args) {
 		if len(args) < 2 {
-			return true
+			return IgnoreReasonBuiltin
 		}
 		switch args[1] {
 		case "spring-boot:run":
-			return false
+			return IgnoreReasonNone
 		}
-		return true
+		return IgnoreReasonBuiltin
 	}
 
 	ignoreArgs := map[string]bool{
@@ -648,11 +654,11 @@ func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 	//Check simple args on builtIn list.
 	for _, v := range args {
 		if ignoreArgs[v] {
-			return true
+			return IgnoreReasonBuiltin
 		}
 		// don't instrument if javaagent is already there on the command line
 		if strings.HasPrefix(v, "-javaagent:") && strings.Contains(v, datadogJavaAgent) {
-			return true
+			return IgnoreReasonAlreadyInstrumented
 		}
 	}
 	// also don't instrument if the javaagent is there in the environment variable JAVA_TOOL_OPTIONS and friends
@@ -671,12 +677,15 @@ func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 		name, val, _ := strings.Cut(v, "=")
 		if toolOptionEnvs[name] {
 			if strings.Contains(val, "-javaagent:") && strings.Contains(val, datadogJavaAgent) {
-				return true
+				return IgnoreReasonAlreadyInstrumented
 			}
 		}
 	}
 
-	return IgnoreUserArgs(args, ignoredArguments.Java)
+	if IgnoreUserArgs(args, ignoredArguments.Java) {
+		return IgnoreReasonUserArg
+	}
+	return IgnoreReasonNone
 }
 
 // resolveAndCheckUpdaterSymLink resolves the symlink and checks if a given file (relative) in the package exists
@@ -897,8 +906,11 @@ func (Ruby) GenerateDDService([]string, []string) bool {
 	return true
 }
 
-func (Ruby) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
-	return IgnoreUserArgs(args, ignoredArguments.Ruby)
+func (Ruby) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreReason {
+	if IgnoreUserArgs(args, ignoredArguments.Ruby) {
+		return IgnoreReasonUserArg
+	}
+	return IgnoreReasonNone
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
@@ -1030,8 +1042,11 @@ func (PHP) GenerateDDService([]string, []string) bool {
 	return true
 }
 
-func (PHP) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
-	return IgnoreUserArgs(args, ignoredArguments.PHP)
+func (PHP) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreReason {
+	if IgnoreUserArgs(args, ignoredArguments.PHP) {
+		return IgnoreReasonUserArg
+	}
+	return IgnoreReasonNone
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system

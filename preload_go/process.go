@@ -22,12 +22,36 @@ func (mle MissingLanguageError) Error() string {
 	return fmt.Sprintf("%s: no library package found", mle.Language)
 }
 
+type IgnoreReason int
+
+const (
+	IgnoreReasonNone                IgnoreReason = iota
+	IgnoreReasonNotInstalled        IgnoreReason = iota
+	IgnoreReasonUserArg             IgnoreReason = iota
+	IgnoreReasonBuiltin             IgnoreReason = iota
+	IgnoreReasonAlreadyInstrumented IgnoreReason = iota
+)
+
 type IgnoreError struct {
 	LibraryInfo LibraryInfo
+	reason      IgnoreReason
 }
 
 func (ie IgnoreError) Error() string {
 	return fmt.Sprintf("skipping due to ignore rules for language %s", ie.LibraryInfo.Name)
+}
+
+func (ie IgnoreError) Reason() string {
+	if ie.reason == IgnoreReasonUserArg {
+		return "user_args"
+	}
+	if ie.reason == IgnoreReasonBuiltin {
+		return "builtin"
+	}
+	if ie.reason == IgnoreReasonAlreadyInstrumented {
+		return "already_instrumented"
+	}
+	return "unknown"
 }
 
 type LangProcessor interface {
@@ -47,7 +71,7 @@ type LangProcessor interface {
 	// InstallationLocation returns the location where the tracer library is installed on the host file system
 	InstallationLocation() string
 	Version() string
-	Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool
+	Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreReason
 	GenerateDDService(args []string, envs []string) bool
 }
 
@@ -157,8 +181,9 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	if ff == nil {
 		ff = findFile
 	}
-	if lp.Ignore(pi.Args, pi.Envs, cle.IgnoredArguments, ff) {
+	if i := lp.Ignore(pi.Args, pi.Envs, cle.IgnoredArguments, ff); i != IgnoreReasonNone {
 		return ProcessInfoResult{}, IgnoreError{
+			reason: i,
 			LibraryInfo: LibraryInfo{
 				Name:    lp.Name(),
 				Version: lp.Version(),
@@ -206,6 +231,11 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 			Version: lp.Version(),
 		},
 		EnvsToUpdate: newEnvs,
+		ServiceInfo: ServiceInfo{
+			Name:    props.ServiceProps.DDName,
+			Version: props.Version,
+			Env:     props.Env,
+		},
 	}, nil
 }
 

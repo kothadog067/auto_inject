@@ -180,6 +180,7 @@ def test_bad_process_binary(base_image, build_base, injector_version):
         == "launcher.preload.so\nlibdd_hook_rust.so\nlibdd_hook_rust_musl.so\nprocess\n"
     )
 
+
 @pytest.mark.parametrize(
     "base_image_dockerfile", ["RUN apt-get update && apt-get install -y binutils\n"]
 )
@@ -196,7 +197,6 @@ def test_restrict_unknown_symbols(base_image, build_base):
     )
     logs = logs.decode()
     assert logs == "dlclose\ndlerror\ndlopen\ndlsym\n"
-
 
 
 @pytest.mark.parametrize(
@@ -299,7 +299,7 @@ def test_no_installation(build_library_image, library_dockerfile, test):
 
     event = _get_logged_telemetry_event(logs)
     assert event["application"]["language_name"] == lang_tag
-    assert event["payload"]["series"][0]["metric"] == "host_lib_injection.failure"
+    assert event["payload"]["series"][0]["metric"] == "inject.error"
 
 
 def ubuntu_config_image():
@@ -362,7 +362,11 @@ LIBRARY_DEFAULT_ENVS = [
             "expected_apm_metrics": [
                 {
                     "name": "inject.success",
-                    "tags": ["language_name:jvm", "injector_version:unknown", "containerization:host"],
+                    "tags": [
+                        "language_name:jvm",
+                        "injector_version:unknown",
+                        "container_env:host",
+                    ],
                 },
             ],
         },
@@ -440,15 +444,15 @@ LIBRARY_DEFAULT_ENVS = [
             ],
             "expected_apm_metrics": [
                 {
-                    "name": "host_lib_injection.success",
+                    "name": "inject.success",
                     "tags": ["language_name:python", "injector_version:unknown"],
                     "application": {
-                        "service_name": "UNKNOWN",
+                        "service_name": "unknown",
                         "env": "dev",
                         "service_version": "1.0",
                         "tracer_version": "2.9.2",
                         "language_name": "python",
-                        "language_version": "UNKNOWN",
+                        "language_version": "unknown",
                     },
                     "host": {
                         "hostname": AnyStr(),
@@ -472,8 +476,12 @@ LIBRARY_DEFAULT_ENVS = [
             ],
             "expected_apm_metrics": [
                 {
-                    "name": "host_lib_injection.success",
-                    "tags": ["language_name:python", "injector_version:unknown"],
+                    "name": "inject.success",
+                    "tags": [
+                        "language_name:python",
+                        "injector_version:unknown",
+                        "container_env:host",
+                    ],
                 },
             ],
         },
@@ -491,12 +499,16 @@ LIBRARY_DEFAULT_ENVS = [
                 "DD_INJECTION_ENABLED=tracer",
                 "DD_RUNTIME_METRICS_ENABLED=true",
                 "PYTHONPATH=/usr/lib/python3.8:/opt/datadog/apm/library/python",
-                "DD_TAGS=host:a,_dd.injection.mode:host",
+                "DD_TAGS=host:a,_dd.inject:true",
             ],
             "expected_apm_metrics": [
                 {
-                    "name": "host_lib_injection.success",
-                    "tags": ["language_name:python", "injector_version:unknown"],
+                    "name": "inject.success",
+                    "tags": [
+                        "language_name:python",
+                        "injector_version:unknown",
+                        "container_env:host",
+                    ],
                 },
             ],
         },
@@ -515,8 +527,12 @@ LIBRARY_DEFAULT_ENVS = [
             ],
             "expected_apm_metrics": [
                 {
-                    "name": "docker_lib_injection.success",
-                    "tags": ["language_name:python", "injector_version:unknown"],
+                    "name": "inject.success",
+                    "tags": [
+                        "language_name:python",
+                        "injector_version:unknown",
+                        "container_env:docker",
+                    ],
                 },
             ],
         },
@@ -535,7 +551,7 @@ LIBRARY_DEFAULT_ENVS = [
             ],
             "expected_apm_metrics": [
                 {
-                    "name": "host_lib_injection.success",
+                    "name": "inject.success",
                     "tags": ["language_name:dotnet", "injector_version:unknown"],
                 },
             ],
@@ -557,8 +573,12 @@ LIBRARY_DEFAULT_ENVS = [
             ],
             "expected_apm_metrics": [
                 {
-                    "name": "host_lib_injection.success",
-                    "tags": ["language_name:nodejs", "injector_version:unknown"],
+                    "name": "inject.success",
+                    "tags": [
+                        "language_name:nodejs",
+                        "injector_version:unknown",
+                        "container_env:host",
+                    ],
                 },
             ],
         },
@@ -589,8 +609,12 @@ LIBRARY_DEFAULT_ENVS = [
             ],
             "expected_apm_metrics": [
                 {
-                    "name": "host_lib_injection.success",
-                    "tags": ["language_name:ruby", "injector_version:unknown"],
+                    "name": "inject.success",
+                    "tags": [
+                        "language_name:ruby",
+                        "injector_version:unknown",
+                        "container_env:host",
+                    ],
                 },
             ],
         },
@@ -606,8 +630,12 @@ LIBRARY_DEFAULT_ENVS = [
             ],
             "expected_apm_metrics": [
                 {
-                    "name": "host_lib_injection.success",
-                    "tags": ["language_name:php", "injector_version:unknown"],
+                    "name": "inject.success",
+                    "tags": [
+                        "language_name:php",
+                        "injector_version:unknown",
+                        "container_env:host",
+                    ],
                 },
             ],
         },
@@ -618,8 +646,12 @@ LIBRARY_DEFAULT_ENVS = [
             "expected_env": ["DD_JAVA_IGNORED_ARGS=--ignore-me"],
             "expected_apm_metrics": [
                 {
-                    "name": "host_lib_injection.success",
-                    "tags": ["language_name:jvm", "injector_version:unknown"],
+                    "name": "inject.ignore",
+                    "tags": [
+                        "language_name:jvm",
+                        "injector_version:unknown",
+                        "container_env:host",
+                    ],
                 },
             ],
         },
@@ -629,7 +661,7 @@ LIBRARY_DEFAULT_ENVS = [
             "expected_env": [],
         },
         {
-            "name": "too long JAVA_TOOL_OPTIONS",
+            "name": "java_JAVA_TOOL_OPTIONS_too_long",
             "cmd": "java -jar myjar.jar",
             "input_env": [
                 "JAVA_TOOL_OPTIONS=" + "A" * 1024,
@@ -641,14 +673,36 @@ LIBRARY_DEFAULT_ENVS = [
             ],
             "expected_apm_metrics": [
                 {
-                    "name": "host_lib_injection.failure",
+                    "name": "inject.error",
                     "tags": ["language_name:jvm", "injector_version:unknown"],
                     "application": {
                         "service_name": "myjar",
                         "env": "",
                         "tracer_version": "1.35.0",
                         "language_name": "jvm",
-                        "language_version": "UNKNOWN",
+                        "language_version": "unknown",
+                    },
+                },
+            ],
+        },
+        {
+            "name": "java_builtin_ignore",
+            "cmd": "java -version",
+            "expected_env": [],
+            "expected_apm_metrics": [
+                {
+                    "name": "inject.ignore",
+                    "tags": [
+                        "language_name:jvm",
+                        "injector_version:unknown",
+                        "reason:builtin",
+                    ],
+                    "application": {
+                        "service_name": "myjar",
+                        "env": "",
+                        "tracer_version": "1.35.0",
+                        "language_name": "jvm",
+                        "language_version": "unknown",
                     },
                 },
             ],
@@ -696,7 +750,9 @@ def test_injection(
                 (e for e in events if e["payload"]["series"][0]["metric"] == m["name"]),
                 None,
             )
-            assert e is not None, f"Expected metric {m['name']} not found in telemetry"
+            assert (
+                e is not None
+            ), f"Expected metric {m['name']} not found in telemetry, got {events}"
 
             # Check the service info
             if "application" in m:

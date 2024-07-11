@@ -140,6 +140,7 @@ func (c *InstruTelClient) buildMetricRequest(m metric, ti TelemetryInfo) *Reques
 		Metric: m.name,
 		Type:   string(m.kind),
 		Common: m.common,
+		Tags:   m.tags,
 	}
 	s.Points = [][2]float64{{m.ts, m.value}}
 	payload.Series = append(payload.Series, s)

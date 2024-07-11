@@ -157,13 +157,22 @@ func injectCmd(ctx context.Context, args []string, inEnvp []string, cfg Config, 
 	var res preload_go.ProcessInfoResult
 	defer func() {
 		ti := telemetry.TelemetryInfo{
-			Ti: telemetry.TracerInfo{},
-			Si: telemetry.ServiceInfo{},
+			Ti: telemetry.TracerInfo{
+				Language:      res.LibraryInfo.Name,
+				TracerVersion: res.LibraryInfo.Version,
+			},
+			Si: telemetry.ServiceInfo{
+				Service: res.ServiceInfo.Name,
+				Env:     res.ServiceInfo.Env,
+				Version: res.ServiceInfo.Version,
+			},
 		}
 
 		if err != nil {
 			if e := (preload_go.IgnoreError{}); errors.As(err, &e) {
-				tc.Incr(ti, "inject.skip", 1, nil)
+				ti.Ti.Language = e.LibraryInfo.Name
+				ti.Ti.TracerVersion = e.LibraryInfo.Version
+				tc.Incr(ti, "inject.ignore", 1, []string{"reason:" + e.Reason()})
 				return
 			}
 			// TODO error type
@@ -244,7 +253,7 @@ func injectCmd(ctx context.Context, args []string, inEnvp []string, cfg Config, 
 		if e != nil {
 			logger.Error("error when writing file", zap.Error(e))
 		}
-		return fmt.Errorf("error when parsing: %v", err)
+		return err
 	}
 	logger.Debug("results", zap.Strings("envs", security.FilterEnvs(preload_go.EnvVarsToString(res.EnvsToUpdate))))
 

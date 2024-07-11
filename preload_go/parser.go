@@ -60,10 +60,17 @@ type LibraryInfo struct {
 	Version string
 }
 
+type ServiceInfo struct {
+	Name    string
+	Version string
+	Env     string
+}
+
 type ProcessInfoResult struct {
 	ProcessInfo
 	Found        bool
 	LibraryInfo  LibraryInfo
+	ServiceInfo  ServiceInfo
 	EnvsToUpdate []EnvVar
 }
 
