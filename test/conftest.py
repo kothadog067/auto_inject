@@ -19,11 +19,6 @@ def platform():
     return get_platform()
 
 
-@pytest.fixture
-def is_musl():
-    return False
-
-
 @pytest.fixture(scope="session")
 def apm_socket_uds_dir(tmp_path_factory):
     sock_dir = tmp_path_factory.mktemp("uds")
@@ -186,8 +181,7 @@ def build_inject_image(
     _test_agent,
 ):
 
-    def _build_inject_image(image, image_contents, is_musl):
-        musl_postfix = "_musl" if is_musl else ""
+    def _build_inject_image(image, image_contents):
         dockerfile = f"""
 FROM {build_inject.image} AS base
 FROM {build_inject_rust.image} AS base-rust
@@ -235,7 +229,6 @@ def base_inject_image(build_inject_image):
     return build_inject_image(
         "inject-ubuntu24.04",
         "FROM ubuntu:24.04\n",
-        is_musl=False,
     )
 
 
@@ -273,14 +266,13 @@ def base_image_dockerfile():
 
 
 @pytest.fixture
-def build_base(build_inject_image, base_image, base_image_dockerfile, is_musl):
+def build_base(build_inject_image, base_image, base_image_dockerfile):
     return build_inject_image(
         f"inject-base-{base_image}",
         f"""
 FROM {base_image}
 {base_image_dockerfile}
 """,
-        is_musl,
     )
 
 
@@ -290,13 +282,12 @@ def library_dockerfile():
 
 
 @pytest.fixture
-def build_library_image(build_inject_image, library_dockerfile, is_musl):
+def build_library_image(build_inject_image, library_dockerfile):
     dockerfile_hash = hashlib.md5(library_dockerfile.encode()).hexdigest()[0:8]
     image_name = f"inject-base-library-{dockerfile_hash}"
     yield build_inject_image(
         image_name,
         library_dockerfile,
-        is_musl,
     )
     print(
         f"To debug this test case run:\n docker run -it -e DD_APM_INSTRUMENTATION_DEBUG=true {image_name}"
