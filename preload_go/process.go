@@ -14,6 +14,16 @@ import (
 	"go.uber.org/zap"
 )
 
+type InjectError struct {
+	Reason      string
+	LibraryInfo LibraryInfo
+	ServiceInfo ServiceInfo
+}
+
+func (ie InjectError) Error() string {
+	return fmt.Sprintf("error injecting %s:%s sdk: %s", ie.LibraryInfo.Name, ie.LibraryInfo.Version, ie.Reason)
+}
+
 type MissingLanguageError struct {
 	Language string
 }
@@ -216,7 +226,18 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 
 	lsEnvs, err := lp.LanguageSupport(pi)
 	if err != nil {
-		return ProcessInfoResult{}, err
+		return ProcessInfoResult{}, InjectError{
+			Reason: err.Error(),
+			LibraryInfo: LibraryInfo{
+				Name:    lp.Name(),
+				Version: lp.Version(),
+			},
+			ServiceInfo: ServiceInfo{
+				Name:    props.ServiceProps.DDName,
+				Version: props.Version,
+				Env:     props.Env,
+			},
+		}
 	}
 
 	newEnvs := cle.buildOutEnvp(pi.Envs, cfgEnvs, lsEnvs)

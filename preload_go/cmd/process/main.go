@@ -175,6 +175,15 @@ func injectCmd(ctx context.Context, args []string, inEnvp []string, cfg Config, 
 				tc.Incr(ti, "inject.ignore", 1, []string{"reason:" + e.Reason()})
 				return
 			}
+			if e := (preload_go.InjectError{}); errors.As(err, &e) {
+				ti.Ti.Language = e.LibraryInfo.Name
+				ti.Ti.TracerVersion = e.LibraryInfo.Version
+				ti.Si.Service = e.ServiceInfo.Name
+				ti.Si.Env = e.ServiceInfo.Env
+				ti.Si.Version = e.ServiceInfo.Version
+				tc.Incr(ti, "inject.error", 1, []string{fmt.Sprintf("reason:%v", e)})
+				return
+			}
 			// TODO error type
 			tc.Incr(ti, "inject.error", 1, nil)
 			return

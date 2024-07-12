@@ -698,7 +698,30 @@ LIBRARY_DEFAULT_ENVS = [
                         "reason:builtin",
                     ],
                     "application": {
-                        "service_name": "myjar",
+                        "service_name": "unknown",
+                        "env": "",
+                        "tracer_version": "1.35.0",
+                        "language_name": "jvm",
+                        "language_version": "unknown",
+                    },
+                },
+            ],
+        },
+        {
+            "name": "java_user_ignore",
+            "cmd": "java -other",
+            "input_env": ["DD_JAVA_IGNORED_ARGS=-other"],
+            "expected_env": ["DD_JAVA_IGNORED_ARGS=-other"],
+            "expected_apm_metrics": [
+                {
+                    "name": "inject.ignore",
+                    "tags": [
+                        "language_name:jvm",
+                        "injector_version:unknown",
+                        "reason:user_args",
+                    ],
+                    "application": {
+                        "service_name": "unknown",
                         "env": "",
                         "tracer_version": "1.35.0",
                         "language_name": "jvm",
