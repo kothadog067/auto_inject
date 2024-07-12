@@ -30,6 +30,16 @@ def docker_platform():
     return "linux/arm64/v8"
 
 
+@dataclasses.dataclass
+class DockerBuildError(Exception):
+    image: str
+    stdout: Optional[str]
+    stderr: Optional[str]
+
+    def __str__(self):
+        return f"Error building image '{self.image}': {self.stderr}"
+
+
 def docker_build(
     tag,
     dockerfile,
@@ -38,6 +48,8 @@ def docker_build(
     default_volumes=None,
     default_network=None,
     default_detach=None,
+    stdout=subprocess.PIPE,
+    stderr=subprocess.PIPE,
 ):
     if platform is None:
         platform = docker_platform()
@@ -50,7 +62,13 @@ def docker_build(
         f"--file={dockerfile}",
         context,
     ]
-    subprocess.run(cmd, check=True)
+    p = subprocess.run(cmd, stdout=stdout, stderr=stderr)
+    if p.returncode != 0:
+        raise DockerBuildError(
+            image=tag,
+            stdout=p.stdout.decode() if p.stdout else None,
+            stderr=p.stderr.decode() if p.stderr else None,
+        )
     return DockerImage(
         image=tag,
         default_volumes=default_volumes,

@@ -15,4 +15,3 @@ target
 .venv
 *.pyc
 /venv
-test/logs

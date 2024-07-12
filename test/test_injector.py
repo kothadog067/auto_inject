@@ -1,10 +1,9 @@
 import json
-import os
 import re
 
 import pytest
 
-from .common import DATADOG_INSTALLER_UBUNTU
+from .common import DATADOG_INSTALLER_UBUNTU, parse_docker_base_image
 
 
 class AnyStr:
@@ -62,7 +61,7 @@ def _get_logged_telemetry_event(logs: bytes):
         "fedora:40",
     ],
 )
-def test_disabled(base_image, build_base, shell, is_musl):
+def test_disabled(base_image, build_base, shell):
     logs = build_base.run(
         [
             shell,
@@ -79,7 +78,7 @@ def test_disabled(base_image, build_base, shell, is_musl):
     assert "process" in logs
 
 
-def test_deny_list(base_image, build_base, capture_logs):
+def test_deny_list(base_image, build_base):
     """
     When a program is run that is on the deny list (like `ls`)
         Then the program should be ignored
@@ -95,11 +94,10 @@ def test_deny_list(base_image, build_base, capture_logs):
         },
     )
     logs = logs.decode()
-    capture_logs(logs)
     assert """not injecting; on deny list""" in _scrub_logs(logs)
 
 
-def test_timeout(base_image, build_base, capture_logs):
+def test_timeout(base_image, build_base):
     logs = build_base.run(
         [
             "/bin/bash",
@@ -117,14 +115,13 @@ def test_timeout(base_image, build_base, capture_logs):
         },
     )
     logs = logs.decode()
-    capture_logs(logs)
     assert re.search(r"Operation took 1\d{3}s", logs) is not None
     assert "command failed terminated by signal: Some(9)" in logs
     assert "timed out" in logs
     assert "/opt/datadog/apm/inject/process" in logs
 
 
-def test_no_process_binary(base_image, build_base, injector_version):
+def test_no_process_binary(base_image, build_base):
     """
     When the process binary does not exist
         Then the hook should not break the application
@@ -137,13 +134,10 @@ def test_no_process_binary(base_image, build_base, injector_version):
         ],
     )
     logs = logs.decode()
-    if injector_version == "c":
-        # C version print out "error reading file /tmp/dd_process_info_6b297beb-fea4-3a0e-4146-acf71796cdd6"
-        logs = "\n".join([l for l in logs.split("\n") if not l.startswith("error")])
     assert logs == "launcher.preload.so\nlibdd_hook_rust.so\nlibdd_hook_rust_musl.so\n"
 
 
-def test_no_rust_library(base_image, build_base, injector_version):
+def test_no_rust_library(base_image, build_base):
     """
     When the process binary does not exist
         Then the hook should not break the application
@@ -156,13 +150,10 @@ def test_no_rust_library(base_image, build_base, injector_version):
         ],
     )
     logs = logs.decode()
-    if injector_version == "c":
-        # C version print out "error reading file /tmp/dd_process_info_6b297beb-fea4-3a0e-4146-acf71796cdd6"
-        logs = "\n".join([l for l in logs.split("\n") if not l.startswith("error")])
     assert logs == "launcher.preload.so\nprocess\n"
 
 
-def test_bad_process_binary(base_image, build_base, injector_version):
+def test_bad_process_binary(base_image, build_base):
     """
     When the process binary does not exist
         Then the hook should not break the application
@@ -175,9 +166,6 @@ def test_bad_process_binary(base_image, build_base, injector_version):
         ],
     )
     logs = logs.decode()
-    if injector_version == "c":
-        # C version print out "error reading file /tmp/dd_process_info_6b297beb-fea4-3a0e-4146-acf71796cdd6" twice
-        logs = "\n".join([l for l in logs.split("\n") if not l.startswith("error")])
     assert (
         logs
         == "launcher.preload.so\nlibdd_hook_rust.so\nlibdd_hook_rust_musl.so\nprocess\n"
@@ -185,7 +173,9 @@ def test_bad_process_binary(base_image, build_base, injector_version):
 
 
 @pytest.mark.parametrize(
-    "base_image_dockerfile", ["RUN apt-get update && apt-get install -y binutils\n"]
+    "base_image_dockerfile",
+    ["RUN apt-get update && apt-get install -y binutils\n"],
+    ids=["base"],
 )
 def test_restrict_unknown_symbols(base_image, build_base):
     """
@@ -203,9 +193,11 @@ def test_restrict_unknown_symbols(base_image, build_base):
 
 
 @pytest.mark.parametrize(
-    "base_image_dockerfile", ["RUN apt-get update && apt-get install -y python3\n"]
+    "base_image_dockerfile",
+    ["RUN apt-get update && apt-get install -y python3\n"],
+    ids=["base"],
 )
-def test_non_utf8_env(build_base, base_image_dockerfile, capture_logs):
+def test_non_utf8_env(build_base, base_image_dockerfile):
     """
     The hook and injector process handle non utf-8 envs correctly
     """
@@ -219,7 +211,6 @@ def test_non_utf8_env(build_base, base_image_dockerfile, capture_logs):
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
         },
     )
-    capture_logs(logs)
     logs = _scrub_logs(logs.decode().strip()).split("\n")[-2:]
     assert logs == [
         "done waiting!",
@@ -249,9 +240,9 @@ RUN apk add libgcc
 
 
 @pytest.mark.parametrize(
-    "library_dockerfile,is_musl", [(alpine_image_gcc("3.14"), True)]
+    "library_dockerfile", [alpine_image_gcc("3.14")], ids=parse_docker_base_image
 )
-def test_musl_disabled(build_library_image, library_dockerfile, is_musl):
+def test_musl_disabled(build_library_image, library_dockerfile):
     logs = build_library_image.run(
         [
             "/bin/sh",
@@ -282,6 +273,7 @@ RUN apt-get update && apt-get install -y python3 default-jre
         ("python3 -c 'print(\"hello\")'", "python"),
         ("java -verbose:class || true", "jvm"),
     ],
+    ids=lambda test: test[1],
 )
 def test_no_installation(build_library_image, library_dockerfile, test):
     """
@@ -672,13 +664,10 @@ def test_injection(
     library_dockerfile,
     test,
     test_agent,
-    capture_logs,
 ):
     env = test.get("input_env", [])
     env += ["DD_APM_RECEIVER_SOCKET=/var/run/datadog/apm.socket"]
     logs = build_library_image.run(test["cmd"].split(" "), env=env).decode().strip()
-
-    capture_logs(logs)
 
     # Opt for explicit ignoring of certain envs so that we can do an exact match on the envs
     # This avoids accidentally injecting an env that we didn't expect.

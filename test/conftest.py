@@ -1,5 +1,5 @@
+import base64
 import hashlib
-import os
 import shutil
 import socket
 import subprocess
@@ -9,6 +9,11 @@ import pytest
 
 from ddapm_test_agent.client import TestAgentClient
 from .docker import get_platform, docker_build, docker_run
+
+
+@pytest.fixture(scope="session")
+def log_dir(tmp_path_factory):
+    return tmp_path_factory.mktemp("logs")
 
 
 @pytest.fixture(scope="session")
@@ -41,6 +46,9 @@ def testagent_port(available_port):
 
 @pytest.fixture(scope="session")
 def _test_agent(docker_network, testagent_port, apm_socket_uds_dir):
+    """
+    Run a test agent for the duration of the test session.
+    """
     c = docker_run(
         image="ghcr.io/datadog/dd-apm-test-agent/ddapm-test-agent:v1.17.0",
         environment={
@@ -60,11 +68,6 @@ def _test_agent(docker_network, testagent_port, apm_socket_uds_dir):
         raise AssertionError(c.logs(stdout=True, stderr=True).decode())
     yield agent
     c.kill()
-
-
-@pytest.fixture(scope="session")
-def injector_version():
-    return os.getenv("INJECTOR_VERSION", "rust")
 
 
 @pytest.fixture(scope="session")
@@ -99,7 +102,7 @@ RUN make build-go
 
 
 @pytest.fixture(scope="session")
-def build_inject_rust(tmp_path_factory, injector_version):
+def build_inject_rust(tmp_path_factory):
     # Old version of Ubuntu used since Rust links against the system's libc
     dockerfile = f"""
 # Use an old version of Ubuntu to avoid libc conflicts
@@ -141,7 +144,7 @@ RUN cp ./glibc-launcher.preload.so /libdd_hook.so
 
 
 @pytest.fixture(scope="session")
-def build_inject_rust_musl(tmp_path_factory, injector_version):
+def build_inject_rust_musl(tmp_path_factory):
     # Old version of Ubuntu used since Rust links against the system's libc
     dockerfile = f"""
 # Use an old version of Ubuntu to avoid libc conflicts
@@ -174,14 +177,16 @@ def build_inject_image(
     build_inject,
     build_inject_rust,
     build_inject_rust_musl,
-    injector_version,
     tmp_path_factory,
     docker_network,
     apm_socket_uds_dir,
     _test_agent,
 ):
 
-    def _build_inject_image(image, image_contents):
+    def _build_wrapper_inject_image(image, image_contents, log_file_name=None):
+        """
+        Wraps the given image to install the injector.
+        """
         dockerfile = f"""
 FROM {build_inject.image} AS base
 FROM {build_inject_rust.image} AS base-rust
@@ -197,22 +202,36 @@ RUN echo "/opt/datadog/apm/inject/launcher.preload.so" >> /etc/ld.so.preload
 """
         dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
         dockerfile_path.write_text(dockerfile)
-        return docker_build(
-            image,
-            dockerfile_path,
-            ".",
-            default_volumes=[f"{apm_socket_uds_dir}:/var/run/datadog/"],
-            default_network=docker_network,
-            default_detach=False,
+        log_file = None
+        if log_file_name:
+            log_file = open(log_file_name, "wb")
+
+        class _DockerImage:
+            def __init__(self, i):
+                self.image = i
+
+            def run(self, *args, **kwargs):
+                out = self.image.run(*args, **kwargs)
+                if log_file:
+                    log_file.write(out)
+                return out
+
+        return _DockerImage(
+            docker_build(
+                image,
+                dockerfile_path,
+                ".",
+                default_volumes=[f"{apm_socket_uds_dir}:/var/run/datadog/"],
+                default_network=docker_network,
+                default_detach=False,
+            )
         )
 
-    yield _build_inject_image
+    yield _build_wrapper_inject_image
 
 
 @pytest.fixture(scope="session")
 def docker_network_name():
-    import uuid
-
     return f"ddinject-{str(uuid.uuid4())[0:8]}"
 
 
@@ -282,15 +301,19 @@ def library_dockerfile():
 
 
 @pytest.fixture
-def build_library_image(build_inject_image, library_dockerfile):
+def build_library_image(request, build_inject_image, library_dockerfile, log_dir):
     dockerfile_hash = hashlib.md5(library_dockerfile.encode()).hexdigest()[0:8]
     image_name = f"inject-base-library-{dockerfile_hash}"
+    test_name = base64.urlsafe_b64encode(request.node.name.encode())
+    log_file_name = log_dir / f"{test_name}.log"
     yield build_inject_image(
         image_name,
         library_dockerfile,
+        log_file_name,
     )
+    print(f"To debug this test case check the logs in: {log_file_name}")
     print(
-        f"To debug this test case run:\n docker run -it -e DD_APM_INSTRUMENTATION_DEBUG=true {image_name}"
+        f"To debug inspect test case run:\n docker run -it -e DD_APM_INSTRUMENTATION_DEBUG=true {image_name}"
     )
 
 
@@ -310,21 +333,6 @@ RUN gcc -o print_env print_env.c
         "dd-inject-print-env",
         dockerfile_path,
         ".",
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
     )
-
-
-@pytest.fixture
-def capture_logs(request: pytest.FixtureRequest):
-    def capture_logs(logs):
-        if "TEST_CAPTURE_CONTAINER_LOGS" not in os.environ:
-            return
-        os.makedirs("test/logs", exist_ok=True)
-        filename = request.node.originalname
-        idx = uuid.uuid4()
-        with open(f"test/logs/{filename}_{idx}", "wb") as f:
-            if isinstance(logs, str):
-                f.write(logs.encode())
-            else:
-                f.write(logs)
-
-    return capture_logs
