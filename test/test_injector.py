@@ -667,7 +667,12 @@ LIBRARY_DEFAULT_ENVS = [
     ids=lambda test: test["name"],
 )
 def test_injection(
-    build_print_env, build_library_image, library_dockerfile, test, test_agent, capture_logs,
+    build_print_env,
+    build_library_image,
+    library_dockerfile,
+    test,
+    test_agent,
+    capture_logs,
 ):
     env = test.get("input_env", [])
     env += ["DD_APM_RECEIVER_SOCKET=/var/run/datadog/apm.socket"]

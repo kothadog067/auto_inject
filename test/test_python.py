@@ -80,7 +80,9 @@ RUN ln -s /usr/bin/python3 /usr/bin/python
 @pytest.mark.parametrize(
     "exec", ["python", "python3", "python", "python3.10", "/usr/bin/python3"]
 )
-def test_diff_execs(build_library_image, library_dockerfile, exec, test_agent, capture_logs):
+def test_diff_execs(
+    build_library_image, library_dockerfile, exec, test_agent, capture_logs
+):
     logs = build_library_image.run(
         ["bash", "-c", f"{exec} -c 'import ddtrace; print(ddtrace)'"],
         env={"DD_APM_RECEIVER_SOCKET": "/var/run/datadog/apm.socket"},
@@ -89,6 +91,7 @@ def test_diff_execs(build_library_image, library_dockerfile, exec, test_agent, c
     telemetry_req = test_agent.wait_for_telemetry_event("generate-metrics")
     assert b"<module 'ddtrace'" in logs
     assert telemetry_req["application"]["tracer_version"] == python_library_version()
+
 
 @pytest.mark.parametrize("library_dockerfile", [ubuntu_multi_exec_image()])
 def test_injection_with_timeout(build_library_image, library_dockerfile, capture_logs):

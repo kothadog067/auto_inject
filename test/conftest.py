@@ -312,6 +312,7 @@ RUN gcc -o print_env print_env.c
         ".",
     )
 
+
 @pytest.fixture
 def capture_logs(request: pytest.FixtureRequest):
     def capture_logs(logs):
@@ -325,4 +326,5 @@ def capture_logs(request: pytest.FixtureRequest):
                 f.write(logs.encode())
             else:
                 f.write(logs)
+
     return capture_logs
