@@ -205,8 +205,6 @@ fn with_sigalrm<T, F: FnOnce() -> T>(f: F) -> io::Result<T> {
     // and remove the signal handler.
     // This is called when the struct is dropped at the end of this function scope, even if
     // we are unwinding the stack because of a panic.
-    // Cancel any set alarm so that it is not called after the execve in which case the
-    // signal handler will no longer exist and will likely crash the program.
     struct DeferGuard {
         previous_sigaction: SigAction,
     }
