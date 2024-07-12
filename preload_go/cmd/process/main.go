@@ -169,10 +169,15 @@ func injectCmd(ctx context.Context, args []string, inEnvp []string, cfg Config, 
 		}
 
 		if err != nil {
+			if e := (preload_go.MissingLanguageError{}); errors.As(err, &e) {
+				ti.Ti.Language = e.Language
+				tc.Incr(ti, "inject.skip", 1, []string{"reason:" + "missing language"})
+			}
+
 			if e := (preload_go.IgnoreError{}); errors.As(err, &e) {
 				ti.Ti.Language = e.LibraryInfo.Name
 				ti.Ti.TracerVersion = e.LibraryInfo.Version
-				tc.Incr(ti, "inject.ignore", 1, []string{"reason:" + e.Reason()})
+				tc.Incr(ti, "inject.skip", 1, []string{"reason:" + e.ReasonMsg()})
 				return
 			}
 			if e := (preload_go.InjectError{}); errors.As(err, &e) {
@@ -212,7 +217,9 @@ func injectCmd(ctx context.Context, args []string, inEnvp []string, cfg Config, 
 			err = fmt.Errorf("error when writing file: %w", err)
 			return
 		}
-		return nil
+		return preload_go.IgnoreError{
+			Reason: preload_go.IgnoreReasonBuiltinProc,
+		}
 	}
 
 	// check to see if the inFilename and args comply with the user deny list patterns
@@ -224,7 +231,9 @@ func injectCmd(ctx context.Context, args []string, inEnvp []string, cfg Config, 
 			err = fmt.Errorf("error when writing file: %w", err)
 			return
 		}
-		return nil
+		return preload_go.IgnoreError{
+			Reason: preload_go.IgnoreReasonUserProc,
+		}
 	}
 
 	cr := buildConfigReader(logger, cfg, os.Getenv(configSources))

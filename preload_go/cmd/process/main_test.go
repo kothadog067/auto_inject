@@ -280,12 +280,12 @@ func Test_injectCmd(t *testing.T) {
 		},
 		{
 			name: "ok libc path",
-			args: []string{"glibc:2.35", "/bin/ls"},
+			args: []string{"glibc:2.35", "/bin/ls2"},
 			err:  nil,
 		},
 		{
 			name: "ok libc path args",
-			args: []string{"glibc:2.35", "/bin/ls", "-lah", "/tmp"},
+			args: []string{"glibc:2.35", "/bin/ls2", "-lah", "/tmp"},
 			err:  nil,
 		},
 	}

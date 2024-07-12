@@ -37,28 +37,36 @@ type IgnoreReason int
 const (
 	IgnoreReasonNone                IgnoreReason = iota
 	IgnoreReasonNotInstalled        IgnoreReason = iota
+	IgnoreReasonUserProc            IgnoreReason = iota
 	IgnoreReasonUserArg             IgnoreReason = iota
 	IgnoreReasonBuiltin             IgnoreReason = iota
+	IgnoreReasonBuiltinProc         IgnoreReason = iota
 	IgnoreReasonAlreadyInstrumented IgnoreReason = iota
 )
 
 type IgnoreError struct {
 	LibraryInfo LibraryInfo
-	reason      IgnoreReason
+	Reason      IgnoreReason
 }
 
 func (ie IgnoreError) Error() string {
 	return fmt.Sprintf("skipping due to ignore rules for language %s", ie.LibraryInfo.Name)
 }
 
-func (ie IgnoreError) Reason() string {
-	if ie.reason == IgnoreReasonUserArg {
+func (ie IgnoreError) ReasonMsg() string {
+	if ie.Reason == IgnoreReasonUserProc {
+		return "user_proc"
+	}
+	if ie.Reason == IgnoreReasonUserArg {
 		return "user_args"
 	}
-	if ie.reason == IgnoreReasonBuiltin {
+	if ie.Reason == IgnoreReasonBuiltinProc {
+		return "builtin_proc"
+	}
+	if ie.Reason == IgnoreReasonBuiltin {
 		return "builtin"
 	}
-	if ie.reason == IgnoreReasonAlreadyInstrumented {
+	if ie.Reason == IgnoreReasonAlreadyInstrumented {
 		return "already_instrumented"
 	}
 	return "unknown"
@@ -193,7 +201,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	}
 	if i := lp.Ignore(pi.Args, pi.Envs, cle.IgnoredArguments, ff); i != IgnoreReasonNone {
 		return ProcessInfoResult{}, IgnoreError{
-			reason: i,
+			Reason: i,
 			LibraryInfo: LibraryInfo{
 				Name:    lp.Name(),
 				Version: lp.Version(),

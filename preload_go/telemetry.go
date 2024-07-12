@@ -56,6 +56,9 @@ func (tc TelemetryClient) normalizeTelemetryInfo(info telemetry.TelemetryInfo) t
 	if info.Si.Service == "" {
 		info.Si.Service = UnknownValue
 	}
+	if info.Si.Env == "" {
+		info.Si.Env = UnknownValue
+	}
 	return info
 }
 

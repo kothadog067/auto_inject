@@ -327,6 +327,7 @@ COPY --from=print-env /src/print_env /usr/bin/dotnet
 COPY --from=print-env /src/print_env /usr/bin/node
 COPY --from=print-env /src/print_env /usr/bin/ruby
 COPY --from=print-env /src/print_env /usr/bin/php
+COPY --from=print-env /src/print_env /usr/bin/ls
 
 # Temporary fix because PHP has no Debian package
 RUN mkdir -p /opt/datadog-packages/datadog-apm-library-php/stable \
@@ -646,7 +647,7 @@ LIBRARY_DEFAULT_ENVS = [
             "expected_env": ["DD_JAVA_IGNORED_ARGS=--ignore-me"],
             "expected_apm_metrics": [
                 {
-                    "name": "inject.ignore",
+                    "name": "inject.skip",
                     "tags": [
                         "language_name:jvm",
                         "injector_version:unknown",
@@ -691,7 +692,7 @@ LIBRARY_DEFAULT_ENVS = [
             "expected_env": [],
             "expected_apm_metrics": [
                 {
-                    "name": "inject.ignore",
+                    "name": "inject.skip",
                     "tags": [
                         "language_name:jvm",
                         "injector_version:unknown",
@@ -708,23 +709,22 @@ LIBRARY_DEFAULT_ENVS = [
             ],
         },
         {
-            "name": "java_user_ignore",
-            "cmd": "java -other",
-            "input_env": ["DD_JAVA_IGNORED_ARGS=-other"],
-            "expected_env": ["DD_JAVA_IGNORED_ARGS=-other"],
+            "name": "deny_list_builtin",
+            "cmd": "ls",
+            "expected_env": [],
             "expected_apm_metrics": [
                 {
-                    "name": "inject.ignore",
+                    "name": "inject.skip",
                     "tags": [
-                        "language_name:jvm",
+                        "language_name:unknown",
                         "injector_version:unknown",
-                        "reason:user_args",
+                        "reason:builtin",
                     ],
                     "application": {
                         "service_name": "unknown",
-                        "env": "",
-                        "tracer_version": "1.35.0",
-                        "language_name": "jvm",
+                        "env": "unknown",
+                        "tracer_version": "unknown",
+                        "language_name": "unknown",
                         "language_version": "unknown",
                     },
                 },
