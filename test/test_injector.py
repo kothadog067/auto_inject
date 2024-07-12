@@ -180,6 +180,7 @@ def test_bad_process_binary(base_image, build_base, injector_version):
         == "launcher.preload.so\nlibdd_hook_rust.so\nlibdd_hook_rust_musl.so\nprocess\n"
     )
 
+
 @pytest.mark.parametrize(
     "base_image_dockerfile", ["RUN apt-get update && apt-get install -y binutils\n"]
 )
@@ -196,7 +197,6 @@ def test_restrict_unknown_symbols(base_image, build_base):
     )
     logs = logs.decode()
     assert logs == "dlclose\ndlerror\ndlopen\ndlsym\n"
-
 
 
 @pytest.mark.parametrize(
@@ -327,6 +327,7 @@ COPY --from=print-env /src/print_env /usr/bin/dotnet
 COPY --from=print-env /src/print_env /usr/bin/node
 COPY --from=print-env /src/print_env /usr/bin/ruby
 COPY --from=print-env /src/print_env /usr/bin/php
+COPY --from=print-env /src/print_env /usr/bin/ls
 
 # Temporary fix because PHP has no Debian package
 RUN mkdir -p /opt/datadog-packages/datadog-apm-library-php/stable \
@@ -623,7 +624,7 @@ LIBRARY_DEFAULT_ENVS = [
             "expected_env": [],
         },
         {
-            "name": "too long JAVA_TOOL_OPTIONS",
+            "name": "java_JAVA_TOOL_OPTIONS_too_long",
             "cmd": "java -jar myjar.jar",
             "input_env": [
                 "JAVA_TOOL_OPTIONS=" + "A" * 1024,
@@ -646,6 +647,18 @@ LIBRARY_DEFAULT_ENVS = [
                     },
                 },
             ],
+        },
+        {
+            "name": "java_builtin_ignore",
+            "cmd": "java -version",
+            "expected_env": [],
+            "expected_apm_metrics": [],
+        },
+        {
+            "name": "deny_list_builtin",
+            "cmd": "ls",
+            "expected_env": [],
+            "expected_apm_metrics": [],
         },
     ],
     ids=lambda test: test["name"],
@@ -681,7 +694,13 @@ def test_injection(
 
     if "expected_apm_metrics" in test:
         expected_apm_metrics = test["expected_apm_metrics"]
-        test_agent.wait_for_telemetry_event("generate-metrics")
+        try:
+            test_agent.wait_for_telemetry_event("generate-metrics")
+        except AssertionError:
+            if len(test["expected_apm_metrics"]) == 0:
+                # If no metrics are expected, we should not have received any telemetry
+                return
+            raise
         events = [
             e for e in test_agent.telemetry() if e["request_type"] == "generate-metrics"
         ]
