@@ -23,7 +23,7 @@ import (
 )
 
 func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
-	cle := NewCommandLineEvaluator(zap.NewNop(), "", telemetry.Docker, IgnoredArguments{})
+	cle := NewCommandLineEvaluator(zap.NewNop(), "", true, telemetry.Docker, IgnoredArguments{})
 	tempDir := t.TempDir()
 	// create directories for the libraries
 	for _, lang := range []string{"java", "python", "ruby", "nodejs", "dotnet"} {

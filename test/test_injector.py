@@ -79,7 +79,7 @@ def test_disabled(base_image, build_base, shell, is_musl):
     assert "process" in logs
 
 
-def test_deny_list(base_image, build_base):
+def test_deny_list(base_image, build_base, capture_logs):
     """
     When a program is run that is on the deny list (like `ls`)
         Then the program should be ignored
@@ -95,28 +95,31 @@ def test_deny_list(base_image, build_base):
         },
     )
     logs = logs.decode()
+    capture_logs(logs)
     assert """not injecting; on deny list""" in _scrub_logs(logs)
 
 
-@pytest.mark.skipif(
-    "TEST_TIMEOUT" not in os.environ,
-    reason="TEST_TIMEOUT not set in environment",
-)
-def test_timeout(base_image, build_base):
-    """
-    Add a time.Sleep(2 * time.Second) to main.go for the go processor and run this test.
-    """
+def test_timeout(base_image, build_base, capture_logs):
     logs = build_base.run(
         [
             "/bin/bash",
             "-c",
-            "ls /opt/datadog/apm/inject/process",
+            """
+            echo '#!/bin/bash
+            sleep 5
+            ' > /opt/datadog/apm/inject/process
+
+            ls /opt/datadog/apm/inject/process
+            """,
         ],
         env={
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
         },
     )
     logs = logs.decode()
+    capture_logs(logs)
+    assert re.search(r"Operation took 1\d{3}s", logs) is not None
+    assert "command failed terminated by signal: Some(9)" in logs
     assert "timed out" in logs
     assert "/opt/datadog/apm/inject/process" in logs
 
@@ -202,7 +205,7 @@ def test_restrict_unknown_symbols(base_image, build_base):
 @pytest.mark.parametrize(
     "base_image_dockerfile", ["RUN apt-get update && apt-get install -y python3\n"]
 )
-def test_non_utf8_env(build_base, base_image_dockerfile):
+def test_non_utf8_env(build_base, base_image_dockerfile, capture_logs):
     """
     The hook and injector process handle non utf-8 envs correctly
     """
@@ -216,9 +219,9 @@ def test_non_utf8_env(build_base, base_image_dockerfile):
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
         },
     )
-    logs = _scrub_logs(logs.decode().strip()).split("\n")[-3:]
+    capture_logs(logs)
+    logs = _scrub_logs(logs.decode().strip()).split("\n")[-2:]
     assert logs == [
-        """{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"exiting process"}""",
         "done waiting!",
         "True",
     ]
@@ -664,11 +667,13 @@ LIBRARY_DEFAULT_ENVS = [
     ids=lambda test: test["name"],
 )
 def test_injection(
-    build_print_env, build_library_image, library_dockerfile, test, test_agent
+    build_print_env, build_library_image, library_dockerfile, test, test_agent, capture_logs,
 ):
     env = test.get("input_env", [])
     env += ["DD_APM_RECEIVER_SOCKET=/var/run/datadog/apm.socket"]
     logs = build_library_image.run(test["cmd"].split(" "), env=env).decode().strip()
+
+    capture_logs(logs)
 
     # Opt for explicit ignoring of certain envs so that we can do an exact match on the envs
     # This avoids accidentally injecting an env that we didn't expect.

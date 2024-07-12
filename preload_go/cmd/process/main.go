@@ -181,7 +181,7 @@ func injectCmd(args []string, inEnvp []string, cfg Config, logger *zap.Logger) e
 	if val, ok := os.LookupEnv("DD_INJECT_SENDER_TYPE"); ok {
 		platform = telemetry.Platform(val)
 	}
-	cle := preload_go.NewCommandLineEvaluator(logger, "http://localhost/telemetry/proxy/api/v2/apmtelemetry", platform, cfg.IgnoredArguments)
+	cle := preload_go.NewCommandLineEvaluator(logger, "http://localhost/telemetry/proxy/api/v2/apmtelemetry", false, platform, cfg.IgnoredArguments)
 	p := preload_go.Processor{
 		Logger:       logger,
 		ConfigReader: cr,
@@ -193,6 +193,11 @@ func injectCmd(args []string, inEnvp []string, cfg Config, logger *zap.Logger) e
 		},
 	}
 	updates, err := p.Parser(ctx, preload_go.ProcessInfo{Libc: libc, FileName: inFilename, Args: inArgs, Envs: inEnvp})
+	defer func() {
+		if updates.SendTelemetry != nil {
+			updates.SendTelemetry()
+		}
+	}()
 	if err != nil {
 		if e := (preload_go.IgnoreError{}); errors.As(err, &e) {
 			logger.Debug("skipping", zap.Error(err))
