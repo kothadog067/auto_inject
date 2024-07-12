@@ -1,3 +1,4 @@
+import re
 import pytest
 
 from .common import DATADOG_INSTALLER_UBUNTU
@@ -79,11 +80,39 @@ RUN ln -s /usr/bin/python3 /usr/bin/python
 @pytest.mark.parametrize(
     "exec", ["python", "python3", "python", "python3.10", "/usr/bin/python3"]
 )
-def test_diff_execs(build_library_image, library_dockerfile, exec, test_agent):
+def test_diff_execs(build_library_image, library_dockerfile, exec, test_agent, capture_logs):
     logs = build_library_image.run(
         ["bash", "-c", f"{exec} -c 'import ddtrace; print(ddtrace)'"],
         env={"DD_APM_RECEIVER_SOCKET": "/var/run/datadog/apm.socket"},
     )
+    capture_logs(logs)
     telemetry_req = test_agent.wait_for_telemetry_event("generate-metrics")
     assert b"<module 'ddtrace'" in logs
     assert telemetry_req["application"]["tracer_version"] == python_library_version()
+
+@pytest.mark.parametrize("library_dockerfile", [ubuntu_multi_exec_image()])
+def test_injection_with_timeout(build_library_image, library_dockerfile, capture_logs):
+    logs = build_library_image.run(
+        [
+            "/bin/bash",
+            "-c",
+            """
+            cp /opt/datadog/apm/inject/process /tmp/inject_process
+            echo '#!/bin/bash
+            /tmp/inject_process "$@"
+            sleep 5
+            ' > /opt/datadog/apm/inject/process
+
+            python3 -c 'import ddtrace; print(ddtrace)'
+            """,
+        ],
+        env={
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+        },
+    )
+    logs = logs.decode()
+    capture_logs(logs)
+    assert re.search(r"Operation took 1\d{3}s", logs) is not None
+    assert "command failed terminated by signal: Some(9)" in logs
+    assert "timed out" in logs
+    assert "<module 'ddtrace'" in logs
