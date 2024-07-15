@@ -219,7 +219,7 @@ func (d DotNet) LanguageSupport(_ ProcessInfo) ([]string, error) {
 	}, nil
 }
 
-func (DotNet) Configuration(config Config) []string {
+func (DotNet) Configuration(config LibraryConfig) []string {
 	var outEnv []string
 
 	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.Tracing)
@@ -380,7 +380,7 @@ func (p Python) LanguageSupport(pi ProcessInfo) ([]string, error) {
 	})
 }
 
-func (Python) Configuration(config Config) []string {
+func (Python) Configuration(config LibraryConfig) []string {
 	var outEnv []string
 
 	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.Tracing)
@@ -528,7 +528,7 @@ func (n Node) LanguageSupport(pi ProcessInfo) ([]string, error) {
 	})
 }
 
-func (Node) Configuration(config Config) []string {
+func (Node) Configuration(config LibraryConfig) []string {
 	var outEnv []string
 
 	//if config.ProfilingEnabled {
@@ -755,7 +755,7 @@ func isMaven(args []string) bool {
 	return base == "mvn"
 }
 
-func (Java) Configuration(config Config) []string {
+func (Java) Configuration(config LibraryConfig) []string {
 	var outEnv []string
 
 	//if config.ProfilingEnabled {
@@ -935,7 +935,7 @@ func (r Ruby) LanguageSupport(pi ProcessInfo) ([]string, error) {
 	})
 }
 
-func (Ruby) Configuration(config Config) []string {
+func (Ruby) Configuration(config LibraryConfig) []string {
 	var outEnv []string
 
 	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.Tracing)
@@ -1081,7 +1081,7 @@ func (p PHP) LanguageSupport(pi ProcessInfo) ([]string, error) {
 	})
 }
 
-func (PHP) Configuration(config Config) []string {
+func (PHP) Configuration(config LibraryConfig) []string {
 	var outEnv []string
 
 	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.Tracing)

@@ -12,7 +12,7 @@ type MultiImageConfigReader struct {
 	Default      preload_go.ConfigReader
 }
 
-func (m MultiImageConfigReader) GetConfig(ctx context.Context, props preload_go.ConfigProps) (preload_go.Config, error) {
+func (m MultiImageConfigReader) GetConfig(ctx context.Context, props preload_go.ConfigProps) (preload_go.LibraryConfig, error) {
 	// check to see if there's a config in there for:
 	//  - the full name of an image with tag
 	//  - the short name of an image with tag
@@ -35,7 +35,7 @@ func (m MultiImageConfigReader) GetConfig(ctx context.Context, props preload_go.
 
 	// didn't find anything, just use the default
 	if m.Default == nil {
-		return preload_go.Config{}, preload_go.ErrNoConfigFound
+		return preload_go.LibraryConfig{}, preload_go.ErrNoConfigFound
 	}
 	return m.Default.GetConfig(ctx, props)
 }

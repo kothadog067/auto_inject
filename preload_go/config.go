@@ -1,14 +1,17 @@
 package preload_go
 
 import (
+	"errors"
+	"fmt"
+	"os"
 	"strings"
 	"time"
 
 	"gopkg.in/yaml.v3"
 )
 
-// Config holds the tracer properties managed by Local and Remote Config
-type Config struct {
+// LibraryConfig holds the tracer properties managed by Local and Remote LibraryConfig
+type LibraryConfig struct {
 	OverrideEnvVars bool `yaml:"-" json:"-"`             // don't include in output
 	Version         int  `yaml:"version" json:"version"` //config schema version, not config version
 
@@ -33,8 +36,8 @@ type Config struct {
 }
 
 type NamedConfig struct {
-	Name   string `yaml:"name"`
-	Config Config `yaml:"config"`
+	Name   string        `yaml:"name"`
+	Config LibraryConfig `yaml:"config"`
 }
 
 type AdditionalEnvironmentVariable struct {
@@ -62,14 +65,14 @@ type ConfigFile struct {
 // Datadog specific env variables that we don't want overridden
 var blocklistedVars = map[string]struct{}{}
 
-// ToConfig parses the content of the config file
-func (cf ConfigFile) ToConfig() (Config, error) {
-	config := Config{
+// ToLibraryConfig parses the content of the config file
+func (cf ConfigFile) ToLibraryConfig() (LibraryConfig, error) {
+	config := LibraryConfig{
 		OverrideEnvVars: true,
 	}
 	err := yaml.Unmarshal(cf.Content, &config)
 	if err != nil {
-		return Config{}, err
+		return LibraryConfig{}, err
 	}
 	config.AdditionalEnvironmentVariables = excludeBlockListed(config.AdditionalEnvironmentVariables)
 	return config, nil
@@ -90,4 +93,43 @@ func excludeBlockListed(vars []AdditionalEnvironmentVariable) []AdditionalEnviro
 		addVars = append(addVars, env)
 	}
 	return addVars
+}
+
+type Config struct {
+	LogLevel          string           `yaml:"log_level"`
+	OutputPaths       []string         `yaml:"output_paths"`
+	Env               string           `yaml:"env"`
+	ConfigSources     string           `yaml:"config_sources"`
+	ServiceConfigs    []NamedConfig    `yaml:"service_configs"`
+	IgnoredProcesses  []string         `yaml:"ignored_processes"`
+	IgnoredArguments  IgnoredArguments `yaml:"ignored_arguments"`
+	GenerateDDService bool             `yaml:"generate_dd_service"`
+}
+
+func getDefaultConfig() Config {
+	return Config{
+		LogLevel:          "off",
+		OutputPaths:       []string{"stderr"},
+		ConfigSources:     "BASIC",
+		Env:               "",
+		GenerateDDService: true,
+	}
+}
+
+func GetConfig(path string) Config {
+	cfg := getDefaultConfig()
+	// load from config file located in /etc/datadog-agent/inject/host_config.yaml
+	f, err := os.Open(path)
+	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			fmt.Fprintf(os.Stderr, "error finding autoinject config: %v\n", err)
+		}
+		return cfg
+	}
+	defer f.Close()
+	err = yaml.NewDecoder(f).Decode(&cfg)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error loading autoinject config: %v\n", err)
+	}
+	return cfg
 }
