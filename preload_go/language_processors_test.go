@@ -1251,6 +1251,10 @@ func Test_RubyLanguageSupport(t *testing.T) {
 func Test_PHPLanguageSupport(t *testing.T) {
 	php := PHP{logger: zap.NewNop()}
 	iniScanDir := php.InstallationLocation()
+	// If the install location doesn't exist skip, this is expected when running locally
+	if _, err := os.Stat(iniScanDir); os.IsNotExist(err) {
+		t.Skip("PHP installation location not found")
+	}
 	data := []struct {
 		name string
 		env  []string

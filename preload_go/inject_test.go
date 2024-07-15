@@ -3,12 +3,13 @@ package preload_go
 import (
 	"bytes"
 	"fmt"
-	"github.com/google/go-cmp/cmp"
-	"github.com/stretchr/testify/assert"
-	"go.uber.org/zap"
 	"io"
 	"os"
 	"testing"
+
+	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/assert"
+	"go.uber.org/zap"
 )
 
 func Test_buildConfigReader(t *testing.T) {

@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/datadog/preload_go/security"
-	"github.com/datadog/preload_go/telemetry"
-	"github.com/vmihailenco/msgpack/v5"
-	"go.uber.org/zap"
 	"io"
 	"os"
+
+	"github.com/vmihailenco/msgpack/v5"
+	"go.uber.org/zap"
+
+	"github.com/datadog/preload_go/security"
+	"github.com/datadog/preload_go/telemetry"
 )
 
 const (
