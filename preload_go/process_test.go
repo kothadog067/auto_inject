@@ -24,6 +24,7 @@ import (
 
 func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 	cle := NewCommandLineEvaluator(zap.NewNop(),
+		WithTelemetryPlatform(telemetry.Docker),
 		WithImmediateTelemetry(true))
 
 	tempDir := t.TempDir()
