@@ -181,7 +181,16 @@ func injectCmd(args []string, inEnvp []string, cfg Config, logger *zap.Logger) e
 	if val, ok := os.LookupEnv("DD_INJECT_SENDER_TYPE"); ok {
 		platform = telemetry.Platform(val)
 	}
-	cle := preload_go.NewCommandLineEvaluator(logger, "http://localhost/telemetry/proxy/api/v2/apmtelemetry", false, platform, cfg.IgnoredArguments)
+	injectConfig := preload_go.InjectConfig{
+		Logger:               logger,
+		TelemetryURL:         "http://localhost/telemetry/proxy/api/v2/apmtelemetry",
+		ImmediateTelemetry:   false,
+		Platform:             platform,
+		IgnoredArguments:     cfg.IgnoredArguments,
+		InstallerPackagePath: preload_go.DatadogInstallerBase,
+		DebRpmPackagePath:    preload_go.DebRPMLibraryPath,
+	}
+	cle := preload_go.NewCommandLineEvaluator(injectConfig)
 	p := preload_go.Processor{
 		Logger:       logger,
 		ConfigReader: cr,

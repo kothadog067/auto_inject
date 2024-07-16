@@ -159,18 +159,22 @@ func (tcr TestConfigReader) GetConfig(ctx context.Context, props ConfigProps) (C
 
 func TestProcessor_Parser(t *testing.T) {
 	logger := zap.NewNop()
-	cle := NewCommandLineEvaluator(logger, "", true, telemetry.Docker, IgnoredArguments{})
+	tempDir := t.TempDir()
 	// set up placeholder installation locations for testing
 	// put in placeholder install locations
-	tempDir := t.TempDir()
 	for _, lang := range []string{"java", "python", "ruby", "nodejs", "dotnet"} {
 		_ = os.MkdirAll(filepath.Join(tempDir, lang), 0755)
 	}
-	prevInstallPath := DebRPMLibraryPath
-	DebRPMLibraryPath = tempDir
-	defer func() {
-		DebRPMLibraryPath = prevInstallPath
-	}()
+	ic := InjectConfig{
+		Logger:               logger,
+		TelemetryURL:         "",
+		ImmediateTelemetry:   true,
+		Platform:             telemetry.Docker,
+		IgnoredArguments:     IgnoredArguments{},
+		InstallerPackagePath: tempDir,
+		DebRpmPackagePath:    tempDir,
+	}
+	cle := NewCommandLineEvaluator(ic)
 	p := Processor{ConfigReader: TestConfigReader{}, Logger: logger, CLE: cle,
 		ConfigPropsFinder: USMConfigPropsFinder{
 			Logger:            logger,

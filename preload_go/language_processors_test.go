@@ -165,7 +165,8 @@ func TestBuildPackJava_Match(t *testing.T) {
 
 func TestBuildPackJava_LanguageSupport(t *testing.T) {
 	bpj := BuildPackJava{Java{Logger: zap.NewNop()}}
-	env, _ := bpj.LanguageSupport(ProcessInfo{Envs: []string{}})
+	ic := InjectConfig{DebRpmPackagePath: "/opt/datadog/apm/library"}
+	env, _ := bpj.LanguageSupport(ic, ProcessInfo{Envs: []string{}})
 	if diff := cmp.Diff(env, []string{
 		"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
 	}); diff != "" {
@@ -1095,7 +1096,8 @@ func TestPHP_Match(t *testing.T) {
 
 func Test_JavaLanguageSupport(t *testing.T) {
 	j := Java{Logger: zap.NewNop()}
-	agentOpt := fmt.Sprintf("-javaagent:%s/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation())
+	ic := InjectConfig{DebRpmPackagePath: os.TempDir()}
+	agentOpt := fmt.Sprintf("-javaagent:%s/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation(ic))
 	data := []struct {
 		name string
 		env  []string
@@ -1129,7 +1131,7 @@ func Test_JavaLanguageSupport(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result, err := j.LanguageSupport(ProcessInfo{Envs: d.env})
+			result, err := j.LanguageSupport(ic, ProcessInfo{Envs: d.env})
 			if err != nil {
 				if d.err == nil {
 					t.Errorf("unexpected error: %v", err)
@@ -1147,6 +1149,8 @@ func Test_JavaLanguageSupport(t *testing.T) {
 
 func Test_PythonLanguageSupport(t *testing.T) {
 	p := Python{Logger: zap.NewNop()}
+	ic := InjectConfig{InstallerPackagePath: os.TempDir()}
+	pyPath := p.InstallationLocation(ic)
 	data := []struct {
 		name string
 		env  []string
@@ -1156,7 +1160,7 @@ func Test_PythonLanguageSupport(t *testing.T) {
 			name: "empty env",
 			env:  []string{},
 			out: []string{
-				fmt.Sprintf("PYTHONPATH=%s", p.InstallationLocation()),
+				fmt.Sprintf("PYTHONPATH=%s", pyPath),
 			},
 		},
 		{
@@ -1165,13 +1169,13 @@ func Test_PythonLanguageSupport(t *testing.T) {
 				"PYTHONPATH=/some/path",
 			},
 			out: []string{
-				fmt.Sprintf("PYTHONPATH=/some/path:%s", p.InstallationLocation()),
+				fmt.Sprintf("PYTHONPATH=/some/path:%s", pyPath),
 			},
 		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result, _ := p.LanguageSupport(ProcessInfo{Envs: d.env})
+			result, _ := p.LanguageSupport(ic, ProcessInfo{Envs: d.env})
 			if diff := cmp.Diff(result, d.out); diff != "" {
 				t.Error(diff)
 			}
@@ -1181,7 +1185,8 @@ func Test_PythonLanguageSupport(t *testing.T) {
 
 func Test_NodejsLanguageSupport(t *testing.T) {
 	n := Node{Logger: zap.NewNop()}
-	envVal := fmt.Sprintf("--require %s", strings.TrimSuffix(filepath.Join(n.InstallationLocation(), nodeInitJS), ".js"))
+	ic := InjectConfig{InstallerPackagePath: os.TempDir()}
+	envVal := fmt.Sprintf("--require %s", strings.TrimSuffix(filepath.Join(n.InstallationLocation(ic), nodeInitJS), ".js"))
 	data := []struct {
 		name string
 		env  []string
@@ -1206,7 +1211,7 @@ func Test_NodejsLanguageSupport(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result, _ := n.LanguageSupport(ProcessInfo{Envs: d.env})
+			result, _ := n.LanguageSupport(ic, ProcessInfo{Envs: d.env})
 			if diff := cmp.Diff(result, d.out); diff != "" {
 				t.Error(diff)
 			}
@@ -1216,6 +1221,7 @@ func Test_NodejsLanguageSupport(t *testing.T) {
 
 func Test_RubyLanguageSupport(t *testing.T) {
 	ruby := Ruby{logger: zap.NewNop()}
+	ic := InjectConfig{InstallerPackagePath: os.TempDir()}
 	data := []struct {
 		name string
 		env  []string
@@ -1225,7 +1231,7 @@ func Test_RubyLanguageSupport(t *testing.T) {
 			name: "empty env",
 			env:  []string{},
 			out: []string{
-				fmt.Sprintf("RUBYOPT=-r%s/host_inject", ruby.InstallationLocation()),
+				fmt.Sprintf("RUBYOPT=-r%s/host_inject", ruby.InstallationLocation(ic)),
 			},
 		},
 		{
@@ -1234,13 +1240,13 @@ func Test_RubyLanguageSupport(t *testing.T) {
 				"RUBYOPT=-W0",
 			},
 			out: []string{
-				fmt.Sprintf("RUBYOPT=-W0 -r%s/host_inject", ruby.InstallationLocation()),
+				fmt.Sprintf("RUBYOPT=-W0 -r%s/host_inject", ruby.InstallationLocation(ic)),
 			},
 		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result, _ := ruby.LanguageSupport(ProcessInfo{Envs: d.env})
+			result, _ := ruby.LanguageSupport(ic, ProcessInfo{Envs: d.env})
 			if diff := cmp.Diff(result, d.out); diff != "" {
 				t.Error(diff)
 			}
@@ -1250,7 +1256,8 @@ func Test_RubyLanguageSupport(t *testing.T) {
 
 func Test_PHPLanguageSupport(t *testing.T) {
 	php := PHP{logger: zap.NewNop()}
-	iniScanDir := php.InstallationLocation()
+	ic := InjectConfig{InstallerPackagePath: os.TempDir()}
+	iniScanDir := php.InstallationLocation(ic)
 	data := []struct {
 		name string
 		env  []string
@@ -1302,7 +1309,7 @@ func Test_PHPLanguageSupport(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result, _ := php.LanguageSupport(ProcessInfo{Envs: d.env, Libc: d.libc})
+			result, _ := php.LanguageSupport(ic, ProcessInfo{Envs: d.env, Libc: d.libc})
 			if diff := cmp.Diff(result, d.out); diff != "" {
 				t.Error(diff)
 			}

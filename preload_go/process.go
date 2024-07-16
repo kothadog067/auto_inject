@@ -34,7 +34,7 @@ func (ie IgnoreError) Error() string {
 
 type LangProcessor interface {
 	// LanguageSupport returns a slice of environment variables that are needed to enable language support
-	LanguageSupport(pi ProcessInfo) ([]string, error)
+	LanguageSupport(ic InjectConfig, pi ProcessInfo) ([]string, error)
 
 	// Configuration takes in the loaded [Config] and converts the configuration to the command
 	// environment variables for this language
@@ -47,8 +47,8 @@ type LangProcessor interface {
 	Match(props ConfigProps, pi ProcessInfo) bool
 
 	// InstallationLocation returns the location where the tracer library is installed on the host file system
-	InstallationLocation() string
-	Version() string
+	InstallationLocation(ic InjectConfig) string
+	Version(ic InjectConfig) string
 	Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool
 	GenerateDDService(args []string, envs []string) bool
 }
@@ -63,44 +63,50 @@ type IgnoredArguments struct {
 }
 
 type CommandLineEvaluator struct {
-	Logger             *zap.Logger
-	Processors         []LangProcessor
-	MS                 telemetry.MetricSender
-	Platform           telemetry.Platform
-	IgnoredArguments   IgnoredArguments
-	ImmediateTelemetry bool
+	Logger     *zap.Logger
+	Processors []LangProcessor
+	MS         telemetry.MetricSender
+	IC         InjectConfig
 }
 
-func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, immediateTelemetry bool, platform telemetry.Platform, ignoredArguments IgnoredArguments) CommandLineEvaluator {
+type InjectConfig struct {
+	IgnoredArguments     IgnoredArguments
+	InstallerPackagePath string
+	DebRpmPackagePath    string
+	ImmediateTelemetry   bool
+	TelemetryURL         string
+	Logger               *zap.Logger
+	Platform             telemetry.Platform
+}
+
+func NewCommandLineEvaluator(ic InjectConfig) CommandLineEvaluator {
 	var client telemetry.StatClient
 	client, err := statsd.New("unix://"+DogstatsDSocketPath, statsd.WithMaxMessagesPerPayload(1))
 	if err != nil {
-		logger.Warn("customer telemetry fail", zap.Error(err))
+		ic.Logger.Warn("customer telemetry fail", zap.Error(err))
 		client = &statsd.NoOpClient{}
 	}
 	cle := CommandLineEvaluator{
-		Logger: logger,
+		Logger: ic.Logger,
 		Processors: []LangProcessor{
-			Java{logger},
-			Node{logger},
-			Python{logger},
-			DotNet{logger},
-			Ruby{logger},
-			PHP{logger},
-			BuildPackJava{Java{logger}},
-			PythonScript{Python{logger}},
-			RubyScript{Ruby{logger}},
-			DotNetBinary{DotNet{logger}},
-			PHPScript{PHP{logger}},
+			Java{ic.Logger},
+			Node{ic.Logger},
+			Python{ic.Logger},
+			DotNet{ic.Logger},
+			Ruby{ic.Logger},
+			PHP{ic.Logger},
+			BuildPackJava{Java{ic.Logger}},
+			PythonScript{Python{ic.Logger}},
+			RubyScript{Ruby{ic.Logger}},
+			DotNetBinary{DotNet{ic.Logger}},
+			PHPScript{PHP{ic.Logger}},
 		},
 		MS: telemetry.MetricSender{
-			Client:        telemetry.NewClient(telemetry.ClientConfig{URL: telemetryURL, UnixDomainSocketPath: UnixDomainSocketPath}, logger),
+			Client:        telemetry.NewClient(telemetry.ClientConfig{URL: ic.TelemetryURL, UnixDomainSocketPath: UnixDomainSocketPath}, ic.Logger),
 			StatsClient:   client,
 			TelemetryTags: []string{"injector_version:" + InjectorVersion},
 		},
-		Platform:           platform,
-		IgnoredArguments:   ignoredArguments,
-		ImmediateTelemetry: immediateTelemetry,
+		IC: ic,
 	}
 	return cle
 }
@@ -136,7 +142,7 @@ func (cle CommandLineEvaluator) telemetrySender(ctx context.Context, info teleme
 	if info.err == nil && info.ti.Language == unknownValue {
 		return
 	}
-	err := f(ctx, cle.Platform, info.si, info.ti)
+	err := f(ctx, cle.IC.Platform, info.si, info.ti)
 	if err != nil {
 		// log telemetry errors, don't stop processes from being instrumented
 		cle.Logger.Error("error sending telemetry", zap.Error(err))
@@ -194,7 +200,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		if e := (IgnoreError{}); errors.As(err, &e) {
 			return
 		}
-		if cle.ImmediateTelemetry {
+		if cle.IC.ImmediateTelemetry {
 			cle.telemetrySender(ctx, info)
 		} else {
 			res.SendTelemetry = func() {
@@ -219,9 +225,9 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 
 	cle.Logger.Debug(fmt.Sprintf("%v processor matched", lp.Name()))
 	info.ti.Language = lp.Name()
-	info.ti.TracerVersion = lp.Version()
+	info.ti.TracerVersion = lp.Version(cle.IC)
 
-	if !IsInstalled(lp.InstallationLocation()) {
+	if !IsInstalled(lp.InstallationLocation(cle.IC)) {
 		return ProcessInfoResult{}, MissingLanguageError{Language: lp.Name()}
 	}
 
@@ -230,7 +236,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	if ff == nil {
 		ff = findFile
 	}
-	if lp.Ignore(pi.Args, pi.Envs, cle.IgnoredArguments, ff) {
+	if lp.Ignore(pi.Args, pi.Envs, cle.IC.IgnoredArguments, ff) {
 		return ProcessInfoResult{}, IgnoreError{Language: info.ti.Language}
 	}
 
@@ -257,7 +263,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	// add the DD_INJECTION_ENABLED env var
 	cfgEnvs = append(cfgEnvs, BuildDDInjectionEnabled(props))
 
-	lsEnvs, err := lp.LanguageSupport(pi)
+	lsEnvs, err := lp.LanguageSupport(cle.IC, pi)
 	if err != nil {
 		return ProcessInfoResult{}, err
 	}
@@ -352,7 +358,7 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, cfgEnvs []str
 	if tags != "" {
 		tags += ","
 	}
-	tags += fmt.Sprintf("_dd.injection.mode:%s", cle.Platform)
+	tags += fmt.Sprintf("_dd.injection.mode:%s", cle.IC.Platform)
 	m["DD_TAGS"] = tags
 
 	for _, v := range injectEnvs {
