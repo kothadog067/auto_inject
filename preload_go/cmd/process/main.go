@@ -58,8 +58,6 @@ const (
 
 //go:generate go run ../deny_builder
 
-const telemetryPath = "/telemetry/proxy/api/v2/apmtelemetry"
-
 func main() {
 	exitCode := 0           // default state
 	defer os.Exit(exitCode) // runs last

@@ -77,6 +77,7 @@ type TelemetryOptions struct {
 	Platform  telemetry.Platform
 	Immediate bool
 	Host      string
+	Path      string
 }
 
 type TelemetryOptionFunc func(*TelemetryOptions)
@@ -158,6 +159,8 @@ func defaultDogstatsdAddr() string {
 	return net.JoinHostPort(host, port)
 }
 
+const telemetryPath = "/telemetry/proxy/api/v2/apmtelemetry"
+
 func InitTelemetryOptions(logger *zap.Logger, options ...TelemetryOptionFunc) TelemetryOptions {
 	opts := TelemetryOptions{}
 	if val, ok := os.LookupEnv("DD_INJECT_SENDER_TYPE"); ok {
@@ -166,6 +169,7 @@ func InitTelemetryOptions(logger *zap.Logger, options ...TelemetryOptionFunc) Te
 
 	traceAgent := agentURLFromEnv(logger)
 	opts.Host = traceAgent.Scheme + "//" + traceAgent.Host
+	opts.Path = telemetryPath
 
 	for _, opt := range options {
 		opt(&opts)
@@ -224,7 +228,7 @@ func NewCommandLineEvaluator(opts CommandLineEvaluatorOptions) CommandLineEvalua
 		MS: telemetry.MetricSender{
 			Client: telemetry.NewClient(
 				telemetry.ClientConfig{
-					URL:                  opts.Telemetry.URL,
+					URL:                  opts.Telemetry.Host + opts.Telemetry.Path,
 					UnixDomainSocketPath: socket,
 				},
 				logger,

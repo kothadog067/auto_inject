@@ -159,7 +159,13 @@ func (tcr TestConfigReader) GetConfig(ctx context.Context, props ConfigProps) (C
 
 func TestProcessor_Parser(t *testing.T) {
 	logger := zap.NewNop()
-	cle := NewCommandLineEvaluator(logger, "", true, telemetry.Docker, IgnoredArguments{})
+
+	cle := NewCommandLineEvaluator(CommandLineEvaluatorOptions{
+		Logger: logger,
+		Telemetry: TelemetryOptions{
+			Platform: telemetry.Docker,
+		},
+	})
 	// set up placeholder installation locations for testing
 	// put in placeholder install locations
 	tempDir := t.TempDir()
