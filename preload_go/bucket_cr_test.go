@@ -67,7 +67,7 @@ func TestBucketConfigReader_GetConfig(t *testing.T) {
 		inputURL     string
 		inputEnv     string
 		inputService string
-		expected     Config
+		expected     LibraryConfig
 		wantErr      bool
 	}{
 		{
@@ -75,7 +75,7 @@ func TestBucketConfigReader_GetConfig(t *testing.T) {
 			inputURL:     "file://./testdata",
 			inputEnv:     "dev",
 			inputService: "test-svc",
-			expected: Config{
+			expected: LibraryConfig{
 				OverrideEnvVars:     true,
 				TracingSamplingRate: MakePointer(0.5),
 			},
@@ -86,7 +86,7 @@ func TestBucketConfigReader_GetConfig(t *testing.T) {
 			inputURL:     "file://./testdata",
 			inputEnv:     "dev",
 			inputService: "test-svc",
-			expected: Config{
+			expected: LibraryConfig{
 				OverrideEnvVars:     true,
 				TracingSamplingRate: MakePointer(0.5),
 			},
@@ -97,7 +97,7 @@ func TestBucketConfigReader_GetConfig(t *testing.T) {
 			inputURL:     "file://./testdata",
 			inputEnv:     "not-found",
 			inputService: "not-found",
-			expected:     Config{},
+			expected:     LibraryConfig{},
 			wantErr:      true,
 		},
 		{
@@ -105,7 +105,7 @@ func TestBucketConfigReader_GetConfig(t *testing.T) {
 			inputURL:     "",
 			inputEnv:     "dev",
 			inputService: "test-svc",
-			expected:     Config{},
+			expected:     LibraryConfig{},
 			wantErr:      true,
 		},
 		{
@@ -113,7 +113,7 @@ func TestBucketConfigReader_GetConfig(t *testing.T) {
 			inputURL:     "file://./testdata",
 			inputEnv:     "",
 			inputService: "",
-			expected:     Config{},
+			expected:     LibraryConfig{},
 			wantErr:      true,
 		},
 		{
@@ -121,7 +121,7 @@ func TestBucketConfigReader_GetConfig(t *testing.T) {
 			inputURL:     "file://./testdata",
 			inputEnv:     "dev",
 			inputService: "invalid",
-			expected:     Config{},
+			expected:     LibraryConfig{},
 			wantErr:      true,
 		},
 		{
@@ -129,7 +129,7 @@ func TestBucketConfigReader_GetConfig(t *testing.T) {
 			inputURL:     "file://./testdata",
 			inputEnv:     "i\nvalid",
 			inputService: "test-svc",
-			expected:     Config{},
+			expected:     LibraryConfig{},
 			wantErr:      true,
 		},
 		{
@@ -137,7 +137,7 @@ func TestBucketConfigReader_GetConfig(t *testing.T) {
 			inputURL:     "file://./testdata",
 			inputEnv:     "dev",
 			inputService: "i\nvalid",
-			expected:     Config{},
+			expected:     LibraryConfig{},
 			wantErr:      true,
 		},
 	}

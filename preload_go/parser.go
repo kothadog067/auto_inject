@@ -63,7 +63,7 @@ type ProcessInfoResult struct {
 }
 
 type ConfigReader interface {
-	GetConfig(ctx context.Context, props ConfigProps) (Config, error)
+	GetConfig(ctx context.Context, props ConfigProps) (LibraryConfig, error)
 }
 
 type ConfigProps struct {

@@ -50,7 +50,7 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 			name:     "java_with_dd_tags",
 			langName: "java",
 			cr: TestConfigReader{
-				func(props ConfigProps) (Config, error) {
+				func(props ConfigProps) (LibraryConfig, error) {
 					cfg, _ := DefaultConfigReader{}.GetConfig(context.Background(), ConfigProps{})
 					cfg.TracingTags = append(cfg.TracingTags, "a:b")
 					return cfg, nil

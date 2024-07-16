@@ -16,13 +16,13 @@ func Test_yamlProcessor(t *testing.T) {
 	data := []struct {
 		name   string
 		in     []byte
-		out    Config
+		out    LibraryConfig
 		errMsg string
 	}{
 		{
 			name: "empty",
 			in:   nil,
-			out: Config{
+			out: LibraryConfig{
 				OverrideEnvVars: true,
 			},
 			errMsg: "",
@@ -56,7 +56,7 @@ func Test_yamlProcessor(t *testing.T) {
 	]
 }
 `),
-			out: Config{
+			out: LibraryConfig{
 				OverrideEnvVars:     true,
 				Version:             1,
 				Tracing:             MakePointer(true),
@@ -117,7 +117,7 @@ func Test_yamlProcessor(t *testing.T) {
 	]
 }
 `),
-			out: Config{
+			out: LibraryConfig{
 				OverrideEnvVars: true,
 				Version:         1,
 				Tracing:         MakePointer(true),
@@ -177,7 +177,7 @@ additional_environment_variables:
 - key: FOO
   value: BAR
 `),
-			out: Config{
+			out: LibraryConfig{
 				OverrideEnvVars:     true,
 				Version:             1,
 				Tracing:             MakePointer(true),
@@ -240,7 +240,7 @@ additional_environment_variables:
 - key: FOO
   value: BAR
 `),
-			out: Config{
+			out: LibraryConfig{
 				OverrideEnvVars: true,
 				Version:         1,
 				Tracing:         MakePointer(true),
@@ -294,25 +294,25 @@ func TestDocumentConfigReader_GetConfig(t *testing.T) {
 	data := []struct {
 		name   string
 		path   string
-		cfg    Config
+		cfg    LibraryConfig
 		errMsg string
 	}{
 		{
 			name:   "missing",
 			path:   "testdata/missing",
-			cfg:    Config{},
+			cfg:    LibraryConfig{},
 			errMsg: "file does not exist",
 		},
 		{
 			name:   "missing_suffix",
 			path:   "testdata/missing.json",
-			cfg:    Config{},
+			cfg:    LibraryConfig{},
 			errMsg: "open testdata/missing.json: no such file or directory",
 		},
 		{
 			name: "all.json",
 			path: "testdata/all.json",
-			cfg: Config{
+			cfg: LibraryConfig{
 				OverrideEnvVars:     true,
 				Version:             1,
 				Tracing:             MakePointer(true),
@@ -354,7 +354,7 @@ func TestDocumentConfigReader_GetConfig(t *testing.T) {
 		{
 			name: "default",
 			path: "",
-			cfg: Config{
+			cfg: LibraryConfig{
 				OverrideEnvVars: true,
 				Version:         1,
 				Tracing:         MakePointer(true),
@@ -454,11 +454,11 @@ func TestLimitFileLength(t *testing.T) {
 }
 
 type ConfigReaderTester struct {
-	Config Config
+	Config LibraryConfig
 	Err    error
 }
 
-func (crt ConfigReaderTester) GetConfig(_ context.Context, _ ConfigProps) (Config, error) {
+func (crt ConfigReaderTester) GetConfig(_ context.Context, _ ConfigProps) (LibraryConfig, error) {
 	return crt.Config, crt.Err
 }
 
@@ -491,52 +491,52 @@ func TestMultiConfigReader_GetConfig(t *testing.T) {
 	data := []struct {
 		name    string
 		configs []ConfigReader
-		output  Config
+		output  LibraryConfig
 		errMsg  string
 	}{
 		{
 			name: "first_works",
 			configs: []ConfigReader{
 				ConfigReaderTester{
-					Config: Config{Version: 1},
+					Config: LibraryConfig{Version: 1},
 					Err:    nil,
 				},
 				ConfigReaderTester{
-					Config: Config{},
+					Config: LibraryConfig{},
 					Err:    errors.New("nope"),
 				},
 			},
-			output: Config{Version: 1},
+			output: LibraryConfig{Version: 1},
 			errMsg: "",
 		},
 		{
 			name: "second_works",
 			configs: []ConfigReader{
 				ConfigReaderTester{
-					Config: Config{},
+					Config: LibraryConfig{},
 					Err:    errors.New("nope"),
 				},
 				ConfigReaderTester{
-					Config: Config{Version: 1},
+					Config: LibraryConfig{Version: 1},
 					Err:    nil,
 				},
 			},
-			output: Config{Version: 1},
+			output: LibraryConfig{Version: 1},
 			errMsg: "",
 		},
 		{
 			name: "neither_works",
 			configs: []ConfigReader{
 				ConfigReaderTester{
-					Config: Config{},
+					Config: LibraryConfig{},
 					Err:    errors.New("nope"),
 				},
 				ConfigReaderTester{
-					Config: Config{},
+					Config: LibraryConfig{},
 					Err:    errors.New("nope2"),
 				},
 			},
-			output: Config{},
+			output: LibraryConfig{},
 			errMsg: "nope\nnope2\nno valid config",
 		},
 	}

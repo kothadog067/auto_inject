@@ -22,7 +22,7 @@ func TestUploadLocalTestConfigs(t *testing.T) {
 		inputURL     string
 		inputEnv     string
 		inputService string
-		expected     Config
+		expected     LibraryConfig
 		wantErr      bool
 	}{
 		{
@@ -30,7 +30,7 @@ func TestUploadLocalTestConfigs(t *testing.T) {
 			inputURL:     "s3://preload?endpoint=localhost:9000&disableSSL=true&s3ForcePathStyle=true",
 			inputEnv:     "dev",
 			inputService: "test-svc",
-			expected: Config{
+			expected: LibraryConfig{
 				OverrideEnvVars:     true,
 				TracingSamplingRate: MakePointer(0.5),
 			},
@@ -41,7 +41,7 @@ func TestUploadLocalTestConfigs(t *testing.T) {
 			inputURL:     "s3://preload?endpoint=localhost:9000&disableSSL=true&s3ForcePathStyle=true",
 			inputEnv:     "dev",
 			inputService: "test-svc",
-			expected: Config{
+			expected: LibraryConfig{
 				OverrideEnvVars:     true,
 				TracingSamplingRate: MakePointer(0.5),
 			},
@@ -52,7 +52,7 @@ func TestUploadLocalTestConfigs(t *testing.T) {
 			inputURL:     "s3://preload?endpoint=localhost:9000&disableSSL=true&s3ForcePathStyle=true",
 			inputEnv:     "not-found",
 			inputService: "not-found",
-			expected:     Config{},
+			expected:     LibraryConfig{},
 			wantErr:      true,
 		},
 		{
@@ -60,7 +60,7 @@ func TestUploadLocalTestConfigs(t *testing.T) {
 			inputURL:     "",
 			inputEnv:     "dev",
 			inputService: "test-svc",
-			expected:     Config{},
+			expected:     LibraryConfig{},
 			wantErr:      true,
 		},
 		{
@@ -68,7 +68,7 @@ func TestUploadLocalTestConfigs(t *testing.T) {
 			inputURL:     "s3://preload?endpoint=localhost:9000&disableSSL=true&s3ForcePathStyle=true",
 			inputEnv:     "",
 			inputService: "",
-			expected:     Config{},
+			expected:     LibraryConfig{},
 			wantErr:      true,
 		},
 		{
@@ -76,7 +76,7 @@ func TestUploadLocalTestConfigs(t *testing.T) {
 			inputURL:     "s3://preload?endpoint=localhost:9000&disableSSL=true&s3ForcePathStyle=true",
 			inputEnv:     "dev",
 			inputService: "invalid",
-			expected:     Config{},
+			expected:     LibraryConfig{},
 			wantErr:      true,
 		},
 		{
@@ -84,7 +84,7 @@ func TestUploadLocalTestConfigs(t *testing.T) {
 			inputURL:     "s3://preload?endpoint=localhost:9000&disableSSL=true&s3ForcePathStyle=true",
 			inputEnv:     "i\nvalid",
 			inputService: "test-svc",
-			expected:     Config{},
+			expected:     LibraryConfig{},
 			wantErr:      true,
 		},
 		{
@@ -92,7 +92,7 @@ func TestUploadLocalTestConfigs(t *testing.T) {
 			inputURL:     "s3://preload?endpoint=localhost:9000&disableSSL=true&s3ForcePathStyle=true",
 			inputEnv:     "dev",
 			inputService: "i\nvalid",
-			expected:     Config{},
+			expected:     LibraryConfig{},
 			wantErr:      true,
 		},
 	}
