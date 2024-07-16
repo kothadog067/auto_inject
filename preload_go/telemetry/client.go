@@ -35,7 +35,8 @@ type Client struct {
 }
 
 type ClientConfig struct {
-	URL                  string
+	Host                 string
+	Path                 string
 	UnixDomainSocketPath string
 }
 
@@ -50,11 +51,11 @@ func (c ClientConfig) dialContext(ctx context.Context, network, address string) 
 	return d.DialContext(ctx, network, address)
 }
 
-// URL path is "telemetry/proxy/api/v2/apmtelemetry"
+// URL path is "/telemetry/proxy/api/v2/apmtelemetry"
 
 func NewClient(config ClientConfig, logger *zap.Logger) *Client {
 	return &Client{
-		URL: config.URL,
+		URL: config.Host + config.Path,
 		Client: &http.Client{
 			// We copy the transport to avoid using the default one, as it might be
 			// augmented with tracing, and we don't want these calls to be recorded.
@@ -221,6 +222,8 @@ type MetricSender struct {
 	TelemetryTags []string
 }
 
+type MetricSenderOption func(*MetricSender)
+
 // Success is called to report that a tracer injection was successful.
 func (ms *MetricSender) Success(ctx context.Context, platform Platform, si ServiceInfo, ti TracerInfo) error {
 	return ms.doSend(ctx, platform, si, ti, "success")
@@ -258,12 +261,22 @@ func (ms *MetricSender) Failure(ctx context.Context, platform Platform, si Servi
 type Platform string
 
 const (
+	unset  Platform = ""
 	Direct Platform = "host"
 	Docker Platform = "docker"
 	K8S    Platform = "k8s"
 )
 
-// IsK8S returns true when we're in the kubernetes platform.
-func (p Platform) IsK8S() bool {
-	return p == K8S
+func (p Platform) IsUnset() bool {
+	return p == unset
+}
+
+func PlatformFromEnv() Platform {
+	platform := Platform(os.Getenv("DD_INJECT_SENDER_TYPE"))
+	switch platform {
+	case Direct, Docker, K8S:
+		return platform
+	default:
+		return Docker // TODO: is this how we want to make this decision?
+	}
 }

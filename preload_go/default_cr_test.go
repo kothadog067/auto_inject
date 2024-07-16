@@ -169,13 +169,9 @@ func TestCLIEvaluator_Process(t *testing.T) {
 	// test with default cr
 	cr := DefaultConfigReader{}
 
-	cle := NewCommandLineEvaluator(CommandLineEvaluatorOptions{
-		Logger: zap.NewNop(),
-		Telemetry: TelemetryOptions{
-			Immediate: true,
-			Platform:  telemetry.Docker,
-		},
-	})
+	cle := NewCommandLineEvaluator(zap.NewNop(),
+		WithImmediateTelemetry(true),
+		WithTelemetryPlatform(telemetry.Docker))
 
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {

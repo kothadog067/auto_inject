@@ -23,15 +23,8 @@ import (
 )
 
 func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
-	cle := NewCommandLineEvaluator(CommandLineEvaluatorOptions{
-		Logger: zap.NewNop(),
-		Telemetry: InitTelemetryOptions(
-			zap.NewNop(),
-			DefaultTelemetryPlatform(telemetry.Docker),
-			UseImmediateTelemetry(),
-		),
-		StatsD: InitStatsDOptions(),
-	})
+	cle := NewCommandLineEvaluator(zap.NewNop(),
+		WithImmediateTelemetry(true))
 
 	tempDir := t.TempDir()
 	// create directories for the libraries
@@ -289,7 +282,8 @@ func TestCle_telementrySender(t *testing.T) {
 	}))
 	defer server.Close()
 	c := telemetry.NewClient(telemetry.ClientConfig{
-		URL: server.URL,
+		Host: server.URL,
+		Path: "",
 	}, zap.NewNop())
 	c.Client = server.Client()
 

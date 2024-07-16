@@ -43,14 +43,8 @@ func main() {
 
 	cr := buildConfigReader(logger, cfg)
 
-	cle := preload_go.NewCommandLineEvaluator(preload_go.CommandLineEvaluatorOptions{
-		Logger: logger,
-		Telemetry: preload_go.InitTelemetryOptions(
-			logger,
-			preload_go.DefaultTelemetryPlatform(telemetry.Docker),
-		),
-		StatsD: preload_go.InitStatsDOptions(),
-	})
+	cle := preload_go.NewCommandLineEvaluator(logger,
+		preload_go.WithTelemetryPlatform(telemetry.Docker))
 
 	cpf := docker.ConfigPropsFinder{
 		Logger:            logger,

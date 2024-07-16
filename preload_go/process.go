@@ -73,29 +73,6 @@ type CommandLineEvaluator struct {
 	ImmediateTelemetry bool
 }
 
-type TelemetryOptions struct {
-	Platform  telemetry.Platform
-	Immediate bool
-	Host      string
-	Path      string
-}
-
-type TelemetryOptionFunc func(*TelemetryOptions)
-
-func DefaultTelemetryPlatform(p telemetry.Platform) TelemetryOptionFunc {
-	return func(opts *TelemetryOptions) {
-		if opts.Platform == telemetry.Platform("") {
-			opts.Platform = p
-		}
-	}
-}
-
-func UseImmediateTelemetry() TelemetryOptionFunc {
-	return func(opts *TelemetryOptions) {
-		opts.Immediate = true
-	}
-}
-
 func agentURLFromEnv(logger *zap.Logger) *url.URL {
 	if agentURL := os.Getenv("DD_TRACE_AGENT_URL"); agentURL != "" {
 		u, err := url.Parse(agentURL)
@@ -149,6 +126,7 @@ func defaultDogstatsdAddr() string {
 		// socket exists and user didn't specify otherwise via env vars
 		return "unix://" + DogstatsDSocketPath
 	}
+
 	host, port := "localhost", "8125"
 	if envHost != "" {
 		host = envHost
@@ -156,62 +134,53 @@ func defaultDogstatsdAddr() string {
 	if envPort != "" {
 		port = envPort
 	}
+
 	return net.JoinHostPort(host, port)
 }
 
 const telemetryPath = "/telemetry/proxy/api/v2/apmtelemetry"
 
-func InitTelemetryOptions(logger *zap.Logger, options ...TelemetryOptionFunc) TelemetryOptions {
-	opts := TelemetryOptions{}
-	if val, ok := os.LookupEnv("DD_INJECT_SENDER_TYPE"); ok {
-		opts.Platform = telemetry.Platform(val)
-	}
+type CommandLineEvaluatorOption func(*CommandLineEvaluator)
 
-	traceAgent := agentURLFromEnv(logger)
-	opts.Host = traceAgent.Scheme + "//" + traceAgent.Host
-	opts.Path = telemetryPath
-
-	for _, opt := range options {
-		opt(&opts)
-	}
-
-	return opts
-}
-
-type StatsDOptions struct {
-	Address string
-}
-
-func InitStatsDOptions() StatsDOptions {
-	return StatsDOptions{
-		Address: defaultDogstatsdAddr(),
+func WithMetricsSenderOptions(opts ...telemetry.MetricSenderOption) CommandLineEvaluatorOption {
+	return func(cle *CommandLineEvaluator) {
+		for _, o := range opts {
+			o(&cle.MS)
+		}
 	}
 }
 
-type CommandLineEvaluatorOptions struct {
-	Logger           *zap.Logger
-	Telemetry        TelemetryOptions
-	StatsD           StatsDOptions
-	IgnoredArguments IgnoredArguments
+func WithIgnoredArguments(args IgnoredArguments) CommandLineEvaluatorOption {
+	return func(cle *CommandLineEvaluator) {
+		cle.IgnoredArguments = args
+	}
 }
 
-func NewCommandLineEvaluator(opts CommandLineEvaluatorOptions) CommandLineEvaluator {
-	logger := opts.Logger
-	var client telemetry.StatClient
+func WithImmediateTelemetry(value bool) CommandLineEvaluatorOption {
+	return func(cle *CommandLineEvaluator) {
+		cle.ImmediateTelemetry = value
+	}
+}
 
-	client, err := statsd.New(opts.StatsD.Address, statsd.WithMaxMessagesPerPayload(1))
+func WithTelemetryPlatform(value telemetry.Platform) CommandLineEvaluatorOption {
+	return func(cle *CommandLineEvaluator) {
+		cle.Platform = value
+	}
+}
+
+func NewCommandLineEvaluator(logger *zap.Logger, opts ...CommandLineEvaluatorOption) CommandLineEvaluator {
+	var statsClient telemetry.StatClient
+	statsClient, err := statsd.New(defaultDogstatsdAddr(), statsd.WithMaxMessagesPerPayload(1))
 	if err != nil {
 		logger.Warn("customer telemetry fail", zap.Error(err))
-		client = &statsd.NoOpClient{}
+		statsClient = &statsd.NoOpClient{}
 	}
 
-	socket := UnixDomainSocketPath
-	if opts.Telemetry.Platform.IsK8S() {
-		socket = ""
-	}
+	agentURL := agentURLFromEnv(logger)
 
 	cle := CommandLineEvaluator{
-		Logger: logger,
+		Logger:   logger,
+		Platform: telemetry.PlatformFromEnv(),
 		Processors: []LangProcessor{
 			Java{logger},
 			Node{logger},
@@ -228,18 +197,21 @@ func NewCommandLineEvaluator(opts CommandLineEvaluatorOptions) CommandLineEvalua
 		MS: telemetry.MetricSender{
 			Client: telemetry.NewClient(
 				telemetry.ClientConfig{
-					URL:                  opts.Telemetry.Host + opts.Telemetry.Path,
-					UnixDomainSocketPath: socket,
+					Host:                 agentURL.Scheme + "://" + agentURL.Host,
+					Path:                 telemetryPath,
+					UnixDomainSocketPath: UnixDomainSocketPath,
 				},
 				logger,
 			),
-			StatsClient:   client,
+			StatsClient:   statsClient,
 			TelemetryTags: []string{"injector_version:" + InjectorVersion},
 		},
-		Platform:           opts.Telemetry.Platform,
-		IgnoredArguments:   opts.IgnoredArguments,
-		ImmediateTelemetry: opts.Telemetry.Immediate,
 	}
+
+	for _, o := range opts {
+		o(&cle)
+	}
+
 	return cle
 }
 

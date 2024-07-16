@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/datadog/preload_go/security"
-	"github.com/datadog/preload_go/telemetry"
 
 	"gopkg.in/yaml.v3"
 
@@ -176,15 +175,8 @@ func injectCmd(args []string, inEnvp []string, cfg Config, logger *zap.Logger) e
 		return nil
 	}
 
-	cle := preload_go.NewCommandLineEvaluator(preload_go.CommandLineEvaluatorOptions{
-		Logger: logger,
-		Telemetry: preload_go.InitTelemetryOptions(
-			logger,
-			preload_go.DefaultTelemetryPlatform(telemetry.Docker),
-		),
-		StatsD:           preload_go.InitStatsDOptions(),
-		IgnoredArguments: cfg.IgnoredArguments,
-	})
+	cle := preload_go.NewCommandLineEvaluator(logger,
+		preload_go.WithIgnoredArguments(cfg.IgnoredArguments))
 
 	p := preload_go.Processor{
 		Logger:       logger,
