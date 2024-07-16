@@ -277,6 +277,6 @@ func PlatformFromEnv() Platform {
 	case Direct, Docker, K8S:
 		return platform
 	default:
-		return Docker // TODO: is this how we want to make this decision?
+		return Direct // TODO: is this how we want to make this decision?
 	}
 }

@@ -17,11 +17,13 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go"
+	"github.com/datadog/preload_go/telemetry"
 )
 
 func TestDefaultConfigurator_Config(t *testing.T) {
 	logger := zap.NewNop()
-	cle := preload_go.NewCommandLineEvaluator(logger)
+	cle := preload_go.NewCommandLineEvaluator(logger,
+		preload_go.WithTelemetryPlatform(telemetry.Docker))
 
 	//todo put in placeholder tracer locations for testing
 	dc := DefaultConfigurator{
