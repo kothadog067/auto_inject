@@ -178,31 +178,13 @@ func injectCmd(args []string, inEnvp []string, cfg Config, logger *zap.Logger) e
 		return nil
 	}
 
-	// check to see if the environment variable DD_INJECT_SENDER_TYPE is set. If so, use its value
-	platform := telemetry.Direct
-	if val, ok := os.LookupEnv("DD_INJECT_SENDER_TYPE"); ok {
-		platform = telemetry.Platform(val)
-	}
-
-	telemetryHost := "http://localhost"
-	statsdAddr := "unix://" + preload_go.DogstatsDSocketPath
-	if platform.IsK8S() {
-		if val, ok := os.LookupEnv("DD_TRACE_AGENT_URL"); ok {
-			telemetryHost = val
-		}
-		if val, ok := os.LookupEnv("DD_DOGSTATSD_URL"); ok {
-			statsdAddr = val
-		}
-	}
-
 	cle := preload_go.NewCommandLineEvaluator(preload_go.CommandLineEvaluatorOptions{
 		Logger: logger,
-		Telemetry: preload_go.TelemetryOptions{
-			Platform:  platform,
-			URL:       telemetryHost + telemetryPath,
-			Immediate: false,
-		},
-		StatsD:           preload_go.StatsDOptions{Address: statsdAddr},
+		Telemetry: preload_go.InitTelemetryOptions(
+			logger,
+			preload_go.DefaultTelemetryPlatform(telemetry.Docker),
+		),
+		StatsD:           preload_go.InitStatsDOptions(),
 		IgnoredArguments: cfg.IgnoredArguments,
 	})
 

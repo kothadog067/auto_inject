@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
+	"net/url"
 	"os"
 	"slices"
 	"strings"
@@ -74,11 +76,112 @@ type CommandLineEvaluator struct {
 type TelemetryOptions struct {
 	Platform  telemetry.Platform
 	Immediate bool
-	URL       string
+	Host      string
+}
+
+type TelemetryOptionFunc func(*TelemetryOptions)
+
+func DefaultTelemetryPlatform(p telemetry.Platform) TelemetryOptionFunc {
+	return func(opts *TelemetryOptions) {
+		if opts.Platform == telemetry.Platform("") {
+			opts.Platform = p
+		}
+	}
+}
+
+func UseImmediateTelemetry() TelemetryOptionFunc {
+	return func(opts *TelemetryOptions) {
+		opts.Immediate = true
+	}
+}
+
+func agentURLFromEnv(logger *zap.Logger) *url.URL {
+	if agentURL := os.Getenv("DD_TRACE_AGENT_URL"); agentURL != "" {
+		u, err := url.Parse(agentURL)
+		if err != nil {
+			logger.Warn("Failed to parse DD_TRACE_AGENT_URL", zap.Error(err))
+		} else {
+			switch u.Scheme {
+			case "unix", "http", "https":
+				return u
+			default:
+				logger.Warn("Unsupported protocol in Agent URL. Must be one of: http, https, unix.",
+					zap.String("protocol", u.Scheme),
+					zap.String("url", agentURL))
+			}
+		}
+	}
+
+	host, providedHost := os.LookupEnv("DD_AGENT_HOST")
+	port, providedPort := os.LookupEnv("DD_TRACE_AGENT_PORT")
+	if host == "" {
+		// We treat set but empty the same as unset
+		providedHost = false
+		host = "localhost"
+	}
+	if port == "" {
+		// We treat set but empty the same as unset
+		providedPort = false
+		port = "8126"
+	}
+	httpURL := &url.URL{
+		Scheme: "http",
+		Host:   net.JoinHostPort(host, port),
+	}
+	if providedHost || providedPort {
+		return httpURL
+	}
+
+	if _, err := os.Stat(UnixDomainSocketPath); err != nil {
+		return &url.URL{
+			Scheme: "unix",
+			Path:   UnixDomainSocketPath,
+		}
+	}
+	return httpURL
+}
+
+// defaultDogstatsdAddr returns the default connection address for Dogstatsd.
+func defaultDogstatsdAddr() string {
+	envHost, envPort := os.Getenv("DD_AGENT_HOST"), os.Getenv("DD_DOGSTATSD_PORT")
+	if _, err := os.Stat(DogstatsDSocketPath); err == nil && envHost == "" && envPort == "" {
+		// socket exists and user didn't specify otherwise via env vars
+		return "unix://" + DogstatsDSocketPath
+	}
+	host, port := "localhost", "8125"
+	if envHost != "" {
+		host = envHost
+	}
+	if envPort != "" {
+		port = envPort
+	}
+	return net.JoinHostPort(host, port)
+}
+
+func InitTelemetryOptions(logger *zap.Logger, options ...TelemetryOptionFunc) TelemetryOptions {
+	opts := TelemetryOptions{}
+	if val, ok := os.LookupEnv("DD_INJECT_SENDER_TYPE"); ok {
+		opts.Platform = telemetry.Platform(val)
+	}
+
+	traceAgent := agentURLFromEnv(logger)
+	opts.Host = traceAgent.Scheme + "//" + traceAgent.Host
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+
+	return opts
 }
 
 type StatsDOptions struct {
 	Address string
+}
+
+func InitStatsDOptions() StatsDOptions {
+	return StatsDOptions{
+		Address: defaultDogstatsdAddr(),
+	}
 }
 
 type CommandLineEvaluatorOptions struct {
