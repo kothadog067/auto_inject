@@ -18,7 +18,7 @@ const (
 	configSources = "DD_CONFIG_SOURCES"
 )
 
-func InjectCmd(args []string, inEnvp []string, cfg Config, logger *zap.Logger) error {
+func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.Logger) error {
 	ctx := context.Background()
 	if len(args) < 2 {
 		return fmt.Errorf("invalid number of args, at least 2 args (libc, filename) are required; got %d", len(args))
@@ -111,7 +111,7 @@ func InjectCmd(args []string, inEnvp []string, cfg Config, logger *zap.Logger) e
 	return nil
 }
 
-func buildConfigReader(logger *zap.Logger, cfg Config, configSources string) ConfigReader {
+func buildConfigReader(logger *zap.Logger, cfg InjectionConfig, configSources string) ConfigReader {
 	var cr ConfigReader
 	// if the configSources environment variable was set, use that
 	// if not, use what we have in the config file

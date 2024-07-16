@@ -16,13 +16,13 @@ func Test_buildConfigReader(t *testing.T) {
 	data := []struct {
 		name   string
 		envVar string
-		cfg    Config
+		cfg    InjectionConfig
 		cr     ConfigReader
 	}{
 		{
 			name:   "all_set",
 			envVar: "LOCAL:/foo/bar",
-			cfg: Config{
+			cfg: InjectionConfig{
 				ConfigSources:    "BASIC",
 				IgnoredProcesses: []string{},
 				ServiceConfigs: []NamedConfig{
@@ -41,7 +41,7 @@ func Test_buildConfigReader(t *testing.T) {
 		{
 			name:   "all_set_env_off",
 			envVar: "OFF",
-			cfg: Config{
+			cfg: InjectionConfig{
 				ConfigSources:    "BASIC",
 				IgnoredProcesses: []string{},
 				ServiceConfigs: []NamedConfig{
@@ -58,7 +58,7 @@ func Test_buildConfigReader(t *testing.T) {
 		{
 			name:   "cfg_cs_set",
 			envVar: "",
-			cfg: Config{
+			cfg: InjectionConfig{
 				ConfigSources: "OFF",
 			},
 			cr: nil,
@@ -66,7 +66,7 @@ func Test_buildConfigReader(t *testing.T) {
 		{
 			name:   "cfg_cs_service_configs_set",
 			envVar: "",
-			cfg: Config{
+			cfg: InjectionConfig{
 				ConfigSources:    "LOCAL:/foo/bar",
 				IgnoredProcesses: []string{},
 				ServiceConfigs: []NamedConfig{
@@ -95,7 +95,7 @@ func Test_buildConfigReader(t *testing.T) {
 		{
 			name:   "cfg_service_configs_set",
 			envVar: "",
-			cfg: Config{
+			cfg: InjectionConfig{
 				ServiceConfigs: []NamedConfig{
 					{
 						Name: ".*",
@@ -120,13 +120,13 @@ func Test_buildConfigReader(t *testing.T) {
 		{
 			name:   "nothing_set",
 			envVar: "",
-			cfg:    Config{},
+			cfg:    InjectionConfig{},
 			cr:     DefaultConfigReader{},
 		},
 		{
 			name:   "env_set",
 			envVar: "BLOB:/foo/bar",
-			cfg:    Config{},
+			cfg:    InjectionConfig{},
 			cr: BucketConfigReader{
 				Url: "/foo/bar",
 			},
@@ -174,7 +174,7 @@ func Test_InjectCmd(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			err := InjectCmd(d.args, d.env, Config{}, zap.NewNop())
+			err := InjectCmd(d.args, d.env, InjectionConfig{}, zap.NewNop())
 			assert.Equal(t, d.err, err)
 		})
 	}

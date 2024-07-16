@@ -95,7 +95,7 @@ func excludeBlockListed(vars []AdditionalEnvironmentVariable) []AdditionalEnviro
 	return addVars
 }
 
-type Config struct {
+type InjectionConfig struct {
 	LogLevel          string           `yaml:"log_level"`
 	OutputPaths       []string         `yaml:"output_paths"`
 	Env               string           `yaml:"env"`
@@ -106,8 +106,8 @@ type Config struct {
 	GenerateDDService bool             `yaml:"generate_dd_service"`
 }
 
-func getDefaultConfig() Config {
-	return Config{
+func getDefaultConfig() InjectionConfig {
+	return InjectionConfig{
 		LogLevel:          "off",
 		OutputPaths:       []string{"stderr"},
 		ConfigSources:     "BASIC",
@@ -116,7 +116,7 @@ func getDefaultConfig() Config {
 	}
 }
 
-func GetConfig(path string) Config {
+func GetConfig(path string) InjectionConfig {
 	cfg := getDefaultConfig()
 	// load from config file located in /etc/datadog-agent/inject/host_config.yaml
 	f, err := os.Open(path)
