@@ -36,14 +36,14 @@ type BucketConfigReader struct {
 }
 
 // GetConfig pulls the configuration for a service from a bucket and applies it to the corresponding Process.
-func (bcr BucketConfigReader) GetConfig(ctx context.Context, props ConfigProps) (Config, error) {
+func (bcr BucketConfigReader) GetConfig(ctx context.Context, props ConfigProps) (LibraryConfig, error) {
 	filePath := props.Env + "/" + props.ServiceProps.ConfigKey + ".yaml" // TODO: we're not sure yet whether the file format will be Yaml
 
 	configFile, err := downloadFromBucket(ctx, bcr.Url, filePath)
 	if err != nil {
-		return Config{}, fmt.Errorf("cannot download file: %w", err)
+		return LibraryConfig{}, fmt.Errorf("cannot download file: %w", err)
 	}
-	return configFile.ToConfig()
+	return configFile.ToLibraryConfig()
 }
 
 // downloadFromBucket downloads a config file from the blob store bucket

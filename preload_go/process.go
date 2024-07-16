@@ -36,9 +36,9 @@ type LangProcessor interface {
 	// LanguageSupport returns a slice of environment variables that are needed to enable language support
 	LanguageSupport(ic InjectConfig, pi ProcessInfo) ([]string, error)
 
-	// Configuration takes in the loaded [Config] and converts the configuration to the command
+	// Configuration takes in the loaded [LibraryConfig] and converts the configuration to the command
 	// environment variables for this language
-	Configuration(config Config) []string
+	Configuration(config LibraryConfig) []string
 
 	// Name returns the name of the processor used for telemetry, identification, etc.
 	Name() string

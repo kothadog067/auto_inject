@@ -23,7 +23,7 @@ func Test_buildConfigReader(t *testing.T) {
 				ImageConfigs: []preload_go.NamedConfig{
 					{
 						Name: ".*",
-						Config: preload_go.Config{
+						Config: preload_go.LibraryConfig{
 							Version: 1,
 						},
 					},
@@ -33,7 +33,7 @@ func Test_buildConfigReader(t *testing.T) {
 				ImageConfigs: []preload_go.NamedConfig{
 					{
 						Name: ".*",
-						Config: preload_go.Config{
+						Config: preload_go.LibraryConfig{
 							Version: 1,
 						},
 					},
@@ -48,7 +48,7 @@ func Test_buildConfigReader(t *testing.T) {
 				ImageConfigs: []preload_go.NamedConfig{
 					{
 						Name: ".*",
-						Config: preload_go.Config{
+						Config: preload_go.LibraryConfig{
 							Version: 1,
 						},
 					},
@@ -58,7 +58,7 @@ func Test_buildConfigReader(t *testing.T) {
 				ImageConfigs: []preload_go.NamedConfig{
 					{
 						Name: ".*",
-						Config: preload_go.Config{
+						Config: preload_go.LibraryConfig{
 							Version: 1,
 						},
 					},
@@ -87,7 +87,7 @@ func Test_buildConfigReader(t *testing.T) {
 				ImageConfigs: []preload_go.NamedConfig{
 					{
 						Name: ".*",
-						Config: preload_go.Config{
+						Config: preload_go.LibraryConfig{
 							Version: 1,
 						},
 					},
@@ -97,7 +97,7 @@ func Test_buildConfigReader(t *testing.T) {
 				ImageConfigs: []preload_go.NamedConfig{
 					{
 						Name: ".*",
-						Config: preload_go.Config{
+						Config: preload_go.LibraryConfig{
 							Version: 1,
 						},
 					},
@@ -113,7 +113,7 @@ func Test_buildConfigReader(t *testing.T) {
 				ImageConfigs: []preload_go.NamedConfig{
 					{
 						Name: ".*",
-						Config: preload_go.Config{
+						Config: preload_go.LibraryConfig{
 							Version: 1,
 						},
 					},
@@ -123,7 +123,7 @@ func Test_buildConfigReader(t *testing.T) {
 				ImageConfigs: []preload_go.NamedConfig{
 					{
 						Name: ".*",
-						Config: preload_go.Config{
+						Config: preload_go.LibraryConfig{
 							Version: 1,
 						},
 					},
