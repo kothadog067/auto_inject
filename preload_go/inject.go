@@ -31,7 +31,10 @@ func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.
 	}
 	processOutputWriter := os.Stdout
 
-	logger.Debug("arguments", zap.String("inFilename", inFilename), zap.String("libc", string(libc)), zap.Strings("envs", security.FilterEnvs(inEnvp)))
+	logger.Debug("arguments",
+		zap.String("inFilename", inFilename),
+		zap.String("libc", string(libc)),
+		zap.Strings("envs", security.FilterEnvs(inEnvp)))
 
 	// check to see if the inFilename is on the deny list
 	if Deny(inFilename, inArgs) {
@@ -66,12 +69,13 @@ func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.
 		return nil
 	}
 
-	platform := telemetry.Direct
-	// check to see if the environment variable DD_INJECT_SENDER_TYPE is set. If so, use its value
-	if val, ok := os.LookupEnv("DD_INJECT_SENDER_TYPE"); ok {
-		platform = telemetry.Platform(val)
-	}
-	cle := NewCommandLineEvaluator(logger, "http://localhost/telemetry/proxy/api/v2/apmtelemetry", false, platform, cfg.IgnoredArguments)
+	cle := NewCommandLineEvaluator(
+		logger,
+		telemetryURL(logger),
+		false,
+		telemetry.PlatformFromEnv(),
+		cfg.IgnoredArguments)
+
 	p := Processor{
 		Logger:       logger,
 		ConfigReader: cr,
@@ -82,6 +86,7 @@ func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.
 			GenerateDDService: cfg.GenerateDDService,
 		},
 	}
+
 	updates, err := p.Parser(ctx, ProcessInfo{Libc: libc, FileName: inFilename, Args: inArgs, Envs: inEnvp})
 	defer func() {
 		if updates.SendTelemetry != nil {
