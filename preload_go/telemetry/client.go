@@ -45,9 +45,13 @@ func (c ClientConfig) dialContext(ctx context.Context, network, address string) 
 		Timeout:   30 * time.Second,
 		KeepAlive: 30 * time.Second,
 	}
+
 	if c.UnixDomainSocketPath != "" {
-		return d.DialContext(ctx, "unix", c.UnixDomainSocketPath)
+		if _, err := os.Stat(c.UnixDomainSocketPath); err == nil {
+			return d.DialContext(ctx, "unix", c.UnixDomainSocketPath)
+		}
 	}
+
 	return d.DialContext(ctx, network, address)
 }
 
