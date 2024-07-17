@@ -31,11 +31,7 @@ func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.
 	}
 	processOutputWriter := os.Stdout
 
-	logger.Debug("arguments",
-		zap.String("inFilename", inFilename),
-		zap.String("libc", string(libc)),
-		zap.Strings("envs", security.FilterEnvs(inEnvp)))
-
+	logger.Debug("arguments", zap.String("inFilename", inFilename), zap.String("libc", string(libc)), zap.Strings("envs", security.FilterEnvs(inEnvp)))
 	// check to see if the inFilename is on the deny list
 	if Deny(inFilename, inArgs) {
 		logger.Debug("not injecting; on deny list")
@@ -69,13 +65,7 @@ func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.
 		return nil
 	}
 
-	cle := NewCommandLineEvaluator(
-		logger,
-		telemetryURL(logger),
-		false,
-		telemetry.PlatformFromEnv(),
-		cfg.IgnoredArguments)
-
+	cle := NewCommandLineEvaluator(logger, telemetryURL(logger), false, telemetry.PlatformFromEnv(), cfg.IgnoredArguments)
 	p := Processor{
 		Logger:       logger,
 		ConfigReader: cr,
@@ -86,7 +76,6 @@ func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.
 			GenerateDDService: cfg.GenerateDDService,
 		},
 	}
-
 	updates, err := p.Parser(ctx, ProcessInfo{Libc: libc, FileName: inFilename, Args: inArgs, Envs: inEnvp})
 	defer func() {
 		if updates.SendTelemetry != nil {
