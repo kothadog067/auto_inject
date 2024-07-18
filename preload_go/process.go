@@ -34,7 +34,7 @@ func (ie IgnoreError) Error() string {
 
 type LangProcessor interface {
 	// LanguageSupport returns a slice of environment variables that are needed to enable language support
-	LanguageSupport(ic InjectConfig, pi ProcessInfo) ([]string, error)
+	LanguageSupport(pi ProcessInfo) ([]string, error)
 
 	// Configuration takes in the loaded [LibraryConfig] and converts the configuration to the command
 	// environment variables for this language
@@ -47,8 +47,8 @@ type LangProcessor interface {
 	Match(props ConfigProps, pi ProcessInfo) bool
 
 	// InstallationLocation returns the location where the tracer library is installed on the host file system
-	InstallationLocation(ic InjectConfig) string
-	Version(ic InjectConfig) string
+	InstallationLocation() string
+	Version() string
 	Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool
 	GenerateDDService(args []string, envs []string) bool
 }
@@ -89,17 +89,17 @@ func NewCommandLineEvaluator(ic InjectConfig) CommandLineEvaluator {
 	cle := CommandLineEvaluator{
 		Logger: ic.Logger,
 		Processors: []LangProcessor{
-			Java{ic.Logger},
-			Node{ic.Logger},
-			Python{ic.Logger},
-			DotNet{ic.Logger},
-			Ruby{ic.Logger},
-			PHP{ic.Logger},
-			BuildPackJava{Java{ic.Logger}},
-			PythonScript{Python{ic.Logger}},
-			RubyScript{Ruby{ic.Logger}},
-			DotNetBinary{DotNet{ic.Logger}},
-			PHPScript{PHP{ic.Logger}},
+			Java{ic.Logger, ic},
+			Node{ic.Logger, ic},
+			Python{ic.Logger, ic},
+			DotNet{ic.Logger, ic},
+			Ruby{ic.Logger, ic},
+			PHP{ic.Logger, ic},
+			BuildPackJava{Java{ic.Logger, ic}},
+			PythonScript{Python{ic.Logger, ic}},
+			RubyScript{Ruby{ic.Logger, ic}},
+			DotNetBinary{DotNet{ic.Logger, ic}},
+			PHPScript{PHP{ic.Logger, ic}},
 		},
 		MS: telemetry.MetricSender{
 			Client:        telemetry.NewClient(telemetry.ClientConfig{URL: ic.TelemetryURL, UnixDomainSocketPath: UnixDomainSocketPath}, ic.Logger),
@@ -225,9 +225,9 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 
 	cle.Logger.Debug(fmt.Sprintf("%v processor matched", lp.Name()))
 	info.ti.Language = lp.Name()
-	info.ti.TracerVersion = lp.Version(cle.IC)
+	info.ti.TracerVersion = lp.Version()
 
-	if !IsInstalled(lp.InstallationLocation(cle.IC)) {
+	if !IsInstalled(lp.InstallationLocation()) {
 		return ProcessInfoResult{}, MissingLanguageError{Language: lp.Name()}
 	}
 
@@ -263,7 +263,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	// add the DD_INJECTION_ENABLED env var
 	cfgEnvs = append(cfgEnvs, BuildDDInjectionEnabled(props))
 
-	lsEnvs, err := lp.LanguageSupport(cle.IC, pi)
+	lsEnvs, err := lp.LanguageSupport(pi)
 	if err != nil {
 		return ProcessInfoResult{}, err
 	}
