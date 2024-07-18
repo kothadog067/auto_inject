@@ -50,12 +50,20 @@ func NewClient(config ClientConfig, logger *zap.Logger) *Client {
 			// See https://golang.org/pkg/net/http/#DefaultTransport .
 			Transport: &http.Transport{
 				Proxy: http.ProxyFromEnvironment,
-				DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+				DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
 					d := &net.Dialer{
 						Timeout:   30 * time.Second,
 						KeepAlive: 30 * time.Second,
 					}
-					return d.DialContext(ctx, "unix", config.UnixDomainSocketPath)
+
+					// if socket path is set and the file exists we use that.
+					if config.UnixDomainSocketPath != "" {
+						if _, err := os.Stat(config.UnixDomainSocketPath); err == nil {
+							return d.DialContext(ctx, "unix", config.UnixDomainSocketPath)
+						}
+					}
+
+					return d.DialContext(ctx, network, address)
 				},
 				MaxIdleConns:          100,
 				IdleConnTimeout:       90 * time.Second,
@@ -257,3 +265,11 @@ const (
 	Docker Platform = "docker"
 	K8S    Platform = "k8s"
 )
+
+func PlatformFromEnv() Platform {
+	if val, ok := os.LookupEnv("DD_INJECT_SENDER_TYPE"); ok {
+		return Platform(val)
+	}
+
+	return Direct
+}
