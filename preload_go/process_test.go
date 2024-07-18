@@ -29,7 +29,6 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 		_ = os.MkdirAll(filepath.Join(tempDir, lang), 0755)
 	}
 	ic := InjectConfig{
-		Logger:               zap.NewNop(),
 		TelemetryURL:         "",
 		ImmediateTelemetry:   true,
 		Platform:             telemetry.Docker,
@@ -37,7 +36,7 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 		InstallerPackagePath: tempDir,
 		DebRpmPackagePath:    tempDir,
 	}
-	cle := NewCommandLineEvaluator(ic)
+	cle := NewCommandLineEvaluator(zap.NewNop(), ic)
 	var cr ConfigReader = DefaultConfigReader{}
 	data := []struct {
 		name          string

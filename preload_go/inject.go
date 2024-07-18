@@ -73,7 +73,6 @@ func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.
 	}
 
 	injectConfig := InjectConfig{
-		Logger:               logger,
 		TelemetryURL:         "http://localhost/telemetry/proxy/api/v2/apmtelemetry",
 		ImmediateTelemetry:   false,
 		Platform:             platform,
@@ -81,7 +80,7 @@ func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.
 		InstallerPackagePath: DatadogInstallerBase,
 		DebRpmPackagePath:    DebRPMLibraryPath,
 	}
-	cle := NewCommandLineEvaluator(injectConfig)
+	cle := NewCommandLineEvaluator(logger, injectConfig)
 	p := Processor{
 		Logger:       logger,
 		ConfigReader: cr,

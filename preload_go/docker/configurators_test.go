@@ -24,13 +24,12 @@ import (
 func TestDefaultConfigurator_Config(t *testing.T) {
 	logger := zap.NewNop()
 	ic := preload_go.InjectConfig{
-		Logger:             logger,
 		TelemetryURL:       "",
 		ImmediateTelemetry: true,
 		Platform:           telemetry.Docker,
 		IgnoredArguments:   preload_go.IgnoredArguments{},
 	}
-	cle := preload_go.NewCommandLineEvaluator(ic)
+	cle := preload_go.NewCommandLineEvaluator(logger, ic)
 	//todo put in placeholder tracer locations for testing
 	dc := DefaultConfigurator{
 		ConfigPropsFinder: preload_go.USMConfigPropsFinder{Logger: logger, GenerateDDService: true},
@@ -311,7 +310,6 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 		_ = os.MkdirAll(filepath.Join(tmpDir, lang), 0755)
 	}
 	ic := preload_go.InjectConfig{
-		Logger:             zap.NewNop(),
 		TelemetryURL:       "",
 		ImmediateTelemetry: true,
 		Platform:           telemetry.Docker,

@@ -166,7 +166,6 @@ func TestProcessor_Parser(t *testing.T) {
 		_ = os.MkdirAll(filepath.Join(tempDir, lang), 0755)
 	}
 	ic := InjectConfig{
-		Logger:               logger,
 		TelemetryURL:         "",
 		ImmediateTelemetry:   true,
 		Platform:             telemetry.Docker,
@@ -174,7 +173,7 @@ func TestProcessor_Parser(t *testing.T) {
 		InstallerPackagePath: tempDir,
 		DebRpmPackagePath:    tempDir,
 	}
-	cle := NewCommandLineEvaluator(ic)
+	cle := NewCommandLineEvaluator(logger, ic)
 	p := Processor{ConfigReader: TestConfigReader{}, Logger: logger, CLE: cle,
 		ConfigPropsFinder: USMConfigPropsFinder{
 			Logger:            logger,

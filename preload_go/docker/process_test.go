@@ -46,7 +46,6 @@ func (t testConfigPropsFinder) FindEnvAndService(pi preload_go.ProcessInfo) (pre
 func TestProcessor_Process(t *testing.T) {
 	debRpmTmpDir := t.TempDir()
 	ic := preload_go.InjectConfig{
-		Logger:             zap.NewNop(),
 		IgnoredArguments:   preload_go.IgnoredArguments{},
 		Platform:           telemetry.Docker,
 		TelemetryURL:       "",
@@ -64,7 +63,7 @@ func TestProcessor_Process(t *testing.T) {
 			Cfg:               GetDefaultConfig(),
 			ConfigReader:      preload_go.DefaultConfigReader{},
 			Logger:            zap.NewNop(),
-			CLE:               preload_go.NewCommandLineEvaluator(ic),
+			CLE:               preload_go.NewCommandLineEvaluator(zap.NewNop(), ic),
 			ConfigPropsFinder: testConfigPropsFinder{},
 		},
 	}

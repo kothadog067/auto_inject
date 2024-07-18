@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/datadog/preload_go/telemetry"
-
 	"go.uber.org/zap"
+
+	"github.com/datadog/preload_go/telemetry"
 
 	"github.com/google/go-cmp/cmp"
 )
@@ -16,7 +16,6 @@ import (
 func TestCLIEvaluator_Process(t *testing.T) {
 	tempDir := t.TempDir()
 	ic := InjectConfig{
-		Logger:             zap.NewNop(),
 		TelemetryURL:       "",
 		ImmediateTelemetry: true,
 		Platform:           telemetry.Docker,
@@ -171,7 +170,7 @@ func TestCLIEvaluator_Process(t *testing.T) {
 	}
 	// test with default cr
 	cr := DefaultConfigReader{}
-	cle := NewCommandLineEvaluator(ic)
+	cle := NewCommandLineEvaluator(zap.NewNop(), ic)
 
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {

@@ -75,34 +75,33 @@ type InjectConfig struct {
 	DebRpmPackagePath    string
 	ImmediateTelemetry   bool
 	TelemetryURL         string
-	Logger               *zap.Logger
 	Platform             telemetry.Platform
 }
 
-func NewCommandLineEvaluator(ic InjectConfig) CommandLineEvaluator {
+func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig) CommandLineEvaluator {
 	var client telemetry.StatClient
 	client, err := statsd.New("unix://"+DogstatsDSocketPath, statsd.WithMaxMessagesPerPayload(1))
 	if err != nil {
-		ic.Logger.Warn("customer telemetry fail", zap.Error(err))
+		logger.Warn("customer telemetry fail", zap.Error(err))
 		client = &statsd.NoOpClient{}
 	}
 	cle := CommandLineEvaluator{
-		Logger: ic.Logger,
+		Logger: logger,
 		Processors: []LangProcessor{
-			Java{ic.Logger, ic},
-			Node{ic.Logger, ic},
-			Python{ic.Logger, ic},
-			DotNet{ic.Logger, ic},
-			Ruby{ic.Logger, ic},
-			PHP{ic.Logger, ic},
-			BuildPackJava{Java{ic.Logger, ic}},
-			PythonScript{Python{ic.Logger, ic}},
-			RubyScript{Ruby{ic.Logger, ic}},
-			DotNetBinary{DotNet{ic.Logger, ic}},
-			PHPScript{PHP{ic.Logger, ic}},
+			Java{logger, ic},
+			Node{logger, ic},
+			Python{logger, ic},
+			DotNet{logger, ic},
+			Ruby{logger, ic},
+			PHP{logger, ic},
+			BuildPackJava{Java{logger, ic}},
+			PythonScript{Python{logger, ic}},
+			RubyScript{Ruby{logger, ic}},
+			DotNetBinary{DotNet{logger, ic}},
+			PHPScript{PHP{logger, ic}},
 		},
 		MS: telemetry.MetricSender{
-			Client:        telemetry.NewClient(telemetry.ClientConfig{URL: ic.TelemetryURL, UnixDomainSocketPath: UnixDomainSocketPath}, ic.Logger),
+			Client:        telemetry.NewClient(telemetry.ClientConfig{URL: ic.TelemetryURL, UnixDomainSocketPath: UnixDomainSocketPath}, logger),
 			StatsClient:   client,
 			TelemetryTags: []string{"injector_version:" + InjectorVersion},
 		},
