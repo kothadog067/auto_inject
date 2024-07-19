@@ -464,7 +464,6 @@ func (crt ConfigReaderTester) GetConfig(_ context.Context, _ ConfigProps) (Libra
 
 func TestMultiConfigReader_ConfigPaths(t *testing.T) {
 	mcr := MultiConfigReader{CRs: []ConfigReader{
-		BucketConfigReader{Url: "s3://my_bucket"},
 		DefaultConfigReader{},
 		DocumentConfigReader{Path: "/etc/ddog/config.yaml"},
 		DefaultConfigReader{},
@@ -570,13 +569,11 @@ func TestBuildConfigReader(t *testing.T) {
 		{"unknown", "WRONG!", nil},
 		{"remote", "REMOTE", nil},
 		{"basic", "BASIC", DefaultConfigReader{}},
-		{"s3", "BLOB:https://server/path", BucketConfigReader{Url: "https://server/path"}},
 		{"local", "LOCAL:/tmp/file.yaml", DocumentConfigReader{Path: "/tmp/file.yaml"}},
 		{"multi_invalid", "REMOTE;POTATO;OFF", nil},
 		{"multi", "REMOTE;BLOB:https://server/path;LOCAL:/tmp/file.yaml;POTATO;BASIC;OFF",
 			MultiConfigReader{
 				CRs: []ConfigReader{
-					BucketConfigReader{Url: "https://server/path"},
 					DocumentConfigReader{Path: "/tmp/file.yaml"},
 					DefaultConfigReader{},
 				},

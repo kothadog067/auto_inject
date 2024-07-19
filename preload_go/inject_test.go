@@ -123,14 +123,6 @@ func Test_buildConfigReader(t *testing.T) {
 			cfg:    InjectionConfig{},
 			cr:     DefaultConfigReader{},
 		},
-		{
-			name:   "env_set",
-			envVar: "BLOB:/foo/bar",
-			cfg:    InjectionConfig{},
-			cr: BucketConfigReader{
-				Url: "/foo/bar",
-			},
-		},
 	}
 	logger := zap.NewNop()
 	for _, d := range data {
