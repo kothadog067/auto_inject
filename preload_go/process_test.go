@@ -23,17 +23,20 @@ import (
 )
 
 func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
-	cle := NewCommandLineEvaluator(zap.NewNop(), "", true, telemetry.Docker, IgnoredArguments{})
 	tempDir := t.TempDir()
 	// create directories for the libraries
 	for _, lang := range []string{"java", "python", "ruby", "nodejs", "dotnet"} {
 		_ = os.MkdirAll(filepath.Join(tempDir, lang), 0755)
 	}
-	prevInstallPath := DebRPMLibraryPath
-	DebRPMLibraryPath = tempDir
-	defer func() {
-		DebRPMLibraryPath = prevInstallPath
-	}()
+	ic := InjectConfig{
+		TelemetryURL:         "",
+		ImmediateTelemetry:   true,
+		Platform:             telemetry.Docker,
+		IgnoredArguments:     IgnoredArguments{},
+		InstallerPackagePath: tempDir,
+		DebRpmPackagePath:    tempDir,
+	}
+	cle := NewCommandLineEvaluator(zap.NewNop(), ic)
 	var cr ConfigReader = DefaultConfigReader{}
 	data := []struct {
 		name          string
@@ -289,9 +292,11 @@ func TestCle_telementrySender(t *testing.T) {
 	}
 	ms.StatsClient = &statsd.NoOpClient{}
 	cle := CommandLineEvaluator{
-		Logger:   zap.NewNop(),
-		MS:       ms,
-		Platform: telemetry.Direct,
+		Logger: zap.NewNop(),
+		MS:     ms,
+		IC: InjectConfig{
+			Platform: telemetry.Direct,
+		},
 	}
 	data := []struct {
 		name            string

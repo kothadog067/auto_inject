@@ -63,15 +63,22 @@ type IgnoredArguments struct {
 }
 
 type CommandLineEvaluator struct {
-	Logger             *zap.Logger
-	Processors         []LangProcessor
-	MS                 telemetry.MetricSender
-	Platform           telemetry.Platform
-	IgnoredArguments   IgnoredArguments
-	ImmediateTelemetry bool
+	Logger     *zap.Logger
+	Processors []LangProcessor
+	MS         telemetry.MetricSender
+	IC         InjectConfig
 }
 
-func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, immediateTelemetry bool, platform telemetry.Platform, ignoredArguments IgnoredArguments) CommandLineEvaluator {
+type InjectConfig struct {
+	IgnoredArguments     IgnoredArguments
+	InstallerPackagePath string
+	DebRpmPackagePath    string
+	ImmediateTelemetry   bool
+	TelemetryURL         string
+	Platform             telemetry.Platform
+}
+
+func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig) CommandLineEvaluator {
 	var client telemetry.StatClient
 	client, err := statsd.New(defaultDogstatsdAddr(), statsd.WithMaxMessagesPerPayload(1))
 	if err != nil {
@@ -81,26 +88,24 @@ func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, immediateT
 	cle := CommandLineEvaluator{
 		Logger: logger,
 		Processors: []LangProcessor{
-			Java{logger},
-			Node{logger},
-			Python{logger},
-			DotNet{logger},
-			Ruby{logger},
-			PHP{logger},
-			BuildPackJava{Java{logger}},
-			PythonScript{Python{logger}},
-			RubyScript{Ruby{logger}},
-			DotNetBinary{DotNet{logger}},
-			PHPScript{PHP{logger}},
+			Java{logger, ic},
+			Node{logger, ic},
+			Python{logger, ic},
+			DotNet{logger, ic},
+			Ruby{logger, ic},
+			PHP{logger, ic},
+			BuildPackJava{Java{logger, ic}},
+			PythonScript{Python{logger, ic}},
+			RubyScript{Ruby{logger, ic}},
+			DotNetBinary{DotNet{logger, ic}},
+			PHPScript{PHP{logger, ic}},
 		},
 		MS: telemetry.MetricSender{
-			Client:        telemetry.NewClient(telemetry.ClientConfig{URL: telemetryURL, UnixDomainSocketPath: UnixDomainSocketPath}, logger),
+			Client:        telemetry.NewClient(telemetry.ClientConfig{URL: ic.TelemetryURL, UnixDomainSocketPath: UnixDomainSocketPath}, logger),
 			StatsClient:   client,
 			TelemetryTags: []string{"injector_version:" + InjectorVersion},
 		},
-		Platform:           platform,
-		IgnoredArguments:   ignoredArguments,
-		ImmediateTelemetry: immediateTelemetry,
+		IC: ic,
 	}
 	return cle
 }
@@ -136,7 +141,7 @@ func (cle CommandLineEvaluator) telemetrySender(ctx context.Context, info teleme
 	if info.err == nil && info.ti.Language == unknownValue {
 		return
 	}
-	err := f(ctx, cle.Platform, info.si, info.ti)
+	err := f(ctx, cle.IC.Platform, info.si, info.ti)
 	if err != nil {
 		// log telemetry errors, don't stop processes from being instrumented
 		cle.Logger.Error("error sending telemetry", zap.Error(err))
@@ -194,7 +199,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		if e := (IgnoreError{}); errors.As(err, &e) {
 			return
 		}
-		if cle.ImmediateTelemetry {
+		if cle.IC.ImmediateTelemetry {
 			cle.telemetrySender(ctx, info)
 		} else {
 			res.SendTelemetry = func() {
@@ -230,7 +235,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	if ff == nil {
 		ff = findFile
 	}
-	if lp.Ignore(pi.Args, pi.Envs, cle.IgnoredArguments, ff) {
+	if lp.Ignore(pi.Args, pi.Envs, cle.IC.IgnoredArguments, ff) {
 		return ProcessInfoResult{}, IgnoreError{Language: info.ti.Language}
 	}
 
@@ -352,7 +357,7 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, cfgEnvs []str
 	if tags != "" {
 		tags += ","
 	}
-	tags += fmt.Sprintf("_dd.injection.mode:%s", cle.Platform)
+	tags += fmt.Sprintf("_dd.injection.mode:%s", cle.IC.Platform)
 	m["DD_TAGS"] = tags
 
 	for _, v := range injectEnvs {

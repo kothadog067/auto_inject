@@ -106,7 +106,7 @@ func Test_buildTraceServiceMapping(t *testing.T) {
 }
 
 func TestBuildPackJava_Match(t *testing.T) {
-	bpj := BuildPackJava{Java{Logger: zap.NewNop()}}
+	bpj := BuildPackJava{Java{logger: zap.NewNop()}}
 	data := []struct {
 		name     string
 		props    ConfigProps
@@ -164,7 +164,8 @@ func TestBuildPackJava_Match(t *testing.T) {
 }
 
 func TestBuildPackJava_LanguageSupport(t *testing.T) {
-	bpj := BuildPackJava{Java{Logger: zap.NewNop()}}
+	ic := InjectConfig{DebRpmPackagePath: "/opt/datadog/apm/library"}
+	bpj := BuildPackJava{Java{logger: zap.NewNop(), ic: ic}}
 	env, _ := bpj.LanguageSupport(ProcessInfo{Envs: []string{}})
 	if diff := cmp.Diff(env, []string{
 		"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
@@ -277,7 +278,7 @@ func stubFindFile(string) (io.ReadCloser, bool) {
 }
 
 func TestIgnoreJava(t *testing.T) {
-	bpj := Java{Logger: zap.NewNop()}
+	bpj := Java{logger: zap.NewNop()}
 	data := []struct {
 		name              string
 		cmd               string
@@ -545,7 +546,7 @@ func TestIgnorePython(t *testing.T) {
 }
 
 func TestIgnoreNodejs(t *testing.T) {
-	bpj := Node{Logger: zap.NewNop()}
+	bpj := Node{logger: zap.NewNop()}
 	data := []struct {
 		name              string
 		cmd               string
@@ -760,7 +761,7 @@ func TestNodeIgnore(t *testing.T) {
 			result: true,
 		},
 	}
-	n := Node{Logger: zap.NewNop()}
+	n := Node{logger: zap.NewNop()}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			result := n.Ignore(nil, d.env, IgnoredArguments{}, stubFindFile)
@@ -1094,7 +1095,8 @@ func TestPHP_Match(t *testing.T) {
 }
 
 func Test_JavaLanguageSupport(t *testing.T) {
-	j := Java{Logger: zap.NewNop()}
+	ic := InjectConfig{DebRpmPackagePath: os.TempDir()}
+	j := Java{logger: zap.NewNop(), ic: ic}
 	agentOpt := fmt.Sprintf("-javaagent:%s/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation())
 	data := []struct {
 		name string
@@ -1146,7 +1148,9 @@ func Test_JavaLanguageSupport(t *testing.T) {
 }
 
 func Test_PythonLanguageSupport(t *testing.T) {
-	p := Python{Logger: zap.NewNop()}
+	ic := InjectConfig{InstallerPackagePath: os.TempDir()}
+	p := Python{logger: zap.NewNop(), ic: ic}
+	pyPath := p.InstallationLocation()
 	data := []struct {
 		name string
 		env  []string
@@ -1156,7 +1160,7 @@ func Test_PythonLanguageSupport(t *testing.T) {
 			name: "empty env",
 			env:  []string{},
 			out: []string{
-				fmt.Sprintf("PYTHONPATH=%s", p.InstallationLocation()),
+				fmt.Sprintf("PYTHONPATH=%s", pyPath),
 			},
 		},
 		{
@@ -1165,7 +1169,7 @@ func Test_PythonLanguageSupport(t *testing.T) {
 				"PYTHONPATH=/some/path",
 			},
 			out: []string{
-				fmt.Sprintf("PYTHONPATH=/some/path:%s", p.InstallationLocation()),
+				fmt.Sprintf("PYTHONPATH=/some/path:%s", pyPath),
 			},
 		},
 	}
@@ -1180,7 +1184,8 @@ func Test_PythonLanguageSupport(t *testing.T) {
 }
 
 func Test_NodejsLanguageSupport(t *testing.T) {
-	n := Node{Logger: zap.NewNop()}
+	ic := InjectConfig{InstallerPackagePath: os.TempDir()}
+	n := Node{logger: zap.NewNop(), ic: ic}
 	envVal := fmt.Sprintf("--require %s", strings.TrimSuffix(filepath.Join(n.InstallationLocation(), nodeInitJS), ".js"))
 	data := []struct {
 		name string
@@ -1215,7 +1220,8 @@ func Test_NodejsLanguageSupport(t *testing.T) {
 }
 
 func Test_RubyLanguageSupport(t *testing.T) {
-	ruby := Ruby{logger: zap.NewNop()}
+	ic := InjectConfig{InstallerPackagePath: os.TempDir()}
+	ruby := Ruby{logger: zap.NewNop(), ic: ic}
 	data := []struct {
 		name string
 		env  []string
@@ -1249,7 +1255,8 @@ func Test_RubyLanguageSupport(t *testing.T) {
 }
 
 func Test_PHPLanguageSupport(t *testing.T) {
-	php := PHP{logger: zap.NewNop()}
+	ic := InjectConfig{InstallerPackagePath: os.TempDir()}
+	php := PHP{logger: zap.NewNop(), ic: ic}
 	iniScanDir := php.InstallationLocation()
 	// If the install location doesn't exist skip, this is expected when running locally
 	if _, err := os.Stat(iniScanDir); os.IsNotExist(err) {
