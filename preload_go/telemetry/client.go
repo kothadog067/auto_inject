@@ -76,23 +76,25 @@ func NewClient(config ClientConfig, logger *zap.Logger) *InstruTelClient {
 				// See https://golang.org/pkg/net/http/#DefaultTransport .
 				Transport: &http.Transport{
 					Proxy: http.ProxyFromEnvironment,
-					DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+					DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
 						d := &net.Dialer{
 							Timeout:   30 * time.Second,
 							KeepAlive: 30 * time.Second,
 						}
-						return d.DialContext(ctx, "unix", config.UnixDomainSocketPath)
+
+						// if socket path is set and the file exists we use that.
+						if config.UnixDomainSocketPath != "" {
+							if _, err := os.Stat(config.UnixDomainSocketPath); err == nil {
+								return d.DialContext(ctx, "unix", config.UnixDomainSocketPath)
+							}
+						}
+
+						return d.DialContext(ctx, network, address)
 					},
-					MaxIdleConns:          100,
-					IdleConnTimeout:       90 * time.Second,
-					TLSHandshakeTimeout:   10 * time.Second,
-					ExpectContinueTimeout: 1 * time.Second,
 				},
-				Timeout: 5 * time.Second,
 			},
 			Logger: logger,
 		},
-		logger: logger,
 	}
 }
 

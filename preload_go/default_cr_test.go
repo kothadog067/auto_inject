@@ -13,15 +13,17 @@ import (
 
 func TestCLIEvaluator_Process(t *testing.T) {
 	tempDir := t.TempDir()
+	ic := InjectConfig{
+		TelemetryURL:       "",
+		ImmediateTelemetry: true,
+		Platform:           ContainerEnvDocker,
+		IgnoredArguments:   IgnoredArguments{},
+		DebRpmPackagePath:  tempDir,
+	}
 	// create directories for the libraries
 	for _, lang := range []string{"java", "python", "ruby", "nodejs", "dotnet"} {
 		_ = os.MkdirAll(filepath.Join(tempDir, lang), 0755)
 	}
-	prevInstallPath := DebRPMLibraryPath
-	DebRPMLibraryPath = tempDir
-	defer func() {
-		DebRPMLibraryPath = prevInstallPath
-	}()
 
 	data := []struct {
 		name   string
@@ -169,8 +171,7 @@ func TestCLIEvaluator_Process(t *testing.T) {
 	}
 	// test with default cr
 	cr := DefaultConfigReader{}
-	logger := zap.NewNop()
-	cle := NewCommandLineEvaluator(logger, IgnoredArguments{})
+	cle := NewCommandLineEvaluator(zap.NewNop(), ic)
 
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {

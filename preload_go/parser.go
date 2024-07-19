@@ -68,14 +68,15 @@ type ServiceInfo struct {
 
 type ProcessInfoResult struct {
 	ProcessInfo
-	Found        bool
-	LibraryInfo  LibraryInfo
-	ServiceInfo  ServiceInfo
-	EnvsToUpdate []EnvVar
+	Found         bool
+	LibraryInfo   LibraryInfo
+	ServiceInfo   ServiceInfo
+	EnvsToUpdate  []EnvVar
+	SendTelemetry func()
 }
 
 type ConfigReader interface {
-	GetConfig(ctx context.Context, props ConfigProps) (Config, error)
+	GetConfig(ctx context.Context, props ConfigProps) (LibraryConfig, error)
 }
 
 type ConfigProps struct {

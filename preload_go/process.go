@@ -76,9 +76,9 @@ type LangProcessor interface {
 	// LanguageSupport returns a slice of environment variables that are needed to enable language support
 	LanguageSupport(pi ProcessInfo) ([]string, error)
 
-	// Configuration takes in the loaded [Config] and converts the configuration to the command
+	// Configuration takes in the loaded [LibraryConfig] and converts the configuration to the command
 	// environment variables for this language
-	Configuration(config Config) []string
+	Configuration(config LibraryConfig) []string
 
 	// Name returns the name of the processor used for telemetry, identification, etc.
 	Name() string
@@ -102,28 +102,38 @@ type IgnoredArguments struct {
 	PHP    []string `yaml:"PHP"`
 }
 
+type InjectConfig struct {
+	IgnoredArguments     IgnoredArguments
+	InstallerPackagePath string
+	DebRpmPackagePath    string
+	ImmediateTelemetry   bool
+	TelemetryURL         string
+	Platform             ContainerEnv
+}
+
 type CommandLineEvaluator struct {
 	Logger           *zap.Logger
 	Processors       []LangProcessor
 	IgnoredArguments IgnoredArguments
 	TelClient        *telemetry.InstruTelClient
+	IC               InjectConfig
 }
 
-func NewCommandLineEvaluator(logger *zap.Logger, ignoredArguments IgnoredArguments) CommandLineEvaluator {
+func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig) CommandLineEvaluator {
 	cle := CommandLineEvaluator{
 		Logger: logger,
 		Processors: []LangProcessor{
-			Java{logger},
-			Node{logger},
-			Python{logger},
-			DotNet{logger},
-			Ruby{logger},
-			PHP{logger},
-			BuildPackJava{Java{logger}},
-			PythonScript{Python{logger}},
-			RubyScript{Ruby{logger}},
-			DotNetBinary{DotNet{logger}},
-			PHPScript{PHP{logger}},
+			Java{logger, ic},
+			Node{logger, ic},
+			Python{logger, ic},
+			DotNet{logger, ic},
+			Ruby{logger, ic},
+			PHP{logger, ic},
+			BuildPackJava{Java{logger, ic}},
+			PythonScript{Python{logger, ic}},
+			RubyScript{Ruby{logger, ic}},
+			DotNetBinary{DotNet{logger, ic}},
+			PHPScript{PHP{logger, ic}},
 		},
 		TelClient: telemetry.NewClient(
 			telemetry.ClientConfig{
@@ -132,7 +142,7 @@ func NewCommandLineEvaluator(logger *zap.Logger, ignoredArguments IgnoredArgumen
 			},
 			logger,
 		),
-		IgnoredArguments: ignoredArguments,
+		IC: ic,
 	}
 	return cle
 }
@@ -172,7 +182,7 @@ func UpdateEnvs(oldEnvs []string, newEnvs []string) []string {
 	return retEnv
 }
 
-func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, pi ProcessInfo, cr ConfigReader) (_ ProcessInfoResult, err error) {
+func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, pi ProcessInfo, cr ConfigReader) (res ProcessInfoResult, err error) {
 	config, err := cr.GetConfig(ctx, props)
 	if err != nil {
 		return ProcessInfoResult{}, fmt.Errorf("error loading config: %w", err)

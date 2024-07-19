@@ -19,8 +19,8 @@ type DocumentConfigReader struct {
 const maxFileSize = 100 * 1024 // 100K
 
 // GetConfig pulls the configuration for a service from local disk and applies it to the corresponding Process.
-func (dcr DocumentConfigReader) GetConfig(ctx context.Context, props ConfigProps) (Config, error) {
-	var config Config
+func (dcr DocumentConfigReader) GetConfig(ctx context.Context, props ConfigProps) (LibraryConfig, error) {
+	var config LibraryConfig
 	fullPath, err := dcr.ConfigPath(props)
 	if err != nil {
 		return config, err
@@ -84,8 +84,8 @@ func readFile(fullPath string) ([]byte, error) {
 	return data, nil
 }
 
-func yamlProcessor(data []byte) (Config, error) {
-	config := Config{
+func yamlProcessor(data []byte) (LibraryConfig, error) {
+	config := LibraryConfig{
 		OverrideEnvVars: true,
 	}
 	err := yaml.Unmarshal(data, &config)
@@ -98,7 +98,7 @@ type MultiConfigReader struct {
 
 var ErrNoConfig = errors.New("no valid config")
 
-func (mcr MultiConfigReader) GetConfig(ctx context.Context, props ConfigProps) (Config, error) {
+func (mcr MultiConfigReader) GetConfig(ctx context.Context, props ConfigProps) (LibraryConfig, error) {
 	var me error
 	for _, v := range mcr.CRs {
 		config, err := v.GetConfig(ctx, props)
@@ -109,7 +109,7 @@ func (mcr MultiConfigReader) GetConfig(ctx context.Context, props ConfigProps) (
 		me = multierr.Append(me, err)
 	}
 	me = multierr.Append(me, ErrNoConfig)
-	return Config{}, me
+	return LibraryConfig{}, me
 }
 
 func (mcr MultiConfigReader) ConfigPaths(props ConfigProps) ([]string, error) {
@@ -155,9 +155,6 @@ func BuildConfigReader(logger *zap.Logger, location string) ConfigReader {
 	case "BASIC":
 		logger.Debug("basic config found")
 		return DefaultConfigReader{}
-	case "BLOB":
-		logger.Debug("blob config found", zap.String("url", url))
-		return BucketConfigReader{Url: url}
 	case "LOCAL":
 		logger.Debug("local config found", zap.String("path", url))
 		return DocumentConfigReader{

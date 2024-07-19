@@ -35,3 +35,4 @@ chkwtmp
 chklastlog
 chkutmp
 ifpromisc
+emctl

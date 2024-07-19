@@ -42,20 +42,18 @@ func (t testConfigPropsFinder) FindEnvAndService(pi preload_go.ProcessInfo) (pre
 }
 
 func TestProcessor_Process(t *testing.T) {
-	tmpDebRPMBasePath := t.TempDir()
-	prevPath := preload_go.DebRPMBasePath
-	prevLibPath := preload_go.DebRPMLibraryPath
-	preload_go.DebRPMBasePath = tmpDebRPMBasePath
-	preload_go.DebRPMLibraryPath = filepath.Join(tmpDebRPMBasePath, "library")
-
+	debRpmTmpDir := t.TempDir()
+	ic := preload_go.InjectConfig{
+		IgnoredArguments:   preload_go.IgnoredArguments{},
+		Platform:           preload_go.ContainerEnvDocker,
+		TelemetryURL:       "",
+		ImmediateTelemetry: true,
+		DebRpmPackagePath:  debRpmTmpDir,
+	}
 	// create directories for the libraries
 	for _, lang := range []string{"java", "python", "ruby", "nodejs", "dotnet"} {
-		_ = os.MkdirAll(filepath.Join(preload_go.DebRPMLibraryPath, lang), 0755)
+		_ = os.MkdirAll(filepath.Join(debRpmTmpDir, lang), 0755)
 	}
-	defer func() {
-		preload_go.DebRPMBasePath = prevPath
-		preload_go.DebRPMLibraryPath = prevLibPath
-	}()
 
 	p := Processor{
 		Logger: zap.NewNop(),
@@ -63,7 +61,7 @@ func TestProcessor_Process(t *testing.T) {
 			Cfg:               GetDefaultConfig(),
 			ConfigReader:      preload_go.DefaultConfigReader{},
 			Logger:            zap.NewNop(),
-			CLE:               preload_go.NewCommandLineEvaluator(zap.NewNop(), preload_go.IgnoredArguments{}),
+			CLE:               preload_go.NewCommandLineEvaluator(zap.NewNop(), ic),
 			ConfigPropsFinder: testConfigPropsFinder{},
 		},
 	}
@@ -105,7 +103,7 @@ func TestProcessor_Process(t *testing.T) {
 						"DD_VERSION=1.0",
 						"DD_TAGS=_dd.inject:true",
 						"DD_INJECTION_ENABLED=tracer",
-						fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", tmpDebRPMBasePath),
+						fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", debRpmTmpDir),
 					},
 					Args: []string{"java", "-jar", "Foo.jar"},
 				},
@@ -114,9 +112,9 @@ func TestProcessor_Process(t *testing.T) {
 				},
 				Mounts: []specs.Mount{
 					{
-						Destination: tmpDebRPMBasePath,
+						Destination: debRpmTmpDir,
 						Type:        "none",
-						Source:      tmpDebRPMBasePath,
+						Source:      debRpmTmpDir,
 						Options:     []string{"bind", "ro"},
 					},
 					{
@@ -180,9 +178,9 @@ func TestProcessor_Process(t *testing.T) {
 						Options:     []string{"bind", "ro"},
 					},
 					{
-						Destination: tmpDebRPMBasePath,
+						Destination: debRpmTmpDir,
 						Type:        "none",
-						Source:      tmpDebRPMBasePath,
+						Source:      debRpmTmpDir,
 						Options:     []string{"bind", "ro"},
 					},
 				},

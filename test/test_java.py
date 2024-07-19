@@ -2,6 +2,7 @@ import pytest
 
 from .common import DATADOG_INSTALLER_UBUNTU
 from .common import DEBIAN_ADD_DATADOG_REPOSITORY
+from .common import parse_docker_base_image
 
 
 def ubuntu_java_image(ubuntu_version):
@@ -24,7 +25,9 @@ RUN apt-get install -y datadog-apm-library-java
 """
 
 
-@pytest.mark.parametrize("library_dockerfile", [ubuntu_java_image("22.04")])
+@pytest.mark.parametrize(
+    "library_dockerfile", [ubuntu_java_image("22.04")], ids=parse_docker_base_image
+)
 def test_library_injected(build_library_image, library_dockerfile):
     # Java commands without a jar or module fail with an exit code of 1
     logs = build_library_image.run(
@@ -38,7 +41,11 @@ def test_library_injected(build_library_image, library_dockerfile):
     assert b"datadog.trace" in logs
 
 
-@pytest.mark.parametrize("library_dockerfile", [injector_oci_java_migration("22.04")])
+@pytest.mark.parametrize(
+    "library_dockerfile",
+    [injector_oci_java_migration("22.04")],
+    ids=parse_docker_base_image,
+)
 def test_java_oci_migration(build_library_image, library_dockerfile):
     logs = build_library_image.run(
         [
@@ -51,7 +58,9 @@ def test_java_oci_migration(build_library_image, library_dockerfile):
     assert b"datadog.trace" in logs
 
 
-@pytest.mark.parametrize("library_dockerfile", [ubuntu_java_image("22.04")])
+@pytest.mark.parametrize(
+    "library_dockerfile", [ubuntu_java_image("22.04")], ids=parse_docker_base_image
+)
 def test_mvn_configuration_default(build_library_image, library_dockerfile):
     logs = build_library_image.run(
         [
