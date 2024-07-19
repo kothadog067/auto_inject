@@ -18,7 +18,41 @@ const (
 	configSources = "DD_CONFIG_SOURCES"
 )
 
-func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.Logger) error {
+type injectCommandHook struct {
+	onCreateInjectConfig func(*InjectConfig)
+	onCreateCLE          func(*CommandLineEvaluator)
+}
+
+func applyHook[T any](f func(*T), val *T) {
+	if f != nil {
+		f(val)
+	}
+}
+
+func (i *injectCommandHook) applyOpts(opts []injectCommandHookOpt) *injectCommandHook {
+	for _, o := range opts {
+		o(i)
+	}
+	return i
+
+}
+
+type injectCommandHookOpt func(*injectCommandHook)
+
+func WithInjectConfigHook(f func(*InjectConfig)) injectCommandHookOpt {
+	return func(i *injectCommandHook) {
+		i.onCreateInjectConfig = f
+	}
+}
+
+func WithCLEHook(f func(*CommandLineEvaluator)) injectCommandHookOpt {
+	return func(i *injectCommandHook) {
+		i.onCreateCLE = f
+	}
+}
+
+func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.Logger, opts ...injectCommandHookOpt) error {
+	hook := (&injectCommandHook{}).applyOpts(opts)
 	ctx := context.Background()
 	if len(args) < 2 {
 		return fmt.Errorf("invalid number of args, at least 2 args (libc, filename) are required; got %d", len(args))
@@ -66,14 +100,18 @@ func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.
 	}
 
 	injectConfig := InjectConfig{
-		TelemetryURL:         telemetryURL(logger), // read from ENV
+		TelemetryURL:         agentURLFromEnv(logger),
 		ImmediateTelemetry:   false,
 		Platform:             telemetry.PlatformFromEnv(),
 		IgnoredArguments:     cfg.IgnoredArguments,
 		InstallerPackagePath: DatadogInstallerBase,
 		DebRpmPackagePath:    DebRPMLibraryPath,
 	}
+	applyHook(hook.onCreateInjectConfig, &injectConfig)
+
 	cle := NewCommandLineEvaluator(logger, injectConfig)
+	applyHook(hook.onCreateCLE, &cle)
+
 	p := Processor{
 		Logger:       logger,
 		ConfigReader: cr,

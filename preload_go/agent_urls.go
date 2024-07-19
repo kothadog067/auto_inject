@@ -10,6 +10,7 @@ import (
 
 func agentURLFromEnv(logger *zap.Logger) *url.URL {
 	if agentURL := os.Getenv("DD_TRACE_AGENT_URL"); agentURL != "" {
+		logger.Debug("url", zap.String("url", agentURL))
 		u, err := url.Parse(agentURL)
 		if err != nil {
 			logger.Warn("Failed to parse DD_TRACE_AGENT_URL", zap.Error(err))
@@ -45,18 +46,14 @@ func agentURLFromEnv(logger *zap.Logger) *url.URL {
 		return httpURL
 	}
 
-	if _, err := os.Stat(UnixDomainSocketPath); err != nil {
+	if _, err := os.Stat(UnixDomainSocketPath); err == nil {
 		return &url.URL{
 			Scheme: "unix",
 			Path:   UnixDomainSocketPath,
 		}
 	}
-	return httpURL
-}
 
-func telemetryURL(logger *zap.Logger) string {
-	agentURL := agentURLFromEnv(logger)
-	return agentURL.Scheme + "://" + agentURL.Host + "/telemetry/proxy/api/v2/apmtelemetry"
+	return httpURL
 }
 
 // defaultDogstatsdAddr returns the default connection address for Dogstatsd.

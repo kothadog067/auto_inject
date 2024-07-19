@@ -24,7 +24,6 @@ import (
 func TestDefaultConfigurator_Config(t *testing.T) {
 	logger := zap.NewNop()
 	ic := preload_go.InjectConfig{
-		TelemetryURL:       "",
 		ImmediateTelemetry: true,
 		Platform:           telemetry.Docker,
 		IgnoredArguments:   preload_go.IgnoredArguments{},
@@ -310,7 +309,6 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 		_ = os.MkdirAll(filepath.Join(tmpDir, lang), 0755)
 	}
 	ic := preload_go.InjectConfig{
-		TelemetryURL:       "",
 		ImmediateTelemetry: true,
 		Platform:           telemetry.Docker,
 		IgnoredArguments:   preload_go.IgnoredArguments{},
