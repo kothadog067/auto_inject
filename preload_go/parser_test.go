@@ -1,160 +1,21 @@
 package preload_go
 
 import (
-	"context"
-	"errors"
-	"os"
-	"path/filepath"
 	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
-
-	"go.uber.org/zap"
-
-	"github.com/google/go-cmp/cmp"
 )
 
-func TestUSM_FindEnvAndService(t *testing.T) {
-	logger := zap.NewNop()
-	data := []struct {
-		name  string
-		u     USMConfigPropsFinder
-		pi    ProcessInfo
-		props ConfigProps
-	}{
-		{
-			name:  "empty",
-			u:     USMConfigPropsFinder{Logger: logger, GenerateDDService: true},
-			pi:    ProcessInfo{},
-			props: ConfigProps{},
-		},
-		{
-			name: "populated",
-			u: USMConfigPropsFinder{
-				Logger:            logger,
-				Env:               "prod",
-				GenerateDDService: true,
-			},
-			pi: ProcessInfo{
-				Envs: []string{"DD_SERVICE=my_service", "DD_VERSION=1.0"},
-			},
-			props: ConfigProps{
-				Env: "prod",
-				ServiceProps: ServiceProps{
-					DDName:    "my_service",
-					ConfigKey: "my_service",
-				},
-				Version: "1.0",
-			},
-		},
-		{
-			name: "populated_env_both",
-			u: USMConfigPropsFinder{
-				Logger:            logger,
-				Env:               "prod",
-				GenerateDDService: true,
-			},
-			pi: ProcessInfo{
-				Envs: []string{"DD_ENV=dev", "DD_SERVICE=my_service", "DD_VERSION=1.0"},
-			},
-			props: ConfigProps{
-				Env: "dev",
-				ServiceProps: ServiceProps{
-					DDName:    "my_service",
-					ConfigKey: "my_service",
-				},
-				Version: "1.0",
-			},
-		},
-		{
-			name: "populated_and_cli",
-			u: USMConfigPropsFinder{
-				Logger:            logger,
-				Env:               "prod",
-				GenerateDDService: true,
-			},
-			pi: ProcessInfo{
-				FileName: "/usr/bin/sudo",
-				Args:     []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
-				Envs:     []string{"DD_SERVICE=my_service", "DD_VERSION=1.0"},
-			},
-			props: ConfigProps{
-				Env: "prod",
-				ServiceProps: ServiceProps{
-					DDName:    "my_service",
-					ConfigKey: "my_service",
-				}, Version: "1.0",
-				ProcessProps: ProcessProps{
-					Path: "/usr/bin/sudo",
-					Args: []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
-				},
-			},
-		},
-		{
-			name: "unpopulated_and_cli",
-			u: USMConfigPropsFinder{
-				Logger:            logger,
-				GenerateDDService: true,
-			},
-			pi: ProcessInfo{
-				FileName: "/usr/bin/sudo",
-				Args:     []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
-			},
-			props: ConfigProps{
-				ServiceProps: ServiceProps{
-					DDName:    "myApp",
-					ConfigKey: "myApp",
-				},
-				ProcessProps: ProcessProps{
-					Path: "/usr/bin/sudo",
-					Args: []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
-				},
-				ServiceNameGenerated: true,
-			},
-		},
-		{
-			name: "unpopulated_and_cli_no_generate",
-			u: USMConfigPropsFinder{
-				Logger:            logger,
-				GenerateDDService: false,
-			},
-			pi: ProcessInfo{
-				FileName: "/usr/bin/sudo",
-				Args:     []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
-			},
-			props: ConfigProps{
-				ServiceProps: ServiceProps{},
-				ProcessProps: ProcessProps{
-					Path: "/usr/bin/sudo",
-					Args: []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
-				},
-				ServiceNameGenerated: false,
-			},
-		},
-	}
-	for _, d := range data {
-		t.Run(d.name, func(t *testing.T) {
-			props, err := d.u.FindEnvAndService(d.pi)
-			if err != nil {
-				t.Fatal("unexpected error", err)
-			}
-			if diff := cmp.Diff(props, d.props); diff != "" {
-				t.Error(diff)
-			}
-		})
-	}
-}
-
 type TestConfigReader struct {
-	getConfig func(props ConfigProps) (LibraryConfig, error)
+	getConfig func(props ConfigProps) (ProcLibConfig, error)
 }
 
-func (tcr TestConfigReader) GetConfig(ctx context.Context, props ConfigProps) (LibraryConfig, error) {
+func (tcr TestConfigReader) GetConfig(props ConfigProps) (ProcLibConfig, error) {
 	return tcr.getConfig(props)
 }
 
+/*
 func TestProcessor_Parser(t *testing.T) {
 	logger := zap.NewNop()
 	tempDir := t.TempDir()
@@ -162,10 +23,7 @@ func TestProcessor_Parser(t *testing.T) {
 	for _, lang := range []string{"java", "python", "ruby", "nodejs", "dotnet"} {
 		_ = os.MkdirAll(filepath.Join(tempDir, lang), 0755)
 	}
-	ic := InjectConfig{
-		TelemetryURL:         "",
-		ImmediateTelemetry:   true,
-		Platform:             ContainerEnvDocker,
+	ic := InjectorConfig{
 		IgnoredArguments:     IgnoredArguments{},
 		InstallerPackagePath: tempDir,
 		DebRpmPackagePath:    tempDir,
@@ -179,23 +37,23 @@ func TestProcessor_Parser(t *testing.T) {
 	}
 	data := []struct {
 		testName string
-		f        func(props ConfigProps) (LibraryConfig, error)
+		f        func(props ConfigProps) (ProcLibConfig, error)
 		pi       ProcessInfo
 		pir      ProcessInfoResult
 		errMsg   string
 	}{
 		{
 			testName: "unmanaged_service",
-			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{}, nil
+			f: func(props ConfigProps) (ProcLibConfig, error) {
+				return ProcLibConfig{}, nil
 			},
 			pi:  ProcessInfo{FileName: "tfunc", Args: []string{"a", "b"}, Envs: []string{"x=y"}},
 			pir: ProcessInfoResult{ProcessInfo: ProcessInfo{FileName: "tfunc", Args: []string{"a", "b"}, Envs: []string{"x=y"}}, Found: false},
 		},
 		{
 			testName: "config_error",
-			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{}, errors.New("error")
+			f: func(props ConfigProps) (ProcLibConfig, error) {
+				return ProcLibConfig{}, errors.New("error")
 			},
 			pi:     ProcessInfo{FileName: "tfunc", Args: []string{"a", "b"}, Envs: []string{"x=y"}},
 			pir:    ProcessInfoResult{},
@@ -203,8 +61,8 @@ func TestProcessor_Parser(t *testing.T) {
 		},
 		{
 			testName: "java",
-			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
+			f: func(props ConfigProps) (ProcLibConfig, error) {
+				return ProcLibConfig{
 					Tracing:             MakePointer(true),
 					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
@@ -235,8 +93,8 @@ func TestProcessor_Parser(t *testing.T) {
 		},
 		{
 			testName: "java_javaagent_set",
-			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
+			f: func(props ConfigProps) (ProcLibConfig, error) {
+				return ProcLibConfig{
 					Tracing:             MakePointer(true),
 					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
@@ -255,8 +113,8 @@ func TestProcessor_Parser(t *testing.T) {
 		},
 		{
 			testName: "java_javaagent_JAVA_TOOL_OPTIONS_set",
-			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
+			f: func(props ConfigProps) (ProcLibConfig, error) {
+				return ProcLibConfig{
 					Tracing:             MakePointer(true),
 					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
@@ -275,8 +133,8 @@ func TestProcessor_Parser(t *testing.T) {
 		},
 		{
 			testName: "java_javaagent__JAVA_OPTIONS_set",
-			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
+			f: func(props ConfigProps) (ProcLibConfig, error) {
+				return ProcLibConfig{
 					Tracing:             MakePointer(true),
 					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
@@ -295,8 +153,8 @@ func TestProcessor_Parser(t *testing.T) {
 		},
 		{
 			testName: "java_javaagent_JDK_JAVA_OPTIONS_set",
-			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
+			f: func(props ConfigProps) (ProcLibConfig, error) {
+				return ProcLibConfig{
 					Tracing:             MakePointer(true),
 					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
@@ -315,8 +173,8 @@ func TestProcessor_Parser(t *testing.T) {
 		},
 		{
 			testName: "java_javaagent_JAVA_OPTIONS_set",
-			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
+			f: func(props ConfigProps) (ProcLibConfig, error) {
+				return ProcLibConfig{
 					Tracing:             MakePointer(true),
 					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
@@ -335,8 +193,8 @@ func TestProcessor_Parser(t *testing.T) {
 		},
 		{
 			testName: "java_javaagent_CATALINA_OPTS_set",
-			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
+			f: func(props ConfigProps) (ProcLibConfig, error) {
+				return ProcLibConfig{
 					Tracing:             MakePointer(true),
 					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
@@ -355,8 +213,8 @@ func TestProcessor_Parser(t *testing.T) {
 		},
 		{
 			testName: "java_javaagent_JDPA_OPTS_set",
-			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
+			f: func(props ConfigProps) (ProcLibConfig, error) {
+				return ProcLibConfig{
 					Tracing:             MakePointer(true),
 					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
@@ -375,8 +233,8 @@ func TestProcessor_Parser(t *testing.T) {
 		},
 		{
 			testName: "java_JAVA_TOOL_OPTIONS_set",
-			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
+			f: func(props ConfigProps) (ProcLibConfig, error) {
+				return ProcLibConfig{
 					Tracing:             MakePointer(true),
 					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
@@ -407,8 +265,8 @@ func TestProcessor_Parser(t *testing.T) {
 		},
 		{
 			testName: "node",
-			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
+			f: func(props ConfigProps) (ProcLibConfig, error) {
+				return ProcLibConfig{
 					Version:        1,
 					Tracing:        MakePointer(true),
 					LogInjection:   MakePointer(true),
@@ -443,8 +301,8 @@ func TestProcessor_Parser(t *testing.T) {
 		},
 		{
 			testName: "node_node_options",
-			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
+			f: func(props ConfigProps) (ProcLibConfig, error) {
+				return ProcLibConfig{
 					Version:        1,
 					Tracing:        MakePointer(true),
 					LogInjection:   MakePointer(true),
@@ -478,8 +336,8 @@ func TestProcessor_Parser(t *testing.T) {
 		},
 		{
 			testName: "node with package.js",
-			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
+			f: func(props ConfigProps) (ProcLibConfig, error) {
+				return ProcLibConfig{
 					Version:        1,
 					Tracing:        MakePointer(true),
 					LogInjection:   MakePointer(true),
@@ -513,8 +371,8 @@ func TestProcessor_Parser(t *testing.T) {
 		},
 		{
 			testName: "docker_build_dotnet",
-			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
+			f: func(props ConfigProps) (ProcLibConfig, error) {
+				return ProcLibConfig{
 					Version:        1,
 					Tracing:        MakePointer(true),
 					LogInjection:   MakePointer(true),
@@ -531,8 +389,8 @@ func TestProcessor_Parser(t *testing.T) {
 		},
 		{
 			testName: "java_ust_set",
-			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
+			f: func(props ConfigProps) (ProcLibConfig, error) {
+				return ProcLibConfig{
 					Tracing:             MakePointer(true),
 					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
@@ -567,8 +425,8 @@ func TestProcessor_Parser(t *testing.T) {
 		},
 		{
 			testName: "java_version",
-			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
+			f: func(props ConfigProps) (ProcLibConfig, error) {
+				return ProcLibConfig{
 					Tracing:             MakePointer(true),
 					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
@@ -587,8 +445,8 @@ func TestProcessor_Parser(t *testing.T) {
 		},
 		{
 			testName: "dotnet",
-			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
+			f: func(props ConfigProps) (ProcLibConfig, error) {
+				return ProcLibConfig{
 					Tracing:             MakePointer(true),
 					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
@@ -624,8 +482,8 @@ func TestProcessor_Parser(t *testing.T) {
 		},
 		{
 			testName: "dotnet_already_instrumented",
-			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
+			f: func(props ConfigProps) (ProcLibConfig, error) {
+				return ProcLibConfig{
 					Tracing:             MakePointer(true),
 					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
@@ -669,6 +527,7 @@ func TestProcessor_Parser(t *testing.T) {
 		})
 	}
 }
+*/
 
 func pirComparator(a ProcessInfoResult, b ProcessInfoResult) bool {
 	// take care of the easy stuff

@@ -1,22 +1,21 @@
 package preload_go
 
 import (
-	"context"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
 )
 
 func TestMultiServiceConfigReader_GetConfig(t *testing.T) {
-	config1 := LibraryConfig{
-		RuntimeMetrics: MakePointer(true),
+	config1 := ProcLibConfig{
+		RuntimeMetricsEnabled: MakePointer(true),
 	}
-	config2 := LibraryConfig{
-		RuntimeMetrics: MakePointer(false),
+	config2 := ProcLibConfig{
+		RuntimeMetricsEnabled: MakePointer(false),
 	}
-	config3 := LibraryConfig{}
+	config3 := ProcLibConfig{}
 	reader := DefaultConfigReader{}
-	defaultConfig, _ := reader.GetConfig(context.Background(), ConfigProps{})
+	defaultConfig, _ := reader.GetConfig(ConfigProps{})
 	micr := MultiServiceConfigReader{
 		ServiceConfigs: []NamedConfig{
 			{
@@ -38,7 +37,7 @@ func TestMultiServiceConfigReader_GetConfig(t *testing.T) {
 		name   string
 		path   string
 		args   []string
-		config LibraryConfig
+		config ProcLibConfig
 	}{
 		{
 			name:   "full",
@@ -67,7 +66,7 @@ func TestMultiServiceConfigReader_GetConfig(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			cfg, _ := micr.GetConfig(context.Background(), ConfigProps{
+			cfg, _ := micr.GetConfig(ConfigProps{
 				Env:          "",
 				ServiceProps: ServiceProps{},
 				Version:      "",

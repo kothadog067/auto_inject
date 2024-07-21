@@ -34,7 +34,7 @@ type TelemetryClient struct {
 func NewTelemetryClient(logger *zap.Logger, tags []string) *TelemetryClient {
 	return &TelemetryClient{
 		client: telemetry.NewClient(telemetry.ClientConfig{
-			URL:                  telemetry.DefaultURL,
+			URL:                  telemetryURL(logger),
 			UnixDomainSocketPath: UnixDomainSocketPath,
 		},
 			logger,

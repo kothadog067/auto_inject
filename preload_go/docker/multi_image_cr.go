@@ -1,7 +1,6 @@
 package docker
 
 import (
-	"context"
 	"strings"
 
 	"github.com/datadog/preload_go"
@@ -12,7 +11,7 @@ type MultiImageConfigReader struct {
 	Default      preload_go.ConfigReader
 }
 
-func (m MultiImageConfigReader) GetConfig(ctx context.Context, props preload_go.ConfigProps) (preload_go.LibraryConfig, error) {
+func (m MultiImageConfigReader) GetConfig(props preload_go.ConfigProps) (preload_go.ProcLibConfig, error) {
 	// check to see if there's a config in there for:
 	//  - the full name of an image with tag
 	//  - the short name of an image with tag
@@ -35,7 +34,7 @@ func (m MultiImageConfigReader) GetConfig(ctx context.Context, props preload_go.
 
 	// didn't find anything, just use the default
 	if m.Default == nil {
-		return preload_go.LibraryConfig{}, preload_go.ErrNoConfigFound
+		return preload_go.ProcLibConfig{}, preload_go.ErrNoConfigFound
 	}
-	return m.Default.GetConfig(ctx, props)
+	return m.Default.GetConfig(props)
 }

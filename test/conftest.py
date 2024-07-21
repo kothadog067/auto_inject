@@ -304,7 +304,7 @@ def library_dockerfile():
 def build_library_image(request, build_inject_image, library_dockerfile, log_dir):
     dockerfile_hash = hashlib.md5(library_dockerfile.encode()).hexdigest()[0:8]
     image_name = f"inject-base-library-{dockerfile_hash}"
-    test_name = base64.urlsafe_b64encode(request.node.name.encode())
+    test_name = base64.urlsafe_b64encode(request.node.name.encode()).decode()
     log_file_name = log_dir / f"{test_name}.log"
     yield build_inject_image(
         image_name,

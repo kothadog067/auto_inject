@@ -1,7 +1,6 @@
 package preload_go
 
 import (
-	"context"
 	"errors"
 	"regexp"
 	"strings"
@@ -16,7 +15,7 @@ var (
 	ErrNoConfigFound = errors.New("no config found")
 )
 
-func (m MultiServiceConfigReader) GetConfig(ctx context.Context, props ConfigProps) (LibraryConfig, error) {
+func (m MultiServiceConfigReader) GetConfig(props ConfigProps) (ProcLibConfig, error) {
 	// for now, treat each name as a regex
 	// take the file name, replace the first argument in the args with it (so you get the full path)
 	// and then join the args with a space, and run the regex against it
@@ -32,7 +31,7 @@ func (m MultiServiceConfigReader) GetConfig(ctx context.Context, props ConfigPro
 
 	// didn't find anything, just use the default
 	if m.Default == nil {
-		return LibraryConfig{}, ErrNoConfigFound
+		return ProcLibConfig{}, ErrNoConfigFound
 	}
-	return m.Default.GetConfig(ctx, props)
+	return m.Default.GetConfig(props)
 }

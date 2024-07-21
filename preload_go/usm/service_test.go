@@ -8,6 +8,7 @@ package usm
 import (
 	"archive/zip"
 	"errors"
+	"fmt"
 	"io/fs"
 	"path"
 	"testing"
@@ -483,6 +484,7 @@ func TestExtractServiceMetadata(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			meta, ok := ExtractServiceMetadata(zap.NewNop(), tt.cmdline, tt.envs)
+			fmt.Printf("meta: %v\n", meta)
 			if len(tt.expectedServiceTag) == 0 {
 				require.False(t, ok)
 			} else {

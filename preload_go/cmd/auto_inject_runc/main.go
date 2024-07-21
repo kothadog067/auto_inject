@@ -41,7 +41,7 @@ func main() {
 
 	cr := buildConfigReader(logger, cfg)
 
-	cle := preload_go.NewCommandLineEvaluator(logger, preload_go.InjectConfig{
+	cle := preload_go.NewCommandLineEvaluator(logger, preload_go.InjectorConfig{
 		TelemetryURL:         "http://localhost/telemetry/proxy/api/v2/apmtelemetry",
 		ImmediateTelemetry:   false,
 		Platform:             preload_go.ContainerEnvDocker,

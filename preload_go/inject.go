@@ -1,11 +1,15 @@
 package preload_go
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"strings"
+
+	"github.com/bmatcuk/doublestar/v4"
+
+	"github.com/datadog/preload_go/usm"
 
 	"github.com/vmihailenco/msgpack/v5"
 	"go.uber.org/zap"
@@ -18,48 +22,97 @@ const (
 	configSources = "DD_CONFIG_SOURCES"
 )
 
-func InjectCmd(ctx context.Context, args []string, inEnvp []string, cfg InjectionConfig, tc TelemetryClientInterface, logger *zap.Logger) (err error) {
-	var res ProcessInfoResult
-	defer func() {
-		ti := telemetry.TelemetryInfo{
-			Ti: telemetry.TracerInfo{
-				Language:      res.LibraryInfo.Name,
-				TracerVersion: res.LibraryInfo.Version,
-			},
-			Si: telemetry.ServiceInfo{
-				Service: res.ServiceInfo.Name,
-				Env:     res.ServiceInfo.Env,
-				Version: res.ServiceInfo.Version,
-			},
-		}
+type IgnoredArguments struct {
+	Java   []string `yaml:"Java"`
+	DotNet []string `yaml:"DotNet"`
+	Python []string `yaml:"Python"`
+	Node   []string `yaml:"Node"`
+	Ruby   []string `yaml:"Ruby"`
+	PHP    []string `yaml:"PHP"`
+}
 
-		if err != nil {
-			if e := (MissingLanguageError{}); errors.As(err, &e) {
-				ti.Ti.Language = e.Language
-				tc.Incr(ti, "inject.skip", 1, []string{"reason:" + "missing language"})
-			}
+type LangProcessor interface {
+	// LanguageSupport returns a slice of environment variables that are needed to enable language support
+	LanguageSupport(pi ProcessInfo) ([]string, error)
 
-			if e := (IgnoreError{}); errors.As(err, &e) {
-				ti.Ti.Language = e.LibraryInfo.Name
-				ti.Ti.TracerVersion = e.LibraryInfo.Version
-				tc.Incr(ti, "inject.skip", 1, []string{"reason:" + e.ReasonMsg()})
-				return
-			}
-			if e := (InjectError{}); errors.As(err, &e) {
-				ti.Ti.Language = e.LibraryInfo.Name
-				ti.Ti.TracerVersion = e.LibraryInfo.Version
-				ti.Si.Service = e.ServiceInfo.Name
-				ti.Si.Env = e.ServiceInfo.Env
-				ti.Si.Version = e.ServiceInfo.Version
-				tc.Incr(ti, "inject.error", 1, []string{fmt.Sprintf("reason:%v", e)})
-				return
-			}
-			// TODO error type
-			tc.Incr(ti, "inject.error", 1, []string{"reason:none"})
-			return
-		}
-		tc.Incr(ti, "inject.success", 1, nil)
-	}()
+	// Configuration takes in the loaded [ProcLibConfig] and converts the configuration to the command
+	// environment variables for this language
+	Configuration(config ProcLibConfig) []string
+
+	// Name returns the name of the processor used for telemetry, identification, etc.
+	Name() string
+
+	// Match returns true if the process is a match for this language
+	Match(props ConfigProps, pi ProcessInfo) bool
+
+	// InstallationLocation returns the location where the tracer library is installed on the host file system
+	InstallationLocation() string
+	Version() string
+	Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreReason
+
+	// HasUserDefinedService returns false if the service name is specified for this process else true
+	HasUserDefinedService(args []string, envs []string) bool
+}
+
+type InjectError struct {
+	Reason      string
+	LibraryInfo LibraryInfo
+	ServiceInfo ServiceInfo
+}
+
+func (ie InjectError) Error() string {
+	return fmt.Sprintf("error injecting %s:%s sdk: %s", ie.LibraryInfo.Name, ie.LibraryInfo.Version, ie.Reason)
+}
+
+type MissingLanguageError struct {
+	LibraryInfo LibraryInfo
+}
+
+func (mle MissingLanguageError) Error() string {
+	return fmt.Sprintf("%s: no library package found", mle.LibraryInfo.Name)
+}
+
+type IgnoreReason int
+
+const (
+	IgnoreReasonNone                IgnoreReason = iota
+	IgnoreReasonNotInstalled        IgnoreReason = iota
+	IgnoreReasonUserProc            IgnoreReason = iota
+	IgnoreReasonUserArg             IgnoreReason = iota
+	IgnoreReasonBuiltin             IgnoreReason = iota
+	IgnoreReasonBuiltinProc         IgnoreReason = iota
+	IgnoreReasonAlreadyInstrumented IgnoreReason = iota
+)
+
+type IgnoreError struct {
+	LibraryInfo LibraryInfo
+	Reason      IgnoreReason
+}
+
+func (ie IgnoreError) Error() string {
+	return fmt.Sprintf("skipping due to ignore rules for language %s", ie.LibraryInfo.Name)
+}
+
+func (ie IgnoreError) ReasonMsg() string {
+	if ie.Reason == IgnoreReasonUserProc {
+		return "user_proc"
+	}
+	if ie.Reason == IgnoreReasonUserArg {
+		return "user_args"
+	}
+	if ie.Reason == IgnoreReasonBuiltinProc {
+		return "builtin_proc"
+	}
+	if ie.Reason == IgnoreReasonBuiltin {
+		return "builtin"
+	}
+	if ie.Reason == IgnoreReasonAlreadyInstrumented {
+		return "already_instrumented"
+	}
+	return "unknown"
+}
+
+func InjectCmd(args []string, inEnvp []string, ic InjectorConfig, tc TelemetryClientInterface, logger *zap.Logger) (err error) {
 	if len(args) < 2 {
 		return fmt.Errorf("invalid number of args, at least 2 args (libc, filename) are required; got %d", len(args))
 	}
@@ -70,112 +123,195 @@ func InjectCmd(ctx context.Context, args []string, inEnvp []string, cfg Injectio
 		inArgs = args[2:]
 	}
 	processOutputWriter := os.Stdout
-
 	logger.Debug("arguments", zap.String("inFilename", inFilename), zap.String("libc", string(libc)), zap.Strings("envs", security.FilterEnvs(inEnvp)))
-	// check to see if the inFilename is on the deny list
-	if Deny(inFilename, inArgs) {
-		logger.Debug("not injecting; on deny list")
-		// write output file and exit
-		err = writeProcessOutput(processOutputWriter, nil)
-		if err != nil {
-			return fmt.Errorf("error when writing file: %w", err)
+
+	res, err := Inject(ic, ProcInfo{Args: inArgs, Envs: inEnvp, Libc: libc})
+	ti := telemetry.TelemetryInfo{}
+	if err != nil {
+		// write empty output file
+		e := writeProcessOutput(processOutputWriter, nil)
+		if e != nil {
+			logger.Error("error when writing file", zap.Error(e))
 		}
-		return IgnoreError{
+		if e := (MissingLanguageError{}); errors.As(err, &e) {
+			ti.Ti.Language = e.LibraryInfo.Name
+			tc.Incr(ti, "inject.skip", 1, []string{"reason:" + "missing language"})
+			return
+		}
+
+		if e := (IgnoreError{}); errors.As(err, &e) {
+			ti.Ti.Language = e.LibraryInfo.Name
+			ti.Ti.TracerVersion = e.LibraryInfo.Version
+			tc.Incr(ti, "inject.skip", 1, []string{"reason:" + e.ReasonMsg()})
+			return
+		}
+		if e := (InjectError{}); errors.As(err, &e) {
+			ti.Ti.Language = e.LibraryInfo.Name
+			ti.Ti.TracerVersion = e.LibraryInfo.Version
+			ti.Si.Service = e.ServiceInfo.Name
+			ti.Si.Env = e.ServiceInfo.Env
+			ti.Si.Version = e.ServiceInfo.Version
+			tc.Incr(ti, "inject.error", 1, []string{fmt.Sprintf("reason:%v", e)})
+			return
+		}
+		tc.Incr(ti, "inject.error", 1, []string{"reason:none"})
+		return
+	}
+
+	logger.Debug("results", zap.Strings("envs", security.FilterEnvs(EnvVarsToString(res.EnvsToUpdate))))
+	ti.Ti = telemetry.TracerInfo{
+		Language:      res.LibraryInfo.Name,
+		TracerVersion: res.LibraryInfo.Version,
+	}
+	ti.Si = telemetry.ServiceInfo{
+		Service: res.ServiceInfo.Name,
+		Env:     res.ServiceInfo.Env,
+		Version: res.ServiceInfo.Version,
+	}
+	// write output file
+	err = writeProcessOutput(processOutputWriter, res.EnvsToUpdate)
+	if err != nil {
+		return fmt.Errorf("error when writing result: %w", err)
+	}
+	tc.Incr(ti, "inject.success", 1, nil)
+	return nil
+}
+
+// ProcInfo is information we have about the entity we're injecting into (process, container, etc)
+type ProcInfo struct {
+	Args               []string
+	Envs               []string
+	Libc               LibC
+	ContainerLabels    map[string]string
+	ContainerName      string
+	ContainerShortName string
+	ContainerTag       string
+}
+
+type LibraryInfo struct {
+	Name    string
+	Version string
+}
+
+// InjectResult contains what needs to be injected
+type InjectResult struct {
+	EnvsToUpdate []EnvVar
+	LibraryInfo
+	ServiceInfo
+}
+
+// Inject returns the environment variables that need to be updated to inject the SDK and any additional updated
+// sdk config into the process/container.
+func Inject(ic InjectorConfig, pi ProcInfo) (InjectResult, error) {
+	fileName := pi.Args[0]
+	logger := zap.NewNop()
+
+	// check to see if the inFilename is on the built-in deny list
+	if Deny(fileName, pi.Args[1:]) {
+		return InjectResult{}, IgnoreError{
 			Reason: IgnoreReasonBuiltinProc,
 		}
 	}
 
 	// check to see if the inFilename and args comply with the user deny list patterns
-	if UserIgnoredProcesses(logger, inFilename, cfg.IgnoredProcesses) {
-		logger.Debug("not injecting; on user deny list")
-		// write output file and exit
-		err = writeProcessOutput(processOutputWriter, nil)
-		if err != nil {
-			return fmt.Errorf("error when writing file: %w", err)
-		}
-		return IgnoreError{Reason: IgnoreReasonUserProc}
+	pat, err := isUserIgnoredProcess(fileName, ic.IgnoredProcesses)
+	if err != nil {
+		return InjectResult{}, err
+	}
+	if pat != "" {
+		return InjectResult{}, IgnoreError{Reason: IgnoreReasonUserProc}
 	}
 
-	cr := buildConfigReader(logger, cfg, os.Getenv(configSources))
-	if cr == nil {
-		logger.Debug("not injecting; configuration set to off")
-		// write output file and exit
-		err := writeProcessOutput(processOutputWriter, nil)
-		if err != nil {
-			return fmt.Errorf("error when writing file: %w", err)
-		}
-		return nil
+	langProcs := []LangProcessor{
+		Java{logger, ic},
+		Node{logger, ic},
+		Python{logger, ic},
+		DotNet{logger, ic},
+		Ruby{logger, ic},
+		PHP{logger, ic},
+		BuildPackJava{Java{logger, ic}},
+		PythonScript{Python{logger, ic}},
+		RubyScript{Ruby{logger, ic}},
+		DotNetBinary{DotNet{logger, ic}},
+		PHPScript{PHP{logger, ic}},
 	}
 
-	injectConfig := InjectConfig{
-		TelemetryURL:         telemetryURL(logger), // read from ENV
-		ImmediateTelemetry:   false,
-		Platform:             PlatformFromEnv(),
-		IgnoredArguments:     cfg.IgnoredArguments,
-		InstallerPackagePath: DatadogInstallerBase,
-		DebRpmPackagePath:    DebRPMLibraryPath,
-	}
-	cle := NewCommandLineEvaluator(logger, injectConfig)
-	p := Processor{
-		Logger:       logger,
-		ConfigReader: cr,
-		CLE:          cle,
-		ConfigPropsFinder: USMConfigPropsFinder{
-			Logger:            logger,
-			Env:               cfg.Env,
-			GenerateDDService: cfg.GenerateDDService,
+	// Try to detect the language based on the command line, environment and config.
+	lp, ok := matchProcessor(langProcs, pi)
+	ir := InjectResult{
+		LibraryInfo: LibraryInfo{
+			Name:    lp.Name(),
+			Version: lp.Version(),
 		},
 	}
-	updates, err := p.Parser(ctx, ProcessInfo{Libc: libc, FileName: inFilename, Args: inArgs, Envs: inEnvp})
-	defer func() {
-		if updates.SendTelemetry != nil {
-			updates.SendTelemetry()
-		}
-	}()
-	if err != nil {
-		if e := (IgnoreError{}); errors.As(err, &e) {
-			logger.Debug("skipping", zap.Error(err))
-		} else {
-			logger.Error("error when parsing", zap.Error(err))
-		}
-		// write output file and exit
-		e := writeProcessOutput(processOutputWriter, nil)
-		if e != nil {
-			logger.Error("error when writing file", zap.Error(e))
-		}
-		return fmt.Errorf("error when parsing: %v", err)
+	if !ok {
+		return InjectResult{}, InjectError{Reason: "cannot detect language"}
 	}
-	logger.Debug("results", zap.Strings("envs", security.FilterEnvs(EnvVarsToString(updates.EnvsToUpdate))))
 
-	// write output file
-	err = writeProcessOutput(processOutputWriter, updates.EnvsToUpdate)
-	if err != nil {
-		return fmt.Errorf("error when writing result: %w", err)
+	if !isInstalled(lp.InstallationLocation()) {
+		return InjectResult{}, MissingLanguageError{LibraryInfo: ir.LibraryInfo}
 	}
-	return nil
+
+	if i := lp.Ignore(pi.Args, pi.Envs, ic.IgnoredArguments, ic.FindFile); i != IgnoreReasonNone {
+		return InjectResult{}, IgnoreError{Reason: i, LibraryInfo: ir.LibraryInfo}
+	}
+
+	// TODO, change over ProcessInfo
+	lsEnvs, err := lp.LanguageSupport(ProcessInfo{
+		FileName: pi.Args[0],
+		Libc:     pi.Libc,
+		Args:     pi.Args,
+		Envs:     pi.Envs,
+		FindFile: findFile,
+	})
+	if err != nil {
+		return InjectResult{}, InjectError{
+			Reason:      err.Error(),
+			LibraryInfo: ir.LibraryInfo,
+		}
+	}
+
+	// resolve the library config for this process
+	libCfg, svcAdded := resolveProcLibConfig(logger, ic, lp, pi)
+	if libCfg.Service != nil {
+		ir.ServiceInfo.Name = *libCfg.Service
+	}
+	if libCfg.Env != nil {
+		ir.ServiceInfo.Env = *libCfg.Env
+	}
+	if libCfg.Version != nil {
+		ir.ServiceInfo.Version = *libCfg.Version
+	}
+	// update DD_TAGS with the injected tag before generating envs
+	updateDDTags(&libCfg)
+
+	var envs []string
+	envs = append(envs, lp.Configuration(libCfg)...)
+	envs = append(envs, buildUSTEnvs(libCfg)...)
+	envs = append(envs, buildDDInjectionEnabled(svcAdded))
+	envs = append(envs, lsEnvs...)
+
+	ir.EnvsToUpdate = envVarDelta(pi.Envs, envs)
+	return ir, nil
 }
 
-func buildConfigReader(logger *zap.Logger, cfg InjectionConfig, configSources string) ConfigReader {
-	var cr ConfigReader
-	// if the configSources environment variable was set, use that
-	// if not, use what we have in the config file
-	if configSources != "" {
-		return BuildConfigReader(logger, configSources)
+func updateDDTags(libCfg *ProcLibConfig) {
+	if libCfg.TracingTags == nil {
+		libCfg.TracingTags = []string{}
 	}
-	if cfg.ConfigSources != "" {
-		cr = BuildConfigReader(logger, cfg.ConfigSources)
-	} else {
-		logger.Debug("no config override provided; using default config")
-		cr = DefaultConfigReader{}
-	}
+	libCfg.TracingTags = append(libCfg.TracingTags, "_dd.inject:true")
+}
 
-	if cfg.ServiceConfigs != nil {
-		cr = MultiServiceConfigReader{
-			ServiceConfigs: cfg.ServiceConfigs,
-			Default:        cr,
+func envVarDelta(exitingEnvs []string, envsToAdd []string) []EnvVar {
+	initialEnvs := envSliceToMap(exitingEnvs)
+	updatedVars := make([]EnvVar, 0, len(envsToAdd))
+	for _, e := range envsToAdd {
+		k, v, _ := strings.Cut(e, "=")
+		if oldV, ok := initialEnvs[k]; !ok || oldV != v {
+			updatedVars = append(updatedVars, EnvVar{Key: k, Value: v})
 		}
 	}
-	return cr
+	return updatedVars
 }
 
 type Env struct {
@@ -213,4 +349,166 @@ func PlatformFromEnv() ContainerEnv {
 	}
 
 	return ContainerEnvNone
+}
+
+// isUserIgnoredProcess checks the provided filename against the provided ignore patterns
+// Due to this issue: https://github.com/golang/go/issues/11862 we decided to use doublestar instead of filepath.Match
+func isUserIgnoredProcess(check string, ignoredProcessPatterns []string) (string, error) {
+	for _, v := range ignoredProcessPatterns {
+		match, err := doublestar.PathMatch(v, check)
+		if err != nil {
+			return "", err
+		}
+		if match {
+			return v, err
+		}
+
+	}
+	return "", nil
+}
+
+// TODO: store origin and report service origin in telemetry
+type ProcLibConfig struct {
+	Service *string
+	Env     *string
+	Version *string
+
+	TracingEnabled        *bool
+	LogInjection          *bool
+	HealthMetricsEnabled  *bool
+	RuntimeMetricsEnabled *bool
+
+	TracingSamplingRate            *float64
+	TracingRateLimit               *int
+	TracingTags                    []string
+	TracingServiceMapping          []TracingServiceMapEntry
+	TracingAgentTimeout            *int
+	TracingHeaderTags              []TracingHeaderTagEntry
+	TracingPartialFlushMinSpans    *int
+	TracingDebug                   *bool
+	TracingLogLevel                *string
+	TracingMethods                 []string
+	TracingPropagationStyleInject  []string
+	TracingPropagationStyleExtract []string
+}
+
+type ProcLibConfigEnv struct {
+	Service *string
+	Env     *string
+	Version *string
+	Tags    *[]string
+}
+
+func getProcLibConfigEnv(envs []string) ProcLibConfigEnv {
+	pc := ProcLibConfigEnv{}
+	for _, env := range envs {
+		key, val, _ := strings.Cut(env, "=")
+		switch key {
+		case "DD_SERVICE":
+			pc.Service = &val
+		case "DD_ENV":
+			pc.Env = &val
+		case "DD_VERSION":
+			pc.Version = &val
+		case "DD_TAGS":
+			// TODO: confirm all libs use ','
+			pc.Tags = MakePointer(strings.Split(val, ","))
+		}
+	}
+	return pc
+}
+
+// resolves the library config relevant to the process
+func resolveProcLibConfig(logger *zap.Logger, ic InjectorConfig, lp LangProcessor, pi ProcInfo) (ProcLibConfig, bool) {
+	// Start with the defaults
+	cfg := ProcLibConfig{
+		TracingEnabled:        MakePointer(true),
+		LogInjection:          MakePointer(true),
+		HealthMetricsEnabled:  MakePointer(true),
+		RuntimeMetricsEnabled: MakePointer(true),
+	}
+	if ic.Env != "" {
+		cfg.Env = MakePointer(ic.Env)
+	}
+
+	// env vars override default config
+	cfgEnv := getProcLibConfigEnv(pi.Envs)
+	if cfgEnv.Service != nil {
+		cfg.Service = cfgEnv.Service
+	}
+	if cfgEnv.Env != nil {
+		cfg.Env = cfgEnv.Env
+	}
+	if cfgEnv.Version != nil {
+		cfg.Version = cfgEnv.Version
+	}
+	if cfgEnv.Tags != nil {
+		cfg.TracingTags = *cfgEnv.Tags
+	}
+
+	svcAdded := false
+	// if there isn't a user defined service name then try to extract it from the process using USM
+	if !lp.HasUserDefinedService(pi.Args, pi.Envs) {
+		if meta, ok := usm.ExtractServiceMetadata(logger, pi.Args, pi.Envs); ok {
+			// if it isn't multi-service then set the USM service name
+			if len(meta.Name) > 0 && len(meta.AdditionalNames) == 0 {
+				svcAdded = true
+				cfg.Service = MakePointer(meta.Name)
+				logger.Debug("using usm service name", zap.String("service_name", meta.Name))
+			} else {
+				logger.Debug("not using usm service name due to detected multi-service", zap.String("service_name", meta.Name), zap.Strings("additional_services", meta.AdditionalNames))
+			}
+		}
+	}
+
+	return cfg, svcAdded
+}
+
+func matchProcessor(processors []LangProcessor, pi ProcInfo) (LangProcessor, bool) {
+	for _, p := range processors {
+		// TODO: fix configprops
+		if p.Match(ConfigProps{}, ProcessInfo{Libc: pi.Libc, FileName: pi.Args[0], Args: pi.Args, Envs: pi.Envs, FindFile: findFile}) {
+			return p, true
+		}
+	}
+	return nil, false
+}
+
+func isInstalled(path string) bool {
+	// check to see if path exists
+	// (or at least there is no error when stating it).
+	if _, err := os.Stat(path); err == nil {
+		return true
+	}
+	return false
+}
+
+func buildUSTEnvs(lc ProcLibConfig) []string {
+	envs := make([]string, 0, 4)
+	if lc.Service != nil {
+		envs = append(envs, fmt.Sprintf("DD_SERVICE=%s", *lc.Service))
+	}
+	if lc.Env != nil {
+		envs = append(envs, fmt.Sprintf("DD_ENV=%s", *lc.Env))
+	}
+	if lc.Version != nil {
+		envs = append(envs, fmt.Sprintf("DD_VERSION=%s", *lc.Version))
+	}
+	return envs
+}
+
+func buildDDInjectionEnabled(svcAdded bool) string {
+	// TODO? check and add back sort logic for existing values
+	// possible things that can be specified here
+	// service_name
+	// tracer
+	// profiler (future, not implemented)
+	// asm (future, not implemented)
+	injected := make([]string, 0, 4)
+	// can't get this far without injecting the tracer
+	injected = append(injected, "tracer")
+	if svcAdded {
+		injected = append(injected, "service_name")
+	}
+	return "DD_INJECTION_ENABLED=" + strings.Join(injected, ",")
 }

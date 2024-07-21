@@ -83,7 +83,7 @@ func mergedEnvVars(envs []string, toMerge []envValMerge) ([]string, error) {
 
 type DotNet struct {
 	logger *zap.Logger
-	ic     InjectConfig
+	ic     InjectorConfig
 }
 
 func (d DotNet) Version() string {
@@ -104,8 +104,9 @@ func (d DotNet) Match(_ ConfigProps, pi ProcessInfo) bool {
 	return filepath.Base(pi.FileName) == "dotnet"
 }
 
-func (DotNet) GenerateDDService([]string, []string) bool {
-	return true
+func (DotNet) HasUserDefinedService([]string, []string) bool {
+	// TODO dotnet has a datadog.json
+	return false
 }
 
 const datadogDotNetInstrumented = "Datadog.Trace.ClrProfiler.Native"
@@ -223,13 +224,13 @@ func (d DotNet) LanguageSupport(_ ProcessInfo) ([]string, error) {
 	}, nil
 }
 
-func (DotNet) Configuration(config LibraryConfig) []string {
+func (DotNet) Configuration(config ProcLibConfig) []string {
 	var outEnv []string
 
-	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.Tracing)
+	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.TracingEnabled)
 	outEnv = checkAddVal(outEnv, "DD_LOGS_INJECTION", config.LogInjection)
 	// config.HealthMetrics not supported in .net
-	outEnv = checkAddVal(outEnv, "DD_RUNTIME_METRICS_ENABLED", config.RuntimeMetrics)
+	outEnv = checkAddVal(outEnv, "DD_RUNTIME_METRICS_ENABLED", config.RuntimeMetricsEnabled)
 
 	outEnv = checkAddFloat(outEnv, "DD_TRACE_SAMPLE_RATE", config.TracingSamplingRate)
 	outEnv = checkAddVal(outEnv, "DD_TRACE_RATE_LIMIT", config.TracingRateLimit)
@@ -254,12 +255,6 @@ func (DotNet) Configuration(config LibraryConfig) []string {
 	outEnv = checkAddStringSlice(outEnv, "DD_TRACE_METHODS", config.TracingMethods, ";")
 	outEnv = checkAddStringSlice(outEnv, "DD_PROPAGATION_STYLE_INJECT", config.TracingPropagationStyleInject, ",")
 	outEnv = checkAddStringSlice(outEnv, "DD_PROPAGATION_STYLE_EXTRACT", config.TracingPropagationStyleExtract, ",")
-
-	if config.AdditionalEnvironmentVariables != nil {
-		for _, v := range config.AdditionalEnvironmentVariables {
-			outEnv = append(outEnv, fmt.Sprintf("%s=%s", v.Key, v.Value))
-		}
-	}
 
 	return outEnv
 }
@@ -318,7 +313,7 @@ func validVersion(str string) bool {
 
 type Python struct {
 	logger *zap.Logger
-	ic     InjectConfig
+	ic     InjectorConfig
 }
 
 func (p Python) Version() string {
@@ -344,8 +339,8 @@ func (p Python) Match(_ ConfigProps, pi ProcessInfo) bool {
 	return false
 }
 
-func (Python) GenerateDDService([]string, []string) bool {
-	return true
+func (Python) HasUserDefinedService([]string, []string) bool {
+	return false
 }
 
 func (Python) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreReason {
@@ -388,13 +383,13 @@ func (p Python) LanguageSupport(pi ProcessInfo) ([]string, error) {
 	})
 }
 
-func (Python) Configuration(config LibraryConfig) []string {
+func (Python) Configuration(config ProcLibConfig) []string {
 	var outEnv []string
 
-	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.Tracing)
+	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.TracingEnabled)
 	outEnv = checkAddVal(outEnv, "DD_LOGS_INJECTION", config.LogInjection)
 	// note: this feature is still in beta (not documented in Python)
-	outEnv = checkAddVal(outEnv, "DD_RUNTIME_METRICS_ENABLED", config.RuntimeMetrics)
+	outEnv = checkAddVal(outEnv, "DD_RUNTIME_METRICS_ENABLED", config.RuntimeMetricsEnabled)
 	outEnv = checkAddFloat(outEnv, "DD_TRACE_SAMPLE_RATE", config.TracingSamplingRate)
 	outEnv = checkAddVal(outEnv, "DD_TRACE_RATE_LIMIT", config.TracingRateLimit)
 	outEnv = checkAddStringSlice(outEnv, "DD_TAGS", config.TracingTags, ",")
@@ -413,18 +408,12 @@ func (Python) Configuration(config LibraryConfig) []string {
 	outEnv = checkAddStringSlice(outEnv, "DD_TRACE_PROPAGATION_STYLE_INJECT", config.TracingPropagationStyleInject, ",")
 	outEnv = checkAddStringSlice(outEnv, "DD_TRACE_PROPAGATION_STYLE_EXTRACT", config.TracingPropagationStyleExtract, ",")
 
-	if config.AdditionalEnvironmentVariables != nil {
-		for _, v := range config.AdditionalEnvironmentVariables {
-			outEnv = append(outEnv, fmt.Sprintf("%s=%s", v.Key, v.Value))
-		}
-	}
-
 	return outEnv
 }
 
 type Node struct {
 	logger *zap.Logger
-	ic     InjectConfig
+	ic     InjectorConfig
 }
 
 func (n Node) Version() string {
@@ -451,8 +440,8 @@ func (n Node) Match(_ ConfigProps, pi ProcessInfo) bool {
 	return false
 }
 
-func (Node) GenerateDDService([]string, []string) bool {
-	return true
+func (Node) HasUserDefinedService([]string, []string) bool {
+	return false
 }
 
 func (n Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreReason {
@@ -537,17 +526,17 @@ func (n Node) LanguageSupport(pi ProcessInfo) ([]string, error) {
 	})
 }
 
-func (Node) Configuration(config LibraryConfig) []string {
+func (Node) Configuration(config ProcLibConfig) []string {
 	var outEnv []string
 
 	//if config.ProfilingEnabled {
 	//	outEnv = append(outEnv, "DD_PROFILING_ENABLED=true")
 	//}
 
-	outEnv = checkAddVal(outEnv, "DD_TRACING_ENABLED", config.Tracing)
+	outEnv = checkAddVal(outEnv, "DD_TRACING_ENABLED", config.TracingEnabled)
 	outEnv = checkAddVal(outEnv, "DD_LOGS_INJECTION", config.LogInjection)
 	// config.HealthMetrics not supported in node.js
-	outEnv = checkAddVal(outEnv, "DD_RUNTIME_METRICS_ENABLED", config.RuntimeMetrics)
+	outEnv = checkAddVal(outEnv, "DD_RUNTIME_METRICS_ENABLED", config.RuntimeMetricsEnabled)
 	outEnv = checkAddFloat(outEnv, "DD_TRACE_SAMPLE_RATE", config.TracingSamplingRate)
 	outEnv = checkAddVal(outEnv, "DD_TRACE_RATE_LIMIT", config.TracingRateLimit)
 
@@ -568,18 +557,12 @@ func (Node) Configuration(config LibraryConfig) []string {
 	// config.TracingPropagationStyleInject not supported in node.js
 	// config.TracingPropagationStyleExtract not supported in node.js
 
-	if config.AdditionalEnvironmentVariables != nil {
-		for _, v := range config.AdditionalEnvironmentVariables {
-			outEnv = append(outEnv, fmt.Sprintf("%s=%s", v.Key, v.Value))
-		}
-	}
-
 	return outEnv
 }
 
 type Java struct {
 	logger *zap.Logger
-	ic     InjectConfig
+	ic     InjectorConfig
 }
 
 func (j Java) Version() string {
@@ -618,7 +601,7 @@ var applicationServerClassNames = map[string]bool{
 	"org.jboss.as.server":                   true,
 }
 
-func (Java) GenerateDDService(args []string, _ []string) bool {
+func (Java) HasUserDefinedService(args []string, _ []string) bool {
 	// look for the -jar argument, see if what follows it ends in an application server jar
 	// or look for the class name of an application server
 	for i, v := range args {
@@ -626,15 +609,15 @@ func (Java) GenerateDDService(args []string, _ []string) bool {
 			return false
 		}
 		if strings.HasPrefix(v, "-Ddd.service=") {
-			return false
+			return true
 		}
 		if v == "-jar" && i+1 < len(args) {
 			if key := path.Base(args[i+1]); applicationServerJars[key] {
-				return false
+				return true
 			}
 		}
 	}
-	return true
+	return false
 }
 
 func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreReason {
@@ -768,16 +751,16 @@ func isMaven(args []string) bool {
 	return base == "mvn"
 }
 
-func (Java) Configuration(config LibraryConfig) []string {
+func (Java) Configuration(config ProcLibConfig) []string {
 	var outEnv []string
 
 	//if config.ProfilingEnabled {
 	//	outEnv = append(outEnv, "DD_PROFILING_ENABLED=true")
 	//}
 
-	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.Tracing)
+	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.TracingEnabled)
 	outEnv = checkAddVal(outEnv, "DD_LOGS_INJECTION", config.LogInjection)
-	outEnv = checkAddVal(outEnv, "DD_TRACE_HEALTH_METRICS_ENABLED", config.HealthMetrics)
+	outEnv = checkAddVal(outEnv, "DD_TRACE_HEALTH_METRICS_ENABLED", config.HealthMetricsEnabled)
 	// config.RuntimeMetrics not supported in Java
 
 	outEnv = checkAddFloat(outEnv, "DD_TRACE_SAMPLE_RATE", config.TracingSamplingRate)
@@ -804,12 +787,6 @@ func (Java) Configuration(config LibraryConfig) []string {
 
 	// config.TracingPropagationStyleInject not supported in Java
 	// config.TracingPropagationStyleExtract not supported in Java
-
-	if config.AdditionalEnvironmentVariables != nil {
-		for _, v := range config.AdditionalEnvironmentVariables {
-			outEnv = append(outEnv, fmt.Sprintf("%s=%s", v.Key, v.Value))
-		}
-	}
 
 	return outEnv
 }
@@ -881,7 +858,7 @@ func hasScript(r io.Reader, name string) bool {
 
 type Ruby struct {
 	logger *zap.Logger
-	ic     InjectConfig
+	ic     InjectorConfig
 }
 
 func (r Ruby) Version() string {
@@ -907,8 +884,8 @@ func (r Ruby) Match(_ ConfigProps, pi ProcessInfo) bool {
 	return false
 }
 
-func (Ruby) GenerateDDService([]string, []string) bool {
-	return true
+func (Ruby) HasUserDefinedService([]string, []string) bool {
+	return false
 }
 
 func (Ruby) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreReason {
@@ -952,13 +929,13 @@ func (r Ruby) LanguageSupport(pi ProcessInfo) ([]string, error) {
 	})
 }
 
-func (Ruby) Configuration(config LibraryConfig) []string {
+func (Ruby) Configuration(config ProcLibConfig) []string {
 	var outEnv []string
 
-	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.Tracing)
+	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.TracingEnabled)
 	outEnv = checkAddVal(outEnv, "DD_LOGS_INJECTION", config.LogInjection)
 	// note: this feature is still in beta (not documented in Python)
-	outEnv = checkAddVal(outEnv, "DD_RUNTIME_METRICS_ENABLED", config.RuntimeMetrics)
+	outEnv = checkAddVal(outEnv, "DD_RUNTIME_METRICS_ENABLED", config.RuntimeMetricsEnabled)
 	outEnv = checkAddFloat(outEnv, "DD_TRACE_SAMPLE_RATE", config.TracingSamplingRate)
 	outEnv = checkAddVal(outEnv, "DD_TRACE_RATE_LIMIT", config.TracingRateLimit)
 	outEnv = checkAddStringSlice(outEnv, "DD_TAGS", config.TracingTags, ",")
@@ -976,12 +953,6 @@ func (Ruby) Configuration(config LibraryConfig) []string {
 	// python uses DD_TRACE_* for these
 	outEnv = checkAddStringSlice(outEnv, "DD_TRACE_PROPAGATION_STYLE_INJECT", config.TracingPropagationStyleInject, ",")
 	outEnv = checkAddStringSlice(outEnv, "DD_TRACE_PROPAGATION_STYLE_EXTRACT", config.TracingPropagationStyleExtract, ",")
-
-	if config.AdditionalEnvironmentVariables != nil {
-		for _, v := range config.AdditionalEnvironmentVariables {
-			outEnv = append(outEnv, fmt.Sprintf("%s=%s", v.Key, v.Value))
-		}
-	}
 
 	return outEnv
 }
@@ -1017,7 +988,7 @@ func (DotNetBinary) Match(_ ConfigProps, pi ProcessInfo) bool {
 
 type PHP struct {
 	logger *zap.Logger
-	ic     InjectConfig
+	ic     InjectorConfig
 }
 
 func (p PHP) Version() string {
@@ -1044,8 +1015,8 @@ func (p PHP) Match(_ ConfigProps, pi ProcessInfo) bool {
 	return strings.HasPrefix(baseName, "php")
 }
 
-func (PHP) GenerateDDService([]string, []string) bool {
-	return true
+func (PHP) HasUserDefinedService([]string, []string) bool {
+	return false
 }
 
 func (PHP) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreReason {
@@ -1102,10 +1073,10 @@ func (p PHP) LanguageSupport(pi ProcessInfo) ([]string, error) {
 	})
 }
 
-func (PHP) Configuration(config LibraryConfig) []string {
+func (PHP) Configuration(config ProcLibConfig) []string {
 	var outEnv []string
 
-	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.Tracing)
+	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.TracingEnabled)
 	outEnv = checkAddVal(outEnv, "DD_TRACE_DEBUG", config.TracingDebug)
 	outEnv = checkAddVal(outEnv, "DD_TRACE_LOG_LEVEL", config.TracingLogLevel)
 
@@ -1119,12 +1090,6 @@ func (PHP) Configuration(config LibraryConfig) []string {
 	if config.TracingServiceMapping != nil {
 		// PHP uses DD_SERVICE_MAPPING, not DD_TRACE_SERVICE_MAPPING
 		outEnv = append(outEnv, fmt.Sprintf("DD_SERVICE_MAPPING=%s", buildTraceServiceMapping(config.TracingServiceMapping)))
-	}
-
-	if config.AdditionalEnvironmentVariables != nil {
-		for _, v := range config.AdditionalEnvironmentVariables {
-			outEnv = append(outEnv, fmt.Sprintf("%s=%s", v.Key, v.Value))
-		}
 	}
 
 	return outEnv

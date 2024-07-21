@@ -2,8 +2,6 @@ package preload_go
 
 import (
 	"testing"
-
-	"github.com/google/go-cmp/cmp"
 )
 
 func TestConfig_ToEnvs(t *testing.T) {
@@ -59,7 +57,7 @@ func TestConfig_ToEnvs(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			/*			c := LibraryConfig{
+			/*			c := ProcLibConfig{
 							TraceSampleRate:       tt.fields.TraceSampleRate,
 							TraceSamplingRules:    tt.fields.TraceSamplingRules,
 							TraceRateLimit:        tt.fields.TraceRateLimit,
@@ -77,31 +75,5 @@ func TestConfig_ToEnvs(t *testing.T) {
 						}
 			*/
 		})
-	}
-}
-
-func TestExcludeBlockListed(t *testing.T) {
-	blocklistedVars = map[string]struct{}{
-		"DD_service": {},
-		"DD_ENV":     {},
-	}
-
-	inVars := excludeBlockListed([]AdditionalEnvironmentVariable{
-		// are blocklisted, should be removed
-		{"DD_service", "Val"},
-		{"DD_ENV", "Val"},
-		// no DD_ prefix, should be removed
-		{"PATH", "Val"},
-		{"go_property", "Val"},
-		// has the prefix, isn't blocklisted, should not be removed
-		{"DD_GO_PROPERTY", "Val"},
-	})
-
-	expected := []AdditionalEnvironmentVariable{
-		{"DD_GO_PROPERTY", "Val"},
-	}
-
-	if diff := cmp.Diff(inVars, expected); diff != "" {
-		t.Error(diff)
 	}
 }

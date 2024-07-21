@@ -40,14 +40,6 @@ func NewServiceMetadata(name string, additional ...string) ServiceMetadata {
 	return ServiceMetadata{Name: name, AdditionalNames: additional}
 }
 
-// GetServiceKey returns the key for the service.
-func (s ServiceMetadata) GetServiceKey() string {
-	if len(s.AdditionalNames) > 0 {
-		return strings.Join(s.AdditionalNames, "_")
-	}
-	return s.Name
-}
-
 type detector interface {
 	detect(remainingArgs []string) (ServiceMetadata, bool)
 }

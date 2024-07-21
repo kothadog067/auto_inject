@@ -266,7 +266,7 @@ RUN apt-get update && apt-get install -y python3 default-jre
 """
 
 
-@pytest.mark.parametrize("library_dockerfile", [ubuntu_no_library_installed()])
+@pytest.mark.parametrize("library_dockerfile", [ubuntu_no_library_installed()], ids=parse_docker_base_image)
 @pytest.mark.parametrize(
     "test",
     [
@@ -290,11 +290,11 @@ def test_no_installation(build_library_image, library_dockerfile, test):
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
         },
     )
-    assert b"no language support found" in logs
+    assert b"no library package found" in logs
 
     event = _get_logged_telemetry_event(logs)
     assert event["application"]["language_name"] == lang_tag
-    assert event["payload"]["series"][0]["metric"] == "inject.error"
+    assert event["payload"]["series"][0]["metric"] == "inject.skip"
 
 
 def ubuntu_config_image():
@@ -672,8 +672,8 @@ LIBRARY_DEFAULT_ENVS = [
                     "name": "inject.error",
                     "tags": ["language_name:jvm", "injector_version:unknown"],
                     "application": {
-                        "service_name": "myjar",
-                        "env": "",
+                        "service_name": "unknown",
+                        "env": "unknown",
                         "tracer_version": "1.35.0",
                         "language_name": "jvm",
                         "language_version": "unknown",
@@ -695,7 +695,7 @@ LIBRARY_DEFAULT_ENVS = [
                     ],
                     "application": {
                         "service_name": "unknown",
-                        "env": "",
+                        "env": "unknown",
                         "tracer_version": "1.35.0",
                         "language_name": "jvm",
                         "language_version": "unknown",

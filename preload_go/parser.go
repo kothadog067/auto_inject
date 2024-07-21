@@ -1,13 +1,9 @@
 package preload_go
 
 import (
-	"context"
-	"fmt"
 	"io"
 	"os"
 	"strings"
-
-	"github.com/datadog/preload_go/usm"
 
 	"github.com/hashicorp/go-version"
 	"go.uber.org/zap"
@@ -20,7 +16,6 @@ type ProcessInfo struct {
 	Libc     LibC
 	Args     []string
 	Envs     []string
-	NewEnvs  []EnvVar
 	FindFile FileFinder
 }
 
@@ -55,11 +50,6 @@ func (pi ProcessInfo) FileReader() (io.ReadCloser, bool) {
 	return fileFinder(pi.FileName)
 }
 
-type LibraryInfo struct {
-	Name    string
-	Version string
-}
-
 type ServiceInfo struct {
 	Name    string
 	Version string
@@ -76,16 +66,15 @@ type ProcessInfoResult struct {
 }
 
 type ConfigReader interface {
-	GetConfig(ctx context.Context, props ConfigProps) (LibraryConfig, error)
+	GetConfig(props ConfigProps) (ProcLibConfig, error)
 }
 
 type ConfigProps struct {
-	Env                  string
-	ServiceProps         ServiceProps
-	Version              string
-	ProcessProps         ProcessProps
-	ContainerProps       ContainerProps
-	ServiceNameGenerated bool
+	Env            string
+	ServiceProps   ServiceProps
+	Version        string
+	ProcessProps   ProcessProps
+	ContainerProps ContainerProps
 }
 
 type ServiceProps struct {
@@ -110,72 +99,12 @@ type ContainerProps struct {
 }
 
 type Processor struct {
-	ConfigReader      ConfigReader
-	Logger            *zap.Logger
 	CLE               CommandLineEvaluator
 	ConfigPropsFinder ConfigPropsFinder
 }
 
-// Parser finds the configuration for the launched Process. It takes in a ProcessInfo that contains the
-// original filename, args, and envvars and returns a ProcessInfo that has the configuration that should
-// run. The returned ProcessInfo is complete; it should entirely replace the passed-in ProcessInfo.
-func (p Processor) Parser(ctx context.Context, pi ProcessInfo) (ProcessInfoResult, error) {
-	// look up env+service from filename, args, envp
-	props, err := p.ConfigPropsFinder.FindEnvAndService(pi)
-	if err != nil {
-		return ProcessInfoResult{}, fmt.Errorf("error in parser finding service name and env: %w", err)
-	}
-	pir, err := p.CLE.Process(ctx, props, pi, p.ConfigReader)
-	return pir, err
-}
-
 type USMConfigPropsFinder struct {
-	Logger            *zap.Logger
-	Env               string
-	GenerateDDService bool
-}
-
-// FindEnvAndService
-// share this with USM functionality so the names match in service catalog
-func (u USMConfigPropsFinder) FindEnvAndService(pi ProcessInfo) (ConfigProps, error) {
-	props := ConfigProps{
-		Env: u.Env,
-		ProcessProps: ProcessProps{
-			Path: pi.FileName,
-			Args: pi.Args,
-		},
-	}
-	// check to see if values were set in the environment variables for the process
-	for _, v := range pi.Envs {
-		if strings.HasPrefix(v, "DD_ENV=") {
-			_, val, _ := strings.Cut(v, "=")
-			props.Env = val
-		}
-		if strings.HasPrefix(v, "DD_SERVICE=") {
-			_, val, _ := strings.Cut(v, "=")
-			props.ServiceProps.ConfigKey = val
-			props.ServiceProps.DDName = val
-		}
-		if strings.HasPrefix(v, "DD_VERSION=") {
-			_, val, _ := strings.Cut(v, "=")
-			props.Version = val
-		}
-	}
-	if props.ServiceProps.ConfigKey == "" && u.GenerateDDService {
-		u.Logger.Debug("using USM algorithm for service name")
-		if meta, ok := usm.ExtractServiceMetadata(u.Logger, pi.Args, pi.Envs); ok {
-			props.ServiceProps.DDName = meta.Name
-			props.ServiceProps.ConfigKey = meta.GetServiceKey()
-			props.ServiceProps.Names = meta.AdditionalNames
-			if len(props.ServiceProps.DDName) > 0 && len(props.ServiceProps.Names) == 0 {
-				// can only infer a service name if we are not in multiservice case
-				props.ServiceNameGenerated = true
-			}
-		}
-		u.Logger.Debug("usm name", zap.String("service_name", props.ServiceProps.DDName), zap.Strings("additional_services", props.ServiceProps.Names))
-	}
-	u.Logger.Debug("props values", zap.Any("props", props))
-	return props, nil
+	Logger *zap.Logger
 }
 
 type ConfigPropsFinder interface {
