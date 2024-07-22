@@ -118,18 +118,17 @@ func getDefaultConfig() InjectionConfig {
 
 func GetConfig(path string) InjectionConfig {
 	cfg := getDefaultConfig()
-	// load from config file located in /etc/datadog-agent/inject/host_config.yaml
 	f, err := os.Open(path)
 	if err != nil {
 		if !errors.Is(err, os.ErrNotExist) {
-			fmt.Fprintf(os.Stderr, "error finding autoinject config: %v\n", err)
+			fmt.Fprintf(os.Stderr, "error finding config: %v\n", err)
 		}
 		return cfg
 	}
 	defer f.Close()
 	err = yaml.NewDecoder(f).Decode(&cfg)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "error loading autoinject config: %v\n", err)
+		fmt.Fprintf(os.Stderr, "error loading config: %v\n", err)
 	}
 	return cfg
 }

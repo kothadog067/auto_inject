@@ -244,37 +244,6 @@ func TestDefaultConfigurator_buildLocalDocMounts(t *testing.T) {
 			},
 		},
 		{
-			name: "add_2",
-			cr: preload_go.MultiConfigReader{
-				CRs: []preload_go.ConfigReader{
-					preload_go.DocumentConfigReader{Path: "/opt/ddog/{env}/{service}-{version}.yml"},
-					preload_go.DocumentConfigReader{Path: "/opt/ddog/extras/{env}/{service}-{version}.yml"},
-				},
-			},
-			props: preload_go.ConfigProps{
-				Env: "dev",
-				ServiceProps: preload_go.ServiceProps{
-					DDName:    "dd-agent",
-					ConfigKey: "dd-agent",
-				},
-				Version: "7",
-			},
-			mounts: []specs.Mount{
-				{
-					Destination: "/opt/ddog/dev/dd-agent-7.yml",
-					Type:        "none",
-					Source:      "/opt/ddog/dev/dd-agent-7.yml",
-					Options:     []string{"bind", "ro"},
-				},
-				{
-					Destination: "/opt/ddog/extras/dev/dd-agent-7.yml",
-					Type:        "none",
-					Source:      "/opt/ddog/extras/dev/dd-agent-7.yml",
-					Options:     []string{"bind", "ro"},
-				},
-			},
-		},
-		{
 			name: "add_none",
 			cr:   preload_go.DefaultConfigReader{},
 			props: preload_go.ConfigProps{

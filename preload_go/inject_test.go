@@ -20,8 +20,7 @@ func Test_buildConfigReader(t *testing.T) {
 		cr     ConfigReader
 	}{
 		{
-			name:   "all_set",
-			envVar: "LOCAL:/foo/bar",
+			name: "all_set",
 			cfg: InjectionConfig{
 				ConfigSources:    "BASIC",
 				IgnoredProcesses: []string{},
@@ -39,8 +38,7 @@ func Test_buildConfigReader(t *testing.T) {
 			},
 		},
 		{
-			name:   "all_set_env_off",
-			envVar: "OFF",
+			name: "all_set_env_off",
 			cfg: InjectionConfig{
 				ConfigSources:    "BASIC",
 				IgnoredProcesses: []string{},
@@ -56,16 +54,14 @@ func Test_buildConfigReader(t *testing.T) {
 			cr: nil,
 		},
 		{
-			name:   "cfg_cs_set",
-			envVar: "",
+			name: "cfg_cs_set",
 			cfg: InjectionConfig{
 				ConfigSources: "OFF",
 			},
 			cr: nil,
 		},
 		{
-			name:   "cfg_cs_service_configs_set",
-			envVar: "",
+			name: "cfg_cs_service_configs_set",
 			cfg: InjectionConfig{
 				ConfigSources:    "LOCAL:/foo/bar",
 				IgnoredProcesses: []string{},
@@ -93,8 +89,7 @@ func Test_buildConfigReader(t *testing.T) {
 			},
 		},
 		{
-			name:   "cfg_service_configs_set",
-			envVar: "",
+			name: "cfg_service_configs_set",
 			cfg: InjectionConfig{
 				ServiceConfigs: []NamedConfig{
 					{
@@ -118,16 +113,14 @@ func Test_buildConfigReader(t *testing.T) {
 			},
 		},
 		{
-			name:   "nothing_set",
-			envVar: "",
-			cfg:    InjectionConfig{},
-			cr:     DefaultConfigReader{},
+			name: "nothing_set",
+			cfg:  InjectionConfig{},
+			cr:   DefaultConfigReader{},
 		},
 	}
-	logger := zap.NewNop()
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			cr := buildConfigReader(logger, d.cfg, d.envVar)
+			cr := buildDefaultConfigReader(d.cfg)
 			if diff := cmp.Diff(cr, d.cr); diff != "" {
 				t.Error(diff)
 			}

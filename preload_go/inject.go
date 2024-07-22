@@ -14,10 +14,6 @@ import (
 	"github.com/datadog/preload_go/telemetry"
 )
 
-const (
-	configSources = "DD_CONFIG_SOURCES"
-)
-
 func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.Logger) error {
 	ctx := context.Background()
 	if len(args) < 2 {
@@ -54,7 +50,7 @@ func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.
 		return nil
 	}
 
-	cr := buildConfigReader(logger, cfg, os.Getenv(configSources))
+	cr := buildDefaultConfigReader(cfg)
 	if cr == nil {
 		logger.Debug("not injecting; configuration set to off")
 		// write output file and exit
@@ -113,27 +109,8 @@ func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.
 	return nil
 }
 
-func buildConfigReader(logger *zap.Logger, cfg InjectionConfig, configSources string) ConfigReader {
-	var cr ConfigReader
-	// if the configSources environment variable was set, use that
-	// if not, use what we have in the config file
-	if configSources != "" {
-		return BuildConfigReader(logger, configSources)
-	}
-	if cfg.ConfigSources != "" {
-		cr = BuildConfigReader(logger, cfg.ConfigSources)
-	} else {
-		logger.Debug("no config override provided; using default config")
-		cr = DefaultConfigReader{}
-	}
-
-	if cfg.ServiceConfigs != nil {
-		cr = MultiServiceConfigReader{
-			ServiceConfigs: cfg.ServiceConfigs,
-			Default:        cr,
-		}
-	}
-	return cr
+func buildDefaultConfigReader(cfg InjectionConfig) ConfigReader {
+	return BuildConfigReader("/etc/datadog-agent/inject/tracer.yaml")
 }
 
 type Env struct {
