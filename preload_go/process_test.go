@@ -14,8 +14,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/DataDog/datadog-go/v5/statsd"
-
 	"github.com/datadog/preload_go/telemetry"
 
 	"github.com/google/go-cmp/cmp"
@@ -174,7 +172,6 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 			}
 			// clear each time
 			cle.MS.Client = &captureClient{}
-			cle.MS.StatsClient = &captureStatsClient{}
 			pir, err := cle.Process(context.Background(), *curConfigProps, d.pi, curCr)
 			var errMsg string
 			if err != nil {
@@ -188,9 +185,7 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 			}
 			// check the telemetry
 			telemetrySent := cle.MS.Client.(*captureClient).sent
-			statsSent := cle.MS.StatsClient.(*captureStatsClient).sent
 			fmt.Printf("%#v\n", telemetrySent)
-			fmt.Printf("%#v\n", statsSent)
 
 			if d.telemetryInfo != nil && len(telemetrySent) > 0 {
 				if diff := cmp.Diff(telemetrySent[0], *d.telemetryInfo, cmp.Comparer(telemetryRequestComparator)); diff != "" {
@@ -202,19 +197,6 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 				}
 				if d.telemetryInfo != nil && len(telemetrySent) == 0 {
 					t.Errorf("expected telemetry not sent: %#v", d.telemetryInfo)
-				}
-			}
-
-			if d.countInfo != nil && len(statsSent) > 0 {
-				if diff := cmp.Diff(statsSent[0], *d.countInfo); diff != "" {
-					t.Error(diff)
-				}
-			} else {
-				if d.countInfo == nil && len(statsSent) > 0 {
-					t.Errorf("unexpected stats sent: %#v", statsSent)
-				}
-				if d.countInfo != nil && len(statsSent) == 0 {
-					t.Errorf("expected stats not sent: %#v", d.countInfo)
 				}
 			}
 		})
@@ -252,20 +234,7 @@ type statsData struct {
 	Rate  float64
 }
 
-type captureStatsClient struct {
-	sent []statsData
-}
-
-func (c *captureStatsClient) Count(name string, value int64, tags []string, rate float64) error {
-	c.sent = append(c.sent, statsData{name, value, tags, rate})
-	return nil
-}
-
-func (c *captureStatsClient) Close() error {
-	return nil
-}
-
-func TestCle_telementrySender(t *testing.T) {
+func TestCle_telemetrySender(t *testing.T) {
 	var content []byte
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer r.Body.Close()
@@ -290,7 +259,6 @@ func TestCle_telementrySender(t *testing.T) {
 	ms := telemetry.MetricSender{
 		Client: c,
 	}
-	ms.StatsClient = &statsd.NoOpClient{}
 	cle := CommandLineEvaluator{
 		Logger: zap.NewNop(),
 		MS:     ms,
