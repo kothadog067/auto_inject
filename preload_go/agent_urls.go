@@ -58,6 +58,9 @@ func agentURLFromEnv(logger *zap.Logger) *url.URL {
 
 // defaultDogstatsdAddr returns the default connection address for Dogstatsd.
 func defaultDogstatsdAddr() string {
+	if url := os.Getenv("DD_DOGSTATSD_URL"); url != "" {
+		return url
+	}
 	envHost, envPort := os.Getenv("DD_AGENT_HOST"), os.Getenv("DD_DOGSTATSD_PORT")
 	if _, err := os.Stat(DogstatsDSocketPath); err == nil && envHost == "" && envPort == "" {
 		// socket exists and user didn't specify otherwise via env vars
