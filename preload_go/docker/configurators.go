@@ -48,42 +48,54 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 	}
 
 	pir, err := d.CLE.Process(ctx, props, pi, d.ConfigReader)
+	defer func() {
+		if pir.SendTelemetry != nil {
+			pir.SendTelemetry()
+		}
+	}()
 	if err != nil {
 		return ConfigUpdates{}, err
 	}
 
 	if !pir.Found {
-		return d.addInjectionToContainer(props, args, envVars, findFile)
+		return d.addInjectionToContainer(d.CLE.IC, props, args, envVars, findFile)
 	}
 
-	return d.addTracingToContainer(props, pir)
+	return d.addTracingToContainer(d.CLE.IC, props, envVars, pir)
 }
 
-func (d DefaultConfigurator) addTracingToContainer(props preload_go.ConfigProps, pir preload_go.ProcessInfoResult) (ConfigUpdates, error) {
-	additionalEnvs := maybeAddVars(props, pir.Envs)
+func (d DefaultConfigurator) addTracingToContainer(ic preload_go.InjectConfig, props preload_go.ConfigProps, oldEnvs []string, pir preload_go.ProcessInfoResult) (ConfigUpdates, error) {
+	pirEnvs := make([]string, len(pir.EnvsToUpdate))
+	for i, e := range pir.EnvsToUpdate {
+		pirEnvs[i] = e.Key + "=" + e.Value
+	}
+
+	additionalEnvs := maybeAddVars(props, oldEnvs)
 
 	// the context that auto_inject_runc runs in means it doesn't see the local machine's
 	// env var, but it can read /etc/environment
 	etcEnvVarContent := d.readEtcEnv()
 	if etcEnvVarContent != "" {
-		additionalEnvs = append(additionalEnvs, maybeAddOtherProductVars(etcEnvVarContent, pir.Envs)...)
+		additionalEnvs = append(additionalEnvs, maybeAddOtherProductVars(etcEnvVarContent, oldEnvs)...)
 	}
+
+	newEnvs := preload_go.UpdateEnvs(preload_go.UpdateEnvs(oldEnvs, additionalEnvs), pirEnvs)
 
 	// if we instrument, then we don't need to mount the preload library, just the tracing libraries!
 	updates := ConfigUpdates{
 		NewArgs:          pir.Args,
-		NewEnvs:          append(pir.Envs, additionalEnvs...),
+		NewEnvs:          newEnvs,
 		AdditionalMounts: []specs.Mount{},
 	}
 
 	// add a mount for the old deb and rpm paths if it exists
-	if d.existsNoOpening(debRPMMount.Source) {
-		updates.AdditionalMounts = append(updates.AdditionalMounts, debRPMMount)
+	if d.existsNoOpening(ic.DebRpmPackagePath) {
+		updates.AdditionalMounts = append(updates.AdditionalMounts, mkMount(ic.DebRpmPackagePath))
 	}
 
 	// add a mount for the installer libraries if they exist
-	if d.existsNoOpening(preload_go.DatadogInstallerBase) {
-		updates.AdditionalMounts = append(updates.AdditionalMounts, installerMount)
+	if d.existsNoOpening(ic.InstallerPackagePath) {
+		updates.AdditionalMounts = append(updates.AdditionalMounts, mkMount(ic.InstallerPackagePath))
 	}
 	// add a mount & env var for the unix domain socket if it exists
 	// as it may be in a different location than the apmMount
@@ -115,22 +127,10 @@ var (
 		Source:      preload_go.UnixDomainSocketPath,
 		Options:     []string{"bind"},
 	}
-	debRPMMount = specs.Mount{
-		Destination: preload_go.DebRPMBasePath,
-		Type:        "none",
-		Source:      preload_go.DebRPMBasePath,
-		Options:     []string{"bind", "ro"},
-	}
 	ldSoPreloadMount = specs.Mount{
 		Destination: "/etc/ld.so.preload",
 		Type:        "none",
 		Source:      preload_go.BinaryInstallPath + "/ld.so.preload",
-		Options:     []string{"bind", "ro"},
-	}
-	installerMount = specs.Mount{
-		Destination: preload_go.DatadogInstallerBase,
-		Type:        "none",
-		Source:      preload_go.DatadogInstallerBase,
 		Options:     []string{"bind", "ro"},
 	}
 )
@@ -173,7 +173,16 @@ func findLibGcc(findFile preload_go.FileFinder) bool {
 	return false
 }
 
-func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProps, args []string, envVars []string, findFile preload_go.FileFinder) (ConfigUpdates, error) {
+func mkMount(path string) specs.Mount {
+	return specs.Mount{
+		Destination: path,
+		Type:        "none",
+		Source:      path,
+		Options:     []string{"bind", "ro"},
+	}
+}
+
+func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectConfig, props preload_go.ConfigProps, args []string, envVars []string, findFile preload_go.FileFinder) (ConfigUpdates, error) {
 	// if we don't find a known process name, mount the preload library and the tracer libraries and hope for the best.
 	// alpine is special. It uses musl, which is a different libc implementation than other linux distros that use
 	// glibc.
@@ -186,14 +195,15 @@ func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProp
 	injectMounts := []specs.Mount{}
 	additionalEnvs := []string{}
 
+	// TODO: these shouldn't be mounted here because they're mounted in addTracingToContainer
 	// add a mount for the old deb and rpm paths if it exists
-	if d.existsNoOpening(debRPMMount.Source) {
-		injectMounts = append(injectMounts, debRPMMount)
+	if d.existsNoOpening(ic.DebRpmPackagePath) {
+		injectMounts = append(injectMounts, mkMount(ic.DebRpmPackagePath))
 	}
 
 	// add a mount for the installer libraries if they exist
-	if d.existsNoOpening(preload_go.DatadogInstallerBase) {
-		injectMounts = append(injectMounts, installerMount)
+	if d.existsNoOpening(ic.InstallerPackagePath) {
+		injectMounts = append(injectMounts, mkMount(ic.InstallerPackagePath))
 	}
 	// add a mount & env var for the unix domain socket if it exists
 	// as it may be in a different location than the apmMount
@@ -238,6 +248,7 @@ func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProp
 		} else {
 			return ConfigUpdates{}, NoLibgccErr
 		}
+		// TODO: this needs to be updated to support the installer directory
 		additionalEnvs = append(additionalEnvs, fmt.Sprintf("LD_PRELOAD=%s/%s", preload_go.BinaryInstallPath, preloadLib))
 	}
 

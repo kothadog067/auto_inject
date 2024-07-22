@@ -9,9 +9,9 @@
 set -e
 
 if [ -z "${INJECT_VERSION}" ]; then
-if echo "$CI_COMMIT_TAG" | grep -E "^inject-" ; then
+if [ -n "$CI_COMMIT_TAG" ]; then
     echo "INJECT_VERSION is available as a commit tag"
-    export INJECT_VERSION="${CI_COMMIT_TAG#*-}"
+    export INJECT_VERSION="${CI_COMMIT_TAG#inject-}"
 else
     echo "INJECT_VERSION not available as an environment variable or as a commit tag."
     echo " Running patch_dev_version.sh" 

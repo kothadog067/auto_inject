@@ -9,12 +9,12 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
 	"github.com/DataDog/datadog-go/v5/statsd"
-
-	"github.com/google/go-cmp/cmp/cmpopts"
 
 	"github.com/datadog/preload_go/telemetry"
 
@@ -23,13 +23,24 @@ import (
 )
 
 func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
-	cle := NewCommandLineEvaluator(zap.NewNop(), "", telemetry.Docker, IgnoredArguments{})
 	tempDir := t.TempDir()
+	// create directories for the libraries
+	for _, lang := range []string{"java", "python", "ruby", "nodejs", "dotnet"} {
+		_ = os.MkdirAll(filepath.Join(tempDir, lang), 0755)
+	}
+	ic := InjectConfig{
+		TelemetryURL:         "",
+		ImmediateTelemetry:   true,
+		Platform:             telemetry.Docker,
+		IgnoredArguments:     IgnoredArguments{},
+		InstallerPackagePath: tempDir,
+		DebRpmPackagePath:    tempDir,
+	}
+	cle := NewCommandLineEvaluator(zap.NewNop(), ic)
 	var cr ConfigReader = DefaultConfigReader{}
 	data := []struct {
 		name          string
 		langName      string
-		target        string
 		cr            ConfigReader
 		pi            ProcessInfo
 		configProps   *ConfigProps
@@ -41,9 +52,8 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 		{
 			name:     "java_with_dd_tags",
 			langName: "java",
-			target:   "",
 			cr: TestConfigReader{
-				func(props ConfigProps) (Config, error) {
+				func(props ConfigProps) (LibraryConfig, error) {
 					cfg, _ := DefaultConfigReader{}.GetConfig(context.Background(), ConfigProps{})
 					cfg.TracingTags = append(cfg.TracingTags, "a:b")
 					return cfg, nil
@@ -52,20 +62,22 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 			pi: ProcessInfo{
 				FileName: "java",
 				Args:     []string{"java", "-jar", "foo.jar"},
+				Envs:     []string{"DD_TAGS=d:e"},
 			},
 			pir: ProcessInfoResult{
 				ProcessInfo: ProcessInfo{
 					FileName: "java",
 					Args:     []string{"java", "-jar", "foo.jar"},
-					Envs: []string{
-						"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
-						"DD_TRACE_ENABLED=true", "DD_LOGS_INJECTION=true",
-						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
-						"DD_TAGS=a:b,_dd.injection.mode:docker",
-						"DD_INJECTION_ENABLED=tracer",
-					},
 				},
 				Found: true,
+				EnvsToUpdate: []EnvVar{
+					{Key: "JAVA_TOOL_OPTIONS", Value: "-javaagent:" + filepath.Join(tempDir, "java", "dd-java-agent.jar") + " -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"},
+					{Key: "DD_TRACE_ENABLED", Value: "true"},
+					{Key: "DD_LOGS_INJECTION", Value: "true"},
+					{Key: "DD_TRACE_HEALTH_METRICS_ENABLED", Value: "true"},
+					{Key: "DD_TAGS", Value: "d:e,a:b,_dd.injection.mode:docker"},
+					{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
+				},
 			},
 			errMsg: "",
 			telemetryInfo: &telemetry.Request{
@@ -82,7 +94,7 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 							Metric: "docker_lib_injection.success",
 							Type:   "count",
 							Common: true,
-							Tags:   []string{"injecter_version:unknown"},
+							Tags:   []string{"injector_version:unknown"},
 						},
 					},
 				},
@@ -92,7 +104,6 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 		{
 			name:     "BuildPackJava",
 			langName: "buildpackjava",
-			target:   "",
 			pi: ProcessInfo{
 				FileName: "/cnb/process/web",
 				Args:     []string{"/cnb/process/web"},
@@ -114,18 +125,19 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 				ProcessInfo: ProcessInfo{
 					FileName: "/cnb/process/web",
 					Args:     []string{"/cnb/process/web"},
-					Envs: []string{
-						fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", LibrariesInstallBase),
-						"DD_TRACE_ENABLED=true", "DD_LOGS_INJECTION=true",
-						"DD_TRACE_HEALTH_METRICS_ENABLED=true",
-						"DD_TAGS=_dd.injection.mode:docker",
-						"DD_SERVICE=test-image",
-						"DD_ENV=dev",
-						"DD_VERSION=0.1",
-						"DD_INJECTION_ENABLED=tracer",
-					},
 				},
 				Found: true,
+				EnvsToUpdate: []EnvVar{
+					{Key: "JAVA_TOOL_OPTIONS", Value: "-javaagent:" + filepath.Join(tempDir, "java", "dd-java-agent.jar") + " -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"},
+					{Key: "DD_TRACE_ENABLED", Value: "true"},
+					{Key: "DD_LOGS_INJECTION", Value: "true"},
+					{Key: "DD_TRACE_HEALTH_METRICS_ENABLED", Value: "true"},
+					{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+					{Key: "DD_SERVICE", Value: "test-image"},
+					{Key: "DD_ENV", Value: "dev"},
+					{Key: "DD_VERSION", Value: "0.1"},
+					{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
+				},
 			},
 			errMsg: "",
 			telemetryInfo: &telemetry.Request{
@@ -142,7 +154,7 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 							Metric: "docker_lib_injection.success",
 							Type:   "count",
 							Common: true,
-							Tags:   []string{"injecter_version:unknown"},
+							Tags:   []string{"injector_version:unknown"},
 						},
 					},
 				},
@@ -152,11 +164,6 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			if d.target != "" {
-				cle.InstallationLocations[d.langName] = d.target
-			} else {
-				cle.InstallationLocations[d.langName] = tempDir
-			}
 			curCr := cr
 			if d.cr != nil {
 				curCr = d.cr
@@ -258,131 +265,6 @@ func (c *captureStatsClient) Close() error {
 	return nil
 }
 
-type EmptyConfigReader struct{}
-
-func (ecr EmptyConfigReader) GetConfig(_ context.Context, _ ConfigProps) (Config, error) {
-	return Config{}, nil
-}
-
-func TestCommandLineEvaluator_buildOutEnvp(t *testing.T) {
-	data := []struct {
-		name         string
-		cfg          ConfigReader
-		existingEnvp []string
-		outEnvp      []string
-	}{
-		{
-			name:         "empty_config",
-			cfg:          EmptyConfigReader{},
-			existingEnvp: []string{"DD_TRACE_SAMPLE_RATE=0.5"},
-			outEnvp: []string{"DD_TRACE_SAMPLE_RATE=0.5", "DD_TAGS=_dd.injection.mode:host",
-				"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
-			},
-		},
-		{
-			name:         "default_config",
-			cfg:          DefaultConfigReader{},
-			existingEnvp: []string{"DD_TRACE_SAMPLE_RATE=0.5", "FOO=BAR", "MONO_VALUE"},
-			outEnvp: []string{
-				"DD_TRACE_SAMPLE_RATE=0.5",
-				"DD_TRACE_ENABLED=true",
-				"DD_LOGS_INJECTION=true",
-				"DD_TRACE_HEALTH_METRICS_ENABLED=true",
-				"DD_TAGS=_dd.injection.mode:host",
-				"FOO=BAR",
-				"MONO_VALUE=",
-				"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
-			},
-		},
-		{
-			name:         "default_config_existing_java_tool_options",
-			cfg:          DefaultConfigReader{},
-			existingEnvp: []string{"DD_TRACE_SAMPLE_RATE=0.5", "FOO=BAR", "MONO_VALUE", "JAVA_TOOL_OPTIONS=-Xasddf"},
-			outEnvp: []string{
-				"DD_TRACE_SAMPLE_RATE=0.5",
-				"DD_TRACE_ENABLED=true",
-				"DD_LOGS_INJECTION=true",
-				"DD_TRACE_HEALTH_METRICS_ENABLED=true",
-				"DD_TAGS=_dd.injection.mode:host",
-				"FOO=BAR",
-				"MONO_VALUE=",
-				"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -Xasddf",
-			},
-		},
-		{
-			name: "default_config_existing_java_tool_options_long",
-			cfg:  DefaultConfigReader{},
-			existingEnvp: []string{"DD_TRACE_SAMPLE_RATE=0.5", "FOO=BAR", "MONO_VALUE",
-				// this needs to be at least 965 characters long
-				"JAVA_TOOL_OPTIONS=" + buildString(966),
-			},
-			outEnvp: []string{
-				"DD_TRACE_SAMPLE_RATE=0.5",
-				"DD_TRACE_ENABLED=true",
-				"DD_LOGS_INJECTION=true",
-				"DD_TRACE_HEALTH_METRICS_ENABLED=true",
-				"DD_TAGS=_dd.injection.mode:host",
-				"FOO=BAR",
-				"MONO_VALUE=",
-				// this needs to be at least 965 characters long
-				"JAVA_TOOL_OPTIONS=" + buildString(966),
-			},
-		},
-		{
-			name:         "file_config",
-			cfg:          DocumentConfigReader{Path: "testdata/dd_config.yaml"},
-			existingEnvp: []string{"DD_TRACE_SAMPLE_RATE=0.5", "FOO2=BAR2", "MONO_VALUE"},
-			outEnvp: []string{
-				"DD_SERVICE_MAPPING=mysql:super_db, postgres:my_pg",
-				"DD_TRACE_SAMPLE_RATE=0.5",
-				"DD_TRACE_ENABLED=true",
-				"DD_TRACE_HEALTH_METRICS_ENABLED=true",
-				"DD_TAGS=a=b,foo,_dd.injection.mode:host",
-				"DD_TRACE_AGENT_TIMEOUT=1",
-				"DD_TRACE_PARTIAL_FLUSH_MIN_SPANS=1",
-				"FOO=BAR",
-				"FOO2=BAR2",
-				"MONO_VALUE=",
-				"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
-			},
-		},
-		{
-			name:         "file_config_override",
-			cfg:          DocumentConfigReader{Path: "testdata/dd_config2.yaml"},
-			existingEnvp: []string{"DD_TRACE_SAMPLE_RATE=0.5"},
-			outEnvp: []string{
-				"DD_SERVICE_MAPPING=mysql:super_db, postgres:my_pg",
-				"DD_TRACE_SAMPLE_RATE=0.70",
-				"DD_TRACE_ENABLED=true",
-				"DD_TRACE_HEALTH_METRICS_ENABLED=true",
-				"DD_TAGS=a=b,foo,_dd.injection.mode:host",
-				"DD_TRACE_AGENT_TIMEOUT=1",
-				"DD_TRACE_PARTIAL_FLUSH_MIN_SPANS=1",
-				"FOO=BAR",
-				"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
-			},
-		},
-	}
-	cle := CommandLineEvaluator{Platform: telemetry.Direct, Logger: zap.NewNop()}
-	lp := Java{Logger: zap.NewNop()}
-	for _, d := range data {
-		t.Run(d.name, func(t *testing.T) {
-			cfg, err := d.cfg.GetConfig(context.Background(), ConfigProps{})
-			if err != nil {
-				t.Fatal(err)
-			}
-			lsEnv := lp.LanguageSupport()
-			additionalEnvs := lp.Configuration(cfg)
-			additionalEnvs = append(additionalEnvs, lsEnv...)
-			outEnvp := cle.buildOutEnvp(d.existingEnvp, additionalEnvs, cfg.OverrideEnvVars)
-			less := func(a, b string) bool { return a < b }
-			if diff := cmp.Diff(outEnvp, d.outEnvp, cmpopts.SortSlices(less)); diff != "" {
-				t.Error(diff)
-			}
-		})
-	}
-}
-
 func TestCle_telementrySender(t *testing.T) {
 	var content []byte
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -410,12 +292,11 @@ func TestCle_telementrySender(t *testing.T) {
 	}
 	ms.StatsClient = &statsd.NoOpClient{}
 	cle := CommandLineEvaluator{
-		Logger:                zap.NewNop(),
-		Languages:             nil,
-		InstallationLocations: nil,
-		MS:                    ms,
-		Platform:              telemetry.Direct,
-		Alternatives:          nil,
+		Logger: zap.NewNop(),
+		MS:     ms,
+		IC: InjectConfig{
+			Platform: telemetry.Direct,
+		},
 	}
 	data := []struct {
 		name            string
@@ -433,7 +314,7 @@ func TestCle_telementrySender(t *testing.T) {
 					Version: "1.0",
 				},
 				ti: telemetry.TracerInfo{
-					Language:        "java",
+					Language:        "jvm",
 					TracerVersion:   "",
 					LanguageVersion: "",
 				},
@@ -482,7 +363,7 @@ func TestCle_telementrySender(t *testing.T) {
 					Version: "1.0",
 				},
 				ti: telemetry.TracerInfo{
-					Language:        "java",
+					Language:        "jvm",
 					TracerVersion:   "",
 					LanguageVersion: "",
 				},
@@ -574,10 +455,56 @@ func TestCle_telementrySender(t *testing.T) {
 	}
 }
 
-func buildString(strlen int) string {
-	b := make([]byte, strlen)
-	for i := 0; i < strlen; i++ {
-		b[i] = byte('A')
+func Test_updateEnvs(t *testing.T) {
+	data := []struct {
+		name       string
+		oldEnvs    []string
+		newEnvs    []string
+		resultEnvs []string
+	}{
+		{
+			name:       "empty",
+			oldEnvs:    []string{},
+			newEnvs:    []string{},
+			resultEnvs: []string{},
+		},
+		{
+			name:       "add",
+			oldEnvs:    []string{},
+			newEnvs:    []string{"PYTHONPATH=1234"},
+			resultEnvs: []string{"PYTHONPATH=1234"},
+		},
+		{
+			name:       "replace single var",
+			oldEnvs:    []string{"FOO=BAR"},
+			newEnvs:    []string{"FOO=BAZ"},
+			resultEnvs: []string{"FOO=BAZ"},
+		},
+		{
+			name:       "replace two with same",
+			oldEnvs:    []string{"FOO=BAR", "ABC=123"},
+			newEnvs:    []string{"FOO=BAR", "ABC=456"},
+			resultEnvs: []string{"FOO=BAR", "ABC=456"},
+		},
+		{
+			name:       "replace duplicate",
+			oldEnvs:    []string{"FOO=BAR", "ABC=123", "FOO=BAR", "FOO=BAR"},
+			newEnvs:    []string{"FOO=BAZ"},
+			resultEnvs: []string{"FOO=BAZ", "ABC=123", "FOO=BAZ", "FOO=BAZ"},
+		},
+		{
+			name:       "replace and new",
+			oldEnvs:    []string{"FOO=BAR", "FOO=BAR"},
+			newEnvs:    []string{"FOO=BAZ", "ABC=123"},
+			resultEnvs: []string{"FOO=BAZ", "FOO=BAZ", "ABC=123"},
+		},
 	}
-	return string(b)
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := UpdateEnvs(d.oldEnvs, d.newEnvs)
+			if diff := cmp.Diff(result, d.resultEnvs); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
 }

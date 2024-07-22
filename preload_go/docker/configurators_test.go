@@ -23,7 +23,13 @@ import (
 
 func TestDefaultConfigurator_Config(t *testing.T) {
 	logger := zap.NewNop()
-	cle := preload_go.NewCommandLineEvaluator(logger, "", telemetry.Docker, preload_go.IgnoredArguments{})
+	ic := preload_go.InjectConfig{
+		TelemetryURL:       "",
+		ImmediateTelemetry: true,
+		Platform:           telemetry.Docker,
+		IgnoredArguments:   preload_go.IgnoredArguments{},
+	}
+	cle := preload_go.NewCommandLineEvaluator(logger, ic)
 	//todo put in placeholder tracer locations for testing
 	dc := DefaultConfigurator{
 		ConfigPropsFinder: preload_go.USMConfigPropsFinder{Logger: logger, GenerateDDService: true},
@@ -297,11 +303,23 @@ func TestDefaultConfigurator_buildLocalDocMounts(t *testing.T) {
 }
 
 func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
+	tmpDir := t.TempDir()
+	// create directories for the libraries
+	for _, lang := range []string{"java", "python", "ruby", "nodejs", "dotnet"} {
+		_ = os.MkdirAll(filepath.Join(tmpDir, lang), 0755)
+	}
+	ic := preload_go.InjectConfig{
+		TelemetryURL:       "",
+		ImmediateTelemetry: true,
+		Platform:           telemetry.Docker,
+		IgnoredArguments:   preload_go.IgnoredArguments{},
+		DebRpmPackagePath:  tmpDir,
+	}
 	dc := DefaultConfigurator{
 		Cfg:               Config{},
 		ConfigReader:      nil,
 		Logger:            zap.NewNop(),
-		CLE:               preload_go.CommandLineEvaluator{},
+		CLE:               preload_go.CommandLineEvaluator{IC: ic},
 		ConfigPropsFinder: nil,
 	}
 	props := preload_go.ConfigProps{}
@@ -368,7 +386,7 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 				rc, found := files[name]
 				return rc, found
 			}
-			updates, err := dc.addInjectionToContainer(props, args, envVars, findFile)
+			updates, err := dc.addInjectionToContainer(ic, props, args, envVars, findFile)
 			fmt.Printf("%#v\n", updates.NewEnvs)
 			fmt.Printf("%#v\n", updates.AdditionalMounts)
 			for _, cm := range d.mnts {

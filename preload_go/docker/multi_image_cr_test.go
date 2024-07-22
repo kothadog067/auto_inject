@@ -10,13 +10,13 @@ import (
 )
 
 func TestMultiImageConfigReader_GetConfig(t *testing.T) {
-	config1 := preload_go.Config{
+	config1 := preload_go.LibraryConfig{
 		RuntimeMetrics: makePointer(true),
 	}
-	config2 := preload_go.Config{
+	config2 := preload_go.LibraryConfig{
 		RuntimeMetrics: makePointer(false),
 	}
-	config3 := preload_go.Config{}
+	config3 := preload_go.LibraryConfig{}
 	reader := preload_go.DefaultConfigReader{}
 	defaultConfig, _ := reader.GetConfig(context.Background(), preload_go.ConfigProps{})
 	micr := MultiImageConfigReader{
@@ -39,7 +39,7 @@ func TestMultiImageConfigReader_GetConfig(t *testing.T) {
 	data := []struct {
 		name      string
 		imageName string
-		config    preload_go.Config
+		config    preload_go.LibraryConfig
 	}{
 		{
 			name:      "full",

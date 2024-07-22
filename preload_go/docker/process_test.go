@@ -3,13 +3,13 @@ package docker
 import (
 	"context"
 	"errors"
+	"fmt"
+	"os"
 	"path/filepath"
-	"slices"
-	"strings"
 	"testing"
 
-	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/opencontainers/runtime-spec/specs-go"
+	"github.com/stretchr/testify/assert"
 
 	"github.com/datadog/preload_go/telemetry"
 
@@ -43,40 +43,27 @@ func (t testConfigPropsFinder) FindEnvAndService(pi preload_go.ProcessInfo) (pre
 	}, nil
 }
 
-type TestJava struct {
-	preload_go.Java
-}
-
-// InstallationLocation returns the location where the tracer library is installed on the host file system
-func (TestJava) InstallationLocation() string {
-	return "/"
-}
-
 func TestProcessor_Process(t *testing.T) {
+	debRpmTmpDir := t.TempDir()
+	ic := preload_go.InjectConfig{
+		IgnoredArguments:   preload_go.IgnoredArguments{},
+		Platform:           telemetry.Docker,
+		TelemetryURL:       "",
+		ImmediateTelemetry: true,
+		DebRpmPackagePath:  debRpmTmpDir,
+	}
+	// create directories for the libraries
+	for _, lang := range []string{"java", "python", "ruby", "nodejs", "dotnet"} {
+		_ = os.MkdirAll(filepath.Join(debRpmTmpDir, lang), 0755)
+	}
+
 	p := Processor{
 		Logger: zap.NewNop(),
 		Configurator: DefaultConfigurator{
-			Cfg:          GetDefaultConfig(),
-			ConfigReader: preload_go.DefaultConfigReader{},
-			Logger:       zap.NewNop(),
-			CLE: preload_go.CommandLineEvaluator{
-				Logger: zap.NewNop(),
-				Languages: map[string]preload_go.LangProcessor{
-					"java": TestJava{
-						Java: preload_go.Java{
-							Logger: zap.NewNop(),
-						},
-					},
-				},
-				InstallationLocations: map[string]string{
-					"java": "/",
-				},
-				MS: telemetry.MetricSender{
-					Client: telemetry.NewClient(telemetry.ClientConfig{URL: "foo", UnixDomainSocketPath: preload_go.UnixDomainSocketPath}, zap.NewNop()),
-				},
-				Platform:     telemetry.Docker,
-				Alternatives: nil,
-			},
+			Cfg:               GetDefaultConfig(),
+			ConfigReader:      preload_go.DefaultConfigReader{},
+			Logger:            zap.NewNop(),
+			CLE:               preload_go.NewCommandLineEvaluator(zap.NewNop(), ic),
 			ConfigPropsFinder: testConfigPropsFinder{},
 		},
 	}
@@ -84,7 +71,7 @@ func TestProcessor_Process(t *testing.T) {
 		name    string
 		inSpec  specs.Spec
 		outSpec specs.Spec
-		errMsg  string
+		err     error
 	}{
 		{
 			name: "simple",
@@ -118,7 +105,7 @@ func TestProcessor_Process(t *testing.T) {
 						"DD_VERSION=1.0",
 						"DD_TAGS=_dd.injection.mode:docker",
 						"DD_INJECTION_ENABLED=tracer",
-						"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+						fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", debRpmTmpDir),
 					},
 					Args: []string{"java", "-jar", "Foo.jar"},
 				},
@@ -127,6 +114,12 @@ func TestProcessor_Process(t *testing.T) {
 				},
 				Mounts: []specs.Mount{
 					{
+						Destination: debRpmTmpDir,
+						Type:        "none",
+						Source:      debRpmTmpDir,
+						Options:     []string{"bind", "ro"},
+					},
+					{
 						Destination: "/tmp/my_stuff",
 						Type:        "none",
 						Source:      "/tmp/my_stuff",
@@ -134,7 +127,6 @@ func TestProcessor_Process(t *testing.T) {
 					},
 				},
 			},
-			errMsg: "",
 		},
 		{
 			name: "not_found",
@@ -186,9 +178,14 @@ func TestProcessor_Process(t *testing.T) {
 						Source:      "/opt/datadog/apm/inject/ld.so.preload",
 						Options:     []string{"bind", "ro"},
 					},
+					{
+						Destination: debRpmTmpDir,
+						Type:        "none",
+						Source:      debRpmTmpDir,
+						Options:     []string{"bind", "ro"},
+					},
 				},
 			},
-			errMsg: "",
 		},
 		{
 			name: "skip",
@@ -226,61 +223,16 @@ func TestProcessor_Process(t *testing.T) {
 					},
 				},
 			},
-			errMsg: "",
 		},
 	}
-	for caseIdx, d := range data {
+	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			spec, err := p.Process(context.Background(), d.inSpec)
-			var errMsg string
-			if err != nil {
-				errMsg = err.Error()
-			}
-			//remove DD_DOGSTATSD_SOCKET if it's in the env slice
-			spec.Process.Env = slices.DeleteFunc(spec.Process.Env, func(s string) bool {
-				return strings.HasPrefix(s, "DD_DOGSTATSD_SOCKET=")
-			})
-			//remove DD_APM_RECEIVER_SOCKET if it's in the env slice
-			spec.Process.Env = slices.DeleteFunc(spec.Process.Env, func(s string) bool {
-				return strings.HasPrefix(s, "DD_APM_RECEIVER_SOCKET=")
-			})
-			if diff := cmp.Diff(spec.Process.Env, d.outSpec.Process.Env, cmpopts.SortSlices(func(x, y string) bool { return x < y })); diff != "" {
-				t.Error(diff)
-			}
-			if diff := cmp.Diff(spec.Process.Args, d.outSpec.Process.Args); diff != "" {
-				t.Error(diff)
-			}
-			if diff := cmp.Diff(spec.Root.Path, d.outSpec.Root.Path); diff != "" {
-				t.Error(diff)
-			}
-
-			// if the dogstatsd socket is on this machine, skip it in the list of mounts
-			outSpecPos := 0
-			if len(spec.Mounts) != len(d.outSpec.Mounts) {
-				t.Errorf("case %v: mounts not equal\nexpected: %+v\nactual: %+v", caseIdx, d.outSpec.Mounts, spec.Mounts)
-			}
-			for _, v := range spec.Mounts {
-				if v.Destination == preload_go.DogstatsDSocketPath {
-					continue
-				}
-				if v.Destination == preload_go.DatadogInstallerBase {
-					continue
-				}
-				if v.Destination == filepath.Join(preload_go.BinaryInstallPath, "/run/apm.socket") {
-					continue
-				}
-				if d.outSpec.Mounts[outSpecPos].Destination != v.Destination ||
-					d.outSpec.Mounts[outSpecPos].Type != v.Type ||
-					d.outSpec.Mounts[outSpecPos].Source != v.Source ||
-					!slices.Equal(d.outSpec.Mounts[outSpecPos].Options, v.Options) {
-					t.Errorf("mounts not equal\nexpected: %+v\nactual: %+v", d.outSpec.Mounts, spec.Mounts)
-				}
-				outSpecPos++
-			}
-
-			if diff := cmp.Diff(errMsg, d.errMsg); diff != "" {
-				t.Error(diff)
-			}
+			assert.Equal(t, d.err, err)
+			assert.ElementsMatch(t, d.outSpec.Process.Env, spec.Process.Env)
+			assert.ElementsMatch(t, d.outSpec.Process.Args, spec.Process.Args)
+			assert.Equal(t, d.outSpec.Root.Path, spec.Root.Path)
+			assert.ElementsMatch(t, d.outSpec.Mounts, spec.Mounts)
 		})
 	}
 }

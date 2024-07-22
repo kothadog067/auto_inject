@@ -16,7 +16,7 @@ var (
 	ErrNoConfigFound = errors.New("no config found")
 )
 
-func (m MultiServiceConfigReader) GetConfig(ctx context.Context, props ConfigProps) (Config, error) {
+func (m MultiServiceConfigReader) GetConfig(ctx context.Context, props ConfigProps) (LibraryConfig, error) {
 	// for now, treat each name as a regex
 	// take the file name, replace the first argument in the args with it (so you get the full path)
 	// and then join the args with a space, and run the regex against it
@@ -32,7 +32,7 @@ func (m MultiServiceConfigReader) GetConfig(ctx context.Context, props ConfigPro
 
 	// didn't find anything, just use the default
 	if m.Default == nil {
-		return Config{}, ErrNoConfigFound
+		return LibraryConfig{}, ErrNoConfigFound
 	}
 	return m.Default.GetConfig(ctx, props)
 }

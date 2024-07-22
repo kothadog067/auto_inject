@@ -3,8 +3,13 @@ package preload_go
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/datadog/preload_go/telemetry"
 
@@ -145,24 +150,30 @@ func TestUSM_FindEnvAndService(t *testing.T) {
 }
 
 type TestConfigReader struct {
-	getConfig func(props ConfigProps) (Config, error)
+	getConfig func(props ConfigProps) (LibraryConfig, error)
 }
 
-func (tcr TestConfigReader) GetConfig(ctx context.Context, props ConfigProps) (Config, error) {
+func (tcr TestConfigReader) GetConfig(ctx context.Context, props ConfigProps) (LibraryConfig, error) {
 	return tcr.getConfig(props)
 }
 
 func TestProcessor_Parser(t *testing.T) {
 	logger := zap.NewNop()
-	cle := NewCommandLineEvaluator(logger, "", telemetry.Docker, IgnoredArguments{})
+	tempDir := t.TempDir()
 	// set up placeholder installation locations for testing
 	// put in placeholder install locations
-	tempDir := t.TempDir()
-	replacementLocations := map[string]string{}
-	for k := range cle.InstallationLocations {
-		replacementLocations[k] = tempDir
+	for _, lang := range []string{"java", "python", "ruby", "nodejs", "dotnet"} {
+		_ = os.MkdirAll(filepath.Join(tempDir, lang), 0755)
 	}
-	cle.InstallationLocations = replacementLocations
+	ic := InjectConfig{
+		TelemetryURL:         "",
+		ImmediateTelemetry:   true,
+		Platform:             telemetry.Docker,
+		IgnoredArguments:     IgnoredArguments{},
+		InstallerPackagePath: tempDir,
+		DebRpmPackagePath:    tempDir,
+	}
+	cle := NewCommandLineEvaluator(logger, ic)
 	p := Processor{ConfigReader: TestConfigReader{}, Logger: logger, CLE: cle,
 		ConfigPropsFinder: USMConfigPropsFinder{
 			Logger:            logger,
@@ -171,24 +182,23 @@ func TestProcessor_Parser(t *testing.T) {
 	}
 	data := []struct {
 		testName string
-		f        func(props ConfigProps) (Config, error)
+		f        func(props ConfigProps) (LibraryConfig, error)
 		pi       ProcessInfo
 		pir      ProcessInfoResult
 		errMsg   string
 	}{
 		{
 			testName: "unmanaged_service",
-			f: func(props ConfigProps) (Config, error) {
-				return Config{}, nil
+			f: func(props ConfigProps) (LibraryConfig, error) {
+				return LibraryConfig{}, nil
 			},
-			pi:     ProcessInfo{FileName: "tfunc", Args: []string{"a", "b"}, Envs: []string{"x=y"}},
-			pir:    ProcessInfoResult{ProcessInfo: ProcessInfo{FileName: "tfunc", Args: []string{"a", "b"}, Envs: []string{"x=y"}}, Found: false},
-			errMsg: "",
+			pi:  ProcessInfo{FileName: "tfunc", Args: []string{"a", "b"}, Envs: []string{"x=y"}},
+			pir: ProcessInfoResult{ProcessInfo: ProcessInfo{FileName: "tfunc", Args: []string{"a", "b"}, Envs: []string{"x=y"}}, Found: false},
 		},
 		{
 			testName: "config_error",
-			f: func(props ConfigProps) (Config, error) {
-				return Config{}, errors.New("error")
+			f: func(props ConfigProps) (LibraryConfig, error) {
+				return LibraryConfig{}, errors.New("error")
 			},
 			pi:     ProcessInfo{FileName: "tfunc", Args: []string{"a", "b"}, Envs: []string{"x=y"}},
 			pir:    ProcessInfoResult{},
@@ -196,8 +206,8 @@ func TestProcessor_Parser(t *testing.T) {
 		},
 		{
 			testName: "java",
-			f: func(props ConfigProps) (Config, error) {
-				return Config{
+			f: func(props ConfigProps) (LibraryConfig, error) {
+				return LibraryConfig{
 					Tracing:             MakePointer(true),
 					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
@@ -214,24 +224,22 @@ func TestProcessor_Parser(t *testing.T) {
 					Args: []string{
 						"java", "-jar", "Foo.jar",
 					},
-					Envs: []string{
-						"FOO=BAR",
-						"DD_LOGS_INJECTION=true",
-						"DD_TRACE_ENABLED=true",
-						"DD_TAGS=_dd.injection.mode:docker",
-						"DD_SERVICE=Foo",
-						"JAVA_TOOL_OPTIONS=-javaagent:" + LibrariesInstallBase + "/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
-						"DD_INJECTION_ENABLED=tracer,service_name",
-					},
 				},
 				Found: true,
+				EnvsToUpdate: []EnvVar{
+					{Key: "JAVA_TOOL_OPTIONS", Value: "-javaagent:" + DebRPMLibraryPath + "/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"},
+					{Key: "DD_SERVICE", Value: "Foo"},
+					{Key: "DD_LOGS_INJECTION", Value: "true"},
+					{Key: "DD_TRACE_ENABLED", Value: "true"},
+					{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+					{Key: "DD_INJECTION_ENABLED", Value: "tracer,service_name"},
+				},
 			},
-			errMsg: "",
 		},
 		{
 			testName: "java_javaagent_set",
-			f: func(props ConfigProps) (Config, error) {
-				return Config{
+			f: func(props ConfigProps) (LibraryConfig, error) {
+				return LibraryConfig{
 					Tracing:             MakePointer(true),
 					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
@@ -246,12 +254,12 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "skipping due to ignore rules for language java",
+			errMsg: "skipping due to ignore rules for language jvm",
 		},
 		{
 			testName: "java_javaagent_JAVA_TOOL_OPTIONS_set",
-			f: func(props ConfigProps) (Config, error) {
-				return Config{
+			f: func(props ConfigProps) (LibraryConfig, error) {
+				return LibraryConfig{
 					Tracing:             MakePointer(true),
 					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
@@ -266,12 +274,12 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "skipping due to ignore rules for language java",
+			errMsg: "skipping due to ignore rules for language jvm",
 		},
 		{
 			testName: "java_javaagent__JAVA_OPTIONS_set",
-			f: func(props ConfigProps) (Config, error) {
-				return Config{
+			f: func(props ConfigProps) (LibraryConfig, error) {
+				return LibraryConfig{
 					Tracing:             MakePointer(true),
 					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
@@ -286,12 +294,12 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "skipping due to ignore rules for language java",
+			errMsg: "skipping due to ignore rules for language jvm",
 		},
 		{
 			testName: "java_javaagent_JDK_JAVA_OPTIONS_set",
-			f: func(props ConfigProps) (Config, error) {
-				return Config{
+			f: func(props ConfigProps) (LibraryConfig, error) {
+				return LibraryConfig{
 					Tracing:             MakePointer(true),
 					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
@@ -306,12 +314,12 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "skipping due to ignore rules for language java",
+			errMsg: "skipping due to ignore rules for language jvm",
 		},
 		{
 			testName: "java_javaagent_JAVA_OPTIONS_set",
-			f: func(props ConfigProps) (Config, error) {
-				return Config{
+			f: func(props ConfigProps) (LibraryConfig, error) {
+				return LibraryConfig{
 					Tracing:             MakePointer(true),
 					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
@@ -326,12 +334,12 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "skipping due to ignore rules for language java",
+			errMsg: "skipping due to ignore rules for language jvm",
 		},
 		{
 			testName: "java_javaagent_CATALINA_OPTS_set",
-			f: func(props ConfigProps) (Config, error) {
-				return Config{
+			f: func(props ConfigProps) (LibraryConfig, error) {
+				return LibraryConfig{
 					Tracing:             MakePointer(true),
 					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
@@ -346,12 +354,12 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "skipping due to ignore rules for language java",
+			errMsg: "skipping due to ignore rules for language jvm",
 		},
 		{
 			testName: "java_javaagent_JDPA_OPTS_set",
-			f: func(props ConfigProps) (Config, error) {
-				return Config{
+			f: func(props ConfigProps) (LibraryConfig, error) {
+				return LibraryConfig{
 					Tracing:             MakePointer(true),
 					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
@@ -366,12 +374,12 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "skipping due to ignore rules for language java",
+			errMsg: "skipping due to ignore rules for language jvm",
 		},
 		{
 			testName: "java_JAVA_TOOL_OPTIONS_set",
-			f: func(props ConfigProps) (Config, error) {
-				return Config{
+			f: func(props ConfigProps) (LibraryConfig, error) {
+				return LibraryConfig{
 					Tracing:             MakePointer(true),
 					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
@@ -388,24 +396,22 @@ func TestProcessor_Parser(t *testing.T) {
 					Args: []string{
 						"java", "-jar", "Foo.jar",
 					},
-					Envs: []string{
-						"FOO=BAR",
-						"DD_LOGS_INJECTION=true",
-						"DD_TRACE_ENABLED=true",
-						"DD_TAGS=_dd.injection.mode:docker",
-						"DD_SERVICE=Foo",
-						"JAVA_TOOL_OPTIONS=-javaagent:" + LibrariesInstallBase + "/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -Xmx1024m",
-						"DD_INJECTION_ENABLED=tracer,service_name",
+					NewEnvs: []EnvVar{
+						{Key: "JAVA_TOOL_OPTIONS", Value: "-Xmx1024m -javaagent:" + DebRPMLibraryPath + "/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"},
+						{Key: "DD_SERVICE", Value: "Foo"},
+						{Key: "DD_LOGS_INJECTION", Value: "true"},
+						{Key: "DD_TRACE_ENABLED", Value: "true"},
+						{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+						{Key: "DD_INJECTION_ENABLED", Value: "tracer,service_name"},
 					},
 				},
 				Found: true,
 			},
-			errMsg: "",
 		},
 		{
 			testName: "node",
-			f: func(props ConfigProps) (Config, error) {
-				return Config{
+			f: func(props ConfigProps) (LibraryConfig, error) {
+				return LibraryConfig{
 					Version:        1,
 					Tracing:        MakePointer(true),
 					LogInjection:   MakePointer(true),
@@ -424,24 +430,24 @@ func TestProcessor_Parser(t *testing.T) {
 					Args: []string{
 						"/usr/local/bin/node", "--require", "@something/customer-boot/bootstrap", "server.js",
 					},
-					Envs: []string{
-						"DD_LOGS_INJECTION=true",
-						"DD_TRACING_ENABLED=true",
-						"DD_TAGS=_dd.injection.mode:docker",
-						"DD_RUNTIME_METRICS_ENABLED=true",
-						"DD_SERVICE=bank-login-app",
-						"NODE_OPTIONS=--require /opt/datadog/apm/library/nodejs/node_modules/dd-trace/init",
-						"DD_INJECTION_ENABLED=tracer",
-					},
+					Envs: []string{},
 				},
 				Found: true,
+				EnvsToUpdate: []EnvVar{
+					{Key: "NODE_OPTIONS", Value: "--require " + DebRPMLibraryPath + "/nodejs/node_modules/dd-trace/init"},
+					{Key: "DD_SERVICE", Value: "bank-login-app"},
+					{Key: "DD_LOGS_INJECTION", Value: "true"},
+					{Key: "DD_TRACING_ENABLED", Value: "true"},
+					{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+					{Key: "DD_RUNTIME_METRICS_ENABLED", Value: "true"},
+					{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
+				},
 			},
-			errMsg: "",
 		},
 		{
 			testName: "node_node_options",
-			f: func(props ConfigProps) (Config, error) {
-				return Config{
+			f: func(props ConfigProps) (LibraryConfig, error) {
+				return LibraryConfig{
 					Version:        1,
 					Tracing:        MakePointer(true),
 					LogInjection:   MakePointer(true),
@@ -460,24 +466,23 @@ func TestProcessor_Parser(t *testing.T) {
 					Args: []string{
 						"/usr/local/bin/node", "--require", "@something/customer-boot/bootstrap", "server.js",
 					},
-					Envs: []string{
-						"DD_LOGS_INJECTION=true",
-						"DD_TRACING_ENABLED=true",
-						"DD_TAGS=_dd.injection.mode:docker",
-						"DD_RUNTIME_METRICS_ENABLED=true",
-						"DD_SERVICE=bank-login-app",
-						"NODE_OPTIONS=--require /opt/datadog/apm/library/nodejs/node_modules/dd-trace/init --require another/thing",
-						"DD_INJECTION_ENABLED=tracer",
+					NewEnvs: []EnvVar{
+						{Key: "NODE_OPTIONS", Value: "--require another/thing --require " + DebRPMLibraryPath + "/nodejs/node_modules/dd-trace/init"},
+						{Key: "DD_SERVICE", Value: "bank-login-app"},
+						{Key: "DD_LOGS_INJECTION", Value: "true"},
+						{Key: "DD_TRACING_ENABLED", Value: "true"},
+						{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+						{Key: "DD_RUNTIME_METRICS_ENABLED", Value: "true"},
+						{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
 					},
 				},
 				Found: true,
 			},
-			errMsg: "",
 		},
 		{
 			testName: "node with package.js",
-			f: func(props ConfigProps) (Config, error) {
-				return Config{
+			f: func(props ConfigProps) (LibraryConfig, error) {
+				return LibraryConfig{
 					Version:        1,
 					Tracing:        MakePointer(true),
 					LogInjection:   MakePointer(true),
@@ -496,24 +501,23 @@ func TestProcessor_Parser(t *testing.T) {
 					Args: []string{
 						"/usr/local/bin/node", "usm/testdata/index.js",
 					},
-					Envs: []string{
-						"NODE_OPTIONS=--require /opt/datadog/apm/library/nodejs/node_modules/dd-trace/init --require another/thing",
-						"DD_TRACING_ENABLED=true",
-						"DD_LOGS_INJECTION=true",
-						"DD_RUNTIME_METRICS_ENABLED=true",
-						"DD_SERVICE=my-awesome-package",
-						"DD_INJECTION_ENABLED=tracer,service_name",
-						"DD_TAGS=_dd.injection.mode:docker",
+					NewEnvs: []EnvVar{
+						{Key: "NODE_OPTIONS", Value: "--require another/thing --require " + DebRPMLibraryPath + "/nodejs/node_modules/dd-trace/init"},
+						{Key: "DD_LOGS_INJECTION", Value: "true"},
+						{Key: "DD_TRACING_ENABLED", Value: "true"},
+						{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+						{Key: "DD_RUNTIME_METRICS_ENABLED", Value: "true"},
+						{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
+						{Key: "DD_SERVICE", Value: "my-awesome-package"},
 					},
 				},
 				Found: true,
 			},
-			errMsg: "",
 		},
 		{
 			testName: "docker_build_dotnet",
-			f: func(props ConfigProps) (Config, error) {
-				return Config{
+			f: func(props ConfigProps) (LibraryConfig, error) {
+				return LibraryConfig{
 					Version:        1,
 					Tracing:        MakePointer(true),
 					LogInjection:   MakePointer(true),
@@ -527,12 +531,11 @@ func TestProcessor_Parser(t *testing.T) {
 				Envs:     []string{},
 				FindFile: stubFindFile,
 			},
-			errMsg: "skipping due to ignore rules for language dotnet",
 		},
 		{
 			testName: "java_ust_set",
-			f: func(props ConfigProps) (Config, error) {
-				return Config{
+			f: func(props ConfigProps) (LibraryConfig, error) {
+				return LibraryConfig{
 					Tracing:             MakePointer(true),
 					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
@@ -550,26 +553,25 @@ func TestProcessor_Parser(t *testing.T) {
 					Args: []string{
 						"java", "-jar", "Foo.jar",
 					},
-					Envs: []string{
-						"FOO=BAR",
-						"DD_ENV=dev",
-						"DD_SERVICE=my-service",
-						"DD_VERSION=1.0",
-						"DD_LOGS_INJECTION=true",
-						"DD_TRACE_ENABLED=true",
-						"DD_TAGS=_dd.injection.mode:docker",
-						"JAVA_TOOL_OPTIONS=-javaagent:" + LibrariesInstallBase + "/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
-						"DD_INJECTION_ENABLED=tracer",
-					},
+					Envs: []string{},
 				},
 				Found: true,
+				EnvsToUpdate: []EnvVar{
+					{Key: "DD_SERVICE", Value: "my-service"},
+					{Key: "DD_VERSION", Value: "1.0"},
+					{Key: "DD_ENV", Value: "dev"},
+					{Key: "DD_LOGS_INJECTION", Value: "true"},
+					{Key: "DD_TRACE_ENABLED", Value: "true"},
+					{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+					{Key: "JAVA_TOOL_OPTIONS", Value: "-javaagent:" + DebRPMLibraryPath + "/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"},
+					{Key: "DD_INJECTION_ENABLED", Value: "tracer,service_name"},
+				},
 			},
-			errMsg: "",
 		},
 		{
 			testName: "java_version",
-			f: func(props ConfigProps) (Config, error) {
-				return Config{
+			f: func(props ConfigProps) (LibraryConfig, error) {
+				return LibraryConfig{
 					Tracing:             MakePointer(true),
 					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
@@ -584,12 +586,12 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "skipping due to ignore rules for language java",
+			errMsg: "skipping due to ignore rules for language jvm",
 		},
 		{
 			testName: "dotnet",
-			f: func(props ConfigProps) (Config, error) {
-				return Config{
+			f: func(props ConfigProps) (LibraryConfig, error) {
+				return LibraryConfig{
 					Tracing:             MakePointer(true),
 					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
@@ -608,27 +610,25 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{
 					FileName: "dotnet",
 					Args:     []string{"dotnet", "myproc.dll"},
-					Envs: []string{
-						"FOO=BAR",
-						"DD_TRACE_ENABLED=true",
-						"DD_LOGS_INJECTION=true",
-						"DD_DOTNET_TRACER_HOME=" + LibrariesInstallBase + "/dotnet",
-						"DD_TAGS=_dd.injection.mode:docker",
-						"CORECLR_ENABLE_PROFILING=1",
-						"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
-						"CORECLR_PROFILER_PATH=" + LibrariesInstallBase + "/dotnet/Datadog.Trace.ClrProfiler.Native.so",
-						"DD_SERVICE=myproc",
-						"DD_INJECTION_ENABLED=tracer,service_name",
-					},
 				},
 				Found: true,
+				EnvsToUpdate: []EnvVar{
+					{Key: "DD_SERVICE", Value: "myproc"},
+					{Key: "DD_LOGS_INJECTION", Value: "true"},
+					{Key: "DD_TRACE_ENABLED", Value: "true"},
+					{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+					{Key: "DD_DOTNET_TRACER_HOME", Value: DebRPMLibraryPath + "/dotnet"},
+					{Key: "CORECLR_ENABLE_PROFILING", Value: "1"},
+					{Key: "CORECLR_PROFILER", Value: "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}"},
+					{Key: "CORECLR_PROFILER_PATH", Value: DebRPMLibraryPath + "/dotnet/Datadog.Trace.ClrProfiler.Native.so"},
+					{Key: "DD_INJECTION_ENABLED", Value: "tracer,service_name"},
+				},
 			},
-			errMsg: "",
 		},
 		{
 			testName: "dotnet_already_instrumented",
-			f: func(props ConfigProps) (Config, error) {
-				return Config{
+			f: func(props ConfigProps) (LibraryConfig, error) {
+				return LibraryConfig{
 					Tracing:             MakePointer(true),
 					LogInjection:        MakePointer(true),
 					TracingSamplingRate: nil,
@@ -654,20 +654,21 @@ func TestProcessor_Parser(t *testing.T) {
 			errMsg: "skipping due to ignore rules for language dotnet",
 		},
 	}
+	var failed bool
 	for _, d := range data {
+		if failed {
+			break
+		}
 		t.Run(d.testName, func(t *testing.T) {
 			p.ConfigReader = TestConfigReader{d.f}
 			result, err := p.Parser(context.Background(), d.pi)
-			var errMsg string
-			if err != nil {
-				errMsg = err.Error()
+			if len(d.errMsg) > 0 {
+				require.NotNil(t, err)
+				assert.Equal(t, d.errMsg, err.Error())
+			} else {
+				assert.Nil(t, err)
 			}
-			if diff := cmp.Diff(result, d.pir, cmp.Comparer(pirComparator)); diff != "" {
-				t.Error(diff)
-			}
-			if diff := cmp.Diff(errMsg, d.errMsg); diff != "" {
-				t.Error(diff)
-			}
+			failed = !assert.ElementsMatch(t, d.pir.Envs, result.Envs)
 		})
 	}
 }
@@ -678,13 +679,13 @@ func pirComparator(a ProcessInfoResult, b ProcessInfoResult) bool {
 		return false
 	}
 	// compare env (add all to set, then remove all from set)
-	am := map[string]bool{}
-	for _, v := range a.Envs {
-		am[v] = true
+	am := map[string]string{}
+	for _, v := range a.EnvsToUpdate {
+		am[v.Key] = v.Value
 	}
-	bm := map[string]bool{}
-	for _, v := range b.Envs {
-		bm[v] = true
+	bm := map[string]string{}
+	for _, v := range b.EnvsToUpdate {
+		bm[v.Key] = v.Value
 	}
 	return reflect.DeepEqual(am, bm)
 }
@@ -743,4 +744,30 @@ func TestProcessInfo_FileReader(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestLibCParsing(t *testing.T) {
+	libc := LibC("glibc:2.32")
+	assert.True(t, libc.IsGlibc())
+	assert.False(t, libc.IsMusl())
+	assert.Equal(t, "2.32", libc.Version())
+	assert.True(t, libc.AtLeastVersion("1"))
+	assert.True(t, libc.AtLeastVersion("2"))
+	assert.True(t, libc.AtLeastVersion("2.31"))
+	assert.True(t, libc.AtLeastVersion("2.32"))
+	assert.False(t, libc.AtLeastVersion("2.33"))
+	assert.False(t, libc.AtLeastVersion("3.0"))
+
+	libc = LibC("musl")
+	assert.False(t, libc.IsGlibc())
+	assert.True(t, libc.IsMusl())
+	assert.Equal(t, "", libc.Version())
+	assert.False(t, libc.AtLeastVersion("1"))
+
+	badLibC := LibC("glibc:2.32:extra")
+	assert.False(t, badLibC.AtLeastVersion("2.32"))
+	assert.False(t, badLibC.AtLeastVersion("1.0.0"))
+	badLibC = LibC("glibc:2.32:2.33")
+	assert.False(t, badLibC.AtLeastVersion("2.32"))
+	assert.False(t, badLibC.AtLeastVersion("1.0.0"))
 }

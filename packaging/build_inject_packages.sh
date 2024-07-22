@@ -10,7 +10,8 @@ if [ -z "${INJECT_VERSION}" ]; then
     exit_error
   fi
 fi
-
+# shellcheck disable=SC2001
+INJECT_VERSION=$(echo "$INJECT_VERSION" | sed 's/-/~/g')
 echo -n "$INJECT_VERSION" > auto_inject.version
 
 ./render_templates.sh

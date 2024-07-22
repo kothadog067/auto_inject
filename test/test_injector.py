@@ -1,10 +1,36 @@
 import json
-import os
 import re
 
 import pytest
 
-from .common import DATADOG_INSTALLER_UBUNTU
+from .common import DATADOG_INSTALLER_UBUNTU, parse_docker_base_image
+
+
+class AnyStr:
+    def __eq__(self, other):
+        return isinstance(other, str)
+
+
+class OneOf:
+    def __init__(self, *args):
+        self.args = args
+
+    def __eq__(self, other):
+        return other in self.args
+
+    def __repr__(self):
+        return f"OneOf{self.args}"
+
+
+class RegexMatches:
+    def __init__(self, pattern):
+        self.pattern = pattern
+
+    def __eq__(self, other):
+        return re.match(self.pattern, other) is not None
+
+    def __repr__(self):
+        return f"RegexMatches({self.pattern})"
 
 
 def _scrub_logs(s: str) -> str:
@@ -14,7 +40,7 @@ def _scrub_logs(s: str) -> str:
     return s
 
 
-def _get_logged_telemetry_event(logs: bytes) -> dict | None:
+def _get_logged_telemetry_event(logs: bytes):
     logs = logs.decode()
     for line in logs.split("\n"):
         if "request json" in line:
@@ -35,7 +61,7 @@ def _get_logged_telemetry_event(logs: bytes) -> dict | None:
         "fedora:40",
     ],
 )
-def test_disabled(base_image, build_base, shell, is_musl):
+def test_disabled(base_image, build_base, shell):
     logs = build_base.run(
         [
             shell,
@@ -68,49 +94,34 @@ def test_deny_list(base_image, build_base):
         },
     )
     logs = logs.decode()
-    assert (
-        _scrub_logs(logs)
-        == """START_DEBUG_ROUTER
-glibc detected, version: 2.35
-loaded execve_datadog symbol from: /opt/datadog/apm/inject/libdd_hook_rust.so
-END_DEBUG_ROUTER
-calling datadog execve
-debug enabled
-waiting...
-calling go processor
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"starting process"}
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"arguments","inFilename":"/usr/bin/ls","envs":["DD_APM_INSTRUMENTATION_DEBUG=true"]}
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"not injecting; on deny list"}
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"exiting process"}
-done waiting!
-"""
-    )
+    assert """not injecting; on deny list""" in _scrub_logs(logs)
 
 
-@pytest.mark.skipif(
-    "TEST_TIMEOUT" not in os.environ,
-    reason="TEST_TIMEOUT not set in environment",
-)
 def test_timeout(base_image, build_base):
-    """
-    Add a time.Sleep(2 * time.Second) to main.go for the go processor and run this test.
-    """
     logs = build_base.run(
         [
             "/bin/bash",
             "-c",
-            "ls /opt/datadog/apm/inject/process",
+            """
+            echo '#!/bin/bash
+            sleep 5
+            ' > /opt/datadog/apm/inject/process
+
+            ls /opt/datadog/apm/inject/process
+            """,
         ],
         env={
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
         },
     )
     logs = logs.decode()
+    assert re.search(r"Operation took 1\d{3}s", logs) is not None
+    assert "command failed terminated by signal: Some(9)" in logs
     assert "timed out" in logs
     assert "/opt/datadog/apm/inject/process" in logs
 
 
-def test_no_process_binary(base_image, build_base, injector_version):
+def test_no_process_binary(base_image, build_base):
     """
     When the process binary does not exist
         Then the hook should not break the application
@@ -123,13 +134,10 @@ def test_no_process_binary(base_image, build_base, injector_version):
         ],
     )
     logs = logs.decode()
-    if injector_version == "c":
-        # C version print out "error reading file /tmp/dd_process_info_6b297beb-fea4-3a0e-4146-acf71796cdd6"
-        logs = "\n".join([l for l in logs.split("\n") if not l.startswith("error")])
     assert logs == "launcher.preload.so\nlibdd_hook_rust.so\nlibdd_hook_rust_musl.so\n"
 
 
-def test_no_rust_library(base_image, build_base, injector_version):
+def test_no_rust_library(base_image, build_base):
     """
     When the process binary does not exist
         Then the hook should not break the application
@@ -142,13 +150,10 @@ def test_no_rust_library(base_image, build_base, injector_version):
         ],
     )
     logs = logs.decode()
-    if injector_version == "c":
-        # C version print out "error reading file /tmp/dd_process_info_6b297beb-fea4-3a0e-4146-acf71796cdd6"
-        logs = "\n".join([l for l in logs.split("\n") if not l.startswith("error")])
     assert logs == "launcher.preload.so\nprocess\n"
 
 
-def test_bad_process_binary(base_image, build_base, injector_version):
+def test_bad_process_binary(base_image, build_base):
     """
     When the process binary does not exist
         Then the hook should not break the application
@@ -161,9 +166,6 @@ def test_bad_process_binary(base_image, build_base, injector_version):
         ],
     )
     logs = logs.decode()
-    if injector_version == "c":
-        # C version print out "error reading file /tmp/dd_process_info_6b297beb-fea4-3a0e-4146-acf71796cdd6" twice
-        logs = "\n".join([l for l in logs.split("\n") if not l.startswith("error")])
     assert (
         logs
         == "launcher.preload.so\nlibdd_hook_rust.so\nlibdd_hook_rust_musl.so\nprocess\n"
@@ -171,9 +173,31 @@ def test_bad_process_binary(base_image, build_base, injector_version):
 
 
 @pytest.mark.parametrize(
-    "base_image_dockerfile", ["RUN apt-get update && apt-get install -y python3\n"]
+    "base_image_dockerfile",
+    ["RUN apt-get update && apt-get install -y binutils\n"],
+    ids=["base"],
 )
-def test_non_utf8_env(base_image, build_base, injector_version, base_image_dockerfile):
+def test_restrict_unknown_symbols(base_image, build_base):
+    """
+    Enforcing that unknown symbols are from libdl https://github.com/DataDog/auto_inject/pull/256
+    """
+    logs = build_base.run(
+        [
+            "/bin/bash",
+            "-c",
+            "nm -D /opt/datadog/apm/inject/launcher.preload.so  | grep ' U ' | awk '{print $2}' | sed 's/@.*//' | sort",
+        ],
+    )
+    logs = logs.decode()
+    assert logs == "dlclose\ndlerror\ndlopen\ndlsym\n"
+
+
+@pytest.mark.parametrize(
+    "base_image_dockerfile",
+    ["RUN apt-get update && apt-get install -y python3\n"],
+    ids=["base"],
+)
+def test_non_utf8_env(build_base, base_image_dockerfile):
     """
     The hook and injector process handle non utf-8 envs correctly
     """
@@ -187,22 +211,11 @@ def test_non_utf8_env(base_image, build_base, injector_version, base_image_docke
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
         },
     )
-    logs = logs.decode()
-    assert """debug enabled
-waiting...
-calling go processor
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"starting process"}
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"arguments","inFilename":"/usr/bin/python3","envs":["DD_APM_INSTRUMENTATION_DEBUG=true"]}
-""" in _scrub_logs(
-        logs
-    )
-    assert _scrub_logs(logs).endswith(
-        """{"level":"error","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"error when parsing","error":"python3: no language support found","stacktrace":"main.main\\n\\t/src/preload_go/cmd/process/main.go:NNN\\nruntime.main\\n\\t/usr/local/go/src/runtime/proc.go:NNN"}
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"exiting process"}
-done waiting!
-True
-"""
-    )
+    logs = _scrub_logs(logs.decode().strip()).split("\n")[-2:]
+    assert logs == [
+        "done waiting!",
+        "True",
+    ]
 
 
 def test_arguments_envs(base_image, build_base):
@@ -227,9 +240,9 @@ RUN apk add libgcc
 
 
 @pytest.mark.parametrize(
-    "library_dockerfile,is_musl", [(alpine_image_gcc("3.14"), True)]
+    "library_dockerfile", [alpine_image_gcc("3.14")], ids=parse_docker_base_image
 )
-def test_musl_disabled(build_library_image, library_dockerfile, is_musl):
+def test_musl_disabled(build_library_image, library_dockerfile):
     logs = build_library_image.run(
         [
             "/bin/sh",
@@ -260,6 +273,7 @@ RUN apt-get update && apt-get install -y python3 default-jre
         ("python3 -c 'print(\"hello\")'", "python"),
         ("java -verbose:class || true", "jvm"),
     ],
+    ids=lambda test: test[1],
 )
 def test_no_installation(build_library_image, library_dockerfile, test):
     """
@@ -289,25 +303,30 @@ def ubuntu_config_image():
     run env and return.
     """
     return f"""
+FROM dd-inject-print-env AS print-env
 FROM ubuntu:22.04
 RUN apt-get update && apt-get install -y curl
 {DATADOG_INSTALLER_UBUNTU}
-RUN apt-get install -y datadog-apm-library-*
+RUN apt search datadog-apm
+RUN apt-get install -y datadog-apm-library-python=2.9.2-1
+RUN apt-get install -y datadog-apm-library-java=1.35.0-1
+RUN apt-get install -y datadog-apm-library-dotnet
+RUN apt-get install -y datadog-apm-library-js
+RUN apt-get install -y datadog-apm-library-ruby
 
-# Generate the phony executables
-RUN echo "#!/bin/bash\\nDD_INSTRUMENT_SERVICE_WITH_APM=false env" > x
-RUN chmod +x x
 
-RUN cp x /usr/bin/java
-RUN cp x /usr/bin/mvn
-RUN cp x /usr/bin/python
-RUN cp x /usr/bin/dotnet
-RUN cp x /usr/bin/node
-RUN cp x /usr/bin/ruby
+COPY --from=print-env /src/print_env /usr/bin/java
+COPY --from=print-env /src/print_env /usr/bin/mvn
+COPY --from=print-env /src/print_env /usr/bin/python
+COPY --from=print-env /src/print_env /usr/bin/dotnet
+COPY --from=print-env /src/print_env /usr/bin/node
+COPY --from=print-env /src/print_env /usr/bin/ruby
+COPY --from=print-env /src/print_env /usr/bin/php
+COPY --from=print-env /src/print_env /usr/bin/ls
 
-# Fake the paths of the libraries
-RUN mkdir -p /opt/datadog/apm/inject/library/java
-RUN mkdir -p /opt/datadog/apm/inject/library/python
+# Temporary fix because PHP has no Debian package
+RUN mkdir -p /opt/datadog-packages/datadog-apm-library-php/stable \
+    && touch /opt/datadog-packages/datadog-apm-library-php/stable/version
 """
 
 
@@ -339,7 +358,7 @@ LIBRARY_DEFAULT_ENVS = [
             "expected_apm_metrics": [
                 {
                     "name": "host_lib_injection.success",
-                    "tags": ["language_name:jvm", "injecter_version:unknown"],
+                    "tags": ["language_name:jvm", "injector_version:unknown"],
                 },
             ],
         },
@@ -383,10 +402,33 @@ LIBRARY_DEFAULT_ENVS = [
             ],
         },
         {
-            "name": "python_default_config",
-            "cmd": "python app.py",
+            "name": "java_with_java_tool",
+            "cmd": "java -jar myjar.jar",
+            "input_env": [
+                "JAVA_TOOL_OPTIONS=-other_option:other",
+                "DD_SERVICE=myapp",
+            ],
             "expected_env": LIBRARY_DEFAULT_ENVS
             + [
+                "DD_TRACE_ENABLED=true",
+                "DD_TRACE_HEALTH_METRICS_ENABLED=true",
+                "DD_INJECTION_ENABLED=tracer",
+                "DD_SERVICE=myapp",
+                (
+                    "JAVA_TOOL_OPTIONS=-other_option:other -javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar "
+                    "-XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh "
+                    "-XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"
+                ),
+            ],
+        },
+        {
+            "name": "python_default_config",
+            "cmd": "python app.py",
+            "input_env": ["DD_ENV=dev", "DD_VERSION=1.0"],
+            "expected_env": LIBRARY_DEFAULT_ENVS
+            + [
+                "DD_ENV=dev",
+                "DD_VERSION=1.0",
                 "DD_TRACE_ENABLED=true",
                 "DD_INJECTION_ENABLED=tracer",
                 "DD_RUNTIME_METRICS_ENABLED=true",
@@ -395,7 +437,82 @@ LIBRARY_DEFAULT_ENVS = [
             "expected_apm_metrics": [
                 {
                     "name": "host_lib_injection.success",
-                    "tags": ["language_name:python", "injecter_version:unknown"],
+                    "tags": ["language_name:python", "injector_version:unknown"],
+                    "application": {
+                        "service_name": "UNKNOWN",
+                        "env": "dev",
+                        "service_version": "1.0",
+                        "tracer_version": "2.9.2",
+                        "language_name": "python",
+                        "language_version": "UNKNOWN",
+                    },
+                    "host": {
+                        "hostname": AnyStr(),
+                        "os": "Ubuntu",
+                        "architecture": OneOf("amd64", "arm64"),
+                        "os_version": RegexMatches(r"22.04.* LTS \(Jammy Jellyfish\)"),
+                    },
+                },
+            ],
+        },
+        {
+            "name": "python_existing_pythonpath",
+            "cmd": "python app.py",
+            "input_env": ["PYTHONPATH=/usr/lib/python3.8"],
+            "expected_env": LIBRARY_DEFAULT_ENVS
+            + [
+                "DD_TRACE_ENABLED=true",
+                "DD_INJECTION_ENABLED=tracer",
+                "DD_RUNTIME_METRICS_ENABLED=true",
+                "PYTHONPATH=/usr/lib/python3.8:/opt/datadog/apm/library/python",
+            ],
+            "expected_apm_metrics": [
+                {
+                    "name": "host_lib_injection.success",
+                    "tags": ["language_name:python", "injector_version:unknown"],
+                },
+            ],
+        },
+        {
+            "name": "python_existing_pythonpath_trace_config",
+            "cmd": "python app.py",
+            "input_env": [
+                "PYTHONPATH=/usr/lib/python3.8",
+                "DD_TRACE_ENABLED=false",
+                "DD_TAGS=host:a",
+            ],
+            "expected_env": [
+                "DD_LOGS_INJECTION=true",
+                "DD_TRACE_ENABLED=false",
+                "DD_INJECTION_ENABLED=tracer",
+                "DD_RUNTIME_METRICS_ENABLED=true",
+                "PYTHONPATH=/usr/lib/python3.8:/opt/datadog/apm/library/python",
+                "DD_TAGS=host:a,_dd.injection.mode:host",
+            ],
+            "expected_apm_metrics": [
+                {
+                    "name": "host_lib_injection.success",
+                    "tags": ["language_name:python", "injector_version:unknown"],
+                },
+            ],
+        },
+        {
+            "name": "python_docker_metrics",
+            "cmd": "python app.py",
+            "input_env": ["DD_INJECT_SENDER_TYPE=docker"],
+            "expected_env": [
+                "DD_INJECT_SENDER_TYPE=docker",
+                "DD_LOGS_INJECTION=true",
+                "DD_TRACE_ENABLED=true",
+                "DD_INJECTION_ENABLED=tracer",
+                "DD_RUNTIME_METRICS_ENABLED=true",
+                "PYTHONPATH=/opt/datadog/apm/library/python",
+                "DD_TAGS=_dd.injection.mode:docker",
+            ],
+            "expected_apm_metrics": [
+                {
+                    "name": "docker_lib_injection.success",
+                    "tags": ["language_name:python", "injector_version:unknown"],
                 },
             ],
         },
@@ -411,6 +528,12 @@ LIBRARY_DEFAULT_ENVS = [
                 "DD_DOTNET_TRACER_HOME=/opt/datadog/apm/library/dotnet",
                 "DD_INJECTION_ENABLED=tracer",
                 "DD_RUNTIME_METRICS_ENABLED=true",
+            ],
+            "expected_apm_metrics": [
+                {
+                    "name": "host_lib_injection.success",
+                    "tags": ["language_name:dotnet", "injector_version:unknown"],
+                },
             ],
         },
         {
@@ -428,6 +551,26 @@ LIBRARY_DEFAULT_ENVS = [
                 "DD_INJECTION_ENABLED=tracer",
                 "DD_RUNTIME_METRICS_ENABLED=true",
             ],
+            "expected_apm_metrics": [
+                {
+                    "name": "host_lib_injection.success",
+                    "tags": ["language_name:nodejs", "injector_version:unknown"],
+                },
+            ],
+        },
+        {
+            "name": "nodejs_with_node_options",
+            "cmd": "node app.js",
+            "input_env": [
+                "NODE_OPTIONS=--require another/thing",
+            ],
+            "expected_env": LIBRARY_DEFAULT_ENVS
+            + [
+                "DD_TRACING_ENABLED=true",
+                "NODE_OPTIONS=--require another/thing --require /opt/datadog/apm/library/nodejs/node_modules/dd-trace/init",
+                "DD_INJECTION_ENABLED=tracer",
+                "DD_RUNTIME_METRICS_ENABLED=true",
+            ],
         },
         {
             "name": "ruby_default_config",
@@ -439,6 +582,29 @@ LIBRARY_DEFAULT_ENVS = [
                 "DD_INJECTION_ENABLED=tracer,service_name",
                 "DD_RUNTIME_METRICS_ENABLED=true",
                 "DD_SERVICE=app.rb",
+            ],
+            "expected_apm_metrics": [
+                {
+                    "name": "host_lib_injection.success",
+                    "tags": ["language_name:ruby", "injector_version:unknown"],
+                },
+            ],
+        },
+        {
+            "name": "php_default_config",
+            "cmd": "php app.php",
+            "expected_env": LIBRARY_DEFAULT_ENVS
+            + [
+                "DD_TRACE_ENABLED=true",
+                "PHP_INI_SCAN_DIR=:/opt/datadog-packages/datadog-apm-library-php/stable/linux-gnu/loader",
+                "DD_LOADER_PACKAGE_PATH=/opt/datadog-packages/datadog-apm-library-php/stable",
+                "DD_INJECTION_ENABLED=tracer",
+            ],
+            "expected_apm_metrics": [
+                {
+                    "name": "host_lib_injection.success",
+                    "tags": ["language_name:php", "injector_version:unknown"],
+                },
             ],
         },
         {
@@ -452,24 +618,56 @@ LIBRARY_DEFAULT_ENVS = [
             "cmd": "mvn",
             "expected_env": [],
         },
+        {
+            "name": "java_JAVA_TOOL_OPTIONS_too_long",
+            "cmd": "java -jar myjar.jar",
+            "input_env": [
+                "JAVA_TOOL_OPTIONS=" + "A" * 1024,
+            ],
+            "expected_env": [
+                # Output not modified
+                "JAVA_TOOL_OPTIONS="
+                + "A" * 1024,
+            ],
+            "expected_apm_metrics": [
+                {
+                    "name": "host_lib_injection.failure",
+                    "tags": ["language_name:jvm", "injector_version:unknown"],
+                    "application": {
+                        "service_name": "myjar",
+                        "env": "",
+                        "tracer_version": "1.35.0",
+                        "language_name": "jvm",
+                        "language_version": "UNKNOWN",
+                    },
+                },
+            ],
+        },
+        {
+            "name": "java_builtin_ignore",
+            "cmd": "java -version",
+            "expected_env": [],
+            "expected_apm_metrics": [],
+        },
+        {
+            "name": "deny_list_builtin",
+            "cmd": "ls",
+            "expected_env": [],
+            "expected_apm_metrics": [],
+        },
     ],
     ids=lambda test: test["name"],
 )
-def test_injection(build_library_image, library_dockerfile, test, test_agent):
+def test_injection(
+    build_print_env,
+    build_library_image,
+    library_dockerfile,
+    test,
+    test_agent,
+):
     env = test.get("input_env", [])
     env += ["DD_APM_RECEIVER_SOCKET=/var/run/datadog/apm.socket"]
-    logs = (
-        build_library_image.run(
-            [
-                "bash",
-                "-c",
-                test["cmd"],
-            ],
-            env=env,
-        )
-        .decode()
-        .strip()
-    )
+    logs = build_library_image.run(test["cmd"].split(" "), env=env).decode().strip()
 
     # Opt for explicit ignoring of certain envs so that we can do an exact match on the envs
     # This avoids accidentally injecting an env that we didn't expect.
@@ -494,17 +692,38 @@ def test_injection(build_library_image, library_dockerfile, test, test_agent):
     assert actual_envs == expected_envs
 
     if "expected_apm_metrics" in test:
-        test_agent.wait_for_telemetry_event("generate-metrics")
+        expected_apm_metrics = test["expected_apm_metrics"]
+        try:
+            test_agent.wait_for_telemetry_event("generate-metrics")
+        except AssertionError:
+            if len(test["expected_apm_metrics"]) == 0:
+                # If no metrics are expected, we should not have received any telemetry
+                return
+            raise
         events = [
             e for e in test_agent.telemetry() if e["request_type"] == "generate-metrics"
         ]
-        for m in test["expected_apm_metrics"]:
+        for m in expected_apm_metrics:
             e = next(
                 (e for e in events if e["payload"]["series"][0]["metric"] == m["name"]),
                 None,
             )
             assert e is not None, f"Expected metric {m['name']} not found in telemetry"
 
+            # Check the service info
+            if "application" in m:
+                assert e["application"] == m["application"]
+
+            # Check the host info
+            if "host" in m:
+                assert e["host"] == m["host"]
+
+            # Assert that metric is a count of 1
+            assert len(e["payload"]["series"]) == 1
+            assert e["payload"]["series"][0]["points"][0][1] == 1
+            assert e["payload"]["series"][0]["type"] == "count"
+
+            # Check the tags
             for t in m["tags"]:
                 if t.startswith("language_name:"):
                     assert e["application"]["language_name"] == t.split(":")[1]

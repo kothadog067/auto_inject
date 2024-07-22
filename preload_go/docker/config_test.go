@@ -143,7 +143,7 @@ image_configs:
 				ImageConfigs: []preload_go.NamedConfig{
 					{
 						Name: "github.com/datadog/image:tag",
-						Config: preload_go.Config{
+						Config: preload_go.LibraryConfig{
 							Version:             1,
 							Tracing:             makePointer(true),
 							LogInjection:        makePointer(true),
@@ -155,7 +155,7 @@ image_configs:
 					},
 					{
 						Name: "image:tag",
-						Config: preload_go.Config{
+						Config: preload_go.LibraryConfig{
 							Version:             1,
 							Tracing:             makePointer(true),
 							LogInjection:        makePointer(true),

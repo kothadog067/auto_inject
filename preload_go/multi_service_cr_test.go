@@ -8,13 +8,13 @@ import (
 )
 
 func TestMultiServiceConfigReader_GetConfig(t *testing.T) {
-	config1 := Config{
+	config1 := LibraryConfig{
 		RuntimeMetrics: MakePointer(true),
 	}
-	config2 := Config{
+	config2 := LibraryConfig{
 		RuntimeMetrics: MakePointer(false),
 	}
-	config3 := Config{}
+	config3 := LibraryConfig{}
 	reader := DefaultConfigReader{}
 	defaultConfig, _ := reader.GetConfig(context.Background(), ConfigProps{})
 	micr := MultiServiceConfigReader{
@@ -38,7 +38,7 @@ func TestMultiServiceConfigReader_GetConfig(t *testing.T) {
 		name   string
 		path   string
 		args   []string
-		config Config
+		config LibraryConfig
 	}{
 		{
 			name:   "full",
