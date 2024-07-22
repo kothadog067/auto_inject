@@ -91,7 +91,12 @@ func NewClient(config ClientConfig, logger *zap.Logger) *InstruTelClient {
 
 						return d.DialContext(ctx, network, address)
 					},
+					MaxIdleConns:          100,
+					IdleConnTimeout:       90 * time.Second,
+					TLSHandshakeTimeout:   10 * time.Second,
+					ExpectContinueTimeout: 1 * time.Second,
 				},
+				Timeout: 5 * time.Second,
 			},
 			Logger: logger,
 		},
