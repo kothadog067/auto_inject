@@ -96,7 +96,7 @@ variables:
     # Install datadog-packages CLI tool
     - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ddbuild.io/DataDog/".insteadOf "https://github.com/DataDog/"
     - go env -w GOPRIVATE=github.com/DataDog/*
-    - go install github.com/DataDog/datadog-packages/cmd/datadog-package@latest
+    - go install github.com/DataDog/datadog-packages/cmd/datadog-package@1774121cd9e04e48f51b2da6d03f05521a6759e5
   script:
     - cd packaging
     - if [ ! -f "$PRODUCT_NAME.version" ] ; then echo "$PRODUCT_NAME.version not found" ; exit 1; fi
@@ -164,7 +164,7 @@ release-prod-repo-package:
     # Install datadog-packages CLI tool
     - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ddbuild.io/DataDog/".insteadOf "https://github.com/DataDog/"
     - go env -w GOPRIVATE=github.com/DataDog/*
-    - go install github.com/DataDog/datadog-packages/cmd/datadog-package@latest
+    - go install github.com/DataDog/datadog-packages/cmd/datadog-package@1774121cd9e04e48f51b2da6d03f05521a6759e5
   artifacts:
     paths:
       - "packaging/*.tar"
@@ -181,7 +181,7 @@ release-prod-repo-package:
     # Install datadog-packages CLI tool
     - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ddbuild.io/DataDog/".insteadOf "https://github.com/DataDog/"
     - go env -w GOPRIVATE=github.com/DataDog/*
-    - go install github.com/DataDog/datadog-packages/cmd/datadog-package@latest
+    - go install github.com/DataDog/datadog-packages/cmd/datadog-package@1774121cd9e04e48f51b2da6d03f05521a6759e5
   script:
     - cd packaging
     - datadog-package merge *${PACKAGE_FILTER}*.tar
