@@ -336,6 +336,24 @@ LIBRARY_DEFAULT_ENVS = [
 ]
 
 
+# Opt for explicit ignoring of certain envs so that we can do an exact match on the envs
+# This avoids accidentally injecting an env that we didn't expect.
+def _ignore_envs(e):
+    for name in [
+        "HOSTNAME=",
+        "PATH=",
+        "HOME=",
+        "PWD=",
+        "SHLVL=",
+        "_=",
+        "DD_INSTRUMENT_SERVICE_WITH_APM=",
+        "DD_APM_RECEIVER_SOCKET=",
+    ]:
+        if e.startswith(name):
+            return True
+    return False
+
+
 @pytest.mark.parametrize("library_dockerfile", [ubuntu_config_image()], ids=["ubuntu"])
 @pytest.mark.parametrize(
     "test",
@@ -669,25 +687,8 @@ def test_injection(
     env += ["DD_APM_RECEIVER_SOCKET=/var/run/datadog/apm.socket"]
     logs = build_library_image.run(test["cmd"].split(" "), env=env).decode().strip()
 
-    # Opt for explicit ignoring of certain envs so that we can do an exact match on the envs
-    # This avoids accidentally injecting an env that we didn't expect.
-    def _ignore(e):
-        for name in [
-            "HOSTNAME=",
-            "PATH=",
-            "HOME=",
-            "PWD=",
-            "SHLVL=",
-            "_=",
-            "DD_INSTRUMENT_SERVICE_WITH_APM=",
-            "DD_APM_RECEIVER_SOCKET=",
-        ]:
-            if e.startswith(name):
-                return True
-        return False
-
     # Sort the envs to make the diff more stable and easier to read
-    actual_envs = sorted([e for e in logs.split("\n") if not _ignore(e)])
+    actual_envs = sorted([e for e in logs.split("\n") if not _ignore_envs(e)])
     expected_envs = sorted([e for e in test.get("expected_env", [])])
     assert actual_envs == expected_envs
 
@@ -732,3 +733,61 @@ def test_injection(
                 assert any(
                     t in s for s in e["payload"]["series"][0]["tags"]
                 ), f"Expected tag '{t}' not found in telemetry, got tags {e['payload']['series'][0]['tags']}"
+
+
+def ubuntu_djm_config():
+    host_cfg = """---
+version: 1
+config_sources: LOCAL:/etc/datadog-agent/inject/tracer.yaml""".replace(
+        "\n", "\\n"
+    )
+    second_cfg = """---
+version: 1
+config_sources: LOCAL:/etc/datadog-agent/inject/tracer.yaml
+additional_environment_variables:
+  - key: DD_INTEGRATIONS_ENABLED
+    value: false
+  - key: DD_INTEGRATION_SPARK_ENABLED
+    value: true
+  - key: DD_TRACE_AGENT_URL
+    value: http://localhost:8126
+  - key: DD_TRACE_EXPERIMENTAL_LONG_RUNNING_ENABLED
+    value: true""".replace(
+        "\n", "\\n"
+    )
+    return f"""
+FROM dd-inject-print-env AS print-env
+FROM ubuntu:22.04
+RUN apt-get update && apt-get install -y curl
+{DATADOG_INSTALLER_UBUNTU}
+RUN apt search datadog-apm
+RUN apt-get install -y datadog-apm-library-java=1.35.0-1
+
+RUN mkdir -p /etc/datadog-agent/inject
+RUN echo "{host_cfg}" > /etc/datadog-agent/inject/host_config.yaml
+RUN echo "{second_cfg}" > /etc/datadog-agent/inject/tracer.yaml
+
+COPY --from=print-env /src/print_env /usr/bin/java
+"""
+
+
+@pytest.mark.parametrize(
+    "library_dockerfile",
+    [ubuntu_djm_config()],
+    ids=parse_docker_base_image,
+)
+def test_djm_config(library_dockerfile, build_library_image):
+    logs = build_library_image.run(["java", "-jar", "myjar.jar"]).decode().strip()
+
+    # Sort the envs to make the diff more stable and easier to read
+    actual_envs = sorted([e for e in logs.split("\n") if not _ignore_envs(e)])
+    assert actual_envs == [
+        "DD_INJECTION_ENABLED=tracer,service_name",
+        "DD_INTEGRATIONS_ENABLED=false",
+        "DD_INTEGRATION_SPARK_ENABLED=true",
+        "DD_SERVICE=myjar",
+        "DD_TAGS=_dd.injection.mode:host",
+        "DD_TRACE_AGENT_URL=http://localhost:8126",
+        "DD_TRACE_EXPERIMENTAL_LONG_RUNNING_ENABLED=true",
+        "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+    ]
