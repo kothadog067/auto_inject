@@ -1,7 +1,7 @@
 variables:
   DOCKER_REGISTRY: registry.ddbuild.io
   CI_DOCKER_IMAGE_BASE: $DOCKER_REGISTRY/ci/auto_inject
-  CI_ECR_IMAGE_BASE: $DOCKER_REGISTRY/ci/remote-updates
+  CI_ECR_IMAGE_BASE: registry-staging.ddbuild.io/ci/remote-updates
   PROMOTION_TAG: current
   S3_CP_OPTIONS: --region us-east-1 --sse AES256
   S3_CP_CMD: aws s3 cp $S3_CP_OPTIONS
