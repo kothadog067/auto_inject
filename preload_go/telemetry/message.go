@@ -116,6 +116,3 @@ type Series struct {
 	// field is technically optional.
 	Common bool `json:"common"`
 }
-
-// TODO: app-dependencies-loaded and app-integrations-change? Does this really
-// apply to Go?

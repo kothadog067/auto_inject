@@ -12,7 +12,6 @@ import (
 
 	"github.com/datadog/preload_go/telemetry"
 
-	"github.com/DataDog/datadog-go/v5/statsd"
 	"go.uber.org/zap"
 )
 
@@ -79,12 +78,6 @@ type InjectConfig struct {
 }
 
 func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig) CommandLineEvaluator {
-	var client telemetry.StatClient
-	client, err := statsd.New(defaultDogstatsdAddr(), statsd.WithMaxMessagesPerPayload(1))
-	if err != nil {
-		logger.Warn("customer telemetry fail", zap.Error(err))
-		client = &statsd.NoOpClient{}
-	}
 	cle := CommandLineEvaluator{
 		Logger: logger,
 		Processors: []LangProcessor{
@@ -102,7 +95,6 @@ func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig) CommandLineEva
 		},
 		MS: telemetry.MetricSender{
 			Client:        telemetry.NewClient(telemetry.ClientConfig{URL: ic.TelemetryURL, UnixDomainSocketPath: UnixDomainSocketPath}, logger),
-			StatsClient:   client,
 			TelemetryTags: []string{"injector_version:" + InjectorVersion},
 		},
 		IC: ic,
