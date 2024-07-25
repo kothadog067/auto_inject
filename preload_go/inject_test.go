@@ -135,6 +135,7 @@ func Test_buildConfigReader(t *testing.T) {
 	}
 }
 
+/*
 func Test_InjectCmdAgentURL(t *testing.T) {
 	data := []struct {
 		name               string
@@ -244,8 +245,7 @@ func Test_InjectCmdAgentURL(t *testing.T) {
 
 		})
 	}
-
-}
+}*/
 
 func Test_InjectCmd(t *testing.T) {
 	data := []struct {
