@@ -266,7 +266,9 @@ RUN apt-get update && apt-get install -y python3 default-jre
 """
 
 
-@pytest.mark.parametrize("library_dockerfile", [ubuntu_no_library_installed()])
+@pytest.mark.parametrize(
+    "library_dockerfile", [ubuntu_no_library_installed()], ids=parse_docker_base_image
+)
 @pytest.mark.parametrize(
     "test",
     [

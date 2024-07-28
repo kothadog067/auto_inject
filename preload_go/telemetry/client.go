@@ -208,11 +208,6 @@ func (e errBadStatus) Error() string { return fmt.Sprintf("bad HTTP response sta
 https://github.com/DataDog/instrumentation-telemetry-api-docs/blob/main/GeneratedDocumentation/ApiDocs/v1/producing-telemetry.md#generate-metrics
 */
 
-type StatClient interface {
-	Count(name string, value int64, tags []string, rate float64) error
-	Close() error
-}
-
 type Submitter interface {
 	Submit(ctx context.Context, r *Request) error
 }
@@ -220,7 +215,6 @@ type Submitter interface {
 type MetricSender struct {
 	Client        Submitter
 	seqID         int64
-	StatsClient   StatClient
 	TelemetryTags []string
 }
 
@@ -237,20 +231,7 @@ func (ms *MetricSender) doSend(ctx context.Context, platform Platform, si Servic
 		true)
 	r := ms.buildMetricRequest(m, si, ti)
 	err := ms.Client.Submit(ctx, r)
-	if err != nil {
-		return err
-	}
-	// send user-visible information about lib injection via the agent
-	err = ms.StatsClient.Count(fmt.Sprintf("datadog.apm.%s_lib_injection.%s", platform, status),
-		1,
-		[]string{
-			fmt.Sprintf("language:%s", ti.Language),
-			fmt.Sprintf("version:%s", ti.TracerVersion)},
-		1)
-	if err != nil {
-		return err
-	}
-	return ms.StatsClient.Close()
+	return err
 }
 
 // Failure is called to report that a tracer injection was unsuccessful.
