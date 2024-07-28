@@ -277,6 +277,7 @@ func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectConfig,
 }
 
 func (d DefaultConfigurator) configMounts() []specs.Mount {
+	// TODO: move this path to config
 	path := "/etc/datadog-agent/inject/tracer.yaml"
 	var out []specs.Mount
 	if e, _ := existsNoOpening(path); !e {

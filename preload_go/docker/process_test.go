@@ -57,10 +57,12 @@ func TestProcessor_Process(t *testing.T) {
 		_ = os.MkdirAll(filepath.Join(debRpmTmpDir, lang), 0755)
 	}
 
+	cfg := GetDefaultConfig()
+	cfg.LibraryConfig, _ = preload_go.GetLibraryConfig("")
 	p := Processor{
 		Logger: zap.NewNop(),
 		Configurator: DefaultConfigurator{
-			Cfg:               GetDefaultConfig(),
+			Cfg:               cfg,
 			Logger:            zap.NewNop(),
 			CLE:               preload_go.NewCommandLineEvaluator(zap.NewNop(), ic),
 			ConfigPropsFinder: testConfigPropsFinder{},

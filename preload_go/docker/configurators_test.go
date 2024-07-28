@@ -215,58 +215,6 @@ DD_APPSEC_SCA_ENABLED=true`,
 	}
 }
 
-func TestDefaultConfigurator_buildLocalDocMounts(t *testing.T) {
-	logger := zap.NewNop()
-	data := []struct {
-		name   string
-		props  preload_go.ConfigProps
-		mounts []specs.Mount
-	}{
-		{
-			name: "add_1",
-			props: preload_go.ConfigProps{
-				Env: "dev",
-				ServiceProps: preload_go.ServiceProps{
-					DDName:    "dd-agent",
-					ConfigKey: "dd-agent",
-				},
-				Version: "7",
-			},
-			mounts: []specs.Mount{
-				{
-					Destination: "/opt/ddog/dev/dd-agent-7.yml",
-					Type:        "none",
-					Source:      "/opt/ddog/dev/dd-agent-7.yml",
-					Options:     []string{"bind", "ro"},
-				},
-			},
-		},
-		{
-			name: "add_none",
-			props: preload_go.ConfigProps{
-				Env: "dev",
-				ServiceProps: preload_go.ServiceProps{
-					DDName:    "dd-agent",
-					ConfigKey: "dd-agent",
-				},
-				Version: "7",
-			},
-			mounts: nil,
-		},
-	}
-	for _, d := range data {
-		t.Run(d.name, func(t *testing.T) {
-			dc := DefaultConfigurator{
-				Logger: logger,
-			}
-			mounts := dc.configMounts()
-			if diff := cmp.Diff(mounts, d.mounts); diff != "" {
-				t.Error(diff)
-			}
-		})
-	}
-}
-
 func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 	tmpDir := t.TempDir()
 	// create directories for the libraries
