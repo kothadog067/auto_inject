@@ -25,7 +25,6 @@ var (
 
 type DefaultConfigurator struct {
 	Cfg               Config
-	ConfigReader      preload_go.ConfigReader
 	Logger            *zap.Logger
 	CLE               preload_go.CommandLineEvaluator
 	ConfigPropsFinder preload_go.ConfigPropsFinder
@@ -47,7 +46,7 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 		return ConfigUpdates{}, err
 	}
 
-	pir, err := d.CLE.Process(ctx, props, pi, d.ConfigReader)
+	pir, err := d.CLE.Process(ctx, props, pi, d.Cfg.LibraryConfig)
 	defer func() {
 		if pir.SendTelemetry != nil {
 			pir.SendTelemetry()
@@ -153,15 +152,23 @@ func exists(findFile preload_go.FileFinder, name string) bool {
 
 // existsNoOpening uses os.Stat to check if a file exists.
 func (d DefaultConfigurator) existsNoOpening(path string) bool {
-	_, err := os.Stat(path)
-	if err == nil {
-		return true
-	} else if os.IsNotExist(err) {
-		d.Logger.Debug(fmt.Sprintf("no path %s: mount skipped", path))
-	} else {
-		d.Logger.Debug("error checking for path", zap.Error(err))
+	exists, err := existsNoOpening(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			d.Logger.Debug(fmt.Sprintf("no path %s: mount skipped", path))
+		} else {
+			d.Logger.Debug("error checking for path", zap.Error(err))
+		}
 	}
-	return false
+	return exists
+}
+
+func existsNoOpening(path string) (bool, error) {
+	_, err := os.Stat(path)
+	if err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func findLibGcc(findFile preload_go.FileFinder) bool {
@@ -225,7 +232,7 @@ func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectConfig,
 	}
 
 	// need to create a mount for each potential config path on local disk.
-	injectMounts = append(injectMounts, d.buildLocalDocMounts(props)...)
+	injectMounts = append(injectMounts, d.configMounts()...)
 	additionalEnvs = append(additionalEnvs, []string{
 		// make sure that the host injector labels this as docker, since it's in a container
 		fmt.Sprintf("DD_INJECT_SENDER_TYPE=%s", telemetry.Docker),
@@ -269,39 +276,18 @@ func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectConfig,
 	}, nil
 }
 
-func (d DefaultConfigurator) buildLocalDocMounts(props preload_go.ConfigProps) []specs.Mount {
-	var paths []string
-	switch cr := d.ConfigReader.(type) {
-	case interface {
-		ConfigPath(props preload_go.ConfigProps) (string, error)
-	}:
-		path, err := cr.ConfigPath(props)
-		if err != nil {
-			d.Logger.Warn("unable to add additional paths", zap.Error(err))
-			return nil
-		}
-		paths = []string{path}
-	case interface {
-		ConfigPaths(props preload_go.ConfigProps) ([]string, error)
-	}:
-		var err error
-		paths, err = cr.ConfigPaths(props)
-		if err != nil {
-			d.Logger.Warn("unable to add additional paths", zap.Error(err))
-			return nil
-		}
-	default:
-		return nil
-	}
+func (d DefaultConfigurator) configMounts() []specs.Mount {
+	path := "/etc/datadog-agent/inject/tracer.yaml"
 	var out []specs.Mount
-	for _, path := range paths {
-		out = append(out, specs.Mount{
-			Destination: path,
-			Type:        "none",
-			Source:      path,
-			Options:     []string{"bind", "ro"},
-		})
+	if e, _ := existsNoOpening(path); !e {
+		return out
 	}
+	out = append(out, specs.Mount{
+		Destination: path,
+		Type:        "none",
+		Source:      path,
+		Options:     []string{"bind", "ro"},
+	})
 	return out
 }
 

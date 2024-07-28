@@ -62,10 +62,6 @@ type ProcessInfoResult struct {
 	SendTelemetry func()
 }
 
-type ConfigReader interface {
-	GetConfig(ctx context.Context, props ConfigProps) (LibraryConfig, error)
-}
-
 type ConfigProps struct {
 	Env                  string
 	ServiceProps         ServiceProps
@@ -97,7 +93,7 @@ type ContainerProps struct {
 }
 
 type Processor struct {
-	ConfigReader      ConfigReader
+	Config            LibraryConfig
 	Logger            *zap.Logger
 	CLE               CommandLineEvaluator
 	ConfigPropsFinder ConfigPropsFinder
@@ -112,7 +108,7 @@ func (p Processor) Parser(ctx context.Context, pi ProcessInfo) (ProcessInfoResul
 	if err != nil {
 		return ProcessInfoResult{}, fmt.Errorf("error in parser finding service name and env: %w", err)
 	}
-	pir, err := p.CLE.Process(ctx, props, pi, p.ConfigReader)
+	pir, err := p.CLE.Process(ctx, props, pi, p.Config)
 	return pir, err
 }
 

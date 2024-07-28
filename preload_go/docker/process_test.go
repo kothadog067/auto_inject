@@ -61,7 +61,6 @@ func TestProcessor_Process(t *testing.T) {
 		Logger: zap.NewNop(),
 		Configurator: DefaultConfigurator{
 			Cfg:               GetDefaultConfig(),
-			ConfigReader:      preload_go.DefaultConfigReader{},
 			Logger:            zap.NewNop(),
 			CLE:               preload_go.NewCommandLineEvaluator(zap.NewNop(), ic),
 			ConfigPropsFinder: testConfigPropsFinder{},

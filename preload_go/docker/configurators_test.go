@@ -37,7 +37,7 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 			LogLevel:          "debug",
 			OutputPaths:       []string{"stderr"},
 			GenerateDDService: true,
-		}, ConfigReader: preload_go.DefaultConfigReader{}, Logger: logger, CLE: cle}
+		}, Logger: logger, CLE: cle}
 	cmdLine := []string{"/usr/local/bin/java.sh", "-jar", "./app.jar", "--port=80"}
 	cu, err := dc.Config(context.Background(), cmdLine, nil, func(fileName string) (io.ReadCloser, bool) {
 		return nil, false
@@ -219,13 +219,11 @@ func TestDefaultConfigurator_buildLocalDocMounts(t *testing.T) {
 	logger := zap.NewNop()
 	data := []struct {
 		name   string
-		cr     preload_go.ConfigReader
 		props  preload_go.ConfigProps
 		mounts []specs.Mount
 	}{
 		{
 			name: "add_1",
-			cr:   preload_go.DocumentConfigReader{Path: "/opt/ddog/{env}/{service}-{version}.yml"},
 			props: preload_go.ConfigProps{
 				Env: "dev",
 				ServiceProps: preload_go.ServiceProps{
@@ -245,7 +243,6 @@ func TestDefaultConfigurator_buildLocalDocMounts(t *testing.T) {
 		},
 		{
 			name: "add_none",
-			cr:   preload_go.DefaultConfigReader{},
 			props: preload_go.ConfigProps{
 				Env: "dev",
 				ServiceProps: preload_go.ServiceProps{
@@ -260,10 +257,9 @@ func TestDefaultConfigurator_buildLocalDocMounts(t *testing.T) {
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			dc := DefaultConfigurator{
-				ConfigReader: d.cr,
-				Logger:       logger,
+				Logger: logger,
 			}
-			mounts := dc.buildLocalDocMounts(d.props)
+			mounts := dc.configMounts()
 			if diff := cmp.Diff(mounts, d.mounts); diff != "" {
 				t.Error(diff)
 			}
@@ -286,7 +282,6 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 	}
 	dc := DefaultConfigurator{
 		Cfg:               Config{},
-		ConfigReader:      nil,
 		Logger:            zap.NewNop(),
 		CLE:               preload_go.CommandLineEvaluator{IC: ic},
 		ConfigPropsFinder: nil,

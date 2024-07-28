@@ -17,6 +17,7 @@ import (
 )
 
 func main() {
+	var err error
 	exitCode := 0
 	defer os.Exit(exitCode) // runs last
 	printVersion := hasVersionFlag(os.Args)
@@ -25,7 +26,8 @@ func main() {
 		return
 	}
 
-	cfg := docker.GetConfig("/etc/datadog-agent/inject/docker_config.yaml")
+	cfg := docker.GetDefaultConfig()
+	cfg.LibraryConfig, _ = preload_go.GetLibraryConfig("/etc/datadog-agent/inject/tracer.yaml")
 
 	logger, err := configureLogger(cfg)
 	if err != nil {
@@ -40,9 +42,6 @@ func main() {
 	defer logger.Debug("exiting runc wrapper")
 
 	id := os.Args[len(os.Args)-1]
-
-	var cr preload_go.ConfigReader
-	cr = preload_go.DefaultConfigReader{}
 
 	cle := preload_go.NewCommandLineEvaluator(logger, preload_go.InjectConfig{
 		TelemetryURL:         "http://localhost/telemetry/proxy/api/v2/apmtelemetry",
@@ -67,7 +66,6 @@ func main() {
 		Runtimes: cfg.Runtimes,
 		Configurator: docker.DefaultConfigurator{
 			Cfg:               cfg,
-			ConfigReader:      cr,
 			Logger:            logger,
 			CLE:               cle,
 			ConfigPropsFinder: cpf,

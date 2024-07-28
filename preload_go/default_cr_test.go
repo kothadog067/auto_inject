@@ -169,12 +169,12 @@ func TestCLIEvaluator_Process(t *testing.T) {
 		},
 	}
 	// test with default cr
-	cr := DefaultConfigReader{}
+	cfg, _ := DefaultConfigReader{}.GetConfig(context.Background(), ConfigProps{})
 	cle := NewCommandLineEvaluator(zap.NewNop(), ic)
 
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			pir, err := cle.Process(context.Background(), ConfigProps{}, d.pi, cr)
+			pir, err := cle.Process(context.Background(), ConfigProps{}, d.pi, cfg)
 			var errMsg string
 			if err != nil {
 				errMsg = err.Error()

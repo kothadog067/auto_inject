@@ -50,17 +50,6 @@ func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.
 		return nil
 	}
 
-	cr := buildDefaultConfigReader(cfg)
-	if cr == nil {
-		logger.Debug("not injecting; configuration set to off")
-		// write output file and exit
-		err := writeProcessOutput(processOutputWriter, nil)
-		if err != nil {
-			return fmt.Errorf("error when writing file: %w", err)
-		}
-		return nil
-	}
-
 	injectConfig := InjectConfig{
 		TelemetryURL:         telemetryURL(logger), // read from ENV
 		ImmediateTelemetry:   false,
@@ -71,9 +60,9 @@ func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.
 	}
 	cle := NewCommandLineEvaluator(logger, injectConfig)
 	p := Processor{
-		Logger:       logger,
-		ConfigReader: cr,
-		CLE:          cle,
+		Logger: logger,
+		Config: cfg.LibraryConfig,
+		CLE:    cle,
 		ConfigPropsFinder: USMConfigPropsFinder{
 			Logger:            logger,
 			Env:               cfg.Env,
@@ -107,10 +96,6 @@ func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.
 		return fmt.Errorf("error when writing result: %w", err)
 	}
 	return nil
-}
-
-func buildDefaultConfigReader(cfg InjectionConfig) ConfigReader {
-	return BuildConfigReader("/etc/datadog-agent/inject/tracer.yaml")
 }
 
 type Env struct {
