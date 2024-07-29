@@ -316,7 +316,6 @@ RUN apt-get install -y datadog-apm-library-dotnet
 RUN apt-get install -y datadog-apm-library-js
 RUN apt-get install -y datadog-apm-library-ruby
 
-
 COPY --from=print-env /src/print_env /usr/bin/java
 COPY --from=print-env /src/print_env /usr/bin/mvn
 COPY --from=print-env /src/print_env /usr/bin/python
@@ -326,6 +325,7 @@ COPY --from=print-env /src/print_env /usr/bin/ruby
 COPY --from=print-env /src/print_env /usr/bin/php
 COPY --from=print-env /src/print_env /usr/bin/ls
 
+RUN mkdir -p /etc/datadog-agent/inject
 # Temporary fix because PHP has no Debian package
 RUN mkdir -p /opt/datadog-packages/datadog-apm-library-php/stable \
     && touch /opt/datadog-packages/datadog-apm-library-php/stable/version
@@ -675,6 +675,58 @@ def _ignore_envs(e):
             "expected_env": [],
             "expected_apm_metrics": [],
         },
+        {
+            "name": "tracer_config_file_overrides_all_config",
+            "cmd": "java -jar myjar.jar",
+            "host_cfg": """---
+version: 1
+config_sources: LOCAL:/etc/datadog-agent/inject/tracer.yaml
+""",
+            "tracer_cfg": """---
+tracing_enabled: false
+""",
+            "expected_env": [
+                "DD_INJECTION_ENABLED=tracer,service_name",
+                "DD_SERVICE=myjar",
+                "DD_TAGS=_dd.injection.mode:host",
+                "DD_TRACE_ENABLED=false",
+                "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+            ],
+        },
+        {
+            "name": "config_file_env_does_not_work",
+            "cmd": "java -jar myjar.jar",
+            "host_cfg": """---
+version: 1
+env: prod
+""",
+            "expected_env": [
+                "DD_INJECTION_ENABLED=tracer,service_name",
+                "DD_LOGS_INJECTION=true",
+                "DD_SERVICE=myjar",
+                "DD_TAGS=_dd.injection.mode:host",
+                "DD_TRACE_ENABLED=true",
+                "DD_TRACE_HEALTH_METRICS_ENABLED=true",
+                # "DD_ENV=prod",  # Bug?
+                "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+            ],
+        },
+        {
+            "name": "config_file_config_source_dne",
+            "cmd": "java -jar myjar.jar",
+            "host_cfg": """---
+config_sources: LOCAL:/etc/datadog-agent/inject/does_not_exist.yaml
+""",
+            "expected_env": [
+                "DD_INJECTION_ENABLED=tracer,service_name",
+                "DD_LOGS_INJECTION=true",
+                "DD_SERVICE=myjar",
+                "DD_TAGS=_dd.injection.mode:host",
+                "DD_TRACE_ENABLED=true",
+                "DD_TRACE_HEALTH_METRICS_ENABLED=true",
+                "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+            ],
+        },
     ],
     ids=lambda test: test["name"],
 )
@@ -685,9 +737,24 @@ def test_injection(
     test,
     test_agent,
 ):
+    # Configure the test for the test agent
     env = test.get("input_env", [])
     env += ["DD_APM_RECEIVER_SOCKET=/var/run/datadog/apm.socket"]
-    logs = build_library_image.run(test["cmd"].split(" "), env=env).decode().strip()
+
+    # Build the test command. If config files are specified write those out before running the test command.
+    test_cmd = test["cmd"]
+    host_cfg = test.get("host_cfg", None)
+    host_cfg_cmd = f"echo '{host_cfg}' > /etc/datadog-agent/inject/host_config.yaml" if host_cfg else None
+    tracer_cfg = test.get("tracer_cfg", None)
+    tracer_cfg_cmd = f"echo '{tracer_cfg}' > /etc/datadog-agent/inject/tracer.yaml" if tracer_cfg else None
+    if host_cfg_cmd is None or tracer_cfg_cmd is None:
+        cmd = test_cmd.split(" ")
+    else:
+        cmd = " && ".join(c for c in [host_cfg_cmd, tracer_cfg_cmd, test_cmd] if c is not None)
+        cmd = ["bash", "-c", cmd]
+
+    # Run the command and capture the output
+    logs = build_library_image.run(cmd, env=env).decode().strip()
 
     # Sort the envs to make the diff more stable and easier to read
     actual_envs = sorted([e for e in logs.split("\n") if not _ignore_envs(e)])
