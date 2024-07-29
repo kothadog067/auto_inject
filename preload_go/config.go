@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"time"
 
 	"gopkg.in/yaml.v3"
 )
@@ -52,24 +51,6 @@ type TracingHeaderTagEntry struct {
 type TracingServiceMapEntry struct {
 	FromKey string `yaml:"from_key" json:"from_key"`
 	ToName  string `yaml:"to_name" json:"to_name"`
-}
-
-// ConfigFile contains the content and the metadata of a configuration file
-type ConfigFile struct {
-	Content    []byte
-	LastUpdate time.Time
-}
-
-// ToLibraryConfig parses the content of the config file
-func (cf ConfigFile) ToLibraryConfig() (LibraryConfig, error) {
-	config := LibraryConfig{
-		OverrideEnvVars: true,
-	}
-	err := yaml.Unmarshal(cf.Content, &config)
-	if err != nil {
-		return LibraryConfig{}, err
-	}
-	return config, nil
 }
 
 type InjectionConfig struct {

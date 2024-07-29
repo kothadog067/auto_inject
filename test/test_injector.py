@@ -727,6 +727,28 @@ config_sources: LOCAL:/etc/datadog-agent/inject/does_not_exist.yaml
                 "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
             ],
         },
+        {
+            "name": "config_file_config_source_additional_envs",
+            "cmd": "java -jar myjar.jar",
+            "host_cfg": """---
+config_sources: LOCAL:/etc/datadog-agent/inject/tracer.yaml
+""",
+            "tracer_cfg": """---
+additional_environment_variables:
+  - key: LD_PRELOAD  # this should be ignored
+    value: /path/to/something
+  - key: DD_OTHER_VAL
+    value: other
+""",
+            "expected_env": [
+                "DD_INJECTION_ENABLED=tracer,service_name",
+                "DD_SERVICE=myjar",
+                "DD_TAGS=_dd.injection.mode:host",
+                "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+                "DD_OTHER_VAL=other",
+                "LD_PRELOAD=/path/to/something",  # TODO: this should be ignored
+            ],
+        },
     ],
     ids=lambda test: test["name"],
 )
@@ -744,13 +766,23 @@ def test_injection(
     # Build the test command. If config files are specified write those out before running the test command.
     test_cmd = test["cmd"]
     host_cfg = test.get("host_cfg", None)
-    host_cfg_cmd = f"echo '{host_cfg}' > /etc/datadog-agent/inject/host_config.yaml" if host_cfg else None
+    host_cfg_cmd = (
+        f"echo '{host_cfg}' > /etc/datadog-agent/inject/host_config.yaml"
+        if host_cfg
+        else None
+    )
     tracer_cfg = test.get("tracer_cfg", None)
-    tracer_cfg_cmd = f"echo '{tracer_cfg}' > /etc/datadog-agent/inject/tracer.yaml" if tracer_cfg else None
+    tracer_cfg_cmd = (
+        f"echo '{tracer_cfg}' > /etc/datadog-agent/inject/tracer.yaml"
+        if tracer_cfg
+        else None
+    )
     if host_cfg_cmd is None or tracer_cfg_cmd is None:
         cmd = test_cmd.split(" ")
     else:
-        cmd = " && ".join(c for c in [host_cfg_cmd, tracer_cfg_cmd, test_cmd] if c is not None)
+        cmd = " && ".join(
+            c for c in [host_cfg_cmd, tracer_cfg_cmd, test_cmd] if c is not None
+        )
         cmd = ["bash", "-c", cmd]
 
     # Run the command and capture the output
