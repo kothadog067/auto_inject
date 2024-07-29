@@ -25,6 +25,10 @@ func TestCLIEvaluator_Process(t *testing.T) {
 	// create directories for the libraries
 	for _, lang := range []string{"java", "python", "ruby", "nodejs", "dotnet"} {
 		_ = os.MkdirAll(filepath.Join(tempDir, lang), 0755)
+		if lang == "dotnet" {
+			// Write version file
+			_ = os.WriteFile(filepath.Join(tempDir, lang, "version"), []byte("2.53.0"), 0644)
+		}
 	}
 
 	data := []struct {
@@ -122,6 +126,7 @@ func TestCLIEvaluator_Process(t *testing.T) {
 				Args:     []string{"dotnet", "sample"},
 				Envs:     nil,
 				FindFile: findFile,
+				Libc:     "musl",
 			},
 			pir: ProcessInfoResult{
 				ProcessInfo: ProcessInfo{
