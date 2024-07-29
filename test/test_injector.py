@@ -749,6 +749,51 @@ additional_environment_variables:
                 "LD_PRELOAD=/path/to/something",  # TODO: this should be ignored
             ],
         },
+        {
+            "name": "config_file_config_source_all_settings",
+            "cmd": "java -jar myjar.jar",
+            "host_cfg": """---
+config_sources: LOCAL:/etc/datadog-agent/inject/tracer.yaml
+""",
+            "tracer_cfg": """---
+tracing_enabled: true
+log_injection_enabled: false
+health_metrics_enabled: false
+runtime_metrics_enabled: true
+tracing_sampling_rate: 0.2
+tracing_rate_limit: 80
+tracing_tags: ["tag1:value1", "tag2:value2"]
+tracing_header_tags:
+  - header: x-datadog-trace-id
+    tag_name: trace_id
+tracing_service_mapping:
+  - from_key: service
+    to_name: service_name
+tracing_debug: false
+tracing_log_level: debug
+tracing_methods: ["path.to.Class.method", "path.to.Class.method2"]
+additional_environment_variables:
+  - key: DD_OTHER_VAL
+    value: other
+""",
+            "expected_env": [
+                "DD_INJECTION_ENABLED=tracer,service_name",
+                "DD_LOGS_INJECTION=false",
+                "DD_SERVICE=myjar",
+                "DD_SERVICE_MAPPING=service:service_name",
+                "DD_TAGS=,tag1:value1,tag2:value2,_dd.injection.mode:host",  # TODO: invalid tag string
+                # "DD_TRACE_DEBUG=false",  # not supported in java
+                "DD_TRACE_ENABLED=true",
+                "DD_TRACE_HEADER_TAGS=x-datadog-trace-id:trace_id",
+                "DD_TRACE_HEALTH_METRICS_ENABLED=false",
+                "DD_TRACE_METHODS=path.to.Class.method;path.to.Class.method2",
+                # "DD_TRACE_LOG_LEVEL=debug",  # not supported in java
+                "DD_TRACE_SAMPLE_RATE=0.20",
+                # "DD_TRACE_RATE_LIMIT=80",  # not supported in java
+                "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+                "DD_OTHER_VAL=other",
+            ],
+        },
     ],
     ids=lambda test: test["name"],
 )
