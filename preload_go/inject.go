@@ -66,14 +66,16 @@ func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.
 	}
 
 	injectConfig := InjectConfig{
-		TelemetryURL:         telemetryURL(logger), // read from ENV
+		TelemetryURL:         agentURLFromEnv(logger),
 		ImmediateTelemetry:   false,
 		Platform:             telemetry.PlatformFromEnv(),
 		IgnoredArguments:     cfg.IgnoredArguments,
 		InstallerPackagePath: DatadogInstallerBase,
 		DebRpmPackagePath:    DebRPMLibraryPath,
 	}
+
 	cle := NewCommandLineEvaluator(logger, injectConfig)
+
 	p := Processor{
 		Logger:       logger,
 		ConfigReader: cr,

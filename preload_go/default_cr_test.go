@@ -16,7 +16,6 @@ import (
 func TestCLIEvaluator_Process(t *testing.T) {
 	tempDir := t.TempDir()
 	ic := InjectConfig{
-		TelemetryURL:       "",
 		ImmediateTelemetry: true,
 		Platform:           telemetry.Docker,
 		IgnoredArguments:   IgnoredArguments{},
