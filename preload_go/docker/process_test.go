@@ -48,7 +48,6 @@ func TestProcessor_Process(t *testing.T) {
 	ic := preload_go.InjectConfig{
 		IgnoredArguments:   preload_go.IgnoredArguments{},
 		Platform:           telemetry.Docker,
-		TelemetryURL:       "",
 		ImmediateTelemetry: true,
 		DebRpmPackagePath:  debRpmTmpDir,
 	}

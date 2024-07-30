@@ -11,6 +11,118 @@ import (
 	"go.uber.org/zap"
 )
 
+/*
+func Test_InjectCmdAgentURL(t *testing.T) {
+	data := []struct {
+		name               string
+		envs               map[string]string
+		expectedURL        string
+		expectedSocketPath string
+	}{
+		{
+			name: "DD_TRACE_AGENT_URL provided",
+			envs: map[string]string{
+				"DD_TRACE_AGENT_URL": "http://1.2.3.4:1234",
+			},
+			expectedURL: "http://1.2.3.4:1234/telemetry/proxy/api/v2/apmtelemetry",
+		},
+		{
+			name: "DD_TRACE_AGENT_URL is a socket",
+			envs: map[string]string{
+				"DD_TRACE_AGENT_URL": "unix:///path/to/socket",
+			},
+			expectedURL:        "http://UDS__path_to_socket/telemetry/proxy/api/v2/apmtelemetry",
+			expectedSocketPath: "/path/to/socket",
+		},
+		{
+			name: "DD_TRACE_AGENT_URL provided",
+			envs: map[string]string{
+				"DD_TRACE_AGENT_URL": "http://1.2.3.4:1234",
+			},
+			expectedURL: "http://1.2.3.4:1234/telemetry/proxy/api/v2/apmtelemetry",
+		},
+		{
+			name: "DD_AGENT_HOST set",
+			envs: map[string]string{
+				"DD_AGENT_HOST": "1.2.3.4",
+			},
+			expectedURL: "http://1.2.3.4:8126/telemetry/proxy/api/v2/apmtelemetry",
+		},
+		{
+			name: "DD_AGENT_HOST and DD_TRACE_AGENT_PORT set",
+			envs: map[string]string{
+				"DD_AGENT_HOST":       "1.2.3.4",
+				"DD_TRACE_AGENT_PORT": "1234",
+			},
+			expectedURL: "http://1.2.3.4:1234/telemetry/proxy/api/v2/apmtelemetry",
+		},
+		{
+			name: "defaults (no socket)",
+			envs: map[string]string{
+				"DD_TRACE_AGENT_URL":  "",
+				"DD_AGENT_HOST":       "",
+				"DD_TRACE_AGENT_PORT": "",
+			},
+			expectedURL: "http://localhost:8126/telemetry/proxy/api/v2/apmtelemetry",
+		},
+	}
+
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			envs := map[string]*string{}
+			for k := range d.envs {
+				if val, ok := os.LookupEnv(k); ok {
+					envs[k] = &val
+				} else {
+					envs[k] = nil
+				}
+			}
+
+			t.Cleanup(func() {
+				for k, v := range envs {
+					if v == nil {
+						os.Unsetenv(k)
+					} else {
+						os.Setenv(k, *v)
+					}
+				}
+			})
+
+			for k, v := range d.envs {
+				os.Setenv(k, v)
+			}
+
+			var config *InjectConfig
+			err := InjectCmd([]string{"glibc:2.35", "python"}, nil, InjectionConfig{},
+				zap.NewNop(),
+				WithInjectConfigHook(func(i *InjectConfig) { config = i }),
+				WithCLEHook(func(cle *CommandLineEvaluator) { cle.MS.Client = &captureClient{} }),
+			)
+			if err == nil {
+				t.Error("expected this to fail just setting this up for telemetry config")
+			}
+
+			if config == nil {
+				t.Error("expected injection hook to run and set config")
+			}
+
+			telClientConfig := config.TelemetryClientConfig(zap.NewNop())
+			if telClientConfig.URL != d.expectedURL {
+				t.Errorf("expected telemetry url to be '%s' got '%s'",
+					d.expectedURL,
+					telClientConfig.URL)
+			}
+
+			if telClientConfig.UnixDomainSocketPath != d.expectedSocketPath {
+				t.Errorf("expected socket to be '%s' got '%s'",
+					d.expectedSocketPath,
+					telClientConfig.UnixDomainSocketPath)
+			}
+
+		})
+	}
+}*/
+
 func Test_InjectCmd(t *testing.T) {
 	data := []struct {
 		name     string

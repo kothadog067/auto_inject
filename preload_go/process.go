@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"slices"
 	"strings"
@@ -73,8 +74,28 @@ type InjectConfig struct {
 	InstallerPackagePath string
 	DebRpmPackagePath    string
 	ImmediateTelemetry   bool
-	TelemetryURL         string
+	TelemetryURL         *url.URL
 	Platform             telemetry.Platform
+}
+
+func (ic InjectConfig) TelemetryClientConfig(logger *zap.Logger) telemetry.ClientConfig {
+	url := ic.TelemetryURL
+	if url == nil {
+		url = agentURLFromEnv(logger)
+	}
+	switch url.Scheme {
+	case "unix":
+		socketPath := url.Path
+		cleanPath := fmt.Sprintf("UDS_%s", strings.NewReplacer(":", "_", "/", "_", `\`, "_").Replace(socketPath))
+		return telemetry.ClientConfig{
+			URL:                  "http://" + cleanPath + "/telemetry/proxy/api/v2/apmtelemetry",
+			UnixDomainSocketPath: socketPath,
+		}
+	default:
+		return telemetry.ClientConfig{
+			URL: url.String() + "/telemetry/proxy/api/v2/apmtelemetry",
+		}
+	}
 }
 
 func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig) CommandLineEvaluator {
@@ -94,7 +115,7 @@ func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig) CommandLineEva
 			PHPScript{PHP{logger, ic}},
 		},
 		MS: telemetry.MetricSender{
-			Client:        telemetry.NewClient(telemetry.ClientConfig{URL: ic.TelemetryURL, UnixDomainSocketPath: UnixDomainSocketPath}, logger),
+			Client:        telemetry.NewClient(ic.TelemetryClientConfig(logger), logger),
 			TelemetryTags: []string{"injector_version:" + InjectorVersion},
 		},
 		IC: ic,

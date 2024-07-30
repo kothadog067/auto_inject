@@ -157,7 +157,6 @@ func TestProcessor_Parser(t *testing.T) {
 		_ = os.MkdirAll(filepath.Join(tempDir, lang), 0755)
 	}
 	ic := InjectConfig{
-		TelemetryURL:         "",
 		ImmediateTelemetry:   true,
 		Platform:             telemetry.Docker,
 		IgnoredArguments:     IgnoredArguments{},
