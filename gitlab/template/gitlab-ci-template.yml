@@ -256,7 +256,7 @@ package-docker:
       allow_failure: true
   script:
     - docker buildx create --use
-    - docker buildx build --build-arg INJECT_VERSION="${INJECT_VERSION}-1" --push --platform linux/amd64,linux/arm64 -t registry.ddbuild.io/ci/remote-updates-test/datadog-apm-inject:latest -f ./packaging/lib-init.Dockerfile .
+    - docker buildx build --build-arg INJECT_VERSION="${INJECT_VERSION}-1" --push --platform linux/amd64,linux/arm64 -t ${DOCKER_REGISTRY}/ci/remote-updates/auto_inject-init:pipeline-${CI_PIPELINE_ID} -f ./packaging/lib-init.Dockerfile .
 
 oci-internal-publish:
   extends: .oci-internal-publish
