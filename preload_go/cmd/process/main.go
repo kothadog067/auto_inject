@@ -13,27 +13,6 @@ import (
 )
 
 const (
-	// configSources is the env var that specifies where the config should be loaded from.
-	//
-	// The valid values are:
-	//
-	//   - REMOTE - load from remote config (not implemented yet)
-	//   - BLOB:URL - load from a blob store located at URL
-	//   - LOCAL:PATH - load from a local file located at PATH
-	//   - BASIC - (default) use hard-coded default values
-	//   - OFF -  do nothing
-	//
-	// Values can be separated by semicolons to indicate multiple possible locations. The first one that
-	// returns without an error will be used. Configuration is never merged across configuration sources.
-	//
-	// If the environment variable is _not_ supplied, the values in /etc/datadog-agent/inject/host_config.yaml
-	// are used.
-	//
-	// If /etc/datadog-agent/inject/host_config.yaml is not present, BASIC configuration is applied.
-	// ignoredProcesses: to set a list of processes(seperated by comma) to be ignored from instrumentation.
-	//					 We can use file path simple regex https://pkg.go.dev/path/filepath@go1.21.6#Match
-	//					 We support double star (**) matches in golang's path.Match. See https://github.com/bmatcuk/doublestar
-	// Use <lag>IgnoredArgs to set a list of arguments(seperated by comma). If a <lang> command contains one of these args the process will be ignored from instrumentation.
 	debug             = "DD_APM_INSTRUMENTATION_DEBUG"
 	outputPaths       = "DD_APM_INSTRUMENTATION_OUTPUT_PATHS"
 	ignoredProcesses  = "DD_IGNORED_PROCESSES"
@@ -87,7 +66,6 @@ func main() {
 	}
 
 	logger, err := configureLogger(cfg)
-
 	if err != nil {
 		// logger isn't set up yet, just kill the process
 		fmt.Fprintf(os.Stderr, "invalid logger config; exiting: %+v", err)
@@ -98,6 +76,9 @@ func main() {
 	defer logger.Sync() // flushes buffer, if any
 	logger.Debug("starting process")
 	defer logger.Debug("exiting process")
+
+	// load the legacy library configuration, if used
+	cfg.LibraryConfig = preload_go.GetLegacyLibraryConfig(logger)
 
 	if len(os.Args) < 2 {
 		logger.Error("should have at least 1 arg (subcommand); exiting")

@@ -1,16 +1,11 @@
 package docker
 
 import (
-	"errors"
-	"fmt"
 	"os"
-	"strings"
 
 	"github.com/datadog/preload_go"
 
 	"github.com/docker/docker/client"
-
-	"gopkg.in/yaml.v3"
 )
 
 const (
@@ -26,12 +21,10 @@ type Config struct {
 	Runtimes []string `yaml:"runtimes"`
 	// OutputPaths defines the places where logs are written. Can be specified as "stdout", "stderr", or a file path (absolute or relative)
 	OutputPaths []string `yaml:"output_paths"`
-	// ConfigSources holds the ordered list of from where configurations can be loaded
-	ConfigSources string `yaml:"config_sources"`
 	// Env is the environment (analog of DD_ENV)
 	Env string `yaml:"env"`
 	// Host is the location of the docker.socket (if not specified, defaults to client.DefaultDockerHost)
-	Host string `yaml:"docker_socket"`
+	Host string `yaml:"-"`
 	// ImageConfigs provide configurations for multiple images. The Name is one of:
 	//
 	//  - the full name of an image with version
@@ -39,12 +32,14 @@ type Config struct {
 	//  - the short name of an image with version
 	//  - the short name of an image without version
 	//
-	// An image that doesn't match any list configuration uses ConfigSources for its config.
+	// An image that doesn't match any list configuration uses the default config.
 	ImageConfigs []preload_go.NamedConfig `yaml:"image_configs"`
 
 	// GenerateDDService indicates whether the injection library should generate a DD service
 	// name if the DD_SERVICE environment variable is unset.
 	GenerateDDService bool `yaml:"generate_dd_service"`
+
+	preload_go.LibraryConfig `yaml:"-"`
 }
 
 // GetDefaultConfig defines the default values for the config
@@ -60,37 +55,7 @@ func GetDefaultConfig() Config {
 			dockerRuncExecutableName,
 			runcExecutableName,
 		},
-		ConfigSources:     "BASIC",
 		Host:              dockerHost,
 		GenerateDDService: true,
 	}
-}
-
-func GetConfig(location string) Config {
-	cfg := GetDefaultConfig()
-	// load from config file located in /etc/datadog-agent/inject/docker_config.yaml
-	f, err := os.Open(location)
-	if err != nil {
-		if !errors.Is(err, os.ErrNotExist) {
-			fmt.Fprintf(os.Stderr, "error finding autoinject config: %v\n", err)
-		}
-		return cfg
-	}
-	defer f.Close()
-	err = yaml.NewDecoder(f).Decode(&cfg)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "error loading autoinject config: %v\n", err)
-	}
-	// check host make sure it starts with unix:// or tcp://
-	if !strings.HasPrefix(cfg.Host, "unix:") && !strings.HasPrefix(cfg.Host, "tcp://") {
-		for {
-			newHost := strings.TrimPrefix(cfg.Host, "/")
-			if newHost == cfg.Host {
-				break
-			}
-			cfg.Host = newHost
-		}
-		cfg.Host = "unix:///" + cfg.Host
-	}
-	return cfg
 }

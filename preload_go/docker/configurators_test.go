@@ -35,9 +35,8 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 		Cfg: Config{
 			LogLevel:          "debug",
 			OutputPaths:       []string{"stderr"},
-			ConfigSources:     "BASIC",
 			GenerateDDService: true,
-		}, ConfigReader: preload_go.DefaultConfigReader{}, Logger: logger, CLE: cle}
+		}, Logger: logger, CLE: cle}
 	cmdLine := []string{"/usr/local/bin/java.sh", "-jar", "./app.jar", "--port=80"}
 	cu, err := dc.Config(context.Background(), cmdLine, nil, func(fileName string) (io.ReadCloser, bool) {
 		return nil, false
@@ -57,7 +56,7 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 			Options:     []string{"bind"}},
 		)
 	}
-	envs := []string{"DD_CONFIG_SOURCES=BASIC", "DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=true", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=stderr", "DD_GENERATE_DD_SERVICE=true", "DD_SERVICE=java", "DD_INJECTION_ENABLED=tracer,service_name"}
+	envs := []string{"DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=true", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=stderr", "DD_GENERATE_DD_SERVICE=true", "DD_SERVICE=java", "DD_INJECTION_ENABLED=tracer,service_name"}
 	// if the dogstatsd socket is on this machine, add it to the list of mounts
 	if _, err := os.Stat(preload_go.DogstatsDSocketPath); err == nil {
 		mounts = slices.Insert(mounts, 1, specs.Mount{
@@ -215,93 +214,6 @@ DD_APPSEC_SCA_ENABLED=true`,
 	}
 }
 
-func TestDefaultConfigurator_buildLocalDocMounts(t *testing.T) {
-	logger := zap.NewNop()
-	data := []struct {
-		name   string
-		cr     preload_go.ConfigReader
-		props  preload_go.ConfigProps
-		mounts []specs.Mount
-	}{
-		{
-			name: "add_1",
-			cr:   preload_go.DocumentConfigReader{Path: "/opt/ddog/{env}/{service}-{version}.yml"},
-			props: preload_go.ConfigProps{
-				Env: "dev",
-				ServiceProps: preload_go.ServiceProps{
-					DDName:    "dd-agent",
-					ConfigKey: "dd-agent",
-				},
-				Version: "7",
-			},
-			mounts: []specs.Mount{
-				{
-					Destination: "/opt/ddog/dev/dd-agent-7.yml",
-					Type:        "none",
-					Source:      "/opt/ddog/dev/dd-agent-7.yml",
-					Options:     []string{"bind", "ro"},
-				},
-			},
-		},
-		{
-			name: "add_2",
-			cr: preload_go.MultiConfigReader{
-				CRs: []preload_go.ConfigReader{
-					preload_go.DocumentConfigReader{Path: "/opt/ddog/{env}/{service}-{version}.yml"},
-					preload_go.DocumentConfigReader{Path: "/opt/ddog/extras/{env}/{service}-{version}.yml"},
-				},
-			},
-			props: preload_go.ConfigProps{
-				Env: "dev",
-				ServiceProps: preload_go.ServiceProps{
-					DDName:    "dd-agent",
-					ConfigKey: "dd-agent",
-				},
-				Version: "7",
-			},
-			mounts: []specs.Mount{
-				{
-					Destination: "/opt/ddog/dev/dd-agent-7.yml",
-					Type:        "none",
-					Source:      "/opt/ddog/dev/dd-agent-7.yml",
-					Options:     []string{"bind", "ro"},
-				},
-				{
-					Destination: "/opt/ddog/extras/dev/dd-agent-7.yml",
-					Type:        "none",
-					Source:      "/opt/ddog/extras/dev/dd-agent-7.yml",
-					Options:     []string{"bind", "ro"},
-				},
-			},
-		},
-		{
-			name: "add_none",
-			cr:   preload_go.DefaultConfigReader{},
-			props: preload_go.ConfigProps{
-				Env: "dev",
-				ServiceProps: preload_go.ServiceProps{
-					DDName:    "dd-agent",
-					ConfigKey: "dd-agent",
-				},
-				Version: "7",
-			},
-			mounts: nil,
-		},
-	}
-	for _, d := range data {
-		t.Run(d.name, func(t *testing.T) {
-			dc := DefaultConfigurator{
-				ConfigReader: d.cr,
-				Logger:       logger,
-			}
-			mounts := dc.buildLocalDocMounts(d.props)
-			if diff := cmp.Diff(mounts, d.mounts); diff != "" {
-				t.Error(diff)
-			}
-		})
-	}
-}
-
 func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 	tmpDir := t.TempDir()
 	// create directories for the libraries
@@ -316,7 +228,6 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 	}
 	dc := DefaultConfigurator{
 		Cfg:               Config{},
-		ConfigReader:      nil,
 		Logger:            zap.NewNop(),
 		CLE:               preload_go.CommandLineEvaluator{IC: ic},
 		ConfigPropsFinder: nil,
@@ -324,7 +235,7 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 	props := preload_go.ConfigProps{}
 	var envVars []string
 	var args []string
-	commonEnvs := []string{"DD_CONFIG_SOURCES=", "DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=false", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=", "DD_GENERATE_DD_SERVICE=false"}
+	commonEnvs := []string{"DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=false", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=", "DD_GENERATE_DD_SERVICE=false"}
 	data := []struct {
 		name     string
 		isAlpine bool

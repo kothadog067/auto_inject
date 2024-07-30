@@ -2,7 +2,6 @@ package preload_go
 
 import (
 	"context"
-	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -149,14 +148,6 @@ func TestUSM_FindEnvAndService(t *testing.T) {
 	}
 }
 
-type TestConfigReader struct {
-	getConfig func(props ConfigProps) (LibraryConfig, error)
-}
-
-func (tcr TestConfigReader) GetConfig(ctx context.Context, props ConfigProps) (LibraryConfig, error) {
-	return tcr.getConfig(props)
-}
-
 func TestProcessor_Parser(t *testing.T) {
 	logger := zap.NewNop()
 	tempDir := t.TempDir()
@@ -173,7 +164,7 @@ func TestProcessor_Parser(t *testing.T) {
 		DebRpmPackagePath:    tempDir,
 	}
 	cle := NewCommandLineEvaluator(logger, ic)
-	p := Processor{ConfigReader: TestConfigReader{}, Logger: logger, CLE: cle,
+	p := Processor{Logger: logger, CLE: cle,
 		ConfigPropsFinder: USMConfigPropsFinder{
 			Logger:            logger,
 			GenerateDDService: true,
@@ -193,15 +184,6 @@ func TestProcessor_Parser(t *testing.T) {
 			},
 			pi:  ProcessInfo{FileName: "tfunc", Args: []string{"a", "b"}, Envs: []string{"x=y"}},
 			pir: ProcessInfoResult{ProcessInfo: ProcessInfo{FileName: "tfunc", Args: []string{"a", "b"}, Envs: []string{"x=y"}}, Found: false},
-		},
-		{
-			testName: "config_error",
-			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{}, errors.New("error")
-			},
-			pi:     ProcessInfo{FileName: "tfunc", Args: []string{"a", "b"}, Envs: []string{"x=y"}},
-			pir:    ProcessInfoResult{},
-			errMsg: "error loading config: error",
 		},
 		{
 			testName: "java",
@@ -659,7 +641,6 @@ func TestProcessor_Parser(t *testing.T) {
 			break
 		}
 		t.Run(d.testName, func(t *testing.T) {
-			p.ConfigReader = TestConfigReader{d.f}
 			result, err := p.Parser(context.Background(), d.pi)
 			if len(d.errMsg) > 0 {
 				require.NotNil(t, err)

@@ -198,7 +198,7 @@ func UpdateEnvs(oldEnvs []string, newEnvs []string) []string {
 	return retEnv
 }
 
-func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, pi ProcessInfo, cr ConfigReader) (res ProcessInfoResult, err error) {
+func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, pi ProcessInfo, config LibraryConfig) (res ProcessInfoResult, err error) {
 	info := telemetryInfo{
 		si: telemetry.ServiceInfo{
 			Service: props.ServiceProps.ConfigKey,
@@ -220,7 +220,6 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 			}
 		}
 	}()
-	config, err := cr.GetConfig(ctx, props)
 	if err != nil {
 		return ProcessInfoResult{}, fmt.Errorf("error loading config: %w", err)
 	}

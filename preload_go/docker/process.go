@@ -53,11 +53,6 @@ func (p Processor) Run() error {
 		return p.RunRealRuntime(realRuntime)
 	}
 
-	if p.Configurator.ConfigReader == nil {
-		p.Logger.Debug("No configuration specified; skipping")
-		return p.RunRealRuntime(realRuntime)
-	}
-
 	configPath, err := p.FindConfigFile()
 	if err != nil {
 		return err
@@ -69,10 +64,6 @@ func (p Processor) Run() error {
 	}
 
 	spec, err = p.Process(ctx, spec)
-	if errors.Is(err, preload_go.ErrNoConfigFound) {
-		p.Logger.Debug("No configuration specified; skipping")
-		return p.RunRealRuntime(realRuntime)
-	}
 	if mle := (preload_go.MissingLanguageError{}); errors.As(err, &mle) {
 		p.Logger.Debug("skipping", zap.Error(mle))
 		return p.RunRealRuntime(realRuntime)

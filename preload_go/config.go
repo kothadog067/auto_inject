@@ -3,35 +3,43 @@ package preload_go
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
+
+	"go.uber.org/zap"
 
 	"gopkg.in/yaml.v3"
 )
 
 // LibraryConfig holds the tracer properties managed by Local and Remote LibraryConfig
 type LibraryConfig struct {
-	OverrideEnvVars bool `yaml:"-" json:"-"`             // don't include in output
-	Version         int  `yaml:"version" json:"version"` //config schema version, not config version
+	OverrideEnvVars bool `yaml:"-"`       // don't include in output
+	Version         int  `yaml:"version"` //config schema version, not config version
 
-	Tracing        *bool `yaml:"tracing_enabled" json:"tracing_enabled"`
-	LogInjection   *bool `yaml:"log_injection_enabled" json:"log_injection_enabled"`
-	HealthMetrics  *bool `yaml:"health_metrics_enabled" json:"health_metrics_enabled"`
-	RuntimeMetrics *bool `yaml:"runtime_metrics_enabled" json:"runtime_metrics_enabled"`
+	Tracing        *bool `yaml:"tracing_enabled"`
+	LogInjection   *bool `yaml:"log_injection_enabled"`
+	HealthMetrics  *bool `yaml:"health_metrics_enabled"`
+	RuntimeMetrics *bool `yaml:"runtime_metrics_enabled"`
 
-	TracingSamplingRate            *float64                        `yaml:"tracing_sampling_rate" json:"tracing_sampling_rate"`
-	TracingRateLimit               *int                            `yaml:"tracing_rate_limit" json:"tracing_rate_limit"`
-	TracingTags                    []string                        `yaml:"tracing_tags" json:"tracing_tags"`
-	TracingServiceMapping          []TracingServiceMapEntry        `yaml:"tracing_service_mapping" json:"tracing_service_mapping"`
-	TracingAgentTimeout            *int                            `yaml:"tracing_agent_timeout" json:"tracing_agent_timeout"`
-	TracingHeaderTags              []TracingHeaderTagEntry         `yaml:"tracing_header_tags" json:"tracing_header_tags"`
-	TracingPartialFlushMinSpans    *int                            `yaml:"tracing_partial_flush_min_spans" json:"tracing_partial_flush_min_spans"`
-	TracingDebug                   *bool                           `yaml:"tracing_debug" json:"tracing_debug"`
-	TracingLogLevel                *string                         `yaml:"tracing_log_level" json:"tracing_log_level"`
-	TracingMethods                 []string                        `yaml:"tracing_methods" json:"tracing_methods"`
-	TracingPropagationStyleInject  []string                        `yaml:"tracing_propagation_style_inject" json:"tracing_propagation_style_inject"`
-	TracingPropagationStyleExtract []string                        `yaml:"tracing_propagation_style_extract" json:"tracing_propagation_style_extract"`
-	AdditionalEnvironmentVariables []AdditionalEnvironmentVariable `yaml:"additional_environment_variables" json:"additional_environment_variables"`
+	TracingSamplingRate            *float64                        `yaml:"tracing_sampling_rate"`
+	TracingRateLimit               *int                            `yaml:"tracing_rate_limit"`
+	TracingTags                    []string                        `yaml:"tracing_tags"`
+	TracingServiceMapping          []TracingServiceMapEntry        `yaml:"tracing_service_mapping"`
+	TracingAgentTimeout            *int                            `yaml:"tracing_agent_timeout"`
+	TracingHeaderTags              []TracingHeaderTagEntry         `yaml:"tracing_header_tags"`
+	TracingPartialFlushMinSpans    *int                            `yaml:"tracing_partial_flush_min_spans"`
+	TracingDebug                   *bool                           `yaml:"tracing_debug"`
+	TracingLogLevel                *string                         `yaml:"tracing_log_level"`
+	TracingMethods                 []string                        `yaml:"tracing_methods"`
+	TracingPropagationStyleInject  []string                        `yaml:"tracing_propagation_style_inject"`
+	TracingPropagationStyleExtract []string                        `yaml:"tracing_propagation_style_extract"`
+	AdditionalEnvironmentVariables []AdditionalEnvironmentVariable `yaml:"additional_environment_variables"`
 }
+
+const (
+	maxFileSize             = 100 * 1024 // 100K
+	LegacyLibraryConfigPath = "/etc/datadog-agent/inject/tracer.yaml"
+)
 
 type NamedConfig struct {
 	Name   string        `yaml:"name"`
@@ -54,6 +62,7 @@ type TracingServiceMapEntry struct {
 }
 
 type InjectionConfig struct {
+	LibraryConfig     LibraryConfig    `yaml:"-"`
 	LogLevel          string           `yaml:"log_level"`
 	OutputPaths       []string         `yaml:"output_paths"`
 	Env               string           `yaml:"env"`
@@ -74,20 +83,74 @@ func getDefaultConfig() InjectionConfig {
 	}
 }
 
+func getDefaultLibraryConfig() LibraryConfig {
+	return LibraryConfig{
+		Version:                        1,
+		Tracing:                        MakePointer(true),
+		LogInjection:                   MakePointer(true),
+		HealthMetrics:                  MakePointer(true),
+		RuntimeMetrics:                 MakePointer(true),
+		TracingTags:                    nil,
+		TracingServiceMapping:          nil,
+		TracingHeaderTags:              nil,
+		AdditionalEnvironmentVariables: nil,
+	}
+}
+
 func GetConfig(path string) InjectionConfig {
 	cfg := getDefaultConfig()
-	// load from config file located in /etc/datadog-agent/inject/host_config.yaml
 	f, err := os.Open(path)
 	if err != nil {
 		if !errors.Is(err, os.ErrNotExist) {
-			fmt.Fprintf(os.Stderr, "error finding autoinject config: %v\n", err)
+			fmt.Fprintf(os.Stderr, "error finding config: %v\n", err)
 		}
 		return cfg
 	}
 	defer f.Close()
 	err = yaml.NewDecoder(f).Decode(&cfg)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "error loading autoinject config: %v\n", err)
+		fmt.Fprintf(os.Stderr, "error loading config: %v\n", err)
 	}
 	return cfg
+}
+
+func GetLegacyLibraryConfig(logger *zap.Logger) LibraryConfig {
+	config := getDefaultLibraryConfig()
+	var data []byte
+	data, err := readFile(LegacyLibraryConfigPath)
+	if err != nil {
+		return config
+	}
+	if data == nil {
+		return config
+	}
+	logger.Warn("using legacy library config file", zap.Error(err))
+	c, err := yamlProcessor(data)
+	if err != nil {
+		logger.Error("error processing library config", zap.Error(err))
+		return config
+	}
+	return c
+}
+
+func readFile(fullPath string) ([]byte, error) {
+	f, err := os.Open(fullPath)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	r := io.LimitReader(f, maxFileSize)
+	data, err := io.ReadAll(r)
+	if err != nil {
+		return nil, err
+	}
+	return data, nil
+}
+
+func yamlProcessor(data []byte) (LibraryConfig, error) {
+	config := LibraryConfig{
+		OverrideEnvVars: true,
+	}
+	err := yaml.Unmarshal(data, &config)
+	return config, err
 }

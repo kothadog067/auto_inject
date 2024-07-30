@@ -56,13 +56,15 @@ func TestProcessor_Process(t *testing.T) {
 		_ = os.MkdirAll(filepath.Join(debRpmTmpDir, lang), 0755)
 	}
 
+	cfg := GetDefaultConfig()
+	logger := zap.NewNop()
+	cfg.LibraryConfig = preload_go.GetLegacyLibraryConfig(logger)
 	p := Processor{
-		Logger: zap.NewNop(),
+		Logger: logger,
 		Configurator: DefaultConfigurator{
-			Cfg:               GetDefaultConfig(),
-			ConfigReader:      preload_go.DefaultConfigReader{},
-			Logger:            zap.NewNop(),
-			CLE:               preload_go.NewCommandLineEvaluator(zap.NewNop(), ic),
+			Cfg:               cfg,
+			Logger:            logger,
+			CLE:               preload_go.NewCommandLineEvaluator(logger, ic),
 			ConfigPropsFinder: testConfigPropsFinder{},
 		},
 	}
@@ -151,7 +153,6 @@ func TestProcessor_Process(t *testing.T) {
 					Env: []string{
 						"FOO=BAR",
 						"DD_API_KEY=asdf",
-						"DD_CONFIG_SOURCES=BASIC",
 						"DD_ENV=dev",
 						"DD_APM_INSTRUMENTATION_DEBUG=false",
 						"DD_INJECT_SENDER_TYPE=docker",

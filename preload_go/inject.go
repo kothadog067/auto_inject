@@ -14,10 +14,6 @@ import (
 	"github.com/datadog/preload_go/telemetry"
 )
 
-const (
-	configSources = "DD_CONFIG_SOURCES"
-)
-
 func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.Logger) error {
 	ctx := context.Background()
 	if len(args) < 2 {
@@ -54,17 +50,6 @@ func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.
 		return nil
 	}
 
-	cr := buildConfigReader(logger, cfg, os.Getenv(configSources))
-	if cr == nil {
-		logger.Debug("not injecting; configuration set to off")
-		// write output file and exit
-		err := writeProcessOutput(processOutputWriter, nil)
-		if err != nil {
-			return fmt.Errorf("error when writing file: %w", err)
-		}
-		return nil
-	}
-
 	injectConfig := InjectConfig{
 		TelemetryURL:         agentURLFromEnv(logger),
 		ImmediateTelemetry:   false,
@@ -77,9 +62,9 @@ func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.
 	cle := NewCommandLineEvaluator(logger, injectConfig)
 
 	p := Processor{
-		Logger:       logger,
-		ConfigReader: cr,
-		CLE:          cle,
+		Logger: logger,
+		Config: cfg.LibraryConfig,
+		CLE:    cle,
 		ConfigPropsFinder: USMConfigPropsFinder{
 			Logger:            logger,
 			Env:               cfg.Env,
@@ -113,29 +98,6 @@ func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.
 		return fmt.Errorf("error when writing result: %w", err)
 	}
 	return nil
-}
-
-func buildConfigReader(logger *zap.Logger, cfg InjectionConfig, configSources string) ConfigReader {
-	var cr ConfigReader
-	// if the configSources environment variable was set, use that
-	// if not, use what we have in the config file
-	if configSources != "" {
-		return BuildConfigReader(logger, configSources)
-	}
-	if cfg.ConfigSources != "" {
-		cr = BuildConfigReader(logger, cfg.ConfigSources)
-	} else {
-		logger.Debug("no config override provided; using default config")
-		cr = DefaultConfigReader{}
-	}
-
-	if cfg.ServiceConfigs != nil {
-		cr = MultiServiceConfigReader{
-			ServiceConfigs: cfg.ServiceConfigs,
-			Default:        cr,
-		}
-	}
-	return cr
 }
 
 type Env struct {
