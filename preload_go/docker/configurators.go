@@ -231,8 +231,9 @@ func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectConfig,
 		injectMounts = append(injectMounts, ldSoPreloadMount)
 	}
 
-	// need to create a mount for each potential config path on local disk.
-	injectMounts = append(injectMounts, d.configMounts()...)
+	if d.existsNoOpening(preload_go.LegacyLibraryConfigPath) {
+		injectMounts = append(injectMounts, mkMount(preload_go.LegacyLibraryConfigPath))
+	}
 	additionalEnvs = append(additionalEnvs, []string{
 		// make sure that the host injector labels this as docker, since it's in a container
 		fmt.Sprintf("DD_INJECT_SENDER_TYPE=%s", telemetry.Docker),
@@ -274,22 +275,6 @@ func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectConfig,
 		AdditionalMounts: injectMounts,
 		NewEnvs:          append(envVars, additionalEnvs...),
 	}, nil
-}
-
-func (d DefaultConfigurator) configMounts() []specs.Mount {
-	// TODO: move this path to config
-	path := "/etc/datadog-agent/inject/tracer.yaml"
-	var out []specs.Mount
-	if e, _ := existsNoOpening(path); !e {
-		return out
-	}
-	out = append(out, specs.Mount{
-		Destination: path,
-		Type:        "none",
-		Source:      path,
-		Options:     []string{"bind", "ro"},
-	})
-	return out
 }
 
 func maybeAddVars(props preload_go.ConfigProps, vars []string) []string {

@@ -27,8 +27,6 @@ func main() {
 	}
 
 	cfg := docker.GetDefaultConfig()
-	cfg.LibraryConfig, _ = preload_go.GetLibraryConfig("/etc/datadog-agent/inject/tracer.yaml")
-
 	logger, err := configureLogger(cfg)
 	if err != nil {
 		// logger isn't set up yet, just kill the process
@@ -40,6 +38,8 @@ func main() {
 	defer logger.Sync() // flushes buffer, if any
 	logger.Debug("starting runc wrapper")
 	defer logger.Debug("exiting runc wrapper")
+
+	cfg.LibraryConfig = preload_go.GetLegacyLibraryConfig(logger)
 
 	id := os.Args[len(os.Args)-1]
 

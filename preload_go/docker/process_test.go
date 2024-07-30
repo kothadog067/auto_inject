@@ -57,13 +57,14 @@ func TestProcessor_Process(t *testing.T) {
 	}
 
 	cfg := GetDefaultConfig()
-	cfg.LibraryConfig, _ = preload_go.GetLibraryConfig("")
+	logger := zap.NewNop()
+	cfg.LibraryConfig = preload_go.GetLegacyLibraryConfig(logger)
 	p := Processor{
-		Logger: zap.NewNop(),
+		Logger: logger,
 		Configurator: DefaultConfigurator{
 			Cfg:               cfg,
-			Logger:            zap.NewNop(),
-			CLE:               preload_go.NewCommandLineEvaluator(zap.NewNop(), ic),
+			Logger:            logger,
+			CLE:               preload_go.NewCommandLineEvaluator(logger, ic),
 			ConfigPropsFinder: testConfigPropsFinder{},
 		},
 	}

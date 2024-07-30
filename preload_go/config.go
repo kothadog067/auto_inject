@@ -6,6 +6,8 @@ import (
 	"io"
 	"os"
 
+	"go.uber.org/zap"
+
 	"gopkg.in/yaml.v3"
 )
 
@@ -35,7 +37,8 @@ type LibraryConfig struct {
 }
 
 const (
-	maxFileSize = 100 * 1024 // 100K
+	maxFileSize             = 100 * 1024 // 100K
+	LegacyLibraryConfigPath = "/etc/datadog-agent/inject/tracer.yaml"
 )
 
 type NamedConfig struct {
@@ -111,17 +114,24 @@ func GetConfig(path string) InjectionConfig {
 	return cfg
 }
 
-func GetLibraryConfig(fullPath string) (LibraryConfig, error) {
+func GetLegacyLibraryConfig(logger *zap.Logger) LibraryConfig {
 	config := getDefaultLibraryConfig()
 	var data []byte
-	data, err := readFile(fullPath)
+	data, err := readFile(LegacyLibraryConfigPath)
 	if err != nil {
-		return config, err
+		logger.Debug("could not read library config file", zap.Error(err))
+		return config
 	}
 	if data == nil {
-		return config, os.ErrNotExist
+		return config
 	}
-	return yamlProcessor(data)
+	logger.Warn("using legacy library config file", zap.Error(err))
+	c, err := yamlProcessor(data)
+	if err != nil {
+		logger.Error("error processing library config", zap.Error(err))
+		return config
+	}
+	return c
 }
 
 func readFile(fullPath string) ([]byte, error) {

@@ -77,11 +77,8 @@ func main() {
 	logger.Debug("starting process")
 	defer logger.Debug("exiting process")
 
-	// load the library configuration to use
-	cfg.LibraryConfig, err = preload_go.GetLibraryConfig("/etc/datadog-agent/inject/tracer.yaml")
-	if err == nil {
-		logger.Warn("using deprecated config file, /etc/datadog-agent/inject/tracer.yaml")
-	}
+	// load the legacy library configuration, if used
+	cfg.LibraryConfig = preload_go.GetLegacyLibraryConfig(logger)
 
 	if len(os.Args) < 2 {
 		logger.Error("should have at least 1 arg (subcommand); exiting")

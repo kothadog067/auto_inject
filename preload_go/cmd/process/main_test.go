@@ -68,6 +68,10 @@ func Test_CLI(t *testing.T) {
 					Msg:   "starting process",
 				},
 				{
+					Level: "debug",
+					Msg:   "could not read library config file",
+				},
+				{
 					Level: "error",
 					Msg:   "should have at least 1 arg (subcommand); exiting",
 				},
@@ -86,6 +90,10 @@ func Test_CLI(t *testing.T) {
 				{
 					Level: "debug",
 					Msg:   "starting process",
+				},
+				{
+					Level: "debug",
+					Msg:   "could not read library config file",
 				},
 				{
 					Level: "error",
