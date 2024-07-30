@@ -119,7 +119,6 @@ func GetLegacyLibraryConfig(logger *zap.Logger) LibraryConfig {
 	var data []byte
 	data, err := readFile(LegacyLibraryConfigPath)
 	if err != nil {
-		logger.Debug("could not read library config file", zap.Error(err))
 		return config
 	}
 	if data == nil {
