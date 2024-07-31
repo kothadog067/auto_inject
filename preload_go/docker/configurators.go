@@ -44,7 +44,7 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 		return ConfigUpdates{}, err
 	}
 
-	pir, err := d.CLE.Process(ctx, props, pi, d.Cfg.LibraryConfig)
+	pir, err := d.CLE.Process(ctx, props, pi, d.Cfg.LibraryConfigFile)
 	defer func() {
 		if pir.SendTelemetry != nil {
 			pir.SendTelemetry()

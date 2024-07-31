@@ -57,7 +57,7 @@ func TestConfig_ToEnvs(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			/*			c := LibraryConfig{
+			/*			c := LibraryConfigFile{
 							TraceSampleRate:       tt.fields.TraceSampleRate,
 							TraceSamplingRules:    tt.fields.TraceSamplingRules,
 							TraceRateLimit:        tt.fields.TraceRateLimit,

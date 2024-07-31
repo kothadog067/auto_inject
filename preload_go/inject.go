@@ -35,7 +35,7 @@ type LangProcessor interface {
 	// LanguageSupport returns a slice of environment variables that are needed to enable language support
 	LanguageSupport(pi ProcessInfo) ([]string, error)
 
-	// Configuration takes in the loaded [LibraryConfig] and converts the configuration to the command
+	// Configuration takes in the loaded [LibraryConfigFile] and converts the configuration to the command
 	// environment variables for this language
 	Configuration(config ProcLibraryConfig) []string
 

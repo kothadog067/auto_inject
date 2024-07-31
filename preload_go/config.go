@@ -37,12 +37,12 @@ type LibConfigUserEnv struct {
 	TracingPropagationStyleExtract *[]string
 }
 
-// LibraryConfig holds the library config
-type LibraryConfig struct {
-	OverrideEnvVars bool `yaml:"-" json:"-"`             // don't include in output
-	Version         int  `yaml:"version" json:"version"` //config schema version, not config version
+// LibraryConfigFile holds the library config
+type LibraryConfigFile struct {
+	OverrideEnvVars bool `yaml:"-"`       // don't include in output
+	Version         int  `yaml:"version"` //config schema version, not config version
 
-	TracingEnabled *bool `yaml:"tracing_enabled"`
+	Tracing        *bool `yaml:"tracing_enabled"`
 	LogInjection   *bool `yaml:"log_injection_enabled"`
 	HealthMetrics  *bool `yaml:"health_metrics_enabled"`
 	RuntimeMetrics *bool `yaml:"runtime_metrics_enabled"`
@@ -111,10 +111,10 @@ func getInjectorDefaultConfig() InjectConfig {
 	}
 }
 
-func getDefaultLibraryConfig() LibraryConfig {
-	return LibraryConfig{
+func getDefaultLibraryConfig() LibraryConfigFile {
+	return LibraryConfigFile{
 		Version:                        1,
-		TracingEnabled:                 MakePointer(true),
+		Tracing:                        MakePointer(true),
 		LogInjection:                   MakePointer(true),
 		HealthMetrics:                  MakePointer(true),
 		RuntimeMetrics:                 MakePointer(true),
@@ -211,7 +211,7 @@ type InjectConfig struct {
 	IgnoredArguments  IgnoredArguments
 	GenerateDDService bool
 
-	LibraryConfig        LibraryConfig
+	LibraryConfig        LibraryConfigFile
 	InstallerPackagePath string
 	DebRpmPackagePath    string
 	FindFile             FileFinder
@@ -289,7 +289,7 @@ func ResolveInjectorConfig(p string) InjectConfig {
 	return cfg
 }
 
-func GetLegacyLibraryConfig(logger *zap.Logger) LibraryConfig {
+func GetLegacyLibraryConfig(logger *zap.Logger) LibraryConfigFile {
 	config := getDefaultLibraryConfig()
 	var data []byte
 	data, err := readFile(LegacyLibraryConfigPath)
@@ -322,8 +322,8 @@ func readFile(fullPath string) ([]byte, error) {
 	return data, nil
 }
 
-func yamlProcessor(data []byte) (LibraryConfig, error) {
-	config := LibraryConfig{
+func yamlProcessor(data []byte) (LibraryConfigFile, error) {
+	config := LibraryConfigFile{
 		OverrideEnvVars: true,
 	}
 	err := yaml.Unmarshal(data, &config)

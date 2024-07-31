@@ -37,7 +37,7 @@ func main() {
 	logger.Debug("starting runc wrapper")
 	defer logger.Debug("exiting runc wrapper")
 
-	cfg.LibraryConfig = preload_go.GetLegacyLibraryConfig(logger)
+	cfg.LibraryConfigFile = preload_go.GetLegacyLibraryConfig(logger)
 
 	id := os.Args[len(os.Args)-1]
 

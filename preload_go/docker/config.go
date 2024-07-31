@@ -39,7 +39,7 @@ type Config struct {
 	// name if the DD_SERVICE environment variable is unset.
 	GenerateDDService bool `yaml:"generate_dd_service"`
 
-	preload_go.LibraryConfig `yaml:"-"`
+	preload_go.LibraryConfigFile `yaml:"-"`
 }
 
 // GetDefaultConfig defines the default values for the config
