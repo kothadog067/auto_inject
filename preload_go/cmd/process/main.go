@@ -20,7 +20,6 @@ func main() {
 	cfg := preload_go.ResolveInjectorConfig("/etc/datadog-agent/inject/host_config.yaml")
 
 	logger, err := configureLogger(cfg)
-
 	if err != nil {
 		// logger isn't set up yet, just kill the process
 		fmt.Fprintf(os.Stderr, "invalid logger config; exiting: %+v", err)
@@ -31,6 +30,9 @@ func main() {
 	defer logger.Sync() // flushes buffer, if any
 	logger.Debug("starting process")
 	defer logger.Debug("exiting process")
+
+	// load the legacy library configuration, if used
+	cfg.LibraryConfig = preload_go.GetLegacyLibraryConfig(logger)
 
 	if len(os.Args) < 2 {
 		logger.Error("should have at least 1 arg (subcommand); exiting")

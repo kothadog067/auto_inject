@@ -44,24 +44,23 @@ func (t testConfigPropsFinder) FindEnvAndService(pi preload_go.ProcessInfo) (pre
 func TestProcessor_Process(t *testing.T) {
 	debRpmTmpDir := t.TempDir()
 	ic := preload_go.InjectorConfig{
-		IgnoredArguments:   preload_go.IgnoredArguments{},
-		Platform:           preload_go.ContainerEnvDocker,
-		TelemetryURL:       "",
-		ImmediateTelemetry: true,
-		DebRpmPackagePath:  debRpmTmpDir,
+		IgnoredArguments:  preload_go.IgnoredArguments{},
+		DebRpmPackagePath: debRpmTmpDir,
 	}
 	// create directories for the libraries
 	for _, lang := range []string{"java", "python", "ruby", "nodejs", "dotnet"} {
 		_ = os.MkdirAll(filepath.Join(debRpmTmpDir, lang), 0755)
 	}
 
+	cfg := GetDefaultConfig()
+	logger := zap.NewNop()
+	cfg.LibraryConfig = preload_go.GetLegacyLibraryConfig(logger)
 	p := Processor{
-		Logger: zap.NewNop(),
+		Logger: logger,
 		Configurator: DefaultConfigurator{
-			Cfg:               GetDefaultConfig(),
-			ConfigReader:      preload_go.DefaultConfigReader{},
-			Logger:            zap.NewNop(),
-			CLE:               preload_go.NewCommandLineEvaluator(zap.NewNop(), ic),
+			Cfg:               cfg,
+			Logger:            logger,
+			CLE:               preload_go.NewCommandLineEvaluator(logger, ic),
 			ConfigPropsFinder: testConfigPropsFinder{},
 		},
 	}
@@ -150,7 +149,6 @@ func TestProcessor_Process(t *testing.T) {
 					Env: []string{
 						"FOO=BAR",
 						"DD_API_KEY=asdf",
-						"DD_CONFIG_SOURCES=BASIC",
 						"DD_ENV=dev",
 						"DD_APM_INSTRUMENTATION_DEBUG=false",
 						"DD_INJECT_SENDER_TYPE=docker",
@@ -320,8 +318,7 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 					DDName:    "secret-agent",
 					ConfigKey: "secret-agent",
 				},
-				Version:              "",
-				ServiceNameGenerated: true,
+				Version: "",
 				ContainerProps: preload_go.ContainerProps{
 					Labels:    nil,
 					Name:      "repo.io/project/secret-agent:20",
@@ -346,8 +343,7 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 					DDName:    "dd-agent",
 					ConfigKey: "dd-agent",
 				},
-				Version:              "",
-				ServiceNameGenerated: true,
+				Version: "",
 				ContainerProps: preload_go.ContainerProps{
 					Labels:    nil,
 					Name:      "dd-agent:7",
@@ -396,8 +392,7 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 					DDName:    "dd-agent",
 					ConfigKey: "dd-agent",
 				},
-				Version:              "",
-				ServiceNameGenerated: true,
+				Version: "",
 				ContainerProps: preload_go.ContainerProps{
 					Labels:    nil,
 					Name:      "dd-agent:7",
@@ -453,7 +448,6 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 					DDName:    "container-name",
 					ConfigKey: "container-name",
 				},
-				ServiceNameGenerated: true,
 			},
 			errMsg: "",
 		},

@@ -35,9 +35,9 @@ type LangProcessor interface {
 	// LanguageSupport returns a slice of environment variables that are needed to enable language support
 	LanguageSupport(pi ProcessInfo) ([]string, error)
 
-	// Configuration takes in the loaded [ProcLibConfig] and converts the configuration to the command
+	// Configuration takes in the loaded [LibraryConfig] and converts the configuration to the command
 	// environment variables for this language
-	Configuration(config ProcLibConfig) []string
+	Configuration(config ProcLibraryConfig) []string
 
 	// Name returns the name of the processor used for telemetry, identification, etc.
 	Name() string
@@ -127,6 +127,7 @@ func InjectCmd(args []string, inEnvp []string, ic InjectorConfig, tc TelemetryCl
 
 	res, err := Inject(ic, ProcInfo{Args: inArgs, Envs: inEnvp, Libc: libc})
 	ti := telemetry.TelemetryInfo{}
+
 	if err != nil {
 		// write empty output file
 		e := writeProcessOutput(processOutputWriter, nil)
@@ -272,7 +273,7 @@ func Inject(ic InjectorConfig, pi ProcInfo) (InjectResult, error) {
 	}
 
 	// resolve the library config for this process
-	libCfg, svcAdded := resolveProcLibConfig(logger, ic, lp, pi)
+	libCfg, svcAdded := resolveLibraryConfig(logger, ic, lp, pi)
 	if libCfg.Service != nil {
 		ir.ServiceInfo.Name = *libCfg.Service
 	}
@@ -295,7 +296,7 @@ func Inject(ic InjectorConfig, pi ProcInfo) (InjectResult, error) {
 	return ir, nil
 }
 
-func updateDDTags(libCfg *ProcLibConfig) {
+func updateDDTags(libCfg *ProcLibraryConfig) {
 	if libCfg.TracingTags == nil {
 		libCfg.TracingTags = []string{}
 	}
@@ -368,7 +369,7 @@ func isUserIgnoredProcess(check string, ignoredProcessPatterns []string) (string
 }
 
 // TODO: store origin and report service origin in telemetry
-type ProcLibConfig struct {
+type ProcLibraryConfig struct {
 	Service *string
 	Env     *string
 	Version *string
@@ -392,15 +393,15 @@ type ProcLibConfig struct {
 	TracingPropagationStyleExtract []string
 }
 
-type ProcLibConfigEnv struct {
+type LibraryConfigEnv struct {
 	Service *string
 	Env     *string
 	Version *string
 	Tags    *[]string
 }
 
-func getProcLibConfigEnv(envs []string) ProcLibConfigEnv {
-	pc := ProcLibConfigEnv{}
+func getLibraryConfigEnv(envs []string) LibraryConfigEnv {
+	pc := LibraryConfigEnv{}
 	for _, env := range envs {
 		key, val, _ := strings.Cut(env, "=")
 		switch key {
@@ -419,9 +420,9 @@ func getProcLibConfigEnv(envs []string) ProcLibConfigEnv {
 }
 
 // resolves the library config relevant to the process
-func resolveProcLibConfig(logger *zap.Logger, ic InjectorConfig, lp LangProcessor, pi ProcInfo) (ProcLibConfig, bool) {
+func resolveLibraryConfig(logger *zap.Logger, ic InjectorConfig, lp LangProcessor, pi ProcInfo) (ProcLibraryConfig, bool) {
 	// Start with the defaults
-	cfg := ProcLibConfig{
+	cfg := ProcLibraryConfig{
 		TracingEnabled:        MakePointer(true),
 		LogInjection:          MakePointer(true),
 		HealthMetricsEnabled:  MakePointer(true),
@@ -432,7 +433,7 @@ func resolveProcLibConfig(logger *zap.Logger, ic InjectorConfig, lp LangProcesso
 	}
 
 	// env vars override default config
-	cfgEnv := getProcLibConfigEnv(pi.Envs)
+	cfgEnv := getLibraryConfigEnv(pi.Envs)
 	if cfgEnv.Service != nil {
 		cfg.Service = cfgEnv.Service
 	}
@@ -483,7 +484,7 @@ func isInstalled(path string) bool {
 	return false
 }
 
-func buildUSTEnvs(lc ProcLibConfig) []string {
+func buildUSTEnvs(lc ProcLibraryConfig) []string {
 	envs := make([]string, 0, 4)
 	if lc.Service != nil {
 		envs = append(envs, fmt.Sprintf("DD_SERVICE=%s", *lc.Service))

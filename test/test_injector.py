@@ -314,7 +314,6 @@ RUN apt-get install -y datadog-apm-library-dotnet
 RUN apt-get install -y datadog-apm-library-js
 RUN apt-get install -y datadog-apm-library-ruby
 
-
 COPY --from=print-env /src/print_env /usr/bin/java
 COPY --from=print-env /src/print_env /usr/bin/mvn
 COPY --from=print-env /src/print_env /usr/bin/python
@@ -324,6 +323,7 @@ COPY --from=print-env /src/print_env /usr/bin/ruby
 COPY --from=print-env /src/print_env /usr/bin/php
 COPY --from=print-env /src/print_env /usr/bin/ls
 
+RUN mkdir -p /etc/datadog-agent/inject
 # Temporary fix because PHP has no Debian package
 RUN mkdir -p /opt/datadog-packages/datadog-apm-library-php/stable \
     && touch /opt/datadog-packages/datadog-apm-library-php/stable/version
@@ -334,6 +334,24 @@ LIBRARY_DEFAULT_ENVS = [
     "DD_LOGS_INJECTION=true",
     "DD_TAGS=_dd.inject:true",
 ]
+
+
+# Opt for explicit ignoring of certain envs so that we can do an exact match on the envs
+# This avoids accidentally injecting an env that we didn't expect.
+def _ignore_envs(e):
+    for name in [
+        "HOSTNAME=",
+        "PATH=",
+        "HOME=",
+        "PWD=",
+        "SHLVL=",
+        "_=",
+        "DD_INSTRUMENT_SERVICE_WITH_APM=",
+        "DD_APM_RECEIVER_SOCKET=",
+    ]:
+        if e.startswith(name):
+            return True
+    return False
 
 
 @pytest.mark.parametrize("library_dockerfile", [ubuntu_config_image()], ids=["ubuntu"])
@@ -737,6 +755,125 @@ LIBRARY_DEFAULT_ENVS = [
             "expected_env": [],
             "expected_apm_metrics": [],
         },
+        {
+            "name": "tracer_config_file_overrides_all_config",
+            "cmd": "java -jar myjar.jar",
+            "host_cfg": """---
+version: 1
+config_sources: LOCAL:/etc/datadog-agent/inject/tracer.yaml
+""",
+            "tracer_cfg": """---
+tracing_enabled: false
+""",
+            "expected_env": [
+                "DD_INJECTION_ENABLED=tracer,service_name",
+                "DD_SERVICE=myjar",
+                "DD_TAGS=_dd.injection.mode:host",
+                "DD_TRACE_ENABLED=false",
+                "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+            ],
+        },
+        {
+            "name": "config_file_env_does_not_work",
+            "cmd": "java -jar myjar.jar",
+            "host_cfg": """---
+version: 1
+env: prod
+""",
+            "expected_env": [
+                "DD_INJECTION_ENABLED=tracer,service_name",
+                "DD_LOGS_INJECTION=true",
+                "DD_SERVICE=myjar",
+                "DD_TAGS=_dd.injection.mode:host",
+                "DD_TRACE_ENABLED=true",
+                "DD_TRACE_HEALTH_METRICS_ENABLED=true",
+                # "DD_ENV=prod",  # Bug?
+                "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+            ],
+        },
+        {
+            "name": "config_file_config_source_dne",
+            "cmd": "java -jar myjar.jar",
+            "host_cfg": """---
+config_sources: LOCAL:/etc/datadog-agent/inject/does_not_exist.yaml
+""",
+            "expected_env": [
+                "DD_INJECTION_ENABLED=tracer,service_name",
+                "DD_LOGS_INJECTION=true",
+                "DD_SERVICE=myjar",
+                "DD_TAGS=_dd.injection.mode:host",
+                "DD_TRACE_ENABLED=true",
+                "DD_TRACE_HEALTH_METRICS_ENABLED=true",
+                "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+            ],
+        },
+        {
+            "name": "config_file_config_source_additional_envs",
+            "cmd": "java -jar myjar.jar",
+            "host_cfg": """---
+config_sources: LOCAL:/etc/datadog-agent/inject/tracer.yaml
+""",
+            "tracer_cfg": """---
+additional_environment_variables:
+  - key: LD_PRELOAD  # this should be ignored
+    value: /path/to/something
+  - key: DD_OTHER_VAL
+    value: other
+""",
+            "expected_env": [
+                "DD_INJECTION_ENABLED=tracer,service_name",
+                "DD_SERVICE=myjar",
+                "DD_TAGS=_dd.injection.mode:host",
+                "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+                "DD_OTHER_VAL=other",
+                "LD_PRELOAD=/path/to/something",  # TODO: this should be ignored
+            ],
+        },
+        {
+            "name": "config_file_config_source_all_settings",
+            "cmd": "java -jar myjar.jar",
+            "host_cfg": """---
+config_sources: LOCAL:/etc/datadog-agent/inject/tracer.yaml
+""",
+            "tracer_cfg": """---
+tracing_enabled: true
+log_injection_enabled: false
+health_metrics_enabled: false
+runtime_metrics_enabled: true
+tracing_sampling_rate: 0.2
+tracing_rate_limit: 80
+tracing_tags: ["tag1:value1", "tag2:value2"]
+tracing_header_tags:
+  - header: x-datadog-trace-id
+    tag_name: trace_id
+tracing_service_mapping:
+  - from_key: service
+    to_name: service_name
+tracing_debug: false
+tracing_log_level: debug
+tracing_methods: ["path.to.Class.method", "path.to.Class.method2"]
+additional_environment_variables:
+  - key: DD_OTHER_VAL
+    value: other
+""",
+            "expected_env": [
+                "DD_INJECTION_ENABLED=tracer,service_name",
+                "DD_LOGS_INJECTION=false",
+                "DD_SERVICE=myjar",
+                "DD_SERVICE_MAPPING=service:service_name",
+                "DD_TAGS=,tag1:value1,tag2:value2,_dd.injection.mode:host",  # TODO: invalid tag string
+                # "DD_TRACE_DEBUG=false",  # not supported in java
+                "DD_TRACE_ENABLED=true",
+                "DD_TRACE_HEADER_TAGS=x-datadog-trace-id:trace_id",
+                "DD_TRACE_HEALTH_METRICS_ENABLED=false",
+                "DD_TRACE_METHODS=path.to.Class.method;path.to.Class.method2",
+                # "DD_TRACE_LOG_LEVEL=debug",  # not supported in java
+                "DD_TRACE_SAMPLE_RATE=0.20",
+                # "DD_TRACE_RATE_LIMIT=80",  # not supported in java
+                "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+                "DD_OTHER_VAL=other",
+            ],
+        },
     ],
     ids=lambda test: test["name"],
 )
@@ -747,29 +884,37 @@ def test_injection(
     test,
     test_agent,
 ):
+    # Configure the test for the test agent
     env = test.get("input_env", [])
     env += ["DD_APM_RECEIVER_SOCKET=/var/run/datadog/apm.socket"]
-    logs = build_library_image.run(test["cmd"].split(" "), env=env).decode().strip()
 
-    # Opt for explicit ignoring of certain envs so that we can do an exact match on the envs
-    # This avoids accidentally injecting an env that we didn't expect.
-    def _ignore(e):
-        for name in [
-            "HOSTNAME=",
-            "PATH=",
-            "HOME=",
-            "PWD=",
-            "SHLVL=",
-            "_=",
-            "DD_INSTRUMENT_SERVICE_WITH_APM=",
-            "DD_APM_RECEIVER_SOCKET=",
-        ]:
-            if e.startswith(name):
-                return True
-        return False
+    # Build the test command. If config files are specified write those out before running the test command.
+    test_cmd = test["cmd"]
+    host_cfg = test.get("host_cfg", None)
+    host_cfg_cmd = (
+        f"echo '{host_cfg}' > /etc/datadog-agent/inject/host_config.yaml"
+        if host_cfg
+        else None
+    )
+    tracer_cfg = test.get("tracer_cfg", None)
+    tracer_cfg_cmd = (
+        f"echo '{tracer_cfg}' > /etc/datadog-agent/inject/tracer.yaml"
+        if tracer_cfg
+        else None
+    )
+    if host_cfg_cmd is None or tracer_cfg_cmd is None:
+        cmd = test_cmd.split(" ")
+    else:
+        cmd = " && ".join(
+            c for c in [host_cfg_cmd, tracer_cfg_cmd, test_cmd] if c is not None
+        )
+        cmd = ["bash", "-c", cmd]
+
+    # Run the command and capture the output
+    logs = build_library_image.run(cmd, env=env).decode().strip()
 
     # Sort the envs to make the diff more stable and easier to read
-    actual_envs = sorted([e for e in logs.split("\n") if not _ignore(e)])
+    actual_envs = sorted([e for e in logs.split("\n") if not _ignore_envs(e)])
     expected_envs = sorted([e for e in test.get("expected_env", [])])
     assert actual_envs == expected_envs
 
@@ -816,3 +961,61 @@ def test_injection(
                 assert any(
                     t in s for s in e["payload"]["series"][0]["tags"]
                 ), f"Expected tag '{t}' not found in telemetry, got tags {e['payload']['series'][0]['tags']}"
+
+
+def ubuntu_djm_config():
+    host_cfg = """---
+version: 1
+config_sources: LOCAL:/etc/datadog-agent/inject/tracer.yaml""".replace(
+        "\n", "\\n"
+    )
+    second_cfg = """---
+version: 1
+config_sources: LOCAL:/etc/datadog-agent/inject/tracer.yaml
+additional_environment_variables:
+  - key: DD_INTEGRATIONS_ENABLED
+    value: false
+  - key: DD_INTEGRATION_SPARK_ENABLED
+    value: true
+  - key: DD_TRACE_AGENT_URL
+    value: http://localhost:8126
+  - key: DD_TRACE_EXPERIMENTAL_LONG_RUNNING_ENABLED
+    value: true""".replace(
+        "\n", "\\n"
+    )
+    return f"""
+FROM dd-inject-print-env AS print-env
+FROM ubuntu:22.04
+RUN apt-get update && apt-get install -y curl
+{DATADOG_INSTALLER_UBUNTU}
+RUN apt search datadog-apm
+RUN apt-get install -y datadog-apm-library-java=1.35.0-1
+
+RUN mkdir -p /etc/datadog-agent/inject
+RUN echo "{host_cfg}" > /etc/datadog-agent/inject/host_config.yaml
+RUN echo "{second_cfg}" > /etc/datadog-agent/inject/tracer.yaml
+
+COPY --from=print-env /src/print_env /usr/bin/java
+"""
+
+
+@pytest.mark.parametrize(
+    "library_dockerfile",
+    [ubuntu_djm_config()],
+    ids=parse_docker_base_image,
+)
+def test_djm_config(library_dockerfile, build_library_image):
+    logs = build_library_image.run(["java", "-jar", "myjar.jar"]).decode().strip()
+
+    # Sort the envs to make the diff more stable and easier to read
+    actual_envs = sorted([e for e in logs.split("\n") if not _ignore_envs(e)])
+    assert actual_envs == [
+        "DD_INJECTION_ENABLED=tracer,service_name",
+        "DD_INTEGRATIONS_ENABLED=false",
+        "DD_INTEGRATION_SPARK_ENABLED=true",
+        "DD_SERVICE=myjar",
+        "DD_TAGS=_dd.injection.mode:host",
+        "DD_TRACE_AGENT_URL=http://localhost:8126",
+        "DD_TRACE_EXPERIMENTAL_LONG_RUNNING_ENABLED=true",
+        "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+    ]

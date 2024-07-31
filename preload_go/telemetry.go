@@ -2,6 +2,9 @@ package preload_go
 
 import (
 	"context"
+	"fmt"
+	"net/url"
+	"strings"
 
 	"go.uber.org/zap"
 
@@ -31,15 +34,29 @@ type TelemetryClient struct {
 	Tags   []string
 }
 
+func TelemetryClientConfig(logger *zap.Logger, url *url.URL) telemetry.ClientConfig {
+	if url == nil {
+		url = agentURLFromEnv(logger)
+	}
+	switch url.Scheme {
+	case "unix":
+		socketPath := url.Path
+		cleanPath := fmt.Sprintf("UDS_%s", strings.NewReplacer(":", "_", "/", "_", `\`, "_").Replace(socketPath))
+		return telemetry.ClientConfig{
+			URL:                  "http://" + cleanPath + "/telemetry/proxy/api/v2/apmtelemetry",
+			UnixDomainSocketPath: socketPath,
+		}
+	default:
+		return telemetry.ClientConfig{
+			URL: url.String() + "/telemetry/proxy/api/v2/apmtelemetry",
+		}
+	}
+}
+
 func NewTelemetryClient(logger *zap.Logger, tags []string) *TelemetryClient {
 	return &TelemetryClient{
-		client: telemetry.NewClient(telemetry.ClientConfig{
-			URL:                  telemetryURL(logger),
-			UnixDomainSocketPath: UnixDomainSocketPath,
-		},
-			logger,
-		),
-		Tags: tags,
+		client: telemetry.NewClient(TelemetryClientConfig(logger, nil), logger),
+		Tags:   tags,
 	}
 }
 

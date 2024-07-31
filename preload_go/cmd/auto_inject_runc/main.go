@@ -15,6 +15,7 @@ import (
 )
 
 func main() {
+	var err error
 	exitCode := 0
 	defer os.Exit(exitCode) // runs last
 	printVersion := hasVersionFlag(os.Args)
@@ -23,8 +24,7 @@ func main() {
 		return
 	}
 
-	cfg := docker.GetConfig("/etc/datadog-agent/inject/docker_config.yaml")
-
+	cfg := docker.GetDefaultConfig()
 	logger, err := configureLogger(cfg)
 	if err != nil {
 		// logger isn't set up yet, just kill the process
@@ -37,14 +37,11 @@ func main() {
 	logger.Debug("starting runc wrapper")
 	defer logger.Debug("exiting runc wrapper")
 
+	cfg.LibraryConfig = preload_go.GetLegacyLibraryConfig(logger)
+
 	id := os.Args[len(os.Args)-1]
 
-	cr := buildConfigReader(logger, cfg)
-
 	cle := preload_go.NewCommandLineEvaluator(logger, preload_go.InjectorConfig{
-		TelemetryURL:         "http://localhost/telemetry/proxy/api/v2/apmtelemetry",
-		ImmediateTelemetry:   false,
-		Platform:             preload_go.ContainerEnvDocker,
 		IgnoredArguments:     preload_go.IgnoredArguments{},
 		InstallerPackagePath: preload_go.DatadogInstallerBase,
 		DebRpmPackagePath:    preload_go.DebRPMLibraryPath,
@@ -64,7 +61,6 @@ func main() {
 		Runtimes: cfg.Runtimes,
 		Configurator: docker.DefaultConfigurator{
 			Cfg:               cfg,
-			ConfigReader:      cr,
 			Logger:            logger,
 			CLE:               cle,
 			ConfigPropsFinder: cpf,
@@ -78,23 +74,6 @@ func main() {
 			logger.Error("error", zap.Error(err))
 		}
 	}
-}
-
-func buildConfigReader(logger *zap.Logger, cfg docker.Config) preload_go.ConfigReader {
-	var cr preload_go.ConfigReader
-	if cfg.ConfigSources == "" {
-		logger.Debug("no config specified; using default config")
-		cr = preload_go.DefaultConfigReader{}
-	} else {
-		cr = preload_go.BuildConfigReader(logger, cfg.ConfigSources)
-	}
-	if cfg.ImageConfigs != nil {
-		cr = docker.MultiImageConfigReader{
-			ImageConfigs: cfg.ImageConfigs,
-			Default:      cr,
-		}
-	}
-	return cr
 }
 
 func configureLogger(cfg docker.Config) (*zap.Logger, error) {

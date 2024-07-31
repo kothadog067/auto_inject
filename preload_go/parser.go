@@ -65,10 +65,6 @@ type ProcessInfoResult struct {
 	SendTelemetry func()
 }
 
-type ConfigReader interface {
-	GetConfig(props ConfigProps) (ProcLibConfig, error)
-}
-
 type ConfigProps struct {
 	Env            string
 	ServiceProps   ServiceProps
