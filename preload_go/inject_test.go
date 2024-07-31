@@ -167,7 +167,7 @@ func Test_InjectCmd(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			err := InjectCmd(d.args, d.env, InjectorConfig{}, TestTelemetryClient{}, zap.NewNop())
+			err := InjectCmd(d.args, d.env, InjectConfig{}, TestTelemetryClient{}, zap.NewNop())
 			assert.Equal(t, d.err, err)
 		})
 	}
@@ -209,14 +209,14 @@ func Test_writeFile(t *testing.T) {
 func Test_Inject(t *testing.T) {
 	data := []struct {
 		name string
-		ic   InjectorConfig
+		ic   InjectConfig
 		pi   ProcInfo
 		ir   InjectResult
 		err  error
 	}{
 		{
 			name: "java jar",
-			ic:   InjectorConfig{DebRpmPackagePath: DebRPMLibraryPath},
+			ic:   InjectConfig{DebRpmPackagePath: DebRPMLibraryPath},
 			pi:   ProcInfo{Args: []string{"java", "-jar", "myapp.jar"}},
 			ir: InjectResult{
 				EnvsToUpdate: []EnvVar{
@@ -239,7 +239,7 @@ func Test_Inject(t *testing.T) {
 		},
 		{
 			name: "java jar DD_SERVICE",
-			ic: InjectorConfig{
+			ic: InjectConfig{
 				DebRpmPackagePath: DebRPMLibraryPath,
 			},
 			pi: ProcInfo{
@@ -266,7 +266,7 @@ func Test_Inject(t *testing.T) {
 		},
 		{
 			name: "java jar service java arg",
-			ic:   InjectorConfig{DebRpmPackagePath: DebRPMLibraryPath},
+			ic:   InjectConfig{DebRpmPackagePath: DebRPMLibraryPath},
 			pi:   ProcInfo{Args: []string{"java", "-jar", "-Ddd.service=myapp2", "myapp.jar"}},
 			ir: InjectResult{
 				EnvsToUpdate: []EnvVar{
@@ -285,7 +285,7 @@ func Test_Inject(t *testing.T) {
 		},
 		{
 			name: "java tomcat should not have env var injected - multi-service",
-			ic:   InjectorConfig{DebRpmPackagePath: DebRPMLibraryPath},
+			ic:   InjectConfig{DebRpmPackagePath: DebRPMLibraryPath},
 			pi: ProcInfo{Args: []string{
 				"/usr/bin/java",
 				"-Djava.util.logging.config.file=testdata/tomcat/conf/logging.properties",
@@ -323,7 +323,7 @@ func Test_Inject(t *testing.T) {
 		},
 		{
 			name: "java tomcat (app not present) should have env var injected",
-			ic:   InjectorConfig{DebRpmPackagePath: DebRPMLibraryPath},
+			ic:   InjectConfig{DebRpmPackagePath: DebRPMLibraryPath},
 			pi: ProcInfo{Args: []string{
 				"/usr/bin/java",
 				"-Djava.util.logging.config.file=testdata/tomcat/conf/logging.properties",

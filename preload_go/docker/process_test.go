@@ -43,7 +43,7 @@ func (t testConfigPropsFinder) FindEnvAndService(pi preload_go.ProcessInfo) (pre
 
 func TestProcessor_Process(t *testing.T) {
 	debRpmTmpDir := t.TempDir()
-	ic := preload_go.InjectorConfig{
+	ic := preload_go.InjectConfig{
 		IgnoredArguments:  preload_go.IgnoredArguments{},
 		DebRpmPackagePath: debRpmTmpDir,
 	}

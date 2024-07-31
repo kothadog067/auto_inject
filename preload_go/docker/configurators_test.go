@@ -21,7 +21,7 @@ import (
 
 func TestDefaultConfigurator_Config(t *testing.T) {
 	logger := zap.NewNop()
-	ic := preload_go.InjectorConfig{
+	ic := preload_go.InjectConfig{
 		ImmediateTelemetry: true,
 		Platform:           preload_go.ContainerEnvDocker,
 		IgnoredArguments:   preload_go.IgnoredArguments{},
@@ -218,7 +218,7 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 	for _, lang := range []string{"java", "python", "ruby", "nodejs", "dotnet"} {
 		_ = os.MkdirAll(filepath.Join(tmpDir, lang), 0755)
 	}
-	ic := preload_go.InjectorConfig{
+	ic := preload_go.InjectConfig{
 		TelemetryURL:       "",
 		ImmediateTelemetry: true,
 		Platform:           preload_go.ContainerEnvDocker,

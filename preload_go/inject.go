@@ -112,7 +112,7 @@ func (ie IgnoreError) ReasonMsg() string {
 	return "unknown"
 }
 
-func InjectCmd(args []string, inEnvp []string, ic InjectorConfig, tc TelemetryClientInterface, logger *zap.Logger) (err error) {
+func InjectCmd(args []string, inEnvp []string, ic InjectConfig, tc TelemetryClientInterface, logger *zap.Logger) (err error) {
 	if len(args) < 2 {
 		return fmt.Errorf("invalid number of args, at least 2 args (libc, filename) are required; got %d", len(args))
 	}
@@ -203,7 +203,7 @@ type InjectResult struct {
 
 // Inject returns the environment variables that need to be updated to inject the SDK and any additional updated
 // sdk config into the process/container.
-func Inject(ic InjectorConfig, pi ProcInfo) (InjectResult, error) {
+func Inject(ic InjectConfig, pi ProcInfo) (InjectResult, error) {
 	fileName := pi.Args[0]
 	logger := zap.NewNop()
 
@@ -420,7 +420,7 @@ func getLibraryConfigEnv(envs []string) LibraryConfigEnv {
 }
 
 // resolves the library config relevant to the process
-func resolveLibraryConfig(logger *zap.Logger, ic InjectorConfig, lp LangProcessor, pi ProcInfo) (ProcLibraryConfig, bool) {
+func resolveLibraryConfig(logger *zap.Logger, ic InjectConfig, lp LangProcessor, pi ProcInfo) (ProcLibraryConfig, bool) {
 	// Start with the defaults
 	cfg := ProcLibraryConfig{
 		TracingEnabled:        MakePointer(true),

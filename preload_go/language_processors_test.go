@@ -164,7 +164,7 @@ func TestBuildPackJava_Match(t *testing.T) {
 }
 
 func TestBuildPackJava_LanguageSupport(t *testing.T) {
-	ic := InjectorConfig{DebRpmPackagePath: "/opt/datadog/apm/library"}
+	ic := InjectConfig{DebRpmPackagePath: "/opt/datadog/apm/library"}
 	bpj := BuildPackJava{Java{logger: zap.NewNop(), ic: ic}}
 	env, _ := bpj.LanguageSupport(ProcessInfo{Envs: []string{}})
 	if diff := cmp.Diff(env, []string{
@@ -1095,7 +1095,7 @@ func TestPHP_Match(t *testing.T) {
 }
 
 func Test_JavaLanguageSupport(t *testing.T) {
-	ic := InjectorConfig{DebRpmPackagePath: os.TempDir()}
+	ic := InjectConfig{DebRpmPackagePath: os.TempDir()}
 	j := Java{logger: zap.NewNop(), ic: ic}
 	agentOpt := fmt.Sprintf("-javaagent:%s/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation())
 	data := []struct {
@@ -1148,7 +1148,7 @@ func Test_JavaLanguageSupport(t *testing.T) {
 }
 
 func Test_PythonLanguageSupport(t *testing.T) {
-	ic := InjectorConfig{InstallerPackagePath: os.TempDir()}
+	ic := InjectConfig{InstallerPackagePath: os.TempDir()}
 	p := Python{logger: zap.NewNop(), ic: ic}
 	pyPath := p.InstallationLocation()
 	data := []struct {
@@ -1184,7 +1184,7 @@ func Test_PythonLanguageSupport(t *testing.T) {
 }
 
 func Test_NodejsLanguageSupport(t *testing.T) {
-	ic := InjectorConfig{InstallerPackagePath: os.TempDir()}
+	ic := InjectConfig{InstallerPackagePath: os.TempDir()}
 	n := Node{logger: zap.NewNop(), ic: ic}
 	envVal := fmt.Sprintf("--require %s", strings.TrimSuffix(filepath.Join(n.InstallationLocation(), nodeInitJS), ".js"))
 	data := []struct {
@@ -1220,7 +1220,7 @@ func Test_NodejsLanguageSupport(t *testing.T) {
 }
 
 func Test_RubyLanguageSupport(t *testing.T) {
-	ic := InjectorConfig{InstallerPackagePath: os.TempDir()}
+	ic := InjectConfig{InstallerPackagePath: os.TempDir()}
 	ruby := Ruby{logger: zap.NewNop(), ic: ic}
 	data := []struct {
 		name string
@@ -1255,7 +1255,7 @@ func Test_RubyLanguageSupport(t *testing.T) {
 }
 
 func Test_PHPLanguageSupport(t *testing.T) {
-	ic := InjectorConfig{InstallerPackagePath: os.TempDir()}
+	ic := InjectConfig{InstallerPackagePath: os.TempDir()}
 	php := PHP{logger: zap.NewNop(), ic: ic}
 	iniScanDir := php.InstallationLocation()
 	// If the install location doesn't exist skip, this is expected when running locally

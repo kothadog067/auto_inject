@@ -98,8 +98,8 @@ type InjectorConfigFile struct {
 	GenerateDDService bool             `yaml:"generate_dd_service"`
 }
 
-func getInjectorDefaultConfig() InjectorConfig {
-	return InjectorConfig{
+func getInjectorDefaultConfig() InjectConfig {
+	return InjectConfig{
 		LogLevel:          "off",
 		OutputPaths:       []string{"stderr"},
 		Env:               "",
@@ -202,8 +202,8 @@ func GetEnvConfig() InjectorConfigEnv {
 	return cfg
 }
 
-// InjectorConfig holds the configuration for the injector
-type InjectorConfig struct {
+// InjectConfig holds the configuration for the injector
+type InjectConfig struct {
 	LogLevel          string
 	OutputPaths       []string
 	Env               string
@@ -217,7 +217,7 @@ type InjectorConfig struct {
 	FindFile             FileFinder
 }
 
-func ResolveInjectorConfig(p string) InjectorConfig {
+func ResolveInjectorConfig(p string) InjectConfig {
 	cfg := getInjectorDefaultConfig()
 	fileCfg := getInjectorFileConfig(p)
 	if fileCfg.LogLevel != "" {

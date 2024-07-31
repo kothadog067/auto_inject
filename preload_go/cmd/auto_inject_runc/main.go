@@ -41,7 +41,7 @@ func main() {
 
 	id := os.Args[len(os.Args)-1]
 
-	cle := preload_go.NewCommandLineEvaluator(logger, preload_go.InjectorConfig{
+	cle := preload_go.NewCommandLineEvaluator(logger, preload_go.InjectConfig{
 		IgnoredArguments:     preload_go.IgnoredArguments{},
 		InstallerPackagePath: preload_go.DatadogInstallerBase,
 		DebRpmPackagePath:    preload_go.DebRPMLibraryPath,

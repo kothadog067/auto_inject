@@ -80,7 +80,7 @@ func main() {
 	}
 }
 
-func configureLogger(cfg preload_go.InjectorConfig) (*zap.Logger, error) {
+func configureLogger(cfg preload_go.InjectConfig) (*zap.Logger, error) {
 	if strings.EqualFold(cfg.LogLevel, "off") {
 		return zap.NewNop(), nil
 	}
