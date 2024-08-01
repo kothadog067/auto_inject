@@ -168,7 +168,7 @@ func TestBuildPackJava_LanguageSupport(t *testing.T) {
 	bpj := BuildPackJava{Java{logger: zap.NewNop(), ic: ic}}
 	env, _ := bpj.LanguageSupport(ProcessInfo{Envs: []string{}})
 	if diff := cmp.Diff(env, []string{
-		"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+		"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\"",
 	}); diff != "" {
 		t.Error(diff)
 	}
@@ -1097,7 +1097,7 @@ func TestPHP_Match(t *testing.T) {
 func Test_JavaLanguageSupport(t *testing.T) {
 	ic := InjectConfig{DebRpmPackagePath: os.TempDir()}
 	j := Java{logger: zap.NewNop(), ic: ic}
-	agentOpt := fmt.Sprintf("-javaagent:%s/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", j.InstallationLocation())
+	agentOpt := fmt.Sprintf("-javaagent:%s/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %%p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %%p\"", j.InstallationLocation())
 	data := []struct {
 		name string
 		env  []string

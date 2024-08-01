@@ -208,7 +208,7 @@ func TestProcessor_Parser(t *testing.T) {
 				},
 				Found: true,
 				EnvsToUpdate: []EnvVar{
-					{Key: "JAVA_TOOL_OPTIONS", Value: "-javaagent:" + DebRPMLibraryPath + "/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"},
+					{Key: "JAVA_TOOL_OPTIONS", Value: "-javaagent:" + DebRPMLibraryPath + "/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\""},
 					{Key: "DD_SERVICE", Value: "Foo"},
 					{Key: "DD_LOGS_INJECTION", Value: "true"},
 					{Key: "DD_TRACE_ENABLED", Value: "true"},
@@ -378,7 +378,7 @@ func TestProcessor_Parser(t *testing.T) {
 						"java", "-jar", "Foo.jar",
 					},
 					NewEnvs: []EnvVar{
-						{Key: "JAVA_TOOL_OPTIONS", Value: "-Xmx1024m -javaagent:" + DebRPMLibraryPath + "/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"},
+						{Key: "JAVA_TOOL_OPTIONS", Value: "-Xmx1024m -javaagent:" + DebRPMLibraryPath + "/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\""},
 						{Key: "DD_SERVICE", Value: "Foo"},
 						{Key: "DD_LOGS_INJECTION", Value: "true"},
 						{Key: "DD_TRACE_ENABLED", Value: "true"},
@@ -544,7 +544,7 @@ func TestProcessor_Parser(t *testing.T) {
 					{Key: "DD_LOGS_INJECTION", Value: "true"},
 					{Key: "DD_TRACE_ENABLED", Value: "true"},
 					{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
-					{Key: "JAVA_TOOL_OPTIONS", Value: "-javaagent:" + DebRPMLibraryPath + "/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"},
+					{Key: "JAVA_TOOL_OPTIONS", Value: "-javaagent:" + DebRPMLibraryPath + "/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\""},
 					{Key: "DD_INJECTION_ENABLED", Value: "tracer,service_name"},
 				},
 			},

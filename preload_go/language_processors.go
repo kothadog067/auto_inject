@@ -743,8 +743,10 @@ func (j Java) InstallationLocation() string {
 func (j Java) LanguageSupport(pi ProcessInfo) ([]string, error) {
 	return mergedEnvVars(pi.Envs, []envValMerge{
 		{
-			Name:   "JAVA_TOOL_OPTIONS",
-			Val:    fmt.Sprintf("-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", filepath.Join(j.InstallationLocation(), datadogJavaAgent)),
+			Name: "JAVA_TOOL_OPTIONS",
+			// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the crash upload script
+			// having dd_ome_notifier.sh in path argument of -XX:OnOutOfMemory error will trigger generation of OOME notifier script
+			Val:    fmt.Sprintf("-javaagent:%s -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %%p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %%p\"", filepath.Join(j.InstallationLocation(), datadogJavaAgent)),
 			Sep:    " ",
 			MaxLen: 1024,
 		},
@@ -834,8 +836,9 @@ func (BuildPackJava) Names() []string {
 
 func (j BuildPackJava) LanguageSupport(_ ProcessInfo) ([]string, error) {
 	return []string{
-		// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the upload script
-		fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", filepath.Join(j.InstallationLocation(), datadogJavaAgent)),
+		// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the crash upload script
+		// having dd_ome_notifier.sh in path argument of -XX:OnOutOfMemory error will trigger generation of OOME notifier script
+		fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %%p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %%p\"", filepath.Join(j.InstallationLocation(), datadogJavaAgent)),
 	}, nil
 }
 

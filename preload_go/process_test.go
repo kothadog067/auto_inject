@@ -57,7 +57,7 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 				},
 				Found: true,
 				EnvsToUpdate: []EnvVar{
-					{Key: "JAVA_TOOL_OPTIONS", Value: "-javaagent:" + filepath.Join(tempDir, "java", "dd-java-agent.jar") + " -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"},
+					{Key: "JAVA_TOOL_OPTIONS", Value: "-javaagent:" + filepath.Join(tempDir, "java", "dd-java-agent.jar") + " -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\""},
 					{Key: "DD_TRACE_ENABLED", Value: "true"},
 					{Key: "DD_LOGS_INJECTION", Value: "true"},
 					{Key: "DD_TRACE_HEALTH_METRICS_ENABLED", Value: "true"},
@@ -114,7 +114,7 @@ func TestCLIEvaluator_ProcessNoInstallation(t *testing.T) {
 				},
 				Found: true,
 				EnvsToUpdate: []EnvVar{
-					{Key: "JAVA_TOOL_OPTIONS", Value: "-javaagent:" + filepath.Join(tempDir, "java", "dd-java-agent.jar") + " -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"},
+					{Key: "JAVA_TOOL_OPTIONS", Value: "-javaagent:" + filepath.Join(tempDir, "java", "dd-java-agent.jar") + " -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\""},
 					{Key: "DD_TRACE_ENABLED", Value: "true"},
 					{Key: "DD_LOGS_INJECTION", Value: "true"},
 					{Key: "DD_TRACE_HEALTH_METRICS_ENABLED", Value: "true"},
