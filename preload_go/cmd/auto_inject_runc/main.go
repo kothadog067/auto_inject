@@ -37,11 +37,11 @@ func main() {
 	logger.Debug("starting runc wrapper")
 	defer logger.Debug("exiting runc wrapper")
 
-	cfg.LibraryConfigFile = preload_go.GetLegacyLibraryConfig(logger)
+	cfg.LibraryConfig = preload_go.GetLegacyLibraryConfig(logger)
 
 	id := os.Args[len(os.Args)-1]
 
-	cle := preload_go.NewCommandLineEvaluator(logger, preload_go.InjectConfig{
+	cle := preload_go.NewCommandLineEvaluator(logger, preload_go.InjectionConfig{
 		IgnoredArguments:     preload_go.IgnoredArguments{},
 		InstallerPackagePath: preload_go.DatadogInstallerBase,
 		DebRpmPackagePath:    preload_go.DebRPMLibraryPath,

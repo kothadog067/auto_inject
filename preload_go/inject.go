@@ -18,10 +18,6 @@ import (
 	"github.com/datadog/preload_go/telemetry"
 )
 
-const (
-	configSources = "DD_CONFIG_SOURCES"
-)
-
 type IgnoredArguments struct {
 	Java   []string `yaml:"Java"`
 	DotNet []string `yaml:"DotNet"`
@@ -35,7 +31,7 @@ type LangProcessor interface {
 	// LanguageSupport returns a slice of environment variables that are needed to enable language support
 	LanguageSupport(pi ProcessInfo) ([]string, error)
 
-	// Configuration takes in the loaded [LibraryConfigFile] and converts the configuration to the command
+	// Configuration takes in the loaded [LibraryConfig] and converts the configuration to the command
 	// environment variables for this language
 	Configuration(config ProcLibraryConfig) []string
 
@@ -112,20 +108,20 @@ func (ie IgnoreError) ReasonMsg() string {
 	return "unknown"
 }
 
-func InjectCmd(args []string, inEnvp []string, ic InjectConfig, tc TelemetryClientInterface, logger *zap.Logger) (err error) {
+func InjectCmd(logger *zap.Logger, tc TelemetryClientInterface, args []string, inEnvp []string, ic InjectionConfig) (err error) {
 	if len(args) < 2 {
 		return fmt.Errorf("invalid number of args, at least 2 args (libc, filename) are required; got %d", len(args))
 	}
 	libc := LibC(args[0])
 	inFilename := args[1]
 	var inArgs []string
-	if len(args) > 2 {
-		inArgs = args[2:]
+	if len(args) > 1 {
+		inArgs = args[1:]
 	}
 	processOutputWriter := os.Stdout
 	logger.Debug("arguments", zap.String("inFilename", inFilename), zap.String("libc", string(libc)), zap.Strings("envs", security.FilterEnvs(inEnvp)))
 
-	res, err := Inject(ic, ProcInfo{Args: inArgs, Envs: inEnvp, Libc: libc})
+	res, err := Inject(logger, ic, ProcInfo{Args: inArgs, Envs: inEnvp, Libc: libc})
 	ti := telemetry.TelemetryInfo{}
 
 	if err != nil {
@@ -203,9 +199,8 @@ type InjectResult struct {
 
 // Inject returns the environment variables that need to be updated to inject the SDK and any additional updated
 // sdk config into the process/container.
-func Inject(ic InjectConfig, pi ProcInfo) (InjectResult, error) {
+func Inject(logger *zap.Logger, ic InjectionConfig, pi ProcInfo) (InjectResult, error) {
 	fileName := pi.Args[0]
-	logger := zap.NewNop()
 
 	// check to see if the inFilename is on the built-in deny list
 	if Deny(fileName, pi.Args[1:]) {
@@ -420,7 +415,7 @@ func getLibraryConfigEnv(envs []string) LibraryConfigEnv {
 }
 
 // resolves the library config relevant to the process
-func resolveLibraryConfig(logger *zap.Logger, ic InjectConfig, lp LangProcessor, pi ProcInfo) (ProcLibraryConfig, bool) {
+func resolveLibraryConfig(logger *zap.Logger, ic InjectionConfig, lp LangProcessor, pi ProcInfo) (ProcLibraryConfig, bool) {
 	// Start with the defaults
 	cfg := ProcLibraryConfig{
 		TracingEnabled:        MakePointer(true),

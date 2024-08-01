@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/datadog/preload_go/telemetry"
@@ -105,10 +106,10 @@ func Test_InjectCmdAgentURL(t *testing.T) {
 				os.Setenv(k, v)
 			}
 
-			var config *InjectConfig
+			var config *InjectionConfig
 			err := InjectCmd([]string{"glibc:2.35", "python"}, nil, InjectionConfig{},
 				zap.NewNop(),
-				WithInjectConfigHook(func(i *InjectConfig) { config = i }),
+				WithInjectConfigHook(func(i *InjectionConfig) { config = i }),
 				WithCLEHook(func(cle *CommandLineEvaluator) { cle.MS.Client = &captureClient{} }),
 			)
 			if err == nil {
@@ -167,7 +168,7 @@ func Test_InjectCmd(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			err := InjectCmd(d.args, d.env, InjectConfig{}, TestTelemetryClient{}, zap.NewNop())
+			err := InjectCmd(zap.NewNop(), TestTelemetryClient{}, d.args, d.env, InjectionConfig{})
 			assert.Equal(t, d.err, err)
 		})
 	}
@@ -207,16 +208,26 @@ func Test_writeFile(t *testing.T) {
 }
 
 func Test_Inject(t *testing.T) {
+	debRpmTmpDir := t.TempDir()
+	// create directories for the libraries
+	for _, lang := range []string{"java", "python", "ruby", "nodejs", "dotnet"} {
+		_ = os.MkdirAll(filepath.Join(debRpmTmpDir, lang), 0755)
+		// write version file for each language
+		_ = os.WriteFile(filepath.Join(debRpmTmpDir, lang, "version"), []byte("1.37.0"), 0644)
+	}
+	javaPkgPath := filepath.Join(debRpmTmpDir, "java")
+	javaToolOpts := fmt.Sprintf("-javaagent:%s/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", javaPkgPath)
+
 	data := []struct {
 		name string
-		ic   InjectConfig
+		ic   InjectionConfig
 		pi   ProcInfo
 		ir   InjectResult
 		err  error
 	}{
 		{
 			name: "java jar",
-			ic:   InjectConfig{DebRpmPackagePath: DebRPMLibraryPath},
+			ic:   InjectionConfig{DebRpmPackagePath: debRpmTmpDir},
 			pi:   ProcInfo{Args: []string{"java", "-jar", "myapp.jar"}},
 			ir: InjectResult{
 				EnvsToUpdate: []EnvVar{
@@ -226,11 +237,11 @@ func Test_Inject(t *testing.T) {
 					{Key: "DD_TAGS", Value: "_dd.inject:true"},
 					{Key: "DD_SERVICE", Value: "myapp"},
 					{Key: "DD_INJECTION_ENABLED", Value: "tracer,service_name"},
-					{Key: "JAVA_TOOL_OPTIONS", Value: "-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"},
+					{Key: "JAVA_TOOL_OPTIONS", Value: javaToolOpts},
 				},
 				LibraryInfo: LibraryInfo{
 					Name:    "jvm",
-					Version: "1.37.0\n",
+					Version: "1.37.0",
 				},
 				ServiceInfo: ServiceInfo{
 					Name: "myapp",
@@ -238,10 +249,15 @@ func Test_Inject(t *testing.T) {
 			},
 		},
 		{
+			name: "java ignore - version",
+			ic:   InjectionConfig{DebRpmPackagePath: debRpmTmpDir},
+			pi:   ProcInfo{Args: []string{"java", "-version"}},
+			ir:   InjectResult{EnvsToUpdate: nil},
+			err:  IgnoreError{Reason: IgnoreReasonBuiltin, LibraryInfo: LibraryInfo{Name: "jvm", Version: "1.37.0"}},
+		},
+		{
 			name: "java jar DD_SERVICE",
-			ic: InjectConfig{
-				DebRpmPackagePath: DebRPMLibraryPath,
-			},
+			ic:   InjectionConfig{DebRpmPackagePath: debRpmTmpDir},
 			pi: ProcInfo{
 				Args: []string{"java", "-jar", "myapp.jar"},
 				Envs: []string{"DD_SERVICE=myapp2"},
@@ -253,20 +269,15 @@ func Test_Inject(t *testing.T) {
 					{Key: "DD_TRACE_HEALTH_METRICS_ENABLED", Value: "true"},
 					{Key: "DD_TAGS", Value: "_dd.inject:true"},
 					{Key: "DD_INJECTION_ENABLED", Value: "tracer,service_name"},
-					{Key: "JAVA_TOOL_OPTIONS", Value: "-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"},
+					{Key: "JAVA_TOOL_OPTIONS", Value: javaToolOpts},
 				},
-				LibraryInfo: LibraryInfo{
-					Name:    "jvm",
-					Version: "1.37.0\n",
-				},
-				ServiceInfo: ServiceInfo{
-					Name: "myapp2",
-				},
+				LibraryInfo: LibraryInfo{"jvm", "1.37.0"},
+				ServiceInfo: ServiceInfo{Name: "myapp2"},
 			},
 		},
 		{
 			name: "java jar service java arg",
-			ic:   InjectConfig{DebRpmPackagePath: DebRPMLibraryPath},
+			ic:   InjectionConfig{DebRpmPackagePath: debRpmTmpDir},
 			pi:   ProcInfo{Args: []string{"java", "-jar", "-Ddd.service=myapp2", "myapp.jar"}},
 			ir: InjectResult{
 				EnvsToUpdate: []EnvVar{
@@ -275,17 +286,14 @@ func Test_Inject(t *testing.T) {
 					{Key: "DD_TRACE_HEALTH_METRICS_ENABLED", Value: "true"},
 					{Key: "DD_TAGS", Value: "_dd.inject:true"},
 					{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
-					{Key: "JAVA_TOOL_OPTIONS", Value: "-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"},
+					{Key: "JAVA_TOOL_OPTIONS", Value: javaToolOpts},
 				},
-				LibraryInfo: LibraryInfo{
-					Name:    "jvm",
-					Version: "1.37.0\n",
-				},
+				LibraryInfo: LibraryInfo{"jvm", "1.37.0"},
 			},
 		},
 		{
 			name: "java tomcat should not have env var injected - multi-service",
-			ic:   InjectConfig{DebRpmPackagePath: DebRPMLibraryPath},
+			ic:   InjectionConfig{DebRpmPackagePath: debRpmTmpDir},
 			pi: ProcInfo{Args: []string{
 				"/usr/bin/java",
 				"-Djava.util.logging.config.file=testdata/tomcat/conf/logging.properties",
@@ -313,17 +321,14 @@ func Test_Inject(t *testing.T) {
 					{Key: "DD_TRACE_HEALTH_METRICS_ENABLED", Value: "true"},
 					{Key: "DD_TAGS", Value: "_dd.inject:true"},
 					{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
-					{Key: "JAVA_TOOL_OPTIONS", Value: "-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"},
+					{Key: "JAVA_TOOL_OPTIONS", Value: javaToolOpts},
 				},
-				LibraryInfo: LibraryInfo{
-					Name:    "jvm",
-					Version: "1.37.0\n",
-				},
+				LibraryInfo: LibraryInfo{"jvm", "1.37.0"},
 			},
 		},
 		{
 			name: "java tomcat (app not present) should have env var injected",
-			ic:   InjectConfig{DebRpmPackagePath: DebRPMLibraryPath},
+			ic:   InjectionConfig{DebRpmPackagePath: debRpmTmpDir},
 			pi: ProcInfo{Args: []string{
 				"/usr/bin/java",
 				"-Djava.util.logging.config.file=testdata/tomcat/conf/logging.properties",
@@ -352,11 +357,11 @@ func Test_Inject(t *testing.T) {
 					{Key: "DD_TAGS", Value: "_dd.inject:true"},
 					{Key: "DD_SERVICE", Value: "catalina"},
 					{Key: "DD_INJECTION_ENABLED", Value: "tracer,service_name"},
-					{Key: "JAVA_TOOL_OPTIONS", Value: "-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"},
+					{Key: "JAVA_TOOL_OPTIONS", Value: javaToolOpts},
 				},
 				LibraryInfo: LibraryInfo{
 					Name:    "jvm",
-					Version: "1.37.0\n",
+					Version: "1.37.0",
 				},
 				ServiceInfo: ServiceInfo{Name: "catalina"},
 			},
@@ -365,7 +370,7 @@ func Test_Inject(t *testing.T) {
 
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			ir, err := Inject(d.ic, d.pi)
+			ir, err := Inject(zap.NewNop(), d.ic, d.pi)
 			assert.Equal(t, d.err, err)
 			assert.Equal(t, d.ir, ir)
 		})

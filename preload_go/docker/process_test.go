@@ -43,7 +43,7 @@ func (t testConfigPropsFinder) FindEnvAndService(pi preload_go.ProcessInfo) (pre
 
 func TestProcessor_Process(t *testing.T) {
 	debRpmTmpDir := t.TempDir()
-	ic := preload_go.InjectConfig{
+	ic := preload_go.InjectionConfig{
 		IgnoredArguments:  preload_go.IgnoredArguments{},
 		DebRpmPackagePath: debRpmTmpDir,
 	}
@@ -54,7 +54,7 @@ func TestProcessor_Process(t *testing.T) {
 
 	cfg := GetDefaultConfig()
 	logger := zap.NewNop()
-	cfg.LibraryConfigFile = preload_go.GetLegacyLibraryConfig(logger)
+	cfg.LibraryConfig = preload_go.GetLegacyLibraryConfig(logger)
 	p := Processor{
 		Logger: logger,
 		Configurator: DefaultConfigurator{

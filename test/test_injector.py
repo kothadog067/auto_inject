@@ -768,7 +768,7 @@ tracing_enabled: false
             "expected_env": [
                 "DD_INJECTION_ENABLED=tracer,service_name",
                 "DD_SERVICE=myjar",
-                "DD_TAGS=_dd.injection.mode:host",
+                "DD_TAGS=_dd.inject:true",
                 "DD_TRACE_ENABLED=false",
                 "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
             ],
@@ -784,7 +784,7 @@ env: prod
                 "DD_INJECTION_ENABLED=tracer,service_name",
                 "DD_LOGS_INJECTION=true",
                 "DD_SERVICE=myjar",
-                "DD_TAGS=_dd.injection.mode:host",
+                "DD_TAGS=_dd.inject:true",
                 "DD_TRACE_ENABLED=true",
                 "DD_TRACE_HEALTH_METRICS_ENABLED=true",
                 # "DD_ENV=prod",  # Bug?
@@ -801,7 +801,7 @@ config_sources: LOCAL:/etc/datadog-agent/inject/does_not_exist.yaml
                 "DD_INJECTION_ENABLED=tracer,service_name",
                 "DD_LOGS_INJECTION=true",
                 "DD_SERVICE=myjar",
-                "DD_TAGS=_dd.injection.mode:host",
+                "DD_TAGS=_dd.inject:true",
                 "DD_TRACE_ENABLED=true",
                 "DD_TRACE_HEALTH_METRICS_ENABLED=true",
                 "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
@@ -823,7 +823,7 @@ additional_environment_variables:
             "expected_env": [
                 "DD_INJECTION_ENABLED=tracer,service_name",
                 "DD_SERVICE=myjar",
-                "DD_TAGS=_dd.injection.mode:host",
+                "DD_TAGS=_dd.inject:true",
                 "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
                 "DD_OTHER_VAL=other",
                 "LD_PRELOAD=/path/to/something",  # TODO: this should be ignored
@@ -861,7 +861,7 @@ additional_environment_variables:
                 "DD_LOGS_INJECTION=false",
                 "DD_SERVICE=myjar",
                 "DD_SERVICE_MAPPING=service:service_name",
-                "DD_TAGS=,tag1:value1,tag2:value2,_dd.injection.mode:host",  # TODO: invalid tag string
+                "DD_TAGS=,tag1:value1,tag2:value2,_dd.inject:true",  # TODO: invalid tag string
                 # "DD_TRACE_DEBUG=false",  # not supported in java
                 "DD_TRACE_ENABLED=true",
                 "DD_TRACE_HEADER_TAGS=x-datadog-trace-id:trace_id",
@@ -1014,7 +1014,7 @@ def test_djm_config(library_dockerfile, build_library_image):
         "DD_INTEGRATIONS_ENABLED=false",
         "DD_INTEGRATION_SPARK_ENABLED=true",
         "DD_SERVICE=myjar",
-        "DD_TAGS=_dd.injection.mode:host",
+        "DD_TAGS=_dd.inject:true",
         "DD_TRACE_AGENT_URL=http://localhost:8126",
         "DD_TRACE_EXPERIMENTAL_LONG_RUNNING_ENABLED=true",
         "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",

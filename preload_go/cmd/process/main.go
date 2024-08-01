@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 
 	"go.uber.org/zap"
@@ -12,12 +13,58 @@ import (
 	"github.com/datadog/preload_go"
 )
 
+const (
+	debug             = "DD_APM_INSTRUMENTATION_DEBUG"
+	outputPaths       = "DD_APM_INSTRUMENTATION_OUTPUT_PATHS"
+	ignoredProcesses  = "DD_IGNORED_PROCESSES"
+	javaIgnoredArgs   = "DD_JAVA_IGNORED_ARGS"
+	dotnetIgnoredArgs = "DD_DOTNET_IGNORED_ARGS"
+	nodeIgnoredArgs   = "DD_NODE_IGNORED_ARGS"
+	rubyIgnoredArgs   = "DD_RUBY_IGNORED_ARGS"
+	pythonIgnoredArgs = "DD_PYTHON_IGNORED_ARGS"
+	generateDDService = "DD_GENERATE_DD_SERVICE"
+)
+
 //go:generate go run ../deny_builder
 
 func main() {
 	exitCode := 0           // default state
 	defer os.Exit(exitCode) // runs last
-	cfg := preload_go.ResolveInjectorConfig("/etc/datadog-agent/inject/host_config.yaml")
+	cfg := preload_go.GetConfig("/etc/datadog-agent/inject/host_config.yaml")
+
+	// if the debug, output paths or ignored processes environment variables are set (most likely
+	// because we are running inside a docker container), override what's in the config.
+	if val, ok := os.LookupEnv(debug); ok {
+		if !preload_go.FalseFlags[val] {
+			cfg.LogLevel = "debug"
+		}
+	}
+	if val, ok := os.LookupEnv(outputPaths); ok {
+		cfg.OutputPaths = []string{val}
+	}
+	if val, ok := os.LookupEnv(ignoredProcesses); ok {
+		cfg.IgnoredProcesses = strings.Split(val, ",")
+	}
+	if val, ok := os.LookupEnv(javaIgnoredArgs); ok {
+		cfg.IgnoredArguments.Java = strings.Split(val, ",")
+	}
+	if val, ok := os.LookupEnv(dotnetIgnoredArgs); ok {
+		cfg.IgnoredArguments.DotNet = strings.Split(val, ",")
+	}
+	if val, ok := os.LookupEnv(nodeIgnoredArgs); ok {
+		cfg.IgnoredArguments.Node = strings.Split(val, ",")
+	}
+	if val, ok := os.LookupEnv(rubyIgnoredArgs); ok {
+		cfg.IgnoredArguments.Ruby = strings.Split(val, ",")
+	}
+	if val, ok := os.LookupEnv(pythonIgnoredArgs); ok {
+		cfg.IgnoredArguments.Python = strings.Split(val, ",")
+	}
+	if val, ok := os.LookupEnv(generateDDService); ok {
+		if generate, err := strconv.ParseBool(val); err == nil {
+			cfg.GenerateDDService = generate
+		}
+	}
 
 	logger, err := configureLogger(cfg)
 	if err != nil {
@@ -70,7 +117,7 @@ func main() {
 	cmd := os.Args[1]
 	switch cmd {
 	case "inject":
-		err := preload_go.InjectCmd(os.Args[2:], os.Environ(), cfg, tc, logger)
+		err := preload_go.InjectCmd(logger, tc, os.Args[2:], os.Environ(), cfg)
 		if err != nil {
 			logger.Error("error injecting", zap.Error(err))
 			exitCode = 1
@@ -80,7 +127,7 @@ func main() {
 	}
 }
 
-func configureLogger(cfg preload_go.InjectConfig) (*zap.Logger, error) {
+func configureLogger(cfg preload_go.InjectionConfig) (*zap.Logger, error) {
 	if strings.EqualFold(cfg.LogLevel, "off") {
 		return zap.NewNop(), nil
 	}

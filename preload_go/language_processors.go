@@ -83,7 +83,7 @@ func mergedEnvVars(envs []string, toMerge []envValMerge) ([]string, error) {
 
 type DotNet struct {
 	logger *zap.Logger
-	ic     InjectConfig
+	ic     InjectionConfig
 }
 
 func (d DotNet) Version() string {
@@ -313,7 +313,7 @@ func validVersion(str string) bool {
 
 type Python struct {
 	logger *zap.Logger
-	ic     InjectConfig
+	ic     InjectionConfig
 }
 
 func (p Python) Version() string {
@@ -413,7 +413,7 @@ func (Python) Configuration(config ProcLibraryConfig) []string {
 
 type Node struct {
 	logger *zap.Logger
-	ic     InjectConfig
+	ic     InjectionConfig
 }
 
 func (n Node) Version() string {
@@ -562,7 +562,7 @@ func (Node) Configuration(config ProcLibraryConfig) []string {
 
 type Java struct {
 	logger *zap.Logger
-	ic     InjectConfig
+	ic     InjectionConfig
 }
 
 func (j Java) Version() string {
@@ -858,7 +858,7 @@ func hasScript(r io.Reader, name string) bool {
 
 type Ruby struct {
 	logger *zap.Logger
-	ic     InjectConfig
+	ic     InjectionConfig
 }
 
 func (r Ruby) Version() string {
@@ -988,7 +988,7 @@ func (DotNetBinary) Match(_ ConfigProps, pi ProcessInfo) bool {
 
 type PHP struct {
 	logger *zap.Logger
-	ic     InjectConfig
+	ic     InjectionConfig
 }
 
 func (p PHP) Version() string {

@@ -3,7 +3,7 @@ module github.com/datadog/preload_go
 go 1.21
 
 require (
-	github.com/DataDog/datadog-go v3.2.0+incompatible
+	github.com/DataDog/datadog-go/v5 v5.2.0
 	github.com/bmatcuk/doublestar/v4 v4.6.1
 	github.com/docker/docker v20.10.17+incompatible
 	github.com/google/go-cmp v0.5.9

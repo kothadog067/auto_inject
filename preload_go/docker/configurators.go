@@ -44,7 +44,7 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 		return ConfigUpdates{}, err
 	}
 
-	pir, err := d.CLE.Process(ctx, props, pi, d.Cfg.LibraryConfigFile)
+	pir, err := d.CLE.Process(ctx, props, pi, d.Cfg.LibraryConfig)
 	defer func() {
 		if pir.SendTelemetry != nil {
 			pir.SendTelemetry()
@@ -61,7 +61,7 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 	return d.addTracingToContainer(d.CLE.IC, props, envVars, pir)
 }
 
-func (d DefaultConfigurator) addTracingToContainer(ic preload_go.InjectConfig, props preload_go.ConfigProps, oldEnvs []string, pir preload_go.ProcessInfoResult) (ConfigUpdates, error) {
+func (d DefaultConfigurator) addTracingToContainer(ic preload_go.InjectionConfig, props preload_go.ConfigProps, oldEnvs []string, pir preload_go.ProcessInfoResult) (ConfigUpdates, error) {
 	pirEnvs := make([]string, len(pir.EnvsToUpdate))
 	for i, e := range pir.EnvsToUpdate {
 		pirEnvs[i] = e.Key + "=" + e.Value
@@ -187,7 +187,7 @@ func mkMount(path string) specs.Mount {
 	}
 }
 
-func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectConfig, props preload_go.ConfigProps, args []string, envVars []string, findFile preload_go.FileFinder) (ConfigUpdates, error) {
+func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectionConfig, props preload_go.ConfigProps, args []string, envVars []string, findFile preload_go.FileFinder) (ConfigUpdates, error) {
 	// if we don't find a known process name, mount the preload library and the tracer libraries and hope for the best.
 	// alpine is special. It uses musl, which is a different libc implementation than other linux distros that use
 	// glibc.

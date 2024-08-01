@@ -5,40 +5,13 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"strconv"
-	"strings"
 
 	"go.uber.org/zap"
-
 	"gopkg.in/yaml.v3"
 )
 
-// LibConfigUserEnv holds the library config that is set by the user in the environment
-type LibConfigUserEnv struct {
-	Service *string
-	Env     *string
-
-	TracingEnabled *bool
-	LogInjection   *bool
-	HealthMetrics  *bool
-	RuntimeMetrics *bool
-
-	TracingSamplingRate            *float64
-	TracingRateLimit               *int
-	TracingTags                    *[]string
-	TracingServiceMapping          *[]TracingServiceMapEntry
-	TracingAgentTimeout            *int
-	TracingHeaderTags              *[]TracingHeaderTagEntry
-	TracingPartialFlushMinSpans    *int
-	TracingDebug                   *bool
-	TracingLogLevel                *string
-	TracingMethods                 *[]string
-	TracingPropagationStyleInject  *[]string
-	TracingPropagationStyleExtract *[]string
-}
-
-// LibraryConfigFile holds the library config
-type LibraryConfigFile struct {
+// LibraryConfig holds the library config
+type LibraryConfig struct {
 	OverrideEnvVars bool `yaml:"-"`       // don't include in output
 	Version         int  `yaml:"version"` //config schema version, not config version
 
@@ -87,19 +60,23 @@ type TracingServiceMapEntry struct {
 	ToName  string `yaml:"to_name" json:"to_name"`
 }
 
-type InjectorConfigFile struct {
-	LogLevel          string           `yaml:"log_level"`
-	OutputPaths       []string         `yaml:"output_paths"`
-	Env               string           `yaml:"env"`
-	ConfigSources     string           `yaml:"config_sources"`
-	ServiceConfigs    []NamedConfig    `yaml:"service_configs"`
-	IgnoredProcesses  []string         `yaml:"ignored_processes"`
-	IgnoredArguments  IgnoredArguments `yaml:"ignored_arguments"`
-	GenerateDDService bool             `yaml:"generate_dd_service"`
+type InjectionConfig struct {
+	LogLevel             string           `yaml:"log_level"`
+	OutputPaths          []string         `yaml:"output_paths"`
+	Env                  string           `yaml:"env"`
+	ConfigSources        string           `yaml:"config_sources"`
+	ServiceConfigs       []NamedConfig    `yaml:"service_configs"`
+	IgnoredProcesses     []string         `yaml:"ignored_processes"`
+	IgnoredArguments     IgnoredArguments `yaml:"ignored_arguments"`
+	GenerateDDService    bool             `yaml:"generate_dd_service"`
+	InstallerPackagePath string           `yaml:"-"`
+	DebRpmPackagePath    string           `yaml:"-"`
+	FindFile             FileFinder       `yaml:"-"`
+	LibraryConfig        LibraryConfig    `yaml:"-"`
 }
 
-func getInjectorDefaultConfig() InjectConfig {
-	return InjectConfig{
+func getDefaultConfig() InjectionConfig {
+	return InjectionConfig{
 		LogLevel:          "off",
 		OutputPaths:       []string{"stderr"},
 		Env:               "",
@@ -111,8 +88,8 @@ func getInjectorDefaultConfig() InjectConfig {
 	}
 }
 
-func getDefaultLibraryConfig() LibraryConfigFile {
-	return LibraryConfigFile{
+func getDefaultLibraryConfig() LibraryConfig {
+	return LibraryConfig{
 		Version:                        1,
 		Tracing:                        MakePointer(true),
 		LogInjection:                   MakePointer(true),
@@ -125,8 +102,8 @@ func getDefaultLibraryConfig() LibraryConfigFile {
 	}
 }
 
-func getInjectorFileConfig(path string) InjectorConfigFile {
-	var cfg InjectorConfigFile
+func GetConfig(path string) InjectionConfig {
+	cfg := getDefaultConfig()
 	f, err := os.Open(path)
 	if err != nil {
 		if !errors.Is(err, os.ErrNotExist) {
@@ -142,154 +119,7 @@ func getInjectorFileConfig(path string) InjectorConfigFile {
 	return cfg
 }
 
-type InjectorConfigEnv struct {
-	Debug             string
-	LogLevel          string
-	OutputPaths       []string
-	IgnoredProcesses  []string
-	IgnoredArguments  IgnoredArguments
-	GenerateDDService bool
-}
-
-const (
-	debug             = "DD_APM_INSTRUMENTATION_DEBUG"
-	outputPaths       = "DD_APM_INSTRUMENTATION_OUTPUT_PATHS"
-	ignoredProcesses  = "DD_IGNORED_PROCESSES"
-	javaIgnoredArgs   = "DD_JAVA_IGNORED_ARGS"
-	dotnetIgnoredArgs = "DD_DOTNET_IGNORED_ARGS"
-	nodeIgnoredArgs   = "DD_NODE_IGNORED_ARGS"
-	rubyIgnoredArgs   = "DD_RUBY_IGNORED_ARGS"
-	pythonIgnoredArgs = "DD_PYTHON_IGNORED_ARGS"
-	generateDDService = "DD_GENERATE_DD_SERVICE"
-)
-
-func GetEnvConfig() InjectorConfigEnv {
-	cfg := InjectorConfigEnv{}
-
-	// if the debug, output paths or ignored processes environment variables are set (most likely
-	// because we are running inside a docker container), override what's in the config.
-	if val, ok := os.LookupEnv(debug); ok {
-		if !FalseFlags[val] {
-			cfg.LogLevel = "debug"
-		}
-	}
-	if val, ok := os.LookupEnv(outputPaths); ok {
-		cfg.OutputPaths = []string{val}
-	}
-	if val, ok := os.LookupEnv(ignoredProcesses); ok {
-		cfg.IgnoredProcesses = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(javaIgnoredArgs); ok {
-		cfg.IgnoredArguments.Java = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(dotnetIgnoredArgs); ok {
-		cfg.IgnoredArguments.DotNet = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(nodeIgnoredArgs); ok {
-		cfg.IgnoredArguments.Node = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(rubyIgnoredArgs); ok {
-		cfg.IgnoredArguments.Ruby = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(pythonIgnoredArgs); ok {
-		cfg.IgnoredArguments.Python = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(generateDDService); ok {
-		if generate, err := strconv.ParseBool(val); err == nil {
-			cfg.GenerateDDService = generate
-		}
-	}
-	return cfg
-}
-
-// InjectConfig holds the configuration for the injector
-type InjectConfig struct {
-	LogLevel          string
-	OutputPaths       []string
-	Env               string
-	IgnoredProcesses  []string
-	IgnoredArguments  IgnoredArguments
-	GenerateDDService bool
-
-	LibraryConfig        LibraryConfigFile
-	InstallerPackagePath string
-	DebRpmPackagePath    string
-	FindFile             FileFinder
-}
-
-func ResolveInjectorConfig(p string) InjectConfig {
-	cfg := getInjectorDefaultConfig()
-	fileCfg := getInjectorFileConfig(p)
-	if fileCfg.LogLevel != "" {
-		cfg.LogLevel = fileCfg.LogLevel
-	}
-	if len(fileCfg.OutputPaths) > 0 {
-		cfg.OutputPaths = fileCfg.OutputPaths
-	}
-	if fileCfg.Env != "" {
-		cfg.Env = fileCfg.Env
-	}
-	if len(fileCfg.IgnoredProcesses) > 0 {
-		cfg.IgnoredProcesses = fileCfg.IgnoredProcesses
-	}
-	if len(fileCfg.IgnoredArguments.Java) > 0 {
-		cfg.IgnoredArguments.Java = fileCfg.IgnoredArguments.Java
-	}
-	if len(fileCfg.IgnoredArguments.DotNet) > 0 {
-		cfg.IgnoredArguments.DotNet = fileCfg.IgnoredArguments.DotNet
-	}
-	if len(fileCfg.IgnoredArguments.Node) > 0 {
-		cfg.IgnoredArguments.Node = fileCfg.IgnoredArguments.Node
-	}
-	if len(fileCfg.IgnoredArguments.Ruby) > 0 {
-		cfg.IgnoredArguments.Ruby = fileCfg.IgnoredArguments.Ruby
-	}
-	if len(fileCfg.IgnoredArguments.Python) > 0 {
-		cfg.IgnoredArguments.Python = fileCfg.IgnoredArguments.Python
-	}
-	if len(fileCfg.IgnoredArguments.PHP) > 0 {
-		cfg.IgnoredArguments.PHP = fileCfg.IgnoredArguments.PHP
-	}
-	if fileCfg.GenerateDDService {
-		cfg.GenerateDDService = fileCfg.GenerateDDService
-	}
-
-	// Env vars override config file
-	envCfg := GetEnvConfig()
-	if envCfg.LogLevel != "" {
-		cfg.LogLevel = envCfg.LogLevel
-	}
-	if len(envCfg.OutputPaths) > 0 {
-		cfg.OutputPaths = envCfg.OutputPaths
-	}
-	if len(envCfg.IgnoredProcesses) > 0 {
-		cfg.IgnoredProcesses = envCfg.IgnoredProcesses
-	}
-	if len(envCfg.IgnoredArguments.Java) > 0 {
-		cfg.IgnoredArguments.Java = envCfg.IgnoredArguments.Java
-	}
-	if len(envCfg.IgnoredArguments.DotNet) > 0 {
-		cfg.IgnoredArguments.DotNet = envCfg.IgnoredArguments.DotNet
-	}
-	if len(envCfg.IgnoredArguments.Node) > 0 {
-		cfg.IgnoredArguments.Node = envCfg.IgnoredArguments.Node
-	}
-	if len(envCfg.IgnoredArguments.Ruby) > 0 {
-		cfg.IgnoredArguments.Ruby = envCfg.IgnoredArguments.Ruby
-	}
-	if len(envCfg.IgnoredArguments.Python) > 0 {
-		cfg.IgnoredArguments.Python = envCfg.IgnoredArguments.Python
-	}
-	if len(envCfg.IgnoredArguments.PHP) > 0 {
-		cfg.IgnoredArguments.PHP = envCfg.IgnoredArguments.PHP
-	}
-	if envCfg.GenerateDDService {
-		cfg.GenerateDDService = envCfg.GenerateDDService
-	}
-	return cfg
-}
-
-func GetLegacyLibraryConfig(logger *zap.Logger) LibraryConfigFile {
+func GetLegacyLibraryConfig(logger *zap.Logger) LibraryConfig {
 	config := getDefaultLibraryConfig()
 	var data []byte
 	data, err := readFile(LegacyLibraryConfigPath)
@@ -322,8 +152,8 @@ func readFile(fullPath string) ([]byte, error) {
 	return data, nil
 }
 
-func yamlProcessor(data []byte) (LibraryConfigFile, error) {
-	config := LibraryConfigFile{
+func yamlProcessor(data []byte) (LibraryConfig, error) {
+	config := LibraryConfig{
 		OverrideEnvVars: true,
 	}
 	err := yaml.Unmarshal(data, &config)
