@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -76,6 +77,35 @@ type InjectConfig struct {
 	ImmediateTelemetry   bool
 	TelemetryURL         *url.URL
 	Platform             telemetry.Platform
+}
+
+func (ic InjectConfig) findInstallationLocation(logger *zap.Logger,
+	pkgName, fileName string, debPackageDirs ...string,
+) string {
+	path, err := findUpdaterInstallationLocation(
+		ic.InstallerPackagePath,
+		pkgName,
+		fileName,
+	)
+	if err == nil {
+		logger.Debug("using oci path", zap.String("path", path))
+		return path
+	}
+
+	if !os.IsNotExist(err) {
+		logger.Debug("error evaluating oci path", zap.Error(err))
+	}
+
+	for _, packagePath := range debPackageDirs {
+		path = filepath.Join(ic.DebRpmPackagePath, packagePath)
+		_, err := os.Stat(path)
+		if err == nil {
+			logger.Debug("using deb/rpm path", zap.String("path", path))
+			return path
+		}
+	}
+
+	return path
 }
 
 func (ic InjectConfig) TelemetryClientConfig(logger *zap.Logger) telemetry.ClientConfig {
