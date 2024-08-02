@@ -168,7 +168,7 @@ func Test_InjectCmd(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			err := InjectCmd(zap.NewNop(), TestTelemetryClient{}, d.args, d.env, InjectionConfig{})
+			err := InjectCmd(d.args, d.env, InjectionConfig{}, zap.NewNop(), TestTelemetryClient{})
 			assert.Equal(t, d.err, err)
 		})
 	}

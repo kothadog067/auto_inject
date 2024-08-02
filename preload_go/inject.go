@@ -86,10 +86,22 @@ type IgnoreError struct {
 }
 
 func (ie IgnoreError) Error() string {
-	return fmt.Sprintf("skipping due to ignore rules for language %s", ie.LibraryInfo.Name)
+	if ie.Reason == IgnoreReasonUserProc {
+		return fmt.Sprintf("skipping due to user ignore rule for language %s", ie.LibraryInfo.Name)
+	}
+	if ie.Reason == IgnoreReasonUserArg {
+		return fmt.Sprintf("skipping due to user ignore rule for language %s", ie.LibraryInfo.Name)
+	}
+	if ie.Reason == IgnoreReasonBuiltinProc {
+		return fmt.Sprintf("skipping due to builtin process ignore rule")
+	}
+	if ie.Reason == IgnoreReasonBuiltin {
+		return fmt.Sprintf("skipping due to builtin ignore rule")
+	}
+	return fmt.Sprintf("skipping due to unknown reason")
 }
 
-func (ie IgnoreError) ReasonMsg() string {
+func (ie IgnoreError) ReasonTag() string {
 	if ie.Reason == IgnoreReasonUserProc {
 		return "user_proc"
 	}
@@ -108,20 +120,20 @@ func (ie IgnoreError) ReasonMsg() string {
 	return "unknown"
 }
 
-func InjectCmd(logger *zap.Logger, tc TelemetryClientInterface, args []string, inEnvp []string, ic InjectionConfig) (err error) {
+func InjectCmd(args []string, envs []string, ic InjectionConfig, logger *zap.Logger, tc TelemetryClientInterface) (err error) {
 	if len(args) < 2 {
 		return fmt.Errorf("invalid number of args, at least 2 args (libc, filename) are required; got %d", len(args))
 	}
 	libc := LibC(args[0])
-	inFilename := args[1]
-	var inArgs []string
-	if len(args) > 1 {
-		inArgs = args[1:]
-	}
 	processOutputWriter := os.Stdout
-	logger.Debug("arguments", zap.String("inFilename", inFilename), zap.String("libc", string(libc)), zap.Strings("envs", security.FilterEnvs(inEnvp)))
+	logger.Debug("input", zap.Strings("args", args), zap.String("libc", string(libc)), zap.Strings("envs", security.FilterEnvs(envs)))
 
-	res, err := Inject(logger, ic, ProcInfo{Args: inArgs, Envs: inEnvp, Libc: libc})
+	var inArgs []string
+	if len(args) > 2 {
+		inArgs = args[2:]
+	}
+
+	res, err := Inject(logger, ic, ProcInfo{FileName: args[1], Args: inArgs, Envs: envs, Libc: libc})
 	ti := telemetry.TelemetryInfo{}
 
 	if err != nil {
@@ -137,9 +149,13 @@ func InjectCmd(logger *zap.Logger, tc TelemetryClientInterface, args []string, i
 		}
 
 		if e := (IgnoreError{}); errors.As(err, &e) {
+			// for performance, only emit telemetry for non-builtin ignores
+			if e.Reason == IgnoreReasonBuiltinProc {
+				return
+			}
 			ti.Ti.Language = e.LibraryInfo.Name
 			ti.Ti.TracerVersion = e.LibraryInfo.Version
-			tc.Incr(ti, "inject.skip", 1, []string{"reason:" + e.ReasonMsg()})
+			tc.Incr(ti, "inject.skip", 1, []string{"reason:" + e.ReasonTag()})
 			return
 		}
 		if e := (InjectError{}); errors.As(err, &e) {
@@ -176,6 +192,7 @@ func InjectCmd(logger *zap.Logger, tc TelemetryClientInterface, args []string, i
 
 // ProcInfo is information we have about the entity we're injecting into (process, container, etc)
 type ProcInfo struct {
+	FileName           string
 	Args               []string
 	Envs               []string
 	Libc               LibC
@@ -200,10 +217,10 @@ type InjectResult struct {
 // Inject returns the environment variables that need to be updated to inject the SDK and any additional updated
 // sdk config into the process/container.
 func Inject(logger *zap.Logger, ic InjectionConfig, pi ProcInfo) (InjectResult, error) {
-	fileName := pi.Args[0]
+	fileName := pi.FileName
 
 	// check to see if the inFilename is on the built-in deny list
-	if Deny(fileName, pi.Args[1:]) {
+	if Deny(fileName, pi.Args) {
 		return InjectResult{}, IgnoreError{
 			Reason: IgnoreReasonBuiltinProc,
 		}
@@ -252,9 +269,8 @@ func Inject(logger *zap.Logger, ic InjectionConfig, pi ProcInfo) (InjectResult, 
 		return InjectResult{}, IgnoreError{Reason: i, LibraryInfo: ir.LibraryInfo}
 	}
 
-	// TODO, change over ProcessInfo
 	lsEnvs, err := lp.LanguageSupport(ProcessInfo{
-		FileName: pi.Args[0],
+		FileName: pi.FileName,
 		Libc:     pi.Libc,
 		Args:     pi.Args,
 		Envs:     pi.Envs,
@@ -262,7 +278,7 @@ func Inject(logger *zap.Logger, ic InjectionConfig, pi ProcInfo) (InjectResult, 
 	})
 	if err != nil {
 		return InjectResult{}, InjectError{
-			Reason:      err.Error(),
+			Reason:      "error getting language support",
 			LibraryInfo: ir.LibraryInfo,
 		}
 	}
@@ -278,24 +294,40 @@ func Inject(logger *zap.Logger, ic InjectionConfig, pi ProcInfo) (InjectResult, 
 	if libCfg.Version != nil {
 		ir.ServiceInfo.Version = *libCfg.Version
 	}
-	// update DD_TAGS with the injected tag before generating envs
-	updateDDTags(&libCfg)
 
-	var envs []string
-	envs = append(envs, lp.Configuration(libCfg)...)
-	envs = append(envs, buildUSTEnvs(libCfg)...)
-	envs = append(envs, buildDDInjectionEnabled(svcAdded))
-	envs = append(envs, lsEnvs...)
+	var envsToUpdate []string
+	envsToUpdate = append(envsToUpdate, buildDDInjectionEnabled(svcAdded))
+	envsToUpdate = append(envsToUpdate, generateDDTags(&libCfg))
+	// it is the responsibility of the language processor to merge the envs to set with the envs to update
+	envsToUpdate = append(envsToUpdate, lsEnvs...)
+	envsToUpdate = append(envsToUpdate, libCfg.AdditionalEnvironmentVariables...)
 
-	ir.EnvsToUpdate = envVarDelta(pi.Envs, envs)
+	// envs to add if not already defined by the user
+	var envsNoOverride []string
+	envsNoOverride = append(envsNoOverride, lp.Configuration(libCfg)...)
+	envsNoOverride = append(envsNoOverride, buildUSTEnvs(libCfg)...)
+
+	// merge the envs to set with the envs to update
+	envsToUpdate = append(envsToUpdate, newEnvs(pi.Envs, envsNoOverride)...)
+
+	ir.EnvsToUpdate = envVarDelta(pi.Envs, envsToUpdate)
 	return ir, nil
 }
 
-func updateDDTags(libCfg *ProcLibraryConfig) {
-	if libCfg.TracingTags == nil {
-		libCfg.TracingTags = []string{}
+// newEnvs returns a new slice of environment variables that are not already defined in the existing slice
+func newEnvs(envs []string, newEnvs []string) []string {
+	envsMap := envSliceToMap(envs)
+	for _, env := range newEnvs {
+		key, _, _ := strings.Cut(env, "=")
+		if _, ok := envsMap[key]; !ok {
+			envs = append(envs, env)
+		}
 	}
-	libCfg.TracingTags = append(libCfg.TracingTags, "_dd.inject:true")
+	return envs
+}
+
+func generateDDTags(libCfg *ProcLibraryConfig) (ddtags string) {
+	return fmt.Sprintf("DD_TAGS=%s", strings.Join(append(libCfg.TracingTags, "_dd.inject:true"), ","))
 }
 
 func envVarDelta(exitingEnvs []string, envsToAdd []string) []EnvVar {
@@ -363,7 +395,6 @@ func isUserIgnoredProcess(check string, ignoredProcessPatterns []string) (string
 	return "", nil
 }
 
-// TODO: store origin and report service origin in telemetry
 type ProcLibraryConfig struct {
 	Service *string
 	Env     *string
@@ -386,6 +417,8 @@ type ProcLibraryConfig struct {
 	TracingMethods                 []string
 	TracingPropagationStyleInject  []string
 	TracingPropagationStyleExtract []string
+
+	AdditionalEnvironmentVariables []string
 }
 
 type LibraryConfigEnv struct {
@@ -416,18 +449,45 @@ func getLibraryConfigEnv(envs []string) LibraryConfigEnv {
 
 // resolves the library config relevant to the process
 func resolveLibraryConfig(logger *zap.Logger, ic InjectionConfig, lp LangProcessor, pi ProcInfo) (ProcLibraryConfig, bool) {
-	// Start with the defaults
-	cfg := ProcLibraryConfig{
-		TracingEnabled:        MakePointer(true),
-		LogInjection:          MakePointer(true),
-		HealthMetricsEnabled:  MakePointer(true),
-		RuntimeMetricsEnabled: MakePointer(true),
+	var cfg ProcLibraryConfig
+	// apply defaults
+	if cfg.TracingEnabled == nil {
+		cfg.TracingEnabled = MakePointer(true)
 	}
-	if ic.Env != "" {
-		cfg.Env = MakePointer(ic.Env)
+	if cfg.LogInjection == nil {
+		cfg.LogInjection = MakePointer(true)
+	}
+	if cfg.HealthMetricsEnabled == nil {
+		cfg.HealthMetricsEnabled = MakePointer(true)
+	}
+	if cfg.RuntimeMetricsEnabled == nil {
+		cfg.RuntimeMetricsEnabled = MakePointer(true)
 	}
 
-	// env vars override default config
+	// file config overrides default config completely if it's present
+	var cfgFile *LibraryConfig
+	cfgFile = GetLegacyLibraryConfig(logger)
+	if cfgFile != nil {
+		cfg.TracingEnabled = cfgFile.Tracing
+		cfg.LogInjection = cfgFile.LogInjection
+		cfg.HealthMetricsEnabled = cfgFile.HealthMetrics
+		cfg.RuntimeMetricsEnabled = cfgFile.RuntimeMetrics
+		cfg.TracingAgentTimeout = cfgFile.TracingAgentTimeout
+		cfg.TracingDebug = cfgFile.TracingDebug
+		cfg.TracingHeaderTags = cfgFile.TracingHeaderTags
+		cfg.TracingLogLevel = cfgFile.TracingLogLevel
+		cfg.TracingMethods = cfgFile.TracingMethods
+		cfg.TracingPartialFlushMinSpans = cfgFile.TracingPartialFlushMinSpans
+		cfg.TracingPropagationStyleInject = cfgFile.TracingPropagationStyleInject
+		cfg.TracingPropagationStyleExtract = cfgFile.TracingPropagationStyleExtract
+		cfg.TracingRateLimit = cfgFile.TracingRateLimit
+		cfg.TracingSamplingRate = cfgFile.TracingSamplingRate
+		cfg.TracingServiceMapping = cfgFile.TracingServiceMapping
+		cfg.TracingTags = cfgFile.TracingTags
+		cfg.AdditionalEnvironmentVariables = filterDDEnvs(cfgFile.AdditionalEnvironmentVariables)
+	}
+
+	// env vars override file config setting by setting
 	cfgEnv := getLibraryConfigEnv(pi.Envs)
 	if cfgEnv.Service != nil {
 		cfg.Service = cfgEnv.Service
@@ -442,22 +502,39 @@ func resolveLibraryConfig(logger *zap.Logger, ic InjectionConfig, lp LangProcess
 		cfg.TracingTags = *cfgEnv.Tags
 	}
 
+	if cfg.Env == nil && ic.Env != "" {
+		cfg.Env = MakePointer(ic.Env)
+	}
+
+	// If no user defined service name, try to extract it from the process using USM
 	svcAdded := false
-	// if there isn't a user defined service name then try to extract it from the process using USM
-	if !lp.HasUserDefinedService(pi.Args, pi.Envs) {
-		if meta, ok := usm.ExtractServiceMetadata(logger, pi.Args, pi.Envs); ok {
-			// if it isn't multi-service then set the USM service name
-			if len(meta.Name) > 0 && len(meta.AdditionalNames) == 0 {
-				svcAdded = true
-				cfg.Service = MakePointer(meta.Name)
-				logger.Debug("using usm service name", zap.String("service_name", meta.Name))
-			} else {
-				logger.Debug("not using usm service name due to detected multi-service", zap.String("service_name", meta.Name), zap.Strings("additional_services", meta.AdditionalNames))
+	if cfg.Service == nil {
+		// if there isn't a user defined service name then try to extract it from the process using USM
+		if !lp.HasUserDefinedService(pi.Args, pi.Envs) {
+			if meta, ok := usm.ExtractServiceMetadata(logger, pi.Args, pi.Envs); ok {
+				// if it isn't multi-service then set the USM service name
+				if len(meta.Name) > 0 && len(meta.AdditionalNames) == 0 {
+					svcAdded = true
+					cfg.Service = MakePointer(meta.Name)
+					logger.Debug("using usm service name", zap.String("service_name", meta.Name))
+				} else {
+					logger.Debug("not using usm service name due to detected multi-service", zap.String("service_name", meta.Name), zap.Strings("additional_services", meta.AdditionalNames))
+				}
 			}
 		}
 	}
-
 	return cfg, svcAdded
+}
+
+// filterDDEnvs returns a slice of environment variables that start with "DD_"
+func filterDDEnvs(envs []AdditionalEnvironmentVariable) []string {
+	var dds []string
+	for _, e := range envs {
+		if strings.HasPrefix(e.Key, "DD_") {
+			dds = append(dds, fmt.Sprintf("%s=%s", e.Key, e.Value))
+		}
+	}
+	return dds
 }
 
 func matchProcessor(processors []LangProcessor, pi ProcInfo) (LangProcessor, bool) {
@@ -494,14 +571,12 @@ func buildUSTEnvs(lc ProcLibraryConfig) []string {
 }
 
 func buildDDInjectionEnabled(svcAdded bool) string {
-	// TODO? check and add back sort logic for existing values
 	// possible things that can be specified here
 	// service_name
 	// tracer
 	// profiler (future, not implemented)
 	// asm (future, not implemented)
 	injected := make([]string, 0, 4)
-	// can't get this far without injecting the tracer
 	injected = append(injected, "tracer")
 	if svcAdded {
 		injected = append(injected, "service_name")

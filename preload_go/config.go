@@ -72,7 +72,6 @@ type InjectionConfig struct {
 	InstallerPackagePath string           `yaml:"-"`
 	DebRpmPackagePath    string           `yaml:"-"`
 	FindFile             FileFinder       `yaml:"-"`
-	LibraryConfig        LibraryConfig    `yaml:"-"`
 }
 
 func getDefaultConfig() InjectionConfig {
@@ -119,23 +118,22 @@ func GetConfig(path string) InjectionConfig {
 	return cfg
 }
 
-func GetLegacyLibraryConfig(logger *zap.Logger) LibraryConfig {
-	config := getDefaultLibraryConfig()
+func GetLegacyLibraryConfig(logger *zap.Logger) *LibraryConfig {
 	var data []byte
 	data, err := readFile(LegacyLibraryConfigPath)
 	if err != nil {
-		return config
+		return nil
 	}
 	if data == nil {
-		return config
+		return nil
 	}
 	logger.Warn("using legacy library config file", zap.Error(err))
 	c, err := yamlProcessor(data)
 	if err != nil {
 		logger.Error("error processing library config", zap.Error(err))
-		return config
+		return nil
 	}
-	return c
+	return &c
 }
 
 func readFile(fullPath string) ([]byte, error) {

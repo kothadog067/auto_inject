@@ -235,8 +235,6 @@ func (DotNet) Configuration(config ProcLibraryConfig) []string {
 	outEnv = checkAddFloat(outEnv, "DD_TRACE_SAMPLE_RATE", config.TracingSamplingRate)
 	outEnv = checkAddVal(outEnv, "DD_TRACE_RATE_LIMIT", config.TracingRateLimit)
 
-	outEnv = checkAddStringSlice(outEnv, "DD_TAGS", config.TracingTags, ",")
-
 	if config.TracingServiceMapping != nil {
 		outEnv = append(outEnv, fmt.Sprintf("DD_TRACE_SERVICE_MAPPING=%s", buildTraceServiceMapping(config.TracingServiceMapping)))
 	}
@@ -392,7 +390,6 @@ func (Python) Configuration(config ProcLibraryConfig) []string {
 	outEnv = checkAddVal(outEnv, "DD_RUNTIME_METRICS_ENABLED", config.RuntimeMetricsEnabled)
 	outEnv = checkAddFloat(outEnv, "DD_TRACE_SAMPLE_RATE", config.TracingSamplingRate)
 	outEnv = checkAddVal(outEnv, "DD_TRACE_RATE_LIMIT", config.TracingRateLimit)
-	outEnv = checkAddStringSlice(outEnv, "DD_TAGS", config.TracingTags, ",")
 	// note: python uses _SECONDS (contrary to other libraries)
 	outEnv = checkAddVal(outEnv, "DD_TRACE_AGENT_TIMEOUT_SECONDS", config.TracingAgentTimeout)
 	if config.TracingServiceMapping != nil {
@@ -539,8 +536,6 @@ func (Node) Configuration(config ProcLibraryConfig) []string {
 	outEnv = checkAddVal(outEnv, "DD_RUNTIME_METRICS_ENABLED", config.RuntimeMetricsEnabled)
 	outEnv = checkAddFloat(outEnv, "DD_TRACE_SAMPLE_RATE", config.TracingSamplingRate)
 	outEnv = checkAddVal(outEnv, "DD_TRACE_RATE_LIMIT", config.TracingRateLimit)
-
-	outEnv = checkAddStringSlice(outEnv, "DD_TAGS", config.TracingTags, ",")
 
 	if config.TracingServiceMapping != nil {
 		outEnv = append(outEnv, fmt.Sprintf("DD_SERVICE_MAPPING=%s", buildTraceServiceMapping(config.TracingServiceMapping)))
@@ -767,8 +762,6 @@ func (Java) Configuration(config ProcLibraryConfig) []string {
 
 	// config.TracingRateLimit not supported in Java
 
-	outEnv = checkAddStringSlice(outEnv, "DD_TAGS", config.TracingTags, ",")
-
 	if config.TracingServiceMapping != nil {
 		outEnv = append(outEnv, fmt.Sprintf("DD_SERVICE_MAPPING=%s", buildTraceServiceMapping(config.TracingServiceMapping)))
 	}
@@ -938,7 +931,6 @@ func (Ruby) Configuration(config ProcLibraryConfig) []string {
 	outEnv = checkAddVal(outEnv, "DD_RUNTIME_METRICS_ENABLED", config.RuntimeMetricsEnabled)
 	outEnv = checkAddFloat(outEnv, "DD_TRACE_SAMPLE_RATE", config.TracingSamplingRate)
 	outEnv = checkAddVal(outEnv, "DD_TRACE_RATE_LIMIT", config.TracingRateLimit)
-	outEnv = checkAddStringSlice(outEnv, "DD_TAGS", config.TracingTags, ",")
 	// note: python uses _SECONDS (contrary to other libraries)
 	outEnv = checkAddVal(outEnv, "DD_TRACE_AGENT_TIMEOUT_SECONDS", config.TracingAgentTimeout)
 	if config.TracingServiceMapping != nil {
@@ -1083,7 +1075,6 @@ func (PHP) Configuration(config ProcLibraryConfig) []string {
 	outEnv = checkAddFloat(outEnv, "DD_TRACE_SAMPLE_RATE", config.TracingSamplingRate)
 	outEnv = checkAddVal(outEnv, "DD_LOGS_INJECTION", config.LogInjection)
 	outEnv = checkAddVal(outEnv, "DD_TRACE_RATE_LIMIT", config.TracingRateLimit)
-	outEnv = checkAddStringSlice(outEnv, "DD_TAGS", config.TracingTags, ",")
 	outEnv = checkAddStringSlice(outEnv, "DD_TRACE_PROPAGATION_STYLE_INJECT", config.TracingPropagationStyleInject, ",")
 	outEnv = checkAddStringSlice(outEnv, "DD_TRACE_PROPAGATION_STYLE_EXTRACT", config.TracingPropagationStyleExtract, ",")
 

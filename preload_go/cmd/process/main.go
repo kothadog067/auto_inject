@@ -78,9 +78,6 @@ func main() {
 	logger.Debug("starting process")
 	defer logger.Debug("exiting process")
 
-	// load the legacy library configuration, if used
-	cfg.LibraryConfig = preload_go.GetLegacyLibraryConfig(logger)
-
 	if len(os.Args) < 2 {
 		logger.Error("should have at least 1 arg (subcommand); exiting")
 		exitCode = 1
@@ -117,7 +114,7 @@ func main() {
 	cmd := os.Args[1]
 	switch cmd {
 	case "inject":
-		err := preload_go.InjectCmd(logger, tc, os.Args[2:], os.Environ(), cfg)
+		err := preload_go.InjectCmd(os.Args[2:], os.Environ(), cfg, logger, tc)
 		if err != nil {
 			logger.Error("error injecting", zap.Error(err))
 			exitCode = 1

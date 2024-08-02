@@ -94,7 +94,7 @@ def test_deny_list(base_image, build_base):
         },
     )
     logs = logs.decode()
-    assert """not injecting; on deny list""" in _scrub_logs(logs)
+    assert """skipping due to builtin process ignore rule""" in _scrub_logs(logs)
 
 
 def test_timeout(base_image, build_base):
@@ -266,12 +266,14 @@ RUN apt-get update && apt-get install -y python3 default-jre
 """
 
 
-@pytest.mark.parametrize("library_dockerfile", [ubuntu_no_library_installed()], ids=parse_docker_base_image)
+@pytest.mark.parametrize(
+    "library_dockerfile", [ubuntu_no_library_installed()], ids=parse_docker_base_image
+)
 @pytest.mark.parametrize(
     "test",
     [
-        ("python3 -c 'print(\"hello\")'", "python"),
-        ("java -verbose:class || true", "jvm"),
+        (["python3", "-c", "'print(\"hello\")'"], "python"),
+        (["java", "-version"], "jvm"),
     ],
     ids=lambda test: test[1],
 )
@@ -281,19 +283,12 @@ def test_no_installation(build_library_image, library_dockerfile, test):
     """
     command, lang_tag = test
     logs = build_library_image.run(
-        [
-            "bash",
-            "-c",
-            command,
-        ],
-        env={
-            "DD_APM_INSTRUMENTATION_DEBUG": "true",
-        },
+        command, env={"DD_APM_INSTRUMENTATION_DEBUG": "true"}
     )
     assert b"no library package found" in logs
 
     event = _get_logged_telemetry_event(logs)
-    assert event["application"]["language_name"] == lang_tag
+    assert event["application"]["language_name"] == lang_tag, event["application"]
     assert event["payload"]["series"][0]["metric"] == "inject.skip"
 
 
@@ -396,7 +391,8 @@ def _ignore_envs(e):
             + [
                 "DD_TRACE_ENABLED=true",
                 "DD_TRACE_HEALTH_METRICS_ENABLED=true",
-                "DD_INJECTION_ENABLED=tracer",
+                "DD_INJECTION_ENABLED=tracer,service_name",
+                "DD_SERVICE=catalina",
                 (
                     "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar "
                     "-XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh "
@@ -725,33 +721,13 @@ def _ignore_envs(e):
             "name": "deny_list_builtin",
             "cmd": "ls",
             "expected_env": [],
-            "expected_apm_metrics": [
-                {
-                    "name": "inject.skip",
-                    "tags": [
-                        "language_name:unknown",
-                        "injector_version:unknown",
-                        "reason:builtin",
-                    ],
-                    "application": {
-                        "service_name": "unknown",
-                        "env": "unknown",
-                        "tracer_version": "unknown",
-                        "language_name": "unknown",
-                        "language_version": "unknown",
-                    },
-                },
-            ],
+            # No metrics expected since this is a builtin ignore so we don't emit metrics
+            # for perf.
+            "expected_apm_metrics": [],
         },
         {
             "name": "java_builtin_ignore",
             "cmd": "java -version",
-            "expected_env": [],
-            "expected_apm_metrics": [],
-        },
-        {
-            "name": "deny_list_builtin",
-            "cmd": "ls",
             "expected_env": [],
             "expected_apm_metrics": [],
         },
@@ -826,7 +802,6 @@ additional_environment_variables:
                 "DD_TAGS=_dd.inject:true",
                 "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
                 "DD_OTHER_VAL=other",
-                "LD_PRELOAD=/path/to/something",  # TODO: this should be ignored
             ],
         },
         {
@@ -861,7 +836,7 @@ additional_environment_variables:
                 "DD_LOGS_INJECTION=false",
                 "DD_SERVICE=myjar",
                 "DD_SERVICE_MAPPING=service:service_name",
-                "DD_TAGS=,tag1:value1,tag2:value2,_dd.inject:true",  # TODO: invalid tag string
+                "DD_TAGS=tag1:value1,tag2:value2,_dd.inject:true",
                 # "DD_TRACE_DEBUG=false",  # not supported in java
                 "DD_TRACE_ENABLED=true",
                 "DD_TRACE_HEADER_TAGS=x-datadog-trace-id:trace_id",
@@ -905,6 +880,7 @@ def test_injection(
     if host_cfg_cmd is None or tracer_cfg_cmd is None:
         cmd = test_cmd.split(" ")
     else:
+        # bash will be instrumented and may have metrics emitted
         cmd = " && ".join(
             c for c in [host_cfg_cmd, tracer_cfg_cmd, test_cmd] if c is not None
         )
