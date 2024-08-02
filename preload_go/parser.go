@@ -95,7 +95,6 @@ type ContainerProps struct {
 }
 
 type Processor struct {
-	CLE               CommandLineEvaluator
 	ConfigPropsFinder ConfigPropsFinder
 }
 

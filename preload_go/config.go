@@ -87,20 +87,6 @@ func getDefaultConfig() InjectionConfig {
 	}
 }
 
-func getDefaultLibraryConfig() LibraryConfig {
-	return LibraryConfig{
-		Version:                        1,
-		Tracing:                        MakePointer(true),
-		LogInjection:                   MakePointer(true),
-		HealthMetrics:                  MakePointer(true),
-		RuntimeMetrics:                 MakePointer(true),
-		TracingTags:                    nil,
-		TracingServiceMapping:          nil,
-		TracingHeaderTags:              nil,
-		AdditionalEnvironmentVariables: nil,
-	}
-}
-
 func GetConfig(path string) InjectionConfig {
 	cfg := getDefaultConfig()
 	f, err := os.Open(path)

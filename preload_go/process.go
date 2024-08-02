@@ -3,15 +3,7 @@ package preload_go
 import (
 	"fmt"
 	"strings"
-
-	"go.uber.org/zap"
 )
-
-type CommandLineEvaluator struct {
-	Logger           *zap.Logger
-	Processors       []LangProcessor
-	IgnoredArguments IgnoredArguments
-}
 
 func UpdateEnvs(oldEnvs []string, newEnvs []string) []string {
 	retEnv := make([]string, len(oldEnvs))

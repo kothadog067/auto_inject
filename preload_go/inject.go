@@ -1,9 +1,7 @@
 package preload_go
 
 import (
-	"errors"
 	"fmt"
-	"io"
 	"os"
 	"strings"
 
@@ -11,11 +9,7 @@ import (
 
 	"github.com/datadog/preload_go/usm"
 
-	"github.com/vmihailenco/msgpack/v5"
 	"go.uber.org/zap"
-
-	"github.com/datadog/preload_go/security"
-	"github.com/datadog/preload_go/telemetry"
 )
 
 type IgnoredArguments struct {
@@ -115,79 +109,6 @@ func (ie IgnoreError) ReasonTag() string {
 	default:
 		return "unknown"
 	}
-}
-
-func InjectCmd(injectArgs []string, envs []string, processOutputWriter io.Writer, ic InjectionConfig, logger *zap.Logger, tc TelemetryClientInterface) (err error) {
-	if len(injectArgs) < 2 {
-		e := writeProcessOutput(processOutputWriter, nil)
-		if e != nil {
-			logger.Error("error when writing file", zap.Error(e))
-		}
-		return fmt.Errorf("invalid number of inject args, at least 2 args (libc, execName, args...) are required; got %d args", len(injectArgs))
-	}
-
-	libc := LibC(injectArgs[0])
-	execName := injectArgs[1]
-	var procArgs []string
-	if len(injectArgs) >= 2 {
-		procArgs = injectArgs[2:]
-	}
-	logger.Debug("input", zap.String("execName", execName), zap.Strings("args", procArgs), zap.String("libc", string(libc)), zap.Strings("envs", security.FilterEnvs(envs)))
-
-	res, err := Inject(logger, ic, ProcInfo{FileName: execName, Args: procArgs, Envs: envs, Libc: libc})
-	ti := telemetry.TelemetryInfo{}
-	if err != nil {
-		// write empty output file
-		e := writeProcessOutput(processOutputWriter, nil)
-		if e != nil {
-			logger.Error("error when writing file", zap.Error(e))
-		}
-		if e := (MissingLanguageError{}); errors.As(err, &e) {
-			ti.Ti.Language = e.LibraryInfo.Name
-			tc.Incr(ti, "inject.skip", 1, []string{"reason:" + "missing language"})
-			return
-		}
-
-		if e := (IgnoreError{}); errors.As(err, &e) {
-			// for performance, only emit telemetry for non-builtin ignores
-			if e.Reason == IgnoreReasonBuiltinProc {
-				return
-			}
-			ti.Ti.Language = e.LibraryInfo.Name
-			ti.Ti.TracerVersion = e.LibraryInfo.Version
-			tc.Incr(ti, "inject.skip", 1, []string{"reason:" + e.ReasonTag()})
-			return
-		}
-		if e := (InjectError{}); errors.As(err, &e) {
-			ti.Ti.Language = e.LibraryInfo.Name
-			ti.Ti.TracerVersion = e.LibraryInfo.Version
-			ti.Si.Service = e.ServiceInfo.Name
-			ti.Si.Env = e.ServiceInfo.Env
-			ti.Si.Version = e.ServiceInfo.Version
-			tc.Incr(ti, "inject.error", 1, []string{fmt.Sprintf("reason:%v", e)})
-			return
-		}
-		tc.Incr(ti, "inject.error", 1, []string{"reason:none"})
-		return
-	}
-
-	logger.Debug("results", zap.Strings("envs", security.FilterEnvs(EnvVarsToString(res.EnvsToUpdate))))
-	ti.Ti = telemetry.TracerInfo{
-		Language:      res.LibraryInfo.Name,
-		TracerVersion: res.LibraryInfo.Version,
-	}
-	ti.Si = telemetry.ServiceInfo{
-		Service: res.ServiceInfo.Name,
-		Env:     res.ServiceInfo.Env,
-		Version: res.ServiceInfo.Version,
-	}
-	// write output file
-	err = writeProcessOutput(processOutputWriter, res.EnvsToUpdate)
-	if err != nil {
-		return fmt.Errorf("error when writing result: %w", err)
-	}
-	tc.Incr(ti, "inject.success", 1, nil)
-	return nil
 }
 
 // ProcInfo is information we have about the entity we're injecting into (process, container, etc)
@@ -345,38 +266,6 @@ func envVarDelta(exitingEnvs []string, envsToAdd []string) []EnvVar {
 type Env struct {
 	Key   []byte `msgpack:"k"`
 	Value []byte `msgpack:"v"`
-}
-
-type ProcessOutput struct {
-	Envs []Env `msgpack:"envs"`
-}
-
-func convertEnvVarsToProcessOutput(envVars []EnvVar) ProcessOutput {
-	envs := make([]Env, len(envVars))
-	for i, ev := range envVars {
-		envs[i] = Env{
-			Key:   []byte(ev.Key),
-			Value: []byte(ev.Value),
-		}
-	}
-	return ProcessOutput{Envs: envs}
-}
-
-func writeProcessOutput(w io.Writer, envs []EnvVar) error {
-	output, err := msgpack.Marshal(convertEnvVarsToProcessOutput(envs))
-	if err != nil {
-		return err
-	}
-	_, err = w.Write(output)
-	return err
-}
-
-func PlatformFromEnv() Platform {
-	if val, ok := os.LookupEnv("DD_INJECT_SENDER_TYPE"); ok {
-		return Platform(val)
-	}
-
-	return PlatformNone
 }
 
 // isUserIgnoredProcess checks the provided filename against the provided ignore patterns

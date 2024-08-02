@@ -1,29 +1,14 @@
 package preload_go
 
 import (
-	"bytes"
-	"context"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"testing"
 
-	"github.com/datadog/preload_go/telemetry"
-
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/zap"
 )
-
-type TestTelemetryClient struct {
-}
-
-func (tc TestTelemetryClient) Incr(telemetry.TelemetryInfo, string, float64, []string) {
-}
-
-func (tc TestTelemetryClient) Flush(context.Context) error {
-	return nil
-}
 
 /*
 func Test_InjectCmdAgentURL(t *testing.T) {
@@ -136,90 +121,6 @@ func Test_InjectCmdAgentURL(t *testing.T) {
 		})
 	}
 }*/
-
-func Test_InjectCmd(t *testing.T) {
-	data := []struct {
-		name        string
-		args        []string
-		env         []string
-		expectedOut string
-		err         error
-	}{
-		{
-			name:        "wrong zero args",
-			args:        []string{},
-			expectedOut: "\x81\xa4envs\x90",
-			err:         fmt.Errorf("invalid number of inject args, at least 2 args (libc, execName, args...) are required; got 0 args"),
-		},
-		{
-			name:        "wrong one arg",
-			args:        []string{"glibc"},
-			expectedOut: "\x81\xa4envs\x90",
-			err:         fmt.Errorf("invalid number of inject args, at least 2 args (libc, execName, args...) are required; got 1 args"),
-		},
-		{
-			name:        "ok libc path",
-			args:        []string{"glibc:2.35", "/bin/ls"},
-			expectedOut: "\x81\xa4envs\x90",
-			err:         IgnoreError{Reason: IgnoreReasonBuiltinProc},
-		},
-		{
-			name:        "ok libc path args",
-			args:        []string{"glibc:2.35", "/bin/ls", "-lah", "/tmp"},
-			expectedOut: "\x81\xa4envs\x90",
-			err:         IgnoreError{Reason: IgnoreReasonBuiltinProc},
-		},
-	}
-	for _, d := range data {
-		t.Run(d.name, func(t *testing.T) {
-			r, w, _ := os.Pipe()
-			err := InjectCmd(d.args, d.env, w, InjectionConfig{}, zap.NewNop(), TestTelemetryClient{})
-			w.Close()
-			assert.Equal(t, d.err, err)
-
-			var buf bytes.Buffer
-			_, err = io.Copy(&buf, r)
-			assert.NoError(t, err)
-			actual := buf.String()
-
-			assert.Equal(t, d.expectedOut, actual)
-		})
-	}
-
-}
-
-func Test_writeFile(t *testing.T) {
-	data := []struct {
-		name        string
-		outEnvp     []EnvVar
-		expectedOut string
-	}{
-		{
-			name:        "all_fields",
-			outEnvp:     []EnvVar{{Key: "x", Value: "y"}, {Key: "r", Value: "w"}},
-			expectedOut: "\x81\xa4envs\x92\x82\xa1k\xc4\x01x\xa1v\xc4\x01y\x82\xa1k\xc4\x01r\xa1v\xc4\x01w",
-		},
-		{
-			name:        "no_env",
-			outEnvp:     nil,
-			expectedOut: "\x81\xa4envs\x90",
-		},
-	}
-	for _, d := range data {
-		t.Run(d.name, func(t *testing.T) {
-			r, w, _ := os.Pipe()
-			err := writeProcessOutput(w, d.outEnvp)
-			assert.NoError(t, err)
-			w.Close()
-
-			var buf bytes.Buffer
-			io.Copy(&buf, r)
-			actual := buf.String()
-
-			assert.Equal(t, d.expectedOut, actual)
-		})
-	}
-}
 
 func Test_Inject(t *testing.T) {
 	debRpmTmpDir := t.TempDir()

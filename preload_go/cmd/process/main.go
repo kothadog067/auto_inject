@@ -2,7 +2,12 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"github.com/datadog/preload_go/security"
+	"github.com/datadog/preload_go/telemetry"
+	"github.com/vmihailenco/msgpack/v5"
+	"io"
 	"os"
 	"strconv"
 	"strings"
@@ -116,7 +121,7 @@ func main() {
 	cmd := os.Args[1]
 	switch cmd {
 	case "inject":
-		err := preload_go.InjectCmd(os.Args[2:], os.Environ(), os.Stdout, cfg, logger, tc)
+		err := InjectCmd(os.Args[2:], os.Environ(), os.Stdout, cfg, logger, tc)
 		if err != nil {
 			logger.Error("error injecting", zap.Error(err))
 			exitCode = 1
@@ -138,4 +143,102 @@ func configureLogger(cfg preload_go.InjectionConfig) (*zap.Logger, error) {
 	logCfg.Level = zap.NewAtomicLevelAt(level)
 	logCfg.OutputPaths = cfg.OutputPaths
 	return logCfg.Build()
+}
+
+// InjectCmd takes the args and envs from the command line and writes the env vars that need to be updated to out
+func InjectCmd(injectArgs []string, envs []string, out io.Writer, ic preload_go.InjectionConfig, logger *zap.Logger, tc preload_go.TelemetryClientInterface) (err error) {
+	if len(injectArgs) < 2 {
+		e := writeProcessOutput(out, nil)
+		if e != nil {
+			logger.Error("error when writing file", zap.Error(e))
+		}
+		return fmt.Errorf("invalid number of inject args, at least 2 args (libc, execName, args...) are required; got %d args", len(injectArgs))
+	}
+
+	libc := preload_go.LibC(injectArgs[0])
+	execName := injectArgs[1]
+	var procArgs []string
+	if len(injectArgs) >= 2 {
+		procArgs = injectArgs[2:]
+	}
+	logger.Debug("input", zap.String("execName", execName), zap.Strings("args", procArgs), zap.String("libc", string(libc)), zap.Strings("envs", security.FilterEnvs(envs)))
+
+	res, err := preload_go.Inject(logger, ic, preload_go.ProcInfo{FileName: execName, Args: procArgs, Envs: envs, Libc: libc})
+	ti := telemetry.TelemetryInfo{}
+	if err != nil {
+		// write empty output file
+		e := writeProcessOutput(out, nil)
+		if e != nil {
+			logger.Error("error when writing file", zap.Error(e))
+		}
+		if e := (preload_go.MissingLanguageError{}); errors.As(err, &e) {
+			ti.Ti.Language = e.LibraryInfo.Name
+			tc.Incr(ti, "inject.skip", 1, []string{"reason:" + "library_not_installed"})
+			return
+		}
+
+		if e := (preload_go.IgnoreError{}); errors.As(err, &e) {
+			// for performance, only emit telemetry for non-builtin ignores
+			if e.Reason == preload_go.IgnoreReasonBuiltinProc {
+				return
+			}
+			ti.Ti.Language = e.LibraryInfo.Name
+			ti.Ti.TracerVersion = e.LibraryInfo.Version
+			tc.Incr(ti, "inject.skip", 1, []string{"reason:" + e.ReasonTag()})
+			return
+		}
+		if e := (preload_go.InjectError{}); errors.As(err, &e) {
+			ti.Ti.Language = e.LibraryInfo.Name
+			ti.Ti.TracerVersion = e.LibraryInfo.Version
+			ti.Si.Service = e.ServiceInfo.Name
+			ti.Si.Env = e.ServiceInfo.Env
+			ti.Si.Version = e.ServiceInfo.Version
+			tc.Incr(ti, "inject.error", 1, []string{fmt.Sprintf("reason:%v", e)})
+			return
+		}
+		tc.Incr(ti, "inject.error", 1, []string{"reason:none"})
+		return
+	}
+
+	logger.Debug("results", zap.Strings("envs", security.FilterEnvs(preload_go.EnvVarsToString(res.EnvsToUpdate))))
+	ti.Ti = telemetry.TracerInfo{
+		Language:      res.LibraryInfo.Name,
+		TracerVersion: res.LibraryInfo.Version,
+	}
+	ti.Si = telemetry.ServiceInfo{
+		Service: res.ServiceInfo.Name,
+		Env:     res.ServiceInfo.Env,
+		Version: res.ServiceInfo.Version,
+	}
+	// write output file
+	err = writeProcessOutput(out, res.EnvsToUpdate)
+	if err != nil {
+		return fmt.Errorf("error when writing result: %w", err)
+	}
+	tc.Incr(ti, "inject.success", 1, nil)
+	return nil
+}
+
+func writeProcessOutput(w io.Writer, envs []preload_go.EnvVar) error {
+	output, err := msgpack.Marshal(convertEnvVarsToProcessOutput(envs))
+	if err != nil {
+		return err
+	}
+	_, err = w.Write(output)
+	return err
+}
+
+type ProcessOutput struct {
+	Envs []preload_go.Env `msgpack:"envs"`
+}
+
+func convertEnvVarsToProcessOutput(envVars []preload_go.EnvVar) ProcessOutput {
+	envs := make([]preload_go.Env, len(envVars))
+	for i, ev := range envVars {
+		envs[i] = preload_go.Env{
+			Key:   []byte(ev.Key),
+			Value: []byte(ev.Value),
+		}
+	}
+	return ProcessOutput{Envs: envs}
 }
