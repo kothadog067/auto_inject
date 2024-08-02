@@ -231,13 +231,13 @@ func Test_Inject(t *testing.T) {
 			pi:   ProcInfo{Args: []string{"java", "-jar", "myapp.jar"}},
 			ir: InjectResult{
 				EnvsToUpdate: []EnvVar{
+					{Key: "DD_INJECTION_ENABLED", Value: "tracer,service_name"},
+					{Key: "DD_TAGS", Value: "_dd.inject:true"},
+					{Key: "JAVA_TOOL_OPTIONS", Value: javaToolOpts},
 					{Key: "DD_TRACE_ENABLED", Value: "true"},
 					{Key: "DD_LOGS_INJECTION", Value: "true"},
 					{Key: "DD_TRACE_HEALTH_METRICS_ENABLED", Value: "true"},
-					{Key: "DD_TAGS", Value: "_dd.inject:true"},
 					{Key: "DD_SERVICE", Value: "myapp"},
-					{Key: "DD_INJECTION_ENABLED", Value: "tracer,service_name"},
-					{Key: "JAVA_TOOL_OPTIONS", Value: javaToolOpts},
 				},
 				LibraryInfo: LibraryInfo{
 					Name:    "jvm",
@@ -264,12 +264,12 @@ func Test_Inject(t *testing.T) {
 			},
 			ir: InjectResult{
 				EnvsToUpdate: []EnvVar{
+					{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
+					{Key: "DD_TAGS", Value: "_dd.inject:true"},
+					{Key: "JAVA_TOOL_OPTIONS", Value: javaToolOpts},
 					{Key: "DD_TRACE_ENABLED", Value: "true"},
 					{Key: "DD_LOGS_INJECTION", Value: "true"},
 					{Key: "DD_TRACE_HEALTH_METRICS_ENABLED", Value: "true"},
-					{Key: "DD_TAGS", Value: "_dd.inject:true"},
-					{Key: "DD_INJECTION_ENABLED", Value: "tracer,service_name"},
-					{Key: "JAVA_TOOL_OPTIONS", Value: javaToolOpts},
 				},
 				LibraryInfo: LibraryInfo{"jvm", "1.37.0"},
 				ServiceInfo: ServiceInfo{Name: "myapp2"},
@@ -281,12 +281,12 @@ func Test_Inject(t *testing.T) {
 			pi:   ProcInfo{Args: []string{"java", "-jar", "-Ddd.service=myapp2", "myapp.jar"}},
 			ir: InjectResult{
 				EnvsToUpdate: []EnvVar{
+					{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
+					{Key: "DD_TAGS", Value: "_dd.inject:true"},
+					{Key: "JAVA_TOOL_OPTIONS", Value: javaToolOpts},
 					{Key: "DD_TRACE_ENABLED", Value: "true"},
 					{Key: "DD_LOGS_INJECTION", Value: "true"},
 					{Key: "DD_TRACE_HEALTH_METRICS_ENABLED", Value: "true"},
-					{Key: "DD_TAGS", Value: "_dd.inject:true"},
-					{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
-					{Key: "JAVA_TOOL_OPTIONS", Value: javaToolOpts},
 				},
 				LibraryInfo: LibraryInfo{"jvm", "1.37.0"},
 			},
@@ -316,12 +316,12 @@ func Test_Inject(t *testing.T) {
 			}},
 			ir: InjectResult{
 				EnvsToUpdate: []EnvVar{
+					{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
+					{Key: "DD_TAGS", Value: "_dd.inject:true"},
+					{Key: "JAVA_TOOL_OPTIONS", Value: javaToolOpts},
 					{Key: "DD_TRACE_ENABLED", Value: "true"},
 					{Key: "DD_LOGS_INJECTION", Value: "true"},
 					{Key: "DD_TRACE_HEALTH_METRICS_ENABLED", Value: "true"},
-					{Key: "DD_TAGS", Value: "_dd.inject:true"},
-					{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
-					{Key: "JAVA_TOOL_OPTIONS", Value: javaToolOpts},
 				},
 				LibraryInfo: LibraryInfo{"jvm", "1.37.0"},
 			},
@@ -351,13 +351,13 @@ func Test_Inject(t *testing.T) {
 			}},
 			ir: InjectResult{
 				EnvsToUpdate: []EnvVar{
+					{Key: "DD_INJECTION_ENABLED", Value: "tracer,service_name"},
+					{Key: "DD_TAGS", Value: "_dd.inject:true"},
+					{Key: "JAVA_TOOL_OPTIONS", Value: javaToolOpts},
 					{Key: "DD_TRACE_ENABLED", Value: "true"},
 					{Key: "DD_LOGS_INJECTION", Value: "true"},
 					{Key: "DD_TRACE_HEALTH_METRICS_ENABLED", Value: "true"},
-					{Key: "DD_TAGS", Value: "_dd.inject:true"},
 					{Key: "DD_SERVICE", Value: "catalina"},
-					{Key: "DD_INJECTION_ENABLED", Value: "tracer,service_name"},
-					{Key: "JAVA_TOOL_OPTIONS", Value: javaToolOpts},
 				},
 				LibraryInfo: LibraryInfo{
 					Name:    "jvm",

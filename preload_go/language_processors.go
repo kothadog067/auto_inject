@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -584,32 +583,10 @@ func (j Java) Match(_ ConfigProps, pi ProcessInfo) bool {
 	return false
 }
 
-var applicationServerJars = map[string]bool{
-	"jboss-modules.jar": true,
-}
-
-var applicationServerClassNames = map[string]bool{
-	"org.apache.catalina.startup.Bootstrap": true,
-	"weblogic.Server":                       true,
-	"com.ibm.ws.runtime.WsServer":           true,
-	"org.jboss.as.standalone":               true,
-	"org.jboss.as.server":                   true,
-}
-
 func (Java) HasUserDefinedService(args []string, _ []string) bool {
-	// look for the -jar argument, see if what follows it ends in an application server jar
-	// or look for the class name of an application server
-	for i, v := range args {
-		if applicationServerClassNames[v] {
-			return false
-		}
+	for _, v := range args {
 		if strings.HasPrefix(v, "-Ddd.service=") {
 			return true
-		}
-		if v == "-jar" && i+1 < len(args) {
-			if key := path.Base(args[i+1]); applicationServerJars[key] {
-				return true
-			}
 		}
 	}
 	return false

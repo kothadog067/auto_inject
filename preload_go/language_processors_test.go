@@ -883,7 +883,7 @@ func Test_mergedEnvVars(t *testing.T) {
 	}
 }
 
-func TestJava_GenerateDDService(t *testing.T) {
+func TestJava_HasUserDefinedService(t *testing.T) {
 	data := []struct {
 		name   string
 		args   []string
@@ -892,12 +892,12 @@ func TestJava_GenerateDDService(t *testing.T) {
 		{
 			name:   "simple",
 			args:   []string{"java", "-jar", "myapp.jar"},
-			result: true,
+			result: false,
 		},
 		{
 			name:   "broken",
 			args:   []string{"java", "-jar"},
-			result: true,
+			result: false,
 		},
 		{
 			name:   "jboss",
@@ -917,7 +917,7 @@ func TestJava_GenerateDDService(t *testing.T) {
 		{
 			name:   "DD_SERVICE through system property",
 			args:   []string{"java", "-Ddd.service=my-service", "-jar", "myapp.jar"},
-			result: false,
+			result: true,
 		},
 	}
 	for _, d := range data {
