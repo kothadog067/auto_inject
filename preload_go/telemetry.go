@@ -16,12 +16,12 @@ const (
 	InjectorVersion        = UnknownValue
 )
 
-type ContainerEnv string
+type Platform string
 
 const (
-	ContainerEnvNone   ContainerEnv = "host"
-	ContainerEnvDocker ContainerEnv = "docker"
-	ContainerEnvK8s    ContainerEnv = "k8s"
+	PlatformNone   Platform = "host"
+	PlatformDocker Platform = "docker"
+	PlatformK8s    Platform = "k8s"
 )
 
 type TelemetryClientInterface interface {

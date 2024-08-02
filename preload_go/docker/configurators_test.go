@@ -23,7 +23,7 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 	logger := zap.NewNop()
 	ic := preload_go.InjectionConfig{
 		ImmediateTelemetry: true,
-		Platform:           preload_go.ContainerEnvDocker,
+		Platform:           preload_go.PlatformDocker,
 		IgnoredArguments:   preload_go.IgnoredArguments{},
 	}
 	cle := preload_go.NewCommandLineEvaluator(logger, ic)
@@ -221,7 +221,7 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 	ic := preload_go.InjectionConfig{
 		TelemetryURL:       "",
 		ImmediateTelemetry: true,
-		Platform:           preload_go.ContainerEnvDocker,
+		Platform:           preload_go.PlatformDocker,
 		IgnoredArguments:   preload_go.IgnoredArguments{},
 		DebRpmPackagePath:  tmpDir,
 	}

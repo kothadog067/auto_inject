@@ -374,12 +374,12 @@ func writeProcessOutput(w io.Writer, envs []EnvVar) error {
 	return err
 }
 
-func PlatformFromEnv() ContainerEnv {
+func PlatformFromEnv() Platform {
 	if val, ok := os.LookupEnv("DD_INJECT_SENDER_TYPE"); ok {
-		return ContainerEnv(val)
+		return Platform(val)
 	}
 
-	return ContainerEnvNone
+	return PlatformNone
 }
 
 // isUserIgnoredProcess checks the provided filename against the provided ignore patterns

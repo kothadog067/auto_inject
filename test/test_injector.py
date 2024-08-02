@@ -374,7 +374,7 @@ def _ignore_envs(e):
                     "tags": [
                         "language_name:jvm",
                         "injector_version:unknown",
-                        "container_env:host",
+                        "platform:host",
                     ],
                 },
             ],
@@ -455,7 +455,7 @@ def _ignore_envs(e):
             "expected_apm_metrics": [
                 {
                     "name": "inject.success",
-                    "tags": ["language_name:python", "injector_version:unknown"],
+                    "tags": ["language_name:python", "injector_version:unknown", "platform:host"],
                     "application": {
                         "service_name": "unknown",
                         "env": "dev",
@@ -490,7 +490,7 @@ def _ignore_envs(e):
                     "tags": [
                         "language_name:python",
                         "injector_version:unknown",
-                        "container_env:host",
+                        "platform:host",
                     ],
                 },
             ],
@@ -517,7 +517,7 @@ def _ignore_envs(e):
                     "tags": [
                         "language_name:python",
                         "injector_version:unknown",
-                        "container_env:host",
+                        "platform:host",
                     ],
                 },
             ],
@@ -541,7 +541,7 @@ def _ignore_envs(e):
                     "tags": [
                         "language_name:python",
                         "injector_version:unknown",
-                        "container_env:docker",
+                        "platform:docker",
                     ],
                 },
             ],
@@ -562,7 +562,7 @@ def _ignore_envs(e):
             "expected_apm_metrics": [
                 {
                     "name": "inject.success",
-                    "tags": ["language_name:dotnet", "injector_version:unknown"],
+                    "tags": ["language_name:dotnet", "injector_version:unknown", "platform:host"],
                 },
             ],
         },
@@ -587,7 +587,7 @@ def _ignore_envs(e):
                     "tags": [
                         "language_name:nodejs",
                         "injector_version:unknown",
-                        "container_env:host",
+                        "platform:host",
                     ],
                 },
             ],
@@ -623,7 +623,7 @@ def _ignore_envs(e):
                     "tags": [
                         "language_name:ruby",
                         "injector_version:unknown",
-                        "container_env:host",
+                        "platform:host",
                     ],
                 },
             ],
@@ -644,7 +644,7 @@ def _ignore_envs(e):
                     "tags": [
                         "language_name:php",
                         "injector_version:unknown",
-                        "container_env:host",
+                        "platform:host",
                     ],
                 },
             ],
@@ -660,7 +660,7 @@ def _ignore_envs(e):
                     "tags": [
                         "language_name:jvm",
                         "injector_version:unknown",
-                        "container_env:host",
+                        "platform:host",
                     ],
                 },
             ],
@@ -684,7 +684,7 @@ def _ignore_envs(e):
             "expected_apm_metrics": [
                 {
                     "name": "inject.error",
-                    "tags": ["language_name:jvm", "injector_version:unknown"],
+                    "tags": ["language_name:jvm", "injector_version:unknown", "platform:host"],
                     "application": {
                         "service_name": "unknown",
                         "env": "unknown",
@@ -706,6 +706,7 @@ def _ignore_envs(e):
                         "language_name:jvm",
                         "injector_version:unknown",
                         "reason:builtin",
+                        "platform:host",
                     ],
                     "application": {
                         "service_name": "unknown",

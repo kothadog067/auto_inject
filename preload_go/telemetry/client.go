@@ -27,8 +27,6 @@ import (
 	"github.com/datadog/preload_go/telemetry/internal/osinfo"
 )
 
-const DefaultURL = "http://localhost/telemetry/proxy/api/v2/apmtelemetry"
-
 type ClientConfig struct {
 	URL                  string
 	UnixDomainSocketPath string

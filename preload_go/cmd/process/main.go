@@ -88,13 +88,15 @@ func main() {
 
 	// the host injector can be invoked within a docker container if a subprocess is instrumented, in which case
 	// the sender type env var is set to "docker"
-	containerEnv := preload_go.ContainerEnvNone
+	platform := preload_go.PlatformNone
 	if val, ok := os.LookupEnv("DD_INJECT_SENDER_TYPE"); ok {
 		switch val {
 		case "docker":
-			containerEnv = preload_go.ContainerEnvDocker
+			platform = preload_go.PlatformDocker
 		case "k8s":
-			containerEnv = preload_go.ContainerEnvK8s
+			platform = preload_go.PlatformK8s
+		default:
+			logger.Warn("unknown platform", zap.String("platform", val))
 		}
 	}
 
@@ -102,7 +104,7 @@ func main() {
 		logger,
 		[]string{
 			fmt.Sprintf("injector_version:%s", preload_go.InjectorVersion),
-			fmt.Sprintf("container_env:%s", containerEnv),
+			fmt.Sprintf("platform:%s", platform),
 		},
 	)
 	defer func() {
