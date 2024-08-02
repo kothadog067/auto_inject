@@ -178,7 +178,8 @@ func Test_InjectCmd(t *testing.T) {
 			assert.Equal(t, d.err, err)
 
 			var buf bytes.Buffer
-			io.Copy(&buf, r)
+			_, err = io.Copy(&buf, r)
+			assert.NoError(t, err)
 			actual := buf.String()
 
 			assert.Equal(t, d.expectedOut, actual)
@@ -207,7 +208,8 @@ func Test_writeFile(t *testing.T) {
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			r, w, _ := os.Pipe()
-			writeProcessOutput(w, d.outEnvp)
+			err := writeProcessOutput(w, d.outEnvp)
+			assert.NoError(t, err)
 			w.Close()
 
 			var buf bytes.Buffer
@@ -228,7 +230,7 @@ func Test_Inject(t *testing.T) {
 		_ = os.WriteFile(filepath.Join(debRpmTmpDir, lang, "version"), []byte("1.37.0"), 0644)
 	}
 	javaPkgPath := filepath.Join(debRpmTmpDir, "java")
-	javaToolOpts := fmt.Sprintf("-javaagent:%s/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", javaPkgPath)
+	javaToolOpts := fmt.Sprintf("-javaagent:%s/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %%p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %%p\"", javaPkgPath)
 
 	data := []struct {
 		name string

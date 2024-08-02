@@ -364,8 +364,10 @@ def _ignore_envs(e):
                 "DD_SERVICE=myjar",
                 (
                     "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar "
-                    "-XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh "
-                    "-XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"
+                    "-XX:+IgnoreUnrecognizedVMOptions "
+                    "-XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" "
+                    "-XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log "
+                    "-XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\""
                 ),
             ],
             "expected_apm_metrics": [
@@ -395,8 +397,10 @@ def _ignore_envs(e):
                 "DD_SERVICE=catalina",
                 (
                     "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar "
-                    "-XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh "
-                    "-XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"
+                    "-XX:+IgnoreUnrecognizedVMOptions "
+                    "-XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" "
+                    "-XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log "
+                    "-XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\""
                 ),
             ],
         },
@@ -414,8 +418,10 @@ def _ignore_envs(e):
                 "DD_SERVICE=myapp",
                 (
                     "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar "
-                    "-XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh "
-                    "-XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"
+                    "-XX:+IgnoreUnrecognizedVMOptions "
+                    "-XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" "
+                    "-XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log "
+                    "-XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\""
                 ),
             ],
         },
@@ -434,8 +440,10 @@ def _ignore_envs(e):
                 "DD_SERVICE=myapp",
                 (
                     "JAVA_TOOL_OPTIONS=-other_option:other -javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar "
-                    "-XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh "
-                    "-XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"
+                    "-XX:+IgnoreUnrecognizedVMOptions "
+                    "-XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" "
+                    "-XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log "
+                    "-XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\""
                 ),
             ],
         },
@@ -747,7 +755,7 @@ tracing_enabled: false
                 "DD_SERVICE=myjar",
                 "DD_TAGS=_dd.inject:true",
                 "DD_TRACE_ENABLED=false",
-                "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+                "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\"",
             ],
         },
         {
@@ -765,7 +773,7 @@ env: prod
                 "DD_TRACE_ENABLED=true",
                 "DD_TRACE_HEALTH_METRICS_ENABLED=true",
                 # "DD_ENV=prod",  # Bug?
-                "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+                "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\"",
             ],
         },
         {
@@ -781,7 +789,7 @@ config_sources: LOCAL:/etc/datadog-agent/inject/does_not_exist.yaml
                 "DD_TAGS=_dd.inject:true",
                 "DD_TRACE_ENABLED=true",
                 "DD_TRACE_HEALTH_METRICS_ENABLED=true",
-                "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+                "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\"",
             ],
         },
         {
@@ -801,7 +809,7 @@ additional_environment_variables:
                 "DD_INJECTION_ENABLED=tracer,service_name",
                 "DD_SERVICE=myjar",
                 "DD_TAGS=_dd.inject:true",
-                "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+                "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\"",
                 "DD_OTHER_VAL=other",
             ],
         },
@@ -846,7 +854,7 @@ additional_environment_variables:
                 # "DD_TRACE_LOG_LEVEL=debug",  # not supported in java
                 "DD_TRACE_SAMPLE_RATE=0.20",
                 # "DD_TRACE_RATE_LIMIT=80",  # not supported in java
-                "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+                "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\"",
                 "DD_OTHER_VAL=other",
             ],
         },
@@ -994,5 +1002,5 @@ def test_djm_config(library_dockerfile, build_library_image):
         "DD_TAGS=_dd.inject:true",
         "DD_TRACE_AGENT_URL=http://localhost:8126",
         "DD_TRACE_EXPERIMENTAL_LONG_RUNNING_ENABLED=true",
-        "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+        "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\"",
     ]

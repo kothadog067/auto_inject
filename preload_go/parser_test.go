@@ -1,28 +1,10 @@
 package preload_go
 
 import (
-	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 )
-
-func pirComparator(a ProcessInfoResult, b ProcessInfoResult) bool {
-	// take care of the easy stuff
-	if !reflect.DeepEqual(a.Args, b.Args) || a.FileName != b.FileName || a.Found != b.Found {
-		return false
-	}
-	// compare env (add all to set, then remove all from set)
-	am := map[string]string{}
-	for _, v := range a.EnvsToUpdate {
-		am[v.Key] = v.Value
-	}
-	bm := map[string]string{}
-	for _, v := range b.EnvsToUpdate {
-		bm[v.Key] = v.Value
-	}
-	return reflect.DeepEqual(am, bm)
-}
 
 func TestProcessInfo_FileReader(t *testing.T) {
 	data := []struct {

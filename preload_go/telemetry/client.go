@@ -40,7 +40,6 @@ type Client interface {
 type InstruTelClient struct {
 	submitter Submitter
 	seqID     int64
-	logger    *zap.Logger
 	tags      []string
 	reqs      []*Request
 }

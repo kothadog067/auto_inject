@@ -200,18 +200,11 @@ const dotnetSO = "Datadog.Trace.ClrProfiler.Native.so"
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
 func (d DotNet) InstallationLocation() string {
-	updaterPath, err := findUpdaterInstallationLocation(d.ic.InstallerPackagePath, "datadog-apm-library-dotnet", dotnetSO)
-	if err != nil {
-		if !os.IsNotExist(err) {
-			d.logger.Debug("unable to evaluate oci path", zap.Error(err))
-		}
-		path := filepath.Join(d.ic.DebRpmPackagePath, "dotnet")
-		d.logger.Debug("using deb/rpm path", zap.String("path", path))
-		return path
-	}
-	path := updaterPath
-	d.logger.Debug("using oci path", zap.String("path", path))
-	return path
+	return d.ic.findInstallationLocation(
+		d.logger,
+		"datadog-apm-library-dotnet", dotnetSO,
+		"dotnet",
+	)
 }
 
 func (d DotNet) LanguageSupport(_ ProcessInfo) ([]string, error) {
@@ -355,18 +348,11 @@ func (Python) Ignore(args []string, envs []string, ignoredArguments IgnoredArgum
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
 func (p Python) InstallationLocation() string {
-	// Check if updater path exists, use that if possible
-	updaterPath, err := findUpdaterInstallationLocation(p.ic.InstallerPackagePath, "datadog-apm-library-python", "version")
-	if err != nil {
-		if !os.IsNotExist(err) {
-			p.logger.Debug("unable to evaluate oci path", zap.Error(err))
-		}
-		path := filepath.Join(p.ic.DebRpmPackagePath, "python")
-		p.logger.Debug("using deb/rpm path", zap.String("path", path))
-		return path
-	}
-	p.logger.Debug("using updater path", zap.String("path", updaterPath))
-	return updaterPath
+	return p.ic.findInstallationLocation(
+		p.logger,
+		"datadog-apm-library-python", "version",
+		"python",
+	)
 }
 
 // LanguageSupport sets up the environment to make the datadog python library available
@@ -498,18 +484,11 @@ const nodeInitJS = "/node_modules/dd-trace/init.js"
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
 func (n Node) InstallationLocation() string {
-	updaterPath, err := findUpdaterInstallationLocation(n.ic.InstallerPackagePath, "datadog-apm-library-js", nodeInitJS)
-	if err != nil {
-		if !os.IsNotExist(err) {
-			n.logger.Debug("unable to evaluate oci path", zap.Error(err))
-		}
-		path := filepath.Join(n.ic.DebRpmPackagePath, "nodejs")
-		n.logger.Debug("using deb/rpm path", zap.String("path", path))
-		return path
-	}
-	path := updaterPath
-	n.logger.Debug("using oci path", zap.String("path", path))
-	return path
+	return n.ic.findInstallationLocation(
+		n.logger,
+		"datadog-apm-library-js", nodeInitJS,
+		"nodejs", "js",
+	)
 }
 
 func (n Node) LanguageSupport(pi ProcessInfo) ([]string, error) {
@@ -647,6 +626,43 @@ func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 	return IgnoreReasonNone
 }
 
+type installationLocationOptions struct {
+	ic       InjectionConfig
+	pkgName  string
+	fileName string
+
+	debPackageDirs []string
+}
+
+func (ic InjectionConfig) findInstallationLocation(logger *zap.Logger,
+	pkgName, fileName string, debPackageDirs ...string,
+) string {
+	path, err := findUpdaterInstallationLocation(
+		ic.InstallerPackagePath,
+		pkgName,
+		fileName,
+	)
+	if err == nil {
+		logger.Debug("using oci path", zap.String("path", path))
+		return path
+	}
+
+	if !os.IsNotExist(err) {
+		logger.Debug("error evaluating oci path", zap.Error(err))
+	}
+
+	for _, packagePath := range debPackageDirs {
+		path = filepath.Join(ic.DebRpmPackagePath, packagePath)
+		_, err := os.Stat(path)
+		if err == nil {
+			logger.Debug("using deb/rpm path", zap.String("path", path))
+			return path
+		}
+	}
+
+	return path
+}
+
 // resolveAndCheckUpdaterSymLink resolves the symlink and checks if a given file (relative) in the package exists
 func resolveAndCheckUpdaterSymLink(path string, pkgFile string) (string, error) {
 	if _, err := os.Stat(path); err != nil {
@@ -689,26 +705,20 @@ const datadogJavaAgent = "dd-java-agent.jar"
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
 func (j Java) InstallationLocation() string {
-	// Check if updater path exists, use that if possible
-	updaterPath, err := findUpdaterInstallationLocation(j.ic.InstallerPackagePath, "datadog-apm-library-java", datadogJavaAgent)
-	if err != nil {
-		if !os.IsNotExist(err) {
-			j.logger.Debug("unable to evaluate oci path", zap.Error(err))
-		}
-		path := filepath.Join(j.ic.DebRpmPackagePath, "java")
-		j.logger.Debug("using deb/rpm path", zap.String("path", path))
-		return path
-	}
-	path := updaterPath
-	j.logger.Debug("using oci path", zap.String("path", path))
-	return path
+	return j.ic.findInstallationLocation(
+		j.logger,
+		"datadog-apm-library-java", datadogJavaAgent,
+		"java",
+	)
 }
 
 func (j Java) LanguageSupport(pi ProcessInfo) ([]string, error) {
 	return mergedEnvVars(pi.Envs, []envValMerge{
 		{
-			Name:   "JAVA_TOOL_OPTIONS",
-			Val:    fmt.Sprintf("-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", filepath.Join(j.InstallationLocation(), datadogJavaAgent)),
+			Name: "JAVA_TOOL_OPTIONS",
+			// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the crash upload script
+			// having dd_ome_notifier.sh in path argument of -XX:OnOutOfMemory error will trigger generation of OOME notifier script
+			Val:    fmt.Sprintf("-javaagent:%s -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %%p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %%p\"", filepath.Join(j.InstallationLocation(), datadogJavaAgent)),
 			Sep:    " ",
 			MaxLen: 1024,
 		},
@@ -790,8 +800,9 @@ func (BuildPackJava) Names() []string {
 
 func (j BuildPackJava) LanguageSupport(_ ProcessInfo) ([]string, error) {
 	return []string{
-		// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the upload script
-		fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", filepath.Join(j.InstallationLocation(), datadogJavaAgent)),
+		// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the crash upload script
+		// having dd_ome_notifier.sh in path argument of -XX:OnOutOfMemory error will trigger generation of OOME notifier script
+		fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %%p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %%p\"", filepath.Join(j.InstallationLocation(), datadogJavaAgent)),
 	}, nil
 }
 
@@ -867,17 +878,11 @@ func (Ruby) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
 func (r Ruby) InstallationLocation() string {
-	updaterPath, err := findUpdaterInstallationLocation(r.ic.InstallerPackagePath, "datadog-apm-library-ruby", "host_inject.rb")
-	if err != nil {
-		if !os.IsNotExist(err) {
-			r.logger.Debug("unable to evaluate oci path", zap.Error(err))
-		}
-		path := filepath.Join(r.ic.DebRpmPackagePath, "ruby")
-		r.logger.Debug("using deb/rpm path", zap.String("path", path))
-		return path
-	}
-	r.logger.Debug("using oci path", zap.String("path", updaterPath))
-	return updaterPath
+	return r.ic.findInstallationLocation(
+		r.logger,
+		"datadog-apm-library-ruby", "host_inject.rb",
+		"ruby",
+	)
 }
 
 // LanguageSupport sets up the environment to make the datadog ruby library available
@@ -997,17 +1002,11 @@ func (PHP) Ignore(args []string, envs []string, ignoredArguments IgnoredArgument
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
 func (p PHP) InstallationLocation() string {
-	updaterPath, err := findUpdaterInstallationLocation(p.ic.InstallerPackagePath, "datadog-apm-library-php", "version")
-	if err != nil {
-		if !os.IsNotExist(err) {
-			p.logger.Debug("unable to evaluate oci path", zap.Error(err))
-		}
-		path := filepath.Join(p.ic.DebRpmPackagePath, "php")
-		p.logger.Debug("using deb/rpm path", zap.String("path", path))
-		return path
-	}
-	p.logger.Debug("using oci path", zap.String("path", updaterPath))
-	return updaterPath
+	return p.ic.findInstallationLocation(
+		p.logger,
+		"datadog-apm-library-php", "version",
+		"php",
+	)
 }
 
 func (p PHP) LanguageSupport(pi ProcessInfo) ([]string, error) {

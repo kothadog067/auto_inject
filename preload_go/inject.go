@@ -93,12 +93,12 @@ func (ie IgnoreError) Error() string {
 		return fmt.Sprintf("skipping due to user ignore rule for language %s", ie.LibraryInfo.Name)
 	}
 	if ie.Reason == IgnoreReasonBuiltinProc {
-		return fmt.Sprintf("skipping due to builtin process ignore rule")
+		return "skipping due to builtin process ignore rule"
 	}
 	if ie.Reason == IgnoreReasonBuiltin {
-		return fmt.Sprintf("skipping due to builtin ignore rule")
+		return "skipping due to builtin ignore rule"
 	}
-	return fmt.Sprintf("skipping due to unknown reason")
+	return "skipping due to unknown reason"
 }
 
 func (ie IgnoreError) ReasonTag() string {
@@ -468,8 +468,7 @@ func resolveLibraryConfig(logger *zap.Logger, ic InjectionConfig, lp LangProcess
 	}
 
 	// file config overrides default config completely if it's present
-	var cfgFile *LibraryConfig
-	cfgFile = GetLegacyLibraryConfig(logger)
+	cfgFile := GetLegacyLibraryConfig(logger)
 	if cfgFile != nil {
 		cfg.TracingEnabled = cfgFile.Tracing
 		cfg.LogInjection = cfgFile.LogInjection
