@@ -626,14 +626,6 @@ func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 	return IgnoreReasonNone
 }
 
-type installationLocationOptions struct {
-	ic       InjectionConfig
-	pkgName  string
-	fileName string
-
-	debPackageDirs []string
-}
-
 func (ic InjectionConfig) findInstallationLocation(logger *zap.Logger,
 	pkgName, fileName string, debPackageDirs ...string,
 ) string {

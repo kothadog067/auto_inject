@@ -40,7 +40,6 @@ type Client interface {
 type InstruTelClient struct {
 	submitter Submitter
 	seqID     int64
-	tags      []string
 	reqs      []*Request
 }
 

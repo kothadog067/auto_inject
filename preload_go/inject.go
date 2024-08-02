@@ -86,38 +86,35 @@ type IgnoreError struct {
 }
 
 func (ie IgnoreError) Error() string {
-	if ie.Reason == IgnoreReasonUserProc {
-		return fmt.Sprintf("skipping due to user ignore rule for language %s", ie.LibraryInfo.Name)
-	}
-	if ie.Reason == IgnoreReasonUserArg {
-		return fmt.Sprintf("skipping due to user ignore rule for language %s", ie.LibraryInfo.Name)
-	}
-	if ie.Reason == IgnoreReasonBuiltinProc {
+	switch ie.Reason {
+	case IgnoreReasonUserProc:
+		return fmt.Sprintf("skipping due to user ignore proc rule for language %s", ie.LibraryInfo.Name)
+	case IgnoreReasonUserArg:
+		return fmt.Sprintf("skipping due to user ignore arg rule for language %s", ie.LibraryInfo.Name)
+	case IgnoreReasonBuiltinProc:
 		return "skipping due to builtin process ignore rule"
-	}
-	if ie.Reason == IgnoreReasonBuiltin {
+	case IgnoreReasonBuiltin:
 		return "skipping due to builtin ignore rule"
+	default:
+		return "skipping due to unknown reason"
 	}
-	return "skipping due to unknown reason"
 }
 
 func (ie IgnoreError) ReasonTag() string {
-	if ie.Reason == IgnoreReasonUserProc {
+	switch ie.Reason {
+	case IgnoreReasonUserProc:
 		return "user_proc"
-	}
-	if ie.Reason == IgnoreReasonUserArg {
+	case IgnoreReasonUserArg:
 		return "user_args"
-	}
-	if ie.Reason == IgnoreReasonBuiltinProc {
+	case IgnoreReasonBuiltinProc:
 		return "builtin_proc"
-	}
-	if ie.Reason == IgnoreReasonBuiltin {
+	case IgnoreReasonBuiltin:
 		return "builtin"
-	}
-	if ie.Reason == IgnoreReasonAlreadyInstrumented {
+	case IgnoreReasonAlreadyInstrumented:
 		return "already_instrumented"
+	default:
+		return "unknown"
 	}
-	return "unknown"
 }
 
 func InjectCmd(injectArgs []string, envs []string, processOutputWriter io.Writer, ic InjectionConfig, logger *zap.Logger, tc TelemetryClientInterface) (err error) {
