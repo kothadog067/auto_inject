@@ -114,7 +114,7 @@ func main() {
 	cmd := os.Args[1]
 	switch cmd {
 	case "inject":
-		err := preload_go.InjectCmd(os.Args[2:], os.Environ(), cfg, logger, tc)
+		err := preload_go.InjectCmd(os.Args[2:], os.Environ(), os.Stdout, cfg, logger, tc)
 		if err != nil {
 			logger.Error("error injecting", zap.Error(err))
 			exitCode = 1

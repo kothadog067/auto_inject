@@ -139,37 +139,49 @@ func Test_InjectCmdAgentURL(t *testing.T) {
 
 func Test_InjectCmd(t *testing.T) {
 	data := []struct {
-		name     string
-		args     []string
-		env      []string
-		expected []string
-		err      error
+		name        string
+		args        []string
+		env         []string
+		expectedOut string
+		err         error
 	}{
 		{
-			name: "wrong zero args",
-			args: []string{},
-			err:  fmt.Errorf("invalid number of args, at least 2 args (libc, filename) are required; got 0"),
+			name:        "wrong zero args",
+			args:        []string{},
+			expectedOut: "\x81\xa4envs\x90",
+			err:         fmt.Errorf("invalid number of inject args, at least 2 args (libc, execName, args...) are required; got 0 args"),
 		},
 		{
-			name: "wrong one arg",
-			args: []string{"/bin/ls"},
-			err:  fmt.Errorf("invalid number of args, at least 2 args (libc, filename) are required; got 1"),
+			name:        "wrong one arg",
+			args:        []string{"glibc"},
+			expectedOut: "\x81\xa4envs\x90",
+			err:         fmt.Errorf("invalid number of inject args, at least 2 args (libc, execName, args...) are required; got 1 args"),
 		},
 		{
-			name: "ok libc path",
-			args: []string{"glibc:2.35", "/bin/ls"},
-			err:  IgnoreError{Reason: IgnoreReasonBuiltinProc},
+			name:        "ok libc path",
+			args:        []string{"glibc:2.35", "/bin/ls"},
+			expectedOut: "\x81\xa4envs\x90",
+			err:         IgnoreError{Reason: IgnoreReasonBuiltinProc},
 		},
 		{
-			name: "ok libc path args",
-			args: []string{"glibc:2.35", "/bin/ls", "-lah", "/tmp"},
-			err:  IgnoreError{Reason: IgnoreReasonBuiltinProc},
+			name:        "ok libc path args",
+			args:        []string{"glibc:2.35", "/bin/ls", "-lah", "/tmp"},
+			expectedOut: "\x81\xa4envs\x90",
+			err:         IgnoreError{Reason: IgnoreReasonBuiltinProc},
 		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			err := InjectCmd(d.args, d.env, InjectionConfig{}, zap.NewNop(), TestTelemetryClient{})
+			r, w, _ := os.Pipe()
+			err := InjectCmd(d.args, d.env, w, InjectionConfig{}, zap.NewNop(), TestTelemetryClient{})
+			w.Close()
 			assert.Equal(t, d.err, err)
+
+			var buf bytes.Buffer
+			io.Copy(&buf, r)
+			actual := buf.String()
+
+			assert.Equal(t, d.expectedOut, actual)
 		})
 	}
 
@@ -228,7 +240,7 @@ func Test_Inject(t *testing.T) {
 		{
 			name: "java jar",
 			ic:   InjectionConfig{DebRpmPackagePath: debRpmTmpDir},
-			pi:   ProcInfo{Args: []string{"java", "-jar", "myapp.jar"}},
+			pi:   ProcInfo{FileName: "/usr/bin/java", Args: []string{"java", "-jar", "myapp.jar"}},
 			ir: InjectResult{
 				EnvsToUpdate: []EnvVar{
 					{Key: "DD_INJECTION_ENABLED", Value: "tracer,service_name"},
@@ -251,7 +263,7 @@ func Test_Inject(t *testing.T) {
 		{
 			name: "java ignore - version",
 			ic:   InjectionConfig{DebRpmPackagePath: debRpmTmpDir},
-			pi:   ProcInfo{Args: []string{"java", "-version"}},
+			pi:   ProcInfo{FileName: "/usr/bin/java", Args: []string{"java", "-version"}},
 			ir:   InjectResult{EnvsToUpdate: nil},
 			err:  IgnoreError{Reason: IgnoreReasonBuiltin, LibraryInfo: LibraryInfo{Name: "jvm", Version: "1.37.0"}},
 		},
@@ -259,8 +271,9 @@ func Test_Inject(t *testing.T) {
 			name: "java jar DD_SERVICE",
 			ic:   InjectionConfig{DebRpmPackagePath: debRpmTmpDir},
 			pi: ProcInfo{
-				Args: []string{"java", "-jar", "myapp.jar"},
-				Envs: []string{"DD_SERVICE=myapp2"},
+				FileName: "/usr/bin/java",
+				Args:     []string{"java", "-jar", "myapp.jar"},
+				Envs:     []string{"DD_SERVICE=myapp2"},
 			},
 			ir: InjectResult{
 				EnvsToUpdate: []EnvVar{
@@ -278,7 +291,7 @@ func Test_Inject(t *testing.T) {
 		{
 			name: "java jar service java arg",
 			ic:   InjectionConfig{DebRpmPackagePath: debRpmTmpDir},
-			pi:   ProcInfo{Args: []string{"java", "-jar", "-Ddd.service=myapp2", "myapp.jar"}},
+			pi:   ProcInfo{FileName: "/bin/java", Args: []string{"java", "-jar", "-Ddd.service=myapp2", "myapp.jar"}},
 			ir: InjectResult{
 				EnvsToUpdate: []EnvVar{
 					{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
@@ -294,26 +307,28 @@ func Test_Inject(t *testing.T) {
 		{
 			name: "java tomcat should not have env var injected - multi-service",
 			ic:   InjectionConfig{DebRpmPackagePath: debRpmTmpDir},
-			pi: ProcInfo{Args: []string{
-				"/usr/bin/java",
-				"-Djava.util.logging.config.file=testdata/tomcat/conf/logging.properties",
-				"-Djava.util.logging.manager=org.apache.juli.ClassLoaderLogManager",
-				"-Djdk.tls.ephemeralDHKeySize=2048",
-				"-Djava.protocol.handler.pkgs=org.apache.catalina.webresources",
-				"-Dorg.apache.catalina.security.SecurityListener.UMASK=0027",
-				"--add-opens=java.base/java.lang=ALL-UNNAMED",
-				"--add-opens=java.base/java.io=ALL-UNNAMED",
-				"--add-opens=java.base/java.util=ALL-UNNAMED",
-				"--add-opens=java.base/java.util.concurrent=ALL-UNNAMED",
-				"--add-opens=java.rmi/sun.rmi.transport=ALL-UNNAMED",
-				"-classpath",
-				"testdata/tomcat/bin/bootstrap.jar:testdata/tomcat/bin/tomcat-juli.jar",
-				"-Dcatalina.base=testdata/tomcat",
-				"-Dcatalina.home=testdata/tomcat",
-				"-Djava.io.tmpdir=testdata/tomcat/temp",
-				"org.apache.catalina.startup.Bootstrap",
-				"start",
-			}},
+			pi: ProcInfo{
+				FileName: "/usr/bin/java",
+				Args: []string{
+					"java",
+					"-Djava.util.logging.config.file=testdata/tomcat/conf/logging.properties",
+					"-Djava.util.logging.manager=org.apache.juli.ClassLoaderLogManager",
+					"-Djdk.tls.ephemeralDHKeySize=2048",
+					"-Djava.protocol.handler.pkgs=org.apache.catalina.webresources",
+					"-Dorg.apache.catalina.security.SecurityListener.UMASK=0027",
+					"--add-opens=java.base/java.lang=ALL-UNNAMED",
+					"--add-opens=java.base/java.io=ALL-UNNAMED",
+					"--add-opens=java.base/java.util=ALL-UNNAMED",
+					"--add-opens=java.base/java.util.concurrent=ALL-UNNAMED",
+					"--add-opens=java.rmi/sun.rmi.transport=ALL-UNNAMED",
+					"-classpath",
+					"testdata/tomcat/bin/bootstrap.jar:testdata/tomcat/bin/tomcat-juli.jar",
+					"-Dcatalina.base=testdata/tomcat",
+					"-Dcatalina.home=testdata/tomcat",
+					"-Djava.io.tmpdir=testdata/tomcat/temp",
+					"org.apache.catalina.startup.Bootstrap",
+					"start",
+				}},
 			ir: InjectResult{
 				EnvsToUpdate: []EnvVar{
 					{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
@@ -329,26 +344,28 @@ func Test_Inject(t *testing.T) {
 		{
 			name: "java tomcat (app not present) should have env var injected",
 			ic:   InjectionConfig{DebRpmPackagePath: debRpmTmpDir},
-			pi: ProcInfo{Args: []string{
-				"/usr/bin/java",
-				"-Djava.util.logging.config.file=testdata/tomcat/conf/logging.properties",
-				"-Djava.util.logging.manager=org.apache.juli.ClassLoaderLogManager",
-				"-Djdk.tls.ephemeralDHKeySize=2048",
-				"-Djava.protocol.handler.pkgs=org.apache.catalina.webresources",
-				"-Dorg.apache.catalina.security.SecurityListener.UMASK=0027",
-				"--add-opens=java.base/java.lang=ALL-UNNAMED",
-				"--add-opens=java.base/java.io=ALL-UNNAMED",
-				"--add-opens=java.base/java.util=ALL-UNNAMED",
-				"--add-opens=java.base/java.util.concurrent=ALL-UNNAMED",
-				"--add-opens=java.rmi/sun.rmi.transport=ALL-UNNAMED",
-				"-classpath",
-				"testdata/tomcat/bin/bootstrap.jar:testdata/tomcat2/bin/tomcat-juli.jar",
-				"-Dcatalina.base=testdata2/tomcat",
-				"-Dcatalina.home=testdata2/tomcat",
-				"-Djava.io.tmpdir=testdata2/tomcat/temp",
-				"org.apache.catalina.startup.Bootstrap",
-				"start",
-			}},
+			pi: ProcInfo{
+				FileName: "/usr/bin/java",
+				Args: []string{
+					"java",
+					"-Djava.util.logging.config.file=testdata/tomcat/conf/logging.properties",
+					"-Djava.util.logging.manager=org.apache.juli.ClassLoaderLogManager",
+					"-Djdk.tls.ephemeralDHKeySize=2048",
+					"-Djava.protocol.handler.pkgs=org.apache.catalina.webresources",
+					"-Dorg.apache.catalina.security.SecurityListener.UMASK=0027",
+					"--add-opens=java.base/java.lang=ALL-UNNAMED",
+					"--add-opens=java.base/java.io=ALL-UNNAMED",
+					"--add-opens=java.base/java.util=ALL-UNNAMED",
+					"--add-opens=java.base/java.util.concurrent=ALL-UNNAMED",
+					"--add-opens=java.rmi/sun.rmi.transport=ALL-UNNAMED",
+					"-classpath",
+					"testdata/tomcat/bin/bootstrap.jar:testdata/tomcat2/bin/tomcat-juli.jar",
+					"-Dcatalina.base=testdata2/tomcat",
+					"-Dcatalina.home=testdata2/tomcat",
+					"-Djava.io.tmpdir=testdata2/tomcat/temp",
+					"org.apache.catalina.startup.Bootstrap",
+					"start",
+				}},
 			ir: InjectResult{
 				EnvsToUpdate: []EnvVar{
 					{Key: "DD_INJECTION_ENABLED", Value: "tracer,service_name"},

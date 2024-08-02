@@ -100,10 +100,16 @@ func Test_CLI(t *testing.T) {
 		},
 		{
 			name:     "inject subcommand",
-			args:     []string{"inject", "glibc", "java", "-version"},
+			args:     []string{"inject", "glibc", "/usr/bin/java", "java", "-version"},
 			exitCode: 0,
 			// no envs expected since java -version shouldn't be instrumented
 			stdout: "\x81\xa4envs\x90",
+		},
+		{
+			name:     "bad subcommand",
+			args:     []string{"inject", "glibc", "java", "-version"},
+			exitCode: 0,
+			stdout:   "\x81\xa4envs\x90",
 		},
 	}
 	for _, tt := range data {

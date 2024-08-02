@@ -120,22 +120,25 @@ func (ie IgnoreError) ReasonTag() string {
 	return "unknown"
 }
 
-func InjectCmd(args []string, envs []string, ic InjectionConfig, logger *zap.Logger, tc TelemetryClientInterface) (err error) {
-	if len(args) < 2 {
-		return fmt.Errorf("invalid number of args, at least 2 args (libc, filename) are required; got %d", len(args))
-	}
-	libc := LibC(args[0])
-	processOutputWriter := os.Stdout
-	logger.Debug("input", zap.Strings("args", args), zap.String("libc", string(libc)), zap.Strings("envs", security.FilterEnvs(envs)))
-
-	var inArgs []string
-	if len(args) > 2 {
-		inArgs = args[2:]
+func InjectCmd(injectArgs []string, envs []string, processOutputWriter io.Writer, ic InjectionConfig, logger *zap.Logger, tc TelemetryClientInterface) (err error) {
+	if len(injectArgs) < 2 {
+		e := writeProcessOutput(processOutputWriter, nil)
+		if e != nil {
+			logger.Error("error when writing file", zap.Error(e))
+		}
+		return fmt.Errorf("invalid number of inject args, at least 2 args (libc, execName, args...) are required; got %d args", len(injectArgs))
 	}
 
-	res, err := Inject(logger, ic, ProcInfo{FileName: args[1], Args: inArgs, Envs: envs, Libc: libc})
+	libc := LibC(injectArgs[0])
+	execName := injectArgs[1]
+	var procArgs []string
+	if len(injectArgs) >= 2 {
+		procArgs = injectArgs[2:]
+	}
+	logger.Debug("input", zap.String("execName", execName), zap.Strings("args", procArgs), zap.String("libc", string(libc)), zap.Strings("envs", security.FilterEnvs(envs)))
+
+	res, err := Inject(logger, ic, ProcInfo{FileName: execName, Args: procArgs, Envs: envs, Libc: libc})
 	ti := telemetry.TelemetryInfo{}
-
 	if err != nil {
 		// write empty output file
 		e := writeProcessOutput(processOutputWriter, nil)
@@ -540,7 +543,7 @@ func filterDDEnvs(envs []AdditionalEnvironmentVariable) []string {
 func matchProcessor(processors []LangProcessor, pi ProcInfo) (LangProcessor, bool) {
 	for _, p := range processors {
 		// TODO: fix configprops
-		if p.Match(ConfigProps{}, ProcessInfo{Libc: pi.Libc, FileName: pi.Args[0], Args: pi.Args, Envs: pi.Envs, FindFile: findFile}) {
+		if p.Match(ConfigProps{}, ProcessInfo{Libc: pi.Libc, FileName: pi.FileName, Args: pi.Args, Envs: pi.Envs, FindFile: findFile}) {
 			return p, true
 		}
 	}
