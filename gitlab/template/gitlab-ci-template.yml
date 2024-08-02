@@ -9,8 +9,6 @@ variables:
   AGENT_BUILDIMAGE_VERSION: v27950662-17e84032
   INJECT_VERSION: 
     description: "Specify the datadog-apm-inject version"
-  ALL_PACKAGE_VERSION:
-    description: "Specify datadog-apm-library-all version"
   AUTO_RELEASE_STAGING: "false"
   AUTO_RELEASE_PROD_BETA: "false"
   AUTO_RELEASE_PROD_STABLE: "false"
@@ -28,9 +26,10 @@ default:
   stage: build
   variables:
     FF_KUBERNETES_HONOR_ENTRYPOINT: 1
-    RUST_INSTALL_PATH: "/opt/datadog/apm"
-    C_BUILD_OPTIONS: "-DLAUNCHER_PRELOAD_PATH='\"/opt/datadog/apm/inject/glibc-launcher.preload.so\"' -DMUSL_LAUNCHER_PRELOAD_PATH='\"/opt/datadog/apm/inject/musl-launcher.preload.so\"'"
-    ARCH: amd64
+    # Install path is different for oci-based installs, override it
+    GO_BUILD_OPTIONS: "-ldflags \"-X github.com/datadog/preload_go.BaseApmPath=/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1 -X github.com/datadog/preload_go.InjectorVersion=${INJECT_VERSION}\""
+    RUST_INSTALL_PATH: "/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1"
+    C_BUILD_OPTIONS: "-DLAUNCHER_PRELOAD_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1/inject/glibc-launcher.preload.so\"' -DMUSL_LAUNCHER_PRELOAD_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1/inject/musl-launcher.preload.so\"'"
   tags: [ "arch:amd64" ]
   script:
     - cd preload_go
@@ -57,7 +56,8 @@ default:
   stage: build
   variables:
     FF_KUBERNETES_HONOR_ENTRYPOINT: 1
-    RUST_INSTALL_PATH: "/opt/datadog/apm"
+    # Install path is different for oci-based installs, override it
+    RUST_INSTALL_PATH: "/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1"
     ARCH: amd64
   tags: [ "arch:amd64" ]
   script:
@@ -72,101 +72,49 @@ default:
       - preload_go/musl-launcher.preload.so
       - $ARCH/preload_go/musl-launcher.preload.so
 
+build-library-x64:
+  extends: .build-library
+  tags: [ "arch:amd64" ]
+  rules:
+    - if: $INJECT_VERSION
+      when: on_success
+    - if: $CI_COMMIT_TAG =~ /^inject.*/
+      when: on_success
+    - when: manual
+      allow_failure: true
+  image: $CI_DOCKER_IMAGE_BASE/rpm-x64:$PROMOTION_TAG
+  variables:
+    ARCH: amd64
+
+build-library-arm64:
+  extends: .build-library
+  tags: [ "arch:arm64" ]
+  rules:
+    - if: $INJECT_VERSION
+      when: on_success
+    - if: $CI_COMMIT_TAG =~ /^inject.*/
+      when: on_success
+    - when: manual
+      allow_failure: true
+  image: $CI_DOCKER_IMAGE_BASE/rpm-arm64:$PROMOTION_TAG
+  variables:
+    ARCH: arm64
+
 build-library-musl-x64:
   extends: .build-library-musl
   tags: [ "arch:amd64" ]
+  rules:
+    - if: $INJECT_VERSION
+      when: on_success
+    - if: $CI_COMMIT_TAG =~ /^inject.*/
+      when: on_success
+    - when: manual
+      allow_failure: true
   image: $CI_DOCKER_IMAGE_BASE/musl-x64:$PROMOTION_TAG
   variables:
     ARCH: amd64
 
 build-library-musl-arm64:
-  extends: .build-library-musl
-  tags: [ "arch:arm64" ]
-  image: $CI_DOCKER_IMAGE_BASE/musl-arm64:$PROMOTION_TAG
-  variables:
-    ARCH: arm64
-
-build-library-deb-x64:
-  extends: .build-library
-  tags: [ "arch:amd64" ]
-  image: $CI_DOCKER_IMAGE_BASE/deb-x64:$PROMOTION_TAG
-  variables:
-    ARCH: amd64
-
-build-library-rpm-x64:
-  extends: .build-library
-  tags: [ "arch:amd64" ]
-  image: $CI_DOCKER_IMAGE_BASE/rpm-x64:$PROMOTION_TAG
-  variables:
-    ARCH: amd64
-
-build-library-deb-arm64:
-  extends: .build-library
-  tags: [ "arch:arm64" ]
-  image: $CI_DOCKER_IMAGE_BASE/deb-arm64:$PROMOTION_TAG
-  variables:
-    ARCH: arm64
-
-build-library-rpm-arm64:
-  extends: .build-library
-  tags: [ "arch:arm64" ]
-  image: $CI_DOCKER_IMAGE_BASE/rpm-arm64:$PROMOTION_TAG
-  variables:
-    ARCH: arm64
-
-build-library-oci-x64:
-  extends: .build-library
-  tags: [ "arch:amd64" ]
-  rules:
-    - if: $INJECT_VERSION
-      when: on_success
-    - if: $CI_COMMIT_TAG =~ /^inject.*/
-      when: on_success
-    - when: manual
-      allow_failure: true
-  image: $CI_DOCKER_IMAGE_BASE/rpm-x64:$PROMOTION_TAG
-  variables:
-    # Install path is different for oci-based installs, override it
-    GO_BUILD_OPTIONS: "-ldflags \"-X github.com/datadog/preload_go.BaseApmPath=/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1 -X github.com/datadog/preload_go.InjectorVersion=${INJECT_VERSION}\""
-    RUST_INSTALL_PATH: "/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1"
-    C_BUILD_OPTIONS: "-DLAUNCHER_PRELOAD_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1/inject/glibc-launcher.preload.so\"' -DMUSL_LAUNCHER_PRELOAD_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1/inject/musl-launcher.preload.so\"'"
-    ARCH: amd64
-
-build-library-oci-arm64:
-  extends: .build-library
-  tags: [ "arch:arm64" ]
-  rules:
-    - if: $INJECT_VERSION
-      when: on_success
-    - if: $CI_COMMIT_TAG =~ /^inject.*/
-      when: on_success
-    - when: manual
-      allow_failure: true
-  image: $CI_DOCKER_IMAGE_BASE/rpm-arm64:$PROMOTION_TAG
-  variables:
-    # Install path is different for oci-based installs, override it
-    GO_BUILD_OPTIONS: "-ldflags \"-X github.com/datadog/preload_go.BaseApmPath=/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1 -X github.com/datadog/preload_go.InjectorVersion=${INJECT_VERSION}\""
-    RUST_INSTALL_PATH: "/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1"
-    C_BUILD_OPTIONS: "-DLAUNCHER_PRELOAD_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1/inject/glibc-launcher.preload.so\"' -DMUSL_LAUNCHER_PRELOAD_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1/inject/musl-launcher.preload.so\"'"
-    ARCH: arm64
-
-build-library-oci-musl-x64:
-  extends: .build-library-musl
-  tags: [ "arch:amd64" ]
-  rules:
-    - if: $INJECT_VERSION
-      when: on_success
-    - if: $CI_COMMIT_TAG =~ /^inject.*/
-      when: on_success
-    - when: manual
-      allow_failure: true
-  image: $CI_DOCKER_IMAGE_BASE/musl-x64:$PROMOTION_TAG
-  variables:
-    # Install path is different for oci-based installs, override it
-    RUST_INSTALL_PATH: "/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1"
-    ARCH: amd64
-
-build-library-oci-musl-arm64:
   extends: .build-library-musl
   tags: [ "arch:arm64" ]
   rules:
@@ -183,35 +131,9 @@ build-library-oci-musl-arm64:
     ARCH: arm64
 
 package-auto-inject:
-  extends: .package
-  needs: [ build-library-deb-x64, build-library-rpm-x64, build-library-musl-x64 ]
-  rules:
-    - if: $INJECT_VERSION
-      when: on_success
-    - if: $CI_COMMIT_TAG =~ /^inject.*/
-      when: on_success
-    - when: manual
-      allow_failure: true
-  script:
-    - ./build_inject_packages.sh
-
-package-auto-inject-arm:
-  extends: .package-arm
-  needs: [ build-library-deb-arm64, build-library-rpm-arm64, build-library-musl-arm64 ]
-  rules:
-    - if: $INJECT_VERSION
-      when: on_success
-    - if: $CI_COMMIT_TAG =~ /^inject.*/
-      when: on_success
-    - when: manual
-      allow_failure: true
-  script:
-    - ./build_inject_packages.sh
-
-package-auto-inject-oci:
   stage: package
   extends: .package-oci
-  needs: [ build-library-oci-x64, build-library-oci-musl-x64 ]
+  needs: [ build-library-x64, build-library-musl-x64 ]
   rules:
     - if: $INJECT_VERSION
       when: on_success
@@ -225,10 +147,10 @@ package-auto-inject-oci:
   script:
     - ./build_inject_packages_oci.sh
 
-package-auto-inject-oci-arm:
+package-auto-inject-arm:
   stage: package
   extends: .package-oci
-  needs: [ build-library-oci-arm64, build-library-oci-musl-arm64 ]
+  needs: [ build-library-arm64, build-library-musl-arm64 ]
   rules:
     - if: $INJECT_VERSION
       when: on_success
@@ -246,7 +168,7 @@ package-docker:
   image: registry.ddbuild.io/images/ci_docker_base
   tags: ["runner:docker"]
   stage: package
-  needs: [ build-library-oci-arm64, build-library-oci-musl-arm64, build-library-oci-x64, build-library-oci-musl-x64 ]
+  needs: [ build-library-arm64, build-library-musl-arm64, build-library-x64, build-library-musl-x64 ]
   rules:
     - if: $INJECT_VERSION
       when: on_success
@@ -261,7 +183,7 @@ package-docker:
 oci-internal-publish:
   extends: .oci-internal-publish
   stage: package
-  needs: [ package-auto-inject-oci, package-auto-inject-oci-arm ]
+  needs: [ package-auto-inject, package-auto-inject-arm ]
   rules:
     - if: $INJECT_VERSION
       when: on_success
@@ -393,23 +315,10 @@ onboarding_tests_chaos:
     - ./build.sh -i runner
     - timeout 3600s ./run.sh $SCENARIO --vm-weblog test-app-${TEST_LIBRARY} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws
 
-package-all-package:
-  extends: .package
-  script:
-    - ./build_meta_package.sh
-  rules:
-    - if: $ALL_PACKAGE_VERSION
-      when: on_success
-    - if: $CI_COMMIT_TAG =~ /^all.*/
-      when: on_success
-    - when: manual
-      allow_failure: true
-
 .release-package:
-  parallel:
-    matrix:
-      - PRODUCT_NAME: [ auto_inject, auto_inject-all ]
-  needs: [ package-auto-inject-arm, package-auto-inject, package-auto-inject-oci, package-auto-inject-oci-arm ]
+  variables:
+    PRODUCT_NAME: auto_inject
+  needs: [ package-auto-inject, package-auto-inject-arm ]
   rules:
     - if: $INJECT_VERSION
       when: manual
