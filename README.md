@@ -81,8 +81,7 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-
-### Running the tests
+### Running the integration tests
 
 ```bash
 # run all tests
@@ -91,6 +90,26 @@ pytest -v -n auto
 pytest -vv -k test_java
 # run particular parameterized test
 pytest -vv -k test_injection -k java_default_config-ubuntu
+```
+
+### Running the docker tests
+
+If on macOS, launch the Docker app -> Docker Engine and add:
+
+```json
+  "runtimes": {
+    "dd-shim": {
+      "path": "/Path/to/auto_inject/test/ddrunc"
+    }
+  }
+```
+and reload docker.
+
+
+From the root of the repository run:
+
+```bash
+./test/docker-integration-test.sh
 ```
 
 ## Release OCI
