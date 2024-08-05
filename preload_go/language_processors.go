@@ -907,10 +907,34 @@ func (r Ruby) LanguageSupport(pi ProcessInfo) ([]string, error) {
 
 			ENV['GEM_PATH']=Gem.path.join(":")
 	*/
+
+	var (
+		path              string
+		found             bool
+		possibleLocations = []string{"auto_inject", "host_inject"}
+	)
+
+	rootDir := r.InstallationLocation()
+	for _, fileName := range possibleLocations {
+		path = filepath.Join(rootDir, fileName)
+		if pi.FileExists(path + ".rb") {
+			found = true
+			break
+		}
+	}
+
+	if !found {
+		return nil, fmt.Errorf(
+			"could not find ruby inject file checked=[%v] in root=%s",
+			possibleLocations,
+			rootDir,
+		)
+	}
+
 	return mergedEnvVars(pi.Envs, []envValMerge{
 		{
 			Name: "RUBYOPT",
-			Val:  fmt.Sprintf("-r%s/host_inject", r.InstallationLocation()),
+			Val:  "-r" + path,
 			Sep:  " ",
 		},
 	})

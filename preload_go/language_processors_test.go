@@ -1222,31 +1222,66 @@ func Test_NodejsLanguageSupport(t *testing.T) {
 func Test_RubyLanguageSupport(t *testing.T) {
 	ic := InjectConfig{InstallerPackagePath: os.TempDir()}
 	ruby := Ruby{logger: zap.NewNop(), ic: ic}
+	location := ruby.InstallationLocation()
 	data := []struct {
-		name string
-		env  []string
-		out  []string
+		name           string
+		injectorAtPath string
+		err            bool
+		env            []string
+		out            []string
 	}{
 		{
-			name: "empty env",
-			env:  []string{},
+			name:           "empty env",
+			env:            []string{},
+			injectorAtPath: "host_inject.rb",
 			out: []string{
-				fmt.Sprintf("RUBYOPT=-r%s/host_inject", ruby.InstallationLocation()),
+				fmt.Sprintf("RUBYOPT=-r%s/host_inject", location),
 			},
 		},
 		{
-			name: "existing ruby opt",
-			env: []string{
-				"RUBYOPT=-W0",
-			},
+			name:           "existing ruby opt",
+			env:            []string{"RUBYOPT=-W0"},
+			injectorAtPath: "host_inject.rb",
 			out: []string{
-				fmt.Sprintf("RUBYOPT=-W0 -r%s/host_inject", ruby.InstallationLocation()),
+				fmt.Sprintf("RUBYOPT=-W0 -r%s/host_inject", location),
+			},
+		},
+		{
+			name: "non-existent path",
+			err:  true,
+		},
+		{
+			name:           "can find file in auto_inject",
+			injectorAtPath: "auto_inject.rb",
+			out: []string{
+				fmt.Sprintf("RUBYOPT=-r%s/auto_inject", location),
 			},
 		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result, _ := ruby.LanguageSupport(ProcessInfo{Envs: d.env})
+			result, err := ruby.LanguageSupport(ProcessInfo{
+				Envs: d.env,
+				FindFile: func(path string) (io.ReadCloser, bool) {
+					if atPath := location + "/" + d.injectorAtPath; path == atPath {
+						return io.NopCloser(strings.NewReader("exists")), true
+					}
+
+					return nil, false
+				},
+			})
+			if d.err {
+				if err == nil {
+					t.Error("expected error")
+				}
+				return
+			}
+
+			if err != nil {
+				t.Errorf("unexpected error: %v", err)
+				return
+			}
+
 			if diff := cmp.Diff(result, d.out); diff != "" {
 				t.Error(diff)
 			}

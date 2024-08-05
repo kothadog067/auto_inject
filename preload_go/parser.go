@@ -24,6 +24,22 @@ type ProcessInfo struct {
 	FindFile FileFinder
 }
 
+func (pi ProcessInfo) FileExists(path string) bool {
+	find := pi.FindFile
+	if find == nil {
+		find = findFile
+	}
+
+	r, found := find(path)
+	if !found {
+		return false
+	}
+
+	defer r.Close()
+
+	return found
+}
+
 func findFile(fileName string) (io.ReadCloser, bool) {
 	f, err := os.Open(fileName)
 	if err != nil {
