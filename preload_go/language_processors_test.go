@@ -13,6 +13,32 @@ import (
 	"github.com/google/go-cmp/cmp"
 )
 
+func Test_LangPanics(t *testing.T) {
+	logger := zap.NewNop()
+	ic := InjectConfig{}
+	for _, p := range []LangProcessor{
+		DotNet{logger, ic},
+		Python{logger, ic},
+		Java{logger, ic},
+		Ruby{logger, ic},
+		Node{logger, ic},
+		PHP{logger, ic},
+	} {
+		t.Run(p.Name(), func(t *testing.T) {
+			defer func() {
+				if r := recover(); r != nil {
+					t.Errorf("Ignore() should not panic")
+				}
+			}()
+
+			_ = p.Ignore(nil, nil, IgnoredArguments{}, func(string) (io.ReadCloser, bool) {
+				return nil, false
+			})
+
+		})
+	}
+}
+
 func Test_buildTraceHeaderTags(t *testing.T) {
 	data := []struct {
 		name string

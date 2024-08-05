@@ -27,8 +27,23 @@ const (
 //go:generate go run ../deny_builder
 
 func main() {
-	exitCode := 0           // default state
+	var (
+		exitCode int
+		logger   *zap.Logger
+	)
+
 	defer os.Exit(exitCode) // runs last
+	defer func() {
+		if err := recover(); err != nil {
+			exitCode = 1
+			if logger != nil {
+				logger.Debug("panic", zap.Any("err", err))
+			} else {
+				fmt.Fprintf(os.Stderr, "panic: %+v", err)
+			}
+		}
+	}()
+
 	cfg := preload_go.GetConfig("/etc/datadog-agent/inject/host_config.yaml")
 
 	// if the debug, output paths or ignored processes environment variables are set (most likely

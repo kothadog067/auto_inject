@@ -110,7 +110,7 @@ func (DotNet) GenerateDDService([]string, []string) bool {
 
 const datadogDotNetInstrumented = "Datadog.Trace.ClrProfiler.Native"
 
-func (DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
+func (d DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
 	// if it's just the word `dotnet` by itself, don't instrument
 	if len(args) == 1 && args[0] == "dotnet" {
 		return true
@@ -144,6 +144,7 @@ func (DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArgum
 	}
 
 	if len(args) > 1 {
+
 		// Ignore only if the first arg match with the ignore list
 		if ignoreArgs[args[1]] {
 			return true
@@ -162,25 +163,29 @@ func (DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArgum
 			}
 		}
 	}
-	// does the binary contain the string Datadog.Trace.ClrProfiler.Native (this should cover all single-file deployments)
-	// if so, it's already instrumented with Datadog, ignore the process
-	if f, ok := findFile(args[0]); ok {
-		defer f.Close()
-		offset, err := reader.Index(f, datadogDotNetInstrumented)
-		if offset != -1 && err == nil {
-			return true
-		}
-	}
 
-	// check if there's a .dll in the directory with the same name as the binary used to launch it
-	// if so, check if it has the Datadog.Trace.ClrProfiler.Native string
-	// if so, it's already instrumented with Datadog, ignore the process
-	if f, ok := findFile(args[0] + ".dll"); ok {
-		defer f.Close()
-		offset, err := reader.Index(f, datadogDotNetInstrumented)
-		if offset != -1 && err == nil {
-			return true
+	if len(args) >= 1 {
+		// does the binary contain the string Datadog.Trace.ClrProfiler.Native (this should cover all single-file deployments)
+		// if so, it's already instrumented with Datadog, ignore the process
+		if f, ok := findFile(args[0]); ok {
+			defer f.Close()
+			offset, err := reader.Index(f, datadogDotNetInstrumented)
+			if offset != -1 && err == nil {
+				return true
+			}
 		}
+
+		// check if there's a .dll in the directory with the same name as the binary used to launch it
+		// if so, check if it has the Datadog.Trace.ClrProfiler.Native string
+		// if so, it's already instrumented with Datadog, ignore the process
+		if f, ok := findFile(args[0] + ".dll"); ok {
+			defer f.Close()
+			offset, err := reader.Index(f, datadogDotNetInstrumented)
+			if offset != -1 && err == nil {
+				return true
+			}
+		}
+
 	}
 
 	// does the application folder contain the file Datadog.Trace.dll (this should cover "classic" deployments)
