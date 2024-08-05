@@ -212,61 +212,28 @@ func (d DotNet) LanguageSupport(_ ProcessInfo) ([]string, error) {
 	}, nil
 }
 
-func (DotNet) Configuration(config LibraryConfig) []string {
-	var outEnv []string
-
-	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.Tracing)
-	outEnv = checkAddVal(outEnv, "DD_LOGS_INJECTION", config.LogInjection)
-	// config.HealthMetrics not supported in .net
-	outEnv = checkAddVal(outEnv, "DD_RUNTIME_METRICS_ENABLED", config.RuntimeMetrics)
-
-	outEnv = checkAddFloat(outEnv, "DD_TRACE_SAMPLE_RATE", config.TracingSamplingRate)
-	outEnv = checkAddVal(outEnv, "DD_TRACE_RATE_LIMIT", config.TracingRateLimit)
-
-	outEnv = checkAddStringSlice(outEnv, "DD_TAGS", config.TracingTags, ",")
-
-	if config.TracingServiceMapping != nil {
-		outEnv = append(outEnv, fmt.Sprintf("DD_TRACE_SERVICE_MAPPING=%s", buildTraceServiceMapping(config.TracingServiceMapping)))
+func (DotNet) LibraryConfigurationSupport() LibraryConfigurationSupport {
+	return LibraryConfigurationSupport{
+		UseAdditionalEnvironmentVariables: true,
+		Fields: LibraryConfigurationSupportFields{
+			libraryConfigFieldTracingEnabled:                 supportedField("DD_TRACE_ENABLED"),
+			libraryConfigFieldLogInjection:                   supportedField("DD_LOGS_INJECTION"),
+			libraryConfigFieldHealthMetrics:                  unsupportedField(),
+			libraryConfigFieldRuntimeMetrics:                 supportedField("DD_RUNTIME_METRICS_ENABLED"),
+			libraryConfigFieldTracingSamplingRate:            supportedField("DD_TRACE_SAMPLE_RATE"),
+			libraryConfigFieldTracingRateLimit:               supportedField("DD_TRACE_RATE_LIMIT"),
+			libraryConfigFieldTracingTags:                    supportedField("DD_TAGS"),
+			libraryConfigFieldTracingServiceMapping:          supportedField("DD_TRACE_SERVICE_MAPPING"),
+			libraryConfigFieldTracingAgentTimeout:            unsupportedField(),
+			libraryConfigFieldTracingHeaderTags:              supportedField("DD_TRACE_HEADER_TAGS"),
+			libraryConfigFieldTracingPartialFlushMinSpans:    supportedField("DD_TRACE_PARTIAL_FLUSH_MIN_SPANS"),
+			libraryConfigFieldTracingDebug:                   supportedField("DD_TRACE_DEBUG"),
+			libraryConfigFieldTracingLogLevel:                unsupportedField(),
+			libraryConfigFieldTracingMethods:                 supportedField("DD_TRACE_METHODS"),
+			libraryConfigFieldTracingPropagationStyleInject:  supportedField("DD_PROPAGATION_STYLE_INJECT"),
+			libraryConfigFieldTracingPropagationStyleExtract: supportedField("DD_PROPAGATION_STYLE_EXTRACT"),
+		},
 	}
-
-	// config.TracingAgentTimeout not supported in .net
-
-	if config.TracingHeaderTags != nil {
-		outEnv = append(outEnv, fmt.Sprintf("DD_TRACE_HEADER_TAGS=%s", buildTraceHeaderTags(config.TracingHeaderTags)))
-	}
-
-	outEnv = checkAddVal(outEnv, "DD_TRACE_PARTIAL_FLUSH_MIN_SPANS", config.TracingPartialFlushMinSpans)
-	outEnv = checkAddVal(outEnv, "DD_TRACE_DEBUG", config.TracingDebug)
-
-	// config.TracingLogLevel not supported in .net
-
-	outEnv = checkAddStringSlice(outEnv, "DD_TRACE_METHODS", config.TracingMethods, ";")
-	outEnv = checkAddStringSlice(outEnv, "DD_PROPAGATION_STYLE_INJECT", config.TracingPropagationStyleInject, ",")
-	outEnv = checkAddStringSlice(outEnv, "DD_PROPAGATION_STYLE_EXTRACT", config.TracingPropagationStyleExtract, ",")
-
-	if config.AdditionalEnvironmentVariables != nil {
-		for _, v := range config.AdditionalEnvironmentVariables {
-			outEnv = append(outEnv, fmt.Sprintf("%s=%s", v.Key, v.Value))
-		}
-	}
-
-	return outEnv
-}
-
-func buildTraceHeaderTags(entries []TracingHeaderTagEntry) string {
-	temp := make([]string, 0, len(entries))
-	for _, v := range entries {
-		temp = append(temp, fmt.Sprintf("%s:%s", v.Header, v.TagName))
-	}
-	return strings.Join(temp, ", ")
-}
-
-func buildTraceServiceMapping(entries []TracingServiceMapEntry) string {
-	temp := make([]string, 0, len(entries))
-	for _, v := range entries {
-		temp = append(temp, fmt.Sprintf("%s:%s", v.FromKey, v.ToName))
-	}
-	return strings.Join(temp, ", ")
 }
 
 // IgnoreUserArgs is a common function to check if the command args match with the ignored args
@@ -361,38 +328,29 @@ func (p Python) LanguageSupport(pi ProcessInfo) ([]string, error) {
 	})
 }
 
-func (Python) Configuration(config LibraryConfig) []string {
-	var outEnv []string
+func (Python) LibraryConfigurationSupport() LibraryConfigurationSupport {
+	return LibraryConfigurationSupport{
+		UseAdditionalEnvironmentVariables: true,
+		Fields: map[libraryConfigField]libraryConfigFieldSupport{
+			libraryConfigFieldTracingEnabled:                 supportedField("DD_TRACE_ENABLED"),
+			libraryConfigFieldLogInjection:                   supportedField("DD_LOGS_INJECTION"),
+			libraryConfigFieldRuntimeMetrics:                 supportedField("DD_RUNTIME_METRICS_ENABLED"), // beta
+			libraryConfigFieldTracingSamplingRate:            supportedField("DD_TRACE_SAMPLE_RATE"),
+			libraryConfigFieldTracingRateLimit:               supportedField("DD_TRACE_RATE_LIMIT"),
+			libraryConfigFieldTracingTags:                    supportedField("DD_TAGS"),
+			libraryConfigFieldTracingAgentTimeout:            supportedField("DD_TRACE_AGENT_TIMEOUT_SECONDS"),
+			libraryConfigFieldTracingServiceMapping:          supportedField("DD_SERVICE_MAPPING"),
+			libraryConfigFieldTracingHeaderTags:              supportedField("DD_TRACE_HEADER_TAGS"),
+			libraryConfigFieldTracingPartialFlushMinSpans:    supportedField("DD_TRACE_PARTIAL_FLUSH_MIN_SPANS"),
+			libraryConfigFieldTracingDebug:                   supportedField("DD_TRACE_DEBUG"),
+			libraryConfigFieldTracingPropagationStyleInject:  supportedField("DD_TRACE_PROPAGATION_STYLE_INJECT"),
+			libraryConfigFieldTracingPropagationStyleExtract: supportedField("DD_TRACE_PROPAGATION_STYLE_EXTRACT"),
 
-	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.Tracing)
-	outEnv = checkAddVal(outEnv, "DD_LOGS_INJECTION", config.LogInjection)
-	// note: this feature is still in beta (not documented in Python)
-	outEnv = checkAddVal(outEnv, "DD_RUNTIME_METRICS_ENABLED", config.RuntimeMetrics)
-	outEnv = checkAddFloat(outEnv, "DD_TRACE_SAMPLE_RATE", config.TracingSamplingRate)
-	outEnv = checkAddVal(outEnv, "DD_TRACE_RATE_LIMIT", config.TracingRateLimit)
-	outEnv = checkAddStringSlice(outEnv, "DD_TAGS", config.TracingTags, ",")
-	// note: python uses _SECONDS (contrary to other libraries)
-	outEnv = checkAddVal(outEnv, "DD_TRACE_AGENT_TIMEOUT_SECONDS", config.TracingAgentTimeout)
-	if config.TracingServiceMapping != nil {
-		// python uses DD_SERVICE_MAPPING, not DD_TRACE_SERVICE_MAPPING
-		outEnv = append(outEnv, fmt.Sprintf("DD_SERVICE_MAPPING=%s", buildTraceServiceMapping(config.TracingServiceMapping)))
+			libraryConfigFieldHealthMetrics:   unsupportedField(),
+			libraryConfigFieldTracingLogLevel: unsupportedField(),
+			libraryConfigFieldTracingMethods:  unsupportedField(),
+		},
 	}
-	if config.TracingHeaderTags != nil {
-		outEnv = append(outEnv, fmt.Sprintf("DD_TRACE_HEADER_TAGS=%s", buildTraceHeaderTags(config.TracingHeaderTags)))
-	}
-	outEnv = checkAddVal(outEnv, "DD_TRACE_PARTIAL_FLUSH_MIN_SPANS", config.TracingPartialFlushMinSpans)
-	outEnv = checkAddVal(outEnv, "DD_TRACE_DEBUG", config.TracingDebug)
-	// python uses DD_TRACE_* for these
-	outEnv = checkAddStringSlice(outEnv, "DD_TRACE_PROPAGATION_STYLE_INJECT", config.TracingPropagationStyleInject, ",")
-	outEnv = checkAddStringSlice(outEnv, "DD_TRACE_PROPAGATION_STYLE_EXTRACT", config.TracingPropagationStyleExtract, ",")
-
-	if config.AdditionalEnvironmentVariables != nil {
-		for _, v := range config.AdditionalEnvironmentVariables {
-			outEnv = append(outEnv, fmt.Sprintf("%s=%s", v.Key, v.Value))
-		}
-	}
-
-	return outEnv
 }
 
 type Node struct {
@@ -497,44 +455,28 @@ func (n Node) LanguageSupport(pi ProcessInfo) ([]string, error) {
 	})
 }
 
-func (Node) Configuration(config LibraryConfig) []string {
-	var outEnv []string
-
-	//if config.ProfilingEnabled {
-	//	outEnv = append(outEnv, "DD_PROFILING_ENABLED=true")
-	//}
-
-	outEnv = checkAddVal(outEnv, "DD_TRACING_ENABLED", config.Tracing)
-	outEnv = checkAddVal(outEnv, "DD_LOGS_INJECTION", config.LogInjection)
-	// config.HealthMetrics not supported in node.js
-	outEnv = checkAddVal(outEnv, "DD_RUNTIME_METRICS_ENABLED", config.RuntimeMetrics)
-	outEnv = checkAddFloat(outEnv, "DD_TRACE_SAMPLE_RATE", config.TracingSamplingRate)
-	outEnv = checkAddVal(outEnv, "DD_TRACE_RATE_LIMIT", config.TracingRateLimit)
-
-	outEnv = checkAddStringSlice(outEnv, "DD_TAGS", config.TracingTags, ",")
-
-	if config.TracingServiceMapping != nil {
-		outEnv = append(outEnv, fmt.Sprintf("DD_SERVICE_MAPPING=%s", buildTraceServiceMapping(config.TracingServiceMapping)))
+func (Node) LibraryConfigurationSupport() LibraryConfigurationSupport {
+	return LibraryConfigurationSupport{
+		UseAdditionalEnvironmentVariables: true,
+		Fields: map[libraryConfigField]libraryConfigFieldSupport{
+			libraryConfigFieldTracingEnabled:                 supportedField("DD_TRACING_ENABLED"),
+			libraryConfigFieldLogInjection:                   supportedField("DD_LOGS_INJECTION"),
+			libraryConfigFieldHealthMetrics:                  unsupportedField(),
+			libraryConfigFieldRuntimeMetrics:                 supportedField("DD_RUNTIME_METRICS_ENABLED"),
+			libraryConfigFieldTracingSamplingRate:            supportedField("DD_TRACE_SAMPLE_RATE"),
+			libraryConfigFieldTracingRateLimit:               supportedField("DD_TRACE_RATE_LIMIT"),
+			libraryConfigFieldTracingTags:                    supportedField("DD_TAGS"),
+			libraryConfigFieldTracingServiceMapping:          supportedField("DD_SERVICE_MAPPING"),
+			libraryConfigFieldTracingAgentTimeout:            unsupportedField(),
+			libraryConfigFieldTracingHeaderTags:              unsupportedField(),
+			libraryConfigFieldTracingPartialFlushMinSpans:    supportedField("DD_TRACE_PARTIAL_FLUSH_MIN_SPANS"),
+			libraryConfigFieldTracingDebug:                   supportedField("DD_TRACE_DEBUG"),
+			libraryConfigFieldTracingLogLevel:                supportedField("DD_TRACE_LOG_LEVEL"),
+			libraryConfigFieldTracingMethods:                 unsupportedField(),
+			libraryConfigFieldTracingPropagationStyleInject:  unsupportedField(),
+			libraryConfigFieldTracingPropagationStyleExtract: unsupportedField(),
+		},
 	}
-
-	// config.TracingAgentTimeout not supported in node.js
-	// config.TracingHeaderTags not supported in node.js
-
-	outEnv = checkAddVal(outEnv, "DD_TRACE_PARTIAL_FLUSH_MIN_SPANS", config.TracingPartialFlushMinSpans)
-	outEnv = checkAddVal(outEnv, "DD_TRACE_DEBUG", config.TracingDebug)
-	outEnv = checkAddVal(outEnv, "DD_TRACE_LOG_LEVEL", config.TracingLogLevel)
-
-	// config.TracingMethods not supported in node.js
-	// config.TracingPropagationStyleInject not supported in node.js
-	// config.TracingPropagationStyleExtract not supported in node.js
-
-	if config.AdditionalEnvironmentVariables != nil {
-		for _, v := range config.AdditionalEnvironmentVariables {
-			outEnv = append(outEnv, fmt.Sprintf("%s=%s", v.Key, v.Value))
-		}
-	}
-
-	return outEnv
 }
 
 type Java struct {
@@ -713,50 +655,28 @@ func isMaven(args []string) bool {
 	return base == "mvn"
 }
 
-func (Java) Configuration(config LibraryConfig) []string {
-	var outEnv []string
-
-	//if config.ProfilingEnabled {
-	//	outEnv = append(outEnv, "DD_PROFILING_ENABLED=true")
-	//}
-
-	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.Tracing)
-	outEnv = checkAddVal(outEnv, "DD_LOGS_INJECTION", config.LogInjection)
-	outEnv = checkAddVal(outEnv, "DD_TRACE_HEALTH_METRICS_ENABLED", config.HealthMetrics)
-	// config.RuntimeMetrics not supported in Java
-
-	outEnv = checkAddFloat(outEnv, "DD_TRACE_SAMPLE_RATE", config.TracingSamplingRate)
-
-	// config.TracingRateLimit not supported in Java
-
-	outEnv = checkAddStringSlice(outEnv, "DD_TAGS", config.TracingTags, ",")
-
-	if config.TracingServiceMapping != nil {
-		outEnv = append(outEnv, fmt.Sprintf("DD_SERVICE_MAPPING=%s", buildTraceServiceMapping(config.TracingServiceMapping)))
+func (Java) LibraryConfigurationSupport() LibraryConfigurationSupport {
+	return LibraryConfigurationSupport{
+		UseAdditionalEnvironmentVariables: true,
+		Fields: LibraryConfigurationSupportFields{
+			libraryConfigFieldTracingEnabled:                 supportedField("DD_TRACE_ENABLED"),
+			libraryConfigFieldLogInjection:                   supportedField("DD_LOGS_INJECTION"),
+			libraryConfigFieldHealthMetrics:                  supportedField("DD_TRACE_HEALTH_METRICS_ENABLED"),
+			libraryConfigFieldRuntimeMetrics:                 unsupportedField(),
+			libraryConfigFieldTracingSamplingRate:            supportedField("DD_TRACE_SAMPLE_RATE"),
+			libraryConfigFieldTracingRateLimit:               unsupportedField(),
+			libraryConfigFieldTracingTags:                    supportedField("DD_TAGS"),
+			libraryConfigFieldTracingServiceMapping:          supportedField("DD_SERVICE_MAPPING"),
+			libraryConfigFieldTracingAgentTimeout:            supportedField("DD_TRACE_AGENT_TIMEOUT"),
+			libraryConfigFieldTracingHeaderTags:              supportedField("DD_TRACE_HEADER_TAGS"),
+			libraryConfigFieldTracingPartialFlushMinSpans:    supportedField("DD_TRACE_PARTIAL_FLUSH_MIN_SPANS"),
+			libraryConfigFieldTracingDebug:                   unsupportedField(),
+			libraryConfigFieldTracingMethods:                 supportedField("DD_TRACE_METHODS"),
+			libraryConfigFieldTracingPropagationStyleInject:  unsupportedField(),
+			libraryConfigFieldTracingPropagationStyleExtract: unsupportedField(),
+			libraryConfigFieldTracingLogLevel:                unsupportedField(),
+		},
 	}
-
-	outEnv = checkAddVal(outEnv, "DD_TRACE_AGENT_TIMEOUT", config.TracingAgentTimeout)
-
-	if config.TracingHeaderTags != nil {
-		outEnv = append(outEnv, fmt.Sprintf("DD_TRACE_HEADER_TAGS=%s", buildTraceHeaderTags(config.TracingHeaderTags)))
-	}
-
-	outEnv = checkAddVal(outEnv, "DD_TRACE_PARTIAL_FLUSH_MIN_SPANS", config.TracingPartialFlushMinSpans)
-
-	// config.TracingDebug not supported in Java
-
-	outEnv = checkAddStringSlice(outEnv, "DD_TRACE_METHODS", config.TracingMethods, ";")
-
-	// config.TracingPropagationStyleInject not supported in Java
-	// config.TracingPropagationStyleExtract not supported in Java
-
-	if config.AdditionalEnvironmentVariables != nil {
-		for _, v := range config.AdditionalEnvironmentVariables {
-			outEnv = append(outEnv, fmt.Sprintf("%s=%s", v.Key, v.Value))
-		}
-	}
-
-	return outEnv
 }
 
 type BuildPackJava struct {
@@ -907,38 +827,28 @@ func (r Ruby) LanguageSupport(pi ProcessInfo) ([]string, error) {
 	})
 }
 
-func (Ruby) Configuration(config LibraryConfig) []string {
-	var outEnv []string
-
-	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.Tracing)
-	outEnv = checkAddVal(outEnv, "DD_LOGS_INJECTION", config.LogInjection)
-	// note: this feature is still in beta (not documented in Python)
-	outEnv = checkAddVal(outEnv, "DD_RUNTIME_METRICS_ENABLED", config.RuntimeMetrics)
-	outEnv = checkAddFloat(outEnv, "DD_TRACE_SAMPLE_RATE", config.TracingSamplingRate)
-	outEnv = checkAddVal(outEnv, "DD_TRACE_RATE_LIMIT", config.TracingRateLimit)
-	outEnv = checkAddStringSlice(outEnv, "DD_TAGS", config.TracingTags, ",")
-	// note: python uses _SECONDS (contrary to other libraries)
-	outEnv = checkAddVal(outEnv, "DD_TRACE_AGENT_TIMEOUT_SECONDS", config.TracingAgentTimeout)
-	if config.TracingServiceMapping != nil {
-		// python uses DD_SERVICE_MAPPING, not DD_TRACE_SERVICE_MAPPING
-		outEnv = append(outEnv, fmt.Sprintf("DD_SERVICE_MAPPING=%s", buildTraceServiceMapping(config.TracingServiceMapping)))
+func (Ruby) LibraryConfigurationSupport() LibraryConfigurationSupport {
+	return LibraryConfigurationSupport{
+		UseAdditionalEnvironmentVariables: true,
+		Fields: LibraryConfigurationSupportFields{
+			libraryConfigFieldTracingEnabled:                 supportedField("DD_TRACE_ENABLED"),
+			libraryConfigFieldLogInjection:                   supportedField("DD_LOGS_INJECTION"),
+			libraryConfigFieldRuntimeMetrics:                 supportedField("DD_RUNTIME_METRICS_ENABLED"), // beta
+			libraryConfigFieldTracingSamplingRate:            supportedField("DD_TRACE_SAMPLE_RATE"),
+			libraryConfigFieldTracingRateLimit:               supportedField("DD_TRACE_RATE_LIMIT"),
+			libraryConfigFieldTracingTags:                    supportedField("DD_TAGS"),
+			libraryConfigFieldTracingAgentTimeout:            supportedField("DD_TRACE_TIMEOUT_SECONDS"), // copied from PYTHON
+			libraryConfigFieldTracingServiceMapping:          supportedField("DD_SERVICE_MAPPING"),
+			libraryConfigFieldTracingHeaderTags:              supportedField("DD_TRACE_HEADER_TAGS"),
+			libraryConfigFieldTracingPartialFlushMinSpans:    supportedField("DD_TRACE_PARTIAL_FLUSH_MIN_SPANS"),
+			libraryConfigFieldTracingDebug:                   supportedField("DD_TRACE_DEBUG"),
+			libraryConfigFieldTracingPropagationStyleInject:  supportedField("DD_TRACE_PROPAGATION_STYLE_INJECT"),  // copied from PYTHON
+			libraryConfigFieldTracingPropagationStyleExtract: supportedField("DD_TRACE_PROPAGATION_STYLE_EXTRACT"), // copied from PYTHON
+			libraryConfigFieldHealthMetrics:                  unsupportedField(),
+			libraryConfigFieldTracingLogLevel:                unsupportedField(),
+			libraryConfigFieldTracingMethods:                 unsupportedField(),
+		},
 	}
-	if config.TracingHeaderTags != nil {
-		outEnv = append(outEnv, fmt.Sprintf("DD_TRACE_HEADER_TAGS=%s", buildTraceHeaderTags(config.TracingHeaderTags)))
-	}
-	outEnv = checkAddVal(outEnv, "DD_TRACE_PARTIAL_FLUSH_MIN_SPANS", config.TracingPartialFlushMinSpans)
-	outEnv = checkAddVal(outEnv, "DD_TRACE_DEBUG", config.TracingDebug)
-	// python uses DD_TRACE_* for these
-	outEnv = checkAddStringSlice(outEnv, "DD_TRACE_PROPAGATION_STYLE_INJECT", config.TracingPropagationStyleInject, ",")
-	outEnv = checkAddStringSlice(outEnv, "DD_TRACE_PROPAGATION_STYLE_EXTRACT", config.TracingPropagationStyleExtract, ",")
-
-	if config.AdditionalEnvironmentVariables != nil {
-		for _, v := range config.AdditionalEnvironmentVariables {
-			outEnv = append(outEnv, fmt.Sprintf("%s=%s", v.Key, v.Value))
-		}
-	}
-
-	return outEnv
 }
 
 type RubyScript struct {
@@ -1042,32 +952,28 @@ func (p PHP) LanguageSupport(pi ProcessInfo) ([]string, error) {
 	})
 }
 
-func (PHP) Configuration(config LibraryConfig) []string {
-	var outEnv []string
-
-	outEnv = checkAddVal(outEnv, "DD_TRACE_ENABLED", config.Tracing)
-	outEnv = checkAddVal(outEnv, "DD_TRACE_DEBUG", config.TracingDebug)
-	outEnv = checkAddVal(outEnv, "DD_TRACE_LOG_LEVEL", config.TracingLogLevel)
-
-	outEnv = checkAddFloat(outEnv, "DD_TRACE_SAMPLE_RATE", config.TracingSamplingRate)
-	outEnv = checkAddVal(outEnv, "DD_LOGS_INJECTION", config.LogInjection)
-	outEnv = checkAddVal(outEnv, "DD_TRACE_RATE_LIMIT", config.TracingRateLimit)
-	outEnv = checkAddStringSlice(outEnv, "DD_TAGS", config.TracingTags, ",")
-	outEnv = checkAddStringSlice(outEnv, "DD_TRACE_PROPAGATION_STYLE_INJECT", config.TracingPropagationStyleInject, ",")
-	outEnv = checkAddStringSlice(outEnv, "DD_TRACE_PROPAGATION_STYLE_EXTRACT", config.TracingPropagationStyleExtract, ",")
-
-	if config.TracingServiceMapping != nil {
-		// PHP uses DD_SERVICE_MAPPING, not DD_TRACE_SERVICE_MAPPING
-		outEnv = append(outEnv, fmt.Sprintf("DD_SERVICE_MAPPING=%s", buildTraceServiceMapping(config.TracingServiceMapping)))
+func (PHP) LibraryConfigurationSupport() LibraryConfigurationSupport {
+	return LibraryConfigurationSupport{
+		UseAdditionalEnvironmentVariables: true,
+		Fields: LibraryConfigurationSupportFields{
+			libraryConfigFieldTracingEnabled:                 supportedField("DD_TRACE_ENABLED"),
+			libraryConfigFieldTracingDebug:                   supportedField("DD_TRACE_DEBUG"),
+			libraryConfigFieldTracingLogLevel:                supportedField("DD_TRACE_LOG_LEVEL"),
+			libraryConfigFieldTracingSamplingRate:            supportedField("DD_TRACE_SAMPLE_RATE"),
+			libraryConfigFieldLogInjection:                   supportedField("DD_LOGS_INJECTION"),
+			libraryConfigFieldTracingRateLimit:               supportedField("DD_TRACE_RATE_LIMIT"),
+			libraryConfigFieldTracingTags:                    supportedField("DD_TAGS"),
+			libraryConfigFieldTracingPropagationStyleInject:  supportedField("DD_PROPAGATION_STYLE_INJECT"),
+			libraryConfigFieldTracingPropagationStyleExtract: supportedField("DD_PROPAGATION_STYLE_EXTRACT"),
+			libraryConfigFieldHealthMetrics:                  unsupportedField(),
+			libraryConfigFieldRuntimeMetrics:                 unsupportedField(),
+			libraryConfigFieldTracingServiceMapping:          unsupportedField(),
+			libraryConfigFieldTracingAgentTimeout:            unsupportedField(),
+			libraryConfigFieldTracingHeaderTags:              unsupportedField(),
+			libraryConfigFieldTracingPartialFlushMinSpans:    unsupportedField(),
+			libraryConfigFieldTracingMethods:                 unsupportedField(),
+		},
 	}
-
-	if config.AdditionalEnvironmentVariables != nil {
-		for _, v := range config.AdditionalEnvironmentVariables {
-			outEnv = append(outEnv, fmt.Sprintf("%s=%s", v.Key, v.Value))
-		}
-	}
-
-	return outEnv
 }
 
 type PHPScript struct {
