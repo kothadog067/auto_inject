@@ -145,3 +145,8 @@ create-arch-specific-lib-injection-image:
       --file ./packaging/lib-init.Dockerfile
       --build-arg INJECT_VERSION="${INJECT_VERSION}-1"
       /scripts/lib-injection
+
+# Disable the deploy to reliability env as it's unrelated to the injector
+deploy_to_reliability_env:
+  rules:
+    - when: never 
