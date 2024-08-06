@@ -802,6 +802,21 @@ additional_environment_variables:
                 "DD_OTHER_VAL=other",
             ],
         },
+        {
+            "name": "no_service_name_generation",
+            "cmd": "java -jar myjar.jar",
+            "input_env": ["DD_GENERATE_DD_SERVICE=false"],
+            "expected_env": [
+                "DD_GENERATE_DD_SERVICE=false",
+                "DD_INJECTION_ENABLED=tracer",
+                "DD_LOGS_INJECTION=true",
+                "DD_TAGS=_dd.injection.mode:host",
+                "DD_TRACE_ENABLED=true",
+                "DD_TRACE_HEALTH_METRICS_ENABLED=true",
+                # "DD_ENV=prod",  # Bug?
+                'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
+            ],
+        },
     ],
     ids=lambda test: test["name"],
 )
