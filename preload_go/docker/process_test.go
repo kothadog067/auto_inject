@@ -60,7 +60,6 @@ func TestProcessor_Process(t *testing.T) {
 		Configurator: DefaultConfigurator{
 			Cfg:               cfg,
 			Logger:            logger,
-			CLE:               preload_go.NewCommandLineEvaluator(logger, ic),
 			ConfigPropsFinder: testConfigPropsFinder{},
 		},
 	}
@@ -506,12 +505,11 @@ func TestConfigPropsFinder_FindEnvAndService(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			cpf := ConfigPropsFinder{
-				Logger:            logger,
-				ContainerID:       d.containerID,
-				Env:               d.env,
-				ContainerLoader:   containerLoader,
-				GenerateDDService: true,
+			cpf := ContainerInfoFinder{
+				Logger:          logger,
+				ContainerID:     d.containerID,
+				Env:             d.env,
+				ContainerLoader: containerLoader,
 			}
 			props, err := cpf.FindEnvAndService(d.pi)
 			var errMsg string

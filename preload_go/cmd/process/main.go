@@ -9,7 +9,6 @@ import (
 	"github.com/vmihailenco/msgpack/v5"
 	"io"
 	"os"
-	"strconv"
 	"strings"
 
 	"go.uber.org/zap"
@@ -27,7 +26,6 @@ const (
 	nodeIgnoredArgs   = "DD_NODE_IGNORED_ARGS"
 	rubyIgnoredArgs   = "DD_RUBY_IGNORED_ARGS"
 	pythonIgnoredArgs = "DD_PYTHON_IGNORED_ARGS"
-	generateDDService = "DD_GENERATE_DD_SERVICE"
 )
 
 //go:generate go run ../deny_builder
@@ -64,11 +62,6 @@ func main() {
 	}
 	if val, ok := os.LookupEnv(pythonIgnoredArgs); ok {
 		cfg.IgnoredArguments.Python = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(generateDDService); ok {
-		if generate, err := strconv.ParseBool(val); err == nil {
-			cfg.GenerateDDService = generate
-		}
 	}
 
 	logger, err := configureLogger(cfg)

@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/hashicorp/go-version"
-	"go.uber.org/zap"
 )
 
 type FileFinder func(string) (io.ReadCloser, bool)
@@ -66,11 +65,12 @@ type ProcessInfoResult struct {
 }
 
 type ConfigProps struct {
-	Env            string
-	ServiceProps   ServiceProps
-	Version        string
-	ProcessProps   ProcessProps
-	ContainerProps ContainerProps
+	Env                  string
+	ServiceProps         ServiceProps
+	Version              string
+	ProcessProps         ProcessProps
+	ContainerProps       ContainerProps
+	ServiceNameGenerated bool
 }
 
 type ServiceProps struct {
@@ -92,18 +92,6 @@ type ContainerProps struct {
 	Name      string
 	ShortName string
 	Tag       string
-}
-
-type Processor struct {
-	ConfigPropsFinder ConfigPropsFinder
-}
-
-type USMConfigPropsFinder struct {
-	Logger *zap.Logger
-}
-
-type ConfigPropsFinder interface {
-	FindEnvAndService(pi ProcessInfo) (ConfigProps, error)
 }
 
 type LibC string

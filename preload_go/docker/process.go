@@ -188,13 +188,12 @@ func (p Processor) Process(ctx context.Context, spec specs.Spec) (specs.Spec, er
 		return f, true
 	}
 
-	configUpdate, err := p.Configurator.Config(ctx, spec.Process.Args, spec.Process.Env, findFile)
+	configUpdate, err := p.Configurator.Config(spec.Process.Args, spec.Process.Env, findFile)
 	if err != nil {
 		return spec, errors.Wrap(err, "error in Process -- detectLanguageAndInstrument")
 	}
 
 	p.Logger.Debug("config updates", zap.Any("additionalVolumeMounts", configUpdate.AdditionalMounts), zap.Strings("newEnvs", security.FilterEnvs(configUpdate.NewEnvs)))
-	spec.Process.Args = configUpdate.NewArgs
 	spec.Process.Env = configUpdate.NewEnvs
 	// only add in a mount if it isn't already in the list (avoid rewriting a read-write mount to a read-only mount)
 	type mountKey struct {
@@ -221,7 +220,6 @@ func (p Processor) Process(ctx context.Context, spec specs.Spec) (specs.Spec, er
 }
 
 type ConfigUpdates struct {
-	NewArgs          []string
 	NewEnvs          []string
 	AdditionalMounts []specs.Mount
 }
@@ -258,117 +256,12 @@ func (p Processor) RunRealRuntime(realRuntime string) error {
 	return fmt.Errorf("unexpected return from exec '%v'", args[0])
 }
 
-type ConfigPropsFinder struct {
-	Logger            *zap.Logger
-	ContainerID       string
-	Host              string
-	Env               string
-	ContainerLoader   ContainerLoader
-	GenerateDDService bool
-}
-
-const (
-	dockerLabelEnv     = "com.datadoghq.tags.env"
-	dockerLabelVersion = "com.datadoghq.tags.version"
-	dockerLabelService = "com.datadoghq.tags.service"
-)
-
-func (cpf ConfigPropsFinder) FindEnvAndService(pi preload_go.ProcessInfo) (preload_go.ConfigProps, error) {
-	/*
-				USM Current hierarchy (as of 03/01/23)
-				The current hierarchy (highest → lowest priority) for service inference is:
-					UST via environment variables: service in the connection/process tags
-					UST via container labels: service in the container tags
-					Windows IIS service inference: http.iis.app_pool in the connection/process tags
-					Container-based service inference: app, short_image, kube_container_name, container_name, kube_deployment, kube_service in the container tags
-					Manually configuration by user: service, app in the host tags
-					Process-based service inference: scm_service_name, process_context in the connection/process tags
-
-				For our docker use case, that means we should do:
-				- check environment variables (DD_ENV, DD_SERVICE, DD_VERSION)
-				- check labels (com.datadoghq.tags.service,com.datadoghq.tags.version)
-				- SKIP windows (not on windows)
-			    - short_image name (100% have this)
-
-		another list:
-		tags_prioritization =
-			process:service, ENV (pretty sure)
-			container:service, LABEL (confirmed from https://github.com/DataDog/datadog-agent/blob/cde38742675302cfea1764c856f52956b54dcb6f/pkg/tagger/collectors/workloadmeta_extract.go#L197)
-			container:short_image, ALWAYS HAVE THIS CAN STOP HERE
-	*/
-	var env, service, version string
-	var serviceNameGenerated bool
-	imageInfo, err := cpf.getImageInfo()
-	if err != nil {
-		cpf.Logger.Error("error reading image info from docker", zap.Error(err))
-		return preload_go.ConfigProps{}, err
-	}
-	cpf.Logger.Debug("image id for container", zap.String("container id", cpf.ContainerID), zap.String("image id", imageInfo.Name))
-	// environment variables (highest priority)
-	for _, v := range pi.Envs {
-		if strings.HasPrefix(v, "DD_ENV=") {
-			_, env, _ = strings.Cut(v, "=")
-		}
-		if strings.HasPrefix(v, "DD_SERVICE=") {
-			_, service, _ = strings.Cut(v, "=")
-		}
-		if strings.HasPrefix(v, "DD_VERSION=") {
-			_, version, _ = strings.Cut(v, "=")
-		}
-	}
-
-	// labels (2nd priority)
-	for k, v := range imageInfo.Labels {
-		if env == "" && k == dockerLabelEnv {
-			env = v
-		}
-		if service == "" && k == dockerLabelService {
-			service = v
-		}
-		if version == "" && k == dockerLabelVersion {
-			version = v
-		}
-	}
-
-	_, _, shortName, tag, err := SplitImageName(imageInfo.Name)
-	if err != nil {
-		cpf.Logger.Error("error processing docker image name; can't use image name", zap.Error(err))
-	}
-
-	// short image name (next priority)
-	if cpf.GenerateDDService && service == "" && shortName != "" {
-		service = shortName
-		serviceNameGenerated = true
-	}
-
-	// if shortName wasn't set because SplitImageName errored out, we should use the container name
-	if cpf.GenerateDDService && service == "" && len(imageInfo.ContainerNames) > 0 {
-		service = imageInfo.ContainerNames[0]
-		if service != "" {
-			serviceNameGenerated = true
-		}
-	}
-
-	// lowest priority
-	if env == "" {
-		env = cpf.Env
-	}
-
-	return preload_go.ConfigProps{
-		Env: env,
-		ServiceProps: preload_go.ServiceProps{
-			DDName:    service,
-			ConfigKey: service,
-		},
-		Version:              version,
-		ServiceNameGenerated: serviceNameGenerated,
-		ContainerProps: preload_go.ContainerProps{
-			Labels:    imageInfo.Labels,
-			Name:      imageInfo.Name,
-			ShortName: shortName,
-			Tag:       tag,
-		},
-	}, nil
+type ContainerInfoFinder struct {
+	Logger          *zap.Logger
+	ContainerID     string
+	Host            string
+	Env             string
+	ContainerLoader ContainerLoader
 }
 
 type ContainerLoader func(ctx context.Context, containerID string, host string) ([]types.Container, error)
@@ -387,30 +280,30 @@ func DockerLoadContainer(ctx context.Context, containerID string, host string) (
 	return containers, err
 }
 
-type imageInfo struct {
+type ImageInfo struct {
 	Name           string
 	Labels         map[string]string
 	ContainerNames []string
 }
 
-func (cpf ConfigPropsFinder) getImageInfo() (imageInfo, error) {
+func (cpf ContainerInfoFinder) GetImageInfo() (ImageInfo, error) {
 	cpf.Logger.Debug("in getImageInfo")
 	ctx := context.Background()
 	containers, err := cpf.ContainerLoader(ctx, cpf.ContainerID, cpf.Host)
 
 	if err != nil {
-		return imageInfo{}, err
+		return ImageInfo{}, err
 	}
 
 	// should only be 1, since ids should be unique
 	if len(containers) == 0 {
-		return imageInfo{}, fmt.Errorf("no container found for id %s", cpf.ContainerID)
+		return ImageInfo{}, fmt.Errorf("no container found for id %s", cpf.ContainerID)
 	}
 	if len(containers) > 1 {
 		cpf.Logger.Warn("multiple containers with same id", zap.String("id", cpf.ContainerID))
 	}
 
-	return imageInfo{
+	return ImageInfo{
 		Name:           containers[0].Image,
 		Labels:         containers[0].Labels,
 		ContainerNames: containers[0].Names,

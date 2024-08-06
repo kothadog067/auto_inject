@@ -1,7 +1,6 @@
 package docker
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -22,52 +21,53 @@ var (
 )
 
 type DefaultConfigurator struct {
-	Cfg               Config
+	Cfg               preload_go.InjectionConfig
 	Logger            *zap.Logger
-	CLE               preload_go.CommandLineEvaluator
-	ConfigPropsFinder preload_go.ConfigPropsFinder
+	ConfigPropsFinder ContainerInfoFinder
 }
 
-func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars []string, findFile preload_go.FileFinder) (ConfigUpdates, error) {
+func (d DefaultConfigurator) Config(args []string, envVars []string, findFile preload_go.FileFinder) (ConfigUpdates, error) {
 	fileName := ""
 	if len(args) > 0 {
 		fileName = args[0]
 	}
-	pi := preload_go.ProcessInfo{
-		FileName: fileName,
-		Args:     args,
-		Envs:     envVars,
-		FindFile: findFile,
+
+	imageInfo, err := d.ConfigPropsFinder.GetImageInfo()
+	if err != nil {
+		d.Logger.Error("error reading image info from docker", zap.Error(err))
+		return ConfigUpdates{}, err
 	}
-	props, err := d.ConfigPropsFinder.FindEnvAndService(pi)
+	_, _, shortName, tag, err := SplitImageName(imageInfo.Name)
 	if err != nil {
 		return ConfigUpdates{}, err
 	}
 
-	pir, err := d.CLE.Process(ctx, props, pi, d.Cfg.LibraryConfig)
-	defer func() {
-		if pir.SendTelemetry != nil {
-			pir.SendTelemetry()
-		}
-	}()
+	ir, err := preload_go.Inject(d.Logger, d.Cfg, preload_go.ProcInfo{
+		FileName:           fileName,
+		Args:               args,
+		Envs:               envVars,
+		ContainerLabels:    imageInfo.Labels,
+		ContainerNames:     imageInfo.ContainerNames,
+		ContainerShortName: shortName,
+		ContainerTag:       tag,
+	})
 	if err != nil {
 		return ConfigUpdates{}, err
 	}
 
-	if !pir.Found {
-		return d.addInjectionToContainer(d.CLE.IC, props, args, envVars, findFile)
-	}
+	// TODO: always add injection to the container in case a subprocess is spawned
+	// d.addInjectionToContainer(d.CLE.IC, props, envVars, findFile)
 
-	return d.addTracingToContainer(d.CLE.IC, props, envVars, pir)
+	return d.addTracingToContainer(d.Cfg, envVars, ir)
 }
 
-func (d DefaultConfigurator) addTracingToContainer(ic preload_go.InjectionConfig, props preload_go.ConfigProps, oldEnvs []string, pir preload_go.ProcessInfoResult) (ConfigUpdates, error) {
+func (d DefaultConfigurator) addTracingToContainer(ic preload_go.InjectionConfig, oldEnvs []string, pir preload_go.InjectResult) (ConfigUpdates, error) {
 	pirEnvs := make([]string, len(pir.EnvsToUpdate))
 	for i, e := range pir.EnvsToUpdate {
 		pirEnvs[i] = e.Key + "=" + e.Value
 	}
 
-	additionalEnvs := maybeAddVars(props, oldEnvs)
+	var additionalEnvs []string
 
 	// the context that auto_inject_runc runs in means it doesn't see the local machine's
 	// env var, but it can read /etc/environment
@@ -80,7 +80,6 @@ func (d DefaultConfigurator) addTracingToContainer(ic preload_go.InjectionConfig
 
 	// if we instrument, then we don't need to mount the preload library, just the tracing libraries!
 	updates := ConfigUpdates{
-		NewArgs:          pir.Args,
 		NewEnvs:          newEnvs,
 		AdditionalMounts: []specs.Mount{},
 	}
@@ -187,7 +186,7 @@ func mkMount(path string) specs.Mount {
 	}
 }
 
-func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectionConfig, props preload_go.ConfigProps, args []string, envVars []string, findFile preload_go.FileFinder) (ConfigUpdates, error) {
+func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectionConfig, props preload_go.ConfigProps, envVars []string, findFile preload_go.FileFinder) (ConfigUpdates, error) {
 	// if we don't find a known process name, mount the preload library and the tracer libraries and hope for the best.
 	// alpine is special. It uses musl, which is a different libc implementation than other linux distros that use
 	// glibc.
@@ -200,8 +199,6 @@ func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectionConf
 	injectMounts := []specs.Mount{}
 	additionalEnvs := []string{}
 
-	// TODO: these shouldn't be mounted here because they're mounted in addTracingToContainer
-	// add a mount for the old deb and rpm paths if it exists
 	if d.existsNoOpening(ic.DebRpmPackagePath) {
 		injectMounts = append(injectMounts, mkMount(ic.DebRpmPackagePath))
 	}
@@ -238,7 +235,7 @@ func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectionConf
 		fmt.Sprintf("DD_APM_INSTRUMENTATION_DEBUG=%v", strings.EqualFold(d.Cfg.LogLevel, "debug")),
 		fmt.Sprintf("DD_APM_INSTRUMENTATION_OUTPUT_PATHS=%s", strings.Join(d.Cfg.OutputPaths, ",")),
 		// if we're not generating the service name on the image, don't generate it via the injector in the container
-		fmt.Sprintf("DD_GENERATE_DD_SERVICE=%v", d.Cfg.GenerateDDService),
+		// fmt.Sprintf("DD_GENERATE_DD_SERVICE=%v", d.Cfg.GenerateDDService),
 	}...)
 	if isAlpine {
 		hasLibGcc := findLibGcc(findFile)
@@ -254,7 +251,6 @@ func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectionConf
 		} else {
 			return ConfigUpdates{}, NoLibgccErr
 		}
-		// TODO: this needs to be updated to support the installer directory
 		additionalEnvs = append(additionalEnvs, fmt.Sprintf("LD_PRELOAD=%s/%s", preload_go.BinaryInstallPath, preloadLib))
 	}
 
@@ -269,7 +265,6 @@ func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectionConf
 
 	// add on the envVars since they weren't already included
 	return ConfigUpdates{
-		NewArgs:          args,
 		AdditionalMounts: injectMounts,
 		NewEnvs:          append(envVars, additionalEnvs...),
 	}, nil
@@ -298,9 +293,9 @@ func maybeAddVars(props preload_go.ConfigProps, vars []string) []string {
 	if !hasVersion && props.Version != "" {
 		out = append(out, "DD_VERSION="+props.Version)
 	}
-	if props.ServiceNameGenerated {
-		out = append(out, preload_go.BuildDDInjectionEnabled(props))
-	}
+	// if props.ServiceNameGenerated {
+	// 	out = append(out, preload_go.BuildDDInjectionEnabled(props))
+	// }
 	return out
 }
 

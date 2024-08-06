@@ -67,7 +67,7 @@ func TestConfigPropsFinder_getImageInfo(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cpf := ConfigPropsFinder{
+	cpf := ContainerInfoFinder{
 		Logger:          zap.NewNop(),
 		ContainerID:     body.ID,
 		Host:            client.DefaultDockerHost,

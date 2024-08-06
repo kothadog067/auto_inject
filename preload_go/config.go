@@ -3,6 +3,7 @@ package preload_go
 import (
 	"errors"
 	"fmt"
+	"github.com/docker/docker/client"
 	"io"
 	"os"
 
@@ -60,30 +61,57 @@ type TracingServiceMapEntry struct {
 	ToName  string `yaml:"to_name" json:"to_name"`
 }
 
+const (
+	dockerRuncExecutableName = "docker-runc"
+	runcExecutableName       = "runc"
+)
+
 type InjectionConfig struct {
-	LogLevel             string           `yaml:"log_level"`
-	OutputPaths          []string         `yaml:"output_paths"`
-	Env                  string           `yaml:"env"`
-	ConfigSources        string           `yaml:"config_sources"`
-	ServiceConfigs       []NamedConfig    `yaml:"service_configs"`
-	IgnoredProcesses     []string         `yaml:"ignored_processes"`
-	IgnoredArguments     IgnoredArguments `yaml:"ignored_arguments"`
-	GenerateDDService    bool             `yaml:"generate_dd_service"`
-	InstallerPackagePath string           `yaml:"-"`
-	DebRpmPackagePath    string           `yaml:"-"`
-	FindFile             FileFinder       `yaml:"-"`
+	// Shared injections settings across host and docker injection
+	// Log level to use
+	LogLevel string `yaml:"log_level"`
+	// Output path for logs
+	OutputPaths []string `yaml:"output_paths"`
+	// DD_ENV setting to apply if not already set on a process/container
+	Env string `yaml:"env"`
+	// User defined ignored processes to not attempt to inject into
+	IgnoredProcesses []string `yaml:"ignored_processes"`
+	// User defined ignored arguments to not attempt to inject into
+	IgnoredArguments IgnoredArguments `yaml:"ignored_arguments"`
+
+	// Docker injection settings
+	// Runtimes defines the candidates for the low-level runtime
+	DockerRuntimes []string `yaml:"-"`
+	// Host is the location of the docker.socket (if not specified, defaults to client.DefaultDockerHost)
+	DockerHost string `yaml:"-"`
+
+	// Path to the installer package
+	InstallerPackagePath string `yaml:"-"`
+	// Path to the deb/rpm package
+	DebRpmPackagePath string     `yaml:"-"`
+	FindFile          FileFinder `yaml:"-"`
 }
 
 func getDefaultConfig() InjectionConfig {
+	dockerHost := client.DefaultDockerHost
+	if envHost, ok := os.LookupEnv("DOCKER_HOST"); ok {
+		dockerHost = envHost
+	}
+
 	return InjectionConfig{
-		LogLevel:          "off",
-		OutputPaths:       []string{"stderr"},
-		Env:               "",
-		GenerateDDService: true,
+		LogLevel:    "debug", // TODO: change back to "off"
+		OutputPaths: []string{"stderr"},
+		Env:         "",
 
 		InstallerPackagePath: DatadogInstallerBase,
 		DebRpmPackagePath:    DebRPMLibraryPath,
 		FindFile:             findFile,
+
+		DockerRuntimes: []string{
+			dockerRuncExecutableName,
+			runcExecutableName,
+		},
+		DockerHost: dockerHost,
 	}
 }
 

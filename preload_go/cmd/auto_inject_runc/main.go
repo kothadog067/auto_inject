@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"github.com/datadog/preload_go"
 	"os"
 	"strings"
 
@@ -10,9 +11,10 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 
-	"github.com/datadog/preload_go"
 	"github.com/datadog/preload_go/docker"
 )
+
+const debug = "DD_APM_INSTRUMENTATION_DEBUG"
 
 func main() {
 	var err error
@@ -24,7 +26,13 @@ func main() {
 		return
 	}
 
-	cfg := docker.GetDefaultConfig()
+	cfg := preload_go.GetConfig("/etc/datadog-agent/inject/host_config.yaml")
+	// TODO: runc shim doesn't have access to environment, just on Mac?
+	if val, ok := os.LookupEnv(debug); ok {
+		if !preload_go.FalseFlags[val] {
+			cfg.LogLevel = "debug"
+		}
+	}
 	logger, err := configureLogger(cfg)
 	if err != nil {
 		// logger isn't set up yet, just kill the process
@@ -37,36 +45,25 @@ func main() {
 	logger.Debug("starting runc wrapper")
 	defer logger.Debug("exiting runc wrapper")
 
-	cfg.LibraryConfig = preload_go.GetLegacyLibraryConfig(logger)
-
 	id := os.Args[len(os.Args)-1]
 
-	cle := preload_go.NewCommandLineEvaluator(logger, preload_go.InjectionConfig{
-		IgnoredArguments:     preload_go.IgnoredArguments{},
-		InstallerPackagePath: preload_go.DatadogInstallerBase,
-		DebRpmPackagePath:    preload_go.DebRPMLibraryPath,
-	})
-
-	cpf := docker.ConfigPropsFinder{
-		Logger:            logger,
-		ContainerID:       id,
-		Host:              cfg.Host,
-		Env:               cfg.Env,
-		GenerateDDService: cfg.GenerateDDService,
-		ContainerLoader:   docker.DockerLoadContainer,
+	cpf := docker.ContainerInfoFinder{
+		Logger:          logger,
+		ContainerID:     id,
+		Host:            cfg.DockerHost,
+		Env:             cfg.Env,
+		ContainerLoader: docker.DockerLoadContainer,
 	}
 	p := docker.Processor{
 		Logger:   logger,
 		Args:     os.Args,
-		Runtimes: cfg.Runtimes,
+		Runtimes: cfg.DockerRuntimes,
 		Configurator: docker.DefaultConfigurator{
 			Cfg:               cfg,
 			Logger:            logger,
-			CLE:               cle,
 			ConfigPropsFinder: cpf,
 		},
 	}
-
 	if err := p.Run(); err != nil {
 		if e := (preload_go.IgnoreError{}); errors.As(err, &e) {
 			logger.Debug("skipping", zap.Error(err))
@@ -76,16 +73,18 @@ func main() {
 	}
 }
 
-func configureLogger(cfg docker.Config) (*zap.Logger, error) {
-	logCfg := zap.NewProductionConfig()
-	if realLevel, err := zapcore.ParseLevel(cfg.LogLevel); err != nil {
-		// logger isn't set up yet
-		fmt.Fprintf(os.Stderr, "invalid log level in config: %s; ignoring: %+v", cfg.LogLevel, err)
-	} else {
-		logCfg.Level = zap.NewAtomicLevelAt(realLevel)
+// TODO: this function is a copy of the one in cmd/process -- merge them somewhere
+func configureLogger(cfg preload_go.InjectionConfig) (*zap.Logger, error) {
+	if strings.EqualFold(cfg.LogLevel, "off") {
+		return zap.NewNop(), nil
 	}
+	logCfg := zap.NewProductionConfig()
+	level, err := zapcore.ParseLevel(cfg.LogLevel)
+	if err != nil {
+		return nil, err
+	}
+	logCfg.Level = zap.NewAtomicLevelAt(level)
 	logCfg.OutputPaths = cfg.OutputPaths
-
 	return logCfg.Build()
 }
 

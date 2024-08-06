@@ -22,9 +22,7 @@ import (
 func TestDefaultConfigurator_Config(t *testing.T) {
 	logger := zap.NewNop()
 	ic := preload_go.InjectionConfig{
-		ImmediateTelemetry: true,
-		Platform:           preload_go.PlatformDocker,
-		IgnoredArguments:   preload_go.IgnoredArguments{},
+		IgnoredArguments: preload_go.IgnoredArguments{},
 	}
 	cle := preload_go.NewCommandLineEvaluator(logger, ic)
 	//todo put in placeholder tracer locations for testing
@@ -88,7 +86,6 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 	}
 
 	expectedCu := ConfigUpdates{
-		NewArgs:          cmdLine,
 		NewEnvs:          envs,
 		AdditionalMounts: mounts,
 	}
@@ -219,11 +216,9 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 		_ = os.MkdirAll(filepath.Join(tmpDir, lang), 0755)
 	}
 	ic := preload_go.InjectionConfig{
-		TelemetryURL:       "",
-		ImmediateTelemetry: true,
-		Platform:           preload_go.PlatformDocker,
-		IgnoredArguments:   preload_go.IgnoredArguments{},
-		DebRpmPackagePath:  tmpDir,
+		Platform:          preload_go.PlatformDocker,
+		IgnoredArguments:  preload_go.IgnoredArguments{},
+		DebRpmPackagePath: tmpDir,
 	}
 	dc := DefaultConfigurator{
 		Cfg:               Config{},

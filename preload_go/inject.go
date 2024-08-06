@@ -118,7 +118,7 @@ type ProcInfo struct {
 	Envs               []string
 	Libc               LibC
 	ContainerLabels    map[string]string
-	ContainerName      string
+	ContainerNames     []string
 	ContainerShortName string
 	ContainerTag       string
 }
@@ -336,6 +336,12 @@ func getLibraryConfigEnv(envs []string) LibraryConfigEnv {
 	return pc
 }
 
+const (
+	dockerLabelEnv     = "com.datadoghq.tags.env"
+	dockerLabelVersion = "com.datadoghq.tags.version"
+	dockerLabelService = "com.datadoghq.tags.service"
+)
+
 // resolves the library config relevant to the process
 func resolveLibraryConfig(logger *zap.Logger, ic InjectionConfig, lp LangProcessor, pi ProcInfo) (ProcLibraryConfig, bool) {
 	var cfg ProcLibraryConfig
@@ -353,7 +359,7 @@ func resolveLibraryConfig(logger *zap.Logger, ic InjectionConfig, lp LangProcess
 		cfg.RuntimeMetricsEnabled = MakePointer(true)
 	}
 
-	// file config overrides default config completely if it's present
+	// file config overrides default config completely if a file is present
 	cfgFile := GetLegacyLibraryConfig(logger)
 	if cfgFile != nil {
 		cfg.TracingEnabled = cfgFile.Tracing
@@ -375,6 +381,19 @@ func resolveLibraryConfig(logger *zap.Logger, ic InjectionConfig, lp LangProcess
 		cfg.AdditionalEnvironmentVariables = filterDDEnvs(cfgFile.AdditionalEnvironmentVariables)
 	}
 
+	// container labels take priority over file if they are set
+	for k, v := range pi.ContainerLabels {
+		if k == dockerLabelEnv {
+			cfg.Env = MakePointer(v)
+		}
+		if k == dockerLabelService {
+			cfg.Service = MakePointer(v)
+		}
+		if k == dockerLabelVersion {
+			cfg.Version = MakePointer(v)
+		}
+	}
+
 	// env vars override file config setting by setting
 	cfgEnv := getLibraryConfigEnv(pi.Envs)
 	if cfgEnv.Service != nil {
@@ -393,6 +412,24 @@ func resolveLibraryConfig(logger *zap.Logger, ic InjectionConfig, lp LangProcess
 	if cfg.Env == nil && ic.Env != "" {
 		cfg.Env = MakePointer(ic.Env)
 	}
+
+	// TODO: container name as service
+	// _, _, shortName, tag, err := SplitImageName(imageInfo.Name)
+	// if err != nil {
+	// 	cpf.Logger.Error("error processing docker image name; can't use image name", zap.Error(err))
+	// }
+	// // short image name (next priority)
+	// if service == "" && shortName != "" {
+	// 	service = shortName
+	// 	serviceNameGenerated = true
+	// }
+	// if shortName wasn't set because SplitImageName errored out, we should use the container name
+	// if service == "" && len(imageInfo.ContainerNames) > 0 {
+	// 	service = imageInfo.ContainerNames[0]
+	// 	if service != "" {
+	// 		serviceNameGenerated = true
+	// 	}
+	// }
 
 	// If no user defined service name, try to extract it from the process using USM
 	svcAdded := false
