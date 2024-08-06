@@ -1,4 +1,0 @@
----
-log_level: info
-output_paths:
-  - stderr

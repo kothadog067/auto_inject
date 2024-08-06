@@ -7,7 +7,7 @@ At a high level, each package release consists of the following steps:
 2. Building and packaging the release
 3. Publishing the release
 
-To make things consistent and easy, all of these steps are defined in `gitlab/template/packaging.xml` as a gitlab template.
+To make things consistent and easy, all of these steps are defined in `.gitlab/template/packaging.xml` as a gitlab template.
 
 ## Creating a new package pipeline
 ### 1. Make a builder script

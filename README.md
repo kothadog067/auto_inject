@@ -103,8 +103,8 @@ GitLab CI is responsible for creating packages and launching automated integrati
 Each commit will generate packages (deb, rpm, oci) and lauch the system-tests/OnBoarding tests.R.
 
 There is a main pipeline (.gitlab-ci.yml) that compute the actions that the CI should do for every event in the repository.
-The script "gitlab/compute_gitlab_build_jobs.sh" will check the source of the event and generate the second pipeline that will be fired.
-This script "gitlab/compute_gitlab_build_jobs.sh" the actions needed for the current event in the gitlab pipeline.
+The script ".gitlab/compute_gitlab_build_jobs.sh" will check the source of the event and generate the second pipeline that will be fired.
+This script ".gitlab/compute_gitlab_build_jobs.sh" the actions needed for the current event in the gitlab pipeline.
 
 Diferent actions are taken depending on the event:
  - If the event is a commit on the main branch, the script will run the patch_dev_version.sh script to calculate the version of the inject.
