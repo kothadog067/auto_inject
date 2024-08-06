@@ -194,7 +194,6 @@ func (p Processor) Process(ctx context.Context, spec specs.Spec) (specs.Spec, er
 	}
 
 	p.Logger.Debug("config updates", zap.Any("additionalVolumeMounts", configUpdate.AdditionalMounts), zap.Strings("newEnvs", security.FilterEnvs(configUpdate.NewEnvs)))
-	spec.Process.Args = configUpdate.NewArgs
 	spec.Process.Env = configUpdate.NewEnvs
 	// only add in a mount if it isn't already in the list (avoid rewriting a read-write mount to a read-only mount)
 	type mountKey struct {
@@ -221,7 +220,6 @@ func (p Processor) Process(ctx context.Context, spec specs.Spec) (specs.Spec, er
 }
 
 type ConfigUpdates struct {
-	NewArgs          []string
 	NewEnvs          []string
 	AdditionalMounts []specs.Mount
 }
