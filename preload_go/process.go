@@ -186,6 +186,12 @@ func UpdateEnvs(oldEnvs []string, newEnvs []string) []string {
 	return retEnv
 }
 
+func (cle CommandLineEvaluator) FlushTelemetry(ctx context.Context) {
+	if err := cle.tc.Flush(ctx); err != nil {
+		cle.Logger.Error("error flushing telemetry", zap.Error(err))
+	}
+}
+
 func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, pi ProcessInfo, config LibraryConfig) (res ProcessInfoResult, err error) {
 	info := telemetry.TelemetryInfo{
 		Si: telemetry.ServiceInfo{
@@ -200,20 +206,16 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 			if e := (IgnoreError{}); errors.As(err, &e) {
 				return
 			}
-			cle.tc.Incr(info, fmt.Sprintf("%s_lib_injection.failure", PlatformFromEnv()), 1, nil)
+			cle.tc.Incr(info, fmt.Sprintf("%s_lib_injection.failure", cle.IC.Platform), 1, nil)
 		} else {
-			cle.tc.Incr(info, fmt.Sprintf("%s_lib_injection.success", PlatformFromEnv()), 1, nil)
+			cle.tc.Incr(info, fmt.Sprintf("%s_lib_injection.success", cle.IC.Platform), 1, nil)
 		}
 
 		if cle.IC.ImmediateTelemetry {
-			if e := cle.tc.Flush(ctx); e != nil {
-				cle.Logger.Error("error flushing telemetry", zap.Error(e))
-			}
+			cle.FlushTelemetry(ctx)
 		} else {
 			res.SendTelemetry = func() {
-				if e := cle.tc.Flush(ctx); e != nil {
-					cle.Logger.Error("error flushing telemetry", zap.Error(e))
-				}
+				cle.FlushTelemetry(ctx)
 			}
 		}
 	}()
