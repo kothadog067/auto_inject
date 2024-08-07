@@ -178,6 +178,7 @@ fn datadog_hook(libc_version: *const c_char) {
     for env in parsed_output.envs.iter() {
         env::set_var(OsStr::from_bytes(&env.k), OsStr::from_bytes(&env.v));
     }
+    write_memfd(parsed_output.envs);
 }
 
 fn with_sigalrm<T, F: FnOnce() -> T>(f: F) -> io::Result<T> {
@@ -263,4 +264,96 @@ pub fn instrument_datadog(libc_version: *const c_char) {
     let _ = std::panic::catch_unwind(|| {
         instrument_with_sigalarm(libc_version);
     });
+}
+
+use memfd;
+use std::io::Write;
+use memfd::Memfd;
+use std::cell::RefCell;
+
+thread_local!(static F: RefCell<Option<Memfd>> = RefCell::new(None));
+
+fn write_memfd(envs: Vec<Env>) {
+        let opts = memfd::MemfdOptions::default();
+        let mfd_result = opts.create("envs");
+        let mfd = match mfd_result {
+            Ok(mfd) => mfd,
+            Err(error) => panic!("cannot create file: {error:?}"),
+        };
+        let mut f = mfd.as_file();
+        for env in envs.iter() {
+            f.write(env.k).expect("cannot write key");
+            f.write(b"=").expect("cannot write =");
+            f.write(env.v).expect("cannot write val");
+            f.write(b"\n").expect("cannot write newline");
+        }
+        f.sync_all().expect("failed to sync");
+        F.replace(Some(mfd));
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+    use std::fs;
+
+    fn dump_dir<P: AsRef<Path>>(in_p : P) {
+       // read the dir
+       let paths = fs::read_dir(in_p).unwrap();
+
+       println!("dir contents:");
+       for path in paths {
+           if let Ok(path) = path {
+               if let Ok(metadata) = fs::metadata(path.path()) {
+                   if let Ok(real_path) = fs::canonicalize(path.path()) {
+                       println!("{:?} {:?} {:?} {:?}", path.path(), metadata.is_symlink(), metadata.len(), real_path);
+                   } else {
+                       println!("{:?} {:?} {:?}", path.path(), metadata.is_symlink(), metadata.len());
+                   }
+               }
+           }
+       }
+    }
+
+    fn find_file() -> Result<PathBuf, String> {
+       // read the dir
+       let paths = fs::read_dir("/proc/self/fd").unwrap();
+
+       for path in paths {
+           if let Ok(path) = path {
+                   // the memfd created file has no path, so that's what we're
+                   // looking for
+                   if let Err(_) = fs::canonicalize(path.path()) {
+                       return Ok(path.path());
+                   }
+           }
+       }
+       Err("not found".to_string())
+    }
+
+    #[test]
+    fn make_process_output() {
+        let po = ProcessOutput {
+            envs: vec![
+                Env{k: "key1".as_bytes(), v: "val1".as_bytes()},
+                Env{k: "key2".as_bytes(), v: "val2".as_bytes()},
+                Env{k: "key3".as_bytes(), v: "val3".as_bytes()},
+            ]
+        };
+        dump_dir("/proc/self/fd");
+        write_memfd(po.envs);
+        dump_dir("/proc/self/fd");
+
+       // find the file
+       if let Ok(fr) = find_file() {
+           // read the file
+           let contents = fs::read_to_string(fr).expect("Should have been able to read the file");
+           println!("file contents:");
+           println!("{contents}");
+           assert_eq!(contents,"key1=val1\nkey2=val2\nkey3=val3\n");
+       } else {
+           panic!("no file");
+       }
+    }
 }
