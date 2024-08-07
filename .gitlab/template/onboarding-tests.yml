@@ -16,10 +16,10 @@ onboarding_tests_host_block_list:
     DD_INSTALLER_INJECTOR_VERSION: pipeline-${CI_PIPELINE_ID}
   parallel:
       matrix:
-        - TEST_LIBRARY: ["java","nodejs","python","dotnet","ruby"] 
+        - TEST_LIBRARY: ["java","nodejs","python","dotnet","ruby"]
   script:
     - unset DD_INSTALLER_LIBRARY_VERSION
-    - git clone https://git@github.com/DataDog/system-tests.git system-tests
+    - git clone https://git@github.com/DataDog/system-tests.git -b stanistan/testing-inject-installed system-tests
     - cd system-tests
     - ./build.sh -i runner
     - timeout 2700s ./run.sh $SCENARIO --vm-weblog test-shell-script --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws
@@ -33,7 +33,7 @@ onboarding_tests_installer:
       when: never
     - when: on_success
       allow_failure: false
-  variables:  
+  variables:
     ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e # Exclude Ubuntu 18 machines (only used in the nightly build)
     SCENARIO: INSTALLER_AUTO_INJECTION
     DD_INSTALLER_INJECTOR_VERSION: pipeline-${CI_PIPELINE_ID}
@@ -47,30 +47,30 @@ onboarding_tests_installer:
             - test-app-java-alpine-libgcc
             - test-app-java-buildpack
         - TEST_LIBRARY: [python]
-          ONBOARDING_FILTER_WEBLOG: 
+          ONBOARDING_FILTER_WEBLOG:
             - test-app-python
             - test-app-python-container
             - test-app-python-alpine-libgcc
         - TEST_LIBRARY: [dotnet]
-          ONBOARDING_FILTER_WEBLOG: 
+          ONBOARDING_FILTER_WEBLOG:
             - test-app-dotnet
             - test-app-dotnet-container
         - TEST_LIBRARY: [nodejs]
-          ONBOARDING_FILTER_WEBLOG: 
+          ONBOARDING_FILTER_WEBLOG:
             - test-app-nodejs
             - test-app-nodejs-container
             - test-app-nodejs-alpine-libgcc
         - TEST_LIBRARY: [ruby]
-          ONBOARDING_FILTER_WEBLOG: 
+          ONBOARDING_FILTER_WEBLOG:
             - test-app-ruby
             - test-app-ruby-container
         - TEST_LIBRARY: [php]
-          ONBOARDING_FILTER_WEBLOG: 
+          ONBOARDING_FILTER_WEBLOG:
             - test-app-php
             - test-app-php-container-83
   script:
     - unset DD_INSTALLER_LIBRARY_VERSION
-    - git clone https://git@github.com/DataDog/system-tests.git system-tests
+    - git clone https://git@github.com/DataDog/system-tests.git -b stanistan/testing-inject-installed system-tests
     - cd system-tests
     - ./build.sh -i runner
     - timeout 3600s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws
@@ -84,7 +84,7 @@ onboarding_tests_not_supported_lang_version:
       when: never
     - when: on_success
       allow_failure: false
-  variables:  
+  variables:
     ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines (only used in the nightly build)
     SCENARIO: INSTALLER_NOT_SUPPORTED_AUTO_INJECTION
     DD_INSTALLER_INJECTOR_VERSION: pipeline-${CI_PIPELINE_ID}
@@ -98,7 +98,7 @@ onboarding_tests_not_supported_lang_version:
           ONBOARDING_FILTER_WEBLOG: [test-app-python-alpine]
   script:
     - unset DD_INSTALLER_LIBRARY_VERSION
-    - git clone https://git@github.com/DataDog/system-tests.git system-tests
+    - git clone https://git@github.com/DataDog/system-tests.git -b stanistan/testing-inject-installed system-tests
     - cd system-tests
     - ./build.sh -i runner
     - timeout 3600s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws
@@ -112,7 +112,7 @@ onboarding_tests_chaos:
       when: never
     - when: on_success
       allow_failure: false
-  variables:  
+  variables:
     ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e
     DD_INSTALLER_INJECTOR_VERSION: pipeline-${CI_PIPELINE_ID}
   parallel:
@@ -121,7 +121,7 @@ onboarding_tests_chaos:
           SCENARIO: [INSTALLER_HOST_AUTO_INJECTION_CHAOS, INSTALLER_AUTO_INJECTION_LD_PRELOAD]
   script:
     - unset DD_INSTALLER_LIBRARY_VERSION
-    - git clone https://git@github.com/DataDog/system-tests.git system-tests
+    - git clone https://git@github.com/DataDog/system-tests.git -b stanistan/testing-inject-installed system-tests
     - cd system-tests
     - ./build.sh -i runner
     - timeout 3600s ./run.sh $SCENARIO --vm-weblog test-app-${TEST_LIBRARY} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws
