@@ -22,7 +22,7 @@ var (
 )
 
 type DefaultConfigurator struct {
-	Cfg               Config
+	Cfg               preload_go.InjectionConfig
 	Logger            *zap.Logger
 	CLE               preload_go.CommandLineEvaluator
 	ConfigPropsFinder preload_go.ConfigPropsFinder
@@ -80,7 +80,6 @@ func (d DefaultConfigurator) addTracingToContainer(ic preload_go.InjectConfig, p
 
 	// if we instrument, then we don't need to mount the preload library, just the tracing libraries!
 	updates := ConfigUpdates{
-		NewArgs:          pir.Args,
 		NewEnvs:          newEnvs,
 		AdditionalMounts: []specs.Mount{},
 	}
@@ -269,7 +268,6 @@ func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectConfig,
 
 	// add on the envVars since they weren't already included
 	return ConfigUpdates{
-		NewArgs:          args,
 		AdditionalMounts: injectMounts,
 		NewEnvs:          append(envVars, additionalEnvs...),
 	}, nil

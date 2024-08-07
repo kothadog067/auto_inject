@@ -87,13 +87,7 @@ type DotNet struct {
 }
 
 func (d DotNet) Version() string {
-	fileName := filepath.Join(d.InstallationLocation(), "version")
-	data, err := os.ReadFile(fileName)
-	if err != nil {
-		d.logger.Debug("error reading version file", zap.String("file", fileName), zap.Error(err))
-		return ""
-	}
-	return string(data)
+	return versionForInstallationLocation(d, d.logger)
 }
 
 func (DotNet) Name() string {
@@ -317,13 +311,7 @@ type Python struct {
 }
 
 func (p Python) Version() string {
-	fileName := filepath.Join(p.InstallationLocation(), "version")
-	data, err := os.ReadFile(fileName)
-	if err != nil {
-		p.logger.Debug("error reading version file", zap.String("file", fileName), zap.Error(err))
-		return ""
-	}
-	return string(data)
+	return versionForInstallationLocation(p, p.logger)
 }
 
 func (Python) Name() string {
@@ -413,13 +401,7 @@ type Node struct {
 }
 
 func (n Node) Version() string {
-	fileName := filepath.Join(n.InstallationLocation(), "version")
-	data, err := os.ReadFile(fileName)
-	if err != nil {
-		n.logger.Debug("error reading version file", zap.String("file", fileName), zap.Error(err))
-		return ""
-	}
-	return string(data)
+	return versionForInstallationLocation(n, n.logger)
 }
 
 func (Node) Name() string {
@@ -561,13 +543,7 @@ type Java struct {
 }
 
 func (j Java) Version() string {
-	fileName := filepath.Join(j.InstallationLocation(), "version")
-	data, err := os.ReadFile(fileName)
-	if err != nil {
-		j.logger.Debug("error reading version file", zap.String("file", fileName), zap.Error(err))
-		return ""
-	}
-	return string(data)
+	return versionForInstallationLocation(j, j.logger)
 }
 
 func (Java) Name() string {
@@ -863,13 +839,7 @@ type Ruby struct {
 }
 
 func (r Ruby) Version() string {
-	fileName := filepath.Join(r.InstallationLocation(), "version")
-	data, err := os.ReadFile(fileName)
-	if err != nil {
-		r.logger.Debug("error reading version file", zap.String("file", fileName), zap.Error(err))
-		return ""
-	}
-	return string(data)
+	return versionForInstallationLocation(r, r.logger)
 }
 
 func (Ruby) Name() string {
@@ -1014,13 +984,7 @@ type PHP struct {
 }
 
 func (p PHP) Version() string {
-	fileName := filepath.Join(p.InstallationLocation(), "version")
-	data, err := os.ReadFile(fileName)
-	if err != nil {
-		p.logger.Debug("error reading version file", zap.String("file", fileName), zap.Error(err))
-		return ""
-	}
-	return string(data)
+	return versionForInstallationLocation(p, p.logger)
 }
 
 func (PHP) Name() string {
@@ -1125,4 +1089,19 @@ func (PHPScript) Match(_ ConfigProps, pi ProcessInfo) bool {
 	}
 	defer f.Close()
 	return hasScript(f, "php")
+}
+
+type hasInstallationLocation interface {
+	InstallationLocation() string
+}
+
+func versionForInstallationLocation(i hasInstallationLocation, logger *zap.Logger) string {
+	fileName := filepath.Join(i.InstallationLocation(), "version")
+	data, err := os.ReadFile(fileName)
+	if err != nil {
+		logger.Debug("error reading version file", zap.String("file", fileName), zap.Error(err))
+		return ""
+	}
+
+	return string(data)
 }

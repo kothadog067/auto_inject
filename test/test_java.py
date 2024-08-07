@@ -46,6 +46,7 @@ def test_library_injected(build_library_image, library_dockerfile):
     # Assert datadog classes are loaded
     assert b"datadog.trace" in logs
 
+
 @pytest.mark.parametrize(
     "library_dockerfile", [ubuntu_java_image("22.04")], ids=parse_docker_base_image
 )
@@ -93,6 +94,6 @@ def test_mvn_configuration_default(build_library_image, library_dockerfile):
         ]
     )
     assert (
-        b"Picked up JAVA_TOOL_OPTIONS: -javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\"\n"
+        b'Picked up JAVA_TOOL_OPTIONS: -javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"\n'
         in logs
     )
