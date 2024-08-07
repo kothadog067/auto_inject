@@ -6,8 +6,6 @@ import (
 	"os"
 	"strings"
 
-	"github.com/datadog/preload_go/telemetry"
-
 	"github.com/opencontainers/runtime-spec/specs-go"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
@@ -45,7 +43,7 @@ func main() {
 
 	cle := preload_go.NewCommandLineEvaluator(logger, preload_go.InjectConfig{
 		ImmediateTelemetry:   false,
-		Platform:             telemetry.Docker,
+		Platform:             preload_go.PlatformDocker,
 		IgnoredArguments:     preload_go.IgnoredArguments{},
 		InstallerPackagePath: preload_go.DatadogInstallerBase,
 		DebRpmPackagePath:    preload_go.DebRPMLibraryPath,
