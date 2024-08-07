@@ -37,19 +37,19 @@ type Client interface {
 	Flush(ctx context.Context) error
 }
 
-type InstruTelClient struct {
+type BufferedTelemetryClient struct {
 	submitter Submitter
 	seqID     int64
 	reqs      []*Request
 }
 
-func (c *InstruTelClient) Incr(ti TelemetryInfo, name string, val float64, tags []string) {
+func (c *BufferedTelemetryClient) Incr(ti TelemetryInfo, name string, val float64, tags []string) {
 	m := makeMetric(name, val, tags, true)
 	r := c.buildMetricRequest(m, ti)
 	c.reqs = append(c.reqs, r)
 }
 
-func (c *InstruTelClient) Flush(ctx context.Context) error {
+func (c *BufferedTelemetryClient) Flush(ctx context.Context) error {
 	// TODO: batch if possible
 	reqs := c.reqs
 	c.reqs = nil
@@ -61,8 +61,8 @@ func (c *InstruTelClient) Flush(ctx context.Context) error {
 	return nil
 }
 
-func NewClient(config ClientConfig, logger *zap.Logger) *InstruTelClient {
-	return &InstruTelClient{
+func NewClient(config ClientConfig, logger *zap.Logger) *BufferedTelemetryClient {
+	return &BufferedTelemetryClient{
 		seqID: 0,
 		submitter: &InstruTelSubmitter{
 			URL: config.URL,
@@ -132,7 +132,7 @@ func makeMetric(name string, value float64, tags []string, common bool) metric {
 // buildMetricRequest sends any outstanding telemetry messages and aggregated metrics to be
 // sent to the backend. Requests are sent in the background. Should be called
 // with c.mu locked
-func (c *InstruTelClient) buildMetricRequest(m metric, ti TelemetryInfo) *Request {
+func (c *BufferedTelemetryClient) buildMetricRequest(m metric, ti TelemetryInfo) *Request {
 	r := c.newRequest(ti)
 	payload := &Metrics{
 		Namespace:   "tracers",
@@ -152,8 +152,8 @@ func (c *InstruTelClient) buildMetricRequest(m metric, ti TelemetryInfo) *Reques
 }
 
 // newRequests populates a request with the common fields shared by all requests
-// sent through this InstruTelClient
-func (c *InstruTelClient) newRequest(ti TelemetryInfo) *Request {
+// sent through this BufferedTelemetryClient
+func (c *BufferedTelemetryClient) newRequest(ti TelemetryInfo) *Request {
 	seqID := atomic.AddInt64(&c.seqID, 1)
 	hostname, _ := os.Hostname()
 	return &Request{
