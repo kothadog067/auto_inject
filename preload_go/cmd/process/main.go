@@ -113,6 +113,7 @@ func main() {
 	}
 }
 
+// configureLogger is a comment
 func configureLogger(cfg preload_go.InjectionConfig) (*zap.Logger, error) {
 	if strings.EqualFold(cfg.LogLevel, "off") {
 		return zap.NewNop(), nil
