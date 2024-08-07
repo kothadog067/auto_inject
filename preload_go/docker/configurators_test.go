@@ -90,7 +90,6 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 	}
 
 	expectedCu := ConfigUpdates{
-		NewArgs:          cmdLine,
 		NewEnvs:          envs,
 		AdditionalMounts: mounts,
 	}
