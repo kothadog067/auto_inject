@@ -11,7 +11,6 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go/security"
-	"github.com/datadog/preload_go/telemetry"
 )
 
 func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.Logger) error {
@@ -53,7 +52,7 @@ func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.
 	injectConfig := InjectConfig{
 		TelemetryURL:         agentURLFromEnv(logger),
 		ImmediateTelemetry:   false,
-		Platform:             telemetry.PlatformFromEnv(),
+		Platform:             PlatformFromEnv(),
 		IgnoredArguments:     cfg.IgnoredArguments,
 		InstallerPackagePath: DatadogInstallerBase,
 		DebRpmPackagePath:    DebRPMLibraryPath,

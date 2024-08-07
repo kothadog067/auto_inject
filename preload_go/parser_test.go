@@ -10,8 +10,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/datadog/preload_go/telemetry"
-
 	"go.uber.org/zap"
 
 	"github.com/google/go-cmp/cmp"
@@ -158,7 +156,7 @@ func TestProcessor_Parser(t *testing.T) {
 	}
 	ic := InjectConfig{
 		ImmediateTelemetry:   true,
-		Platform:             telemetry.Docker,
+		Platform:             PlatformDocker,
 		IgnoredArguments:     IgnoredArguments{},
 		InstallerPackagePath: tempDir,
 		DebRpmPackagePath:    tempDir,

@@ -66,8 +66,8 @@ type IgnoredArguments struct {
 type CommandLineEvaluator struct {
 	Logger     *zap.Logger
 	Processors []LangProcessor
-	MS         telemetry.MetricSender
 	IC         InjectConfig
+	tc         telemetry.Client
 }
 
 type InjectConfig struct {
@@ -76,7 +76,7 @@ type InjectConfig struct {
 	DebRpmPackagePath    string
 	ImmediateTelemetry   bool
 	TelemetryURL         *url.URL
-	Platform             telemetry.Platform
+	Platform             Platform
 }
 
 func (ic InjectConfig) findInstallationLocation(logger *zap.Logger,
@@ -129,6 +129,7 @@ func (ic InjectConfig) TelemetryClientConfig(logger *zap.Logger) telemetry.Clien
 }
 
 func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig) CommandLineEvaluator {
+	tc := NewTelemetryClient(logger)
 	cle := CommandLineEvaluator{
 		Logger: logger,
 		Processors: []LangProcessor{
@@ -144,53 +145,10 @@ func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig) CommandLineEva
 			DotNetBinary{DotNet{logger, ic}},
 			PHPScript{PHP{logger, ic}},
 		},
-		MS: telemetry.MetricSender{
-			Client:        telemetry.NewClient(ic.TelemetryClientConfig(logger), logger),
-			TelemetryTags: []string{"injector_version:" + InjectorVersion},
-		},
+		tc: tc,
 		IC: ic,
 	}
 	return cle
-}
-
-type telemetryInfo struct {
-	err error
-	si  telemetry.ServiceInfo
-	ti  telemetry.TracerInfo
-}
-
-const unknownValue = "UNKNOWN"
-
-func (cle CommandLineEvaluator) telemetrySender(ctx context.Context, info telemetryInfo) {
-	f := cle.MS.Success
-	if info.err != nil {
-		f = cle.MS.Failure
-	}
-	// make sure the required fields are populated with at least UNKNOWN
-	if info.ti.Language == "" {
-		info.ti.Language = unknownValue
-	}
-	if info.ti.TracerVersion == "" {
-		info.ti.TracerVersion = unknownValue
-	}
-	if info.ti.LanguageVersion == "" {
-		info.ti.LanguageVersion = unknownValue
-	}
-	if info.si.Service == "" {
-		info.si.Service = unknownValue
-	}
-	// only report unknown language when there's a failure.
-	// If there's a "success" with unknown language, don't send telemetry.
-	if info.err == nil && info.ti.Language == unknownValue {
-		return
-	}
-	err := f(ctx, cle.IC.Platform, info.si, info.ti)
-	if err != nil {
-		// log telemetry errors, don't stop processes from being instrumented
-		cle.Logger.Error("error sending telemetry", zap.Error(err))
-	} else {
-		cle.Logger.Debug("telemetry sent!", zap.Any("ServiceInfo", info.si), zap.Any("TracerInfo", info.ti))
-	}
 }
 
 func matchProcessor(processors []LangProcessor, props ConfigProps, pi ProcessInfo) (LangProcessor, bool) {
@@ -228,25 +186,36 @@ func UpdateEnvs(oldEnvs []string, newEnvs []string) []string {
 	return retEnv
 }
 
+func (cle CommandLineEvaluator) FlushTelemetry(ctx context.Context) {
+	if err := cle.tc.Flush(ctx); err != nil {
+		cle.Logger.Error("error flushing telemetry", zap.Error(err))
+	}
+}
+
 func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, pi ProcessInfo, config LibraryConfig) (res ProcessInfoResult, err error) {
-	info := telemetryInfo{
-		si: telemetry.ServiceInfo{
+	info := telemetry.TelemetryInfo{
+		Si: telemetry.ServiceInfo{
 			Service: props.ServiceProps.ConfigKey,
 			Env:     props.Env,
 			Version: props.Version,
 		},
 	}
 	defer func() {
-		info.err = err
-		// don't send telemetry if we are ignoring the process
-		if e := (IgnoreError{}); errors.As(err, &e) {
-			return
+		if err != nil {
+			// don't send telemetry if we are ignoring the process
+			if e := (IgnoreError{}); errors.As(err, &e) {
+				return
+			}
+			cle.tc.Incr(info, fmt.Sprintf("%s_lib_injection.failure", cle.IC.Platform), 1, nil)
+		} else {
+			cle.tc.Incr(info, fmt.Sprintf("%s_lib_injection.success", cle.IC.Platform), 1, nil)
 		}
+
 		if cle.IC.ImmediateTelemetry {
-			cle.telemetrySender(ctx, info)
+			cle.FlushTelemetry(ctx)
 		} else {
 			res.SendTelemetry = func() {
-				cle.telemetrySender(ctx, info)
+				cle.FlushTelemetry(ctx)
 			}
 		}
 	}()
@@ -265,8 +234,8 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	}
 
 	cle.Logger.Debug(fmt.Sprintf("%v processor matched", lp.Name()))
-	info.ti.Language = lp.Name()
-	info.ti.TracerVersion = lp.Version()
+	info.Ti.Language = lp.Name()
+	info.Ti.TracerVersion = lp.Version()
 
 	if !IsInstalled(lp.InstallationLocation()) {
 		return ProcessInfoResult{}, MissingLanguageError{Language: lp.Name()}
@@ -278,7 +247,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		ff = findFile
 	}
 	if lp.Ignore(pi.Args, pi.Envs, cle.IC.IgnoredArguments, ff) {
-		return ProcessInfoResult{}, IgnoreError{Language: info.ti.Language}
+		return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language}
 	}
 
 	// remove the generated service name if we shouldn't generate one

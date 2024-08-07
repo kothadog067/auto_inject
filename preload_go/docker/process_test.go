@@ -11,8 +11,6 @@ import (
 	"github.com/opencontainers/runtime-spec/specs-go"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/datadog/preload_go/telemetry"
-
 	"github.com/docker/docker/api/types"
 	"github.com/google/go-cmp/cmp"
 	"go.uber.org/zap"
@@ -47,7 +45,7 @@ func TestProcessor_Process(t *testing.T) {
 	debRpmTmpDir := t.TempDir()
 	ic := preload_go.InjectConfig{
 		IgnoredArguments:   preload_go.IgnoredArguments{},
-		Platform:           telemetry.Docker,
+		Platform:           preload_go.PlatformDocker,
 		ImmediateTelemetry: true,
 		DebRpmPackagePath:  debRpmTmpDir,
 	}

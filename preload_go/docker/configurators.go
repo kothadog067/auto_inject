@@ -7,8 +7,6 @@ import (
 	"os"
 	"strings"
 
-	"github.com/datadog/preload_go/telemetry"
-
 	"github.com/opencontainers/runtime-spec/specs-go"
 	"go.uber.org/zap"
 
@@ -235,7 +233,7 @@ func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectConfig,
 	}
 	additionalEnvs = append(additionalEnvs, []string{
 		// make sure that the host injector labels this as docker, since it's in a container
-		fmt.Sprintf("DD_INJECT_SENDER_TYPE=%s", telemetry.Docker),
+		fmt.Sprintf("DD_INJECT_SENDER_TYPE=%s", preload_go.PlatformDocker),
 		fmt.Sprintf("DD_APM_INSTRUMENTATION_DEBUG=%v", strings.EqualFold(d.Cfg.LogLevel, "debug")),
 		fmt.Sprintf("DD_APM_INSTRUMENTATION_OUTPUT_PATHS=%s", strings.Join(d.Cfg.OutputPaths, ",")),
 		// if we're not generating the service name on the image, don't generate it via the injector in the container
