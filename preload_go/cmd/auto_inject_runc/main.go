@@ -26,7 +26,7 @@ func main() {
 		return
 	}
 
-	cfg := docker.GetDefaultConfig()
+	cfg := preload_go.GetConfig("/etc/datadog-agent/inject/docker_config.yaml")
 	logger, err := configureLogger(cfg)
 	if err != nil {
 		// logger isn't set up yet, just kill the process
@@ -54,7 +54,7 @@ func main() {
 	cpf := docker.ConfigPropsFinder{
 		Logger:            logger,
 		ContainerID:       id,
-		Host:              cfg.Host,
+		Host:              cfg.DockerHost,
 		Env:               cfg.Env,
 		GenerateDDService: cfg.GenerateDDService,
 		ContainerLoader:   docker.DockerLoadContainer,
@@ -62,7 +62,7 @@ func main() {
 	p := docker.Processor{
 		Logger:   logger,
 		Args:     os.Args,
-		Runtimes: cfg.Runtimes,
+		Runtimes: cfg.DockerRuntimes,
 		Configurator: docker.DefaultConfigurator{
 			Cfg:               cfg,
 			Logger:            logger,
@@ -80,7 +80,7 @@ func main() {
 	}
 }
 
-func configureLogger(cfg docker.Config) (*zap.Logger, error) {
+func configureLogger(cfg preload_go.InjectionConfig) (*zap.Logger, error) {
 	logCfg := zap.NewProductionConfig()
 	if realLevel, err := zapcore.ParseLevel(cfg.LogLevel); err != nil {
 		// logger isn't set up yet

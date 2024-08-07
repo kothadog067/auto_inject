@@ -24,7 +24,7 @@ var (
 )
 
 type DefaultConfigurator struct {
-	Cfg               Config
+	Cfg               preload_go.InjectionConfig
 	Logger            *zap.Logger
 	CLE               preload_go.CommandLineEvaluator
 	ConfigPropsFinder preload_go.ConfigPropsFinder
