@@ -12,8 +12,6 @@ import (
 
 	"golang.org/x/exp/slices"
 
-	"github.com/datadog/preload_go/telemetry"
-
 	"github.com/google/go-cmp/cmp"
 	"github.com/opencontainers/runtime-spec/specs-go"
 	"go.uber.org/zap"
@@ -25,7 +23,7 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 	logger := zap.NewNop()
 	ic := preload_go.InjectConfig{
 		ImmediateTelemetry: true,
-		Platform:           telemetry.Docker,
+		Platform:           preload_go.PlatformDocker,
 		IgnoredArguments:   preload_go.IgnoredArguments{},
 	}
 	cle := preload_go.NewCommandLineEvaluator(logger, ic)
@@ -222,7 +220,7 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 	}
 	ic := preload_go.InjectConfig{
 		ImmediateTelemetry: true,
-		Platform:           telemetry.Docker,
+		Platform:           preload_go.PlatformDocker,
 		IgnoredArguments:   preload_go.IgnoredArguments{},
 		DebRpmPackagePath:  tmpDir,
 	}

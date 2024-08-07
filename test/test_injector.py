@@ -467,12 +467,12 @@ def _ignore_envs(e):
                     "name": "host_lib_injection.success",
                     "tags": ["language_name:python", "injector_version:unknown"],
                     "application": {
-                        "service_name": "UNKNOWN",
+                        "service_name": "unknown",
                         "env": "dev",
                         "service_version": "1.0",
                         "tracer_version": "2.9.2",
                         "language_name": "python",
-                        "language_version": "UNKNOWN",
+                        "language_version": "unknown",
                     },
                     "host": {
                         "hostname": AnyStr(),
@@ -663,10 +663,10 @@ def _ignore_envs(e):
                     "tags": ["language_name:jvm", "injector_version:unknown"],
                     "application": {
                         "service_name": "myjar",
-                        "env": "",
+                        "env": "unknown",
                         "tracer_version": "1.35.0",
                         "language_name": "jvm",
-                        "language_version": "UNKNOWN",
+                        "language_version": "unknown",
                     },
                 },
             ],
