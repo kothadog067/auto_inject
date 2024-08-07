@@ -151,12 +151,6 @@ func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig) CommandLineEva
 	return cle
 }
 
-type telemetryInfo struct {
-	err error
-	si  telemetry.ServiceInfo
-	ti  telemetry.TracerInfo
-}
-
 func matchProcessor(processors []LangProcessor, props ConfigProps, pi ProcessInfo) (LangProcessor, bool) {
 	for _, p := range processors {
 		if p.Match(props, pi) {
