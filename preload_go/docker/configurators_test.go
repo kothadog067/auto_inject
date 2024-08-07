@@ -32,7 +32,7 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 	//todo put in placeholder tracer locations for testing
 	dc := DefaultConfigurator{
 		ConfigPropsFinder: preload_go.USMConfigPropsFinder{Logger: logger, GenerateDDService: true},
-		Cfg: Config{
+		Cfg: preload_go.InjectionConfig{
 			LogLevel:          "debug",
 			OutputPaths:       []string{"stderr"},
 			GenerateDDService: true,
@@ -227,7 +227,7 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 		DebRpmPackagePath:  tmpDir,
 	}
 	dc := DefaultConfigurator{
-		Cfg:               Config{},
+		Cfg:               preload_go.InjectionConfig{},
 		Logger:            zap.NewNop(),
 		CLE:               preload_go.CommandLineEvaluator{IC: ic},
 		ConfigPropsFinder: nil,

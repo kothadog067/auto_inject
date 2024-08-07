@@ -6,6 +6,8 @@ import (
 	"io"
 	"os"
 
+	"github.com/docker/docker/client"
+
 	"go.uber.org/zap"
 
 	"gopkg.in/yaml.v3"
@@ -61,6 +63,11 @@ type TracingServiceMapEntry struct {
 	ToName  string `yaml:"to_name" json:"to_name"`
 }
 
+const (
+	dockerRuncExecutableName = "docker-runc"
+	runcExecutableName       = "runc"
+)
+
 type InjectionConfig struct {
 	LibraryConfig     LibraryConfig    `yaml:"-"`
 	LogLevel          string           `yaml:"log_level"`
@@ -71,15 +78,37 @@ type InjectionConfig struct {
 	IgnoredProcesses  []string         `yaml:"ignored_processes"`
 	IgnoredArguments  IgnoredArguments `yaml:"ignored_arguments"`
 	GenerateDDService bool             `yaml:"generate_dd_service"`
+	// Runtimes defines the candidates for the low-level runtime
+	DockerRuntimes []string `yaml:"runtimes"`
+	// DockerHost is the location of the docker.socket (if not specified, defaults to client.DefaultDockerHost)
+	DockerHost string `yaml:"-"`
+	// ImageConfigs provide configurations for multiple images. The Name is one of:
+	//
+	//  - the full name of an image with version
+	//  - the full name of an image without version
+	//  - the short name of an image with version
+	//  - the short name of an image without version
+	//
+	// An image that doesn't match any list configuration uses the default config.
+	ImageConfigs []NamedConfig `yaml:"image_configs"`
 }
 
 func getDefaultConfig() InjectionConfig {
+	dockerHost := client.DefaultDockerHost
+	if envHost, ok := os.LookupEnv("DOCKER_HOST"); ok {
+		dockerHost = envHost
+	}
 	return InjectionConfig{
 		LogLevel:          "off",
 		OutputPaths:       []string{"stderr"},
 		ConfigSources:     "BASIC",
 		Env:               "",
 		GenerateDDService: true,
+		DockerRuntimes: []string{
+			dockerRuncExecutableName,
+			runcExecutableName,
+		},
+		DockerHost: dockerHost,
 	}
 }
 
