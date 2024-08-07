@@ -206,10 +206,14 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		}
 
 		if cle.IC.ImmediateTelemetry {
-			cle.tc.Flush(ctx)
+			if e := cle.tc.Flush(ctx); e != nil {
+				cle.Logger.Error("error flushing telemetry", zap.Error(e))
+			}
 		} else {
 			res.SendTelemetry = func() {
-				cle.tc.Flush(ctx)
+				if e := cle.tc.Flush(ctx); e != nil {
+					cle.Logger.Error("error flushing telemetry", zap.Error(e))
+				}
 			}
 		}
 	}()
