@@ -30,6 +30,7 @@ default:
     GO_BUILD_OPTIONS: "-ldflags \"-X github.com/datadog/preload_go.BaseApmPath=/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1 -X github.com/datadog/preload_go.InjectorVersion=${INJECT_VERSION}\""
     RUST_INSTALL_PATH: "/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1"
     C_BUILD_OPTIONS: "-DLAUNCHER_PRELOAD_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1/inject/glibc-launcher.preload.so\"' -DMUSL_LAUNCHER_PRELOAD_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1/inject/musl-launcher.preload.so\"'"
+    ARCH: amd64
   tags: [ "arch:amd64" ]
   script:
     - cd preload_go

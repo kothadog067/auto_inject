@@ -89,11 +89,13 @@ ENV PATH="/usr/local/go/bin:/root/go/bin/:$PATH"
 WORKDIR /src/preload_go
 ADD ./preload_go/go.mod ./preload_go/go.sum /src/preload_go/
 ADD ./preload_go/Makefile /src/preload_go/
+ADD ./preload_go/make.sh /src/preload_go/
 RUN go mod download
 RUN make install
 
 # Only copy the source code to cache
 ADD ./preload_go /src/preload_go
+ENV INSTALL_PATH=/opt/datadog/apm
 RUN make build-go
 """
     dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
