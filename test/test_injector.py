@@ -295,8 +295,13 @@ def test_no_installation(build_library_image, library_dockerfile, test):
     assert b"no language support found" in logs
 
     event = _get_logged_telemetry_event(logs)
-    assert event["application"]["language_name"] == lang_tag
-    assert event["payload"]["series"][0]["metric"] == "host_lib_injection.failure"
+    assert event["application"]["language_name"] == lang_tag, event["application"]
+    assert event["payload"]["series"][0]["metric"] == "inject.skip"
+    assert event["payload"]["series"][0]["tags"] == [
+        "reason:library_not_installed",
+        "injector_version:unknown",
+        "platform:host",
+    ]
 
 
 def ubuntu_config_image():
@@ -379,8 +384,12 @@ def _ignore_envs(e):
             ],
             "expected_apm_metrics": [
                 {
-                    "name": "host_lib_injection.success",
-                    "tags": ["language_name:jvm", "injector_version:unknown"],
+                    "name": "inject.success",
+                    "tags": [
+                        "language_name:jvm",
+                        "injector_version:unknown",
+                        "platform:host",
+                    ],
                 },
             ],
         },
@@ -464,8 +473,12 @@ def _ignore_envs(e):
             ],
             "expected_apm_metrics": [
                 {
-                    "name": "host_lib_injection.success",
-                    "tags": ["language_name:python", "injector_version:unknown"],
+                    "name": "inject.success",
+                    "tags": [
+                        "language_name:python",
+                        "injector_version:unknown",
+                        "platform:host",
+                    ],
                     "application": {
                         "service_name": "unknown",
                         "env": "dev",
@@ -496,8 +509,12 @@ def _ignore_envs(e):
             ],
             "expected_apm_metrics": [
                 {
-                    "name": "host_lib_injection.success",
-                    "tags": ["language_name:python", "injector_version:unknown"],
+                    "name": "inject.success",
+                    "tags": [
+                        "language_name:python",
+                        "injector_version:unknown",
+                        "platform:host",
+                    ],
                 },
             ],
         },
@@ -519,8 +536,12 @@ def _ignore_envs(e):
             ],
             "expected_apm_metrics": [
                 {
-                    "name": "host_lib_injection.success",
-                    "tags": ["language_name:python", "injector_version:unknown"],
+                    "name": "inject.success",
+                    "tags": [
+                        "language_name:python",
+                        "injector_version:unknown",
+                        "platform:host",
+                    ],
                 },
             ],
         },
@@ -539,8 +560,12 @@ def _ignore_envs(e):
             ],
             "expected_apm_metrics": [
                 {
-                    "name": "docker_lib_injection.success",
-                    "tags": ["language_name:python", "injector_version:unknown"],
+                    "name": "inject.success",
+                    "tags": [
+                        "language_name:python",
+                        "injector_version:unknown",
+                        "platform:docker",
+                    ],
                 },
             ],
         },
@@ -559,8 +584,12 @@ def _ignore_envs(e):
             ],
             "expected_apm_metrics": [
                 {
-                    "name": "host_lib_injection.success",
-                    "tags": ["language_name:dotnet", "injector_version:unknown"],
+                    "name": "inject.success",
+                    "tags": [
+                        "language_name:dotnet",
+                        "injector_version:unknown",
+                        "platform:host",
+                    ],
                 },
             ],
         },
@@ -581,8 +610,12 @@ def _ignore_envs(e):
             ],
             "expected_apm_metrics": [
                 {
-                    "name": "host_lib_injection.success",
-                    "tags": ["language_name:nodejs", "injector_version:unknown"],
+                    "name": "inject.success",
+                    "tags": [
+                        "language_name:nodejs",
+                        "injector_version:unknown",
+                        "platform:host",
+                    ],
                 },
             ],
         },
@@ -613,8 +646,12 @@ def _ignore_envs(e):
             ],
             "expected_apm_metrics": [
                 {
-                    "name": "host_lib_injection.success",
-                    "tags": ["language_name:ruby", "injector_version:unknown"],
+                    "name": "inject.success",
+                    "tags": [
+                        "language_name:ruby",
+                        "injector_version:unknown",
+                        "platform:host",
+                    ],
                 },
             ],
         },
@@ -630,8 +667,12 @@ def _ignore_envs(e):
             ],
             "expected_apm_metrics": [
                 {
-                    "name": "host_lib_injection.success",
-                    "tags": ["language_name:php", "injector_version:unknown"],
+                    "name": "inject.success",
+                    "tags": [
+                        "language_name:php",
+                        "injector_version:unknown",
+                        "platform:host",
+                    ],
                 },
             ],
         },
@@ -640,6 +681,7 @@ def _ignore_envs(e):
             "cmd": "java -jar myjar.jar --ignore-me",
             "input_env": ["DD_JAVA_IGNORED_ARGS=--ignore-me"],
             "expected_env": ["DD_JAVA_IGNORED_ARGS=--ignore-me"],
+            "expected_apm_metrics": [],
         },
         {
             "name": "mvn_not_instrumented",
@@ -659,8 +701,13 @@ def _ignore_envs(e):
             ],
             "expected_apm_metrics": [
                 {
-                    "name": "host_lib_injection.failure",
-                    "tags": ["language_name:jvm", "injector_version:unknown"],
+                    "name": "inject.error",
+                    "tags": [
+                        "language_name:jvm",
+                        "injector_version:unknown",
+                        "platform:host",
+                        "reason:unknown",
+                    ],
                     "application": {
                         "service_name": "myjar",
                         "env": "unknown",
@@ -681,6 +728,8 @@ def _ignore_envs(e):
             "name": "deny_list_builtin",
             "cmd": "ls",
             "expected_env": [],
+            # No metrics expected since this is a builtin ignore so we don't emit metrics
+            # for perf.
             "expected_apm_metrics": [],
         },
         {
@@ -817,6 +866,23 @@ additional_environment_variables:
                 'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
             ],
         },
+        {
+            "name": "bad_config_file",
+            "cmd": "java -jar myjar.jar",
+            "host_cfg": """
+fdaslfd:fdasfdas:fdsafda:
+""",
+            "expected_env": [
+                "DD_INJECTION_ENABLED=tracer,service_name",
+                "DD_LOGS_INJECTION=true",
+                "DD_SERVICE=myjar",
+                "DD_TAGS=_dd.injection.mode:host",
+                "DD_TRACE_ENABLED=true",
+                "DD_TRACE_HEALTH_METRICS_ENABLED=true",
+                'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
+            ],
+            "expected_apm_metrics": [],
+        },
     ],
     ids=lambda test: test["name"],
 )
@@ -848,6 +914,7 @@ def test_injection(
     if host_cfg_cmd is None or tracer_cfg_cmd is None:
         cmd = test_cmd.split(" ")
     else:
+        # bash will be instrumented and may have metrics emitted
         cmd = " && ".join(
             c for c in [host_cfg_cmd, tracer_cfg_cmd, test_cmd] if c is not None
         )
@@ -878,7 +945,9 @@ def test_injection(
                 (e for e in events if e["payload"]["series"][0]["metric"] == m["name"]),
                 None,
             )
-            assert e is not None, f"Expected metric {m['name']} not found in telemetry"
+            assert (
+                e is not None
+            ), f"Expected metric {m['name']} not found in telemetry, got {events}"
 
             # Check the service info
             if "application" in m:
@@ -900,7 +969,7 @@ def test_injection(
                     continue
 
                 assert any(
-                    t in s for s in e["payload"]["series"][0]["tags"]
+                    t == s for s in e["payload"]["series"][0]["tags"]
                 ), f"Expected tag '{t}' not found in telemetry, got tags {e['payload']['series'][0]['tags']}"
 
 

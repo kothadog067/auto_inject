@@ -22,8 +22,21 @@ func (mle MissingLanguageError) Error() string {
 	return fmt.Sprintf("%s: no language support found", mle.Language)
 }
 
+type IgnoreType int
+
+const (
+	IgnoreTypeNone                IgnoreType = iota
+	IgnoreTypeNotInstalled        IgnoreType = iota
+	IgnoreTypeUserProc            IgnoreType = iota
+	IgnoreTypeUserArg             IgnoreType = iota
+	IgnoreTypeBuiltin             IgnoreType = iota
+	IgnoreTypeBuiltinProc         IgnoreType = iota
+	IgnoreTypeAlreadyInstrumented IgnoreType = iota
+)
+
 type IgnoreError struct {
 	Language string
+	Type     IgnoreType
 }
 
 func (ie IgnoreError) Error() string {
@@ -199,13 +212,15 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	}
 	defer func() {
 		if err != nil {
-			// don't send telemetry if we are ignoring the process
 			if e := (IgnoreError{}); errors.As(err, &e) {
-				return
+				// don't send telemetry for built-in ignored processes, for performance
+			} else if e := (MissingLanguageError{}); errors.As(err, &e) {
+				cle.tc.Incr(info, "inject.skip", 1, []string{"reason:library_not_installed"})
+			} else {
+				cle.tc.Incr(info, "inject.error", 1, []string{"reason:" + UnknownValue})
 			}
-			cle.tc.Incr(info, fmt.Sprintf("%s_lib_injection.failure", cle.IC.Platform), 1, nil)
 		} else {
-			cle.tc.Incr(info, fmt.Sprintf("%s_lib_injection.success", cle.IC.Platform), 1, nil)
+			cle.tc.Incr(info, "inject.success", 1, nil)
 		}
 
 		if cle.IC.ImmediateTelemetry {
@@ -244,7 +259,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		ff = findFile
 	}
 	if lp.Ignore(pi.Args, pi.Envs, cle.IC.IgnoredArguments, ff) {
-		return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language}
+		return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: IgnoreTypeBuiltin}
 	}
 
 	// remove the generated service name if we shouldn't generate one
