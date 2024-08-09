@@ -8,7 +8,6 @@ import (
 
 	"github.com/opencontainers/runtime-spec/specs-go"
 	"go.uber.org/zap"
-	"go.uber.org/zap/zapcore"
 
 	"github.com/datadog/preload_go"
 	"github.com/datadog/preload_go/docker"
@@ -39,7 +38,7 @@ func main() {
 	}
 
 	cfg := preload_go.GetConfig("/etc/datadog-agent/inject/docker_config.yaml")
-	logger, err := configureLogger(cfg)
+	logger, err := preload_go.ConfigureLogger(cfg)
 	if err != nil {
 		// logger isn't set up yet, just kill the process
 		fmt.Fprintf(os.Stderr, "invalid logger config; exiting: %+v", err)
@@ -92,19 +91,6 @@ func main() {
 			logger.Error("error", zap.Error(err))
 		}
 	}
-}
-
-func configureLogger(cfg preload_go.InjectionConfig) (*zap.Logger, error) {
-	logCfg := zap.NewProductionConfig()
-	if realLevel, err := zapcore.ParseLevel(cfg.LogLevel); err != nil {
-		// logger isn't set up yet
-		fmt.Fprintf(os.Stderr, "invalid log level in config: %s; ignoring: %+v", cfg.LogLevel, err)
-	} else {
-		logCfg.Level = zap.NewAtomicLevelAt(realLevel)
-	}
-	logCfg.OutputPaths = cfg.OutputPaths
-
-	return logCfg.Build()
 }
 
 func hasVersionFlag(args []string) bool {

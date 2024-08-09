@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"go.uber.org/zap"
-	"go.uber.org/zap/zapcore"
 
 	"github.com/datadog/preload_go"
 )
@@ -80,7 +79,7 @@ func main() {
 		}
 	}
 
-	logger, err := configureLogger(cfg)
+	logger, err := preload_go.ConfigureLogger(cfg)
 	if err != nil {
 		// logger isn't set up yet, just kill the process
 		fmt.Fprintf(os.Stderr, "invalid logger config; exiting: %+v", err)
@@ -113,18 +112,4 @@ func main() {
 	default:
 		logger.Error("unknown subcommand", zap.String("cmd", cmd))
 	}
-}
-
-func configureLogger(cfg preload_go.InjectionConfig) (*zap.Logger, error) {
-	if strings.EqualFold(cfg.LogLevel, "off") {
-		return zap.NewNop(), nil
-	}
-	logCfg := zap.NewProductionConfig()
-	level, err := zapcore.ParseLevel(cfg.LogLevel)
-	if err != nil {
-		return nil, err
-	}
-	logCfg.Level = zap.NewAtomicLevelAt(level)
-	logCfg.OutputPaths = cfg.OutputPaths
-	return logCfg.Build()
 }

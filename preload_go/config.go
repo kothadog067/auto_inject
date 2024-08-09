@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
+
+	"go.uber.org/zap/zapcore"
 
 	"github.com/docker/docker/client"
 
@@ -182,4 +185,18 @@ func yamlProcessor(data []byte) (LibraryConfig, error) {
 	}
 	err := yaml.Unmarshal(data, &config)
 	return config, err
+}
+
+func ConfigureLogger(cfg InjectionConfig) (*zap.Logger, error) {
+	if strings.EqualFold(cfg.LogLevel, "off") {
+		return zap.NewNop(), nil
+	}
+	logCfg := zap.NewProductionConfig()
+	level, err := zapcore.ParseLevel(cfg.LogLevel)
+	if err != nil {
+		return nil, err
+	}
+	logCfg.Level = zap.NewAtomicLevelAt(level)
+	logCfg.OutputPaths = cfg.OutputPaths
+	return logCfg.Build()
 }
