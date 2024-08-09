@@ -16,7 +16,7 @@ onboarding_tests_host_block_list:
     DD_INSTALLER_INJECTOR_VERSION: pipeline-${CI_PIPELINE_ID}
   parallel:
       matrix:
-        - TEST_LIBRARY: ["java","nodejs","python","dotnet","ruby"] 
+        - TEST_LIBRARY: ["php", "java","nodejs","python","dotnet","ruby"] 
   script:
     - unset DD_INSTALLER_LIBRARY_VERSION
     - git clone https://git@github.com/DataDog/system-tests.git system-tests
