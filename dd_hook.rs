@@ -224,7 +224,7 @@ fn with_sigalrm<T, F: FnOnce() -> T>(f: F) -> io::Result<T> {
     let res = f();
     if let Some(start) = start {
         let end = std::time::Instant::now();
-        debugln!("Operation took {}s", end.duration_since(start).as_millis())
+        debugln!("Operation took {}ms", end.duration_since(start).as_millis())
     }
     Ok(res)
 }

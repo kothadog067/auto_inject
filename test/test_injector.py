@@ -115,7 +115,7 @@ def test_timeout(base_image, build_base):
         },
     )
     logs = logs.decode()
-    assert re.search(r"Operation took 1\d{3}s", logs) is not None
+    assert re.search(r"Operation took 1\d{3}ms", logs) is not None
     assert "command failed terminated by signal: Some(9)" in logs
     assert "timed out" in logs
     assert "/opt/datadog/apm/inject/process" in logs

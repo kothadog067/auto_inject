@@ -118,7 +118,7 @@ def test_injection_with_timeout(build_library_image, library_dockerfile):
         },
     )
     logs = logs.decode()
-    assert re.search(r"Operation took 1\d{3}s", logs) is not None
+    assert re.search(r"Operation took 1\d{3}ms", logs) is not None
     assert "command failed terminated by signal: Some(9)" in logs
     assert "timed out" in logs
     assert "<module 'ddtrace'" in logs
