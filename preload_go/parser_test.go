@@ -651,6 +651,7 @@ func TestProcessor_Parser(t *testing.T) {
 	}
 }
 
+//nolint:unused
 func pirComparator(a ProcessInfoResult, b ProcessInfoResult) bool {
 	// take care of the easy stuff
 	if !reflect.DeepEqual(a.Args, b.Args) || a.FileName != b.FileName || a.Found != b.Found {

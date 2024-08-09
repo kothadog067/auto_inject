@@ -7,10 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
-
-	"golang.org/x/exp/maps"
 
 	"github.com/datadog/preload_go/telemetry"
 
@@ -322,12 +319,10 @@ func EnvVarsToString(envVars []EnvVar) []string {
 func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, cfgEnvs []string, injectEnvs []string) []EnvVar {
 	m := map[string]string{}
 	initialEnvs := map[string]string{}
-	var existingInjectionEnabled string
 	var tags string
 	for _, v := range exitingEnvp {
 		key, value, _ := strings.Cut(v, "=")
 		if key == "DD_INJECTION_ENABLED" {
-			existingInjectionEnabled = value
 			continue
 		}
 		// mark spans with a tag to indicate they were injected and how they were injected
@@ -343,21 +338,6 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, cfgEnvs []str
 
 		if key == "DD_TAGS" {
 			tags = tags + "," + value
-		}
-
-		// if there was already an injection enabled var, append on the values here
-		if key == "DD_INJECTION_ENABLED" && existingInjectionEnabled != "" {
-			// build a set of all values, then join them together, then sort
-			allVals := map[string]bool{}
-			for _, val := range strings.Split(existingInjectionEnabled, ",") {
-				allVals[val] = true
-			}
-			for _, val := range strings.Split(value, ",") {
-				allVals[val] = true
-			}
-			allValSlice := maps.Keys(allVals)
-			slices.Sort(allValSlice)
-			v = fmt.Sprintf("DD_INJECTION_ENABLED=%s", strings.Join(allValSlice, ","))
 		}
 
 		// Respect existing configuration values
@@ -380,10 +360,6 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, cfgEnvs []str
 	for k, v := range m {
 		if v != initialEnvs[k] {
 			updatedVars = append(updatedVars, EnvVar{Key: k, Value: v})
-		}
-		outVal := k + "="
-		if v != "" {
-			outVal = outVal + v
 		}
 	}
 	return updatedVars

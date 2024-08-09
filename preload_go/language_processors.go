@@ -643,14 +643,6 @@ func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 	return IgnoreUserArgs(args, ignoredArguments.Java)
 }
 
-type installationLocationOptions struct {
-	ic       InjectConfig
-	pkgName  string
-	fileName string
-
-	debPackageDirs []string
-}
-
 // resolveAndCheckUpdaterSymLink resolves the symlink and checks if a given file (relative) in the package exists
 func resolveAndCheckUpdaterSymLink(path string, pkgFile string) (string, error) {
 	if _, err := os.Stat(path); err != nil {

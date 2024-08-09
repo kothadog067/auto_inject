@@ -57,6 +57,8 @@ func agentURLFromEnv(logger *zap.Logger) *url.URL {
 }
 
 // defaultDogstatsdAddr returns the default connection address for Dogstatsd.
+//
+//nolint:unused
 func defaultDogstatsdAddr() string {
 	if url := os.Getenv("DD_DOGSTATSD_URL"); url != "" {
 		return url

@@ -19,7 +19,7 @@ const (
 type (
 	tomcatExtractor struct {
 		ctx         DetectionContext
-		fileMatcher regexp.Regexp
+		fileMatcher regexp.Regexp //nolint:unused
 	}
 
 	tomcatServerXML struct {

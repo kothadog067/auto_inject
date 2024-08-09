@@ -88,7 +88,9 @@ func main() {
 		return
 	}
 
-	defer logger.Sync() // flushes buffer, if any
+	defer func() {
+		_ = logger.Sync() // flushes buffer, if any
+	}()
 	logger.Debug("starting process")
 	defer logger.Debug("exiting process")
 

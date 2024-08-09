@@ -15,9 +15,23 @@ import (
 )
 
 func main() {
-	var err error
-	exitCode := 0
+	var (
+		exitCode int
+		logger   *zap.Logger
+	)
+
 	defer os.Exit(exitCode) // runs last
+	defer func() {
+		if err := recover(); err != nil {
+			exitCode = 1
+			if logger != nil {
+				logger.Debug("panic", zap.Any("err", err))
+			} else {
+				fmt.Fprintf(os.Stderr, "panic: %+v", err)
+			}
+		}
+	}()
+
 	printVersion := hasVersionFlag(os.Args)
 	if printVersion {
 		fmt.Printf("%v version %v\n", "Datadog Container Runtime", fmt.Sprintf("v0.0.1\nspec: %v\n", specs.Version))
@@ -33,7 +47,9 @@ func main() {
 		return
 	}
 
-	defer logger.Sync() // flushes buffer, if any
+	defer func() {
+		_ = logger.Sync() // flushes buffer, if any
+	}()
 	logger.Debug("starting runc wrapper")
 	defer logger.Debug("exiting runc wrapper")
 

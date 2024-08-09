@@ -181,11 +181,11 @@ func Test_writeFile(t *testing.T) {
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			r, w, _ := os.Pipe()
-			writeProcessOutput(w, d.outEnvp)
+			_ = writeProcessOutput(w, d.outEnvp)
 			w.Close()
 
 			var buf bytes.Buffer
-			io.Copy(&buf, r)
+			_, _ = io.Copy(&buf, r)
 			actual := buf.String()
 
 			assert.Equal(t, d.expectedOut, actual)
