@@ -19,27 +19,6 @@ import (
 	"github.com/valyala/fastjson"
 )
 
-func checkAddVal[T int | string | bool](s []string, key string, value *T) []string {
-	if value != nil {
-		s = append(s, fmt.Sprintf("%s=%v", key, *value))
-	}
-	return s
-}
-
-func checkAddFloat(s []string, key string, value *float64) []string {
-	if value != nil {
-		s = append(s, fmt.Sprintf("%s=%.2f", key, *value))
-	}
-	return s
-}
-
-func checkAddStringSlice(s []string, key string, value []string, sep string) []string {
-	if value != nil {
-		s = append(s, fmt.Sprintf("%s=%s", key, strings.Join(value, sep)))
-	}
-	return s
-}
-
 func mergeEnvVar(env string, val string, sep string, maxlen int) (string, error) {
 	name, oldVal, _ := strings.Cut(env, "=")
 	if name == "" {
