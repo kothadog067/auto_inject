@@ -9,6 +9,7 @@ COPY ./decomposed/contents/inject/launcher.preload.so /tmp/sources/inject/launch
 COPY ./decomposed/contents/inject/glibc-launcher.preload.so /tmp/sources/inject/glibc-launcher.preload.so
 COPY ./decomposed/contents/inject/musl-launcher.preload.so /tmp/sources/inject/musl-launcher.preload.so
 COPY ./decomposed/contents/inject/process /tmp/sources/inject/process
+COPY ./decomposed/contents/inject/ld.so.preload /tmp/sources/inject/ld.so.preload
 
 RUN mv /tmp/sources/* /opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}
 RUN chmod -R o-w ./opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}
