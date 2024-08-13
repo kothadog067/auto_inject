@@ -139,23 +139,8 @@ def test_no_process_binary(base_image, build_base):
         ],
     )
     logs = logs.decode()
-    assert logs == "launcher.preload.so\nlibdd_hook_rust.so\nlibdd_hook_rust_musl.so\n"
+    assert logs == "launcher.preload.so\n"
 
-
-def test_no_rust_library(base_image, build_base):
-    """
-    When the process binary does not exist
-        Then the hook should not break the application
-    """
-    logs = build_base.run(
-        [
-            "/bin/bash",
-            "-c",
-            "rm /opt/datadog/apm/inject/libdd_hook_rust.so && rm /opt/datadog/apm/inject/libdd_hook_rust_musl.so && ls /opt/datadog/apm/inject/",
-        ],
-    )
-    logs = logs.decode()
-    assert logs == "launcher.preload.so\nprocess\n"
 
 
 def test_bad_process_binary(base_image, build_base):
@@ -173,7 +158,7 @@ def test_bad_process_binary(base_image, build_base):
     logs = logs.decode()
     assert (
         logs
-        == "launcher.preload.so\nlibdd_hook_rust.so\nlibdd_hook_rust_musl.so\nprocess\n"
+        == "launcher.preload.so\nprocess\n"
     )
 
 
@@ -190,7 +175,7 @@ def test_restrict_unknown_symbols(base_image, build_base):
         [
             "/bin/bash",
             "-c",
-            "nm -D /opt/datadog/apm/inject/launcher.preload.so  | grep ' U ' | awk '{print $2}' | sed 's/@.*//' | sort",
+            "nm -D /opt/datadog/apm/inject/launcher.preload.so  | grep ' U ' | awk '{print $2}' | sed 's/@.*//' | sort"
         ],
     )
     logs = logs.decode()

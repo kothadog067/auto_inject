@@ -5,8 +5,10 @@
 GO_BUILD_OPTIONS ?=
 RUST_INSTALL_PATH ?=
 C_BUILD_OPTIONS ?=
-ARCH ?= `uname -m`
-RUST_TOOLCHAIN ?= ${ARCH}-unknown-linux-musl
+ARCH ?= $(shell uname -m)
+RUST_TOOLCHAIN_ARCH ?= $(strip $(subst arm64, aarch64, $(subst amd64, x86_64, ${ARCH})))
+RUST_TOOLCHAIN = $(RUST_TOOLCHAIN_ARCH)-unknown-linux-musl
+LAUNCHER_PRELOAD_FILENAME = "launcher.preload.so"
 
 
 build: build-go build-c
@@ -15,29 +17,22 @@ build-go: install generate test
 	CGO_ENABLED=0 go build ${GO_BUILD_OPTIONS} ./cmd/process
 	CGO_ENABLED=0 go build ${GO_BUILD_OPTIONS} ./cmd/auto_inject_runc
 
-build-go-linux-x64: generate test
-	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build ${GO_BUILD_OPTIONS} ./cmd/process
-	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build ${GO_BUILD_OPTIONS} ./cmd/auto_inject_runc
-
-build-go-linux-arm64: generate test
-	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build ${GO_BUILD_OPTIONS} ./cmd/process
-	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build ${GO_BUILD_OPTIONS} ./cmd/auto_inject_runc
-
 build-c: build-rust
-	gcc -std=c99 -shared -fPIC -flto -o ./launcher.preload.so ../librouter.c -ldl `pwd`/${RUST_TOOLCHAIN}/release/libdd_hook.a -fvisibility=hidden ${C_BUILD_OPTIONS} \
--Werror -Wall -Wextra -funsigned-char -fno-stack-protector -Wconversion \
+	gcc -std=c99 -shared -fPIC -o ./${LAUNCHER_PRELOAD_FILENAME} ../librouter.c \
+	-ldl `pwd`/${RUST_TOOLCHAIN}/release/libdd_hook.a -fvisibility=hidden ${C_BUILD_OPTIONS} \
+	-Werror -Wall -Wextra -funsigned-char -fno-stack-protector -Wconversion \
 -Wno-sign-conversion -Wmissing-format-attribute \
 -Wpointer-arith -Wformat-nonliteral -Winit-self \
 -Wwrite-strings -Wshadow -Wenum-compare -Wempty-body \
 -Wparentheses -Wcast-align -Wstrict-aliasing \
---pedantic-errors -Wno-implicit-function-declaration -static-libgcc
+--pedantic-errors -Wno-implicit-function-declaration -static-libgcc \
+	&& strip ./${LAUNCHER_PRELOAD_FILENAME}
 
-build-rust:
-	@echo "Using rust toolchain: ${RUST_TOOLCHAIN}" 
-	INSTALL_PATH="${RUST_INSTALL_PATH}" RUSTFLAGS='-C target-feature=+crt-static' cargo build --release --target=${RUST_TOOLCHAIN} --config=../Cargo.toml --target-dir=./
+install-toolchain:
+	@echo "Trying to install toolchain: ${RUST_TOOLCHAIN}"
+	rustup target add $(RUST_TOOLCHAIN)
 
-test: generate fmt vet
-	go test ./... -cover
+build-rust: install-toolchain
 
 test_minio:
 	./tests/scripts/start-minio.sh
@@ -46,7 +41,6 @@ test_minio:
 
 vet:
 	go vet ./...
-
 fmt:
 	go fmt ./...
 	goimports -w -l -local github.com/datadog/preload_go .

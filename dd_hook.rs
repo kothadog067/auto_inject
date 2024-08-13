@@ -1,10 +1,12 @@
 use std::env;
-use std::ffi::{CStr, OsStr};
+use std::ffi::{CStr, OsStr, OsString};
 use std::io;
-use std::os::unix::ffi::OsStrExt;
+use std::io::{Read};
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::fs;
 
 use serde::Deserialize;
 
@@ -92,6 +94,20 @@ extern "C" fn alarm_handler(_: c_int) {
     debugln!("handling SIGALRM, arg processing timed out")
 }
 
+fn argv_from_proc() -> Result<Vec<OsString>, io::Error> {
+    let mut cmdline = Vec::new();
+    let _ = fs::File::open("/proc/self/cmdline")?
+        .read_to_end(&mut cmdline);
+    if let Some(b'\0') = cmdline.last() {
+        let null = cmdline.pop().unwrap();
+        assert_eq!(null, b'\0');
+    }
+    Ok(cmdline
+        .split(|&x| x == b'\0')
+        .map(|x| OsStringExt::from_vec(x.to_vec()))
+        .collect::<Vec<_>>())
+}
+
 fn inject_process(libc_version: *const c_char) -> io::Result<Vec<u8>> {
     let path = match env::current_exe() {
         Ok(exe_path) => {
@@ -104,7 +120,6 @@ fn inject_process(libc_version: *const c_char) -> io::Result<Vec<u8>> {
         }
     };
 
-    debugln!("calling go processor");
     let process_path = Path::new(INSTALL_PATH).join("inject").join("process");
     let mut cmd = Command::new(process_path);
     cmd.arg("inject")
@@ -113,8 +128,16 @@ fn inject_process(libc_version: *const c_char) -> io::Result<Vec<u8>> {
         }))
         .arg(path);
 
-    for arg in env::args_os() {
-        cmd.arg(&arg);
+    let cmdline_args = argv_from_proc();
+    match cmdline_args { 
+        Ok(v) => {
+            for arg in v {
+                cmd.arg(&arg);
+            }
+        }
+        Err(_v) => {
+            debugln!("Failed reading /proc/self/cmdline!");
+        }
     }
 
     cmd.stdin(Stdio::piped())

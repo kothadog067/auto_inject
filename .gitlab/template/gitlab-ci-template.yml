@@ -27,24 +27,21 @@ default:
   variables:
     FF_KUBERNETES_HONOR_ENTRYPOINT: 1
     # Install path is different for oci-based installs, override it
-    GO_BUILD_OPTIONS: "-ldflags \"-X github.com/datadog/preload_go.BaseApmPath=/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION} -X github.com/datadog/preload_go.InjectorVersion=${INJECT_VERSION}\""
-    RUST_INSTALL_PATH: "/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}"
-    C_BUILD_OPTIONS: "-DLAUNCHER_PRELOAD_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}/inject/glibc-launcher.preload.so\"' -DMUSL_LAUNCHER_PRELOAD_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}/inject/musl-launcher.preload.so\"'"
+    GO_BUILD_OPTIONS: "-ldflags \"-X github.com/datadog/preload_go.BaseApmPath=/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1 -X github.com/datadog/preload_go.InjectorVersion=${INJECT_VERSION}\""
+    RUST_INSTALL_PATH: "/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1"
   tags: [ "arch:amd64" ]
   script:
     - cd preload_go
     - make install
     - make ${BUILD_COMMAND} \
          GO_BUILD_OPTIONS="${GO_BUILD_OPTIONS}" \
-         RUST_INSTALL_PATH="${RUST_INSTALL_PATH}" \
-         C_BUILD_OPTIONS="${C_BUILD_OPTIONS}"
+         RUST_INSTALL_PATH="${RUST_INSTALL_PATH}"
     - cd ..
     - mkdir -p $ARCH/preload_go
     - cp -r preload_go/* $ARCH/preload_go
   artifacts:
     paths:
       - $ARCH/preload_go/launcher.preload.so
-      - $ARCH/preload_go/glibc-launcher.preload.so
       - $ARCH/preload_go/process
       - $ARCH/preload_go/auto_inject_runc
 
@@ -58,14 +55,11 @@ default:
   tags: [ "arch:amd64" ]
   script:
     - cd preload_go
-    - make build-rust-musl \
+    - make build-rust \
          RUST_INSTALL_PATH="${RUST_INSTALL_PATH}"
     - cd ..
     - mkdir -p $ARCH/preload_go
     - cp -r preload_go/* $ARCH/preload_go
-  artifacts:
-    paths:
-      - $ARCH/preload_go/musl-launcher.preload.so
 
 build-library-x64:
   extends: .build-library
