@@ -17,6 +17,14 @@ build-go: install generate test
 	CGO_ENABLED=0 go build ${GO_BUILD_OPTIONS} ./cmd/process
 	CGO_ENABLED=0 go build ${GO_BUILD_OPTIONS} ./cmd/auto_inject_runc
 
+build-go-linux-x64: generate test
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build ${GO_BUILD_OPTIONS} ./cmd/process
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build ${GO_BUILD_OPTIONS} ./cmd/auto_inject_runc
+
+build-go-linux-arm64: generate test
+	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build ${GO_BUILD_OPTIONS} ./cmd/process
+	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build ${GO_BUILD_OPTIONS} ./cmd/auto_inject_runc
+
 build-c: build-rust
 	gcc -std=c99 -shared -fPIC -o ./${LAUNCHER_PRELOAD_FILENAME} ../librouter.c \
 	-ldl `pwd`/${RUST_TOOLCHAIN}/release/libdd_hook.a -fvisibility=hidden ${C_BUILD_OPTIONS} \
