@@ -1,14 +1,43 @@
 package preload_go
 
 import (
+	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"go.uber.org/zap"
 
 	"github.com/google/go-cmp/cmp"
 )
+
+func Test_LangPanics(t *testing.T) {
+	logger := zap.NewNop()
+	ic := InjectConfig{}
+	for _, p := range []LangProcessor{
+		DotNet{logger, ic},
+		Python{logger, ic},
+		Java{logger, ic},
+		Ruby{logger, ic},
+		Node{logger, ic},
+		PHP{logger, ic},
+	} {
+		t.Run(p.Name(), func(t *testing.T) {
+			defer func() {
+				if r := recover(); r != nil {
+					t.Errorf("Ignore() should not panic")
+				}
+			}()
+
+			_ = p.Ignore(nil, nil, IgnoredArguments{}, func(string) (io.ReadCloser, bool) {
+				return nil, false
+			})
+
+		})
+	}
+}
 
 func Test_buildTraceHeaderTags(t *testing.T) {
 	data := []struct {
@@ -103,7 +132,7 @@ func Test_buildTraceServiceMapping(t *testing.T) {
 }
 
 func TestBuildPackJava_Match(t *testing.T) {
-	bpj := BuildPackJava{Java{Logger: zap.NewNop()}}
+	bpj := BuildPackJava{Java{logger: zap.NewNop()}}
 	data := []struct {
 		name     string
 		props    ConfigProps
@@ -161,10 +190,11 @@ func TestBuildPackJava_Match(t *testing.T) {
 }
 
 func TestBuildPackJava_LanguageSupport(t *testing.T) {
-	bpj := BuildPackJava{Java{Logger: zap.NewNop()}}
-	env := bpj.LanguageSupport()
+	ic := InjectConfig{DebRpmPackagePath: "/opt/datadog/apm/library"}
+	bpj := BuildPackJava{Java{logger: zap.NewNop(), ic: ic}}
+	env, _ := bpj.LanguageSupport(ProcessInfo{Envs: []string{}})
 	if diff := cmp.Diff(env, []string{
-		"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log",
+		"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\"",
 	}); diff != "" {
 		t.Error(diff)
 	}
@@ -217,12 +247,64 @@ func TestPythonScript_Match(t *testing.T) {
 	}
 }
 
+func TestPHPScript_Match(t *testing.T) {
+	ps := PHPScript{}
+	data := []struct {
+		name   string
+		inFile string
+		match  bool
+	}{
+		{
+			name:   "gunicorn",
+			inFile: "testdata/match/gunicorn",
+			match:  false,
+		},
+		{
+			name:   "tiny",
+			inFile: "testdata/match/python_script",
+			match:  false,
+		},
+		{
+			name:   "ruby",
+			inFile: "testdata/match/ruby_script",
+			match:  false,
+		},
+		{
+			name:   "not_script",
+			inFile: "testdata/match/sample",
+			match:  false,
+		},
+		{
+			name:   "no_file",
+			inFile: "testdata/match/no_file",
+			match:  false,
+		},
+		{
+			name:   "php",
+			inFile: "testdata/match/php_script",
+			match:  true,
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			match := ps.Match(ConfigProps{}, ProcessInfo{
+				FileName: d.inFile,
+				Args:     nil,
+				Envs:     nil,
+			})
+			if match != d.match {
+				t.Errorf("expected %v, got %v", d.match, match)
+			}
+		})
+	}
+}
+
 func stubFindFile(string) (io.ReadCloser, bool) {
 	return nil, false
 }
 
 func TestIgnoreJava(t *testing.T) {
-	bpj := Java{Logger: zap.NewNop()}
+	bpj := Java{logger: zap.NewNop()}
 	data := []struct {
 		name              string
 		cmd               string
@@ -490,7 +572,7 @@ func TestIgnorePython(t *testing.T) {
 }
 
 func TestIgnoreNodejs(t *testing.T) {
-	bpj := Node{Logger: zap.NewNop()}
+	bpj := Node{logger: zap.NewNop()}
 	data := []struct {
 		name              string
 		cmd               string
@@ -603,6 +685,67 @@ func TestIgnoreRuby(t *testing.T) {
 	}
 }
 
+func TestIgnorePHP(t *testing.T) {
+	bpj := PHP{}
+	data := []struct {
+		name             string
+		cmd              string
+		args             []string
+		php_ignored_args []string
+		result           bool
+	}{
+		{
+			name:   "match_nothing",
+			cmd:    "php",
+			args:   []string{"php", "-r", "echo 'hello';"},
+			result: false,
+		},
+		{
+			name:             "match_ignore",
+			cmd:              "php",
+			args:             []string{"php", "myscript.php", "arg1", "arg2", "arg3"},
+			php_ignored_args: []string{"arg1", "arg33", "arg55"},
+			result:           true,
+		},
+		{
+			name:             "match_ignore_php7",
+			cmd:              "php7",
+			args:             []string{"php7", "myscript.php", "arg1", "arg2", "arg3"},
+			php_ignored_args: []string{"arg1", "arg33", "arg55"},
+			result:           true,
+		},
+		{
+			name:             "match_ignore_php8",
+			cmd:              "php8",
+			args:             []string{"php8", "myscript.php", "arg1", "arg2", "arg3"},
+			php_ignored_args: []string{"arg1", "arg33", "arg55"},
+			result:           true,
+		},
+		{
+			name:             "match_nothing_by_user",
+			cmd:              "php",
+			args:             []string{"php", "myscript.php", "arg1", "arg2", "arg3"},
+			php_ignored_args: []string{"arg11", "arg33", "arg55"},
+			result:           false,
+		},
+		{
+			name:             "match_ignore_2",
+			cmd:              "php",
+			args:             []string{"php", "myscript.php", "--help"},
+			php_ignored_args: []string{"--help"},
+			result:           true,
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{PHP: d.php_ignored_args}, stubFindFile)
+			if diff := cmp.Diff(result, d.result); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
+}
+
 func TestNodeIgnore(t *testing.T) {
 	dir, err := os.Getwd()
 	if err != nil {
@@ -644,7 +787,7 @@ func TestNodeIgnore(t *testing.T) {
 			result: true,
 		},
 	}
-	n := Node{Logger: zap.NewNop()}
+	n := Node{logger: zap.NewNop()}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			result := n.Ignore(nil, d.env, IgnoredArguments{}, stubFindFile)
@@ -652,6 +795,117 @@ func TestNodeIgnore(t *testing.T) {
 				t.Errorf("expected %v, got %v", d.result, result)
 			}
 		})
+	}
+}
+
+func Test_mergedEnvVars(t *testing.T) {
+	data := []struct {
+		name    string
+		envs    []string
+		toMerge []envValMerge
+		result  []string
+		err     error
+	}{
+		{
+			name:    "empty",
+			envs:    []string{},
+			toMerge: []envValMerge{},
+			result:  []string{},
+		},
+		{
+			name: "single merge",
+			envs: []string{"FOO=BAR", "OTHER=VAL"},
+			toMerge: []envValMerge{
+				{
+					Name: "FOO",
+					Val:  "BAZ",
+					Sep:  ":",
+				},
+			},
+			result: []string{"FOO=BAR:BAZ"},
+		},
+		{
+			name: "double merge",
+			envs: []string{"FOO=BAR", "OTHER=VAL"},
+			toMerge: []envValMerge{
+				{
+					Name: "FOO",
+					Val:  "BAZ",
+					Sep:  ":",
+				},
+				{
+					Name: "OTHER",
+					Val:  "VAL2",
+					Sep:  ",",
+				},
+			},
+			result: []string{"FOO=BAR:BAZ", "OTHER=VAL,VAL2"},
+		},
+		{
+			name: "repeat value",
+			envs: []string{"FOO=BAR", "FOO=BAZ"},
+			toMerge: []envValMerge{
+				{
+					Name: "FOO",
+					Val:  "ZAP",
+					Sep:  ":",
+				},
+			},
+			result: []string{"FOO=BAR:ZAP", "FOO=BAZ:ZAP"},
+		},
+		{
+			name: "replace value",
+			envs: []string{"FOO=BAR"},
+			toMerge: []envValMerge{
+				{
+					Name:    "FOO",
+					Val:     "ZAP",
+					Replace: true,
+				},
+			},
+			result: []string{"FOO=ZAP"},
+		},
+		{
+			name: "replace value multi",
+			envs: []string{"FOO=BAR", "FOO=BAZ"},
+			toMerge: []envValMerge{
+				{
+					Name:    "FOO",
+					Val:     "ZAP",
+					Replace: true,
+				},
+			},
+			result: []string{"FOO=ZAP"},
+		},
+		{
+			name: "val too long",
+			envs: []string{"FOO=BAR"},
+			toMerge: []envValMerge{
+				{
+					Name:   "FOO",
+					Val:    strings.Repeat("A", 1000),
+					MaxLen: 1000,
+				},
+			},
+			err: fmt.Errorf("env var FOO is too long to merge"),
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result, err := mergedEnvVars(d.envs, d.toMerge)
+			if err != nil {
+				if d.err == nil {
+					t.Errorf("unexpected error: %v", err)
+				}
+				if d.err.Error() != err.Error() {
+					t.Errorf("expected error %v, got %v", d.err, err)
+				}
+			}
+			if diff := cmp.Diff(result, d.result); diff != "" {
+				t.Error(diff)
+			}
+		})
+
 	}
 }
 
@@ -803,6 +1057,326 @@ func TestRuby_Match(t *testing.T) {
 			})
 			if result != d.result {
 				t.Error("expected", d.result, "got", result)
+			}
+		})
+	}
+}
+
+func TestPHP_Match(t *testing.T) {
+	data := []struct {
+		name     string
+		execName string
+		args     []string
+		envs     []string
+		result   bool
+	}{
+		{
+			name:     "php",
+			execName: "php",
+			result:   true,
+		},
+		{
+			name:     "not php",
+			execName: "python",
+			result:   false,
+		},
+		{
+			name:     "php full path",
+			execName: "/usr/bin/php",
+			result:   true,
+		},
+		{
+			name:     "php full path with major",
+			execName: "/usr/bin/php8",
+			result:   true,
+		},
+		{
+			name:     "php full path with major/minor",
+			execName: "/usr/bin/php8.3",
+			result:   true,
+		},
+		{
+			name:     "php postfix",
+			execName: "/usr/bin/something_php",
+			result:   false,
+		},
+		{
+			name:     "php apache",
+			execName: "/usr/bin/apache",
+			result:   true,
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := PHP{}.Match(ConfigProps{}, ProcessInfo{
+				FileName: d.execName,
+				Args:     d.args,
+				Envs:     d.envs,
+			})
+			if result != d.result {
+				t.Error("expected", d.result, "got", result)
+			}
+		})
+	}
+}
+
+func Test_JavaLanguageSupport(t *testing.T) {
+	ic := InjectConfig{DebRpmPackagePath: os.TempDir()}
+	j := Java{logger: zap.NewNop(), ic: ic}
+	agentOpt := fmt.Sprintf("-javaagent:%s/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %%p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %%p\"", j.InstallationLocation())
+	data := []struct {
+		name string
+		env  []string
+		out  []string
+		err  error
+	}{
+		{
+			name: "empty env",
+			env:  []string{},
+			out: []string{
+				fmt.Sprintf("JAVA_TOOL_OPTIONS=%s", agentOpt),
+			},
+		},
+		{
+			name: "existing java tool options",
+			env: []string{
+				"JAVA_TOOL_OPTIONS=-agentlib:hprof",
+			},
+			out: []string{
+				fmt.Sprintf("JAVA_TOOL_OPTIONS=-agentlib:hprof %s", agentOpt),
+			},
+		},
+		{
+			name: "existing java tool options too long",
+			env: []string{
+				"JAVA_TOOL_OPTIONS=" + strings.Repeat("a", 1024),
+			},
+			out: nil,
+			err: fmt.Errorf("env var JAVA_TOOL_OPTIONS is too long to merge"),
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result, err := j.LanguageSupport(ProcessInfo{Envs: d.env})
+			if err != nil {
+				if d.err == nil {
+					t.Errorf("unexpected error: %v", err)
+				}
+				if d.err.Error() != err.Error() {
+					t.Errorf("expected error %v, got %v", d.err, err)
+				}
+			}
+			if diff := cmp.Diff(result, d.out); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
+}
+
+func Test_PythonLanguageSupport(t *testing.T) {
+	ic := InjectConfig{InstallerPackagePath: os.TempDir()}
+	p := Python{logger: zap.NewNop(), ic: ic}
+	pyPath := p.InstallationLocation()
+	data := []struct {
+		name string
+		env  []string
+		out  []string
+	}{
+		{
+			name: "empty env",
+			env:  []string{},
+			out: []string{
+				fmt.Sprintf("PYTHONPATH=%s", pyPath),
+			},
+		},
+		{
+			name: "existing python path",
+			env: []string{
+				"PYTHONPATH=/some/path",
+			},
+			out: []string{
+				fmt.Sprintf("PYTHONPATH=/some/path:%s", pyPath),
+			},
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result, _ := p.LanguageSupport(ProcessInfo{Envs: d.env})
+			if diff := cmp.Diff(result, d.out); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
+}
+
+func Test_NodejsLanguageSupport(t *testing.T) {
+	ic := InjectConfig{InstallerPackagePath: os.TempDir()}
+	n := Node{logger: zap.NewNop(), ic: ic}
+	envVal := fmt.Sprintf("--require %s", strings.TrimSuffix(filepath.Join(n.InstallationLocation(), nodeInitJS), ".js"))
+	data := []struct {
+		name string
+		env  []string
+		out  []string
+	}{
+		{
+			name: "empty env",
+			env:  []string{},
+			out: []string{
+				fmt.Sprintf("NODE_OPTIONS=%s", envVal),
+			},
+		},
+		{
+			name: "existing ruby opt",
+			env: []string{
+				"NODE_OPTIONS=--max-old-space-size=4096",
+			},
+			out: []string{
+				fmt.Sprintf("NODE_OPTIONS=--max-old-space-size=4096 " + envVal),
+			},
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result, _ := n.LanguageSupport(ProcessInfo{Envs: d.env})
+			if diff := cmp.Diff(result, d.out); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
+}
+
+func Test_RubyLanguageSupport(t *testing.T) {
+	ic := InjectConfig{InstallerPackagePath: os.TempDir()}
+	ruby := Ruby{logger: zap.NewNop(), ic: ic}
+	location := ruby.InstallationLocation()
+	data := []struct {
+		name           string
+		injectorAtPath string
+		err            bool
+		env            []string
+		out            []string
+	}{
+		{
+			name:           "empty env",
+			env:            []string{},
+			injectorAtPath: "host_inject.rb",
+			out: []string{
+				fmt.Sprintf("RUBYOPT=-r%s/host_inject", location),
+			},
+		},
+		{
+			name:           "existing ruby opt",
+			env:            []string{"RUBYOPT=-W0"},
+			injectorAtPath: "host_inject.rb",
+			out: []string{
+				fmt.Sprintf("RUBYOPT=-W0 -r%s/host_inject", location),
+			},
+		},
+		{
+			name: "non-existent path",
+			err:  true,
+		},
+		{
+			name:           "can find file in auto_inject",
+			injectorAtPath: "auto_inject.rb",
+			out: []string{
+				fmt.Sprintf("RUBYOPT=-r%s/auto_inject", location),
+			},
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result, err := ruby.LanguageSupport(ProcessInfo{
+				Envs: d.env,
+				FindFile: func(path string) (io.ReadCloser, bool) {
+					if atPath := location + "/" + d.injectorAtPath; path == atPath {
+						return io.NopCloser(strings.NewReader("exists")), true
+					}
+
+					return nil, false
+				},
+			})
+			if d.err {
+				if err == nil {
+					t.Error("expected error")
+				}
+				return
+			}
+
+			if err != nil {
+				t.Errorf("unexpected error: %v", err)
+				return
+			}
+
+			if diff := cmp.Diff(result, d.out); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
+}
+
+func Test_PHPLanguageSupport(t *testing.T) {
+	ic := InjectConfig{InstallerPackagePath: os.TempDir()}
+	php := PHP{logger: zap.NewNop(), ic: ic}
+	iniScanDir := php.InstallationLocation()
+	// If the install location doesn't exist skip, this is expected when running locally
+	if _, err := os.Stat(iniScanDir); os.IsNotExist(err) {
+		t.Skip("PHP installation location not found")
+	}
+	data := []struct {
+		name string
+		env  []string
+		out  []string
+		libc LibC
+	}{
+		{
+			name: "empty env",
+			env:  []string{},
+			out: []string{
+				"PHP_INI_SCAN_DIR=:" + iniScanDir + "/linux-gnu/loader",
+				"DD_LOADER_PACKAGE_PATH=" + iniScanDir,
+			},
+			libc: LibC("glibc:2.35"),
+		},
+		{
+			name: "existing php scan dir",
+			env: []string{
+				"PHP_INI_SCAN_DIR=/some/path",
+				"DD_LOADER_PACKAGE_PATH=/some/other/path",
+			},
+			out: []string{
+				"PHP_INI_SCAN_DIR=/some/path:" + iniScanDir + "/linux-gnu/loader",
+				"DD_LOADER_PACKAGE_PATH=" + iniScanDir,
+			},
+			libc: LibC("glibc:2.17"),
+		},
+		{
+			name: "musl libc",
+			env:  []string{},
+			out: []string{
+				"PHP_INI_SCAN_DIR=:" + iniScanDir + "/linux-musl/loader",
+				"DD_LOADER_PACKAGE_PATH=" + iniScanDir,
+			},
+			libc: LibC("musl"),
+		},
+		{
+			name: "old glibc",
+			env:  []string{},
+			out:  nil,
+			libc: LibC("glibc:2.16"),
+		},
+		{
+			name: "unknown libc",
+			env:  []string{},
+			out:  nil,
+			libc: LibC("foo"),
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result, _ := php.LanguageSupport(ProcessInfo{Envs: d.env, Libc: d.libc})
+			if diff := cmp.Diff(result, d.out); diff != "" {
+				t.Error(diff)
 			}
 		})
 	}

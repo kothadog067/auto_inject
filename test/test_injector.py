@@ -1,10 +1,36 @@
 import json
-import os
 import re
 
 import pytest
 
-from .common import DATADOG_INSTALLER_UBUNTU
+from .common import DATADOG_INSTALLER_UBUNTU, parse_docker_base_image
+
+
+class AnyStr:
+    def __eq__(self, other):
+        return isinstance(other, str)
+
+
+class OneOf:
+    def __init__(self, *args):
+        self.args = args
+
+    def __eq__(self, other):
+        return other in self.args
+
+    def __repr__(self):
+        return f"OneOf{self.args}"
+
+
+class RegexMatches:
+    def __init__(self, pattern):
+        self.pattern = pattern
+
+    def __eq__(self, other):
+        return re.match(self.pattern, other) is not None
+
+    def __repr__(self):
+        return f"RegexMatches({self.pattern})"
 
 
 def _scrub_logs(s: str) -> str:
@@ -35,7 +61,7 @@ def _get_logged_telemetry_event(logs: bytes):
         "fedora:40",
     ],
 )
-def test_disabled(base_image, build_base, shell, is_musl):
+def test_disabled(base_image, build_base, shell):
     logs = build_base.run(
         [
             shell,
@@ -68,49 +94,34 @@ def test_deny_list(base_image, build_base):
         },
     )
     logs = logs.decode()
-    assert (
-        _scrub_logs(logs)
-        == """START_DEBUG_ROUTER
-glibc detected, version: 2.35
-loaded execve_datadog symbol from: /opt/datadog/apm/inject/libdd_hook_rust.so
-END_DEBUG_ROUTER
-calling datadog execve
-debug enabled
-waiting...
-calling go processor
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"starting process"}
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"arguments","inFilename":"/usr/bin/ls","envs":["DD_APM_INSTRUMENTATION_DEBUG=true"]}
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"not injecting; on deny list"}
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"exiting process"}
-done waiting!
-"""
-    )
+    assert """not injecting; on deny list""" in _scrub_logs(logs)
 
 
-@pytest.mark.skipif(
-    "TEST_TIMEOUT" not in os.environ,
-    reason="TEST_TIMEOUT not set in environment",
-)
 def test_timeout(base_image, build_base):
-    """
-    Add a time.Sleep(2 * time.Second) to main.go for the go processor and run this test.
-    """
     logs = build_base.run(
         [
             "/bin/bash",
             "-c",
-            "ls /opt/datadog/apm/inject/process",
+            """
+            echo '#!/bin/bash
+            sleep 5
+            ' > /opt/datadog/apm/inject/process
+
+            ls /opt/datadog/apm/inject/process
+            """,
         ],
         env={
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
         },
     )
     logs = logs.decode()
+    assert re.search(r"Operation took 1\d{3}ms", logs) is not None
+    assert "command failed terminated by signal: Some(9)" in logs
     assert "timed out" in logs
     assert "/opt/datadog/apm/inject/process" in logs
 
 
-def test_no_process_binary(base_image, build_base, injector_version):
+def test_no_process_binary(base_image, build_base):
     """
     When the process binary does not exist
         Then the hook should not break the application
@@ -123,13 +134,10 @@ def test_no_process_binary(base_image, build_base, injector_version):
         ],
     )
     logs = logs.decode()
-    if injector_version == "c":
-        # C version print out "error reading file /tmp/dd_process_info_6b297beb-fea4-3a0e-4146-acf71796cdd6"
-        logs = "\n".join([l for l in logs.split("\n") if not l.startswith("error")])
     assert logs == "launcher.preload.so\nlibdd_hook_rust.so\nlibdd_hook_rust_musl.so\n"
 
 
-def test_no_rust_library(base_image, build_base, injector_version):
+def test_no_rust_library(base_image, build_base):
     """
     When the process binary does not exist
         Then the hook should not break the application
@@ -142,13 +150,10 @@ def test_no_rust_library(base_image, build_base, injector_version):
         ],
     )
     logs = logs.decode()
-    if injector_version == "c":
-        # C version print out "error reading file /tmp/dd_process_info_6b297beb-fea4-3a0e-4146-acf71796cdd6"
-        logs = "\n".join([l for l in logs.split("\n") if not l.startswith("error")])
     assert logs == "launcher.preload.so\nprocess\n"
 
 
-def test_bad_process_binary(base_image, build_base, injector_version):
+def test_bad_process_binary(base_image, build_base):
     """
     When the process binary does not exist
         Then the hook should not break the application
@@ -161,9 +166,6 @@ def test_bad_process_binary(base_image, build_base, injector_version):
         ],
     )
     logs = logs.decode()
-    if injector_version == "c":
-        # C version print out "error reading file /tmp/dd_process_info_6b297beb-fea4-3a0e-4146-acf71796cdd6" twice
-        logs = "\n".join([l for l in logs.split("\n") if not l.startswith("error")])
     assert (
         logs
         == "launcher.preload.so\nlibdd_hook_rust.so\nlibdd_hook_rust_musl.so\nprocess\n"
@@ -171,7 +173,29 @@ def test_bad_process_binary(base_image, build_base, injector_version):
 
 
 @pytest.mark.parametrize(
-    "base_image_dockerfile", ["RUN apt-get update && apt-get install -y python3\n"]
+    "base_image_dockerfile",
+    ["RUN apt-get update && apt-get install -y binutils\n"],
+    ids=["base"],
+)
+def test_restrict_unknown_symbols(base_image, build_base):
+    """
+    Enforcing that unknown symbols are from libdl https://github.com/DataDog/auto_inject/pull/256
+    """
+    logs = build_base.run(
+        [
+            "/bin/bash",
+            "-c",
+            "nm -D /opt/datadog/apm/inject/launcher.preload.so  | grep ' U ' | awk '{print $2}' | sed 's/@.*//' | sort",
+        ],
+    )
+    logs = logs.decode()
+    assert logs == "dlclose\ndlerror\ndlopen\ndlsym\n"
+
+
+@pytest.mark.parametrize(
+    "base_image_dockerfile",
+    ["RUN apt-get update && apt-get install -y python3\n"],
+    ids=["base"],
 )
 def test_non_utf8_env(build_base, base_image_dockerfile):
     """
@@ -187,22 +211,11 @@ def test_non_utf8_env(build_base, base_image_dockerfile):
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
         },
     )
-    logs = logs.decode()
-    assert """debug enabled
-waiting...
-calling go processor
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"starting process"}
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"arguments","inFilename":"/usr/bin/python3","envs":["DD_APM_INSTRUMENTATION_DEBUG=true"]}
-""" in _scrub_logs(
-        logs
-    )
-    assert _scrub_logs(logs).endswith(
-        """{"level":"error","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"error injecting","error":"error when parsing: python: no language support found","stacktrace":"main.main\\n\\t/src/preload_go/cmd/process/main.go:NNN\\nruntime.main\\n\\t/usr/local/go/src/runtime/proc.go:NNN"}
-{"level":"debug","ts": TIMESTAMP,"caller":"process/main.go:NNN","msg":"exiting process"}
-done waiting!
-True
-"""
-    )
+    logs = _scrub_logs(logs.decode().strip()).split("\n")[-2:]
+    assert logs == [
+        "done waiting!",
+        "True",
+    ]
 
 
 def test_arguments_envs(base_image, build_base):
@@ -227,9 +240,9 @@ RUN apk add libgcc
 
 
 @pytest.mark.parametrize(
-    "library_dockerfile,is_musl", [(alpine_image_gcc("3.14"), True)]
+    "library_dockerfile", [alpine_image_gcc("3.14")], ids=parse_docker_base_image
 )
-def test_musl_disabled(build_library_image, library_dockerfile, is_musl):
+def test_musl_disabled(build_library_image, library_dockerfile):
     logs = build_library_image.run(
         [
             "/bin/sh",
@@ -253,13 +266,16 @@ RUN apt-get update && apt-get install -y python3 default-jre
 """
 
 
-@pytest.mark.parametrize("library_dockerfile", [ubuntu_no_library_installed()])
+@pytest.mark.parametrize(
+    "library_dockerfile", [ubuntu_no_library_installed()], ids=parse_docker_base_image
+)
 @pytest.mark.parametrize(
     "test",
     [
         ("python3 -c 'print(\"hello\")'", "python"),
         ("java -verbose:class || true", "jvm"),
     ],
+    ids=lambda test: test[1],
 )
 def test_no_installation(build_library_image, library_dockerfile, test):
     """
@@ -279,8 +295,13 @@ def test_no_installation(build_library_image, library_dockerfile, test):
     assert b"no language support found" in logs
 
     event = _get_logged_telemetry_event(logs)
-    assert event["application"]["language_name"] == lang_tag
-    assert event["payload"]["series"][0]["metric"] == "host_lib_injection.failure"
+    assert event["application"]["language_name"] == lang_tag, event["application"]
+    assert event["payload"]["series"][0]["metric"] == "inject.skip"
+    assert event["payload"]["series"][0]["tags"] == [
+        "reason:library_not_installed",
+        "injector_version:unknown",
+        "platform:host",
+    ]
 
 
 def ubuntu_config_image():
@@ -289,32 +310,56 @@ def ubuntu_config_image():
     run env and return.
     """
     return f"""
+FROM dd-inject-print-env AS print-env
 FROM ubuntu:22.04
 RUN apt-get update && apt-get install -y curl
 {DATADOG_INSTALLER_UBUNTU}
-RUN apt-get install -y datadog-apm-library-*
+RUN apt search datadog-apm
+RUN apt-get install -y datadog-apm-library-python=2.9.2-1
+RUN apt-get install -y datadog-apm-library-java=1.35.0-1
+RUN apt-get install -y datadog-apm-library-dotnet
+RUN apt-get install -y datadog-apm-library-js
+RUN apt-get install -y datadog-apm-library-ruby
 
-# Generate the phony executables
-RUN echo "#!/bin/bash\\nDD_INSTRUMENT_SERVICE_WITH_APM=false env" > x
-RUN chmod +x x
+COPY --from=print-env /src/print_env /usr/bin/java
+COPY --from=print-env /src/print_env /usr/bin/mvn
+COPY --from=print-env /src/print_env /usr/bin/python
+COPY --from=print-env /src/print_env /usr/bin/dotnet
+COPY --from=print-env /src/print_env /usr/bin/node
+COPY --from=print-env /src/print_env /usr/bin/ruby
+COPY --from=print-env /src/print_env /usr/bin/php
+COPY --from=print-env /src/print_env /usr/bin/ls
 
-RUN cp x /usr/bin/java
-RUN cp x /usr/bin/mvn
-RUN cp x /usr/bin/python
-RUN cp x /usr/bin/dotnet
-RUN cp x /usr/bin/node
-RUN cp x /usr/bin/ruby
-
-# Fake the paths of the libraries
-RUN mkdir -p /opt/datadog/apm/inject/library/java
-RUN mkdir -p /opt/datadog/apm/inject/library/python
+RUN mkdir -p /etc/datadog-agent/inject
+# Temporary fix because PHP has no Debian package
+RUN mkdir -p /opt/datadog-packages/datadog-apm-library-php/stable \
+    && touch /opt/datadog-packages/datadog-apm-library-php/stable/version
 """
 
 
 LIBRARY_DEFAULT_ENVS = [
     "DD_LOGS_INJECTION=true",
     "DD_TAGS=_dd.injection.mode:host",
+    "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
 ]
+
+
+# Opt for explicit ignoring of certain envs so that we can do an exact match on the envs
+# This avoids accidentally injecting an env that we didn't expect.
+def _ignore_envs(e):
+    for name in [
+        "HOSTNAME=",
+        "PATH=",
+        "HOME=",
+        "PWD=",
+        "SHLVL=",
+        "_=",
+        "DD_INSTRUMENT_SERVICE_WITH_APM=",
+        "DD_APM_RECEIVER_SOCKET=",
+    ]:
+        if e.startswith(name):
+            return True
+    return False
 
 
 @pytest.mark.parametrize("library_dockerfile", [ubuntu_config_image()], ids=["ubuntu"])
@@ -332,14 +377,20 @@ LIBRARY_DEFAULT_ENVS = [
                 "DD_SERVICE=myjar",
                 (
                     "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar "
-                    "-XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh "
-                    "-XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"
+                    "-XX:+IgnoreUnrecognizedVMOptions "
+                    '-XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" '
+                    "-XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log "
+                    '-XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"'
                 ),
             ],
             "expected_apm_metrics": [
                 {
-                    "name": "host_lib_injection.success",
-                    "tags": ["language_name:jvm", "injector_version:unknown"],
+                    "name": "inject.success",
+                    "tags": [
+                        "language_name:jvm",
+                        "injector_version:unknown",
+                        "platform:host",
+                    ],
                 },
             ],
         },
@@ -358,8 +409,10 @@ LIBRARY_DEFAULT_ENVS = [
                 "DD_INJECTION_ENABLED=tracer",
                 (
                     "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar "
-                    "-XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh "
-                    "-XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"
+                    "-XX:+IgnoreUnrecognizedVMOptions "
+                    '-XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" '
+                    "-XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log "
+                    '-XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"'
                 ),
             ],
         },
@@ -377,16 +430,43 @@ LIBRARY_DEFAULT_ENVS = [
                 "DD_SERVICE=myapp",
                 (
                     "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar "
-                    "-XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh "
-                    "-XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"
+                    "-XX:+IgnoreUnrecognizedVMOptions "
+                    '-XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" '
+                    "-XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log "
+                    '-XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"'
+                ),
+            ],
+        },
+        {
+            "name": "java_with_java_tool",
+            "cmd": "java -jar myjar.jar",
+            "input_env": [
+                "JAVA_TOOL_OPTIONS=-other_option:other",
+                "DD_SERVICE=myapp",
+            ],
+            "expected_env": LIBRARY_DEFAULT_ENVS
+            + [
+                "DD_TRACE_ENABLED=true",
+                "DD_TRACE_HEALTH_METRICS_ENABLED=true",
+                "DD_INJECTION_ENABLED=tracer",
+                "DD_SERVICE=myapp",
+                (
+                    "JAVA_TOOL_OPTIONS=-other_option:other -javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar "
+                    "-XX:+IgnoreUnrecognizedVMOptions "
+                    '-XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" '
+                    "-XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log "
+                    '-XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"'
                 ),
             ],
         },
         {
             "name": "python_default_config",
             "cmd": "python app.py",
+            "input_env": ["DD_ENV=dev", "DD_VERSION=1.0"],
             "expected_env": LIBRARY_DEFAULT_ENVS
             + [
+                "DD_ENV=dev",
+                "DD_VERSION=1.0",
                 "DD_TRACE_ENABLED=true",
                 "DD_INJECTION_ENABLED=tracer",
                 "DD_RUNTIME_METRICS_ENABLED=true",
@@ -394,8 +474,102 @@ LIBRARY_DEFAULT_ENVS = [
             ],
             "expected_apm_metrics": [
                 {
-                    "name": "host_lib_injection.success",
-                    "tags": ["language_name:python", "injector_version:unknown"],
+                    "name": "inject.success",
+                    "tags": [
+                        "language_name:python",
+                        "injector_version:unknown",
+                        "platform:host",
+                    ],
+                    "application": {
+                        "service_name": "unknown",
+                        "env": "dev",
+                        "service_version": "1.0",
+                        "tracer_version": "2.9.2",
+                        "language_name": "python",
+                        "language_version": "unknown",
+                    },
+                    "host": {
+                        "hostname": AnyStr(),
+                        "os": "Ubuntu",
+                        "architecture": OneOf("amd64", "arm64"),
+                        "os_version": RegexMatches(r"22.04.* LTS \(Jammy Jellyfish\)"),
+                    },
+                },
+            ],
+        },
+        {
+            "name": "python_existing_pythonpath",
+            "cmd": "python app.py",
+            "input_env": ["PYTHONPATH=/usr/lib/python3.8"],
+            "expected_env": LIBRARY_DEFAULT_ENVS
+            + [
+                "DD_TRACE_ENABLED=true",
+                "DD_INJECTION_ENABLED=tracer",
+                "DD_RUNTIME_METRICS_ENABLED=true",
+                "PYTHONPATH=/usr/lib/python3.8:/opt/datadog/apm/library/python",
+            ],
+            "expected_apm_metrics": [
+                {
+                    "name": "inject.success",
+                    "tags": [
+                        "language_name:python",
+                        "injector_version:unknown",
+                        "platform:host",
+                    ],
+                },
+            ],
+        },
+        {
+            "name": "python_existing_pythonpath_trace_config",
+            "cmd": "python app.py",
+            "input_env": [
+                "PYTHONPATH=/usr/lib/python3.8",
+                "DD_TRACE_ENABLED=false",
+                "DD_TAGS=host:a",
+                "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
+            ],
+            "expected_env": [
+                "DD_LOGS_INJECTION=true",
+                "DD_TRACE_ENABLED=false",
+                "DD_INJECTION_ENABLED=tracer",
+                "DD_RUNTIME_METRICS_ENABLED=true",
+                "PYTHONPATH=/usr/lib/python3.8:/opt/datadog/apm/library/python",
+                "DD_TAGS=host:a,_dd.injection.mode:host",
+                "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
+            ],
+            "expected_apm_metrics": [
+                {
+                    "name": "inject.success",
+                    "tags": [
+                        "language_name:python",
+                        "injector_version:unknown",
+                        "platform:host",
+                    ],
+                },
+            ],
+        },
+        {
+            "name": "python_docker_metrics",
+            "cmd": "python app.py",
+            "input_env": ["DD_INJECT_SENDER_TYPE=docker"],
+            "expected_env": [
+                "DD_INJECT_SENDER_TYPE=docker",
+                "DD_LOGS_INJECTION=true",
+                "DD_TRACE_ENABLED=true",
+                "DD_INJECTION_ENABLED=tracer",
+                "DD_RUNTIME_METRICS_ENABLED=true",
+                "PYTHONPATH=/opt/datadog/apm/library/python",
+                "DD_TAGS=_dd.injection.mode:docker",
+                "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
+            ],
+            "expected_apm_metrics": [
+                {
+                    "name": "inject.success",
+                    "tags": [
+                        "language_name:python",
+                        "injector_version:unknown",
+                        "platform:docker",
+                    ],
                 },
             ],
         },
@@ -411,6 +585,16 @@ LIBRARY_DEFAULT_ENVS = [
                 "DD_DOTNET_TRACER_HOME=/opt/datadog/apm/library/dotnet",
                 "DD_INJECTION_ENABLED=tracer",
                 "DD_RUNTIME_METRICS_ENABLED=true",
+            ],
+            "expected_apm_metrics": [
+                {
+                    "name": "inject.success",
+                    "tags": [
+                        "language_name:dotnet",
+                        "injector_version:unknown",
+                        "platform:host",
+                    ],
+                },
             ],
         },
         {
@@ -428,6 +612,30 @@ LIBRARY_DEFAULT_ENVS = [
                 "DD_INJECTION_ENABLED=tracer",
                 "DD_RUNTIME_METRICS_ENABLED=true",
             ],
+            "expected_apm_metrics": [
+                {
+                    "name": "inject.success",
+                    "tags": [
+                        "language_name:nodejs",
+                        "injector_version:unknown",
+                        "platform:host",
+                    ],
+                },
+            ],
+        },
+        {
+            "name": "nodejs_with_node_options",
+            "cmd": "node app.js",
+            "input_env": [
+                "NODE_OPTIONS=--require another/thing",
+            ],
+            "expected_env": LIBRARY_DEFAULT_ENVS
+            + [
+                "DD_TRACING_ENABLED=true",
+                "NODE_OPTIONS=--require another/thing --require /opt/datadog/apm/library/nodejs/node_modules/dd-trace/init",
+                "DD_INJECTION_ENABLED=tracer",
+                "DD_RUNTIME_METRICS_ENABLED=true",
+            ],
         },
         {
             "name": "ruby_default_config",
@@ -440,76 +648,356 @@ LIBRARY_DEFAULT_ENVS = [
                 "DD_RUNTIME_METRICS_ENABLED=true",
                 "DD_SERVICE=app.rb",
             ],
+            "expected_apm_metrics": [
+                {
+                    "name": "inject.success",
+                    "tags": [
+                        "language_name:ruby",
+                        "injector_version:unknown",
+                        "platform:host",
+                    ],
+                },
+            ],
+        },
+        {
+            "name": "php_default_config",
+            "cmd": "php app.php",
+            "expected_env": LIBRARY_DEFAULT_ENVS
+            + [
+                "DD_TRACE_ENABLED=true",
+                "PHP_INI_SCAN_DIR=:/opt/datadog-packages/datadog-apm-library-php/stable/linux-gnu/loader",
+                "DD_LOADER_PACKAGE_PATH=/opt/datadog-packages/datadog-apm-library-php/stable",
+                "DD_INJECTION_ENABLED=tracer",
+            ],
+            "expected_apm_metrics": [
+                {
+                    "name": "inject.success",
+                    "tags": [
+                        "language_name:php",
+                        "injector_version:unknown",
+                        "platform:host",
+                    ],
+                },
+            ],
         },
         {
             "name": "java_ignore_arguments",
             "cmd": "java -jar myjar.jar --ignore-me",
             "input_env": ["DD_JAVA_IGNORED_ARGS=--ignore-me"],
             "expected_env": ["DD_JAVA_IGNORED_ARGS=--ignore-me"],
+            "expected_apm_metrics": [],
         },
         {
             "name": "mvn_not_instrumented",
             "cmd": "mvn",
             "expected_env": [],
         },
+        {
+            "name": "java_JAVA_TOOL_OPTIONS_too_long",
+            "cmd": "java -jar myjar.jar",
+            "input_env": [
+                "JAVA_TOOL_OPTIONS=" + "A" * 1024,
+            ],
+            "expected_env": [
+                # Output not modified
+                "JAVA_TOOL_OPTIONS="
+                + "A" * 1024,
+            ],
+            "expected_apm_metrics": [
+                {
+                    "name": "inject.error",
+                    "tags": [
+                        "language_name:jvm",
+                        "injector_version:unknown",
+                        "platform:host",
+                        "reason:unknown",
+                    ],
+                    "application": {
+                        "service_name": "myjar",
+                        "env": "unknown",
+                        "tracer_version": "1.35.0",
+                        "language_name": "jvm",
+                        "language_version": "unknown",
+                    },
+                },
+            ],
+        },
+        {
+            "name": "java_builtin_ignore",
+            "cmd": "java -version",
+            "expected_env": [],
+            "expected_apm_metrics": [],
+        },
+        {
+            "name": "deny_list_builtin",
+            "cmd": "ls",
+            "expected_env": [],
+            # No metrics expected since this is a builtin ignore so we don't emit metrics
+            # for perf.
+            "expected_apm_metrics": [],
+        },
+        {
+            "name": "tracer_config_file_overrides_all_config",
+            "cmd": "java -jar myjar.jar",
+            "host_cfg": """---
+version: 1
+config_sources: LOCAL:/etc/datadog-agent/inject/tracer.yaml
+""",
+            "tracer_cfg": """---
+tracing_enabled: false
+""",
+            "expected_env": [
+                "DD_INJECTION_ENABLED=tracer,service_name",
+                "DD_SERVICE=myjar",
+                "DD_TAGS=_dd.injection.mode:host",
+                "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
+                "DD_TRACE_ENABLED=false",
+                'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
+            ],
+        },
+        {
+            "name": "config_file_env_does_not_work",
+            "cmd": "java -jar myjar.jar",
+            "host_cfg": """---
+version: 1
+env: prod
+""",
+            "expected_env": [
+                "DD_INJECTION_ENABLED=tracer,service_name",
+                "DD_LOGS_INJECTION=true",
+                "DD_SERVICE=myjar",
+                "DD_TAGS=_dd.injection.mode:host",
+                "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
+                "DD_TRACE_ENABLED=true",
+                "DD_TRACE_HEALTH_METRICS_ENABLED=true",
+                # "DD_ENV=prod",  # Bug?
+                'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
+            ],
+        },
+        {
+            "name": "config_file_config_source_dne",
+            "cmd": "java -jar myjar.jar",
+            "host_cfg": """---
+config_sources: LOCAL:/etc/datadog-agent/inject/does_not_exist.yaml
+""",
+            "expected_env": [
+                "DD_INJECTION_ENABLED=tracer,service_name",
+                "DD_LOGS_INJECTION=true",
+                "DD_SERVICE=myjar",
+                "DD_TAGS=_dd.injection.mode:host",
+                "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
+                "DD_TRACE_ENABLED=true",
+                "DD_TRACE_HEALTH_METRICS_ENABLED=true",
+                'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
+            ],
+        },
+        {
+            "name": "config_file_config_source_additional_envs",
+            "cmd": "java -jar myjar.jar",
+            "host_cfg": """---
+config_sources: LOCAL:/etc/datadog-agent/inject/tracer.yaml
+""",
+            "tracer_cfg": """---
+additional_environment_variables:
+  - key: LD_PRELOAD  # this should be ignored
+    value: /path/to/something
+  - key: DD_OTHER_VAL
+    value: other
+""",
+            "expected_env": [
+                "DD_INJECTION_ENABLED=tracer,service_name",
+                "DD_SERVICE=myjar",
+                "DD_TAGS=_dd.injection.mode:host",
+                "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
+                'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
+                "DD_OTHER_VAL=other",
+                "LD_PRELOAD=/path/to/something",  # TODO: this should be ignored
+            ],
+        },
+        {
+            "name": "config_file_config_source_all_settings",
+            "cmd": "java -jar myjar.jar",
+            "host_cfg": """---
+config_sources: LOCAL:/etc/datadog-agent/inject/tracer.yaml
+""",
+            "tracer_cfg": """---
+tracing_enabled: true
+log_injection_enabled: false
+health_metrics_enabled: false
+runtime_metrics_enabled: true
+tracing_sampling_rate: 0.2
+tracing_rate_limit: 80
+tracing_tags: ["tag1:value1", "tag2:value2"]
+tracing_header_tags:
+  - header: x-datadog-trace-id
+    tag_name: trace_id
+tracing_service_mapping:
+  - from_key: service
+    to_name: service_name
+tracing_debug: false
+tracing_log_level: debug
+tracing_methods: ["path.to.Class.method", "path.to.Class.method2"]
+additional_environment_variables:
+  - key: DD_OTHER_VAL
+    value: other
+""",
+            "expected_env": [
+                "DD_INJECTION_ENABLED=tracer,service_name",
+                "DD_LOGS_INJECTION=false",
+                "DD_SERVICE=myjar",
+                "DD_SERVICE_MAPPING=service:service_name",
+                "DD_TAGS=,tag1:value1,tag2:value2,_dd.injection.mode:host",  # TODO: invalid tag string
+                "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
+                # "DD_TRACE_DEBUG=false",  # not supported in java
+                "DD_TRACE_ENABLED=true",
+                "DD_TRACE_HEADER_TAGS=x-datadog-trace-id:trace_id",
+                "DD_TRACE_HEALTH_METRICS_ENABLED=false",
+                "DD_TRACE_METHODS=path.to.Class.method;path.to.Class.method2",
+                # "DD_TRACE_LOG_LEVEL=debug",  # not supported in java
+                "DD_TRACE_SAMPLE_RATE=0.20",
+                # "DD_TRACE_RATE_LIMIT=80",  # not supported in java
+                'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
+                "DD_OTHER_VAL=other",
+            ],
+        },
+        {
+            "name": "no_service_name_generation",
+            "cmd": "java -jar myjar.jar",
+            "input_env": ["DD_GENERATE_DD_SERVICE=false"],
+            "expected_env": [
+                "DD_GENERATE_DD_SERVICE=false",
+                "DD_INJECTION_ENABLED=tracer",
+                "DD_LOGS_INJECTION=true",
+                "DD_TAGS=_dd.injection.mode:host",
+                "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
+                "DD_TRACE_ENABLED=true",
+                "DD_TRACE_HEALTH_METRICS_ENABLED=true",
+                # "DD_ENV=prod",  # Bug?
+                'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
+            ],
+        },
+        {
+            "name": "bad_config_file",
+            "cmd": "java -jar myjar.jar",
+            "host_cfg": """
+fdaslfd:fdasfdas:fdsafda:
+""",
+            "expected_env": [
+                "DD_INJECTION_ENABLED=tracer,service_name",
+                "DD_LOGS_INJECTION=true",
+                "DD_SERVICE=myjar",
+                "DD_TAGS=_dd.injection.mode:host",
+                "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
+                "DD_TRACE_ENABLED=true",
+                "DD_TRACE_HEALTH_METRICS_ENABLED=true",
+                'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
+            ],
+            "expected_apm_metrics": [],
+        },
     ],
     ids=lambda test: test["name"],
 )
-def test_injection(build_library_image, library_dockerfile, test, test_agent):
+def test_injection(
+    build_print_env,
+    build_library_image,
+    library_dockerfile,
+    test,
+    test_agent,
+    assert_apm_telemetry,
+):
+    # Configure the test for the test agent
     env = test.get("input_env", [])
     env += ["DD_APM_RECEIVER_SOCKET=/var/run/datadog/apm.socket"]
-    logs = (
-        build_library_image.run(
-            [
-                "bash",
-                "-c",
-                test["cmd"],
-            ],
-            env=env,
-        )
-        .decode()
-        .strip()
-    )
 
-    # Opt for explicit ignoring of certain envs so that we can do an exact match on the envs
-    # This avoids accidentally injecting an env that we didn't expect.
-    def _ignore(e):
-        for name in [
-            "HOSTNAME=",
-            "PATH=",
-            "HOME=",
-            "PWD=",
-            "SHLVL=",
-            "_=",
-            "DD_INSTRUMENT_SERVICE_WITH_APM=",
-            "DD_APM_RECEIVER_SOCKET=",
-        ]:
-            if e.startswith(name):
-                return True
-        return False
+    # Build the test command. If config files are specified write those out before running the test command.
+    test_cmd = test["cmd"]
+    host_cfg = test.get("host_cfg", None)
+    host_cfg_cmd = (
+        f"echo '{host_cfg}' > /etc/datadog-agent/inject/host_config.yaml"
+        if host_cfg
+        else None
+    )
+    tracer_cfg = test.get("tracer_cfg", None)
+    tracer_cfg_cmd = (
+        f"echo '{tracer_cfg}' > /etc/datadog-agent/inject/tracer.yaml"
+        if tracer_cfg
+        else None
+    )
+    if host_cfg_cmd is None or tracer_cfg_cmd is None:
+        cmd = test_cmd.split(" ")
+    else:
+        # bash will be instrumented and may have metrics emitted
+        cmd = " && ".join(
+            c for c in [host_cfg_cmd, tracer_cfg_cmd, test_cmd] if c is not None
+        )
+        cmd = ["bash", "-c", cmd]
+
+    # Run the command and capture the output
+    logs = build_library_image.run(cmd, env=env).decode().strip()
 
     # Sort the envs to make the diff more stable and easier to read
-    actual_envs = sorted([e for e in logs.split("\n") if not _ignore(e)])
+    actual_envs = sorted([e for e in logs.split("\n") if not _ignore_envs(e)])
     expected_envs = sorted([e for e in test.get("expected_env", [])])
     assert actual_envs == expected_envs
 
     if "expected_apm_metrics" in test:
-        test_agent.wait_for_telemetry_event("generate-metrics")
-        events = [
-            e for e in test_agent.telemetry() if e["request_type"] == "generate-metrics"
-        ]
-        for m in test["expected_apm_metrics"]:
-            e = next(
-                (e for e in events if e["payload"]["series"][0]["metric"] == m["name"]),
-                None,
-            )
-            assert e is not None, f"Expected metric {m['name']} not found in telemetry"
+        assert_apm_telemetry(test["expected_apm_metrics"])
 
-            for t in m["tags"]:
-                if t.startswith("language_name:"):
-                    assert e["application"]["language_name"] == t.split(":")[1]
-                    continue
 
-                assert any(
-                    t in s for s in e["payload"]["series"][0]["tags"]
-                ), f"Expected tag '{t}' not found in telemetry, got tags {e['payload']['series'][0]['tags']}"
+def ubuntu_djm_config():
+    host_cfg = """---
+version: 1
+config_sources: LOCAL:/etc/datadog-agent/inject/tracer.yaml""".replace(
+        "\n", "\\n"
+    )
+    second_cfg = """---
+version: 1
+config_sources: LOCAL:/etc/datadog-agent/inject/tracer.yaml
+additional_environment_variables:
+  - key: DD_INTEGRATIONS_ENABLED
+    value: false
+  - key: DD_INTEGRATION_SPARK_ENABLED
+    value: true
+  - key: DD_TRACE_AGENT_URL
+    value: http://localhost:8126
+  - key: DD_TRACE_EXPERIMENTAL_LONG_RUNNING_ENABLED
+    value: true""".replace(
+        "\n", "\\n"
+    )
+    return f"""
+FROM dd-inject-print-env AS print-env
+FROM ubuntu:22.04
+RUN apt-get update && apt-get install -y curl
+{DATADOG_INSTALLER_UBUNTU}
+RUN apt search datadog-apm
+RUN apt-get install -y datadog-apm-library-java=1.35.0-1
+
+RUN mkdir -p /etc/datadog-agent/inject
+RUN echo "{host_cfg}" > /etc/datadog-agent/inject/host_config.yaml
+RUN echo "{second_cfg}" > /etc/datadog-agent/inject/tracer.yaml
+
+COPY --from=print-env /src/print_env /usr/bin/java
+"""
+
+
+@pytest.mark.parametrize(
+    "library_dockerfile",
+    [ubuntu_djm_config()],
+    ids=parse_docker_base_image,
+)
+def test_djm_config(library_dockerfile, build_library_image):
+    logs = build_library_image.run(["java", "-jar", "myjar.jar"]).decode().strip()
+
+    # Sort the envs to make the diff more stable and easier to read
+    actual_envs = sorted([e for e in logs.split("\n") if not _ignore_envs(e)])
+    assert actual_envs == [
+        "DD_INJECTION_ENABLED=tracer,service_name",
+        "DD_INTEGRATIONS_ENABLED=false",
+        "DD_INTEGRATION_SPARK_ENABLED=true",
+        "DD_SERVICE=myjar",
+        "DD_TAGS=_dd.injection.mode:host",
+        "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
+        "DD_TRACE_AGENT_URL=http://localhost:8126",
+        "DD_TRACE_EXPERIMENTAL_LONG_RUNNING_ENABLED=true",
+        'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
+    ]

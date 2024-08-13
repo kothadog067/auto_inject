@@ -53,11 +53,6 @@ func (p Processor) Run() error {
 		return p.RunRealRuntime(realRuntime)
 	}
 
-	if p.Configurator.ConfigReader == nil {
-		p.Logger.Debug("No configuration specified; skipping")
-		return p.RunRealRuntime(realRuntime)
-	}
-
 	configPath, err := p.FindConfigFile()
 	if err != nil {
 		return err
@@ -69,10 +64,6 @@ func (p Processor) Run() error {
 	}
 
 	spec, err = p.Process(ctx, spec)
-	if errors.Is(err, preload_go.ErrNoConfigFound) {
-		p.Logger.Debug("No configuration specified; skipping")
-		return p.RunRealRuntime(realRuntime)
-	}
 	if mle := (preload_go.MissingLanguageError{}); errors.As(err, &mle) {
 		p.Logger.Debug("skipping", zap.Error(mle))
 		return p.RunRealRuntime(realRuntime)
@@ -203,7 +194,6 @@ func (p Processor) Process(ctx context.Context, spec specs.Spec) (specs.Spec, er
 	}
 
 	p.Logger.Debug("config updates", zap.Any("additionalVolumeMounts", configUpdate.AdditionalMounts), zap.Strings("newEnvs", security.FilterEnvs(configUpdate.NewEnvs)))
-	spec.Process.Args = configUpdate.NewArgs
 	spec.Process.Env = configUpdate.NewEnvs
 	// only add in a mount if it isn't already in the list (avoid rewriting a read-write mount to a read-only mount)
 	type mountKey struct {
@@ -230,7 +220,6 @@ func (p Processor) Process(ctx context.Context, spec specs.Spec) (specs.Spec, er
 }
 
 type ConfigUpdates struct {
-	NewArgs          []string
 	NewEnvs          []string
 	AdditionalMounts []specs.Mount
 }

@@ -1,6 +1,6 @@
 import pytest
 
-from .common import DATADOG_INSTALLER_UBUNTU
+from .common import DATADOG_INSTALLER_UBUNTU, parse_docker_base_image
 from .common import DEBIAN_ADD_DATADOG_REPOSITORY
 
 
@@ -32,7 +32,9 @@ RUN dotnet build /App
 """
 
 
-@pytest.mark.parametrize("library_dockerfile", [dotnet_image()])
+@pytest.mark.parametrize(
+    "library_dockerfile", [dotnet_image()], ids=parse_docker_base_image
+)
 def test_dotnet_injected(build_library_image, library_dockerfile):
     logs = build_library_image.run(
         [
@@ -44,7 +46,9 @@ def test_dotnet_injected(build_library_image, library_dockerfile):
     assert b"Datadog.Trace.dll" in logs
 
 
-@pytest.mark.parametrize("library_dockerfile", [injetor_oci_dotnet_migration()])
+@pytest.mark.parametrize(
+    "library_dockerfile", [injetor_oci_dotnet_migration()], ids=parse_docker_base_image
+)
 def test_dotnet_oci_migration(build_library_image, library_dockerfile):
     logs = build_library_image.run(
         [

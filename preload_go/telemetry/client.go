@@ -27,44 +27,75 @@ import (
 	"github.com/datadog/preload_go/telemetry/internal/osinfo"
 )
 
-type Client struct {
-	// URL for the Datadog agent telemetry endpoint
-	URL    string
-	Client *http.Client
-	Logger *zap.Logger
-}
-
 type ClientConfig struct {
 	URL                  string
 	UnixDomainSocketPath string
 }
 
-// URL path is "telemetry/proxy/api/v2/apmtelemetry"
+type Client interface {
+	Incr(ti TelemetryInfo, name string, val float64, tags []string)
+	Flush(ctx context.Context) error
+}
 
-func NewClient(config ClientConfig, logger *zap.Logger) *Client {
-	return &Client{
-		URL: config.URL,
-		Client: &http.Client{
-			// We copy the transport to avoid using the default one, as it might be
-			// augmented with tracing, and we don't want these calls to be recorded.
-			// See https://golang.org/pkg/net/http/#DefaultTransport .
-			Transport: &http.Transport{
-				Proxy: http.ProxyFromEnvironment,
-				DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-					d := &net.Dialer{
-						Timeout:   30 * time.Second,
-						KeepAlive: 30 * time.Second,
-					}
-					return d.DialContext(ctx, "unix", config.UnixDomainSocketPath)
+type BufferedTelemetryClient struct {
+	submitter Submitter
+	seqID     int64
+	reqs      []*Request
+}
+
+func (c *BufferedTelemetryClient) Incr(ti TelemetryInfo, name string, val float64, tags []string) {
+	m := makeMetric(name, val, tags, true)
+	r := c.buildMetricRequest(m, ti)
+	c.reqs = append(c.reqs, r)
+}
+
+func (c *BufferedTelemetryClient) Flush(ctx context.Context) error {
+	// TODO: batch if possible
+	reqs := c.reqs
+	c.reqs = nil
+	for _, r := range reqs {
+		if err := c.submitter.Submit(ctx, r); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func NewClient(config ClientConfig, logger *zap.Logger) *BufferedTelemetryClient {
+	return &BufferedTelemetryClient{
+		seqID: 0,
+		submitter: &InstruTelSubmitter{
+			URL: config.URL,
+			Client: &http.Client{
+				// We copy the transport to avoid using the default one, as it might be
+				// augmented with tracing, and we don't want these calls to be recorded.
+				// See https://golang.org/pkg/net/http/#DefaultTransport .
+				Transport: &http.Transport{
+					Proxy: http.ProxyFromEnvironment,
+					DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
+						d := &net.Dialer{
+							Timeout:   30 * time.Second,
+							KeepAlive: 30 * time.Second,
+						}
+
+						// if socket path is set and the file exists we use that.
+						if config.UnixDomainSocketPath != "" {
+							if _, err := os.Stat(config.UnixDomainSocketPath); err == nil {
+								return d.DialContext(ctx, "unix", config.UnixDomainSocketPath)
+							}
+						}
+
+						return d.DialContext(ctx, network, address)
+					},
+					MaxIdleConns:          100,
+					IdleConnTimeout:       90 * time.Second,
+					TLSHandshakeTimeout:   10 * time.Second,
+					ExpectContinueTimeout: 1 * time.Second,
 				},
-				MaxIdleConns:          100,
-				IdleConnTimeout:       90 * time.Second,
-				TLSHandshakeTimeout:   10 * time.Second,
-				ExpectContinueTimeout: 1 * time.Second,
+				Timeout: 5 * time.Second,
 			},
-			Timeout: 5 * time.Second,
+			Logger: logger,
 		},
-		Logger: logger,
 	}
 }
 
@@ -101,18 +132,18 @@ func makeMetric(name string, value float64, tags []string, common bool) metric {
 // buildMetricRequest sends any outstanding telemetry messages and aggregated metrics to be
 // sent to the backend. Requests are sent in the background. Should be called
 // with c.mu locked
-func (ms *MetricSender) buildMetricRequest(m metric, si ServiceInfo, ti TracerInfo) *Request {
-	r := ms.newRequest(si, ti)
+func (c *BufferedTelemetryClient) buildMetricRequest(m metric, ti TelemetryInfo) *Request {
+	r := c.newRequest(ti)
 	payload := &Metrics{
 		Namespace:   "tracers",
-		LibLanguage: ti.Language,
-		LibVersion:  ti.TracerVersion,
+		LibLanguage: ti.Ti.Language,
+		LibVersion:  ti.Ti.TracerVersion,
 	}
 	s := Series{
 		Metric: m.name,
 		Type:   string(m.kind),
-		Tags:   m.tags,
 		Common: m.common,
+		Tags:   m.tags,
 	}
 	s.Points = [][2]float64{{m.ts, m.value}}
 	payload.Series = append(payload.Series, s)
@@ -120,22 +151,10 @@ func (ms *MetricSender) buildMetricRequest(m metric, si ServiceInfo, ti TracerIn
 	return r
 }
 
-type ServiceInfo struct {
-	Service string
-	Env     string
-	Version string
-}
-
-type TracerInfo struct {
-	Language        string
-	TracerVersion   string
-	LanguageVersion string
-}
-
 // newRequests populates a request with the common fields shared by all requests
-// sent through this Client
-func (ms *MetricSender) newRequest(si ServiceInfo, ti TracerInfo) *Request {
-	seqID := atomic.AddInt64(&ms.seqID, 1)
+// sent through this BufferedTelemetryClient
+func (c *BufferedTelemetryClient) newRequest(ti TelemetryInfo) *Request {
+	seqID := atomic.AddInt64(&c.seqID, 1)
 	hostname, _ := os.Hostname()
 	return &Request{
 		APIVersion:  "v1",
@@ -144,12 +163,12 @@ func (ms *MetricSender) newRequest(si ServiceInfo, ti TracerInfo) *Request {
 		RuntimeID:   uuid.New().String(),
 		SeqID:       seqID,
 		Application: Application{
-			ServiceName:     si.Service,
-			Env:             si.Env,
-			ServiceVersion:  si.Version,
-			TracerVersion:   ti.TracerVersion,
-			LanguageName:    ti.Language,
-			LanguageVersion: ti.LanguageVersion,
+			ServiceName:     ti.Si.Service,
+			Env:             ti.Si.Env,
+			ServiceVersion:  ti.Si.Version,
+			TracerVersion:   ti.Ti.TracerVersion,
+			LanguageName:    ti.Ti.Language,
+			LanguageVersion: ti.Ti.LanguageVersion,
 		},
 		Host: Host{
 			Hostname:     hostname,
@@ -161,8 +180,7 @@ func (ms *MetricSender) newRequest(si ServiceInfo, ti TracerInfo) *Request {
 	}
 }
 
-// submit posts a telemetry request to the backend. This is for internal DD metric tracking
-func (c *Client) Submit(ctx context.Context, r *Request) error {
+func (c *InstruTelSubmitter) Submit(ctx context.Context, r *Request) error {
 	b, err := json.Marshal(r)
 	if err != nil {
 		return err
@@ -196,96 +214,29 @@ type errBadStatus int
 
 func (e errBadStatus) Error() string { return fmt.Sprintf("bad HTTP response status %d", e) }
 
-/*
-https://github.com/DataDog/instrumentation-telemetry-api-docs/blob/main/GeneratedDocumentation/ApiDocs/v1/producing-telemetry.md#generate-metrics
-*/
-
-type StatClient interface {
-	Count(name string, value int64, tags []string, rate float64) error
-	Incr(name string, tags []string, amt float64) error
-	Close() error
-}
-
 type Submitter interface {
 	Submit(ctx context.Context, r *Request) error
 }
 
-type MetricSender struct {
-	Client        Submitter
-	seqID         int64
-	StatsClient   StatClient
-	TelemetryTags []string
+type InstruTelSubmitter struct {
+	URL    string
+	Client *http.Client
+	Logger *zap.Logger
 }
 
-// Success is called to report that a tracer injection was successful.
-func (ms *MetricSender) Success(ctx context.Context, platform Platform, si ServiceInfo, ti TracerInfo) error {
-	return ms.doSend(ctx, platform, si, ti, "success")
+type ServiceInfo struct {
+	Service string
+	Env     string
+	Version string
 }
 
-// Standard tags for library entrypoint metrics
-type RuntimeMetadata struct {
-	LanguageName    string
-	LanguageVersion string
-	RuntimeName     string
-	RuntimeVersion  string
-	TracerName      string
+type TracerInfo struct {
+	Language        string
 	TracerVersion   string
+	LanguageVersion string
 }
 
-func (ms *MetricSender) Incr(name string, mt RuntimeMetadata, t []string) error {
-	t = append(t, ms.TelemetryTags...)
-	m := makeMetric(fmt.Sprintf(name), 1, t, true)
-	si := ServiceInfo{
-		Service: os.Getenv("DD_SERVICE"),
-		Env:     os.Getenv("DD_ENV"),
-		Version: os.Getenv("DD_VERSION"),
-	}
-	ti := TracerInfo{
-		Language:        mt.LanguageName,
-		LanguageVersion: mt.LanguageVersion,
-		TracerVersion:   mt.TracerVersion,
-	}
-	r := ms.buildMetricRequest(m, si, ti)
-	err := ms.Client.Submit(context.Background(), r)
-	if err != nil {
-		return err
-	}
-	return err
+type TelemetryInfo struct {
+	Si ServiceInfo
+	Ti TracerInfo
 }
-
-func (ms *MetricSender) doSend(ctx context.Context, platform Platform, si ServiceInfo, ti TracerInfo, status string) error {
-	m := makeMetric(
-		fmt.Sprintf("%s_lib_injection.%s", platform, status),
-		1,
-		ms.TelemetryTags,
-		true)
-	r := ms.buildMetricRequest(m, si, ti)
-	err := ms.Client.Submit(ctx, r)
-	if err != nil {
-		return err
-	}
-	// send user-visible information about lib injection via the agent
-	err = ms.StatsClient.Count(fmt.Sprintf("datadog.apm.%s_lib_injection.%s", platform, status),
-		1,
-		[]string{
-			fmt.Sprintf("language:%s", ti.Language),
-			fmt.Sprintf("version:%s", ti.TracerVersion)},
-		1)
-	if err != nil {
-		return err
-	}
-	return ms.StatsClient.Close()
-}
-
-// Failure is called to report that a tracer injection was unsuccessful.
-func (ms *MetricSender) Failure(ctx context.Context, platform Platform, si ServiceInfo, ti TracerInfo) error {
-	return ms.doSend(ctx, platform, si, ti, "failure")
-}
-
-type Platform string
-
-const (
-	Direct Platform = "host"
-	Docker Platform = "docker"
-	K8S    Platform = "k8s"
-)

@@ -12,8 +12,6 @@ import (
 
 	"golang.org/x/exp/slices"
 
-	"github.com/datadog/preload_go/telemetry"
-
 	"github.com/google/go-cmp/cmp"
 	"github.com/opencontainers/runtime-spec/specs-go"
 	"go.uber.org/zap"
@@ -23,16 +21,20 @@ import (
 
 func TestDefaultConfigurator_Config(t *testing.T) {
 	logger := zap.NewNop()
-	cle := preload_go.NewCommandLineEvaluator(logger, "", telemetry.Docker, preload_go.IgnoredArguments{})
+	ic := preload_go.InjectConfig{
+		ImmediateTelemetry: true,
+		Platform:           preload_go.PlatformDocker,
+		IgnoredArguments:   preload_go.IgnoredArguments{},
+	}
+	cle := preload_go.NewCommandLineEvaluator(logger, ic)
 	//todo put in placeholder tracer locations for testing
 	dc := DefaultConfigurator{
 		ConfigPropsFinder: preload_go.USMConfigPropsFinder{Logger: logger, GenerateDDService: true},
-		Cfg: Config{
+		Cfg: preload_go.InjectionConfig{
 			LogLevel:          "debug",
 			OutputPaths:       []string{"stderr"},
-			ConfigSources:     "BASIC",
 			GenerateDDService: true,
-		}, ConfigReader: preload_go.DefaultConfigReader{}, Logger: logger, CLE: cle}
+		}, Logger: logger, CLE: cle}
 	cmdLine := []string{"/usr/local/bin/java.sh", "-jar", "./app.jar", "--port=80"}
 	cu, err := dc.Config(context.Background(), cmdLine, nil, func(fileName string) (io.ReadCloser, bool) {
 		return nil, false
@@ -52,7 +54,7 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 			Options:     []string{"bind"}},
 		)
 	}
-	envs := []string{"DD_CONFIG_SOURCES=BASIC", "DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=true", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=stderr", "DD_GENERATE_DD_SERVICE=true", "DD_SERVICE=java", "DD_INJECTION_ENABLED=tracer,service_name"}
+	envs := []string{"DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=true", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=stderr", "DD_GENERATE_DD_SERVICE=true", "DD_SERVICE=java", "DD_INJECTION_ENABLED=tracer,service_name"}
 	// if the dogstatsd socket is on this machine, add it to the list of mounts
 	if _, err := os.Stat(preload_go.DogstatsDSocketPath); err == nil {
 		mounts = slices.Insert(mounts, 1, specs.Mount{
@@ -86,7 +88,6 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 	}
 
 	expectedCu := ConfigUpdates{
-		NewArgs:          cmdLine,
 		NewEnvs:          envs,
 		AdditionalMounts: mounts,
 	}
@@ -210,105 +211,28 @@ DD_APPSEC_SCA_ENABLED=true`,
 	}
 }
 
-func TestDefaultConfigurator_buildLocalDocMounts(t *testing.T) {
-	logger := zap.NewNop()
-	data := []struct {
-		name   string
-		cr     preload_go.ConfigReader
-		props  preload_go.ConfigProps
-		mounts []specs.Mount
-	}{
-		{
-			name: "add_1",
-			cr:   preload_go.DocumentConfigReader{Path: "/opt/ddog/{env}/{service}-{version}.yml"},
-			props: preload_go.ConfigProps{
-				Env: "dev",
-				ServiceProps: preload_go.ServiceProps{
-					DDName:    "dd-agent",
-					ConfigKey: "dd-agent",
-				},
-				Version: "7",
-			},
-			mounts: []specs.Mount{
-				{
-					Destination: "/opt/ddog/dev/dd-agent-7.yml",
-					Type:        "none",
-					Source:      "/opt/ddog/dev/dd-agent-7.yml",
-					Options:     []string{"bind", "ro"},
-				},
-			},
-		},
-		{
-			name: "add_2",
-			cr: preload_go.MultiConfigReader{
-				CRs: []preload_go.ConfigReader{
-					preload_go.DocumentConfigReader{Path: "/opt/ddog/{env}/{service}-{version}.yml"},
-					preload_go.DocumentConfigReader{Path: "/opt/ddog/extras/{env}/{service}-{version}.yml"},
-				},
-			},
-			props: preload_go.ConfigProps{
-				Env: "dev",
-				ServiceProps: preload_go.ServiceProps{
-					DDName:    "dd-agent",
-					ConfigKey: "dd-agent",
-				},
-				Version: "7",
-			},
-			mounts: []specs.Mount{
-				{
-					Destination: "/opt/ddog/dev/dd-agent-7.yml",
-					Type:        "none",
-					Source:      "/opt/ddog/dev/dd-agent-7.yml",
-					Options:     []string{"bind", "ro"},
-				},
-				{
-					Destination: "/opt/ddog/extras/dev/dd-agent-7.yml",
-					Type:        "none",
-					Source:      "/opt/ddog/extras/dev/dd-agent-7.yml",
-					Options:     []string{"bind", "ro"},
-				},
-			},
-		},
-		{
-			name: "add_none",
-			cr:   preload_go.DefaultConfigReader{},
-			props: preload_go.ConfigProps{
-				Env: "dev",
-				ServiceProps: preload_go.ServiceProps{
-					DDName:    "dd-agent",
-					ConfigKey: "dd-agent",
-				},
-				Version: "7",
-			},
-			mounts: nil,
-		},
-	}
-	for _, d := range data {
-		t.Run(d.name, func(t *testing.T) {
-			dc := DefaultConfigurator{
-				ConfigReader: d.cr,
-				Logger:       logger,
-			}
-			mounts := dc.buildLocalDocMounts(d.props)
-			if diff := cmp.Diff(mounts, d.mounts); diff != "" {
-				t.Error(diff)
-			}
-		})
-	}
-}
-
 func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
+	tmpDir := t.TempDir()
+	// create directories for the libraries
+	for _, lang := range []string{"java", "python", "ruby", "nodejs", "dotnet"} {
+		_ = os.MkdirAll(filepath.Join(tmpDir, lang), 0755)
+	}
+	ic := preload_go.InjectConfig{
+		ImmediateTelemetry: true,
+		Platform:           preload_go.PlatformDocker,
+		IgnoredArguments:   preload_go.IgnoredArguments{},
+		DebRpmPackagePath:  tmpDir,
+	}
 	dc := DefaultConfigurator{
-		Cfg:               Config{},
-		ConfigReader:      nil,
+		Cfg:               preload_go.InjectionConfig{},
 		Logger:            zap.NewNop(),
-		CLE:               preload_go.CommandLineEvaluator{},
+		CLE:               preload_go.CommandLineEvaluator{IC: ic},
 		ConfigPropsFinder: nil,
 	}
 	props := preload_go.ConfigProps{}
 	var envVars []string
 	var args []string
-	commonEnvs := []string{"DD_CONFIG_SOURCES=", "DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=false", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=", "DD_GENERATE_DD_SERVICE=false"}
+	commonEnvs := []string{"DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=false", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=", "DD_GENERATE_DD_SERVICE=false"}
 	data := []struct {
 		name     string
 		isAlpine bool
@@ -369,7 +293,7 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 				rc, found := files[name]
 				return rc, found
 			}
-			updates, err := dc.addInjectionToContainer(props, args, envVars, findFile)
+			updates, err := dc.addInjectionToContainer(ic, props, args, envVars, findFile)
 			fmt.Printf("%#v\n", updates.NewEnvs)
 			fmt.Printf("%#v\n", updates.AdditionalMounts)
 			for _, cm := range d.mnts {

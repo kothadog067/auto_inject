@@ -12,7 +12,12 @@ if [ -z "${INJECT_VERSION}" ]; then
   fi
 fi
 
-echo -n "$INJECT_VERSION" > auto_inject.version
+if [ -z "${ARCH}" ]; then
+  echo "ARCH not available as an environment variable"
+  exit_error
+fi
+
+echo -n "$INJECT_VERSION-1" > version
 
 export BASE_APM_PATH="/opt/datadog-packages/datadog-apm-inject/$INJECT_VERSION-1"
 export BINARY_INSTALL_PATH="$BASE_APM_PATH/inject"
@@ -29,23 +34,14 @@ mkdir -p sources
 mkdir -p sources/inject
 mkdir -p sources/inject/run # Empty run dir, used for sockets
 
-cp auto_inject.version sources/
-cp ../preload_go/auto_inject_runc sources/inject/auto_inject_runc
-cp ../preload_go/launcher.preload.so sources/inject/launcher.preload.so
-cp ../preload_go/glibc-launcher.preload.so sources/inject/glibc-launcher.preload.so
-cp ../preload_go/musl-launcher.preload.so sources/inject/musl-launcher.preload.so
-cp ../preload_go/process sources/inject/process
+cp version sources/
+cp ../$ARCH/preload_go/auto_inject_runc sources/inject/auto_inject_runc
+cp ../$ARCH/preload_go/launcher.preload.so sources/inject/launcher.preload.so
+cp ../$ARCH/preload_go/glibc-launcher.preload.so sources/inject/glibc-launcher.preload.so
+cp ../$ARCH/preload_go/musl-launcher.preload.so sources/inject/musl-launcher.preload.so
+cp ../$ARCH/preload_go/process sources/inject/process
 cp generated/ld.so.preload sources/inject/ld.so.preload
 cp generated/daemon.json sources/
 cp daemon-cleanup.json sources/
 chmod -R o-w ./sources
 chmod -R g-w ./sources
-
-datadog-package create \
-    --version="$INJECT_VERSION-1" \
-    --package="datadog-apm-inject" \
-    --os="$PLATFORM" \
-    --arch="$ARCH" \
-    --archive=true \
-    --archive-path="datadog-apm-inject-$INJECT_VERSION-1-$PLATFORM-$ARCH.tar" \
-    ./sources

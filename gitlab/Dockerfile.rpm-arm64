@@ -1,7 +1,0 @@
-ARG AGENT_BUILDIMAGE_VERSION
-
-FROM 486234852809.dkr.ecr.us-east-1.amazonaws.com/ci/datadog-agent-buildimages/rpm_arm64:$AGENT_BUILDIMAGE_VERSION
-
-# Install Rust
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | bash -s -- -y
-ENV PATH="/root/.cargo/bin:$PATH"

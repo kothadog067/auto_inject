@@ -1,0 +1,152 @@
+include:
+  - remote: https://gitlab-templates.ddbuild.io/libdatadog/include/one-pipeline.yml
+  - local: ".gitlab/template/onboarding-tests.yml"
+
+variables:
+  DOCKER_REGISTRY: registry.ddbuild.io
+  CI_DOCKER_IMAGE_BASE: $DOCKER_REGISTRY/ci/auto_inject
+  PROMOTION_TAG: current
+  INJECT_VERSION: 
+    description: "Specify the datadog-apm-inject version"
+  OCI_PACKAGE_NAME: datadog-apm-inject
+  OCI_AGENT_REGISTRY_PACKAGE_NAME: apm-inject-package
+  AGENT_REPO_PRODUCT_NAME: auto_inject
+  LIB_INJECTION_NAME: apm-inject
+
+stages:
+  - build
+  - shared-pipeline
+  - publish
+  - onboarding-tests
+
+default:
+  tags: ["runner:main"]
+
+.build-library:
+  stage: build
+  variables:
+    FF_KUBERNETES_HONOR_ENTRYPOINT: 1
+    # Install path is different for oci-based installs, override it
+    GO_BUILD_OPTIONS: "-ldflags \"-X github.com/datadog/preload_go.BaseApmPath=/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1 -X github.com/datadog/preload_go.InjectorVersion=${INJECT_VERSION}\""
+    RUST_INSTALL_PATH: "/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1"
+    C_BUILD_OPTIONS: "-DLAUNCHER_PRELOAD_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1/inject/glibc-launcher.preload.so\"' -DMUSL_LAUNCHER_PRELOAD_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1/inject/musl-launcher.preload.so\"'"
+  tags: [ "arch:amd64" ]
+  script:
+    - cd preload_go
+    - make install
+    - make ${BUILD_COMMAND} \
+         GO_BUILD_OPTIONS="${GO_BUILD_OPTIONS}" \
+         RUST_INSTALL_PATH="${RUST_INSTALL_PATH}" \
+         C_BUILD_OPTIONS="${C_BUILD_OPTIONS}"
+    - cd ..
+    - mkdir -p $ARCH/preload_go
+    - cp -r preload_go/* $ARCH/preload_go
+  artifacts:
+    paths:
+      - $ARCH/preload_go/launcher.preload.so
+      - $ARCH/preload_go/glibc-launcher.preload.so
+      - $ARCH/preload_go/process
+      - $ARCH/preload_go/auto_inject_runc
+
+.build-library-musl:
+  stage: build
+  variables:
+    FF_KUBERNETES_HONOR_ENTRYPOINT: 1
+    # Install path is different for oci-based installs, override it
+    RUST_INSTALL_PATH: "/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1"
+    ARCH: amd64
+  tags: [ "arch:amd64" ]
+  script:
+    - cd preload_go
+    - make build-rust-musl \
+         RUST_INSTALL_PATH="${RUST_INSTALL_PATH}"
+    - cd ..
+    - mkdir -p $ARCH/preload_go
+    - cp -r preload_go/* $ARCH/preload_go
+  artifacts:
+    paths:
+      - $ARCH/preload_go/musl-launcher.preload.so
+
+build-library-x64:
+  extends: .build-library
+  tags: [ "arch:amd64" ]
+  rules:
+    - if: $INJECT_VERSION
+      when: on_success
+    - if: $CI_COMMIT_TAG =~ /^inject.*/
+      when: on_success
+    - when: manual
+      allow_failure: true
+  image: $CI_DOCKER_IMAGE_BASE/rpm-x64:$PROMOTION_TAG
+  variables:
+    ARCH: amd64
+
+build-library-arm64:
+  extends: .build-library
+  tags: [ "arch:arm64" ]
+  rules:
+    - if: $INJECT_VERSION
+      when: on_success
+    - if: $CI_COMMIT_TAG =~ /^inject.*/
+      when: on_success
+    - when: manual
+      allow_failure: true
+  image: $CI_DOCKER_IMAGE_BASE/rpm-arm64:$PROMOTION_TAG
+  variables:
+    ARCH: arm64
+
+build-library-musl-x64:
+  extends: .build-library-musl
+  tags: [ "arch:amd64" ]
+  rules:
+    - if: $INJECT_VERSION
+      when: on_success
+    - if: $CI_COMMIT_TAG =~ /^inject.*/
+      when: on_success
+    - when: manual
+      allow_failure: true
+  image: $CI_DOCKER_IMAGE_BASE/musl-x64:$PROMOTION_TAG
+  variables:
+    ARCH: amd64
+
+build-library-musl-arm64:
+  extends: .build-library-musl
+  tags: [ "arch:arm64" ]
+  rules:
+    - if: $INJECT_VERSION
+      when: on_success
+    - if: $CI_COMMIT_TAG =~ /^inject.*/
+      when: on_success
+    - when: manual
+      allow_failure: true
+  image: $CI_DOCKER_IMAGE_BASE/musl-arm64:$PROMOTION_TAG
+  variables:
+    # Install path is different for oci-based installs, override it
+    RUST_INSTALL_PATH: "/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1"
+    ARCH: arm64
+
+package-oci:
+  needs:
+    - build-library-x64
+    - build-library-arm64
+    - build-library-musl-x64
+    - build-library-musl-arm64
+
+# Override the one pipeline job to change the Dockerfile & build tag
+# as the injector is version-dependent & and needs a build arg
+create-arch-specific-lib-injection-image:
+  script:
+    - datadog-package decompose --single-manifest-image packaging/*${ARCH}*.tar /scripts/lib-injection/decomposed
+    - > 
+      docker buildx build
+      --tag ${GHCR_BASE}/${LIB_INJECTION_NAME}:$CI_COMMIT_SHA-${ARCH}
+      --platform $DOCKER_PLATFORM
+      --push
+      --file ./packaging/lib-init.Dockerfile
+      --build-arg INJECT_VERSION="${INJECT_VERSION}-1"
+      /scripts/lib-injection
+
+# Disable the deploy to reliability env as it's unrelated to the injector
+deploy_to_reliability_env:
+  rules:
+    - when: never 

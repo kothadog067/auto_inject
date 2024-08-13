@@ -270,7 +270,11 @@ func TestNewPropertySourceFromStream(t *testing.T) {
 func createMockSpringBootApp(t *testing.T) string {
 	tempDir := t.TempDir()
 	sprintBootAppFullPath := tempDir + "/" + springBootApp
-	os.MkdirAll(tempDir+"/app", 0700)
+
+	err := os.MkdirAll(tempDir+"/app", 0700)
+	if err != nil {
+		t.Fatal(err)
+	}
 	f, err := os.Create(sprintBootAppFullPath)
 	if err != nil {
 		t.Fatal(err)

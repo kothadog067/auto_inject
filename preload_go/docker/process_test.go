@@ -11,8 +11,6 @@ import (
 	"github.com/opencontainers/runtime-spec/specs-go"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/datadog/preload_go/telemetry"
-
 	"github.com/docker/docker/api/types"
 	"github.com/google/go-cmp/cmp"
 	"go.uber.org/zap"
@@ -44,28 +42,27 @@ func (t testConfigPropsFinder) FindEnvAndService(pi preload_go.ProcessInfo) (pre
 }
 
 func TestProcessor_Process(t *testing.T) {
-	tmpDebRPMBasePath := t.TempDir()
-	prevPath := preload_go.DebRPMBasePath
-	prevLibPath := preload_go.DebRPMLibraryPath
-	preload_go.DebRPMBasePath = tmpDebRPMBasePath
-	preload_go.DebRPMLibraryPath = filepath.Join(tmpDebRPMBasePath, "library")
-
+	debRpmTmpDir := t.TempDir()
+	ic := preload_go.InjectConfig{
+		IgnoredArguments:   preload_go.IgnoredArguments{},
+		Platform:           preload_go.PlatformDocker,
+		ImmediateTelemetry: true,
+		DebRpmPackagePath:  debRpmTmpDir,
+	}
 	// create directories for the libraries
 	for _, lang := range []string{"java", "python", "ruby", "nodejs", "dotnet"} {
-		_ = os.MkdirAll(filepath.Join(preload_go.DebRPMLibraryPath, lang), 0755)
+		_ = os.MkdirAll(filepath.Join(debRpmTmpDir, lang), 0755)
 	}
-	defer func() {
-		preload_go.DebRPMBasePath = prevPath
-		preload_go.DebRPMLibraryPath = prevLibPath
-	}()
 
+	cfg := preload_go.GetConfig("")
+	logger := zap.NewNop()
+	cfg.LibraryConfig = preload_go.GetLegacyLibraryConfig(logger)
 	p := Processor{
-		Logger: zap.NewNop(),
+		Logger: logger,
 		Configurator: DefaultConfigurator{
-			Cfg:               GetDefaultConfig(),
-			ConfigReader:      preload_go.DefaultConfigReader{},
-			Logger:            zap.NewNop(),
-			CLE:               preload_go.NewCommandLineEvaluator(zap.NewNop(), "", telemetry.Docker, preload_go.IgnoredArguments{}),
+			Cfg:               cfg,
+			Logger:            logger,
+			CLE:               preload_go.NewCommandLineEvaluator(logger, ic),
 			ConfigPropsFinder: testConfigPropsFinder{},
 		},
 	}
@@ -108,7 +105,7 @@ func TestProcessor_Process(t *testing.T) {
 						"DD_TAGS=_dd.injection.mode:docker",
 						"DD_INJECTION_ENABLED=tracer",
 						"DD_TELEMETRY_FORWARDER_PATH=" + os.Args[0],
-						fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s/library/java/dd-java-agent.jar -XX:OnError=/tmp/datadog/java/dd_crash_uploader.sh -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log", tmpDebRPMBasePath),
+						fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %%p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %%p\"", debRpmTmpDir),
 					},
 					Args: []string{"java", "-jar", "Foo.jar"},
 				},
@@ -117,9 +114,9 @@ func TestProcessor_Process(t *testing.T) {
 				},
 				Mounts: []specs.Mount{
 					{
-						Destination: tmpDebRPMBasePath,
+						Destination: debRpmTmpDir,
 						Type:        "none",
-						Source:      tmpDebRPMBasePath,
+						Source:      debRpmTmpDir,
 						Options:     []string{"bind", "ro"},
 					},
 					{
@@ -155,7 +152,6 @@ func TestProcessor_Process(t *testing.T) {
 					Env: []string{
 						"FOO=BAR",
 						"DD_API_KEY=asdf",
-						"DD_CONFIG_SOURCES=BASIC",
 						"DD_ENV=dev",
 						"DD_APM_INSTRUMENTATION_DEBUG=false",
 						"DD_INJECT_SENDER_TYPE=docker",
@@ -183,9 +179,9 @@ func TestProcessor_Process(t *testing.T) {
 						Options:     []string{"bind", "ro"},
 					},
 					{
-						Destination: tmpDebRPMBasePath,
+						Destination: debRpmTmpDir,
 						Type:        "none",
-						Source:      tmpDebRPMBasePath,
+						Source:      debRpmTmpDir,
 						Options:     []string{"bind", "ro"},
 					},
 				},

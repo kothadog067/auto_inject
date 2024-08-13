@@ -1,5 +1,0 @@
-#!/bin/bash
-
-dd-cleanup
-
-rm -rf UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER

@@ -24,7 +24,11 @@ func TestResolveSocketsPath(t *testing.T) {
 	}
 
 	// Test with wrong value in file
-	os.WriteFile(envFilePath, []byte("DD_APM_RECEIVER_SOCKET=banana\nDD_DOGSTATSD_SOCKET=potato\n"), 0644)
+	err := os.WriteFile(envFilePath, []byte("DD_APM_RECEIVER_SOCKET=banana\nDD_DOGSTATSD_SOCKET=potato\n"), 0644)
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	apmPath, dsdPath = resolveSocketPaths()
 	if apmPath != expectedAPMDefault {
 		t.Errorf("Expected default APM path %s, got %s", expectedAPMDefault, apmPath)
@@ -34,7 +38,11 @@ func TestResolveSocketsPath(t *testing.T) {
 	}
 
 	// Test with environment variable set in env file
-	os.WriteFile(envFilePath, []byte("DD_APM_RECEIVER_SOCKET=/tmp/test/apm.socket\nDD_DOGSTATSD_SOCKET=/tmp/test/dsd.socket"), 0644)
+	err = os.WriteFile(envFilePath, []byte("DD_APM_RECEIVER_SOCKET=/tmp/test/apm.socket\nDD_DOGSTATSD_SOCKET=/tmp/test/dsd.socket"), 0644)
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	apmPath, dsdPath = resolveSocketPaths()
 	if apmPath != "/tmp/test/apm.socket" {
 		t.Errorf("Expected APM path /tmp/test/apm.socket, got %s", apmPath)

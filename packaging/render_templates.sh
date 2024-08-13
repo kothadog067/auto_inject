@@ -3,7 +3,7 @@
 mkdir -p generated
 
 # Replace variables in templates
-templates=( after_install.sh before_remove.sh ld.so.preload daemon.json dd-container-install dd-host-container-install dd-host-install dd-cleanup )
+templates=( ld.so.preload daemon.json )
 
 for template in "${templates[@]}"
 do

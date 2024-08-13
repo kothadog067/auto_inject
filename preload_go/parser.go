@@ -9,6 +9,7 @@ import (
 
 	"github.com/datadog/preload_go/usm"
 
+	"github.com/hashicorp/go-version"
 	"go.uber.org/zap"
 )
 
@@ -16,9 +17,27 @@ type FileFinder func(string) (io.ReadCloser, bool)
 
 type ProcessInfo struct {
 	FileName string
+	Libc     LibC
 	Args     []string
 	Envs     []string
+	NewEnvs  []EnvVar
 	FindFile FileFinder
+}
+
+func (pi ProcessInfo) FileExists(path string) bool {
+	find := pi.FindFile
+	if find == nil {
+		find = findFile
+	}
+
+	r, found := find(path)
+	if !found {
+		return false
+	}
+
+	defer r.Close()
+
+	return found
 }
 
 func findFile(fileName string) (io.ReadCloser, bool) {
@@ -54,11 +73,9 @@ func (pi ProcessInfo) FileReader() (io.ReadCloser, bool) {
 
 type ProcessInfoResult struct {
 	ProcessInfo
-	Found bool
-}
-
-type ConfigReader interface {
-	GetConfig(ctx context.Context, props ConfigProps) (Config, error)
+	Found         bool
+	EnvsToUpdate  []EnvVar
+	SendTelemetry func()
 }
 
 type ConfigProps struct {
@@ -92,7 +109,7 @@ type ContainerProps struct {
 }
 
 type Processor struct {
-	ConfigReader      ConfigReader
+	Config            LibraryConfig
 	Logger            *zap.Logger
 	CLE               CommandLineEvaluator
 	ConfigPropsFinder ConfigPropsFinder
@@ -107,7 +124,7 @@ func (p Processor) Parser(ctx context.Context, pi ProcessInfo) (ProcessInfoResul
 	if err != nil {
 		return ProcessInfoResult{}, fmt.Errorf("error in parser finding service name and env: %w", err)
 	}
-	pir, err := p.CLE.Process(ctx, props, pi, p.ConfigReader)
+	pir, err := p.CLE.Process(ctx, props, pi, p.Config)
 	return pir, err
 }
 
@@ -162,4 +179,35 @@ func (u USMConfigPropsFinder) FindEnvAndService(pi ProcessInfo) (ConfigProps, er
 
 type ConfigPropsFinder interface {
 	FindEnvAndService(pi ProcessInfo) (ConfigProps, error)
+}
+
+type LibC string
+
+func (l LibC) IsMusl() bool {
+	return strings.HasPrefix(string(l), "musl")
+}
+
+func (l LibC) IsGlibc() bool {
+	return strings.HasPrefix(string(l), "glibc")
+}
+
+func (l LibC) Version() string {
+	parts := strings.SplitN(string(l), ":", 2)
+	if len(parts) < 2 {
+		return ""
+	}
+	return parts[1]
+}
+
+func (l LibC) AtLeastVersion(min string) bool {
+	minVer, err := version.NewVersion(min)
+	if err != nil {
+		return false
+	}
+	curVer, err := version.NewVersion(l.Version())
+	if err != nil {
+		return false
+	}
+
+	return curVer.GreaterThanOrEqual(minVer)
 }

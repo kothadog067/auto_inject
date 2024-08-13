@@ -4,16 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
-	"path"
-	"slices"
+	"path/filepath"
 	"strings"
-
-	"golang.org/x/exp/maps"
 
 	"github.com/datadog/preload_go/telemetry"
 
-	"github.com/DataDog/datadog-go/v5/statsd"
 	"go.uber.org/zap"
 )
 
@@ -25,8 +22,21 @@ func (mle MissingLanguageError) Error() string {
 	return fmt.Sprintf("%s: no language support found", mle.Language)
 }
 
+type IgnoreType int
+
+const (
+	IgnoreTypeNone                IgnoreType = iota
+	IgnoreTypeNotInstalled        IgnoreType = iota
+	IgnoreTypeUserProc            IgnoreType = iota
+	IgnoreTypeUserArg             IgnoreType = iota
+	IgnoreTypeBuiltin             IgnoreType = iota
+	IgnoreTypeBuiltinProc         IgnoreType = iota
+	IgnoreTypeAlreadyInstrumented IgnoreType = iota
+)
+
 type IgnoreError struct {
 	Language string
+	Type     IgnoreType
 }
 
 func (ie IgnoreError) Error() string {
@@ -35,11 +45,11 @@ func (ie IgnoreError) Error() string {
 
 type LangProcessor interface {
 	// LanguageSupport returns a slice of environment variables that are needed to enable language support
-	LanguageSupport() (envs []string)
+	LanguageSupport(pi ProcessInfo) ([]string, error)
 
-	// Configuration takes in the loaded [Config] and converts the configuration to the command
+	// Configuration takes in the loaded [LibraryConfig] and converts the configuration to the command
 	// environment variables for this language
-	Configuration(config Config) []string
+	Configuration(config LibraryConfig) []string
 
 	// Name returns the name of the processor used for telemetry, identification, etc.
 	Name() string
@@ -60,86 +70,95 @@ type IgnoredArguments struct {
 	Python []string `yaml:"Python"`
 	Node   []string `yaml:"Node"`
 	Ruby   []string `yaml:"Ruby"`
+	PHP    []string `yaml:"PHP"`
 }
 
 type CommandLineEvaluator struct {
-	Logger           *zap.Logger
-	Processors       []LangProcessor
-	MS               telemetry.MetricSender
-	Platform         telemetry.Platform
-	IgnoredArguments IgnoredArguments
+	Logger     *zap.Logger
+	Processors []LangProcessor
+	IC         InjectConfig
+	tc         telemetry.Client
 }
 
-func NewCommandLineEvaluator(logger *zap.Logger, telemetryURL string, platform telemetry.Platform, ignoredArguments IgnoredArguments) CommandLineEvaluator {
+type InjectConfig struct {
+	IgnoredArguments     IgnoredArguments
+	InstallerPackagePath string
+	DebRpmPackagePath    string
+	ImmediateTelemetry   bool
+	TelemetryURL         *url.URL
+	Platform             Platform
+}
 
-	var client telemetry.StatClient
-	client, err := statsd.New("unix://"+DogstatsDSocketPath, statsd.WithMaxMessagesPerPayload(1))
-	if err != nil {
-		logger.Warn("customer telemetry fail", zap.Error(err))
-		client = &statsd.NoOpClient{}
+func (ic InjectConfig) findInstallationLocation(logger *zap.Logger,
+	pkgName, fileName string, debPackageDirs ...string,
+) string {
+	path, err := findUpdaterInstallationLocation(
+		ic.InstallerPackagePath,
+		pkgName,
+		fileName,
+	)
+	if err == nil {
+		logger.Debug("using oci path", zap.String("path", path))
+		return path
 	}
+
+	if !os.IsNotExist(err) {
+		logger.Debug("error evaluating oci path", zap.Error(err))
+	}
+
+	for _, packagePath := range debPackageDirs {
+		path = filepath.Join(ic.DebRpmPackagePath, packagePath)
+		_, err := os.Stat(path)
+		if err == nil {
+			logger.Debug("using deb/rpm path", zap.String("path", path))
+			return path
+		}
+	}
+
+	return path
+}
+
+func (ic InjectConfig) TelemetryClientConfig(logger *zap.Logger) telemetry.ClientConfig {
+	url := ic.TelemetryURL
+	if url == nil {
+		url = agentURLFromEnv(logger)
+	}
+	switch url.Scheme {
+	case "unix":
+		socketPath := url.Path
+		cleanPath := fmt.Sprintf("UDS_%s", strings.NewReplacer(":", "_", "/", "_", `\`, "_").Replace(socketPath))
+		return telemetry.ClientConfig{
+			URL:                  "http://" + cleanPath + "/telemetry/proxy/api/v2/apmtelemetry",
+			UnixDomainSocketPath: socketPath,
+		}
+	default:
+		return telemetry.ClientConfig{
+			URL: url.String() + "/telemetry/proxy/api/v2/apmtelemetry",
+		}
+	}
+}
+
+func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig) CommandLineEvaluator {
+	tc := NewTelemetryClient(logger)
 	cle := CommandLineEvaluator{
 		Logger: logger,
 		Processors: []LangProcessor{
-			Java{logger},
-			Node{logger},
-			Python{logger},
-			DotNet{logger},
-			Ruby{logger},
-			BuildPackJava{Java{logger}},
-			PythonScript{Python{logger}},
-			RubyScript{Ruby{logger}},
-			DotNetBinary{DotNet{logger}},
+			Java{logger, ic},
+			Node{logger, ic},
+			Python{logger, ic},
+			DotNet{logger, ic},
+			Ruby{logger, ic},
+			PHP{logger, ic},
+			BuildPackJava{Java{logger, ic}},
+			PythonScript{Python{logger, ic}},
+			RubyScript{Ruby{logger, ic}},
+			DotNetBinary{DotNet{logger, ic}},
+			PHPScript{PHP{logger, ic}},
 		},
-		MS: telemetry.MetricSender{
-			Client:        telemetry.NewClient(telemetry.ClientConfig{URL: telemetryURL, UnixDomainSocketPath: UnixDomainSocketPath}, logger),
-			StatsClient:   client,
-			TelemetryTags: []string{"injector_version:" + InjectorVersion},
-		},
-		Platform:         platform,
-		IgnoredArguments: ignoredArguments,
+		tc: tc,
+		IC: ic,
 	}
 	return cle
-}
-
-type telemetryInfo struct {
-	err error
-	si  telemetry.ServiceInfo
-	ti  telemetry.TracerInfo
-}
-
-const unknownValue = "UNKNOWN"
-
-func (cle CommandLineEvaluator) telemetrySender(ctx context.Context, info telemetryInfo) {
-	f := cle.MS.Success
-	if info.err != nil {
-		f = cle.MS.Failure
-	}
-	// make sure the required fields are populated with at least UNKNOWN
-	if info.ti.Language == "" {
-		info.ti.Language = unknownValue
-	}
-	if info.ti.TracerVersion == "" {
-		info.ti.TracerVersion = unknownValue
-	}
-	if info.ti.LanguageVersion == "" {
-		info.ti.LanguageVersion = unknownValue
-	}
-	if info.si.Service == "" {
-		info.si.Service = unknownValue
-	}
-	// only report unknown language when there's a failure.
-	// If there's a "success" with unknown language, don't send telemetry.
-	if info.err == nil && info.ti.Language == unknownValue {
-		return
-	}
-	err := f(ctx, cle.Platform, info.si, info.ti)
-	if err != nil {
-		// log telemetry errors, don't stop processes from being instrumented
-		cle.Logger.Error("error sending telemetry", zap.Error(err))
-	} else {
-		cle.Logger.Debug("telemetry sent!", zap.Any("ServiceInfo", info.si), zap.Any("TracerInfo", info.ti))
-	}
 }
 
 func matchProcessor(processors []LangProcessor, props ConfigProps, pi ProcessInfo) (LangProcessor, bool) {
@@ -151,23 +170,67 @@ func matchProcessor(processors []LangProcessor, props ConfigProps, pi ProcessInf
 	return nil, false
 }
 
-func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, pi ProcessInfo, cr ConfigReader) (_ ProcessInfoResult, err error) {
-	info := telemetryInfo{
-		si: telemetry.ServiceInfo{
+func UpdateEnvs(oldEnvs []string, newEnvs []string) []string {
+	retEnv := make([]string, len(oldEnvs))
+
+	// Keep track of the new envs that were updated in-place so that they aren't added again.
+	newEnvsAdded := make(map[string]bool, len(newEnvs))
+
+	for i, oldEnv := range oldEnvs {
+		retEnv[i] = oldEnv
+		for _, newEnv := range newEnvs {
+			newEnvName := strings.Split(newEnv, "=")[0]
+			if strings.HasPrefix(oldEnv, newEnvName) {
+				retEnv[i] = newEnv
+				newEnvsAdded[newEnvName] = true
+			}
+		}
+	}
+
+	// Add the new vars that haven't been seen yet.
+	for _, newEnv := range newEnvs {
+		if _, ok := newEnvsAdded[strings.Split(newEnv, "=")[0]]; !ok {
+			retEnv = append(retEnv, newEnv)
+		}
+	}
+	return retEnv
+}
+
+func (cle CommandLineEvaluator) FlushTelemetry(ctx context.Context) {
+	if err := cle.tc.Flush(ctx); err != nil {
+		cle.Logger.Error("error flushing telemetry", zap.Error(err))
+	}
+}
+
+func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, pi ProcessInfo, config LibraryConfig) (res ProcessInfoResult, err error) {
+	info := telemetry.TelemetryInfo{
+		Si: telemetry.ServiceInfo{
 			Service: props.ServiceProps.ConfigKey,
 			Env:     props.Env,
 			Version: props.Version,
 		},
 	}
 	defer func() {
-		info.err = err
-		// don't send telemetry if we are ignoring the process
-		if e := (IgnoreError{}); errors.As(err, &e) {
-			return
+		if err != nil {
+			if e := (IgnoreError{}); errors.As(err, &e) {
+				// don't send telemetry for built-in ignored processes, for performance
+			} else if e := (MissingLanguageError{}); errors.As(err, &e) {
+				cle.tc.Incr(info, "inject.skip", 1, []string{"reason:library_not_installed"})
+			} else {
+				cle.tc.Incr(info, "inject.error", 1, []string{"reason:" + UnknownValue})
+			}
+		} else {
+			cle.tc.Incr(info, "inject.success", 1, nil)
 		}
-		cle.telemetrySender(ctx, info)
+
+		if cle.IC.ImmediateTelemetry {
+			cle.FlushTelemetry(ctx)
+		} else {
+			res.SendTelemetry = func() {
+				cle.FlushTelemetry(ctx)
+			}
+		}
 	}()
-	config, err := cr.GetConfig(ctx, props)
 	if err != nil {
 		return ProcessInfoResult{}, fmt.Errorf("error loading config: %w", err)
 	}
@@ -183,8 +246,8 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	}
 
 	cle.Logger.Debug(fmt.Sprintf("%v processor matched", lp.Name()))
-	info.ti.Language = lp.Name()
-	info.ti.TracerVersion = lp.Version()
+	info.Ti.Language = lp.Name()
+	info.Ti.TracerVersion = lp.Version()
 
 	if !IsInstalled(lp.InstallationLocation()) {
 		return ProcessInfoResult{}, MissingLanguageError{Language: lp.Name()}
@@ -195,8 +258,8 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	if ff == nil {
 		ff = findFile
 	}
-	if lp.Ignore(pi.Args, pi.Envs, cle.IgnoredArguments, ff) {
-		return ProcessInfoResult{}, IgnoreError{Language: info.ti.Language}
+	if lp.Ignore(pi.Args, pi.Envs, cle.IC.IgnoredArguments, ff) {
+		return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: IgnoreTypeBuiltin}
 	}
 
 	// remove the generated service name if we shouldn't generate one
@@ -205,40 +268,36 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		props.ServiceNameGenerated = false
 	}
 
-	var additionalEnvs []string
-
+	var cfgEnvs []string
 	// Add the language support and configuration to the environment
-	lsEnv := lp.LanguageSupport()
-	additionalEnvs = lp.Configuration(config)
-	additionalEnvs = append(additionalEnvs, lsEnv...)
-
+	cfgEnvs = lp.Configuration(config)
 	// add any found DD_ENV, DD_SERVICE, DD_VERSION
 	if props.ServiceProps.DDName != "" {
-		additionalEnvs = append(additionalEnvs, "DD_SERVICE="+props.ServiceProps.DDName)
+		cfgEnvs = append(cfgEnvs, "DD_SERVICE="+props.ServiceProps.DDName)
 	}
 	if props.Env != "" {
-		additionalEnvs = append(additionalEnvs, "DD_ENV="+props.Env)
+		cfgEnvs = append(cfgEnvs, "DD_ENV="+props.Env)
 	}
 	if props.Version != "" {
-		additionalEnvs = append(additionalEnvs, "DD_VERSION="+props.Version)
+		cfgEnvs = append(cfgEnvs, "DD_VERSION="+props.Version)
 	}
 
 	// add the DD_INJECTION_ENABLED env var
-	additionalEnvs = append(additionalEnvs, BuildDDInjectionEnabled(props))
+	cfgEnvs = append(cfgEnvs, BuildDDInjectionEnabled(props))
 
-	// add the forwarder path to the environment to tell the library where to find us
-	// this is used for the library to reuse this process to submit telemetry before
-	// the library is fully initialized.
-	execName := os.Args[0]
-	additionalEnvs = append(additionalEnvs, "DD_TELEMETRY_FORWARDER_PATH="+execName)
+	lsEnvs, err := lp.LanguageSupport(pi)
+	if err != nil {
+		return ProcessInfoResult{}, err
+	}
 
+	newEnvs := cle.buildOutEnvp(pi.Envs, cfgEnvs, lsEnvs)
 	return ProcessInfoResult{
 		ProcessInfo: ProcessInfo{
 			FileName: pi.FileName,
 			Args:     pi.Args,
-			Envs:     cle.buildOutEnvp(pi.Envs, additionalEnvs, config.OverrideEnvVars),
 		},
-		Found: true,
+		Found:        true,
+		EnvsToUpdate: newEnvs,
 	}, nil
 }
 
@@ -257,87 +316,74 @@ func BuildDDInjectionEnabled(props ConfigProps) string {
 	return "DD_INJECTION_ENABLED=" + strings.Join(injected, ",")
 }
 
-func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, additionalEnvs []string, overrideEnvVars bool) []string {
-	// the default config (BASIC) does not override, the others do
+// EnvVar is a key value pair for an environment variable
+type EnvVar struct {
+	Key   string
+	Value string
+}
+
+// EnvVarsToString converts a slice of EnvVar structs into a slice of strings in the format "key=value".
+func EnvVarsToString(envVars []EnvVar) []string {
+	result := make([]string, 0, len(envVars))
+	for _, envVar := range envVars {
+		result = append(result, fmt.Sprintf("%s=%s", envVar.Key, envVar.Value))
+	}
+	return result
+}
+
+func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, cfgEnvs []string, injectEnvs []string) []EnvVar {
 	m := map[string]string{}
-	var existingInjectionEnabled string
+	initialEnvs := map[string]string{}
+	var tags string
 	for _, v := range exitingEnvp {
 		key, value, _ := strings.Cut(v, "=")
 		if key == "DD_INJECTION_ENABLED" {
-			existingInjectionEnabled = value
 			continue
 		}
-		m[key] = value
-	}
-	var hasSpanTag bool
-	var toolOptions string
-	var nodeOptions string
-	for _, v := range additionalEnvs {
 		// mark spans with a tag to indicate they were injected and how they were injected
-		if strings.HasPrefix(v, "DD_TAGS=") {
-			v = fmt.Sprintf("%s,_dd.injection.mode:%s", v, cle.Platform)
-			hasSpanTag = true
+		if key == "DD_TAGS" {
+			tags = value
 		}
-		// if there was already an injection enabled var, append on the values here
-		if strings.HasPrefix(v, "DD_INJECTION_ENABLED=") && existingInjectionEnabled != "" {
-			_, value, _ := strings.Cut(v, "=")
-			// build a set of all values, then join them together, then sort
-			allVals := map[string]bool{}
-			for _, val := range strings.Split(existingInjectionEnabled, ",") {
-				allVals[val] = true
-			}
-			for _, val := range strings.Split(value, ",") {
-				allVals[val] = true
-			}
-			allValSlice := maps.Keys(allVals)
-			slices.Sort(allValSlice)
-			v = fmt.Sprintf("DD_INJECTION_ENABLED=%s", strings.Join(allValSlice, ","))
-		}
-		if strings.HasPrefix(v, "JAVA_TOOL_OPTIONS=") {
-			_, toolOptions, _ = strings.Cut(v, "=")
-			continue // don't do the next part
-		}
-		if strings.HasPrefix(v, "NODE_OPTIONS=") {
-			_, nodeOptions, _ = strings.Cut(v, "=")
-			continue // don't do the next part
-		}
+		m[key] = value
+		initialEnvs[key] = value
+	}
+
+	for _, v := range cfgEnvs {
 		key, value, _ := strings.Cut(v, "=")
-		if _, ok := m[key]; !ok || overrideEnvVars {
+
+		if key == "DD_TAGS" {
+			tags = tags + "," + value
+		}
+
+		// Respect existing configuration values
+		if _, ok := m[key]; !ok {
 			m[key] = value
 		}
 	}
-	if !hasSpanTag {
-		m["DD_TAGS"] = fmt.Sprintf(`_dd.injection.mode:%s`, cle.Platform)
+	if tags != "" {
+		tags += ","
 	}
-	// if additionalEnvs and existingEnvp both have JAVA_TOOL_OPTIONS, merge the two
-	// unless the resulting value's length is > 1024. In that case, log a warning and leave
-	// the existing JAVA_TOOL_OPTIONS
-	if toolOptions != "" {
-		if val, ok := m["JAVA_TOOL_OPTIONS"]; ok {
-			toolOptions = toolOptions + " " + val
-		}
-		if len(toolOptions) > 1024 {
-			cle.Logger.Warn("cannot instrument -- JAVA_TOOL_OPTIONS length exceeded")
-		} else {
-			m["JAVA_TOOL_OPTIONS"] = toolOptions
-		}
+	tags += fmt.Sprintf("_dd.injection.mode:%s", cle.IC.Platform)
+	m["DD_TAGS"] = tags
+
+	for _, v := range injectEnvs {
+		key, value, _ := strings.Cut(v, "=")
+		m[key] = value
 	}
-	// if additionalEnvs and existingEnvp both have NODE_OPTIONS, merge the two
-	if nodeOptions != "" {
-		if val, ok := m["NODE_OPTIONS"]; ok {
-			nodeOptions = nodeOptions + " " + val
-		}
-		m["NODE_OPTIONS"] = nodeOptions
-	}
-	outEnvp := make([]string, 0, len(m))
+
+	updatedVars := make([]EnvVar, 0, len(m))
 	for k, v := range m {
-		outVal := k + "="
-		if v != "" {
-			outVal = outVal + v
+		if v != initialEnvs[k] {
+			updatedVars = append(updatedVars, EnvVar{Key: k, Value: v})
 		}
-		outEnvp = append(outEnvp, outVal)
 	}
-	return outEnvp
+
+	// add the forwarder path to the environment to tell the library where to find us
+	// this is used for the library to reuse this process to submit telemetry before
+	// the library is fully initialized.
+	execName := os.Args[0]
+	updatedVars = append(updatedVars, EnvVar{Key: "DD_TELEMETRY_FORWARDER_PATH", Value: execName})
+	return updatedVars
 }
 
 func IsInstalled(path string) bool {
@@ -392,36 +438,3 @@ Args passed in to DoNothing: []string{"/sbin/docker-init", "--", "docker-entrypo
 	- python/python3
 	- node/nodemon
 */
-// returns position, language of Process
-type offsetInfo struct {
-	pos      int
-	language string
-}
-
-func (oi offsetInfo) String() string {
-	return fmt.Sprintf(`{pos:%d, language:%q}`, oi.pos, oi.language)
-}
-
-func setFromSlice[T comparable](vals []T) map[T]bool {
-	out := make(map[T]bool, len(vals))
-	for _, v := range vals {
-		out[v] = true
-	}
-	return out
-}
-
-func findOffset(args []string) offsetInfo {
-	// empty slice passed in
-	if len(args) == 0 {
-		return offsetInfo{pos: -1}
-	}
-	supportedLangs := setFromSlice([]string{"java", "node", "nodemon", "python", "python3", "dotnet", "ruby", "bundle"})
-	for i := 0; i < len(args); i++ {
-		procName := path.Base(args[i])
-		// if procName is a known language, return the pos and the language
-		if supportedLangs[procName] {
-			return offsetInfo{pos: i, language: procName}
-		}
-	}
-	return offsetInfo{pos: -1}
-}

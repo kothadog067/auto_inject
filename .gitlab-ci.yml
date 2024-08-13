@@ -21,7 +21,7 @@ compute-ci:
     - export GH_TOKEN=$(aws ssm get-parameter --region us-east-1 --name ci.auto_inject.gh-token --with-decryption --query "Parameter.Value" --out text) 
   script: 
     - echo "Generating CI configuration"
-    - ./gitlab/compute_gitlab_build_jobs.sh
+    - ./.gitlab/compute_gitlab_build_jobs.sh
   artifacts:
     paths:
       - gitlab-ci-build.yml
@@ -36,12 +36,14 @@ trigger-ci:
 
 build-image:
   stage: manual-images
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_PIPELINE_SOURCE == "push"
-      changes:
-        - gitlab/Dockerfile.*
-    - when: manual
-      allow_failure: true
+  when: manual
+  allow_failure: true
+  # rules:
+  #   - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_PIPELINE_SOURCE == "push"
+  #     changes:
+  #       - .gitlab/Dockerfile.*
+  #   - when: manual
+  #     allow_failure: true
   tags: [ "arch:amd64" ]
   image: $DOCKER_REGISTRY/docker:20.10.13
   parallel:
@@ -54,17 +56,19 @@ build-image:
       --platform linux/amd64
       --push
       --build-arg AGENT_BUILDIMAGE_VERSION=$AGENT_BUILDIMAGE_VERSION
-      --file gitlab/Dockerfile.$BUILD_NAME
+      --file .gitlab/Dockerfile.$BUILD_NAME
       .
 
 build-image-arm:
   stage: manual-images
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_PIPELINE_SOURCE == "push"
-      changes:
-        - gitlab/Dockerfile.*
-    - when: manual
-      allow_failure: true
+  when: manual
+  allow_failure: true
+  # rules:
+  #   - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_PIPELINE_SOURCE == "push"
+  #     changes:
+  #       - .gitlab/Dockerfile.*
+  #   - when: manual
+  #     allow_failure: true
   tags: [ "arch:arm64"]
   image: $DOCKER_REGISTRY/docker:20.10.13
   parallel:
@@ -77,7 +81,7 @@ build-image-arm:
       --platform linux/arm64
       --push
       --build-arg AGENT_BUILDIMAGE_VERSION=$AGENT_BUILDIMAGE_VERSION
-      --file gitlab/Dockerfile.$BUILD_NAME
+      --file .gitlab/Dockerfile.$BUILD_NAME
       .
 
 promote-image:
@@ -105,23 +109,3 @@ promote-image-arm:
     - docker pull $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$CI_PIPELINE_ID
     - docker tag $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$CI_PIPELINE_ID $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:current
     - docker push $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:current
-
-publish-ci-template:
-  image: $CI_DOCKER_IMAGE_BASE/gitlab:$PROMOTION_TAG
-  stage: release
-  needs: []
-  rules:
-    - if: $CI_COMMIT_BRANCH == 'main'
-      when: on_success
-    - when: manual
-      allow_failure: true
-  script:
-    - aws s3 sync --delete --grants "read=uri=http://acs.amazonaws.com/groups/global/AllUsers" -- gitlab/template "s3://gitlab-templates.ddbuild.io/apm/"
-
-publish-WIP-ci-template:
-  extends: publish-ci-template
-  rules:
-    - when: manual
-      allow_failure: true
-  script:
-    - aws s3 sync --delete --grants "read=uri=http://acs.amazonaws.com/groups/global/AllUsers" -- gitlab/template "s3://gitlab-templates.ddbuild.io/apm/wip"

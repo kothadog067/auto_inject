@@ -7,8 +7,6 @@ import (
 	"os"
 	"strings"
 
-	"github.com/datadog/preload_go/telemetry"
-
 	"github.com/opencontainers/runtime-spec/specs-go"
 	"go.uber.org/zap"
 
@@ -24,8 +22,7 @@ var (
 )
 
 type DefaultConfigurator struct {
-	Cfg               Config
-	ConfigReader      preload_go.ConfigReader
+	Cfg               preload_go.InjectionConfig
 	Logger            *zap.Logger
 	CLE               preload_go.CommandLineEvaluator
 	ConfigPropsFinder preload_go.ConfigPropsFinder
@@ -47,43 +44,54 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 		return ConfigUpdates{}, err
 	}
 
-	pir, err := d.CLE.Process(ctx, props, pi, d.ConfigReader)
+	pir, err := d.CLE.Process(ctx, props, pi, d.Cfg.LibraryConfig)
+	defer func() {
+		if pir.SendTelemetry != nil {
+			pir.SendTelemetry()
+		}
+	}()
 	if err != nil {
 		return ConfigUpdates{}, err
 	}
 
 	if !pir.Found {
-		return d.addInjectionToContainer(props, args, envVars, findFile)
+		return d.addInjectionToContainer(d.CLE.IC, props, args, envVars, findFile)
 	}
 
-	return d.addTracingToContainer(props, pir)
+	return d.addTracingToContainer(d.CLE.IC, props, envVars, pir)
 }
 
-func (d DefaultConfigurator) addTracingToContainer(props preload_go.ConfigProps, pir preload_go.ProcessInfoResult) (ConfigUpdates, error) {
-	additionalEnvs := maybeAddVars(props, pir.Envs)
+func (d DefaultConfigurator) addTracingToContainer(ic preload_go.InjectConfig, props preload_go.ConfigProps, oldEnvs []string, pir preload_go.ProcessInfoResult) (ConfigUpdates, error) {
+	pirEnvs := make([]string, len(pir.EnvsToUpdate))
+	for i, e := range pir.EnvsToUpdate {
+		pirEnvs[i] = e.Key + "=" + e.Value
+	}
+
+	additionalEnvs := maybeAddVars(props, oldEnvs)
 
 	// the context that auto_inject_runc runs in means it doesn't see the local machine's
 	// env var, but it can read /etc/environment
 	etcEnvVarContent := d.readEtcEnv()
 	if etcEnvVarContent != "" {
-		additionalEnvs = append(additionalEnvs, maybeAddOtherProductVars(etcEnvVarContent, pir.Envs)...)
+		additionalEnvs = append(additionalEnvs, maybeAddOtherProductVars(etcEnvVarContent, oldEnvs)...)
 	}
+
+	newEnvs := preload_go.UpdateEnvs(preload_go.UpdateEnvs(oldEnvs, additionalEnvs), pirEnvs)
 
 	// if we instrument, then we don't need to mount the preload library, just the tracing libraries!
 	updates := ConfigUpdates{
-		NewArgs:          pir.Args,
-		NewEnvs:          append(pir.Envs, additionalEnvs...),
+		NewEnvs:          newEnvs,
 		AdditionalMounts: []specs.Mount{},
 	}
 
 	// add a mount for the old deb and rpm paths if it exists
-	if d.existsNoOpening(preload_go.DebRPMBasePath) {
-		updates.AdditionalMounts = append(updates.AdditionalMounts, mkMount(preload_go.DebRPMBasePath))
+	if d.existsNoOpening(ic.DebRpmPackagePath) {
+		updates.AdditionalMounts = append(updates.AdditionalMounts, mkMount(ic.DebRpmPackagePath))
 	}
 
 	// add a mount for the installer libraries if they exist
-	if d.existsNoOpening(preload_go.DatadogInstallerBase) {
-		updates.AdditionalMounts = append(updates.AdditionalMounts, mkMount(preload_go.DatadogInstallerBase))
+	if d.existsNoOpening(ic.InstallerPackagePath) {
+		updates.AdditionalMounts = append(updates.AdditionalMounts, mkMount(ic.InstallerPackagePath))
 	}
 	// add a mount & env var for the unix domain socket if it exists
 	// as it may be in a different location than the apmMount
@@ -141,15 +149,23 @@ func exists(findFile preload_go.FileFinder, name string) bool {
 
 // existsNoOpening uses os.Stat to check if a file exists.
 func (d DefaultConfigurator) existsNoOpening(path string) bool {
-	_, err := os.Stat(path)
-	if err == nil {
-		return true
-	} else if os.IsNotExist(err) {
-		d.Logger.Debug(fmt.Sprintf("no path %s: mount skipped", path))
-	} else {
-		d.Logger.Debug("error checking for path", zap.Error(err))
+	exists, err := existsNoOpening(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			d.Logger.Debug(fmt.Sprintf("no path %s: mount skipped", path))
+		} else {
+			d.Logger.Debug("error checking for path", zap.Error(err))
+		}
 	}
-	return false
+	return exists
+}
+
+func existsNoOpening(path string) (bool, error) {
+	_, err := os.Stat(path)
+	if err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func findLibGcc(findFile preload_go.FileFinder) bool {
@@ -170,7 +186,7 @@ func mkMount(path string) specs.Mount {
 	}
 }
 
-func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProps, args []string, envVars []string, findFile preload_go.FileFinder) (ConfigUpdates, error) {
+func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectConfig, props preload_go.ConfigProps, args []string, envVars []string, findFile preload_go.FileFinder) (ConfigUpdates, error) {
 	// if we don't find a known process name, mount the preload library and the tracer libraries and hope for the best.
 	// alpine is special. It uses musl, which is a different libc implementation than other linux distros that use
 	// glibc.
@@ -183,14 +199,15 @@ func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProp
 	injectMounts := []specs.Mount{}
 	additionalEnvs := []string{}
 
+	// TODO: these shouldn't be mounted here because they're mounted in addTracingToContainer
 	// add a mount for the old deb and rpm paths if it exists
-	if d.existsNoOpening(preload_go.DebRPMBasePath) {
-		injectMounts = append(injectMounts, mkMount(preload_go.DebRPMBasePath))
+	if d.existsNoOpening(ic.DebRpmPackagePath) {
+		injectMounts = append(injectMounts, mkMount(ic.DebRpmPackagePath))
 	}
 
 	// add a mount for the installer libraries if they exist
-	if d.existsNoOpening(preload_go.DatadogInstallerBase) {
-		injectMounts = append(injectMounts, mkMount(preload_go.DatadogInstallerBase))
+	if d.existsNoOpening(ic.InstallerPackagePath) {
+		injectMounts = append(injectMounts, mkMount(ic.InstallerPackagePath))
 	}
 	// add a mount & env var for the unix domain socket if it exists
 	// as it may be in a different location than the apmMount
@@ -211,12 +228,12 @@ func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProp
 		injectMounts = append(injectMounts, ldSoPreloadMount)
 	}
 
-	// need to create a mount for each potential config path on local disk.
-	injectMounts = append(injectMounts, d.buildLocalDocMounts(props)...)
+	if d.existsNoOpening(preload_go.LegacyLibraryConfigPath) {
+		injectMounts = append(injectMounts, mkMount(preload_go.LegacyLibraryConfigPath))
+	}
 	additionalEnvs = append(additionalEnvs, []string{
-		fmt.Sprintf("DD_CONFIG_SOURCES=%s", d.Cfg.ConfigSources),
 		// make sure that the host injector labels this as docker, since it's in a container
-		fmt.Sprintf("DD_INJECT_SENDER_TYPE=%s", telemetry.Docker),
+		fmt.Sprintf("DD_INJECT_SENDER_TYPE=%s", preload_go.PlatformDocker),
 		fmt.Sprintf("DD_APM_INSTRUMENTATION_DEBUG=%v", strings.EqualFold(d.Cfg.LogLevel, "debug")),
 		fmt.Sprintf("DD_APM_INSTRUMENTATION_OUTPUT_PATHS=%s", strings.Join(d.Cfg.OutputPaths, ",")),
 		// if we're not generating the service name on the image, don't generate it via the injector in the container
@@ -236,6 +253,7 @@ func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProp
 		} else {
 			return ConfigUpdates{}, NoLibgccErr
 		}
+		// TODO: this needs to be updated to support the installer directory
 		additionalEnvs = append(additionalEnvs, fmt.Sprintf("LD_PRELOAD=%s/%s", preload_go.BinaryInstallPath, preloadLib))
 	}
 
@@ -250,46 +268,9 @@ func (d DefaultConfigurator) addInjectionToContainer(props preload_go.ConfigProp
 
 	// add on the envVars since they weren't already included
 	return ConfigUpdates{
-		NewArgs:          args,
 		AdditionalMounts: injectMounts,
 		NewEnvs:          append(envVars, additionalEnvs...),
 	}, nil
-}
-
-func (d DefaultConfigurator) buildLocalDocMounts(props preload_go.ConfigProps) []specs.Mount {
-	var paths []string
-	switch cr := d.ConfigReader.(type) {
-	case interface {
-		ConfigPath(props preload_go.ConfigProps) (string, error)
-	}:
-		path, err := cr.ConfigPath(props)
-		if err != nil {
-			d.Logger.Warn("unable to add additional paths", zap.Error(err))
-			return nil
-		}
-		paths = []string{path}
-	case interface {
-		ConfigPaths(props preload_go.ConfigProps) ([]string, error)
-	}:
-		var err error
-		paths, err = cr.ConfigPaths(props)
-		if err != nil {
-			d.Logger.Warn("unable to add additional paths", zap.Error(err))
-			return nil
-		}
-	default:
-		return nil
-	}
-	var out []specs.Mount
-	for _, path := range paths {
-		out = append(out, specs.Mount{
-			Destination: path,
-			Type:        "none",
-			Source:      path,
-			Options:     []string{"bind", "ro"},
-		})
-	}
-	return out
 }
 
 func maybeAddVars(props preload_go.ConfigProps, vars []string) []string {
