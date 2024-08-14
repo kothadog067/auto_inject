@@ -8,7 +8,7 @@
 docker_test:linux-amd64:
   stage: onboarding-tests
   tags: [ "runner:docker" ]
-  image: $DOCKER_REGISTRY/docker:24.0.5
+  # image: $DOCKER_REGISTRY/docker:24.0.5
   script:
     - DD_APM_INSTRUMENTATION_ENABLED=docker DD_NO_AGENT_INSTALL=true bash -c "$(curl -L https://install.datadoghq.com/scripts/install_script_agent7.sh)"
     - cat /etc/docker/daemon.json || true
@@ -20,5 +20,5 @@ docker_test:linux-amd64:
     - docker network create test
     - docker run --network=test -d --name=testagent ghcr.io/datadog/dd-apm-test-agent/ddapm-test-agent:latest
     - export DD_APM_INSTRUMENTATION_DEBUG=true
-    - docker run --network=test python:3.11 python -c "import ddtrace; ddtrace.tracer.trace('test').finish()"
+    - docker run --network=test python:3.11-alpine python -c "import ddtrace; ddtrace.tracer.trace('test').finish()"
     - curl -s localhost:8126/test/session/traces | jq
