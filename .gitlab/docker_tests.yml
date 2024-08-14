@@ -14,6 +14,9 @@ docker_test:linux-amd64:
     - cat /etc/docker/daemon.json || true
     - mkdir -p /etc/datadog-agent/inject/
     - "echo 'log_level: debug' > /etc/datadog-agent/inject/docker_config.yaml"
+    - sudo service docker restart || true
+    - service docker restart || true
+    - sudo systemctl restart docker || true
     - systemctl restart docker || true
     - docker network create test
     - docker run --network=test -d --name=testagent ghcr.io/datadog/dd-apm-test-agent/ddapm-test-agent:latest
