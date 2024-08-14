@@ -1,103 +1,314 @@
 #define _GNU_SOURCE
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include <dlfcn.h>
-
-#define LIBC_BUFFER_SIZE 16
-#define MUSL_PREFIX "musl"
-#define GLIBC_PREFIX "glibc:"
-#define GLIBC_PREFIX_SIZE sizeof(GLIBC_PREFIX)
+#include <sys/types.h>
+#include <sys/time.h>
+#include <unistd.h>
+#include <fcntl.h>
+#include <signal.h>
 
 static int debug_enabled = 0;
 
-static void (*instrument_datadog)(const char *) = NULL;
-static void (*datadog_fprint)(FILE *restrict stream, const char *restrict format, ...) = NULL;
-static const char* (*get_libc_version)(void) = NULL;
-static const char* (*datadog_getenv)(const char *name) = NULL;
-static int (*datadog_strcmp)(const char *s1, const char *s2) = NULL;
-static FILE *(*datadog_stderr) = NULL;
-
-static void setup_debugging() {
-    *(void **) (&datadog_getenv) = dlsym(RTLD_DEFAULT, "getenv");
-    if (datadog_getenv == NULL || dlerror() != NULL) {
-	return;
-    }
-    *(void **) (&datadog_fprint) = dlsym(RTLD_DEFAULT, "fprintf");
-    if (datadog_fprint == NULL || dlerror() != NULL) {
-	return;
-    }
-    *(void **) (&datadog_strcmp) = dlsym(RTLD_DEFAULT, "strcmp");
-    if (datadog_strcmp == NULL || dlerror() != NULL) {
-	return;
-    }
-    datadog_stderr = dlsym(RTLD_DEFAULT, "stderr");
-    if (datadog_stderr == NULL || dlerror() != NULL) {
-	return;
-    }
-    const char* debug_env = datadog_getenv("DD_APM_INSTRUMENTATION_DEBUG");
-    if (debug_env != NULL && datadog_strcmp(debug_env, "true") == 0) {
+static void setup_debugging()
+{
+    const char *debug_env = getenv("DD_APM_INSTRUMENTATION_DEBUG");
+    if (debug_env != NULL && strcmp(debug_env, "true") == 0)
+    {
         debug_enabled = 1;
     }
 }
 
-static void debug_print(const char *message) {
-    if (debug_enabled && message != NULL && datadog_fprint != NULL && datadog_stderr != NULL) {
-        datadog_fprint(*datadog_stderr, message);
+static void debug_print(const char *message)
+{
+    if (debug_enabled && message != NULL)
+    {
+        fprintf(stderr, message);
     }
 }
 
-static void __attribute__((constructor)) init_datadog(void) {
-    setup_debugging();
-    const char *error = dlerror();
-    // gnu_get_libc_version is available since glibc 2.1
-    *(void **) (&get_libc_version) = dlsym(RTLD_DEFAULT, "gnu_get_libc_version");
-    const char* lib_path;
-    char libc_buffer[LIBC_BUFFER_SIZE] = GLIBC_PREFIX;
-    const char *libc = libc_buffer;
-    error = dlerror();
-    if (error == NULL && libc_buffer != NULL) {
-        const char *version = get_libc_version();
-        if (version) {
-            int offset = GLIBC_PREFIX_SIZE - 1;
-            for (; *version && offset < (LIBC_BUFFER_SIZE - 1); ++offset, ++version) {
-                libc_buffer[offset] = *version;
-            }
-            libc_buffer[offset] = '\0';
-        }
-        debug_print("\nglibc detected, version: ");
-        debug_print(libc);
-        debug_print("\n");
-        lib_path = LAUNCHER_PRELOAD_PATH;
-    } else {
-        libc = MUSL_PREFIX;
-        debug_print("\nmusl default, glibc not found: ");
-        debug_print(error);
-        lib_path = MUSL_LAUNCHER_PRELOAD_PATH;
+struct dd_preload_alarm_ctx
+{
+    struct sigaction old_sigaction;
+    struct itimerval old_itimerval;
+} typedef dd_preload_alarm_ctx_t;
+
+int dd_preload_setup_alarm(dd_preload_alarm_ctx_t *alarm_ctx, int timeout_ms)
+{
+    int res = 0;
+    struct sigaction new_action = {0};
+    sigemptyset(&new_action.sa_mask);
+
+    res = sigaction(SIGALRM, &new_action, &alarm_ctx->old_sigaction);
+    if (res < 0)
+    {
+        return res;
+    }
+    struct itimerval itimerval = {0};
+    itimerval.it_value.tv_sec = timeout_ms / 1000;
+    itimerval.it_value.tv_usec = (timeout_ms % 1000) * 1000;
+
+    return setitimer(ITIMER_REAL, &itimerval, &alarm_ctx->old_itimerval);
+}
+
+int dd_preload_disarm_alarm(dd_preload_alarm_ctx_t *alarm_ctx)
+{
+    int res = 0;
+
+    // Restore previous signal handler
+    res = sigaction(SIGALRM, &alarm_ctx->old_sigaction, NULL);
+    if (res < 0)
+    {
+        return res;
+    }
+    return 0;
+}
+
+void dd_preload_execve_process(char *file, char **args, char **envs, int stdout_pipes[2])
+{
+    int res = 0;
+
+    int pipe_reader = stdout_pipes[0], pipe_writer = stdout_pipes[1];
+    res = close(pipe_reader);
+    if (res < 0)
+    {
+        // todo debug
+        return;
     }
 
-    // datadog_lib is loaded successfully if
-    // - the library is found
-    // - all the dependencies of the library are successfully loaded.
-    // This means that the above if/else is an optimization and we could
-    // just iterate over all libraries.
-    // RTLD_NOW ensures that the library can be loaded and all of its symbols resolved
-    // RTLD_LOCAL ensures that the library symbols are not exported to the global scope
-    void* datadog_lib = dlopen(lib_path, RTLD_NOW | RTLD_LOCAL);
-    error = dlerror();
-    if (!datadog_lib || error != NULL) {
-        debug_print("\nfailed opening datadog_lib: ");
-        debug_print(lib_path);
-        debug_print("\n error: ");
-        debug_print(error);
+    res = dup2(pipe_writer, STDOUT_FILENO);
+    if (res < 0)
+    {
+        // todo debug
         return;
     }
-    *(void **) (&instrument_datadog) = dlsym(datadog_lib, "instrument_datadog");
-    error = dlerror();
-    if (error != NULL || instrument_datadog == NULL) {
-        debug_print("\nfailed loading symbol instrument_datadog, error: ");
-        debug_print(error);
-        dlclose(datadog_lib);
+    res = execve(file, args, envs);
+    if (res < 0)
+    {
+        // todo debug
         return;
     }
-    instrument_datadog(libc);
-    dlclose(datadog_lib);
+    // todo we shouldn't here
+}
+
+typedef struct dd_preload_buf_t
+{
+    char *buf;
+    ssize_t buf_len;
+} dd_preload_buf_t;
+
+// dd_preload_read_to_end reads from the buffer and returns a variable size buffer.
+// It reads until it reaches EOF, or the first error and returns what it has read until then.
+// The buffer capacity is doubled everytime length reaches capacity.
+//
+// In particular, it is interrupted by EINTR.
+dd_preload_buf_t dd_preload_read_to_end(int reader_fd)
+{
+    size_t buf_capacity = 4096, buf_len = 0;
+    char *buf = malloc(buf_capacity);
+
+    int bytes_read = 0;
+    while (true)
+    {
+        bytes_read = read(reader_fd, &buf[buf_len], buf_capacity - buf_len);
+        if (bytes_read <= 0)
+        {
+            break;
+        }
+        buf_len += bytes_read;
+        if (buf_capacity == buf_len)
+        {
+            buf = realloc(buf, buf_capacity * 2);
+        }
+    }
+    return (dd_preload_buf_t){
+        .buf = buf,
+        .buf_len = buf_len,
+    };
+}
+
+dd_preload_buf_t dd_preload_spawn_with_stdout(char *file, char **args, char **envs)
+{
+    int res = 0;
+    int pipes[2] = {0};
+    res = pipe(&pipes);
+    if (res < 0)
+    {
+        return (dd_preload_buf_t){
+            .buf = NULL,
+            .buf_len = -1,
+        };
+    }
+
+    pid_t fork_pid = fork();
+    if (fork_pid < 0)
+    {
+        return (dd_preload_buf_t){
+            .buf = NULL,
+            .buf_len = -1,
+        };
+    }
+    if (fork == 0)
+    {
+        // We are the fork
+        dd_preload_execve_process(file, args, envs, pipes);
+        // If we reach there we failed the execve.
+        exit(1);
+    }
+
+    int pipe_reader = pipes[0], pipe_writer = pipes[1];
+    res = close(pipe_reader);
+    if (res < 0)
+    {
+        // todo debug
+        return (dd_preload_buf_t){
+            .buf = NULL,
+            .buf_len = -1,
+        };
+    }
+
+    dd_preload_alarm_ctx_t alarm_ctx = {0};
+    res = dd_preload_setup_alarm(&alarm_ctx, 1000);
+    if (res < 0)
+    {
+        // todo debug
+        return (dd_preload_buf_t){
+            .buf = NULL,
+            .buf_len = -1,
+        };
+    }
+    dd_preload_buf_t buf = dd_preload_read_to_end(pipe_reader);
+    res = dd_preload_disarm_alarm(&alarm_ctx);
+    if (res < 0)
+    {
+        // todo debug but we continue because what can we do
+    }
+
+    return buf;
+}
+
+// dd_preload_get_pid fetches the pid of the current process, and
+// copies it inside out_pid_str. If out_pid_len is not big enough it
+// returns an error.
+//
+// We parse the pid from /proc/self/stat , which should always be formatted as
+// "%pid (%binary_name) <other things>"
+// https://man7.org/linux/man-pages/man5/proc_pid_stat.5.html
+int dd_preload_get_pid(char *out_pid_str, ssize_t out_pid_len)
+{
+
+    int stat_fd = open("/proc/self/stat", O_RDONLY);
+    if (stat_fd < 0)
+    {
+        return -1;
+    }
+
+    char stat_buffer[512] = {0};
+    int stat_buffer_read = read(stat_fd, stat_buffer, sizeof(stat_buffer) - 1);
+    if (stat_buffer_read < 0)
+    {
+        return -1;
+    }
+
+    for (int i = 0; i < stat_buffer_read; i++)
+    {
+        if (stat_buffer[i] == '\0' || stat_buffer[i] == ' ')
+        {
+            break;
+        }
+        if (stat_buffer[i] < '0' || '9' < stat_buffer[i])
+        {
+            return -1;
+        }
+        if (i >= out_pid_len)
+        {
+            return -1;
+        }
+        out_pid_str[i] = stat_buffer[i];
+    }
+    return 0;
+}
+
+#define INJECT_PROCESS_PATH ""
+
+dd_preload_buf_t dd_preload_run_process(void)
+{
+    int res = -1;
+
+    char pid_str[32] = {0};
+    res = dd_preload_get_pid(&pid_str, sizeof(pid_str) - 1);
+    if (res < -1)
+    {
+        return (dd_preload_buf_t){
+            .buf = NULL,
+            .buf_len = -1,
+        };
+    }
+
+    char **args = {
+        &pid_str,
+        NULL,
+    };
+    char **envs = {
+        NULL,
+    };
+    return dd_preload_spawn_with_stdout(INJECT_PROCESS_PATH, args, envs);
+}
+
+char dd_preload_get(dd_preload_buf_t buf, size_t idx) {
+    if (idx >= buf.buf_len) {
+        // TODO return err
+        return 0;
+    }
+    return buf.buf[idx];
+}
+
+char* dd_preload_slice(dd_preload_buf_t buf, size_t idx, size_t slice_len) {
+    if (idx + slice_len >= buf.buf_len) {
+        // TODO return err
+        return 0;
+    }
+    return &buf.buf[idx];
+}
+
+int dd_preload_read_array_length(dd_preload_buf_t buf, int offset) {
+    char type_marker = dd_preload_get(buf, offset);
+    int array_len = 0;
+    if (0x80 <= type_marker || type_marker <= 0x8f) {
+        array_len = type_marker & 0b1111;
+    } else if (type_marker == 0xdc)
+    {
+        offset += 1;
+        char* len = dd_preload_slice(buf, offset, 2);
+        array_len = len[0] << 8 + len[1];
+    } else if (type_marker == 0xdd)
+    {
+       offset += 1;
+       char* len = dd_preload_slice(buf, offset, 4);
+        array_len = len[0] << 24 + len[1] << 16 + len[2] << 8 + len[3];
+    } else {
+        // todo err
+    }
+    return array_len;
+}
+
+
+void dd_preload_set_envs(dd_preload_buf_t buf) {
+    // TODO read array length.
+    // Iterate over envs
+    // Parse map with key and value
+    // call setenv with each item
+}
+
+static void __attribute__((constructor)) init_datadog(void)
+{
+    setup_debugging();
+    dd_preload_buf_t stdout = dd_preload_run_process();
+    if (stdout.buf_len <0) {
+        // TODO print err
+        return;
+    }
+    dd_preload_set_envs(stdout);
+    free(stdout.buf);
 }
