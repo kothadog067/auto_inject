@@ -33,7 +33,7 @@ func parseJsonStderr(stderr []byte) ([]logLine, error) {
 }
 
 //go:embed testdata/library_entrypoint_telemetry_abort.json
-var TelemetryAbortInput []byte
+var telemetryAbortInput []byte
 
 func Test_CLI(t *testing.T) {
 	tmpDir := t.TempDir()
@@ -118,7 +118,7 @@ func Test_CLI(t *testing.T) {
 			name:     "library_entrypoint subcommand stdin json",
 			args:     []string{"library_entrypoint"},
 			exitCode: 0,
-			stdin:    string(TelemetryAbortInput),
+			stdin:    string(telemetryAbortInput),
 			stdout:   "",
 		},
 		{

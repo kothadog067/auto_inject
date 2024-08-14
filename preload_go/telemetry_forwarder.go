@@ -50,23 +50,12 @@ func HandleEntryPointTelemetry(logger *zap.Logger, tc *TelemetryClient, args []s
 		decoder = json.NewDecoder(stdin)
 	} else {
 		tc.Incr(telemetry.TelemetryInfo{}, "library_entrypoint.injector.error", 1, []string{"reason:invalid_args"})
-		logger.Error("invalid number of arguments", zap.Int("args", len(args)))
 		return fmt.Errorf("invalid number of arguments: %d", len(args))
 	}
 
 	err = decoder.Decode(&payload)
 	if err != nil {
-		tc.Incr(telemetry.TelemetryInfo{
-			Ti: telemetry.TracerInfo{
-				Language:      payload.Metadata.LanguageName,
-				TracerVersion: payload.Metadata.TracerVersion,
-			},
-			Si: telemetry.ServiceInfo{
-				Service: payload.Metadata.RuntimeName,
-				Env:     payload.Metadata.RuntimeVersion,
-			},
-		}, "library_entrypoint.injector.error", 1, []string{"reason:json_decode"})
-		logger.Error("error decoding entrypoint telemetry payload", zap.Error(err))
+		tc.Incr(telemetry.TelemetryInfo{}, "library_entrypoint.injector.error", 1, []string{"reason:json_decode"})
 		return err
 	}
 
