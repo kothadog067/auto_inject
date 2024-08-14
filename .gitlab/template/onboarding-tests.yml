@@ -1,5 +1,7 @@
 include:
   - remote: https://gitlab-templates.ddbuild.io/libdatadog/include/single-step-instrumentation-tests.yml
+  - local: '.gitlab/docker_tests.yml'
+
 
 onboarding_tests_host_block_list:
   extends: .base_job_onboarding
