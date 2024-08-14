@@ -263,7 +263,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	}
 
 	// remove the generated service name if we shouldn't generate one
-	if props.ServiceNameGenerated && !lp.GenerateDDService(pi.Args, pi.Envs) {
+	if !lp.GenerateDDService(pi.Args, pi.Envs) {
 		props.ServiceProps.DDName = ""
 		props.ServiceNameGenerated = false
 	}
