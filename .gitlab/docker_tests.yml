@@ -12,6 +12,8 @@ docker_test:linux-amd64:
   script:
     - DD_APM_INSTRUMENTATION_ENABLED=docker DD_NO_AGENT_INSTALL=true bash -c "$(curl -L https://install.datadoghq.com/scripts/install_script_agent7.sh)"
     - cat /etc/docker/daemon.json || true
+    - mkdir -p /etc/datadog-agent/inject/
+    - "echo 'log_level: debug' > /etc/datadog-agent/inject/docker_config.yaml"
     - systemctl restart docker || true
     - docker network create test
     - docker run --network=test -d --name=testagent ghcr.io/datadog/dd-apm-test-agent/ddapm-test-agent:latest
