@@ -22,9 +22,11 @@ import (
 func TestDefaultConfigurator_Config(t *testing.T) {
 	logger := zap.NewNop()
 	ic := preload_go.InjectConfig{
-		ImmediateTelemetry: true,
-		Platform:           preload_go.PlatformDocker,
-		IgnoredArguments:   preload_go.IgnoredArguments{},
+		IgnoredArguments:     preload_go.IgnoredArguments{},
+		InstallerPackagePath: preload_go.DatadogInstallerBase,
+		DebRpmPackagePath:    preload_go.DebRPMBasePath,
+		ImmediateTelemetry:   true,
+		Platform:             preload_go.PlatformDocker,
 	}
 	cle := preload_go.NewCommandLineEvaluator(logger, ic)
 	//todo put in placeholder tracer locations for testing
@@ -42,50 +44,54 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 	if err != nil {
 		t.Error("expected no error, got", err)
 	}
-	mounts := []specs.Mount{
-		{Destination: "/etc/ld.so.preload", Type: "none", Source: preload_go.BinaryInstallPath + "/ld.so.preload", Options: []string{"bind", "ro"}},
-	}
+
+	envs := []string{"DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=true", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=stderr", "DD_GENERATE_DD_SERVICE=true", "DD_SERVICE=java", "DD_INJECTION_ENABLED=tracer,service_name"}
+
+	var mounts []specs.Mount
 
 	if _, err := os.Stat(preload_go.DebRPMBasePath); err == nil {
-		mounts = slices.Insert(mounts, 0, specs.Mount{
+		mounts = append(mounts, specs.Mount{
 			Destination: preload_go.DebRPMBasePath,
 			Type:        "none",
 			Source:      preload_go.DebRPMBasePath,
-			Options:     []string{"bind"}},
+			Options:     []string{"bind", "ro"}},
 		)
-	}
-	envs := []string{"DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=true", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=stderr", "DD_GENERATE_DD_SERVICE=true", "DD_SERVICE=java", "DD_INJECTION_ENABLED=tracer,service_name"}
-	// if the dogstatsd socket is on this machine, add it to the list of mounts
-	if _, err := os.Stat(preload_go.DogstatsDSocketPath); err == nil {
-		mounts = slices.Insert(mounts, 1, specs.Mount{
-			Destination: preload_go.DogstatsDSocketPath,
-			Type:        "none",
-			Source:      preload_go.DogstatsDSocketPath,
-			Options:     []string{"bind"}},
-		)
-		envs = append([]string{"DD_DOGSTATSD_SOCKET=/opt/datadog/apm/inject/run/dsd.socket"}, envs...)
 	}
 
-	// if  apm.socket are on the machine, add them in
-	apm := filepath.Join(preload_go.BinaryInstallPath, "/run/apm.socket")
-	if _, err := os.Stat(apm); err == nil {
-		mounts = slices.Insert(mounts, 1, specs.Mount{
-			Destination: apm,
-			Type:        "none",
-			Source:      apm,
-			Options:     []string{"bind"}},
-		)
-		envs = append([]string{"DD_APM_RECEIVER_SOCKET=/opt/datadog/apm/inject/run/apm.socket"}, envs...)
-	}
 	// if the installer path is on this machine, add it to the list of mounts
 	if _, err := os.Stat(preload_go.DatadogInstallerBase); err == nil {
-		mounts = slices.Insert(mounts, 1, specs.Mount{
+		mounts = append(mounts, specs.Mount{
 			Destination: preload_go.DatadogInstallerBase,
 			Type:        "none",
 			Source:      preload_go.DatadogInstallerBase,
 			Options:     []string{"bind", "ro"}},
 		)
 	}
+
+	// if  apm.socket are on the machine, add them in
+	apm := filepath.Join(preload_go.BinaryInstallPath, "/run/apm.socket")
+	if _, err := os.Stat(apm); err == nil {
+		mounts = append(mounts, specs.Mount{
+			Destination: "/var/run/datadog/apm.socket",
+			Type:        "none",
+			Source:      apm,
+			Options:     []string{"bind"}},
+		)
+	}
+
+	// if the dogstatsd socket is on this machine, add it to the list of mounts
+	if _, err := os.Stat(preload_go.DogstatsDSocketPath); err == nil {
+		mounts = append(mounts, specs.Mount{
+			Destination: "/var/run/datadog/dsd.socket",
+			Type:        "none",
+			Source:      preload_go.DogstatsDSocketPath,
+			Options:     []string{"bind"}},
+		)
+	}
+
+	mounts = append(mounts,
+		specs.Mount{Destination: "/etc/ld.so.preload", Type: "none", Source: preload_go.BinaryInstallPath + "/ld.so.preload", Options: []string{"bind", "ro"}},
+	)
 
 	expectedCu := ConfigUpdates{
 		NewEnvs:          envs,
