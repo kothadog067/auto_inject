@@ -2,6 +2,8 @@ ARG AGENT_BUILDIMAGE_VERSION
 
 FROM public.ecr.aws/docker/library/centos:centos7.9.2009
 
+COPY ./.gitlab/set_yum_repo.sh ./
+RUN ./set_yum_repo.sh amd64
 RUN yum update -y
 RUN yum install -y curl gcc make
 
