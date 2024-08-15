@@ -1510,6 +1510,9 @@ func Test_DotnetCoreCLR(t *testing.T) {
 		{
 			name:    "bad version",
 			version: "fadslkfsdl",
+			os:      "linux",
+			libc:    "musl",
+			arch:    "x64",
 			err:     fmt.Errorf("invalid .NET version: fadslkfsdl"),
 		},
 		{
@@ -1519,7 +1522,7 @@ func Test_DotnetCoreCLR(t *testing.T) {
 			os:      "linux",
 			libc:    "musl",
 			arch:    "arm64",
-			err:     fmt.Errorf("unsupported .NET/libc architecture"),
+			err:     fmt.Errorf("unsupported .NET architecture"),
 		},
 		{
 			name:    "post-2.56.0 musl arm64 (unsupported)",
@@ -1528,7 +1531,7 @@ func Test_DotnetCoreCLR(t *testing.T) {
 			os:      "linux",
 			libc:    "musl",
 			arch:    "arm64",
-			err:     fmt.Errorf("unsupported .NET/libc architecture"),
+			err:     fmt.Errorf("unsupported .NET architecture"),
 		},
 		{
 			name:    "pre-2.56.0 musl amd64",
@@ -1591,7 +1594,7 @@ func Test_DotnetCoreCLR(t *testing.T) {
 			os:      "linux",
 			libc:    "musl",
 			arch:    "arm64",
-			err:     fmt.Errorf("unsupported .NET/libc architecture"),
+			err:     fmt.Errorf("unsupported .NET architecture"),
 		},
 		{
 			name:    "Missing version (assume root folder)",
@@ -1606,7 +1609,12 @@ func Test_DotnetCoreCLR(t *testing.T) {
 
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			res, err := dotNetCoreCLRProfilerPath(d.version, d.il, d.os, d.libc, d.arch)
+			res, err := dotNetCoreCLRProfilerPath(DotNetCoreEnvironmentInfo{
+				LibVersion:           d.version,
+				InstallationLocation: d.il,
+				OS:                   d.os,
+				Libc:                 d.libc,
+				Arch:                 d.arch})
 			assert.Equal(t, d.err, err)
 			assert.Equal(t, d.res, res)
 		})
