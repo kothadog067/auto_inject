@@ -345,6 +345,7 @@ RUN mkdir -p /opt/datadog-packages/datadog-apm-library-php/stable \
 LIBRARY_DEFAULT_ENVS = [
     "DD_LOGS_INJECTION=true",
     "DD_TAGS=_dd.injection.mode:host",
+    "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
 ]
 
 
@@ -530,6 +531,7 @@ def _ignore_envs(e):
                 "PYTHONPATH=/usr/lib/python3.8",
                 "DD_TRACE_ENABLED=false",
                 "DD_TAGS=host:a",
+                "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
             ],
             "expected_env": [
                 "DD_LOGS_INJECTION=true",
@@ -538,6 +540,7 @@ def _ignore_envs(e):
                 "DD_RUNTIME_METRICS_ENABLED=true",
                 "PYTHONPATH=/usr/lib/python3.8:/opt/datadog/apm/library/python",
                 "DD_TAGS=host:a,_dd.injection.mode:host",
+                "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
             ],
             "expected_apm_metrics": [
                 {
@@ -562,6 +565,7 @@ def _ignore_envs(e):
                 "DD_RUNTIME_METRICS_ENABLED=true",
                 "PYTHONPATH=/opt/datadog/apm/library/python",
                 "DD_TAGS=_dd.injection.mode:docker",
+                "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
             ],
             "expected_apm_metrics": [
                 {
@@ -751,6 +755,7 @@ tracing_enabled: false
                 "DD_INJECTION_ENABLED=tracer,service_name",
                 "DD_SERVICE=myjar",
                 "DD_TAGS=_dd.injection.mode:host",
+                "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
                 "DD_TRACE_ENABLED=false",
                 'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
             ],
@@ -767,6 +772,7 @@ env: prod
                 "DD_LOGS_INJECTION=true",
                 "DD_SERVICE=myjar",
                 "DD_TAGS=_dd.injection.mode:host",
+                "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
                 "DD_TRACE_ENABLED=true",
                 "DD_TRACE_HEALTH_METRICS_ENABLED=true",
                 # "DD_ENV=prod",  # Bug?
@@ -784,6 +790,7 @@ config_sources: LOCAL:/etc/datadog-agent/inject/does_not_exist.yaml
                 "DD_LOGS_INJECTION=true",
                 "DD_SERVICE=myjar",
                 "DD_TAGS=_dd.injection.mode:host",
+                "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
                 "DD_TRACE_ENABLED=true",
                 "DD_TRACE_HEALTH_METRICS_ENABLED=true",
                 'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
@@ -806,6 +813,7 @@ additional_environment_variables:
                 "DD_INJECTION_ENABLED=tracer,service_name",
                 "DD_SERVICE=myjar",
                 "DD_TAGS=_dd.injection.mode:host",
+                "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
                 'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
                 "DD_OTHER_VAL=other",
                 "LD_PRELOAD=/path/to/something",  # TODO: this should be ignored
@@ -844,6 +852,7 @@ additional_environment_variables:
                 "DD_SERVICE=myjar",
                 "DD_SERVICE_MAPPING=service:service_name",
                 "DD_TAGS=,tag1:value1,tag2:value2,_dd.injection.mode:host",  # TODO: invalid tag string
+                "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
                 # "DD_TRACE_DEBUG=false",  # not supported in java
                 "DD_TRACE_ENABLED=true",
                 "DD_TRACE_HEADER_TAGS=x-datadog-trace-id:trace_id",
@@ -865,6 +874,7 @@ additional_environment_variables:
                 "DD_INJECTION_ENABLED=tracer",
                 "DD_LOGS_INJECTION=true",
                 "DD_TAGS=_dd.injection.mode:host",
+                "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
                 "DD_TRACE_ENABLED=true",
                 "DD_TRACE_HEALTH_METRICS_ENABLED=true",
                 # "DD_ENV=prod",  # Bug?
@@ -882,6 +892,7 @@ fdaslfd:fdasfdas:fdsafda:
                 "DD_LOGS_INJECTION=true",
                 "DD_SERVICE=myjar",
                 "DD_TAGS=_dd.injection.mode:host",
+                "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
                 "DD_TRACE_ENABLED=true",
                 "DD_TRACE_HEALTH_METRICS_ENABLED=true",
                 'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
@@ -897,6 +908,7 @@ def test_injection(
     library_dockerfile,
     test,
     test_agent,
+    assert_apm_telemetry,
 ):
     # Configure the test for the test agent
     env = test.get("input_env", [])
@@ -934,48 +946,7 @@ def test_injection(
     assert actual_envs == expected_envs
 
     if "expected_apm_metrics" in test:
-        expected_apm_metrics = test["expected_apm_metrics"]
-        try:
-            test_agent.wait_for_telemetry_event("generate-metrics")
-        except AssertionError:
-            if len(test["expected_apm_metrics"]) == 0:
-                # If no metrics are expected, we should not have received any telemetry
-                return
-            raise
-        events = [
-            e for e in test_agent.telemetry() if e["request_type"] == "generate-metrics"
-        ]
-        for m in expected_apm_metrics:
-            e = next(
-                (e for e in events if e["payload"]["series"][0]["metric"] == m["name"]),
-                None,
-            )
-            assert (
-                e is not None
-            ), f"Expected metric {m['name']} not found in telemetry, got {events}"
-
-            # Check the service info
-            if "application" in m:
-                assert e["application"] == m["application"]
-
-            # Check the host info
-            if "host" in m:
-                assert e["host"] == m["host"]
-
-            # Assert that metric is a count of 1
-            assert len(e["payload"]["series"]) == 1
-            assert e["payload"]["series"][0]["points"][0][1] == 1
-            assert e["payload"]["series"][0]["type"] == "count"
-
-            # Check the tags
-            for t in m["tags"]:
-                if t.startswith("language_name:"):
-                    assert e["application"]["language_name"] == t.split(":")[1]
-                    continue
-
-                assert any(
-                    t == s for s in e["payload"]["series"][0]["tags"]
-                ), f"Expected tag '{t}' not found in telemetry, got tags {e['payload']['series'][0]['tags']}"
+        assert_apm_telemetry(test["expected_apm_metrics"])
 
 
 def ubuntu_djm_config():
@@ -1030,6 +1001,7 @@ def test_djm_config(library_dockerfile, build_library_image):
         "DD_INTEGRATION_SPARK_ENABLED=true",
         "DD_SERVICE=myjar",
         "DD_TAGS=_dd.injection.mode:host",
+        "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
         "DD_TRACE_AGENT_URL=http://localhost:8126",
         "DD_TRACE_EXPERIMENTAL_LONG_RUNNING_ENABLED=true",
         'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',

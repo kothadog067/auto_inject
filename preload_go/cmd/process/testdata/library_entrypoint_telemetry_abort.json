@@ -1,0 +1,14 @@
+{
+   "metadata": {
+       "runtime_name": "cpython",
+       "runtime_version": "3.12.1",
+       "language_name": "python",
+       "language_version": "3.12.1",
+       "tracer_version": "2.8.3",
+       "pid": 1234
+   },
+   "points": [
+      {"name": "library_entrypoint.abort", "tags": ["reason:integration"]},
+      {"name": "library_entrypoint.abort.integration", "tags": ["integration_name:flask", "integration_version:0.28.1"]}
+   ]
+}

@@ -336,3 +336,51 @@ RUN gcc -o print_env print_env.c
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
     )
+
+
+@pytest.fixture(scope="function")
+def assert_apm_telemetry(test_agent):
+    def _assert_apm_telemetry(expected_apm_metrics):
+        try:
+            test_agent.wait_for_telemetry_event("generate-metrics")
+        except AssertionError:
+            if len(expected_apm_metrics) == 0:
+                # If no metrics are expected, we should not have received any telemetry
+                return
+            raise
+        events = [
+            e for e in test_agent.telemetry() if e["request_type"] == "generate-metrics"
+        ]
+        for m in expected_apm_metrics:
+            e = next(
+                (e for e in events if e["payload"]["series"][0]["metric"] == m["name"]),
+                None,
+            )
+            assert (
+                e is not None
+            ), f"Expected metric {m['name']} not found in telemetry, got {events}"
+
+            # Check the service info
+            if "application" in m:
+                assert e["application"] == m["application"]
+
+            # Check the host info
+            if "host" in m:
+                assert e["host"] == m["host"]
+
+            # Assert that metric is a count of 1
+            assert len(e["payload"]["series"]) == 1
+            assert e["payload"]["series"][0]["points"][0][1] == 1
+            assert e["payload"]["series"][0]["type"] == "count"
+
+            # Check the tags
+            for t in m["tags"]:
+                if t.startswith("language_name:"):
+                    assert e["application"]["language_name"] == t.split(":")[1]
+                    continue
+
+                assert any(
+                    t == s for s in e["payload"]["series"][0]["tags"]
+                ), f"Expected tag '{t}' not found in telemetry, got tags {e['payload']['series'][0]['tags']}"
+
+    yield _assert_apm_telemetry

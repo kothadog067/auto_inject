@@ -32,6 +32,9 @@ func parseJsonStderr(stderr []byte) ([]logLine, error) {
 	return logs, nil
 }
 
+//go:embed testdata/library_entrypoint_telemetry_abort.json
+var telemetryAbortInput []byte
+
 func Test_CLI(t *testing.T) {
 	tmpDir := t.TempDir()
 	binaryPath := filepath.Join(tmpDir, "main")
@@ -45,6 +48,7 @@ func Test_CLI(t *testing.T) {
 		args       []string
 		envs       []string
 		exitCode   int
+		stdin      string
 		stdout     string
 		stderr     string
 		stdErrJson []logLine
@@ -104,6 +108,32 @@ func Test_CLI(t *testing.T) {
 			// no envs expected since java -version shouldn't be instrumented
 			stdout: "\x81\xa4envs\x90",
 		},
+		{
+			name:     "library_entrypoint subcommand no args",
+			args:     []string{"library_entrypoint"},
+			exitCode: 0,
+			stdout:   "",
+		},
+		{
+			name:     "library_entrypoint subcommand stdin json",
+			args:     []string{"library_entrypoint"},
+			exitCode: 0,
+			stdin:    string(telemetryAbortInput),
+			stdout:   "",
+		},
+		{
+			name:     "library_entrypoint subcommand bad stdin json",
+			args:     []string{"library_entrypoint"},
+			exitCode: 1,
+			stdin:    "not valid json",
+			stdout:   "",
+		},
+		{
+			name:     "library_entrypoint subcommand bad arg json",
+			args:     []string{"library_entrypoint", "<this should be json>"},
+			exitCode: 1,
+			stdout:   "",
+		},
 	}
 	for _, tt := range data {
 		// Run main() in a subprocess to capture the output
@@ -113,6 +143,9 @@ func Test_CLI(t *testing.T) {
 			cmd.Env = tt.envs
 			cmd.Stdout = &outb
 			cmd.Stderr = &errb
+			if tt.stdin != "" {
+				cmd.Stdin = bytes.NewBufferString(tt.stdin)
+			}
 			err := cmd.Run()
 			if err != nil {
 				if exitError, ok := err.(*exec.ExitError); ok {

@@ -379,6 +379,12 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, cfgEnvs []str
 			updatedVars = append(updatedVars, EnvVar{Key: k, Value: v})
 		}
 	}
+
+	// add the forwarder path to the environment to tell the library where to find us
+	// this is used for the library to reuse this process to submit telemetry before
+	// the library is fully initialized.
+	execName := os.Args[0]
+	updatedVars = append(updatedVars, EnvVar{Key: "DD_TELEMETRY_FORWARDER_PATH", Value: execName})
 	return updatedVars
 }
 

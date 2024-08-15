@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
 	"os"
 	"strconv"
@@ -107,6 +108,15 @@ func main() {
 		err := preload_go.InjectCmd(os.Args[2:], os.Environ(), cfg, logger)
 		if err != nil {
 			logger.Error("error injecting", zap.Error(err))
+			exitCode = 1
+		}
+	case "library_entrypoint":
+		// If the executable name is library_entrypoint_forwarder then our job is to forward the given telemetry encoded in
+		// json and passed via arg[2] or stdin.
+		tc := preload_go.NewTelemetryClient(logger)
+		err = preload_go.HandleEntryPointTelemetry(logger, tc, os.Args, bufio.NewReader(os.Stdin))
+		if err != nil {
+			logger.Error("error handling entrypoint telemetry", zap.Error(err))
 			exitCode = 1
 		}
 	default:

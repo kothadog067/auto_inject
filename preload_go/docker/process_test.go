@@ -104,6 +104,7 @@ func TestProcessor_Process(t *testing.T) {
 						"DD_VERSION=1.0",
 						"DD_TAGS=_dd.injection.mode:docker",
 						"DD_INJECTION_ENABLED=tracer",
+						"DD_TELEMETRY_FORWARDER_PATH=" + os.Args[0],
 						fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %%p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %%p\"", debRpmTmpDir),
 					},
 					Args: []string{"java", "-jar", "Foo.jar"},
