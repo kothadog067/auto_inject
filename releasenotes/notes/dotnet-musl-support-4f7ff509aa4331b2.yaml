@@ -1,0 +1,4 @@
+---
+features:
+  - |
+    Add support for combined musl and glibc .NET images 

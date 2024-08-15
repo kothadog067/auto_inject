@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -637,6 +638,10 @@ func TestProcessor_Parser(t *testing.T) {
 	for _, d := range data {
 		if failed {
 			break
+		}
+		if d.testName == "dotnet" && runtime.GOOS != "linux" {
+			t.Skip("skipping .NET test on non-linux platform; TODO we should test the error")
+			continue
 		}
 		t.Run(d.testName, func(t *testing.T) {
 			result, err := p.Parser(context.Background(), d.pi)

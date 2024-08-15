@@ -1,9 +1,14 @@
 import json
+import platform
 import re
 
 import pytest
 
 from .common import DATADOG_INSTALLER_UBUNTU, parse_docker_base_image
+
+
+def arch():
+    return "arm64" if platform.machine() == "aarch64" else "amd64"
 
 
 class AnyStr:
@@ -581,7 +586,7 @@ def _ignore_envs(e):
                 "DD_TRACE_ENABLED=true",
                 "CORECLR_ENABLE_PROFILING=1",
                 "CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
-                "CORECLR_PROFILER_PATH=/opt/datadog/apm/library/dotnet/Datadog.Trace.ClrProfiler.Native.so",
+                f"CORECLR_PROFILER_PATH=/opt/datadog/apm/library/dotnet/linux-{'x64' if arch() == 'amd64' else 'arm64'}/Datadog.Trace.ClrProfiler.Native.so",
                 "DD_DOTNET_TRACER_HOME=/opt/datadog/apm/library/dotnet",
                 "DD_INJECTION_ENABLED=tracer",
                 "DD_RUNTIME_METRICS_ENABLED=true",

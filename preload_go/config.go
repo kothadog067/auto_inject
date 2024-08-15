@@ -76,7 +76,6 @@ type InjectionConfig struct {
 	LogLevel          string           `yaml:"log_level"`
 	OutputPaths       []string         `yaml:"output_paths"`
 	Env               string           `yaml:"env"`
-	ConfigSources     string           `yaml:"config_sources"`
 	ServiceConfigs    []NamedConfig    `yaml:"service_configs"`
 	IgnoredProcesses  []string         `yaml:"ignored_processes"`
 	IgnoredArguments  IgnoredArguments `yaml:"ignored_arguments"`
@@ -104,7 +103,6 @@ func getDefaultConfig() InjectionConfig {
 	return InjectionConfig{
 		LogLevel:          "off",
 		OutputPaths:       []string{"stderr"},
-		ConfigSources:     "BASIC",
 		Env:               "",
 		GenerateDDService: true,
 		DockerRuntimes: []string{

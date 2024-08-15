@@ -44,12 +44,10 @@ func (ie IgnoreError) Error() string {
 }
 
 type LangProcessor interface {
+	hasLibraryConfigurationSupport
+
 	// LanguageSupport returns a slice of environment variables that are needed to enable language support
 	LanguageSupport(pi ProcessInfo) ([]string, error)
-
-	// Configuration takes in the loaded [LibraryConfig] and converts the configuration to the command
-	// environment variables for this language
-	Configuration(config LibraryConfig) []string
 
 	// Name returns the name of the processor used for telemetry, identification, etc.
 	Name() string
@@ -263,14 +261,18 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	}
 
 	// remove the generated service name if we shouldn't generate one
-	if props.ServiceNameGenerated && !lp.GenerateDDService(pi.Args, pi.Envs) {
+	if !lp.GenerateDDService(pi.Args, pi.Envs) {
 		props.ServiceProps.DDName = ""
 		props.ServiceNameGenerated = false
 	}
 
 	var cfgEnvs []string
-	// Add the language support and configuration to the environment
-	cfgEnvs = lp.Configuration(config)
+	cfgEnvs, err = config.Build(lp)
+	if err != nil {
+		cle.Logger.Debug("error building initial env", zap.Error(err))
+		return ProcessInfoResult{}, fmt.Errorf("error building env for library support: %w", err)
+	}
+
 	// add any found DD_ENV, DD_SERVICE, DD_VERSION
 	if props.ServiceProps.DDName != "" {
 		cfgEnvs = append(cfgEnvs, "DD_SERVICE="+props.ServiceProps.DDName)
