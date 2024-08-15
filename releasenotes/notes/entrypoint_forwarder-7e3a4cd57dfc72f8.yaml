@@ -3,4 +3,4 @@ features:
   - |
     A subcommand for the `process` binary is added to forward early startup
     telemetry from the APM libraries through to the backend to assist with
-    identifying errors.
+    identifying errors and unsupported integrations.
