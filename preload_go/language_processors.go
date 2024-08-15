@@ -12,6 +12,8 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/hashicorp/go-version"
+
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go/reader"
@@ -182,12 +184,64 @@ func (d DotNet) InstallationLocation() string {
 	)
 }
 
-func (d DotNet) LanguageSupport(_ ProcessInfo) ([]string, error) {
+func dotNetCoreCLRProfilerPath(v string, installationLocation string, os string, libc string, arch string) (string, error) {
+	// .NET doesn't support musl arm64 currently
+	if libc == "musl" && arch == "arm64" {
+		return "", errors.New("unsupported .NET/libc architecture")
+	}
+
+	// .NET added support for both C-runtimes in 2.56.0, but requires pointing
+	// to arch-specific folders, to make sure we use the right libc version.
+	// In 3.0.0 we use universal binaries, so point to the root folder instead
+	userArchSpecificFolder := false
+
+	if v == "" {
+		userArchSpecificFolder = false
+	} else if pv, err := version.NewVersion(v); err != nil {
+		return "", errors.New("invalid .NET version: " + v)
+	} else if pv.GreaterThanOrEqual(version.Must(version.NewVersion("2.56.0"))) && pv.LessThan(version.Must(version.NewVersion("3.0.0"))) {
+		userArchSpecificFolder = true
+	}
+
+	if userArchSpecificFolder {
+		subDir := os
+		if libc == "musl" {
+			subDir += "-" + libc
+		}
+		subDir += "-" + arch
+		return filepath.Join(installationLocation, subDir, dotnetSO), nil
+	} else {
+		return filepath.Join(installationLocation, dotnetSO), nil
+	}
+}
+
+func (d DotNet) LanguageSupport(pi ProcessInfo) ([]string, error) {
+	var libc, arch, os string
+	libc = "glibc"
+	if pi.Libc.IsMusl() {
+		libc = "musl"
+	}
+	if runtime.GOARCH == "arm64" {
+		arch = "arm64"
+	} else if runtime.GOARCH == "amd64" {
+		arch = "x64"
+	} else {
+		return nil, errors.New("unsupported .NET architecture")
+	}
+	if runtime.GOOS == "linux" {
+		os = "linux"
+	} else {
+		return nil, errors.New("unsupported .NET platform")
+	}
+	coreCLRProfilerPath, err := dotNetCoreCLRProfilerPath(d.Version(), d.InstallationLocation(), os, libc, arch)
+	if err != nil {
+		return nil, err
+	}
 	return []string{
 		"DD_DOTNET_TRACER_HOME=" + d.InstallationLocation(),
 		"CORECLR_ENABLE_PROFILING=1",
 		"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
-		"CORECLR_PROFILER_PATH=" + filepath.Join(d.InstallationLocation(), dotnetSO),
+		"CORECLR_PROFILER_PATH=" + coreCLRProfilerPath,
 	}, nil
 }
 
