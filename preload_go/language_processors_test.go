@@ -1620,6 +1620,138 @@ func Test_DotnetCoreCLR(t *testing.T) {
 		})
 	}
 }
+func Test_DotnetCoreLdPreload(t *testing.T) {
+	data := []struct {
+		name    string
+		version string
+		il      string
+		os      string
+		libc    string
+		arch    string
+		res     string
+		err     error
+	}{
+		{
+			name:    "bad version",
+			version: "fadslkfsdl",
+			os:      "linux",
+			libc:    "musl",
+			arch:    "x64",
+			res:     "",
+		},
+		{
+			name:    "pre-2.56.0 musl arm64 (unsupported)",
+			version: "2.55.10",
+			il:      "/some/path",
+			os:      "linux",
+			libc:    "musl",
+			arch:    "arm64",
+			res:     "",
+		},
+		{
+			name:    "post-2.56.0 musl arm64 (unsupported)",
+			version: "2.59.0",
+			il:      "/some/path",
+			os:      "linux",
+			libc:    "musl",
+			arch:    "arm64",
+			res:     "",
+		},
+		{
+			name:    "post-3.0.0 musl arm64 (unsupported)",
+			version: "3.2.0",
+			il:      "/some/path",
+			os:      "linux",
+			libc:    "musl",
+			arch:    "arm64",
+			res:     "",
+		},
+		{
+			name:    "pre-2.56.0 musl amd64 (unsupported)",
+			version: "2.55.10",
+			il:      "/some/path",
+			os:      "linux",
+			libc:    "musl",
+			arch:    "x64",
+			res:     "",
+		},
+		{
+			name:    "post-2.56.0 musl amd64 (unsupported)",
+			version: "2.56.0",
+			il:      "/some/path",
+			os:      "linux",
+			libc:    "musl",
+			arch:    "x64",
+			res:     "",
+		},
+		{
+			name:    "post-3.0.0 musl amd64",
+			version: "3.0.0",
+			il:      "/some/path",
+			os:      "linux",
+			libc:    "musl",
+			arch:    "x64",
+			res:     "/some/path/continuousprofiler/Datadog.Linux.ApiWrapper.x64.so",
+		},
+		{
+			name:    "pre-2.56.0 glibc amd64 (unsupported)",
+			version: "2.55.10",
+			il:      "/some/path",
+			os:      "linux",
+			libc:    "glibc",
+			arch:    "x64",
+			res:     "",
+		},
+		{
+			name:    "post-2.56.0 glibc arm64 (unsupported)",
+			version: "2.60.0",
+			il:      "/some/path",
+			os:      "linux",
+			libc:    "glibc",
+			arch:    "arm64",
+			res:     "",
+		},
+		{
+			name:    "post-3.0 glibc amd64",
+			version: "3.5.0",
+			il:      "/some/path",
+			os:      "linux",
+			libc:    "glibc",
+			arch:    "x64",
+			res:     "/some/path/continuousprofiler/Datadog.Linux.ApiWrapper.x64.so",
+		},
+		{
+			name:    "post-3.0 musl amd64",
+			version: "3.5.0",
+			il:      "/some/path",
+			os:      "linux",
+			libc:    "musl",
+			arch:    "x64",
+			res:     "/some/path/continuousprofiler/Datadog.Linux.ApiWrapper.x64.so",
+		},
+		{
+			name:    "Missing version (unsupported)",
+			version: "",
+			il:      "/some/path",
+			os:      "linux",
+			libc:    "glibc",
+			arch:    "x64",
+			res:     "",
+		},
+	}
+
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			res := dotNetCoreLdPreloadPath(DotNetCoreEnvironmentInfo{
+				LibVersion:           d.version,
+				InstallationLocation: d.il,
+				OS:                   d.os,
+				Libc:                 d.libc,
+				Arch:                 d.arch})
+			assert.Equal(t, d.res, res)
+		})
+	}
+}
 
 func TestInstallerInstallationLocation(t *testing.T) {
 	tempDir := t.TempDir()
