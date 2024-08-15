@@ -33,7 +33,7 @@ build-c: build-rust
 -Wpointer-arith -Wformat-nonliteral -Winit-self \
 -Wwrite-strings -Wshadow -Wenum-compare -Wempty-body \
 -Wparentheses -Wcast-align -Wstrict-aliasing \
---pedantic-errors -Wno-implicit-function-declaration -static-libgcc \
+--pedantic-errors -Wno-implicit-function-declaration -static-libgcc -lpthread \
 	&& strip ./${LAUNCHER_PRELOAD_FILENAME}
 
 install-toolchain:
