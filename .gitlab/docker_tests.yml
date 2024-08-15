@@ -20,5 +20,5 @@ docker_test:linux-amd64:
     - docker network create test
     - docker run --network=test -d --name=testagent ghcr.io/datadog/dd-apm-test-agent/ddapm-test-agent:latest
     - export DD_APM_INSTRUMENTATION_DEBUG=true
-    - docker run --network=test python:3.11-alpine python -c "import ddtrace; ddtrace.tracer.trace('test').finish()"
+    - docker run --network=test --runtime=/opt/datadog-packages/datadog-apm-inject/stable/inject/auto_inject_runc python:3.11-alpine python -c "import ddtrace; ddtrace.tracer.trace('test').finish()"
     - curl -s localhost:8126/test/session/traces | jq
