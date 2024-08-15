@@ -250,6 +250,28 @@ func dotNetCoreCLRProfilerPath(env DotNetCoreEnvironmentInfo) (string, error) {
 	}
 }
 
+func dotNetCoreLdPreloadPath(env DotNetCoreEnvironmentInfo) string {
+	// This should already have been checked, but play it safe, as incorrectly
+	// returning a path on an unsupported platform will cause crashes
+	if supported, err := dotNetCoreIsSupportedEnvironment(env); !supported || err != nil {
+		return ""
+	}
+
+	// It is only safe to enable LD_PRELOAD when we _know_ the file exists
+	// and that it is supported on the arch/libc combination.
+	// 3.0.0 uses universal binaries for the LD_PRELOAD binary, so it is only
+	// safe to enable in 3.0.0+
+	if env.LibVersion == "" {
+		return ""
+	} else if pv, err := version.NewVersion(env.LibVersion); err != nil {
+		return ""
+	} else if pv.LessThan(version.Must(version.NewVersion("3.0.0"))) {
+		return ""
+	}
+
+	return filepath.Join(env.InstallationLocation, "continuousprofiler", "Datadog.Linux.ApiWrapper.x64.so")
+}
+
 func (d DotNet) LanguageSupport(pi ProcessInfo) ([]string, error) {
 	libc := "glibc"
 	if pi.Libc.IsMusl() {
@@ -262,23 +284,46 @@ func (d DotNet) LanguageSupport(pi ProcessInfo) ([]string, error) {
 		arch = "x64"
 	}
 
-	coreCLRProfilerPath, err := dotNetCoreCLRProfilerPath(DotNetCoreEnvironmentInfo{
+	envInfo := DotNetCoreEnvironmentInfo{
 		LibVersion:           d.Version(),
 		InstallationLocation: d.InstallationLocation(),
 		OS:                   runtime.GOOS,
 		Libc:                 libc,
-		Arch:                 arch})
-
+		Arch:                 arch}
+	coreCLRProfilerPath, err := dotNetCoreCLRProfilerPath(envInfo)
 	if err != nil {
 		return nil, err
 	}
 
-	return []string{
+	envVars := []string{
 		"DD_DOTNET_TRACER_HOME=" + d.InstallationLocation(),
 		"CORECLR_ENABLE_PROFILING=1",
 		"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
 		"CORECLR_PROFILER_PATH=" + coreCLRProfilerPath,
-	}, nil
+	}
+
+	ldPreloadPath := dotNetCoreLdPreloadPath(envInfo)
+
+	if ldPreloadPath == "" {
+		// Expected when LD_PRELOAD is not supported in this environment
+		return envVars, nil
+	}
+
+	merged, err := mergedEnvVars(pi.Envs, []envValMerge{
+		{
+			Name:   "LD_PRELOAD",
+			Val:    ldPreloadPath,
+			Sep:    " ",
+			MaxLen: 1024,
+			// We must prepend LD_PRELOAD to ensure that the wrapper is loaded first
+			Prepend: true,
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return append(envVars, merged...), nil
 }
 
 func (DotNet) LibraryConfigurationSupport() LibraryConfigurationSupport {
