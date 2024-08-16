@@ -11,4 +11,4 @@ jobs:
             python-version: '3.12'
         - run: pip install -r requirements.txt
         # Run the tests in parallel. n=4 CPU cores are used.
-        - run: pytest -vv -n auto -s --capture=no
+        - run: pytest -vvv -n auto
