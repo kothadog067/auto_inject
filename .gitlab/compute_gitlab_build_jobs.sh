@@ -11,7 +11,7 @@ set -e
 if [ -z "${INJECT_VERSION}" ]; then
 if [ -n "$CI_COMMIT_TAG" ]; then
     echo "INJECT_VERSION is available as a commit tag"
-    if ! [[ $CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+/ ]]; then
+    if ! [[ $CI_COMMIT_TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+ ]]; then
         echo "INJECT_VERSION should be semver compliant and start with X.Y.Z. Namely, it can't start with 'inject-'"
         exit 1
     fi
