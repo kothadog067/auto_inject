@@ -1,0 +1,18 @@
+name: Integration tests
+on:
+  push:
+jobs:
+    service-naming-test:
+      runs-on: ubuntu-latest
+      steps:
+        - uses: actions/checkout@v3
+          with:
+            repository: 'DataDog/auto_inject'
+        - name: Checkout Go
+          uses: actions/setup-go@v3
+          with:
+            go-version: '1.21.7'
+        - name: Build preload-go
+          run: cd preload_go/ && make install && make build-go && cp ./process ../test/service_naming/scripts/
+        - name: Run all tests
+          run: cd test/service_naming && scripts/test_all.sh
