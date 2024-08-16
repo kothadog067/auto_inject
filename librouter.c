@@ -11,7 +11,7 @@
 
 static int debug_enabled = 0;
 
-static void setup_debugging()
+static void setup_debugging(void)
 {
     const char *debug_env = getenv("DD_APM_INSTRUMENTATION_DEBUG");
     if (debug_env != NULL && strcmp(debug_env, "true") == 0)
@@ -24,7 +24,7 @@ static void debug_print(const char *message)
 {
     if (debug_enabled && message != NULL)
     {
-        fprintf(stderr, message);
+        fprintf(stderr, "%s", message);
     }
 }
 
@@ -60,6 +60,7 @@ int dd_preload_disarm_alarm(dd_preload_alarm_ctx_t *alarm_ctx)
     res = sigaction(SIGALRM, &alarm_ctx->old_sigaction, NULL);
     if (res < 0)
     {
+        // todo debug
         return res;
     }
     return 0;
@@ -108,7 +109,7 @@ dd_preload_buf_t dd_preload_read_to_end(int reader_fd)
     size_t buf_capacity = 4096, buf_len = 0;
     char *buf = malloc(buf_capacity);
 
-    int bytes_read = 0;
+    ssize_t bytes_read = 0;
     while (true)
     {
         bytes_read = read(reader_fd, &buf[buf_len], buf_capacity - buf_len);
@@ -132,7 +133,7 @@ dd_preload_buf_t dd_preload_spawn_with_stdout(char *file, char **args, char **en
 {
     int res = 0;
     int pipes[2] = {0};
-    res = pipe(&pipes);
+    res = pipe(pipes);
     if (res < 0)
     {
         return (dd_preload_buf_t){
@@ -149,7 +150,7 @@ dd_preload_buf_t dd_preload_spawn_with_stdout(char *file, char **args, char **en
             .buf_len = -1,
         };
     }
-    if (fork == 0)
+    if (fork_pid == 0)
     {
         // We are the fork
         dd_preload_execve_process(file, args, envs, pipes);
@@ -178,7 +179,7 @@ dd_preload_buf_t dd_preload_spawn_with_stdout(char *file, char **args, char **en
             .buf_len = -1,
         };
     }
-    dd_preload_buf_t buf = dd_preload_read_to_end(pipe_reader);
+    dd_preload_buf_t buf = dd_preload_read_to_end(pipe_writer);
     res = dd_preload_disarm_alarm(&alarm_ctx);
     if (res < 0)
     {
@@ -205,7 +206,7 @@ int dd_preload_get_pid(char *out_pid_str, ssize_t out_pid_len)
     }
 
     char stat_buffer[512] = {0};
-    int stat_buffer_read = read(stat_fd, stat_buffer, sizeof(stat_buffer) - 1);
+    ssize_t stat_buffer_read = read(stat_fd, stat_buffer, sizeof(stat_buffer) - 1);
     if (stat_buffer_read < 0)
     {
         return -1;
@@ -237,7 +238,7 @@ dd_preload_buf_t dd_preload_run_process(void)
     int res = -1;
 
     char pid_str[32] = {0};
-    res = dd_preload_get_pid(&pid_str, sizeof(pid_str) - 1);
+    res = dd_preload_get_pid(pid_str, sizeof(pid_str) - 1);
     if (res < -1)
     {
         return (dd_preload_buf_t){
@@ -247,65 +248,171 @@ dd_preload_buf_t dd_preload_run_process(void)
     }
 
     char **args = {
-        &pid_str,
+        pid_str,
         NULL,
     };
     char **envs = {
         NULL,
     };
-    return dd_preload_spawn_with_stdout(INJECT_PROCESS_PATH, args, envs);
+    char *path = INJECT_PROCESS_PATH;
+    return dd_preload_spawn_with_stdout(path, args, envs);
 }
 
-char dd_preload_get(dd_preload_buf_t buf, size_t idx) {
-    if (idx >= buf.buf_len) {
+char dd_preload_get(dd_preload_buf_t buf, size_t idx)
+{
+    if (idx >= buf.buf_len)
+    {
         // TODO return err
         return 0;
     }
     return buf.buf[idx];
 }
 
-char* dd_preload_slice(dd_preload_buf_t buf, size_t idx, size_t slice_len) {
-    if (idx + slice_len >= buf.buf_len) {
+char *dd_preload_slice(dd_preload_buf_t buf, size_t idx, size_t slice_len)
+{
+    if (idx + slice_len >= buf.buf_len)
+    {
         // TODO return err
         return 0;
     }
     return &buf.buf[idx];
 }
 
-int dd_preload_read_array_length(dd_preload_buf_t buf, int offset) {
-    char type_marker = dd_preload_get(buf, offset);
-    int array_len = 0;
-    if (0x80 <= type_marker || type_marker <= 0x8f) {
-        array_len = type_marker & 0b1111;
-    } else if (type_marker == 0xdc)
-    {
-        offset += 1;
-        char* len = dd_preload_slice(buf, offset, 2);
-        array_len = len[0] << 8 + len[1];
-    } else if (type_marker == 0xdd)
-    {
-       offset += 1;
-       char* len = dd_preload_slice(buf, offset, 4);
-        array_len = len[0] << 24 + len[1] << 16 + len[2] << 8 + len[3];
-    } else {
-        // todo err
-    }
-    return array_len;
+int dd_preload_decode_u16(dd_preload_buf_t buf, size_t offset, u_int16_t *out)
+{
+    char *len = dd_preload_slice(buf, offset, 2);
+    *out = ((u_int16_t)(len[0]) << 8) + (u_int16_t)(len[1]);
+    return offset + 2;
 }
 
+int dd_preload_decode_u32(dd_preload_buf_t buf, size_t offset, u_int32_t *out)
+{
+    char *len = dd_preload_slice(buf, offset, 4);
+    *out = (u_int32_t)(len[0]) << 24 + (u_int32_t)(len[1]) << 16 + (u_int32_t)(len[2]) << 8 + (u_int32_t)(len[3]);
+    return offset + 4;
+}
 
-void dd_preload_set_envs(dd_preload_buf_t buf) {
-    // TODO read array length.
-    // Iterate over envs
-    // Parse map with key and value
-    // call setenv with each item
+size_t dd_preload_mp_read_array_length(dd_preload_buf_t buf, size_t offset, size_t *array_len)
+{
+    char type_marker = dd_preload_get(buf, offset);
+    offset += 1;
+    if (0x80 <= type_marker && type_marker <= 0x8f)
+    {
+        *array_len = type_marker & 0b1111;
+    }
+    else if (type_marker == 0xdc)
+    {
+        u_int16_t len = 0;
+        offset = dd_preload_decode_u16(buf, offset, &len);
+        *array_len = len;
+    }
+    else if (type_marker == 0xdd)
+    {
+        u_int32_t len = 0;
+        offset = dd_preload_decode_u32(buf, offset, &len);
+        *array_len = len;
+    }
+    else
+    {
+        // todo err
+    }
+
+    return offset;
+}
+
+size_t dd_preload_mp_read_str_len(dd_preload_buf_t buf, size_t offset, size_t *str_len)
+{
+    char type_marker = dd_preload_get(buf, offset);
+    offset += 1;
+    if (0x90 <= type_marker && type_marker <= 0x9f)
+    {
+        *str_len = type_marker & 0b1111;
+    }
+    else if (type_marker == 0xda)
+    {
+        u_int16_t len = 0;
+        offset = dd_preload_decode_u16(buf, offset, &len);
+        *str_len = len;
+    }
+    else if (type_marker == 0xdb)
+    {
+        u_int32_t len = 0;
+        offset = dd_preload_decode_u32(buf, offset, &len);
+        *str_len = len;
+    }
+    else
+    {
+        // todo err
+    }
+    return offset;
+}
+
+size_t dd_preload_mp_read_env_item(dd_preload_buf_t buf, size_t offset, char **out_key, char **out_value)
+{
+    char type_marker = dd_preload_get(buf, offset);
+    offset += 1;
+    // Check a map with two items
+    if (type_marker >> 4 == 0b1000 && type_marker & 0b1111 == 2)
+    {
+        // todo err
+    }
+    for (int i = 0; i < 2; i++)
+    {
+        size_t key_len = 0;
+        offset = dd_preload_mp_read_str_len(buf, offset, &key_len);
+        if (key_len != 1)
+        {
+            // todo err
+        }
+        char key = dd_preload_get(buf, offset);
+        offset += 1;
+
+        size_t value_len = 0;
+        offset = dd_preload_mp_read_str_len(buf, offset, &value_len);
+        char *value = dd_preload_slice(buf, offset, key_len);
+        offset += value_len;
+
+        if (key == 'k')
+        {
+            *out_key = value;
+        }
+        else if (key == 'v')
+        {
+            *out_value = value;
+        }
+        else
+        {
+            // todo err
+        }
+    }
+}
+
+void dd_preload_set_envs(dd_preload_buf_t buf)
+{
+    size_t offset = 0;
+    size_t array_len = 0;
+    offset = dd_preload_mp_read_array_length(buf, offset, &array_len);
+    // todo err
+    for (size_t i = 0; i < array_len; i++)
+    {
+        char *env_key = NULL;
+        char *env_value = NULL;
+        offset = dd_preload_mp_read_env_item(buf, offset, &env_key, &env_value);
+        // todo err
+
+        if (env_key != NULL && env_value != NULL)
+        {
+            setenv(env_key, env_value, 1);
+        }
+    }
 }
 
 static void __attribute__((constructor)) init_datadog(void)
 {
     setup_debugging();
     dd_preload_buf_t stdout = dd_preload_run_process();
-    if (stdout.buf_len <0) {
+    if (stdout.buf_len < 0)
+    {
         // TODO print err
         return;
     }
