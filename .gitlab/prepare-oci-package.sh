@@ -17,7 +17,7 @@ if [ -z "${ARCH}" ]; then
   exit_error
 fi
 
-echo -n "$INJECT_VERSION-1" > version
+echo -n "$INJECT_VERSION" > version
 
 export BASE_APM_PATH="/opt/datadog-packages/datadog-apm-inject/$INJECT_VERSION-1"
 export BINARY_INSTALL_PATH="$BASE_APM_PATH/inject"
