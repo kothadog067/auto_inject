@@ -1,0 +1,4 @@
+---
+fixes:
+  - |
+    ``semodule`` has been added to the deny list.
