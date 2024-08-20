@@ -121,14 +121,14 @@ func TestExtractServiceMetadata(t *testing.T) {
 			cmdline: []string{
 				"java", "-Xmx4000m", "-Xms4000m", "-XX:ReservedCodeCacheSize=256m", "com.datadog.example.HelloWorld",
 			},
-			expectedServiceTag: "HelloWorld",
+			expectedServiceTag: "com.datadog.example.HelloWorld",
 		},
 		{
 			name: "java kafka",
 			cmdline: []string{
 				"java", "-Xmx4000m", "-Xms4000m", "-XX:ReservedCodeCacheSize=256m", "kafka.Kafka",
 			},
-			expectedServiceTag: "Kafka",
+			expectedServiceTag: "kafka.Kafka",
 		},
 		{
 			name: "java parsing for org.apache projects with cassandra as the service",
@@ -145,7 +145,7 @@ func TestExtractServiceMetadata(t *testing.T) {
 			cmdline: []string{
 				"/home/dd/my java dir/java", "com.dog.cat",
 			},
-			expectedServiceTag: "cat",
+			expectedServiceTag: "com.dog.cat",
 		}, {
 			name: "node js with package.json not present",
 			cmdline: []string{
@@ -273,7 +273,7 @@ func TestExtractServiceMetadata(t *testing.T) {
 				"-Dweblogic.home=/u01/oracle/wlserver/server",
 				"weblogic.Server"},
 			envs:                       []string{"PWD=testdata/weblogic"},
-			expectedServiceTag:         "Server",
+			expectedServiceTag:         "weblogic.Server",
 			expectedAdditionalServices: []string{"my_context", "sample4", "some_context_root"},
 		},
 		{

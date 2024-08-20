@@ -53,12 +53,6 @@ func (jd javaDetector) detect(args []string) (ServiceMetadata, bool) {
 						return NewServiceMetadata(arg[:idx], additionalNames...), true
 					}
 				}
-
-				if idx := strings.LastIndex(arg, "."); idx != -1 && idx+1 < len(arg) {
-					// take just the class name without the package
-					return NewServiceMetadata(arg[idx+1:], additionalNames...), true
-				}
-
 				return NewServiceMetadata(arg, additionalNames...), true
 			}
 		}
