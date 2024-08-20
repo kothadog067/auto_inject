@@ -15,7 +15,7 @@ services:
     image: ghcr.io/datadog/dd-apm-test-agent/ddapm-test-agent:latest
     platform: linux/amd64
     environment:
-    - SNAPSHOT_CI=0
+    - SNAPSHOT_CI=1
     volumes:
       - ./snapshots:/snapshots
     ports:
