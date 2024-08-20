@@ -5,12 +5,14 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Deserialize;
 
-use libc::{c_char, c_int};
+use libc::{c_char, c_int, getppid};
 use nix::sys::signal::{sigaction, SaFlags, SigAction, SigHandler, SigSet, Signal};
 use nix::unistd::alarm;
+use rand::Rng;
 
 #[cfg(not(unix))]
 compile_error!("This platform is not supported.");
@@ -243,24 +245,105 @@ fn instrument_with_sigalarm(libc_version: *const c_char) {
         }
         Err(_e) => (),
     }
-    match env::var("DD_INSTRUMENT_SERVICE_WITH_APM") {
-        Ok(val) => {
-            if falsy(val.as_bytes()) {
-                debugln!("flag set, not injecting");
-                return;
-            }
-        }
-        Err(_e) => (),
-    }
+    setup_trace_envs();
 
     debugln!("waiting...");
     datadog_hook(libc_version);
     debugln!("done waiting!");
 }
 
+fn setup_trace_envs() {
+    if env::var("DD_TRACE_PROCESS").is_err() {
+        return;
+    }
+    if env::var("DD_TRACE_ID").is_err() {
+        let trace_id: u64 = rand::thread_rng().gen();
+        let trace_id_str = trace_id.to_string();
+        env::set_var("DD_TRACE_ID", trace_id_str);
+    }
+    match env::var("DD_PARENT_PID") {
+        Ok(_) => {
+            let parent_pid = unsafe { getppid() };
+            env::set_var("DD_PARENT_PID", parent_pid.to_string());
+        }
+        Err(_) => {
+            env::set_var("DD_PARENT_PID", "0");
+            debugln!("new root span");
+        }
+    }
+    set_time_env("DD_SPAN_START_TIME");
+}
+
+fn set_time_env(time_env: &str) {
+    let time_nanos = match SystemTime::now().duration_since(UNIX_EPOCH) {
+        Ok(duration) => duration.as_nanos(),
+        Err(_) => {
+            debugln!("System time is before the Unix epoch.");
+            return;
+        }
+    };
+    env::set_var(time_env, time_nanos.to_string());
+}
+
+fn post_process_span() {
+    match env::var("DD_APM_INSTRUMENTATION_DEBUG") {
+        Ok(val) => {
+            if !falsy(val.as_bytes()) {
+                unsafe {
+                    DEBUG_LEVEL = 1;
+                }
+                debugln!("debug mode enabled");
+            }
+        }
+        Err(_e) => (),
+    }
+    set_time_env("DD_SPAN_STOP_TIME");
+    let process_path = Path::new(INSTALL_PATH).join("inject").join("process");
+    let mut cmd = Command::new(process_path);
+    cmd.arg("trace").stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(if debug_enabled() {
+            Stdio::inherit()
+        } else {
+            Stdio::null()
+        });
+
+    let mut child = match cmd.spawn() {
+        Ok(child) => child,
+        Err(e) => {
+            debugln!("Failed to start process: {}", e);
+            return;
+        }
+    };
+    let exit_status = match child.wait() {
+        Ok(status) => status,
+        Err(e) => {
+            debugln!("Failed to wait on process: {}", e);
+            return;
+        }
+    };
+
+    if exit_status.success() {
+        debugln!("Process completed successfully.");
+    } else {
+        match exit_status.code() {
+            Some(code) => debugln!("Process exited with error code: {}", code),
+            None => debugln!("Process terminated by signal."),
+        }
+    }
+
+}
+
 #[no_mangle]
 pub fn instrument_datadog(libc_version: *const c_char) {
     let _ = std::panic::catch_unwind(|| {
         instrument_with_sigalarm(libc_version);
+    });
+}
+
+#[no_mangle]
+pub fn trace_datadog() {
+    let _ = std::panic::catch_unwind(|| {
+        post_process_span();
     });
 }
