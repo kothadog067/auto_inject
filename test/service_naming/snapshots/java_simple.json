@@ -1,0 +1,32 @@
+[[
+  {
+    "name": "trace.annotation",
+    "service": "simple.Server",
+    "resource": "Server$1.handle",
+    "trace_id": 0,
+    "span_id": 1,
+    "parent_id": 0,
+    "type": null,
+    "error": 0,
+    "meta": {
+      "_dd.injection.mode": "host",
+      "_dd.p.dm": "-1",
+      "_dd.p.tid": "66c4a46300000000",
+      "_dd.tracer_host": "966b83ce5eff",
+      "component": "trace",
+      "language": "jvm",
+      "runtime-id": "367c6fba-024d-4921-9cae-dbdf48722145",
+      "thread.name": "HTTP-Dispatcher"
+    },
+    "metrics": {
+      "_dd.agent_psr": 1.0,
+      "_dd.profiling.enabled": 0,
+      "_dd.top_level": 1,
+      "_dd.trace_span_attribute_schema": 0,
+      "_sampling_priority_v1": 1,
+      "process_id": 1,
+      "thread.id": 25
+    },
+    "duration": 646584,
+    "start": 1724163171760305710
+  }]]

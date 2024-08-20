@@ -1,0 +1,69 @@
+[[
+  {
+    "name": "servlet.request",
+    "service": "test-app",
+    "resource": "GET /payment-service/",
+    "trace_id": 0,
+    "span_id": 1,
+    "parent_id": 0,
+    "type": "web",
+    "error": 0,
+    "meta": {
+      "_dd.injection.mode": "host",
+      "_dd.p.dm": "-1",
+      "_dd.p.tid": "66c49e4200000000",
+      "_dd.tracer_host": "b3c53b4f3fe9",
+      "component": "tomcat-server",
+      "http.hostname": "localhost",
+      "http.method": "GET",
+      "http.route": "/payment-service/",
+      "http.status_code": "200",
+      "http.url": "http://localhost:8080/payment-service/",
+      "http.useragent": "curl/8.7.1",
+      "language": "jvm",
+      "peer.ipv4": "192.168.160.1",
+      "runtime-id": "38bbaa7a-6ac9-4d8d-a789-7b14252c4710",
+      "servlet.context": "/",
+      "servlet.path": "/payment-service/",
+      "span.kind": "server",
+      "thread.name": "http-nio-8080-exec-2"
+    },
+    "metrics": {
+      "_dd.agent_psr": 1.0,
+      "_dd.measured": 1,
+      "_dd.profiling.enabled": 0,
+      "_dd.top_level": 1,
+      "_dd.trace_span_attribute_schema": 0,
+      "_sampling_priority_v1": 1,
+      "peer.port": 37368,
+      "process_id": 1,
+      "thread.id": 33
+    },
+    "duration": 11773375,
+    "start": 1724161602796192672
+  },
+     {
+       "name": "spring.handler",
+       "service": "test-app",
+       "resource": "TestController.paymentService",
+       "trace_id": 0,
+       "span_id": 2,
+       "parent_id": 1,
+       "type": "web",
+       "error": 0,
+       "meta": {
+         "_dd.injection.mode": "host",
+         "_dd.p.tid": "66c49e4200000000",
+         "component": "spring-web-controller",
+         "language": "jvm",
+         "span.kind": "server",
+         "thread.name": "http-nio-8080-exec-2"
+       },
+       "metrics": {
+         "_dd.measured": 1,
+         "_sampling_priority_v1": 1,
+         "thread.id": 33
+       },
+       "duration": 6903875,
+       "start": 1724161602800572255
+     }]]

@@ -22,5 +22,5 @@ curl -s "http://${AGENT_HOST:-localhost}:8126/test/session/start?test_session_to
 echo "Making $1 request"
 do_http_request
 sleep 2
-echo "Veryfing the collected traces against the snapshot"
-curl -s --fail "http://${AGENT_HOST:-localhost}:8126/test/session/snapshot?test_session_token=$1&ignores=meta.thread.name,metrics.thread.id,metrics.peer.port,metrics._sampling_priority_v1,meta.http.useragent,meta.component,meta.servlet.path,meta.servlet.context,meta.peer.ipv4,resource,meta.http.url,meta.peer.hostname,meta.env,meta.http.url,meta.http.hostname,metrics.record.queue_time_ms,meta._dd.tracer_host"
+echo "Verifying the collected traces against the snapshot"
+curl -s --fail-with-body "http://${AGENT_HOST:-localhost}:8126/test/session/snapshot?test_session_token=$1&ignores=meta.thread.name,metrics.thread.id,metrics.peer.port,metrics._sampling_priority_v1,meta.http.useragent,meta.component,meta.servlet.path,meta.servlet.context,meta.peer.ipv4,resource,meta.http.url,meta.peer.hostname,meta.env,meta.http.url,meta.http.hostname,metrics.record.queue_time_ms,meta._dd.tracer_host,meta._dd.base_service"
