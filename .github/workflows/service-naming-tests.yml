@@ -1,4 +1,4 @@
-name: Integration tests
+name: Service Naming Tests
 on:
   push:
 jobs:
