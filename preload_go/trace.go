@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -15,10 +16,12 @@ import (
 )
 
 type ProcInfo struct {
-	CommandLine []string
-	FileName    string
-	Pid         int
-	Ppid        int
+	CommandLine       []string
+	FileName          string
+	Pid               int
+	Ppid              int
+	FilePath          string
+	CommandWorkingDir string
 }
 
 func parseNullSeparatedList(data []byte) []string {
@@ -63,6 +66,15 @@ func getProcInfos(pid int) (procInfo ProcInfo, err error) {
 		procInfo.FileName = procInfo.FileName[1 : len(procInfo.FileName)-1]
 	}
 
+	procInfo.FilePath, err = filepath.EvalSymlinks(fmt.Sprintf("/proc/%d/exe", pid))
+	if err != nil {
+		return
+	}
+
+	procInfo.CommandWorkingDir, err = filepath.EvalSymlinks(fmt.Sprintf("/proc/%d/cwd", pid))
+	if err != nil {
+		return
+	}
 	return
 }
 
@@ -83,7 +95,6 @@ func getInt64FromEnv(varName string) (int64, error) {
 }
 
 func TraceCmd(args []string, logger *zap.Logger) error {
-	logger.Debug("trace command", zap.Strings("args", args), zap.Strings("envs", inEnvp))
 	traceId, err := getUint64FromEnv("DD_TRACE_ID")
 	if err != nil {
 		return err
@@ -117,10 +128,23 @@ func TraceCmd(args []string, logger *zap.Logger) error {
 		Duration: endTime - startTime,
 		Type:     "custom",
 		Metrics:  map[string]float64{"_dd.top_level": 1},
+		Meta: map[string]string{
+			"file_path":           procInfo.FilePath,
+			"command_working_dir": procInfo.CommandWorkingDir,
+			"command_line":        strings.Join(procInfo.CommandLine, " "),
+		},
 	}
-	traceBytes, err := json.Marshal(trace.Traces{trace.Trace{&span}})
-	http.Post("http://localhost:8126/v0.3/traces", "application/json", bytes.NewReader(traceBytes))
 
 	logger.Debug("span", zap.Any("span", span))
+	traceBytes, err := json.Marshal(trace.Traces{trace.Trace{&span}})
+	if err != nil {
+		return err
+	}
+	resp, err := http.Post("http://host.docker.internal:8126/v0.4/traces", "application/json", bytes.NewReader(traceBytes))
+	if err != nil {
+		return err
+	}
+	fmt.Println(resp)
+	fmt.Println(err)
 	return nil
 }
