@@ -33,6 +33,7 @@ default:
   tags: [ "arch:amd64" ]
   script:
     - export DD_TRACE_AGENT_URL=http://$TRACE_AGENT_URL
+    - export DD_APM_INSTRUMENTATION_DEBUG=true DD_TRACE_ID=$(shuf -i 1-100000 -n 1) DD_TRACE_PROCESS=true
     - DD_NO_AGENT_INSTALL=true DD_INSTALLER=true bash -c "$(curl -L https://install.datadoghq.com/scripts/install_script_agent7.sh)" && datadog-installer install "oci://docker.io/datadog/apm-inject-package-dev:0.15.1-research_trace_process-1-1"
     - cd preload_go
     - make install
