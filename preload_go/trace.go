@@ -12,6 +12,7 @@ import (
 
 	"go.uber.org/zap"
 
+	"github.com/datadog/preload_go/security"
 	"github.com/datadog/preload_go/trace"
 )
 
@@ -95,11 +96,12 @@ func getInt64FromEnv(varName string) (int64, error) {
 }
 
 func TraceCmd(args []string, logger *zap.Logger) error {
+	logger.Debug("env", zap.Any("env", security.FilterEnvs(os.Environ())))
 	traceId, err := getUint64FromEnv("DD_TRACE_ID")
 	if err != nil {
 		return err
 	}
-	parentId, err := getUint64FromEnv("DD_PARENT_ID")
+	parentId, err := getUint64FromEnv("DD_PARENT_PID")
 	if err != nil {
 		return err
 	}
