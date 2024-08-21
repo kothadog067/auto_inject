@@ -300,7 +300,9 @@ fn post_process_span() {
     set_time_env("DD_SPAN_STOP_TIME");
     let process_path = Path::new(INSTALL_PATH).join("inject").join("process");
     let mut cmd = Command::new(process_path);
-    cmd.arg("trace").stdin(Stdio::piped())
+    cmd.arg("trace")
+        .env("DD_SPAN_STOP_TIME", env::var("DD_SPAN_STOP_TIME").unwrap())
+        .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(if debug_enabled() {
             Stdio::inherit()
