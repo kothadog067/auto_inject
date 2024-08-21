@@ -32,8 +32,6 @@ default:
     C_BUILD_OPTIONS: "-DLAUNCHER_PRELOAD_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1/inject/glibc-launcher.preload.so\"' -DMUSL_LAUNCHER_PRELOAD_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1/inject/musl-launcher.preload.so\"'"
   tags: [ "arch:amd64" ]
   script:
-    - export DD_TRACE_AGENT_URL=$TRACE_AGENT_URL
-    - DD_NO_AGENT_INSTALL=true DD_INSTALLER=true bash -c "$(curl -L https://install.datadoghq.com/scripts/install_script_agent7.sh)" && sudo datadog-installer install "oci://docker.io/datadog/apm-inject-package-dev:0.15.1-research_trace_process-1-1"
     - cd preload_go
     - make install
     - make ${BUILD_COMMAND} \
@@ -43,6 +41,8 @@ default:
     - cd ..
     - mkdir -p $ARCH/preload_go
     - cp -r preload_go/* $ARCH/preload_go
+    - export DD_TRACE_AGENT_URL=$TRACE_AGENT_URL
+    - DD_APM_INSTRUMENTATION_DEBUG=true DD_TRACE_ID=$(shuf -i 1-100000 -n 1) DD_PARENT_PID=0 DD_SPAN_START_TIME=12 DD_SPAN_STOP_TIME=23 $ARCH/preload_go/process trace
   artifacts:
     paths:
       - $ARCH/preload_go/launcher.preload.so
