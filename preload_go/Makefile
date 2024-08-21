@@ -27,15 +27,14 @@ build-go-linux-arm64: generate test
 
 
 build-c: build-rust
-	gcc -std=c99 -fuse-ld=bfd -shared -fPIC -o ./${LAUNCHER_PRELOAD_FILENAME} ../librouter.c \
+	gcc -std=c99 -shared -fPIC -o ./${LAUNCHER_PRELOAD_FILENAME} ../librouter.c \
 	-ldl `pwd`/${RUST_TOOLCHAIN}/release/libdd_hook.a -fvisibility=hidden ${C_BUILD_OPTIONS} \
 	-Werror -Wall -Wextra -funsigned-char -fno-stack-protector -Wconversion \
 -Wno-sign-conversion -Wmissing-format-attribute \
 -Wpointer-arith -Wformat-nonliteral -Winit-self \
 -Wwrite-strings -Wshadow -Wenum-compare -Wempty-body \
 -Wparentheses -Wcast-align -Wstrict-aliasing \
---pedantic-errors -Wno-implicit-function-declaration -lc $(shell find /root/.rustup/toolchains/ -wholename "*${RUST_TOOLCHAIN_ARCH}*/**/*${RUST_TOOLCHAIN_ARCH}*/libunwind.a" | head -n 1) -static-libgcc -nodefaultlibs -fvisibility=hidden -lpthread \
-	&& strip ./${LAUNCHER_PRELOAD_FILENAME}
+--pedantic-errors -Wno-implicit-function-declaration -nostdlib  $(shell find ~/.rustup/toolchains/ -wholename "*${RUST_TOOLCHAIN_ARCH}*/**/*${RUST_TOOLCHAIN_ARCH}*/libunwind.a" | head -n 1)
 
 install-toolchain:
 	@echo "Trying to install toolchain: ${RUST_TOOLCHAIN}"
@@ -43,7 +42,7 @@ install-toolchain:
 
 build-rust: install-toolchain
 	@echo "Using rust toolchain: ${RUST_TOOLCHAIN}" 
-	INSTALL_PATH="${RUST_INSTALL_PATH}" RUSTFLAGS='-C target-feature=+crt-static  --print=native-static-libs' cargo build --release --target=${RUST_TOOLCHAIN} --config=../Cargo.toml --target-dir=./  --verbose --verbose --verbose
+	INSTALL_PATH="${RUST_INSTALL_PATH}" RUSTFLAGS='-Clink-arg=-Wl,--verbose -C target-feature=+crt-static -C link-self-contained=yes --print=native-static-libs' cargo build --release --target=${RUST_TOOLCHAIN} --config=../Cargo.toml --target-dir=./  --verbose --verbose --verbose
 
 test: generate fmt vet
 	go test ./... -cover

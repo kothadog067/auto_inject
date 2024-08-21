@@ -203,7 +203,6 @@ def test_arguments_envs(base_image, build_base):
 def alpine_image_gcc(alpine_version):
     return f"""
 FROM alpine:{alpine_version}
-RUN ln -s /lib/ld-musl-x86_64.so.1 /usr/lib/ld-linux-x86-64.so.2
 """
 
 
