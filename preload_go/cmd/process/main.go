@@ -119,6 +119,12 @@ func main() {
 			logger.Error("error handling entrypoint telemetry", zap.Error(err))
 			exitCode = 1
 		}
+	case "trace":
+		err := preload_go.TraceCmd(os.Args, logger)
+		if err != nil {
+			logger.Error("error tracing processes", zap.Error(err))
+			exitCode = 1
+		}
 	default:
 		logger.Error("unknown subcommand", zap.String("cmd", cmd))
 	}
