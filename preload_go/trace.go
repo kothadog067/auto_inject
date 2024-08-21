@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -142,11 +143,39 @@ func TraceCmd(args []string, logger *zap.Logger) error {
 	if err != nil {
 		return err
 	}
-	resp, err := http.Post("http://host.docker.internal:8126/v0.4/traces", "application/json", bytes.NewReader(traceBytes))
-	if err != nil {
-		return err
+
+	agentURL := agentURLFromEnv(logger)
+
+	switch agentURL.Scheme {
+	case "unix":
+		return sendToUnixSocket(agentURL.Path, traceBytes)
+	default:
+		resp, err := http.Post(agentURL.String()+"/v0.4/traces", "application/json", bytes.NewReader(traceBytes))
+		if err != nil {
+			return err
+		}
+		defer resp.Body.Close()
 	}
-	fmt.Println(resp)
-	fmt.Println(err)
+	return nil
+}
+
+func sendToUnixSocket(socketPath string, traceBytes []byte) error {
+	client := &http.Client{Transport: &http.Transport{
+		Dial: func(_, _ string) (net.Conn, error) {
+			return net.Dial("unix", socketPath)
+		},
+	}}
+	targetURL := "http://unused/v0.4/traces"
+	req, err := http.NewRequest("POST", targetURL, bytes.NewReader(traceBytes))
+	if err != nil {
+		return fmt.Errorf("Error creating request: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return fmt.Errorf("Error sending request: %w:", err)
+	}
+	defer resp.Body.Close()
 	return nil
 }
