@@ -35,11 +35,11 @@ onboarding_tests_installer:
       allow_failure: false
   variables:
     ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e # Exclude Ubuntu 18 machines (only used in the nightly build)
-    SCENARIO: INSTALLER_AUTO_INJECTION
     DD_INSTALLER_INJECTOR_VERSION: pipeline-${CI_PIPELINE_ID}
   parallel:
       matrix:
         - TEST_LIBRARY: [java]
+          SCENARIO: [INSTALLER_AUTO_INJECTION, SIMPLE_INSTALLER_AUTO_INJECTION]
           ONBOARDING_FILTER_WEBLOG:
             - test-app-java
             - test-app-java-container
@@ -47,20 +47,24 @@ onboarding_tests_installer:
             - test-app-java-alpine-libgcc
             - test-app-java-buildpack
         - TEST_LIBRARY: [python]
+          SCENARIO: [INSTALLER_AUTO_INJECTION, SIMPLE_INSTALLER_AUTO_INJECTION]
           ONBOARDING_FILTER_WEBLOG:
             - test-app-python
             - test-app-python-container
             - test-app-python-alpine-libgcc
         - TEST_LIBRARY: [dotnet]
+          SCENARIO: [INSTALLER_AUTO_INJECTION, SIMPLE_INSTALLER_AUTO_INJECTION]
           ONBOARDING_FILTER_WEBLOG:
             - test-app-dotnet
             - test-app-dotnet-container
         - TEST_LIBRARY: [nodejs]
+          SCENARIO: [INSTALLER_AUTO_INJECTION, SIMPLE_INSTALLER_AUTO_INJECTION]
           ONBOARDING_FILTER_WEBLOG:
             - test-app-nodejs
             - test-app-nodejs-container
             - test-app-nodejs-alpine-libgcc
         - TEST_LIBRARY: [ruby]
+          SCENARIO: [INSTALLER_AUTO_INJECTION, SIMPLE_INSTALLER_AUTO_INJECTION]
           ONBOARDING_FILTER_WEBLOG:
             - test-app-ruby
             - test-app-ruby-container
