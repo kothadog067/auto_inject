@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/datadog/preload_go/telemetry"
@@ -260,32 +261,14 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: IgnoreTypeBuiltin}
 	}
 
-	// APMON-1234: if there's a generated service name, see if there's an override provided service name
-	if props.ServiceNameSource == ServiceNameSourceGenerated {
-		// merge ddname and names to make the generated name key
-		key := props.ServiceProps.DDName
-		if len(props.ServiceProps.Names) > 0 {
-			key = key + "-" + strings.Join(props.ServiceProps.Names, "-")
-		}
-		// see if there's a provided value
-		if provided, ok := serviceNameConfig.Mapping[key]; ok {
-			props.ServiceProps.DDName = provided
-			props.ServiceNameSource = ServiceNameSourceServerProvided
-		}
-	}
-
-	// remove the generated service name if we shouldn't generate one
-	if props.ServiceNameSource == ServiceNameSourceGenerated && !lp.GenerateDDService(pi.Args, pi.Envs) {
-		props.ServiceProps.DDName = ""
-		props.ServiceNameSource = ServiceNameSourceUnprovided
-	}
-
 	var cfgEnvs []string
 	cfgEnvs, err = config.Build(lp)
 	if err != nil {
 		cle.Logger.Debug("error building initial env", zap.Error(err))
 		return ProcessInfoResult{}, fmt.Errorf("error building env for library support: %w", err)
 	}
+
+	props = maybeAdjustNames(props, serviceNameConfig, lp, pi)
 
 	// add any found DD_ENV, DD_SERVICE, DD_VERSION
 	if props.ServiceProps.DDName != "" {
@@ -315,6 +298,31 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		Found:        true,
 		EnvsToUpdate: newEnvs,
 	}, nil
+}
+
+func maybeAdjustNames(props ConfigProps, serviceNameConfig ServiceNameConfig, lp LangProcessor, pi ProcessInfo) ConfigProps {
+	// APMON-1234: if there's a generated service name, see if there's an override provided service name
+	if props.ServiceNameSource == ServiceNameSourceGenerated {
+		// merge ddname and names to make the generated name key
+		key := props.ServiceProps.DDName
+		if len(props.ServiceProps.Names) > 0 {
+			// no idea if this was already sorted, so re-sort
+			slices.Sort(props.ServiceProps.Names)
+			key = key + "-" + strings.Join(props.ServiceProps.Names, "-")
+		}
+		// see if there's a provided value
+		if provided, ok := serviceNameConfig.Mapping[key]; ok {
+			props.ServiceProps.DDName = provided
+			props.ServiceNameSource = ServiceNameSourceServerProvided
+		}
+	}
+
+	// remove the generated service name if we shouldn't generate one
+	if props.ServiceNameSource == ServiceNameSourceGenerated && !lp.GenerateDDService(pi.Args, pi.Envs) {
+		props.ServiceProps.DDName = ""
+		props.ServiceNameSource = ServiceNameSourceUnprovided
+	}
+	return props
 }
 
 func BuildDDInjectionEnabled(props ConfigProps) string {

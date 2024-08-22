@@ -59,3 +59,237 @@ func Test_updateEnvs(t *testing.T) {
 		})
 	}
 }
+
+type testLangProcessor struct {
+	LangProcessor
+	generateDDService func(args []string, envs []string) bool
+}
+
+func (t testLangProcessor) GenerateDDService(args []string, envs []string) bool {
+	return t.generateDDService(args, envs)
+}
+
+func Test_maybeAdjustNames(t *testing.T) {
+	data := []struct {
+		name              string
+		props             ConfigProps
+		serviceNameConfig ServiceNameConfig
+		generateDDService func(args []string, envs []string) bool
+		pi                ProcessInfo
+		expectedProps     ConfigProps
+	}{
+		{
+			name: "no_map_use_generated",
+			props: ConfigProps{
+				ServiceProps: ServiceProps{
+					DDName: "generated_name",
+					Names:  nil,
+				},
+				ServiceNameSource: ServiceNameSourceGenerated,
+			},
+			serviceNameConfig: ServiceNameConfig{
+				Mapping: map[string]string{},
+			},
+			generateDDService: func(args []string, envs []string) bool {
+				return true
+			},
+			pi: ProcessInfo{
+				Args: nil,
+				Envs: nil,
+			},
+			expectedProps: ConfigProps{
+				ServiceProps: ServiceProps{
+					DDName: "generated_name",
+					Names:  nil,
+				},
+				ServiceNameSource: ServiceNameSourceGenerated,
+			},
+		},
+		{
+			name: "map_use_generated",
+			props: ConfigProps{
+				ServiceProps: ServiceProps{
+					DDName: "generated_name",
+					Names:  nil,
+				},
+				ServiceNameSource: ServiceNameSourceGenerated,
+			},
+			serviceNameConfig: ServiceNameConfig{
+				Mapping: map[string]string{
+					"other_generated_name": "other_server_provided_name",
+				},
+			},
+			generateDDService: func(args []string, envs []string) bool {
+				return true
+			},
+			pi: ProcessInfo{
+				Args: nil,
+				Envs: nil,
+			},
+			expectedProps: ConfigProps{
+				ServiceProps: ServiceProps{
+					DDName: "generated_name",
+					Names:  nil,
+				},
+				ServiceNameSource: ServiceNameSourceGenerated,
+			},
+		},
+		{
+			name: "map_use_server",
+			props: ConfigProps{
+				ServiceProps: ServiceProps{
+					DDName: "generated_name",
+					Names:  nil,
+				},
+				ServiceNameSource: ServiceNameSourceGenerated,
+			},
+			serviceNameConfig: ServiceNameConfig{
+				Mapping: map[string]string{
+					"generated_name": "server_provided_name",
+				},
+			},
+			generateDDService: func(args []string, envs []string) bool {
+				return true
+			},
+			pi: ProcessInfo{
+				Args: nil,
+				Envs: nil,
+			},
+			expectedProps: ConfigProps{
+				ServiceProps: ServiceProps{
+					DDName: "server_provided_name",
+					Names:  nil,
+				},
+				ServiceNameSource: ServiceNameSourceServerProvided,
+			},
+		},
+		{
+			name: "map_use_server_multi_service",
+			props: ConfigProps{
+				ServiceProps: ServiceProps{
+					DDName: "generated_name",
+					Names:  []string{"service_b", "service_a"},
+				},
+				ServiceNameSource: ServiceNameSourceGenerated,
+			},
+			serviceNameConfig: ServiceNameConfig{
+				Mapping: map[string]string{
+					"generated_name-service_a-service_b": "server_provided_name",
+				},
+			},
+			generateDDService: func(args []string, envs []string) bool {
+				return true
+			},
+			pi: ProcessInfo{
+				Args: nil,
+				Envs: nil,
+			},
+			expectedProps: ConfigProps{
+				ServiceProps: ServiceProps{
+					DDName: "server_provided_name",
+					Names:  []string{"service_a", "service_b"},
+				},
+				ServiceNameSource: ServiceNameSourceServerProvided,
+			},
+		},
+		{
+			name: "map_use_generated_multi_service",
+			props: ConfigProps{
+				ServiceProps: ServiceProps{
+					DDName: "generated_name",
+					Names:  []string{"service_b", "service_a", "service_c"},
+				},
+				ServiceNameSource: ServiceNameSourceGenerated,
+			},
+			serviceNameConfig: ServiceNameConfig{
+				Mapping: map[string]string{
+					"generated_name-service_a-service_b": "server_provided_name",
+				},
+			},
+			generateDDService: func(args []string, envs []string) bool {
+				return true
+			},
+			pi: ProcessInfo{
+				Args: nil,
+				Envs: nil,
+			},
+			expectedProps: ConfigProps{
+				ServiceProps: ServiceProps{
+					DDName: "generated_name",
+					Names:  []string{"service_a", "service_b", "service_c"},
+				},
+				ServiceNameSource: ServiceNameSourceGenerated,
+			},
+		},
+		{
+			name: "map_use_nothing_multi_service",
+			props: ConfigProps{
+				ServiceProps: ServiceProps{
+					DDName: "generated_name",
+					Names:  []string{"service_b", "service_a", "service_c"},
+				},
+				ServiceNameSource: ServiceNameSourceGenerated,
+			},
+			serviceNameConfig: ServiceNameConfig{
+				Mapping: map[string]string{
+					"generated_name-service_a-service_b": "server_provided_name",
+				},
+			},
+			generateDDService: func(args []string, envs []string) bool {
+				return false
+			},
+			pi: ProcessInfo{
+				Args: nil,
+				Envs: nil,
+			},
+			expectedProps: ConfigProps{
+				ServiceProps: ServiceProps{
+					DDName: "",
+					Names:  []string{"service_a", "service_b", "service_c"},
+				},
+				ServiceNameSource: ServiceNameSourceUnprovided,
+			},
+		},
+		{
+			name: "map_use_provided_multi_service",
+			props: ConfigProps{
+				ServiceProps: ServiceProps{
+					DDName: "provided_name",
+					Names:  []string{"service_b", "service_a", "service_c"},
+				},
+				ServiceNameSource: ServiceNameSourceProvided,
+			},
+			serviceNameConfig: ServiceNameConfig{
+				Mapping: map[string]string{
+					"generated_name-service_a-service_b": "server_provided_name",
+				},
+			},
+			generateDDService: func(args []string, envs []string) bool {
+				return false
+			},
+			pi: ProcessInfo{
+				Args: nil,
+				Envs: nil,
+			},
+			expectedProps: ConfigProps{
+				ServiceProps: ServiceProps{
+					DDName: "provided_name",
+					// the names aren't sorted in this case
+					Names: []string{"service_b", "service_a", "service_c"},
+				},
+				ServiceNameSource: ServiceNameSourceProvided,
+			},
+		},
+	}
+	for _, d := range data {
+		tlp := testLangProcessor{
+			generateDDService: d.generateDDService,
+		}
+		t.Run(d.name, func(t *testing.T) {
+			props := maybeAdjustNames(d.props, d.serviceNameConfig, tlp, d.pi)
+			if diff := cmp.Diff(d.expectedProps, props); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
+}
