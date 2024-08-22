@@ -7,6 +7,7 @@
 /usr/bin/flex
 /usr/bin/gcc
 /usr/bin/gmake
+/usr/bin/hostinfo
 /usr/bin/m4
 /usr/bin/make
 /usr/bin/newaliases
@@ -20,6 +21,8 @@
 /usr/lib/openssh/sftp-server
 /usr/lib/snapd/snapd
 /usr/lib/update-notifier/update-motd-updates-available
+/usr/local/bin/grep
+/usr/local/bin/mkdir
 /usr/local/sbin/dpkg-query
 /usr/local/sbin/gcc
 /usr/local/sbin/grep
@@ -53,6 +56,7 @@ usr/libexec/grepconf.sh
 /usr/bin/rkhunter
 /usr/share/rkhunter/scripts/readlink.sh
 #tiger
+/usr/lib/tiger/bin/realpath
 /usr/lib/tiger/scripts/check_accounts
 /usr/lib/tiger/scripts/check_aliases
 /usr/lib/tiger/scripts/check_anonftp
