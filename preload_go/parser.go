@@ -78,13 +78,22 @@ type ProcessInfoResult struct {
 	SendTelemetry func()
 }
 
+type ServiceNameSource int
+
+const (
+	ServiceNameSourceUnprovided ServiceNameSource = iota
+	ServiceNameSourceProvided
+	ServiceNameSourceGenerated
+	ServiceNameSourceServerProvided
+)
+
 type ConfigProps struct {
-	Env                  string
-	ServiceProps         ServiceProps
-	Version              string
-	ProcessProps         ProcessProps
-	ContainerProps       ContainerProps
-	ServiceNameGenerated bool
+	Env               string
+	ServiceProps      ServiceProps
+	Version           string
+	ProcessProps      ProcessProps
+	ContainerProps    ContainerProps
+	ServiceNameSource ServiceNameSource
 }
 
 type ServiceProps struct {
@@ -113,6 +122,7 @@ type Processor struct {
 	Logger            *zap.Logger
 	CLE               CommandLineEvaluator
 	ConfigPropsFinder ConfigPropsFinder
+	ServiceNameConfig ServiceNameConfig
 }
 
 // Parser finds the configuration for the launched Process. It takes in a ProcessInfo that contains the
@@ -124,7 +134,7 @@ func (p Processor) Parser(ctx context.Context, pi ProcessInfo) (ProcessInfoResul
 	if err != nil {
 		return ProcessInfoResult{}, fmt.Errorf("error in parser finding service name and env: %w", err)
 	}
-	pir, err := p.CLE.Process(ctx, props, pi, p.Config)
+	pir, err := p.CLE.Process(ctx, props, pi, p.Config, p.ServiceNameConfig)
 	return pir, err
 }
 
@@ -166,9 +176,11 @@ func (u USMConfigPropsFinder) FindEnvAndService(pi ProcessInfo) (ConfigProps, er
 			props.ServiceProps.DDName = meta.Name
 			props.ServiceProps.ConfigKey = meta.GetServiceKey()
 			props.ServiceProps.Names = meta.AdditionalNames
+			// todo should we still have this test, since we now have the GenerateDDService method?
+			// todo it will cause problems with APMON-1234
 			if len(props.ServiceProps.DDName) > 0 && len(props.ServiceProps.Names) == 0 {
 				// can only infer a service name if we are not in multiservice case
-				props.ServiceNameGenerated = true
+				props.ServiceNameSource = ServiceNameSourceGenerated
 			}
 		}
 		u.Logger.Debug("usm name", zap.String("service_name", props.ServiceProps.DDName), zap.Strings("additional_services", props.ServiceProps.Names))

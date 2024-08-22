@@ -97,6 +97,8 @@ func main() {
 	// load the legacy library configuration, if used
 	cfg.LibraryConfig = preload_go.GetLegacyLibraryConfig(logger)
 
+	cfg.ServiceNameConfig = preload_go.GetServiceNameConfig(logger)
+
 	if len(os.Args) < 2 {
 		logger.Error("should have at least 1 arg (subcommand); exiting")
 		exitCode = 1

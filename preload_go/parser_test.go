@@ -111,7 +111,7 @@ func TestUSM_FindEnvAndService(t *testing.T) {
 					Path: "/usr/bin/sudo",
 					Args: []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
 				},
-				ServiceNameGenerated: true,
+				ServiceNameSource: ServiceNameSourceGenerated,
 			},
 		},
 		{
@@ -130,7 +130,7 @@ func TestUSM_FindEnvAndService(t *testing.T) {
 					Path: "/usr/bin/sudo",
 					Args: []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
 				},
-				ServiceNameGenerated: false,
+				ServiceNameSource: ServiceNameSourceUnprovided,
 			},
 		},
 	}

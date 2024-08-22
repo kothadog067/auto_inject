@@ -69,6 +69,7 @@ func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.
 			Env:               cfg.Env,
 			GenerateDDService: cfg.GenerateDDService,
 		},
+		ServiceNameConfig: cfg.ServiceNameConfig,
 	}
 	updates, err := p.Parser(ctx, ProcessInfo{Libc: libc, FileName: inFilename, Args: inArgs, Envs: inEnvp})
 	defer func() {

@@ -16,6 +16,10 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+type ServiceNameConfig struct {
+	Mapping map[string]string
+}
+
 // LibraryConfig holds the tracer properties managed by Local and Remote LibraryConfig
 type LibraryConfig struct {
 	OverrideEnvVars bool `yaml:"-"`       // don't include in output
@@ -44,6 +48,7 @@ type LibraryConfig struct {
 const (
 	maxFileSize             = 100 * 1024 // 100K
 	LegacyLibraryConfigPath = "/etc/datadog-agent/inject/tracer.yaml"
+	apmServiceNameFilePath  = "/opt/datadog-agent/run/service_name_config.yaml"
 )
 
 type NamedConfig struct {
@@ -93,6 +98,9 @@ type InjectionConfig struct {
 	//
 	// An image that doesn't match any list configuration uses the default config.
 	ImageConfigs []NamedConfig `yaml:"image_configs"`
+
+	// Mapping of generated service names to server-provided service names
+	ServiceNameConfig ServiceNameConfig `yaml:"-"`
 }
 
 func getDefaultConfig() InjectionConfig {
@@ -197,4 +205,22 @@ func ConfigureLogger(cfg InjectionConfig) (*zap.Logger, error) {
 	logCfg.Level = zap.NewAtomicLevelAt(level)
 	logCfg.OutputPaths = cfg.OutputPaths
 	return logCfg.Build()
+}
+
+func GetServiceNameConfig(l *zap.Logger) ServiceNameConfig {
+	data, err := readFile(apmServiceNameFilePath)
+	if err != nil {
+		// no need to log an error if the file is not present
+		if !errors.Is(err, os.ErrNotExist) {
+			l.Warn("error reading service name config", zap.Error(err))
+		}
+		return ServiceNameConfig{Mapping: map[string]string{}}
+	}
+	mapping := make(map[string]string)
+	err = yaml.Unmarshal(data, &mapping)
+	if err != nil {
+		l.Warn("error parsing service name config", zap.Error(err))
+		return ServiceNameConfig{Mapping: map[string]string{}}
+	}
+	return ServiceNameConfig{Mapping: mapping}
 }

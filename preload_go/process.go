@@ -200,7 +200,7 @@ func (cle CommandLineEvaluator) FlushTelemetry(ctx context.Context) {
 	}
 }
 
-func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, pi ProcessInfo, config LibraryConfig) (res ProcessInfoResult, err error) {
+func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, pi ProcessInfo, config LibraryConfig, serviceNameConfig ServiceNameConfig) (res ProcessInfoResult, err error) {
 	info := telemetry.TelemetryInfo{
 		Si: telemetry.ServiceInfo{
 			Service: props.ServiceProps.ConfigKey,
@@ -260,10 +260,24 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: IgnoreTypeBuiltin}
 	}
 
+	// APMON-1234: if there's a generated service name, see if there's an override provided service name
+	if props.ServiceNameSource == ServiceNameSourceGenerated {
+		// merge ddname and names to make the generated name key
+		key := props.ServiceProps.DDName
+		if len(props.ServiceProps.Names) > 0 {
+			key = key + "-" + strings.Join(props.ServiceProps.Names, "-")
+		}
+		// see if there's a provided value
+		if provided, ok := serviceNameConfig.Mapping[key]; ok {
+			props.ServiceProps.DDName = provided
+			props.ServiceNameSource = ServiceNameSourceServerProvided
+		}
+	}
+
 	// remove the generated service name if we shouldn't generate one
-	if !lp.GenerateDDService(pi.Args, pi.Envs) {
+	if props.ServiceNameSource == ServiceNameSourceGenerated && !lp.GenerateDDService(pi.Args, pi.Envs) {
 		props.ServiceProps.DDName = ""
-		props.ServiceNameGenerated = false
+		props.ServiceNameSource = ServiceNameSourceUnprovided
 	}
 
 	var cfgEnvs []string
@@ -312,8 +326,14 @@ func BuildDDInjectionEnabled(props ConfigProps) string {
 	injected := make([]string, 0, 4)
 	// can't get this far without injecting the tracer
 	injected = append(injected, "tracer")
-	if props.ServiceNameGenerated {
+	switch props.ServiceNameSource {
+	case ServiceNameSourceUnprovided, ServiceNameSourceProvided:
+		// set nothing
+	case ServiceNameSourceGenerated:
 		injected = append(injected, "service_name")
+	case ServiceNameSourceServerProvided:
+		injected = append(injected, "server_service_name")
+
 	}
 	return "DD_INJECTION_ENABLED=" + strings.Join(injected, ",")
 }

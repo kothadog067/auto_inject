@@ -44,7 +44,7 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 		return ConfigUpdates{}, err
 	}
 
-	pir, err := d.CLE.Process(ctx, props, pi, d.Cfg.LibraryConfig)
+	pir, err := d.CLE.Process(ctx, props, pi, d.Cfg.LibraryConfig, d.Cfg.ServiceNameConfig)
 	defer func() {
 		if pir.SendTelemetry != nil {
 			pir.SendTelemetry()
@@ -296,7 +296,7 @@ func maybeAddVars(props preload_go.ConfigProps, vars []string) []string {
 	if !hasVersion && props.Version != "" {
 		out = append(out, "DD_VERSION="+props.Version)
 	}
-	if props.ServiceNameGenerated {
+	if props.ServiceNameSource != preload_go.ServiceNameSourceUnprovided {
 		out = append(out, preload_go.BuildDDInjectionEnabled(props))
 	}
 	return out
