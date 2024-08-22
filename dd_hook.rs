@@ -271,18 +271,6 @@ fn setup_trace_envs() {
             debugln!("new root span");
         }
     }
-    set_time_env("DD_SPAN_START_TIME");
-}
-
-fn set_time_env(time_env: &str) {
-    let time_nanos = match SystemTime::now().duration_since(UNIX_EPOCH) {
-        Ok(duration) => duration.as_nanos(),
-        Err(_) => {
-            debugln!("System time is before the Unix epoch.");
-            return;
-        }
-    };
-    env::set_var(time_env, time_nanos.to_string());
 }
 
 fn post_process_span() {
@@ -297,11 +285,9 @@ fn post_process_span() {
         }
         Err(_e) => (),
     }
-    set_time_env("DD_SPAN_STOP_TIME");
     let process_path = Path::new(INSTALL_PATH).join("inject").join("process");
     let mut cmd = Command::new(process_path);
     cmd.arg("trace")
-        .env("DD_SPAN_STOP_TIME", env::var("DD_SPAN_STOP_TIME").unwrap())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(if debug_enabled() {

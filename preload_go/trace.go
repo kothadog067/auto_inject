@@ -10,11 +10,17 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go/security"
 	"github.com/datadog/preload_go/trace"
+)
+
+const (
+	// https://github.com/tklauser/go-sysconf/blob/main/sysconf_linux.go#L18-L25
+	_SYSTEM_CLK_TCK = 100
 )
 
 type ProcInfo struct {
@@ -24,6 +30,10 @@ type ProcInfo struct {
 	Ppid              int
 	FilePath          string
 	CommandWorkingDir string
+	StartTimeNs       int64
+	DurationNs        int64
+	SystemTimeNs      int64
+	UserTimeNs        int64
 }
 
 func parseNullSeparatedList(data []byte) []string {
@@ -41,6 +51,32 @@ func getStats(pid int) ([]string, error) {
 		return nil, err
 	}
 	return strings.Split(string(bytes), " "), nil
+}
+
+func getBootTime() (int64, error) {
+	btimeFile := "/proc/stat"
+	data, err := os.ReadFile(btimeFile)
+	if err != nil {
+		return 0, err
+	}
+
+	lines := strings.Split(string(data), "\n")
+	for _, line := range lines {
+		if strings.HasPrefix(line, "btime") {
+			fields := strings.Fields(line)
+			if len(fields) < 2 {
+				return 0, fmt.Errorf("invalid btime format")
+			}
+			btime, err := strconv.ParseInt(fields[1], 10, 64)
+			if err != nil {
+				return 0, err
+			}
+
+			return btime, nil
+		}
+	}
+
+	return 0, fmt.Errorf("btime not found")
 }
 
 func getProcInfos(pid int) (procInfo ProcInfo, err error) {
@@ -77,6 +113,28 @@ func getProcInfos(pid int) (procInfo ProcInfo, err error) {
 	if err != nil {
 		return
 	}
+
+	// TODO on kernels <= 2.6, the start time is in jiffies
+	startTime, err := strconv.ParseInt(stats[21], 10, 64)
+	if err != nil {
+		return
+	}
+	btime, err := getBootTime()
+	if err != nil {
+		return
+	}
+	procInfo.StartTimeNs = (startTime * 1e9 / _SYSTEM_CLK_TCK) + btime*1e9
+	procInfo.DurationNs = time.Now().UnixNano() - procInfo.StartTimeNs
+	utime, err := strconv.ParseInt(stats[13], 10, 64)
+	if err != nil {
+		return
+	}
+	procInfo.UserTimeNs = int64(utime * 1e9 / _SYSTEM_CLK_TCK)
+	stime, err := strconv.ParseInt(stats[14], 10, 64)
+	if err != nil {
+		return
+	}
+	procInfo.SystemTimeNs = int64(stime * 1e9 / _SYSTEM_CLK_TCK)
 	return
 }
 
@@ -88,14 +146,6 @@ func getUint64FromEnv(varName string) (uint64, error) {
 	return strconv.ParseUint(id, 10, 64)
 }
 
-func getInt64FromEnv(varName string) (int64, error) {
-	id := os.Getenv(varName)
-	if id == "" {
-		return 0, fmt.Errorf("missing %s", varName)
-	}
-	return strconv.ParseInt(id, 10, 64)
-}
-
 func TraceCmd(args []string, logger *zap.Logger) error {
 	logger.Debug("env", zap.Any("env", security.FilterEnvs(os.Environ())))
 	traceId, err := getUint64FromEnv("DD_TRACE_ID")
@@ -103,14 +153,6 @@ func TraceCmd(args []string, logger *zap.Logger) error {
 		return err
 	}
 	parentId, err := getUint64FromEnv("DD_PARENT_PID")
-	if err != nil {
-		return err
-	}
-	startTime, err := getInt64FromEnv("DD_SPAN_START_TIME")
-	if err != nil {
-		return err
-	}
-	endTime, err := getInt64FromEnv("DD_SPAN_STOP_TIME")
 	if err != nil {
 		return err
 	}
@@ -127,10 +169,14 @@ func TraceCmd(args []string, logger *zap.Logger) error {
 		Service:  procInfo.FileName,
 		Name:     procInfo.FileName,
 		Resource: procInfo.FileName,
-		Start:    startTime,
-		Duration: endTime - startTime,
+		Start:    procInfo.StartTimeNs,
+		Duration: procInfo.DurationNs,
 		Type:     "custom",
-		Metrics:  map[string]float64{"_dd.top_level": 1},
+		Metrics: map[string]float64{
+			"_dd.top_level": 1,
+			"cpu.system_ms": float64(procInfo.SystemTimeNs) / 1e6,
+			"cpu.user_ms":   float64(procInfo.UserTimeNs) / 1e6,
+		},
 		Meta: map[string]string{
 			"file_path":           procInfo.FilePath,
 			"command_working_dir": procInfo.CommandWorkingDir,
