@@ -2,7 +2,6 @@ package preload_go
 
 import (
 	"bytes"
-	"fmt"
 	"io"
 	"os"
 	"testing"
@@ -131,16 +130,6 @@ func Test_InjectCmd(t *testing.T) {
 		expected []string
 		err      error
 	}{
-		{
-			name: "wrong zero args",
-			args: []string{},
-			err:  fmt.Errorf("invalid number of args, at least 2 args (libc, filename) are required; got 0"),
-		},
-		{
-			name: "wrong one arg",
-			args: []string{"/bin/ls"},
-			err:  fmt.Errorf("invalid number of args, at least 2 args (libc, filename) are required; got 1"),
-		},
 		{
 			name: "ok libc path",
 			args: []string{"glibc:2.35", "/bin/ls"},

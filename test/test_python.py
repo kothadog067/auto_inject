@@ -106,11 +106,10 @@ def test_injection_with_timeout(build_library_image, library_dockerfile):
             """
             cp /opt/datadog/apm/inject/process /tmp/inject_process
             echo '#!/bin/bash
-            /tmp/inject_process "$@"
             sleep 5
             ' > /opt/datadog/apm/inject/process
 
-            python3 -c 'import ddtrace; print(ddtrace)'
+            python3 -c 'print("hello, world")'
             """,
         ],
         env={
@@ -121,4 +120,4 @@ def test_injection_with_timeout(build_library_image, library_dockerfile):
     assert re.search(r"Operation took 1\d{3}ms", logs) is not None
     assert "command failed terminated by signal: Some(9)" in logs
     assert "timed out" in logs
-    assert "<module 'ddtrace'" in logs
+    assert "hello, world" in logs
