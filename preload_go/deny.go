@@ -2992,6 +2992,7 @@ var denyCmds = map[string]bool{
 	"chkutmp":           true,
 	"ifpromisc":         true,
 	"emctl":             true,
+	"semodule":          true,
 }
 
 var denyPatterns = []string{

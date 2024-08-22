@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+
 	"go.uber.org/zap"
 
 	"github.com/google/go-cmp/cmp"
@@ -1378,6 +1380,123 @@ func Test_PHPLanguageSupport(t *testing.T) {
 			if diff := cmp.Diff(result, d.out); diff != "" {
 				t.Error(diff)
 			}
+		})
+	}
+}
+
+func Test_DotnetCoreCLR(t *testing.T) {
+	data := []struct {
+		name    string
+		version string
+		il      string
+		os      string
+		libc    string
+		arch    string
+		res     string
+		err     error
+	}{
+		{
+			name:    "bad version",
+			version: "fadslkfsdl",
+			err:     fmt.Errorf("invalid .NET version: fadslkfsdl"),
+		},
+		{
+			name:    "pre-2.56.0 musl arm64 (unsupported)",
+			version: "2.55.10",
+			il:      "/some/path",
+			os:      "linux",
+			libc:    "musl",
+			arch:    "arm64",
+			err:     fmt.Errorf("unsupported .NET/libc architecture"),
+		},
+		{
+			name:    "post-2.56.0 musl arm64 (unsupported)",
+			version: "2.56.0",
+			il:      "/some/path",
+			os:      "linux",
+			libc:    "musl",
+			arch:    "arm64",
+			err:     fmt.Errorf("unsupported .NET/libc architecture"),
+		},
+		{
+			name:    "pre-2.56.0 musl amd64",
+			version: "2.55.10",
+			il:      "/some/path",
+			os:      "linux",
+			libc:    "musl",
+			arch:    "x64",
+			res:     "/some/path/Datadog.Trace.ClrProfiler.Native.so",
+		},
+		{
+			name:    "post-2.56.0 musl amd64",
+			version: "2.56.0",
+			il:      "/some/path",
+			os:      "linux",
+			libc:    "musl",
+			arch:    "x64",
+			res:     "/some/path/linux-musl-x64/Datadog.Trace.ClrProfiler.Native.so",
+		},
+		{
+			name:    "pre-2.56.0 glibc amd64",
+			version: "2.55.10",
+			il:      "/some/path",
+			os:      "linux",
+			libc:    "glibc",
+			arch:    "x64",
+			res:     "/some/path/Datadog.Trace.ClrProfiler.Native.so",
+		},
+		{
+			name:    "post-2.56.0 glibc arm64",
+			version: "2.60.0",
+			il:      "/some/path",
+			os:      "linux",
+			libc:    "glibc",
+			arch:    "arm64",
+			res:     "/some/path/linux-arm64/Datadog.Trace.ClrProfiler.Native.so",
+		},
+		{
+			name:    "post-3.0 glibc amd64",
+			version: "3.5.0",
+			il:      "/some/path",
+			os:      "linux",
+			libc:    "glibc",
+			arch:    "x64",
+			res:     "/some/path/Datadog.Trace.ClrProfiler.Native.so",
+		},
+		{
+			name:    "post-3.0 musl amd64",
+			version: "3.5.0",
+			il:      "/some/path",
+			os:      "linux",
+			libc:    "musl",
+			arch:    "x64",
+			res:     "/some/path/Datadog.Trace.ClrProfiler.Native.so",
+		},
+		{
+			name:    "post-3.0 musl arm64 (unsupported)",
+			version: "3.5.0",
+			il:      "/some/path",
+			os:      "linux",
+			libc:    "musl",
+			arch:    "arm64",
+			err:     fmt.Errorf("unsupported .NET/libc architecture"),
+		},
+		{
+			name:    "Missing version (assume root folder)",
+			version: "",
+			il:      "/some/path",
+			os:      "linux",
+			libc:    "glibc",
+			arch:    "x64",
+			res:     "/some/path/Datadog.Trace.ClrProfiler.Native.so",
+		},
+	}
+
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			res, err := dotNetCoreCLRProfilerPath(d.version, d.il, d.os, d.libc, d.arch)
+			assert.Equal(t, d.err, err)
+			assert.Equal(t, d.res, res)
 		})
 	}
 }

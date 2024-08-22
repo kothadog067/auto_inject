@@ -17,9 +17,9 @@ if [ -z "${ARCH}" ]; then
   exit_error
 fi
 
-echo -n "$INJECT_VERSION-1" > version
+echo -n "$INJECT_VERSION" > version
 
-export BASE_APM_PATH="/opt/datadog-packages/datadog-apm-inject/$INJECT_VERSION-1"
+export BASE_APM_PATH="/opt/datadog-packages/datadog-apm-inject/$INJECT_VERSION"
 export BINARY_INSTALL_PATH="$BASE_APM_PATH/inject"
 export UNIX_DOMAIN_SOCKET_PATH_DIR="$BINARY_INSTALL_PATH/run"
 # shellcheck disable=SC2034

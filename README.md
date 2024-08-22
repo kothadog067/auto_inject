@@ -120,3 +120,14 @@ The script will create a gitlab-ci-build.yml file with the correct INJECT_VERSIO
 ## Algorithms for service name detection
 
 A detailed description is available [here](service_name_detection.md)
+
+
+## Release notes
+This project follows semver. Bug fixes, breaking changes, new features, etc must be accompanied by a release note. To generate a release note:
+
+```
+pip install reno
+reno new <short-description-of-change>
+```
+
+document the changes in the generated file, remove the irrelevant sections and commit the release note with the change.
