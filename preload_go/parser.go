@@ -208,6 +208,5 @@ func (l LibC) AtLeastVersion(min string) bool {
 	if err != nil {
 		return false
 	}
-
 	return curVer.GreaterThanOrEqual(minVer)
 }
