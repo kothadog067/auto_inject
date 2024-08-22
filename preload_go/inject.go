@@ -99,24 +99,14 @@ func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.
 	return nil
 }
 
-type Env struct {
-	Key   []byte `msgpack:"k"`
-	Value []byte `msgpack:"v"`
-}
-
-type ProcessOutput struct {
-	Envs []Env `msgpack:"envs"`
-}
+type ProcessOutput [][2][]byte
 
 func convertEnvVarsToProcessOutput(envVars []EnvVar) ProcessOutput {
-	envs := make([]Env, len(envVars))
+	envs := make([][2][]byte, len(envVars))
 	for i, ev := range envVars {
-		envs[i] = Env{
-			Key:   []byte(ev.Key),
-			Value: []byte(ev.Value),
-		}
+		envs[i] = [2][]byte{[]byte(ev.Key), []byte(ev.Value)}
 	}
-	return ProcessOutput{Envs: envs}
+	return envs
 }
 
 func writeProcessOutput(w io.Writer, envs []EnvVar) error {

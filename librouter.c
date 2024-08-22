@@ -8,65 +8,91 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <signal.h>
+#include <errno.h>
 
-static int debug_enabled = 0;
+struct dd_preload_ctx_t
+{
+    // debug flag
+    int is_debug;
+    // error flag, not zero if we encountered an error
+    int is_error;
+    // A static string describing the error. It
+    const char *error;
+} typedef dd_preload_ctx_t;
 
-static void setup_debugging(void)
+void dd_preload_ctx_set_errno(dd_preload_ctx_t *ctx)
+{
+    ctx->is_error = 1;
+    ctx->error = strerror(errno);
+}
+
+static int dd_preload_is_falsy(const char *str)
+{
+    return strcmp(str, "false") || strcmp(str, "FALSE") || strcmp(str, "0") || strcmp(str, "n") || strcmp(str, "N");
+}
+
+static int dd_preload_is_debug(void)
 {
     const char *debug_env = getenv("DD_APM_INSTRUMENTATION_DEBUG");
-    if (debug_env != NULL && strcmp(debug_env, "true") == 0)
-    {
-        debug_enabled = 1;
-    }
+    return debug_env != NULL && !dd_preload_is_falsy(debug_env);
 }
 
-static void debug_print(const char *message)
+static bool dd_preload_is_enabled(void)
 {
-    if (debug_enabled && message != NULL)
+    const char *enabled_env = getenv("DD_INSTRUMENT_SERVICE_WITH_APM");
+    return enabled_env == NULL || !dd_preload_is_falsy(enabled_env);
+}
+
+static void dd_preload_debug_print(dd_preload_ctx_t *ctx, const char *message)
+{
+    if (ctx->is_debug && message != NULL)
     {
-        fprintf(stderr, "%s", message);
+        fprintf(stderr, "%s\n", message);
     }
 }
 
-struct dd_preload_alarm_ctx
+struct dd_preload_alarm
 {
     struct sigaction old_sigaction;
     struct itimerval old_itimerval;
-} typedef dd_preload_alarm_ctx_t;
+} typedef dd_preload_alarm_t;
 
-int dd_preload_setup_alarm(dd_preload_alarm_ctx_t *alarm_ctx, int timeout_ms)
+static void dd_preload_setup_alarm(dd_preload_ctx_t *ctx, dd_preload_alarm_t *alarm, int timeout_ms)
 {
     int res = 0;
     struct sigaction new_action = {0};
     sigemptyset(&new_action.sa_mask);
 
-    res = sigaction(SIGALRM, &new_action, &alarm_ctx->old_sigaction);
+    res = sigaction(SIGALRM, &new_action, &alarm->old_sigaction);
     if (res < 0)
     {
-        return res;
+        dd_preload_ctx_set_errno(ctx);
+        return;
     }
     struct itimerval itimerval = {0};
     itimerval.it_value.tv_sec = timeout_ms / 1000;
     itimerval.it_value.tv_usec = (timeout_ms % 1000) * 1000;
 
-    return setitimer(ITIMER_REAL, &itimerval, &alarm_ctx->old_itimerval);
-}
-
-int dd_preload_disarm_alarm(dd_preload_alarm_ctx_t *alarm_ctx)
-{
-    int res = 0;
-
-    // Restore previous signal handler
-    res = sigaction(SIGALRM, &alarm_ctx->old_sigaction, NULL);
+    res = setitimer(ITIMER_REAL, &itimerval, &alarm->old_itimerval);
     if (res < 0)
     {
-        // todo debug
-        return res;
+        dd_preload_ctx_set_errno(ctx);
+        return;
     }
-    return 0;
 }
 
-void dd_preload_execve_process(char *file, char **args, char **envs, int stdout_pipes[2])
+static void dd_preload_disarm_alarm(dd_preload_ctx_t *ctx, dd_preload_alarm_t *alarm)
+{
+    // Restore previous signal handler
+    int res = sigaction(SIGALRM, &alarm->old_sigaction, NULL);
+    if (res < 0)
+    {
+        dd_preload_ctx_set_errno(ctx);
+        return;
+    }
+}
+
+static void dd_preload_execve_process(dd_preload_ctx_t *ctx, char *file, char **args, char **envs, int stdout_pipes[2])
 {
     int res = 0;
 
@@ -74,37 +100,46 @@ void dd_preload_execve_process(char *file, char **args, char **envs, int stdout_
     res = close(pipe_reader);
     if (res < 0)
     {
-        // todo debug
+        dd_preload_ctx_set_errno(ctx);
         return;
     }
 
     res = dup2(pipe_writer, STDOUT_FILENO);
     if (res < 0)
     {
-        // todo debug
+        dd_preload_ctx_set_errno(ctx);
         return;
     }
     res = execve(file, args, envs);
     if (res < 0)
     {
-        // todo debug
+        dd_preload_ctx_set_errno(ctx);
         return;
     }
-    // todo we shouldn't here
 }
 
 typedef struct dd_preload_buf_t
 {
-    char *buf;
-    ssize_t buf_len;
+    char *data;
+    size_t len;
 } dd_preload_buf_t;
+
+// dd_preload_buf_to_str allocates a new char* with one extra character for the null
+// terminator and copy the buffer to this newly allocated string, with the null terminator
+static char *dd_preload_buf_to_str(dd_preload_buf_t buf)
+{
+    char *str = malloc(buf.len + 1);
+    memcpy(str, buf.data, buf.len);
+    str[buf.len] = 0;
+    return str;
+}
 
 // dd_preload_read_to_end reads from the buffer and returns a variable size buffer.
 // It reads until it reaches EOF, or the first error and returns what it has read until then.
 // The buffer capacity is doubled everytime length reaches capacity.
 //
-// In particular, it is interrupted by EINTR.
-dd_preload_buf_t dd_preload_read_to_end(int reader_fd)
+// In particular, it is interrupted by EINTR, and doesn't return an error in this case
+static dd_preload_buf_t dd_preload_read_to_end(int reader_fd)
 {
     size_t buf_capacity = 4096, buf_len = 0;
     char *buf = malloc(buf_capacity);
@@ -124,36 +159,42 @@ dd_preload_buf_t dd_preload_read_to_end(int reader_fd)
         }
     }
     return (dd_preload_buf_t){
-        .buf = buf,
-        .buf_len = buf_len,
+        .data = buf,
+        .len = buf_len,
     };
 }
 
-dd_preload_buf_t dd_preload_spawn_with_stdout(char *file, char **args, char **envs)
+static dd_preload_buf_t dd_preload_spawn_with_stdout(dd_preload_ctx_t *ctx, char *file, char **args, char **envs)
 {
     int res = 0;
     int pipes[2] = {0};
     res = pipe(pipes);
     if (res < 0)
     {
-        return (dd_preload_buf_t){
-            .buf = NULL,
-            .buf_len = -1,
-        };
+        dd_preload_ctx_set_errno(ctx);
+        return (dd_preload_buf_t){0};
     }
 
     pid_t fork_pid = fork();
     if (fork_pid < 0)
     {
-        return (dd_preload_buf_t){
-            .buf = NULL,
-            .buf_len = -1,
-        };
+        dd_preload_ctx_set_errno(ctx);
+        return (dd_preload_buf_t){0};
     }
     if (fork_pid == 0)
     {
         // We are the fork
-        dd_preload_execve_process(file, args, envs, pipes);
+        dd_preload_execve_process(ctx, file, args, envs, pipes);
+        dd_preload_debug_print(ctx, "executing the inject process failed");
+        if (ctx->is_error)
+        {
+            dd_preload_debug_print(ctx, "error: ");
+            dd_preload_debug_print(ctx, ctx->error);
+        }
+        else
+        {
+            dd_preload_debug_print(ctx, "no error flag set ???");
+        }
         // If we reach there we failed the execve.
         exit(1);
     }
@@ -162,260 +203,293 @@ dd_preload_buf_t dd_preload_spawn_with_stdout(char *file, char **args, char **en
     res = close(pipe_reader);
     if (res < 0)
     {
-        // todo debug
-        return (dd_preload_buf_t){
-            .buf = NULL,
-            .buf_len = -1,
-        };
+        dd_preload_ctx_set_errno(ctx);
+        close(pipe_writer);
+        return (dd_preload_buf_t){0};
     }
 
-    dd_preload_alarm_ctx_t alarm_ctx = {0};
-    res = dd_preload_setup_alarm(&alarm_ctx, 1000);
-    if (res < 0)
+    dd_preload_alarm_t alarm = {0};
+    dd_preload_setup_alarm(ctx, &alarm, 1000);
+    if (ctx->is_error)
     {
-        // todo debug
-        return (dd_preload_buf_t){
-            .buf = NULL,
-            .buf_len = -1,
-        };
+        return (dd_preload_buf_t){0};
     }
     dd_preload_buf_t buf = dd_preload_read_to_end(pipe_writer);
-    res = dd_preload_disarm_alarm(&alarm_ctx);
-    if (res < 0)
+    dd_preload_disarm_alarm(ctx, &alarm);
+    if (ctx->is_error)
     {
-        // todo debug but we continue because what can we do
+        dd_preload_debug_print(ctx, "error while disarming alarm");
+        dd_preload_debug_print(ctx, ctx->error);
+        // we continue because what can we do?
+        ctx->is_error = 0;
     }
-
     return buf;
-}
-
-// dd_preload_get_pid fetches the pid of the current process, and
-// copies it inside out_pid_str. If out_pid_len is not big enough it
-// returns an error.
-//
-// We parse the pid from /proc/self/stat , which should always be formatted as
-// "%pid (%binary_name) <other things>"
-// https://man7.org/linux/man-pages/man5/proc_pid_stat.5.html
-int dd_preload_get_pid(char *out_pid_str, ssize_t out_pid_len)
-{
-
-    int stat_fd = open("/proc/self/stat", O_RDONLY);
-    if (stat_fd < 0)
-    {
-        return -1;
-    }
-
-    char stat_buffer[512] = {0};
-    ssize_t stat_buffer_read = read(stat_fd, stat_buffer, sizeof(stat_buffer) - 1);
-    if (stat_buffer_read < 0)
-    {
-        return -1;
-    }
-
-    for (int i = 0; i < stat_buffer_read; i++)
-    {
-        if (stat_buffer[i] == '\0' || stat_buffer[i] == ' ')
-        {
-            break;
-        }
-        if (stat_buffer[i] < '0' || '9' < stat_buffer[i])
-        {
-            return -1;
-        }
-        if (i >= out_pid_len)
-        {
-            return -1;
-        }
-        out_pid_str[i] = stat_buffer[i];
-    }
-    return 0;
 }
 
 #define INJECT_PROCESS_PATH ""
 
-dd_preload_buf_t dd_preload_run_process(void)
+static dd_preload_buf_t dd_preload_run_process(dd_preload_ctx_t *ctx)
 {
-    int res = -1;
-
-    char pid_str[32] = {0};
-    res = dd_preload_get_pid(pid_str, sizeof(pid_str) - 1);
-    if (res < -1)
-    {
-        return (dd_preload_buf_t){
-            .buf = NULL,
-            .buf_len = -1,
-        };
-    }
-
-    char **args = {
-        pid_str,
+    char *path = (char *)INJECT_PROCESS_PATH;
+    char *args[2] = {
+        path,
         NULL,
     };
-    char **envs = {
+    char *envs[1] = {
         NULL,
     };
-    char *path = INJECT_PROCESS_PATH;
-    return dd_preload_spawn_with_stdout(path, args, envs);
+    return dd_preload_spawn_with_stdout(ctx, path, args, envs);
 }
 
-char dd_preload_get(dd_preload_buf_t buf, size_t idx)
+static char dd_preload_get(dd_preload_ctx_t *ctx, dd_preload_buf_t buf, size_t idx)
 {
-    if (idx >= buf.buf_len)
+    if (idx >= buf.len)
     {
-        // TODO return err
+        ctx->is_error = 1;
+        ctx->error = "out of bound buffer access";
         return 0;
     }
-    return buf.buf[idx];
+    return buf.data[idx];
 }
 
-char *dd_preload_slice(dd_preload_buf_t buf, size_t idx, size_t slice_len)
+static char *dd_preload_slice(dd_preload_ctx_t *ctx, dd_preload_buf_t buf, size_t idx, size_t slice_len)
 {
-    if (idx + slice_len >= buf.buf_len)
+    if (idx + slice_len >= buf.len)
     {
-        // TODO return err
+        ctx->is_error = 1;
+        ctx->error = "out of bound buffer slice";
+        return NULL;
+    }
+    return &buf.data[idx];
+}
+
+// dd_preload_decode_u16 reads a big endian encoded 2 byte unsigned integer
+static size_t dd_preload_decode_u16(dd_preload_ctx_t *ctx, dd_preload_buf_t buf, size_t offset, u_int16_t *out)
+{
+    const size_t width = 2;
+    char *len = dd_preload_slice(ctx, buf, offset, width);
+    if (ctx->is_error)
+    {
         return 0;
     }
-    return &buf.buf[idx];
+    for (size_t i = 0; i < width; i++)
+    {
+        *out <<= 8;
+        *out += (u_int16_t)(len[i]);
+    }
+    return offset + width;
 }
 
-int dd_preload_decode_u16(dd_preload_buf_t buf, size_t offset, u_int16_t *out)
+// dd_preload_decode_u16 reads a big endian encoded 4 byte unsigned integer
+static size_t dd_preload_decode_u32(dd_preload_ctx_t *ctx, dd_preload_buf_t buf, size_t offset, u_int32_t *out)
 {
-    char *len = dd_preload_slice(buf, offset, 2);
-    *out = ((u_int16_t)(len[0]) << 8) + (u_int16_t)(len[1]);
-    return offset + 2;
+    const size_t width = 4;
+    char *len = dd_preload_slice(ctx, buf, offset, width);
+    if (ctx->is_error)
+    {
+        return 0;
+    }
+    for (size_t i = 0; i < width; i++)
+    {
+        *out <<= 8;
+        *out += (u_int32_t)(len[i]);
+    }
+    return offset + width;
 }
 
-int dd_preload_decode_u32(dd_preload_buf_t buf, size_t offset, u_int32_t *out)
+// dd_preload_mp_read_array_length reads the length of a messagepack array
+// Byte range taken from https://github.com/msgpack/msgpack/blob/master/spec.md
+static size_t dd_preload_mp_read_array_length(dd_preload_ctx_t *ctx, dd_preload_buf_t buf, size_t offset, size_t *array_len)
 {
-    char *len = dd_preload_slice(buf, offset, 4);
-    *out = (u_int32_t)(len[0]) << 24 + (u_int32_t)(len[1]) << 16 + (u_int32_t)(len[2]) << 8 + (u_int32_t)(len[3]);
-    return offset + 4;
-}
-
-size_t dd_preload_mp_read_array_length(dd_preload_buf_t buf, size_t offset, size_t *array_len)
-{
-    char type_marker = dd_preload_get(buf, offset);
+    char type_marker = dd_preload_get(ctx, buf, offset);
+    if (ctx->is_error)
+    {
+        return 0;
+    }
     offset += 1;
     if (0x80 <= type_marker && type_marker <= 0x8f)
     {
-        *array_len = type_marker & 0b1111;
+        *array_len = type_marker & 0xf;
     }
     else if (type_marker == 0xdc)
     {
         u_int16_t len = 0;
-        offset = dd_preload_decode_u16(buf, offset, &len);
+        offset = dd_preload_decode_u16(ctx, buf, offset, &len);
+        if (ctx->is_error)
+        {
+            return 0;
+        }
         *array_len = len;
     }
     else if (type_marker == 0xdd)
     {
         u_int32_t len = 0;
-        offset = dd_preload_decode_u32(buf, offset, &len);
+        offset = dd_preload_decode_u32(ctx, buf, offset, &len);
+        if (ctx->is_error)
+        {
+            return 0;
+        }
         *array_len = len;
     }
     else
     {
-        // todo err
+        ctx->is_error = 1;
+        ctx->error = "unexpected type marker while reading array len";
+        return 0;
     }
 
     return offset;
 }
 
-size_t dd_preload_mp_read_str_len(dd_preload_buf_t buf, size_t offset, size_t *str_len)
+static size_t dd_preload_mp_read_bin_len(dd_preload_ctx_t *ctx, dd_preload_buf_t buf, size_t offset, size_t *str_len)
 {
-    char type_marker = dd_preload_get(buf, offset);
-    offset += 1;
-    if (0x90 <= type_marker && type_marker <= 0x9f)
+    char type_marker = dd_preload_get(ctx, buf, offset);
+    if (ctx->is_error)
     {
-        *str_len = type_marker & 0b1111;
+        return 0;
     }
-    else if (type_marker == 0xda)
+    offset += 1;
+    if (type_marker == 0xc4)
+    {
+        *str_len = dd_preload_get(ctx, buf, offset);
+        if (ctx->is_error)
+        {
+            return 0;
+        }
+        offset += 1;
+    }
+    else if (type_marker == 0xc5)
     {
         u_int16_t len = 0;
-        offset = dd_preload_decode_u16(buf, offset, &len);
+        offset = dd_preload_decode_u16(ctx, buf, offset, &len);
+        if (ctx->is_error)
+        {
+            return 0;
+        }
         *str_len = len;
     }
-    else if (type_marker == 0xdb)
+    else if (type_marker == 0xc6)
     {
         u_int32_t len = 0;
-        offset = dd_preload_decode_u32(buf, offset, &len);
+        offset = dd_preload_decode_u32(ctx, buf, offset, &len);
+        if (ctx->is_error)
+        {
+            return 0;
+        }
         *str_len = len;
     }
     else
     {
-        // todo err
+        ctx->is_error = 1;
+        ctx->error = "unexpected type marker while reading str len";
+        return 0;
     }
     return offset;
 }
 
-size_t dd_preload_mp_read_env_item(dd_preload_buf_t buf, size_t offset, char **out_key, char **out_value)
+// dd_preload_mp_read_env_item reads a tuple [key: str, value: str] and sets the out parameters to slices of the original buffer
+static size_t dd_preload_mp_read_env_item(dd_preload_ctx_t *ctx, dd_preload_buf_t buf, size_t offset, dd_preload_buf_t *out_key, dd_preload_buf_t *out_value)
 {
-    char type_marker = dd_preload_get(buf, offset);
-    offset += 1;
-    // Check a map with two items
-    if (type_marker >> 4 == 0b1000 && type_marker & 0b1111 == 2)
+    size_t env_tuple_len = 0;
+    offset = dd_preload_mp_read_array_length(ctx, buf, offset, &env_tuple_len);
+    if (ctx->is_error)
     {
-        // todo err
+        return 0;
+    }
+    if (env_tuple_len != 2)
+    {
+        ctx->is_error = 1;
+        ctx->error = "invalid env tuple length";
+        return 0;
     }
     for (int i = 0; i < 2; i++)
     {
-        size_t key_len = 0;
-        offset = dd_preload_mp_read_str_len(buf, offset, &key_len);
-        if (key_len != 1)
+        size_t str_len = 0;
+        offset = dd_preload_mp_read_bin_len(ctx, buf, offset, &str_len);
+        if (ctx->is_error)
         {
-            // todo err
+            return 0;
         }
-        char key = dd_preload_get(buf, offset);
-        offset += 1;
+        char *data = dd_preload_slice(ctx, buf, offset, str_len);
+        if (ctx->is_error)
+        {
+            return 0;
+        }
+        offset += str_len;
 
-        size_t value_len = 0;
-        offset = dd_preload_mp_read_str_len(buf, offset, &value_len);
-        char *value = dd_preload_slice(buf, offset, key_len);
-        offset += value_len;
-
-        if (key == 'k')
+        dd_preload_buf_t str_buf = {
+            .data = data,
+            .len = str_len,
+        };
+        if (i == 0)
         {
-            *out_key = value;
+            *out_key = str_buf;
         }
-        else if (key == 'v')
+        else if (i == 1)
         {
-            *out_value = value;
-        }
-        else
-        {
-            // todo err
+            *out_value = str_buf;
         }
     }
+    return offset;
 }
 
-void dd_preload_set_envs(dd_preload_buf_t buf)
+static void dd_preload_set_envs(dd_preload_ctx_t *ctx, dd_preload_buf_t buf)
 {
     size_t offset = 0;
     size_t array_len = 0;
-    offset = dd_preload_mp_read_array_length(buf, offset, &array_len);
-    // todo err
+    offset = dd_preload_mp_read_array_length(ctx, buf, offset, &array_len);
+    if (ctx->is_error)
+    {
+        return;
+    }
     for (size_t i = 0; i < array_len; i++)
     {
-        char *env_key = NULL;
-        char *env_value = NULL;
-        offset = dd_preload_mp_read_env_item(buf, offset, &env_key, &env_value);
-        // todo err
-
-        if (env_key != NULL && env_value != NULL)
+        dd_preload_buf_t key_buf = {0};
+        dd_preload_buf_t value_buf = {0};
+        offset = dd_preload_mp_read_env_item(ctx, buf, offset, &key_buf, &value_buf);
+        if (ctx->is_error)
         {
-            setenv(env_key, env_value, 1);
+            return;
         }
+
+        char *key = dd_preload_buf_to_str(key_buf);
+        char *value = dd_preload_buf_to_str(value_buf);
+        setenv(key, value, 1);
+        free(key);
+        free(value);
     }
 }
 
 static void __attribute__((constructor)) init_datadog(void)
 {
-    setup_debugging();
-    dd_preload_buf_t stdout = dd_preload_run_process();
-    if (stdout.buf_len < 0)
+    dd_preload_ctx_t ctx = {
+        .is_debug = 0,
+        .is_error = 0,
+        .error = NULL,
+    };
+
+    ctx.is_debug = dd_preload_is_debug();
+    dd_preload_debug_print(&ctx, "debug flag set, running injection");
+    if (!dd_preload_is_enabled())
     {
-        // TODO print err
+        dd_preload_debug_print(&ctx, "disabled flag set, not injecting");
         return;
     }
-    dd_preload_set_envs(stdout);
-    free(stdout.buf);
+
+    dd_preload_buf_t stdout = dd_preload_run_process(&ctx);
+    if (ctx.is_error)
+    {
+        dd_preload_debug_print(&ctx, "error while running inject process");
+        dd_preload_debug_print(&ctx, ctx.error);
+        free(stdout.data);
+        return;
+    }
+    dd_preload_set_envs(&ctx, stdout);
+    if (ctx.is_error)
+    {
+        dd_preload_debug_print(&ctx, "error while setting envs");
+        dd_preload_debug_print(&ctx, ctx.error);
+    }
+
+    free(stdout.data);
 }
