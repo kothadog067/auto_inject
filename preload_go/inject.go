@@ -15,14 +15,15 @@ import (
 
 func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.Logger) error {
 	ctx := context.Background()
-	if len(args) < 2 {
-		return fmt.Errorf("invalid number of args, at least 2 args (libc, filename) are required; got %d", len(args))
+	if len(args) < 1 {
+		return fmt.Errorf("invalid number of args, at least 1 args (filename) is required; got %d", len(args))
 	}
-	libc := LibC(args[0])
-	inFilename := args[1]
+	// todo
+	libc := LibC("2.17")
+	inFilename := args[0]
 	var inArgs []string
-	if len(args) > 2 {
-		inArgs = args[2:]
+	if len(args) > 1 {
+		inArgs = args[1:]
 	}
 	processOutputWriter := os.Stdout
 

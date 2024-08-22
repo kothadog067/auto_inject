@@ -134,21 +134,17 @@ func Test_InjectCmd(t *testing.T) {
 		{
 			name: "wrong zero args",
 			args: []string{},
-			err:  fmt.Errorf("invalid number of args, at least 2 args (libc, filename) are required; got 0"),
+			err:  fmt.Errorf("invalid number of args, at least 1 args (filename) is required; got 0"),
 		},
+
 		{
-			name: "wrong one arg",
+			name: "ok path",
 			args: []string{"/bin/ls"},
-			err:  fmt.Errorf("invalid number of args, at least 2 args (libc, filename) are required; got 1"),
-		},
-		{
-			name: "ok libc path",
-			args: []string{"glibc:2.35", "/bin/ls"},
 			err:  nil,
 		},
 		{
-			name: "ok libc path args",
-			args: []string{"glibc:2.35", "/bin/ls", "-lah", "/tmp"},
+			name: "ok path args",
+			args: []string{"/bin/ls", "-lah", "/tmp"},
 			err:  nil,
 		},
 	}
@@ -170,12 +166,12 @@ func Test_writeFile(t *testing.T) {
 		{
 			name:        "all_fields",
 			outEnvp:     []EnvVar{{Key: "x", Value: "y"}, {Key: "r", Value: "w"}},
-			expectedOut: "\x81\xa4envs\x92\x82\xa1k\xc4\x01x\xa1v\xc4\x01y\x82\xa1k\xc4\x01r\xa1v\xc4\x01w",
+			expectedOut: "\x92\x92\xc4\x01x\xc4\x01y\x92\xc4\x01r\xc4\x01w",
 		},
 		{
 			name:        "no_env",
 			outEnvp:     nil,
-			expectedOut: "\x81\xa4envs\x90",
+			expectedOut: "\x90",
 		},
 	}
 	for _, d := range data {

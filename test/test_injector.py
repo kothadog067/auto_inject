@@ -120,9 +120,7 @@ def test_timeout(base_image, build_base):
         },
     )
     logs = logs.decode()
-    assert re.search(r"Operation took 1\d{3}ms", logs) is not None
-    assert "command failed terminated by signal: Some(9)" in logs
-    assert "timed out" in logs
+    assert "[datadog_preload_hook] inject process killed by signal 9" in logs
     assert "/opt/datadog/apm/inject/process" in logs
 
 
@@ -940,6 +938,7 @@ def test_injection(
     # Run the command and capture the output
     logs = build_library_image.run(cmd, env=env).decode().strip()
 
+    print(logs)
     # Sort the envs to make the diff more stable and easier to read
     actual_envs = sorted([e for e in logs.split("\n") if not _ignore_envs(e)])
     expected_envs = sorted([e for e in test.get("expected_env", [])])

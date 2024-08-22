@@ -129,7 +129,7 @@ ADD *.rs /src
 ADD *.c /src
 
 WORKDIR /src/preload_go
-ENV C_BUILD_OPTIONS="-DLAUNCHER_PRELOAD_PATH='\\"/opt/datadog/apm/inject/libdd_hook_rust.so\\"' -DMUSL_LAUNCHER_PRELOAD_PATH='\\"/opt/datadog/apm/inject/libdd_hook_rust_musl.so\\"'"
+ENV C_BUILD_OPTIONS="-DINSTALL_PATH='\\"/opt/datadog/apm\\"'"
 ENV RUST_INSTALL_PATH=/opt/datadog/apm
 ENV INSTALL_PATH=/opt/datadog/apm
 RUN make build-rust

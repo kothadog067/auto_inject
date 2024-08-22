@@ -2,7 +2,9 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"fmt"
+	"io"
 	"os"
 	"strconv"
 	"strings"
@@ -105,7 +107,27 @@ func main() {
 	cmd := os.Args[1]
 	switch cmd {
 	case "inject":
-		err := preload_go.InjectCmd(os.Args[2:], os.Environ(), cfg, logger)
+		parentCmd, err := getParentCmd()
+		if err != nil {
+			logger.Error("Failed to get parent cmd", zap.Error(err))
+			exitCode = 1
+			return
+		}
+		parentArgs, err := getParentArgs()
+		if err != nil {
+			logger.Error("Failed to get parent args", zap.Error(err))
+			exitCode = 1
+			return
+		}
+		parentArgs = append([]string{parentCmd}, parentArgs...)
+		parentEnvs, err := getParentEnvs()
+		if err != nil {
+			logger.Error("Failed to get parent envs", zap.Error(err))
+			exitCode = 1
+			return
+		}
+
+		err = preload_go.InjectCmd(parentArgs, parentEnvs, cfg, logger)
 		if err != nil {
 			logger.Error("error injecting", zap.Error(err))
 			exitCode = 1
@@ -122,4 +144,45 @@ func main() {
 	default:
 		logger.Error("unknown subcommand", zap.String("cmd", cmd))
 	}
+}
+
+func parseZeroSeparatedBytes(b []byte) []string {
+	strs := []string{}
+	for _, arg := range bytes.Split(b, []byte{0}) {
+		strs = append(strs, string(arg))
+	}
+	return strs
+}
+
+func getParentCmd() (string, error) {
+	ppid := os.Getppid()
+	return os.Readlink(fmt.Sprintf("/proc/%v/exe", ppid))
+}
+
+func getParentArgs() ([]string, error) {
+	ppid := os.Getppid()
+	parentArgFile, err := os.Open(fmt.Sprintf("/proc/%v/cmdline", ppid))
+	if err != nil {
+		return nil, err
+	}
+	defer parentArgFile.Close()
+	rawArgs, err := io.ReadAll(parentArgFile)
+	if err != nil {
+		return nil, err
+	}
+	return parseZeroSeparatedBytes(rawArgs), nil
+}
+
+func getParentEnvs() ([]string, error) {
+	ppid := os.Getppid()
+	parentEnvFile, err := os.Open(fmt.Sprintf("/proc/%v/environ", ppid))
+	if err != nil {
+		return nil, err
+	}
+	defer parentEnvFile.Close()
+	rawEnvs, err := io.ReadAll(parentEnvFile)
+	if err != nil {
+		return nil, err
+	}
+	return parseZeroSeparatedBytes(rawEnvs), nil
 }
