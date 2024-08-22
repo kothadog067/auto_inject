@@ -6,15 +6,15 @@ import (
     "github.com/bmatcuk/doublestar/v4"
 )
 
-var denyFullPath = map[string]bool{
+var denyFullPath = map[string]struct{}{
 {{- range .FullPathNames}}
-    "{{.}}": true,
+    "{{.}}": struct{}{},
 {{- end}}
 }
 
-var denyCmds = map[string]bool{
+var denyCmds = map[string]struct{}{
 {{- range .CmdNames}}
-    "{{.}}": true,
+    "{{.}}": struct{}{},
 {{- end}}
 }
 
@@ -24,14 +24,19 @@ var denyPatterns = []string{
 {{- end}}
 }
 
+// Deny returns true if we the given parameters should be excluded from injection.
+//
+// This function is auto-generated.
 func Deny(check string, args []string) bool {
-    if denyFullPath[check] {
+    if _, denied := denyFullPath[check]; denied {
         return true
     }
+
     procName := filepath.Base(check)
-    if denyCmds[procName] {
+    if _, denied := denyCmds[procName]; denied {
         return true
     }
+
     for _, v := range denyPatterns {
         if match, _ := doublestar.Match(v, check); match {
             return true
