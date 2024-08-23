@@ -24,16 +24,13 @@ var denyPatterns = []string{
 {{- end}}
 }
 
-// Deny returns true if we the given parameters should be excluded from injection.
-//
-// This function is auto-generated.
 func Deny(check string, args []string) bool {
-    if denied := denyFullPath[check]; denied {
+    if denyFullPath[check] {
         return true
     }
 
     procName := filepath.Base(check)
-    if denied := denyCmds[procName]; denied {
+    if denyCmds[procName] {
         return true
     }
 
