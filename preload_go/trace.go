@@ -201,9 +201,10 @@ func TraceCmd(args []string, logger *zap.Logger) error {
 		Duration: procInfo.DurationNs,
 		Type:     "custom",
 		Metrics: map[string]float64{
-			"_dd.top_level": 1,
-			"cpu.system_ms": float64(procInfo.SystemTimeNs) / 1e6,
-			"cpu.user_ms":   float64(procInfo.UserTimeNs) / 1e6,
+			"_dd.top_level":         1,
+			"_sampling_priority_v1": 1,
+			"cpu.system_ms":         float64(procInfo.SystemTimeNs) / 1e6,
+			"cpu.user_ms":           float64(procInfo.UserTimeNs) / 1e6,
 		},
 		Meta: map[string]string{
 			"file_path":           procInfo.FilePath,
