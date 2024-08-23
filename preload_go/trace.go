@@ -58,31 +58,6 @@ func getStats(pid int) ([]string, error) {
 	return strings.Split(string(bytes), " "), nil
 }
 
-func getBootTime() (int64, error) {
-	data, err := os.ReadFile("/proc/stat")
-	if err != nil {
-		return 0, fmt.Errorf("could not open stat file: %v", err)
-	}
-
-	lines := strings.Split(string(data), "\n")
-	for _, line := range lines {
-		if strings.HasPrefix(line, "btime") {
-			fields := strings.Fields(line)
-			if len(fields) < 2 {
-				return 0, fmt.Errorf("invalid btime format")
-			}
-			btime, err := strconv.ParseInt(fields[1], 10, 64)
-			if err != nil {
-				return 0, err
-			}
-
-			return btime, nil
-		}
-	}
-
-	return 0, fmt.Errorf("btime not found")
-}
-
 func getUIDFromStatus(pid int) (string, string, error) {
 	data, err := os.ReadFile(fmt.Sprintf("/proc/%d/status", pid))
 	if err != nil {
@@ -103,7 +78,7 @@ func getUIDFromStatus(pid int) (string, string, error) {
 	return "", "", fmt.Errorf("UID not found in status file")
 }
 
-func getProcInfos(logger *zap.Logger, pid int) (procInfo ProcInfo, err error) {
+func getProcInfos(logger *zap.Logger, pid int, startOffset, clkTck int64) (procInfo ProcInfo, err error) {
 	// TODO wrap errors
 	procInfo.Pid = pid
 	var rawCmdLine []byte
@@ -143,22 +118,18 @@ func getProcInfos(logger *zap.Logger, pid int) (procInfo ProcInfo, err error) {
 	if err != nil {
 		return
 	}
-	btime, err := getBootTime()
-	if err != nil {
-		return
-	}
-	procInfo.StartTimeNs = (startTime * 1e9 / _SYSTEM_CLK_TCK) + btime*1e9
+	procInfo.StartTimeNs = startOffset + (startTime * 1e9 / clkTck)
 	procInfo.DurationNs = time.Now().UnixNano() - procInfo.StartTimeNs
 	utime, err := strconv.ParseInt(stats[13], 10, 64)
 	if err != nil {
 		return
 	}
-	procInfo.UserTimeNs = int64(utime * 1e9 / _SYSTEM_CLK_TCK)
+	procInfo.UserTimeNs = int64(utime * 1e9 / clkTck)
 	stime, err := strconv.ParseInt(stats[14], 10, 64)
 	if err != nil {
 		return
 	}
-	procInfo.SystemTimeNs = int64(stime * 1e9 / _SYSTEM_CLK_TCK)
+	procInfo.SystemTimeNs = int64(stime * 1e9 / clkTck)
 
 	procInfo.RealUID, procInfo.EffectiveUID, err = getUIDFromStatus(pid)
 	if err != nil {
@@ -187,6 +158,14 @@ func getUint64FromEnv(varName string) (uint64, error) {
 	return strconv.ParseUint(id, 10, 64)
 }
 
+func getInt64FromEnv(varName string) (int64, error) {
+	id := os.Getenv(varName)
+	if id == "" {
+		return 0, fmt.Errorf("missing %s", varName)
+	}
+	return strconv.ParseInt(id, 10, 64)
+}
+
 func TraceCmd(args []string, logger *zap.Logger) error {
 	logger.Debug("env", zap.Any("env", security.FilterEnvs(os.Environ())))
 	traceId, err := getUint64FromEnv("DD_TRACE_ID")
@@ -197,8 +176,16 @@ func TraceCmd(args []string, logger *zap.Logger) error {
 	if err != nil {
 		return err
 	}
+	startOffset, err := getInt64FromEnv("DD_OFFSET")
+	if err != nil {
+		return err
+	}
+	clkTck, err := getInt64FromEnv("DD_SC_CLK_TCK")
+	if err != nil {
+		return err
+	}
 
-	procInfo, err := getProcInfos(logger, os.Getppid())
+	procInfo, err := getProcInfos(logger, os.Getppid(), startOffset, clkTck)
 	if err != nil {
 		return err
 	}
