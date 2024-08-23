@@ -103,7 +103,7 @@ func getUIDFromStatus(pid int) (string, string, error) {
 	return "", "", fmt.Errorf("UID not found in status file")
 }
 
-func getProcInfos(pid int) (procInfo ProcInfo, err error) {
+func getProcInfos(logger *zap.Logger, pid int) (procInfo ProcInfo, err error) {
 	// TODO wrap errors
 	procInfo.Pid = pid
 	var rawCmdLine []byte
@@ -130,12 +130,12 @@ func getProcInfos(pid int) (procInfo ProcInfo, err error) {
 
 	procInfo.FilePath, err = filepath.EvalSymlinks(fmt.Sprintf("/proc/%d/exe", pid))
 	if err != nil {
-		return
+		logger.Error("Error resolving symlink for exe", zap.Error(err))
 	}
 
 	procInfo.CommandWorkingDir, err = filepath.EvalSymlinks(fmt.Sprintf("/proc/%d/cwd", pid))
 	if err != nil {
-		return
+		logger.Error("Error resolving symlink for cwd", zap.Error(err))
 	}
 
 	// TODO on kernels <= 2.6, the start time is in jiffies
@@ -198,7 +198,7 @@ func TraceCmd(args []string, logger *zap.Logger) error {
 		return err
 	}
 
-	procInfo, err := getProcInfos(os.Getppid())
+	procInfo, err := getProcInfos(logger, os.Getppid())
 	if err != nil {
 		return err
 	}
