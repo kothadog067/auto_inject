@@ -61,7 +61,7 @@ func filter(list []string) []string {
 	seen := map[string]bool{}
 
 	for _, n := range list {
-		if present := seen[n]; !present {
+		if !seen[n] {
 			seen[n] = true
 			list[idx] = n
 			idx++
