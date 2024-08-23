@@ -27,7 +27,7 @@ build-c:
 -Wpointer-arith -Wformat-nonliteral -Winit-self \
 -Wwrite-strings -Wshadow -Wenum-compare -Wempty-body \
 -Wparentheses -Wcast-align -Wstrict-aliasing \
---pedantic-errors -Wno-implicit-function-declaration
+--pedantic-errors -Wno-implicit-function-declaration -Wno-missing-braces
 
 build-rust:
 	INSTALL_PATH="${RUST_INSTALL_PATH}" cargo build --release --manifest-path=../Cargo.toml

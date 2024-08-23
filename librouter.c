@@ -39,6 +39,13 @@
 
 */
 
+// 64KiB
+#define PROCESSING_OUT_BUF_SIZE 65536
+
+// Max length of a env key or value, _without the null-terminator_
+// 8KiB - 1
+#define ENV_MAX_SIZE 8191
+
 typedef struct dd_preload_ctx_t
 {
     // debug flag
@@ -98,9 +105,8 @@ static void dd_preload_setup_alarm(dd_preload_ctx_t *ctx, dd_preload_alarm_t *al
 {
     int res = 0;
     struct sigaction new_action = {0};
-    sigemptyset(&new_action.sa_mask);
-
     new_action.sa_handler = dd_preload_alarm_handler;
+    sigemptyset(&new_action.sa_mask);
 
     res = sigaction(SIGALRM, &new_action, &alarm->old_sigaction);
     if (res < 0)
@@ -217,28 +223,30 @@ static char *dd_preload_slice(dd_preload_ctx_t *ctx, dd_preload_buf_t buf, size_
 
 // dd_preload_buf_to_str allocates a new char* with one extra character for the null
 // terminator and copy the buffer to this newly allocated string, with the null terminator
-static char *dd_preload_buf_to_str(dd_preload_buf_t buf)
-{
-    char *str = malloc(buf.len + 1);
-    memcpy(str, buf.data, buf.len);
-    str[buf.len] = 0;
-    return str;
-}
+// static char *dd_preload_buf_to_str(dd_preload_buf_t buf)
+// {
+//     char *str = malloc(buf.len + 1);
+//     memcpy(str, buf.data, buf.len);
+//     str[buf.len] = 0;
+//     return str;
+// }
 
 // dd_preload_read_to_end reads from the buffer and returns a variable size buffer.
 // It reads until it reaches EOF, or the first error and returns what it has read until then.
 // The buffer capacity is doubled everytime length reaches capacity.
 //
 // In particular, it is interrupted by EINTR, and never returns an error
-static dd_preload_buf_t dd_preload_read_to_end(int reader_fd)
+static void dd_preload_read_to_end(int reader_fd, dd_preload_buf_t *process_out)
 {
-    size_t buf_capacity = 4096, buf_len = 0;
-    char *buf = malloc(buf_capacity);
+    size_t buf_capacity = process_out->len, buf_len = 0;
+    char *buf = process_out->data;
 
-    ssize_t bytes_read = 0;
     while (1)
     {
-        bytes_read = read(reader_fd, &buf[buf_len], buf_capacity - buf_len);
+        // No underflow, len is always less than cap
+        size_t leftover_capacity = buf_capacity - buf_len;
+
+        ssize_t bytes_read = read(reader_fd, &buf[buf_len], leftover_capacity);
         if (bytes_read <= 0)
         {
             // Either we received an error while reading or we hit EOF
@@ -247,16 +255,16 @@ static dd_preload_buf_t dd_preload_read_to_end(int reader_fd)
         buf_len += bytes_read;
         if (buf_capacity == buf_len)
         {
-            buf = realloc(buf, buf_capacity * 2);
+            // We have reached max capacity
+            break;
         }
     }
-    return (dd_preload_buf_t){
-        .data = buf,
-        .len = buf_len,
-    };
+    // Set the buffer len to be the amount of data we read
+    process_out->len = buf_len;
+    return;
 }
 
-static dd_preload_buf_t dd_preload_spawn_with_stdout(dd_preload_ctx_t *ctx, char *file, char **args, char **envs)
+static void dd_preload_spawn_with_stdout(dd_preload_ctx_t *ctx, char *file, char **args, char **envs, dd_preload_buf_t *process_out)
 {
     int res = 0;
     int pipes[2] = {0};
@@ -264,7 +272,7 @@ static dd_preload_buf_t dd_preload_spawn_with_stdout(dd_preload_ctx_t *ctx, char
     if (res < 0)
     {
         dd_preload_ctx_set_errno(ctx);
-        return (dd_preload_buf_t){0};
+        return;
     }
 
     if (ctx->is_debug)
@@ -275,7 +283,7 @@ static dd_preload_buf_t dd_preload_spawn_with_stdout(dd_preload_ctx_t *ctx, char
     if (fork_pid < 0)
     {
         dd_preload_ctx_set_errno(ctx);
-        return (dd_preload_buf_t){0};
+        return;
     }
     if (fork_pid == 0)
     {
@@ -302,7 +310,7 @@ static dd_preload_buf_t dd_preload_spawn_with_stdout(dd_preload_ctx_t *ctx, char
     {
         dd_preload_ctx_set_errno(ctx);
         close(pipe_reader);
-        return (dd_preload_buf_t){0};
+        return;
     }
 
     int inject_process_timeout_ms = 1000;
@@ -311,9 +319,9 @@ static dd_preload_buf_t dd_preload_spawn_with_stdout(dd_preload_ctx_t *ctx, char
     if (ctx->is_error)
     {
         close(pipe_reader);
-        return (dd_preload_buf_t){0};
+        return;
     }
-    dd_preload_buf_t buf = dd_preload_read_to_end(pipe_reader);
+    dd_preload_read_to_end(pipe_reader, process_out);
     dd_preload_debug_println(ctx, "done waiting!");
     dd_preload_disarm_alarm(ctx, &alarm);
     if (ctx->is_error)
@@ -327,7 +335,7 @@ static dd_preload_buf_t dd_preload_spawn_with_stdout(dd_preload_ctx_t *ctx, char
     if (res < 0)
     {
         dd_preload_debug_println(ctx, "failed to close read end of the pipe");
-        return (dd_preload_buf_t){0};
+        return;
     }
     // Kill the fork pid for good measure
     // Ignore the result, because this will usually fail if the process already excited
@@ -338,7 +346,7 @@ static dd_preload_buf_t dd_preload_spawn_with_stdout(dd_preload_ctx_t *ctx, char
     if (res < 0)
     {
         dd_preload_debug_println(ctx, "failed to wait on inject process");
-        return (dd_preload_buf_t){0};
+        return;
     }
     if (WIFEXITED(fork_status))
     {
@@ -359,7 +367,7 @@ static dd_preload_buf_t dd_preload_spawn_with_stdout(dd_preload_ctx_t *ctx, char
         }
     }
 
-    return buf;
+    return;
 }
 
 #ifndef INSTALL_PATH
@@ -368,7 +376,7 @@ static dd_preload_buf_t dd_preload_spawn_with_stdout(dd_preload_ctx_t *ctx, char
 
 extern char **environ;
 
-static dd_preload_buf_t dd_preload_run_process(dd_preload_ctx_t *ctx)
+static void dd_preload_run_process(dd_preload_ctx_t *ctx, dd_preload_buf_t *process_out)
 {
     char *path = (char *)INSTALL_PATH "/inject/process";
     char *args[3] = {
@@ -377,7 +385,7 @@ static dd_preload_buf_t dd_preload_run_process(dd_preload_ctx_t *ctx)
         NULL,
     };
 
-    return dd_preload_spawn_with_stdout(ctx, path, args, environ);
+    dd_preload_spawn_with_stdout(ctx, path, args, environ, process_out);
 }
 
 // dd_preload_decode_u16 reads a big endian encoded 2 byte unsigned integer
@@ -573,11 +581,23 @@ static void dd_preload_set_envs(dd_preload_ctx_t *ctx, dd_preload_buf_t buf)
             return;
         }
 
-        char *key = dd_preload_buf_to_str(key_buf);
-        char *value = dd_preload_buf_to_str(value_buf);
+        if (key_buf.len > ENV_MAX_SIZE || value_buf.len > ENV_MAX_SIZE)
+        {
+            ctx->is_error = 1;
+        }
+
+        // Copy the key and value to have null-terminated string
+        char key[ENV_MAX_SIZE + 1] = {0};
+        memcpy(key, key_buf.data, key_buf.len);
+        key[key_buf.len] = '\0';
+
+        char value[ENV_MAX_SIZE + 1] = {0};
+        memcpy(value, value_buf.data, value_buf.len);
+        value[value_buf.len] = '\0';
+
+        // char *key = dd_preload_buf_to_str(key_buf);
+        // char *value = dd_preload_buf_to_str(value_buf);
         setenv(key, value, 1);
-        free(key);
-        free(value);
     }
 }
 
@@ -597,30 +617,24 @@ static void __attribute__((constructor)) init_datadog(void)
         return;
     }
 
-    dd_preload_buf_t stdout = dd_preload_run_process(&ctx);
+    char processing_out_buf[PROCESSING_OUT_BUF_SIZE] = {0};
+    dd_preload_buf_t processing_out = {
+        .data = processing_out_buf,
+        .len = PROCESSING_OUT_BUF_SIZE,
+    };
+
+    dd_preload_run_process(&ctx, &processing_out);
     if (ctx.is_error)
     {
         dd_preload_debug_println(&ctx, "error while running inject process");
         dd_preload_debug_println(&ctx, ctx.error);
-        free(stdout.data);
         return;
     }
-    // if (ctx.is_debug)
-    // {
-    //     fprintf(stderr, "Bytes: ");
-    //     for (size_t i = 0; i < stdout.len; i++)
-    //     {
-    //         fprintf(stderr, "%02X", stdout.data[i]);
-    //     }
-    //     fprintf(stderr, "\n");
-    // }
 
-    dd_preload_set_envs(&ctx, stdout);
+    dd_preload_set_envs(&ctx, processing_out);
     if (ctx.is_error)
     {
         dd_preload_debug_println(&ctx, "error while setting envs");
         dd_preload_debug_println(&ctx, ctx.error);
     }
-
-    free(stdout.data);
 }
