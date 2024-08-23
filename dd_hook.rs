@@ -302,7 +302,7 @@ fn post_process_span() {
         } else {
             Stdio::null()
         })
-        .env("DD_PARENT_ID", get_parent_id())
+        .env("DD_PARENT_PID", get_parent_id())
     ;
 
     let mut child = match cmd.spawn() {
