@@ -5,6 +5,9 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::fs;
+use std::time::UNIX_EPOCH;
+use std::time::SystemTime;
 
 use serde::Deserialize;
 
@@ -265,8 +268,46 @@ fn setup_trace_envs() {
         Err(_) => {
             let parent_pid = unsafe { getppid() };
             env::set_var("DD_ROOT_PID", parent_pid.to_string());
+            set_offset();
         }
     }
+}
+
+fn set_offset() {
+   let now = match SystemTime::now().duration_since(UNIX_EPOCH) {
+        Ok(duration) => duration.as_nanos(),
+        Err(e) => {
+            debugln!("Failed to get current time: {}", e);
+            return;
+        }
+    };
+    let stat_content = match fs::read_to_string("/proc/self/stat") {
+        Ok(content) => content,
+        Err(e) => {
+            debugln!("Failed to read /proc/self/stat: {}", e);
+            return;
+        }
+    };
+    let stat_parts: Vec<&str> = stat_content.split_whitespace().collect();
+       let start_time_ticks: u64 = match stat_parts.get(21) {
+        Some(&start_time_str) => match start_time_str.parse() {
+            Ok(ticks) => ticks,
+            Err(e) => {
+                debugln!("Failed to parse start time ticks: {}", e);
+                return;
+            }
+        },
+        None => {
+            debugln!("Failed to find start time ticks in /proc/self/stat");
+            return;
+        }
+    };
+
+    let clk_tck = unsafe { libc::sysconf(libc::_SC_CLK_TCK) as u64 };
+    let offset = now - (u128::from(start_time_ticks) * 1_000_000_000) / u128::from(clk_tck);
+
+    env::set_var("DD_OFFSET", offset.to_string());
+    env::set_var("DD_SC_CLK_TCK", clk_tck.to_string());
 }
 
 fn get_parent_id() -> String {
