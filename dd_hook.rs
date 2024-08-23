@@ -5,7 +5,6 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
 use std::process::{Command, Stdio};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Deserialize;
 
@@ -261,15 +260,23 @@ fn setup_trace_envs() {
         let trace_id_str = trace_id.to_string();
         env::set_var("DD_TRACE_ID", trace_id_str);
     }
-    match env::var("DD_PARENT_PID") {
-        Ok(_) => {
-            let parent_pid = unsafe { getppid() };
-            env::set_var("DD_PARENT_PID", parent_pid.to_string());
-        }
+    match env::var("DD_ROOT_PID") {
+        Ok(_) => (),
         Err(_) => {
-            env::set_var("DD_PARENT_PID", "0");
-            debugln!("new root span");
+            let parent_pid = unsafe { getppid() };
+            env::set_var("DD_ROOT_PID", parent_pid.to_string());
         }
+    }
+}
+
+fn get_parent_id() -> String {
+    let root_pid = env::var("DD_ROOT_PID").unwrap_or_else(|_| "0".to_string());
+    let parent_pid = unsafe { getppid() };
+    let str_ppid = parent_pid.to_string();
+    if str_ppid == root_pid {
+        "0".to_string()
+    } else {
+        str_ppid
     }
 }
 
@@ -294,7 +301,9 @@ fn post_process_span() {
             Stdio::inherit()
         } else {
             Stdio::null()
-        });
+        })
+        .env("DD_PARENT_ID", get_parent_id())
+    ;
 
     let mut child = match cmd.spawn() {
         Ok(child) => child,
