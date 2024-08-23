@@ -1529,4 +1529,13 @@ func TestInstallerInstallationLocation(t *testing.T) {
 	installLocationExperiment, err := findUpdaterInstallationLocation(tempDir, "datadog-apm-library-java", "dd-java-agent.jar")
 	assert.NoError(t, err)
 	assert.Equal(t, filepath.Join(resolvedTmpDir, "datadog-apm-library-java", "0.0.2"), installLocationExperiment)
+
+	// Experiment symlinked to stable
+	err = os.Remove(filepath.Join(tempDir, "datadog-apm-library-java", "experiment"))
+	assert.NoError(t, err)
+	err = os.Symlink(filepath.Join(tempDir, "datadog-apm-library-java", "stable"), filepath.Join(tempDir, "datadog-apm-library-java", "experiment"))
+	assert.NoError(t, err)
+	installLocationExperiment, err = findUpdaterInstallationLocation(tempDir, "datadog-apm-library-java", "dd-java-agent.jar")
+	assert.NoError(t, err)
+	assert.Equal(t, filepath.Join(resolvedTmpDir, "datadog-apm-library-java", "0.0.1"), installLocationExperiment)
 }
