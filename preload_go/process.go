@@ -267,7 +267,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		return ProcessInfoResult{}, fmt.Errorf("error building env for library support: %w", err)
 	}
 
-	props = maybeAdjustNames(props, serviceNameConfig, lp, pi)
+	props = cle.maybeAdjustNames(props, serviceNameConfig, lp, pi)
 
 	// add any found DD_ENV, DD_SERVICE, DD_VERSION
 	if props.ServiceProps.DDName != "" {
@@ -299,11 +299,13 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	}, nil
 }
 
-func maybeAdjustNames(props ConfigProps, serviceNameConfig ServiceNameConfig, lp LangProcessor, pi ProcessInfo) ConfigProps {
+func (cle CommandLineEvaluator) maybeAdjustNames(props ConfigProps, serviceNameConfig ServiceNameConfig, lp LangProcessor, pi ProcessInfo) ConfigProps {
 	// APMON-1234: if there's a generated service name, see if there's an override provided service name
 	if props.ServiceNameSource == ServiceNameSourceGenerated {
 		// see if there's a provided value
+		cle.Logger.Debug("checking for override name", zap.String("configKey", props.ServiceProps.ConfigKey))
 		if serverProvided, ok := serviceNameConfig.Mapping[props.ServiceProps.ConfigKey]; ok {
+			cle.Logger.Debug("replacing name", zap.String("serverProvided", serverProvided))
 			props.ServiceProps.DDName = serverProvided
 			props.ServiceNameSource = ServiceNameSourceServerProvided
 		}

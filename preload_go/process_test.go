@@ -3,6 +3,8 @@ package preload_go
 import (
 	"testing"
 
+	"go.uber.org/zap"
+
 	"github.com/google/go-cmp/cmp"
 )
 
@@ -293,12 +295,15 @@ func Test_maybeAdjustNames(t *testing.T) {
 			},
 		},
 	}
+	cle := CommandLineEvaluator{
+		Logger: zap.NewNop(),
+	}
 	for _, d := range data {
 		tlp := testLangProcessor{
 			generateDDService: d.generateDDService,
 		}
 		t.Run(d.name, func(t *testing.T) {
-			props := maybeAdjustNames(d.props, d.serviceNameConfig, tlp, d.pi)
+			props := cle.maybeAdjustNames(d.props, d.serviceNameConfig, tlp, d.pi)
 			if diff := cmp.Diff(d.expectedProps, props); diff != "" {
 				t.Error(diff)
 			}
