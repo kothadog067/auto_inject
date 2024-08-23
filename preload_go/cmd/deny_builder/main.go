@@ -58,11 +58,11 @@ func main() {
 
 func filter(list []string) []string {
 	idx := 0
-	seen := map[string]struct{}{}
+	seen := map[string]bool{}
 
 	for _, n := range list {
-		if _, present := seen[n]; !present {
-			seen[n] = struct{}{}
+		if present := seen[n]; !present {
+			seen[n] = true
 			list[idx] = n
 			idx++
 		}

@@ -6,15 +6,15 @@ import (
     "github.com/bmatcuk/doublestar/v4"
 )
 
-var denyFullPath = map[string]struct{}{
+var denyFullPath = map[string]bool{
 {{- range .FullPathNames}}
-    "{{.}}": struct{}{},
+    "{{.}}": true,
 {{- end}}
 }
 
-var denyCmds = map[string]struct{}{
+var denyCmds = map[string]bool{
 {{- range .CmdNames}}
-    "{{.}}": struct{}{},
+    "{{.}}": true,
 {{- end}}
 }
 
@@ -28,12 +28,12 @@ var denyPatterns = []string{
 //
 // This function is auto-generated.
 func Deny(check string, args []string) bool {
-    if _, denied := denyFullPath[check]; denied {
+    if denied := denyFullPath[check]; denied {
         return true
     }
 
     procName := filepath.Base(check)
-    if _, denied := denyCmds[procName]; denied {
+    if denied := denyCmds[procName]; denied {
         return true
     }
 
