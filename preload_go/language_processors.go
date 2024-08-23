@@ -643,7 +643,7 @@ func resolveAndCheckUpdaterSymLink(path string, pkgFile string) (string, error) 
 
 func findUpdaterInstallationLocation(installerBasePath string, pkgName string, pkgFile string) (string, error) {
 	baseLoc := filepath.Join(installerBasePath, pkgName)
-	expLnPath := filepath.Join(baseLoc, "experimental")
+	expLnPath := filepath.Join(baseLoc, "experiment")
 	expPath, err := resolveAndCheckUpdaterSymLink(expLnPath, pkgFile)
 	if err != nil {
 		stableLnPath := filepath.Join(baseLoc, "stable")
