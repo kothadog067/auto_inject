@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/user"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -34,6 +35,10 @@ type ProcInfo struct {
 	DurationNs        int64
 	SystemTimeNs      int64
 	UserTimeNs        int64
+	EffectiveUID      string
+	EffectiveUser     string
+	RealUID           string
+	RealUser          string
 }
 
 func parseNullSeparatedList(data []byte) []string {
@@ -54,10 +59,9 @@ func getStats(pid int) ([]string, error) {
 }
 
 func getBootTime() (int64, error) {
-	btimeFile := "/proc/stat"
-	data, err := os.ReadFile(btimeFile)
+	data, err := os.ReadFile("/proc/stat")
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("could not open stat file: %v", err)
 	}
 
 	lines := strings.Split(string(data), "\n")
@@ -77,6 +81,26 @@ func getBootTime() (int64, error) {
 	}
 
 	return 0, fmt.Errorf("btime not found")
+}
+
+func getUIDFromStatus(pid int) (string, string, error) {
+	data, err := os.ReadFile(fmt.Sprintf("/proc/%d/status", pid))
+	if err != nil {
+		return "", "", fmt.Errorf("could not open status file: %v", err)
+	}
+
+	lines := strings.Split(string(data), "\n")
+	for _, line := range lines {
+		if strings.HasPrefix(line, "Uid:") {
+			fields := strings.Fields(line)
+			if len(fields) < 5 {
+				return "", "", fmt.Errorf("invalid uid format")
+			}
+			return fields[1], fields[2], nil
+		}
+	}
+
+	return "", "", fmt.Errorf("UID not found in status file")
 }
 
 func getProcInfos(pid int) (procInfo ProcInfo, err error) {
@@ -135,6 +159,23 @@ func getProcInfos(pid int) (procInfo ProcInfo, err error) {
 		return
 	}
 	procInfo.SystemTimeNs = int64(stime * 1e9 / _SYSTEM_CLK_TCK)
+
+	procInfo.RealUID, procInfo.EffectiveUID, err = getUIDFromStatus(pid)
+	if err != nil {
+		return
+	}
+
+	var realUser, effectiveUser *user.User
+	realUser, err = user.LookupId(procInfo.RealUID)
+	if err != nil {
+		return
+	}
+	effectiveUser, err = user.LookupId(procInfo.EffectiveUID)
+	if err != nil {
+		return
+	}
+	procInfo.RealUser = realUser.Username
+	procInfo.EffectiveUser = effectiveUser.Username
 	return
 }
 
@@ -181,6 +222,10 @@ func TraceCmd(args []string, logger *zap.Logger) error {
 			"file_path":           procInfo.FilePath,
 			"command_working_dir": procInfo.CommandWorkingDir,
 			"command_line":        strings.Join(procInfo.CommandLine, " "),
+			"user.real_uid":       procInfo.RealUID,
+			"user.real_user":      procInfo.RealUser,
+			"user.effective_uid":  procInfo.EffectiveUID,
+			"user.effective_user": procInfo.EffectiveUser,
 		},
 	}
 
