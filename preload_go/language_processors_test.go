@@ -1500,3 +1500,33 @@ func Test_DotnetCoreCLR(t *testing.T) {
 		})
 	}
 }
+
+func TestInstallerInstallationLocation(t *testing.T) {
+	tempDir := t.TempDir()
+	err := os.MkdirAll(filepath.Join(tempDir, "datadog-apm-library-java", "0.0.1"), 0755)
+	assert.NoError(t, err)
+	err = os.WriteFile(filepath.Join(tempDir, "datadog-apm-library-java", "0.0.1", "dd-java-agent.jar"), []byte("test"), 0644)
+	assert.NoError(t, err)
+	err = os.MkdirAll(filepath.Join(tempDir, "datadog-apm-library-java", "0.0.2"), 0755)
+	assert.NoError(t, err)
+	err = os.WriteFile(filepath.Join(tempDir, "datadog-apm-library-java", "0.0.2", "dd-java-agent.jar"), []byte("test"), 0644)
+	assert.NoError(t, err)
+
+	// tmpdir may be symlinked
+	resolvedTmpDir, err := filepath.EvalSymlinks(tempDir)
+	assert.NoError(t, err)
+
+	// Symlink to stable
+	err = os.Symlink(filepath.Join(tempDir, "datadog-apm-library-java", "0.0.1"), filepath.Join(tempDir, "datadog-apm-library-java", "stable"))
+	assert.NoError(t, err)
+	installLocationStable, err := findUpdaterInstallationLocation(tempDir, "datadog-apm-library-java", "dd-java-agent.jar")
+	assert.NoError(t, err)
+	assert.Equal(t, filepath.Join(resolvedTmpDir, "datadog-apm-library-java", "0.0.1"), installLocationStable)
+
+	// Symlink to experiment takes priority
+	err = os.Symlink(filepath.Join(tempDir, "datadog-apm-library-java", "0.0.2"), filepath.Join(tempDir, "datadog-apm-library-java", "experiment"))
+	assert.NoError(t, err)
+	installLocationExperiment, err := findUpdaterInstallationLocation(tempDir, "datadog-apm-library-java", "dd-java-agent.jar")
+	assert.NoError(t, err)
+	assert.Equal(t, filepath.Join(resolvedTmpDir, "datadog-apm-library-java", "0.0.2"), installLocationExperiment)
+}
