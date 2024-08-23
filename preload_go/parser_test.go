@@ -46,7 +46,8 @@ func TestUSM_FindEnvAndService(t *testing.T) {
 					DDName:    "my_service",
 					ConfigKey: "my_service",
 				},
-				Version: "1.0",
+				ServiceNameSource: ServiceNameSourceProvided,
+				Version:           "1.0",
 			},
 		},
 		{
@@ -65,7 +66,8 @@ func TestUSM_FindEnvAndService(t *testing.T) {
 					DDName:    "my_service",
 					ConfigKey: "my_service",
 				},
-				Version: "1.0",
+				ServiceNameSource: ServiceNameSourceProvided,
+				Version:           "1.0",
 			},
 		},
 		{
@@ -86,6 +88,7 @@ func TestUSM_FindEnvAndService(t *testing.T) {
 					DDName:    "my_service",
 					ConfigKey: "my_service",
 				}, Version: "1.0",
+				ServiceNameSource: ServiceNameSourceProvided,
 				ProcessProps: ProcessProps{
 					Path: "/usr/bin/sudo",
 					Args: []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},

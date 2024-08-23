@@ -1,7 +1,13 @@
 package preload_go
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
+
+	"github.com/google/go-cmp/cmp"
+	"go.uber.org/zap"
+	"gopkg.in/yaml.v3"
 )
 
 func TestConfig_ToEnvs(t *testing.T) {
@@ -74,6 +80,57 @@ func TestConfig_ToEnvs(t *testing.T) {
 							t.Error(diff)
 						}
 			*/
+		})
+	}
+}
+
+func TestGetServiceNameConfig(t *testing.T) {
+	data := []struct {
+		name string
+		m    map[string]string
+		snc  ServiceNameConfig
+	}{
+		{
+			name: "simple",
+			m: map[string]string{
+				"name1": "provided_name1",
+				"name2": "provided_name2",
+			},
+			snc: ServiceNameConfig{
+				Mapping: map[string]string{
+					"name1": "provided_name1",
+					"name2": "provided_name2",
+				},
+			},
+		},
+		{
+			name: "missing",
+			m:    nil,
+			snc: ServiceNameConfig{
+				Mapping: map[string]string{},
+			},
+		},
+	}
+	l := zap.NewNop()
+	for _, tt := range data {
+		t.Run(tt.name, func(t *testing.T) {
+			// set up config file
+			d := t.TempDir()
+			f := filepath.Join(d, tt.name)
+			if tt.m != nil {
+				contents, err := yaml.Marshal(tt.m)
+				if err != nil {
+					t.Fatal(err)
+				}
+				err = os.WriteFile(f, contents, 0644)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			snc := GetServiceNameConfig(l, f)
+			if diff := cmp.Diff(tt.snc, snc); diff != "" {
+				t.Error(diff)
+			}
 		})
 	}
 }

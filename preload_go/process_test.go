@@ -82,8 +82,9 @@ func Test_maybeAdjustNames(t *testing.T) {
 			name: "no_map_use_generated",
 			props: ConfigProps{
 				ServiceProps: ServiceProps{
-					DDName: "generated_name",
-					Names:  nil,
+					DDName:    "generated_name",
+					ConfigKey: "generated_name",
+					Names:     nil,
 				},
 				ServiceNameSource: ServiceNameSourceGenerated,
 			},
@@ -99,8 +100,9 @@ func Test_maybeAdjustNames(t *testing.T) {
 			},
 			expectedProps: ConfigProps{
 				ServiceProps: ServiceProps{
-					DDName: "generated_name",
-					Names:  nil,
+					ConfigKey: "generated_name",
+					DDName:    "generated_name",
+					Names:     nil,
 				},
 				ServiceNameSource: ServiceNameSourceGenerated,
 			},
@@ -109,8 +111,9 @@ func Test_maybeAdjustNames(t *testing.T) {
 			name: "map_use_generated",
 			props: ConfigProps{
 				ServiceProps: ServiceProps{
-					DDName: "generated_name",
-					Names:  nil,
+					ConfigKey: "generated_name",
+					DDName:    "generated_name",
+					Names:     nil,
 				},
 				ServiceNameSource: ServiceNameSourceGenerated,
 			},
@@ -128,8 +131,9 @@ func Test_maybeAdjustNames(t *testing.T) {
 			},
 			expectedProps: ConfigProps{
 				ServiceProps: ServiceProps{
-					DDName: "generated_name",
-					Names:  nil,
+					ConfigKey: "generated_name",
+					DDName:    "generated_name",
+					Names:     nil,
 				},
 				ServiceNameSource: ServiceNameSourceGenerated,
 			},
@@ -138,8 +142,9 @@ func Test_maybeAdjustNames(t *testing.T) {
 			name: "map_use_server",
 			props: ConfigProps{
 				ServiceProps: ServiceProps{
-					DDName: "generated_name",
-					Names:  nil,
+					ConfigKey: "generated_name",
+					DDName:    "generated_name",
+					Names:     nil,
 				},
 				ServiceNameSource: ServiceNameSourceGenerated,
 			},
@@ -157,8 +162,9 @@ func Test_maybeAdjustNames(t *testing.T) {
 			},
 			expectedProps: ConfigProps{
 				ServiceProps: ServiceProps{
-					DDName: "server_provided_name",
-					Names:  nil,
+					ConfigKey: "generated_name",
+					DDName:    "server_provided_name",
+					Names:     nil,
 				},
 				ServiceNameSource: ServiceNameSourceServerProvided,
 			},
@@ -167,14 +173,15 @@ func Test_maybeAdjustNames(t *testing.T) {
 			name: "map_use_server_multi_service",
 			props: ConfigProps{
 				ServiceProps: ServiceProps{
-					DDName: "generated_name",
-					Names:  []string{"service_b", "service_a"},
+					ConfigKey: "generated_name_service_a_service_b",
+					DDName:    "generated_name",
+					Names:     []string{"service_a", "service_b"},
 				},
 				ServiceNameSource: ServiceNameSourceGenerated,
 			},
 			serviceNameConfig: ServiceNameConfig{
 				Mapping: map[string]string{
-					"generated_name-service_a-service_b": "server_provided_name",
+					"generated_name_service_a_service_b": "server_provided_name",
 				},
 			},
 			generateDDService: func(args []string, envs []string) bool {
@@ -186,8 +193,9 @@ func Test_maybeAdjustNames(t *testing.T) {
 			},
 			expectedProps: ConfigProps{
 				ServiceProps: ServiceProps{
-					DDName: "server_provided_name",
-					Names:  []string{"service_a", "service_b"},
+					ConfigKey: "generated_name_service_a_service_b",
+					DDName:    "server_provided_name",
+					Names:     []string{"service_a", "service_b"},
 				},
 				ServiceNameSource: ServiceNameSourceServerProvided,
 			},
@@ -196,14 +204,15 @@ func Test_maybeAdjustNames(t *testing.T) {
 			name: "map_use_generated_multi_service",
 			props: ConfigProps{
 				ServiceProps: ServiceProps{
-					DDName: "generated_name",
-					Names:  []string{"service_b", "service_a", "service_c"},
+					ConfigKey: "generated_name_service_a_service_b_service_c",
+					DDName:    "generated_name",
+					Names:     []string{"service_a", "service_b", "service_c"},
 				},
 				ServiceNameSource: ServiceNameSourceGenerated,
 			},
 			serviceNameConfig: ServiceNameConfig{
 				Mapping: map[string]string{
-					"generated_name-service_a-service_b": "server_provided_name",
+					"generated_name_service_a-service_b": "server_provided_name",
 				},
 			},
 			generateDDService: func(args []string, envs []string) bool {
@@ -215,8 +224,9 @@ func Test_maybeAdjustNames(t *testing.T) {
 			},
 			expectedProps: ConfigProps{
 				ServiceProps: ServiceProps{
-					DDName: "generated_name",
-					Names:  []string{"service_a", "service_b", "service_c"},
+					ConfigKey: "generated_name_service_a_service_b_service_c",
+					DDName:    "generated_name",
+					Names:     []string{"service_a", "service_b", "service_c"},
 				},
 				ServiceNameSource: ServiceNameSourceGenerated,
 			},
@@ -225,14 +235,15 @@ func Test_maybeAdjustNames(t *testing.T) {
 			name: "map_use_nothing_multi_service",
 			props: ConfigProps{
 				ServiceProps: ServiceProps{
-					DDName: "generated_name",
-					Names:  []string{"service_b", "service_a", "service_c"},
+					ConfigKey: "generated_name_service_a_service_b_service_c",
+					DDName:    "generated_name",
+					Names:     []string{"service_a", "service_b", "service_c"},
 				},
 				ServiceNameSource: ServiceNameSourceGenerated,
 			},
 			serviceNameConfig: ServiceNameConfig{
 				Mapping: map[string]string{
-					"generated_name-service_a-service_b": "server_provided_name",
+					"generated_name_service_a_service_b": "server_provided_name",
 				},
 			},
 			generateDDService: func(args []string, envs []string) bool {
@@ -244,8 +255,9 @@ func Test_maybeAdjustNames(t *testing.T) {
 			},
 			expectedProps: ConfigProps{
 				ServiceProps: ServiceProps{
-					DDName: "",
-					Names:  []string{"service_a", "service_b", "service_c"},
+					ConfigKey: "generated_name_service_a_service_b_service_c",
+					DDName:    "",
+					Names:     []string{"service_a", "service_b", "service_c"},
 				},
 				ServiceNameSource: ServiceNameSourceUnprovided,
 			},

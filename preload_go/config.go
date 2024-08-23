@@ -48,7 +48,7 @@ type LibraryConfig struct {
 const (
 	maxFileSize             = 100 * 1024 // 100K
 	LegacyLibraryConfigPath = "/etc/datadog-agent/inject/tracer.yaml"
-	apmServiceNameFilePath  = "/opt/datadog-agent/run/service_name_config.yaml"
+	APMServiceNameFilePath  = "/opt/datadog-agent/run/service_name_config.yaml"
 )
 
 type NamedConfig struct {
@@ -207,8 +207,8 @@ func ConfigureLogger(cfg InjectionConfig) (*zap.Logger, error) {
 	return logCfg.Build()
 }
 
-func GetServiceNameConfig(l *zap.Logger) ServiceNameConfig {
-	data, err := readFile(apmServiceNameFilePath)
+func GetServiceNameConfig(l *zap.Logger, filePath string) ServiceNameConfig {
+	data, err := readFile(filePath)
 	if err != nil {
 		// no need to log an error if the file is not present
 		if !errors.Is(err, os.ErrNotExist) {

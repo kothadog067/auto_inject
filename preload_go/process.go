@@ -7,7 +7,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/datadog/preload_go/telemetry"
@@ -303,16 +302,9 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 func maybeAdjustNames(props ConfigProps, serviceNameConfig ServiceNameConfig, lp LangProcessor, pi ProcessInfo) ConfigProps {
 	// APMON-1234: if there's a generated service name, see if there's an override provided service name
 	if props.ServiceNameSource == ServiceNameSourceGenerated {
-		// merge ddname and names to make the generated name key
-		key := props.ServiceProps.DDName
-		if len(props.ServiceProps.Names) > 0 {
-			// no idea if this was already sorted, so re-sort
-			slices.Sort(props.ServiceProps.Names)
-			key = key + "-" + strings.Join(props.ServiceProps.Names, "-")
-		}
 		// see if there's a provided value
-		if provided, ok := serviceNameConfig.Mapping[key]; ok {
-			props.ServiceProps.DDName = provided
+		if serverProvided, ok := serviceNameConfig.Mapping[props.ServiceProps.ConfigKey]; ok {
+			props.ServiceProps.DDName = serverProvided
 			props.ServiceNameSource = ServiceNameSourceServerProvided
 		}
 	}

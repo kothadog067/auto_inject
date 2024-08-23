@@ -40,12 +40,30 @@ func NewServiceMetadata(name string, additional ...string) ServiceMetadata {
 	return ServiceMetadata{Name: name, AdditionalNames: additional}
 }
 
+func fixAdditionalNames(additionalNames []string) []string {
+	out := make([]string, 0, len(additionalNames))
+	for _, v := range additionalNames {
+		if len(strings.TrimSpace(v)) > 0 {
+			out = append(out, v)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+func (s ServiceMetadata) makeFinalName() string {
+	name := s.Name
+	if len(s.AdditionalNames) > 0 {
+		name = name + "-" + strings.Join(fixAdditionalNames(s.AdditionalNames), "-")
+	}
+
+	return name
+}
+
 // GetServiceKey returns the key for the service.
 func (s ServiceMetadata) GetServiceKey() string {
-	if len(s.AdditionalNames) > 0 {
-		return strings.Join(s.AdditionalNames, "_")
-	}
-	return s.Name
+	//use algorithm from agent
+	return s.makeFinalName()
 }
 
 type detector interface {

@@ -53,7 +53,7 @@ func main() {
 	defer logger.Debug("exiting runc wrapper")
 
 	cfg.LibraryConfig = preload_go.GetLegacyLibraryConfig(logger)
-	cfg.ServiceNameConfig = preload_go.GetServiceNameConfig(logger)
+	cfg.ServiceNameConfig = preload_go.GetServiceNameConfig(logger, preload_go.APMServiceNameFilePath)
 
 	id := os.Args[len(os.Args)-1]
 

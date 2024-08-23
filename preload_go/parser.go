@@ -164,6 +164,7 @@ func (u USMConfigPropsFinder) FindEnvAndService(pi ProcessInfo) (ConfigProps, er
 			_, val, _ := strings.Cut(v, "=")
 			props.ServiceProps.ConfigKey = val
 			props.ServiceProps.DDName = val
+			props.ServiceNameSource = ServiceNameSourceProvided
 		}
 		if strings.HasPrefix(v, "DD_VERSION=") {
 			_, val, _ := strings.Cut(v, "=")
