@@ -1,7 +1,7 @@
 ---
 features:
   - |
-    Single Step Instrumentatation now has support for service name overriding. The generated name
+    Single Step Instrumentation now has support for service name overriding. The generated name
     for a service can be overridden with a user-specified name. The mapping of generated names to
     user-provided names is stored in the file /opt/datadog-agent/run/service_name_config.yaml .
     When service discovery is released, this file will be managed by the Datadog agent.
