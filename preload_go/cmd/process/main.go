@@ -125,6 +125,11 @@ func main() {
 			return
 		}
 		libc, err := preload_go.GetLibcVersion()
+		if err != nil {
+			logger.Error("Failed to get libc version", zap.Error(err))
+			exitCode = 1
+			return
+		}
 
 		err = preload_go.InjectCmd(parentArgs, parentEnvs, libc, cfg, logger)
 		if err != nil {
