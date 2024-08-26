@@ -1,11 +1,13 @@
 package preload_go
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/vmihailenco/msgpack/v5"
 	"go.uber.org/zap"
@@ -18,8 +20,10 @@ func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.
 	if len(args) < 1 {
 		return fmt.Errorf("invalid number of args, at least 1 args (filename) is required; got %d", len(args))
 	}
-	// todo
-	libc := LibC("2.17")
+	libc, err := getLibcVersion()
+	if err != nil {
+		return fmt.Errorf("error when getting libc version: %w", err)
+	}
 	inFilename := args[0]
 	var inArgs []string
 	if len(args) > 1 {
@@ -98,6 +102,30 @@ func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.
 		return fmt.Errorf("error when writing result: %w", err)
 	}
 	return nil
+}
+
+func getLibcVersion() (LibC, error) {
+	f, err := os.Open(fmt.Sprintf("/proc/%d/maps", os.Getppid()))
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	scanner := bufio.NewScanner(f)
+	for scanner.Scan() {
+		line := scanner.Text()
+		if strings.Contains(line, "libc.so.6") {
+			// TODO: properly get the glibc version
+			// It's hard to do without performance consequences, but the version is written as a string inside the file.
+			// We could read it and cache the result on disk for subsequent runs.
+			// Hardcoding to 2.17 is a good enough solution for now, as it's the default libc of the oldest supported OS
+			// (CentOS 7) and as the only language depending on it, PHP, requires at least glibc 2.17.
+			return LibC("glibc:2.17"), nil
+		}
+	}
+	if err := scanner.Err(); err != nil {
+		return "", err
+	}
+	return LibC("musl:"), nil // Default to musl
 }
 
 type ProcessOutput [][2][]byte

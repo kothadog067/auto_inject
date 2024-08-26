@@ -146,7 +146,13 @@ func main() {
 	}
 }
 
+// parseZeroSeparatedBytes parses the format of how argv and envp are stored in /proc
+// The format is <arg0>\0 <arg1>\0
 func parseZeroSeparatedBytes(b []byte) []string {
+	// Remove trailling null byte
+	if len(b) > 0 && b[len(b)-1] == 0 {
+		b = b[0 : len(b)-1]
+	}
 	strs := []string{}
 	for _, arg := range bytes.Split(b, []byte{0}) {
 		strs = append(strs, string(arg))
