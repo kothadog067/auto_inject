@@ -21,13 +21,13 @@ build-go-linux-arm64: generate test
 	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build ${GO_BUILD_OPTIONS} ./cmd/auto_inject_runc
 
 build-c:
-	gcc -std=c99 -shared -fPIC -o ./launcher.preload.so ../librouter.c -ldl -fvisibility=hidden ${C_BUILD_OPTIONS} \
+	gcc -std=c99 -shared -fPIC -o ./launcher.preload.so ../librouter.c -fvisibility=hidden ${C_BUILD_OPTIONS} \
 -Werror -Wall -Wextra -funsigned-char -fwrapv -fno-stack-protector -Wconversion \
 -Wno-sign-conversion -Wmissing-format-attribute \
 -Wpointer-arith -Wformat-nonliteral -Winit-self \
 -Wwrite-strings -Wshadow -Wenum-compare -Wempty-body \
 -Wparentheses -Wcast-align -Wstrict-aliasing \
---pedantic-errors -Wno-implicit-function-declaration -Wno-missing-braces
+--pedantic-errors -Wno-implicit-function-declaration -Wno-missing-braces -Wno-missing-field-initializers
 
 build-rust:
 	INSTALL_PATH="${RUST_INSTALL_PATH}" cargo build --release --manifest-path=../Cargo.toml
