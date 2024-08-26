@@ -36,3 +36,4 @@ chklastlog
 chkutmp
 ifpromisc
 emctl
+semodule

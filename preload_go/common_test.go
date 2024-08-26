@@ -2,7 +2,6 @@ package preload_go
 
 import (
 	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -10,8 +9,8 @@ import (
 )
 
 func TestResolveSocketsPath(t *testing.T) {
-	expectedAPMDefault := filepath.Join(BinaryInstallPath, "/run/apm.socket")
-	expectedDSDDefault := filepath.Join(BinaryInstallPath, "/run/dsd.socket")
+	expectedAPMDefault := "/var/run/datadog/apm.socket"
+	expectedDSDDefault := "/var/run/datadog/dsd.socket"
 	envFilePath = t.TempDir() + "/environment"
 
 	// Test with no environment variable set
