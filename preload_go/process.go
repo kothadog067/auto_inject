@@ -103,7 +103,6 @@ func (ic InjectConfig) findInstallationLocation(logger *zap.Logger,
 	if !os.IsNotExist(err) {
 		logger.Debug("error evaluating oci path", zap.Error(err))
 	}
-
 	for _, packagePath := range debPackageDirs {
 		path = filepath.Join(ic.DebRpmPackagePath, packagePath)
 		_, err := os.Stat(path)
