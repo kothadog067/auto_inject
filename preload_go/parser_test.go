@@ -107,8 +107,8 @@ func TestUSM_FindEnvAndService(t *testing.T) {
 			},
 			props: ConfigProps{
 				ServiceProps: ServiceProps{
-					DDName:    "myApp",
-					ConfigKey: "myApp",
+					DDName:    "myapp",
+					ConfigKey: "myapp",
 				},
 				ProcessProps: ProcessProps{
 					Path: "/usr/bin/sudo",

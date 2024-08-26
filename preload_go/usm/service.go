@@ -170,6 +170,14 @@ outer:
 	return fromDDService
 }
 
+func ensureLowercase(s ServiceMetadata) ServiceMetadata {
+	s.Name = strings.ToLower(s.Name)
+	for i, v := range s.AdditionalNames {
+		s.AdditionalNames[i] = strings.ToLower(v)
+	}
+	return s
+}
+
 // ExtractServiceMetadata attempts to detect ServiceMetadata from the given process.
 func ExtractServiceMetadata(logger *zap.Logger, args []string, envs []string) (ServiceMetadata, bool) {
 	dc := DetectionContext{
@@ -187,7 +195,7 @@ func ExtractServiceMetadata(logger *zap.Logger, args []string, envs []string) (S
 		metadata := NewServiceMetadata(value)
 		// we only want to set FromDDService to true if the name wasn't assigned by injection
 		metadata.FromDDService = checkForInjectionNaming(dc.envs)
-		return metadata, true
+		return ensureLowercase(metadata), true
 	}
 
 	exe := cmd[0]
@@ -211,7 +219,8 @@ func ExtractServiceMetadata(logger *zap.Logger, args []string, envs []string) (S
 	exe = normalizeExeName(exe)
 
 	if detectorProvider, ok := binsWithContext[exe]; ok {
-		return detectorProvider(dc).detect(cmd[1:])
+		serviceMetadata, ok := detectorProvider(dc).detect(cmd[1:])
+		return ensureLowercase(serviceMetadata), ok
 	}
 
 	// trim trailing file extensions
@@ -219,7 +228,7 @@ func ExtractServiceMetadata(logger *zap.Logger, args []string, envs []string) (S
 		exe = exe[:i]
 	}
 
-	return NewServiceMetadata(exe), true
+	return ensureLowercase(NewServiceMetadata(exe)), true
 }
 
 func removeFilePath(s string) string {
