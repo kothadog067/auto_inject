@@ -1,0 +1,128 @@
+[[
+  {
+    "name": "express.request",
+    "service": "test-service",
+    "resource": "GET /payment-service/",
+    "trace_id": 0,
+    "span_id": 1,
+    "parent_id": 0,
+    "type": "web",
+    "error": 0,
+    "meta": {
+      "_dd.injection.mode": "host",
+      "_dd.p.dm": "-0",
+      "_dd.p.tid": "66cc56a900000000",
+      "component": "express",
+      "http.method": "GET",
+      "http.route": "/payment-service/",
+      "http.status_code": "200",
+      "http.url": "http://localhost:8080/payment-service/",
+      "http.useragent": "curl/8.7.1",
+      "language": "javascript",
+      "runtime-id": "932a1f30-4cf8-42cb-9614-152ed87edd03",
+      "service": "test-service",
+      "span.kind": "server",
+      "version": "1.0.0"
+    },
+    "metrics": {
+      "_dd.agent_psr": 1.0,
+      "_dd.measured": 1.0,
+      "_dd.top_level": 1.0,
+      "_sampling_priority_v1": 1.0,
+      "process_id": 1.0
+    },
+    "duration": 6286621,
+    "start": 1724667561010107136
+  },
+     {
+       "name": "express.middleware",
+       "service": "test-service",
+       "resource": "query",
+       "trace_id": 0,
+       "span_id": 2,
+       "parent_id": 1,
+       "error": 0,
+       "meta": {
+         "_dd.injection.mode": "host",
+         "component": "express",
+         "language": "javascript",
+         "runtime-id": "932a1f30-4cf8-42cb-9614-152ed87edd03",
+         "service": "test-service",
+         "version": "1.0.0"
+       },
+       "metrics": {
+         "_sampling_priority_v1": 1.0,
+         "process_id": 1.0
+       },
+       "duration": 868408,
+       "start": 1724667561011044352
+     },
+     {
+       "name": "express.middleware",
+       "service": "test-service",
+       "resource": "expressInit",
+       "trace_id": 0,
+       "span_id": 3,
+       "parent_id": 1,
+       "error": 0,
+       "meta": {
+         "_dd.injection.mode": "host",
+         "component": "express",
+         "language": "javascript",
+         "runtime-id": "932a1f30-4cf8-42cb-9614-152ed87edd03",
+         "service": "test-service",
+         "version": "1.0.0"
+       },
+       "metrics": {
+         "_sampling_priority_v1": 1.0,
+         "process_id": 1.0
+       },
+       "duration": 185791,
+       "start": 1724667561012020480
+     },
+     {
+       "name": "express.middleware",
+       "service": "test-service",
+       "resource": "bound dispatch",
+       "trace_id": 0,
+       "span_id": 4,
+       "parent_id": 1,
+       "error": 0,
+       "meta": {
+         "_dd.injection.mode": "host",
+         "component": "express",
+         "language": "javascript",
+         "runtime-id": "932a1f30-4cf8-42cb-9614-152ed87edd03",
+         "service": "test-service",
+         "version": "1.0.0"
+       },
+       "metrics": {
+         "_sampling_priority_v1": 1.0,
+         "process_id": 1.0
+       },
+       "duration": 3191650,
+       "start": 1724667561013478144
+     },
+        {
+          "name": "express.middleware",
+          "service": "test-service",
+          "resource": "<anonymous>",
+          "trace_id": 0,
+          "span_id": 5,
+          "parent_id": 4,
+          "error": 0,
+          "meta": {
+            "_dd.injection.mode": "host",
+            "component": "express",
+            "language": "javascript",
+            "runtime-id": "932a1f30-4cf8-42cb-9614-152ed87edd03",
+            "service": "test-service",
+            "version": "1.0.0"
+          },
+          "metrics": {
+            "_sampling_priority_v1": 1.0,
+            "process_id": 1.0
+          },
+          "duration": 1481201,
+          "start": 1724667561014927360
+        }]]
