@@ -192,8 +192,33 @@ def test_restrict_unknown_symbols(base_image, build_base):
         ],
     )
     logs = logs.decode()
-    assert logs == "dlclose\ndlerror\ndlopen\ndlsym\n"
-
+    assert logs == """__environ
+__errno_location
+close
+dup2
+environ
+execve
+exit
+fork
+fprintf
+free
+getenv
+kill
+malloc
+memcpy
+memset
+open
+pipe
+read
+setenv
+setitimer
+sigaction
+sigemptyset
+stderr
+strcmp
+strerror
+waitpid
+"""
 
 @pytest.mark.parametrize(
     "base_image_dockerfile",
@@ -216,7 +241,7 @@ def test_non_utf8_env(build_base, base_image_dockerfile):
     )
     logs = _scrub_logs(logs.decode().strip()).split("\n")[-2:]
     assert logs == [
-        "done waiting!",
+        "[datadog_preload_hook] done waiting!",
         "True",
     ]
 

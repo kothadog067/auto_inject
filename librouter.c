@@ -370,22 +370,68 @@ static void dd_preload_spawn_with_stdout(dd_preload_ctx_t *ctx, char *file, char
     return;
 }
 
+extern char **environ;
+
+// dd_preload_environ_len computes the length of a NULL terminated array of char arrays
+// It returns the number of items in the array.
+// * envs should be null-terminated
+static size_t dd_preload_environ_len(char **envs)
+{
+    size_t len = 0;
+    while (envs[len] != NULL)
+    {
+        ++len;
+    }
+    return len;
+}
+
+// dd_preload_add_extra_envs 
+// Copies the env variable from current_envs and extra_envs into a new null-terminated array.
+// * current_envs should be null-terminated
+// * extra_envs doesn't have to be null-terminated
+//
+// The output of this function is a null-terminated array, and should be freed
+static char **dd_preload_add_extra_envs(char **current_envs, char **extra_envs, size_t extra_envs_len)
+{
+    size_t current_envs_len = dd_preload_environ_len(current_envs);
+
+    // Allocate 1 extra for the null terminator
+    char **new_envs = malloc((current_envs_len + extra_envs_len + 1) * sizeof(char *));
+    for (size_t i = 0; i < current_envs_len; i++)
+    {
+        new_envs[i] = current_envs[i];
+    }
+    for (size_t i = 0; i < extra_envs_len; i++)
+    {
+        new_envs[current_envs_len + i] = extra_envs[i];
+    }
+    new_envs[current_envs_len + extra_envs_len] = NULL;
+    return new_envs;
+}
+
 #ifndef INSTALL_PATH
 #define INSTALL_PATH ""
 #endif
 
-extern char **environ;
+#define INJECT_PROCESS_CMD "inject"
 
 static void dd_preload_run_process(dd_preload_ctx_t *ctx, dd_preload_buf_t *process_out)
 {
     char *path = (char *)INSTALL_PATH "/inject/process";
     char *args[3] = {
         path,
-        (char *)"inject",
+        (char *)INJECT_PROCESS_CMD,
         NULL,
     };
+    // This env variable is added so that there is no risk of falling into a loop
+    // of injection if the inject process ended up as instrumentable.
+    char *new_envs[1] = {
+        (char *)"DD_INSTRUMENT_SERVICE_WITH_APM=false",
+    };
+    char **envs = dd_preload_add_extra_envs(environ, new_envs, 1);
 
-    dd_preload_spawn_with_stdout(ctx, path, args, environ, process_out);
+    dd_preload_spawn_with_stdout(ctx, path, args, envs, process_out);
+    free(envs);
 }
 
 // dd_preload_decode_u16 reads a big endian encoded 2 byte unsigned integer
@@ -595,8 +641,6 @@ static void dd_preload_set_envs(dd_preload_ctx_t *ctx, dd_preload_buf_t buf)
         memcpy(value, value_buf.data, value_buf.len);
         value[value_buf.len] = '\0';
 
-        // char *key = dd_preload_buf_to_str(key_buf);
-        // char *value = dd_preload_buf_to_str(value_buf);
         setenv(key, value, 1);
     }
 }
