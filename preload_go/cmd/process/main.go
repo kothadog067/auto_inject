@@ -2,9 +2,7 @@ package main
 
 import (
 	"bufio"
-	"bytes"
 	"fmt"
-	"io"
 	"os"
 	"strconv"
 	"strings"
@@ -107,27 +105,28 @@ func main() {
 	cmd := os.Args[1]
 	switch cmd {
 	case "inject":
-		parentCmd, err := getParentCmd()
+		parentCmd, err := preload_go.GetParentCmd()
 		if err != nil {
 			logger.Error("Failed to get parent cmd", zap.Error(err))
 			exitCode = 1
 			return
 		}
-		parentArgs, err := getParentArgs()
+		parentArgs, err := preload_go.GetParentArgs()
 		if err != nil {
 			logger.Error("Failed to get parent args", zap.Error(err))
 			exitCode = 1
 			return
 		}
 		parentArgs = append([]string{parentCmd}, parentArgs...)
-		parentEnvs, err := getParentEnvs()
+		parentEnvs, err := preload_go.GetParentEnvs()
 		if err != nil {
 			logger.Error("Failed to get parent envs", zap.Error(err))
 			exitCode = 1
 			return
 		}
+		libc, err := preload_go.GetLibcVersion()
 
-		err = preload_go.InjectCmd(parentArgs, parentEnvs, cfg, logger)
+		err = preload_go.InjectCmd(parentArgs, parentEnvs, libc, cfg, logger)
 		if err != nil {
 			logger.Error("error injecting", zap.Error(err))
 			exitCode = 1
@@ -144,51 +143,4 @@ func main() {
 	default:
 		logger.Error("unknown subcommand", zap.String("cmd", cmd))
 	}
-}
-
-// parseZeroSeparatedBytes parses the format of how argv and envp are stored in /proc
-// The format is <arg0>\0 <arg1>\0
-func parseZeroSeparatedBytes(b []byte) []string {
-	// Remove trailling null byte
-	if len(b) > 0 && b[len(b)-1] == 0 {
-		b = b[0 : len(b)-1]
-	}
-	strs := []string{}
-	for _, arg := range bytes.Split(b, []byte{0}) {
-		strs = append(strs, string(arg))
-	}
-	return strs
-}
-
-func getParentCmd() (string, error) {
-	ppid := os.Getppid()
-	return os.Readlink(fmt.Sprintf("/proc/%v/exe", ppid))
-}
-
-func getParentArgs() ([]string, error) {
-	ppid := os.Getppid()
-	parentArgFile, err := os.Open(fmt.Sprintf("/proc/%v/cmdline", ppid))
-	if err != nil {
-		return nil, err
-	}
-	defer parentArgFile.Close()
-	rawArgs, err := io.ReadAll(parentArgFile)
-	if err != nil {
-		return nil, err
-	}
-	return parseZeroSeparatedBytes(rawArgs), nil
-}
-
-func getParentEnvs() ([]string, error) {
-	ppid := os.Getppid()
-	parentEnvFile, err := os.Open(fmt.Sprintf("/proc/%v/environ", ppid))
-	if err != nil {
-		return nil, err
-	}
-	defer parentEnvFile.Close()
-	rawEnvs, err := io.ReadAll(parentEnvFile)
-	if err != nil {
-		return nil, err
-	}
-	return parseZeroSeparatedBytes(rawEnvs), nil
 }

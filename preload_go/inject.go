@@ -2,10 +2,12 @@ package preload_go
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"strings"
 
@@ -15,14 +17,10 @@ import (
 	"github.com/datadog/preload_go/security"
 )
 
-func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.Logger) error {
+func InjectCmd(args []string, inEnvp []string, libc LibC, cfg InjectionConfig, logger *zap.Logger) error {
 	ctx := context.Background()
 	if len(args) < 1 {
 		return fmt.Errorf("invalid number of args, at least 1 args (filename) is required; got %d", len(args))
-	}
-	libc, err := getLibcVersion()
-	if err != nil {
-		return fmt.Errorf("error when getting libc version: %w", err)
 	}
 	inFilename := args[0]
 	var inArgs []string
@@ -104,8 +102,27 @@ func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.
 	return nil
 }
 
-func getLibcVersion() (LibC, error) {
-	f, err := os.Open(fmt.Sprintf("/proc/%d/maps", os.Getppid()))
+type ProcessOutput [][2][]byte
+
+func convertEnvVarsToProcessOutput(envVars []EnvVar) ProcessOutput {
+	envs := make([][2][]byte, len(envVars))
+	for i, ev := range envVars {
+		envs[i] = [2][]byte{[]byte(ev.Key), []byte(ev.Value)}
+	}
+	return envs
+}
+
+func writeProcessOutput(w io.Writer, envs []EnvVar) error {
+	output, err := msgpack.Marshal(convertEnvVarsToProcessOutput(envs))
+	if err != nil {
+		return err
+	}
+	_, err = w.Write(output)
+	return err
+}
+
+func getLibcVersion(fs fs.FS, ppid int) (LibC, error) {
+	f, err := fs.Open(fmt.Sprintf("proc/%d/maps", ppid))
 	if err != nil {
 		return "", err
 	}
@@ -126,23 +143,57 @@ func getLibcVersion() (LibC, error) {
 		return "", err
 	}
 	return LibC("musl:"), nil // Default to musl
+
 }
 
-type ProcessOutput [][2][]byte
-
-func convertEnvVarsToProcessOutput(envVars []EnvVar) ProcessOutput {
-	envs := make([][2][]byte, len(envVars))
-	for i, ev := range envVars {
-		envs[i] = [2][]byte{[]byte(ev.Key), []byte(ev.Value)}
-	}
-	return envs
+func GetLibcVersion() (LibC, error) {
+	return getLibcVersion(os.DirFS("/"), os.Getppid())
 }
 
-func writeProcessOutput(w io.Writer, envs []EnvVar) error {
-	output, err := msgpack.Marshal(convertEnvVarsToProcessOutput(envs))
+func GetParentCmd() (string, error) {
+	ppid := os.Getppid()
+	return os.Readlink(fmt.Sprintf("/proc/%v/exe", ppid))
+}
+
+func GetParentArgs() ([]string, error) {
+	parentArgFile, err := os.Open(fmt.Sprintf("/proc/%v/cmdline", os.Getppid()))
 	if err != nil {
-		return err
+		return nil, err
 	}
-	_, err = w.Write(output)
-	return err
+	defer parentArgFile.Close()
+	rawArgs, err := io.ReadAll(parentArgFile)
+	if err != nil {
+		return nil, err
+	}
+	return parseNullSeparatedBytes(rawArgs), nil
+}
+
+func GetParentEnvs() ([]string, error) {
+	ppid := os.Getppid()
+	parentEnvFile, err := os.Open(fmt.Sprintf("/proc/%v/environ", ppid))
+	if err != nil {
+		return nil, err
+	}
+	defer parentEnvFile.Close()
+	rawEnvs, err := io.ReadAll(parentEnvFile)
+	if err != nil {
+		return nil, err
+	}
+	return parseNullSeparatedBytes(rawEnvs), nil
+}
+
+// parseZeroSeparatedBytes parses the format of how argv and envp are stored in /proc
+// The format is <arg0>\0 <arg1>\0
+func parseNullSeparatedBytes(b []byte) []string {
+	strs := []string{}
+	data := b
+	for {
+		item, rest, found := bytes.Cut(data, []byte{0})
+		if !found {
+			break
+		}
+		strs = append(strs, string(item))
+		data = rest
+	}
+	return strs
 }

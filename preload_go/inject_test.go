@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"testing"
+	"testing/fstest"
 
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/zap"
@@ -128,6 +129,7 @@ func Test_InjectCmd(t *testing.T) {
 		name     string
 		args     []string
 		env      []string
+		libc     LibC
 		expected []string
 		err      error
 	}{
@@ -150,7 +152,7 @@ func Test_InjectCmd(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			err := InjectCmd(d.args, d.env, InjectionConfig{}, zap.NewNop())
+			err := InjectCmd(d.args, d.env, d.libc, InjectionConfig{}, zap.NewNop())
 			assert.Equal(t, d.err, err)
 		})
 	}
@@ -187,4 +189,61 @@ func Test_writeFile(t *testing.T) {
 			assert.Equal(t, d.expectedOut, actual)
 		})
 	}
+}
+
+func TestGetLibCGnu(t *testing.T) {
+	data := `aaaac3760000-aaaac3767000 r-xp 00000000 fe:01 2251667                    /usr/bin/cat
+aaaac377f000-aaaac3780000 r--p 0000f000 fe:01 2251667                    /usr/bin/cat
+aaaac3780000-aaaac3781000 rw-p 00010000 fe:01 2251667                    /usr/bin/cat
+aaaaf92f9000-aaaaf931a000 rw-p 00000000 00:00 0                          [heap]
+ffff9487e000-ffff948a0000 rw-p 00000000 00:00 0
+ffff948a0000-ffff94a3a000 r-xp 00000000 fe:01 2254899                    /usr/lib/aarch64-linux-gnu/libc.so.6
+ffff94a3a000-ffff94a4d000 ---p 0019a000 fe:01 2254899                    /usr/lib/aarch64-linux-gnu/libc.so.6
+ffff94a4d000-ffff94a50000 r--p 0019d000 fe:01 2254899                    /usr/lib/aarch64-linux-gnu/libc.so.6
+ffff94a50000-ffff94a52000 rw-p 001a0000 fe:01 2254899                    /usr/lib/aarch64-linux-gnu/libc.so.6
+ffff94a52000-ffff94a5e000 rw-p 00000000 00:00 0
+ffff94a6a000-ffff94a91000 r-xp 00000000 fe:01 2254768                    /usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1
+ffff94aa3000-ffff94aa5000 rw-p 00000000 00:00 0
+ffff94aa5000-ffff94aa7000 r--p 00000000 00:00 0                          [vvar]
+ffff94aa7000-ffff94aa8000 r-xp 00000000 00:00 0                          [vdso]
+ffff94aa8000-ffff94aaa000 r--p 0002e000 fe:01 2254768                    /usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1
+ffff94aaa000-ffff94aac000 rw-p 00030000 fe:01 2254768                    /usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1
+ffffdcf89000-ffffdcfaa000 rw-p 00000000 00:00 0                          [stack]`
+	libc, err := getLibcVersion(fstest.MapFS{"proc/1/maps": &fstest.MapFile{Data: []byte(data)}}, 1)
+	assert.NoError(t, err)
+	assert.Equal(t, LibC("glibc:2.17"), libc)
+}
+
+func TestGetLibCMusl(t *testing.T) {
+	data := `aaaacd250000-aaaacd329000 r-xp 00000000 fe:01 1049834                    /bin/busybox
+aaaacd33c000-aaaacd340000 r--p 000dc000 fe:01 1049834                    /bin/busybox
+aaaacd340000-aaaacd341000 rw-p 000e0000 fe:01 1049834                    /bin/busybox
+aaaae6297000-aaaae6298000 ---p 00000000 00:00 0                          [heap]
+aaaae6298000-aaaae6299000 rw-p 00000000 00:00 0                          [heap]
+ffff8cee2000-ffff8cf84000 r-xp 00000000 fe:01 1050003                    /lib/ld-musl-aarch64.so.1
+ffff8cf8e000-ffff8cf9e000 rw-p 00000000 00:00 0
+ffff8cf9e000-ffff8cfa0000 r--p 00000000 00:00 0                          [vvar]
+ffff8cfa0000-ffff8cfa1000 r-xp 00000000 00:00 0                          [vdso]
+ffff8cfa1000-ffff8cfa3000 rw-p 000af000 fe:01 1050003                    /lib/ld-musl-aarch64.so.1
+ffff8cfa3000-ffff8cfa5000 rw-p 00000000 00:00 0
+ffffc6181000-ffffc61a2000 rw-p 00000000 00:00 0                          [stack]`
+	libc, err := getLibcVersion(fstest.MapFS{"proc/1/maps": &fstest.MapFile{Data: []byte(data)}}, 1)
+	assert.NoError(t, err)
+	assert.Equal(t, LibC("musl:"), libc)
+}
+
+func TestParseNullSeparatedBytes(t *testing.T) {
+	type testCase struct {
+		input    []byte
+		expected []string
+	}
+	testCases := []testCase{
+		{[]byte("a\x00b\x00c\x00"), []string{"a", "b", "c"}},
+		{[]byte("\000"), []string{""}},
+		{[]byte(""), []string{}},
+	}
+	for _, test := range testCases {
+		assert.Equal(t, test.expected, parseNullSeparatedBytes(test.input))
+	}
+
 }
