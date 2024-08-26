@@ -264,45 +264,24 @@ static void dd_preload_read_to_end(int reader_fd, dd_preload_buf_t *process_out)
     return;
 }
 
-static void dd_preload_spawn_with_stdout(dd_preload_ctx_t *ctx, char *file, char **args, char **envs, dd_preload_buf_t *process_out)
+static void dd_preload_spawn_do_child(dd_preload_ctx_t *ctx, char *file, char **args, char **envs, int pipes[2])
+{
+    dd_preload_execve_process(ctx, file, args, envs, pipes);
+    dd_preload_debug_println(ctx, "executing the inject process failed");
+    if (ctx->is_error)
+    {
+        dd_preload_debug_println(ctx, "error: ");
+        dd_preload_debug_println(ctx, ctx->error);
+    }
+    else
+    {
+        dd_preload_debug_println(ctx, "no error flag set ???");
+    }
+}
+
+static void dd_preload_spawn_do_parent(dd_preload_ctx_t *ctx, dd_preload_buf_t *process_out, int pipes[2], pid_t child_pid)
 {
     int res = 0;
-    int pipes[2] = {0};
-    res = pipe(pipes);
-    if (res < 0)
-    {
-        dd_preload_ctx_set_errno(ctx);
-        return;
-    }
-
-    if (ctx->is_debug)
-    {
-        fprintf(stderr, "[datadog_preload_hook] executing %s\n", file);
-    }
-    pid_t fork_pid = fork();
-    if (fork_pid < 0)
-    {
-        dd_preload_ctx_set_errno(ctx);
-        return;
-    }
-    if (fork_pid == 0)
-    {
-        // We are the fork
-        dd_preload_execve_process(ctx, file, args, envs, pipes);
-        dd_preload_debug_println(ctx, "executing the inject process failed");
-        if (ctx->is_error)
-        {
-            dd_preload_debug_println(ctx, "error: ");
-            dd_preload_debug_println(ctx, ctx->error);
-        }
-        else
-        {
-            dd_preload_debug_println(ctx, "no error flag set ???");
-        }
-        // If we reach there we failed the execve.
-        exit(1);
-    }
-
     // pipes length is 2
     int pipe_reader = pipes[0], pipe_writer = pipes[1];
     res = close(pipe_writer);
@@ -338,11 +317,11 @@ static void dd_preload_spawn_with_stdout(dd_preload_ctx_t *ctx, char *file, char
         return;
     }
     // Kill the fork pid for good measure
-    // Ignore the result, because this will usually fail if the process already excited
-    kill(fork_pid, SIGKILL);
+    // Ignore the result, because this will usually fail if the process already exited
+    kill(child_pid, SIGKILL);
 
     int fork_status = 0;
-    res = waitpid(fork_pid, &fork_status, 0);
+    res = waitpid(child_pid, &fork_status, 0);
     if (res < 0)
     {
         dd_preload_debug_println(ctx, "failed to wait on inject process");
@@ -357,17 +336,56 @@ static void dd_preload_spawn_with_stdout(dd_preload_ctx_t *ctx, char *file, char
             {
                 fprintf(stderr, "[datadog_preload_hook] inject process exited with error %d\n", exit_status);
             }
+            ctx->is_error = 1;
+            return;
         }
     }
     else if (WIFSIGNALED(fork_status))
     {
+        // We don't want to set the error flag here.
+        //
+        // This case (killed by signal) is going to happen most of the time because the inject process
+        // received a SIGKILL from timing out
+        // But since the blocking operation is sending telmetry, we might very well have received
+        // injection commands properly, before hitting the timeout.
+        // So we just log the error without bubbling it up, and will try to parse the output of the
+        // inject process.
         if (ctx->is_debug)
         {
             fprintf(stderr, "[datadog_preload_hook] inject process killed by signal %d\n", WTERMSIG(fork_status));
         }
     }
+}
 
-    return;
+static void dd_preload_spawn_with_stdout(dd_preload_ctx_t *ctx, char *file, char **args, char **envs, dd_preload_buf_t *process_out)
+{
+    int res = 0;
+    int pipes[2] = {0};
+    res = pipe(pipes);
+    if (res < 0)
+    {
+        dd_preload_ctx_set_errno(ctx);
+        return;
+    }
+
+    if (ctx->is_debug)
+    {
+        fprintf(stderr, "[datadog_preload_hook] executing %s\n", file);
+    }
+    pid_t child_pid = fork();
+    if (child_pid < 0)
+    {
+        dd_preload_ctx_set_errno(ctx);
+        return;
+    }
+    if (child_pid == 0)
+    {
+        // We are the child
+        dd_preload_spawn_do_child(ctx, file, args, envs, pipes);
+        // If we reach there we failed the execve.
+        exit(1);
+    }
+    dd_preload_spawn_do_parent(ctx, process_out, pipes, child_pid);
 }
 
 extern char **environ;
@@ -385,7 +403,7 @@ static size_t dd_preload_environ_len(char **envs)
     return len;
 }
 
-// dd_preload_add_extra_envs 
+// dd_preload_add_extra_envs
 // Copies the env variable from current_envs and extra_envs into a new null-terminated array.
 // * current_envs should be null-terminated
 // * extra_envs doesn't have to be null-terminated
