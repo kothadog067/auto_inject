@@ -1,0 +1,6 @@
+@WebApplication_HostAddress = http://0.0.0.0:8080
+
+GET {{WebApplication_HostAddress}}/payment-service/
+Accept: application/json
+
+###

@@ -1,0 +1,35 @@
+[[
+  {
+    "name": "aspnet_core.request",
+    "service": "WebApplication",
+    "resource": "GET /payment-service",
+    "trace_id": 0,
+    "span_id": 1,
+    "parent_id": 0,
+    "type": "web",
+    "meta": {
+      "_dd.injection.mode": "host",
+      "_dd.p.dm": "-0",
+      "_dd.p.tid": "66cd98cc00000000",
+      "aspnet_core.endpoint": "HTTP: GET /payment-service/",
+      "aspnet_core.route": "/payment-service/",
+      "component": "aspnet_core",
+      "http.method": "GET",
+      "http.request.headers.host": "localhost:8080",
+      "http.route": "/payment-service/",
+      "http.status_code": "200",
+      "http.url": "http://localhost:8080/payment-service/",
+      "http.useragent": "curl/8.7.1",
+      "language": "dotnet",
+      "runtime-id": "0c6dfb2d-3323-40d8-80d9-11015cda66e8",
+      "span.kind": "server"
+    },
+    "metrics": {
+      "_dd.top_level": 1.0,
+      "_dd.tracer_kr": 1.0,
+      "_sampling_priority_v1": 1.0,
+      "process_id": 18.0
+    },
+    "duration": 1453800,
+    "start": 1724750028166920900
+  }]]

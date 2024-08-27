@@ -1,7 +1,6 @@
 version: '3'
 services:
   app:
-    platform: linux/amd64
     image: ssi/${TEST_APP}
     build: 
       dockerfile: containers/${TEST_APP}/Dockerfile
@@ -13,7 +12,6 @@ services:
     - ${APP_PORT:-8080}:${APP_PORT:-8080}
   agent:
     image: ghcr.io/datadog/dd-apm-test-agent/ddapm-test-agent:latest
-    platform: linux/amd64
     environment:
     - SNAPSHOT_CI=1
     volumes:
