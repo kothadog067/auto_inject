@@ -5,7 +5,7 @@ set -e
 
 
 do_http_request() {
-  curl -s -o /dev/null --location "http://${APP_HOST:-localhost}:8080/payment-service/" --fail 
+  curl -s -o /dev/null --location "http://${APP_HOST:-localhost}:${APP_PORT:-8080}/payment-service/" --fail
 }
 
 
