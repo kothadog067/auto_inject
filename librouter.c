@@ -431,11 +431,13 @@ static char **dd_preload_add_extra_envs(char **current_envs, char **extra_envs, 
 #define INSTALL_PATH ""
 #endif
 
+#define PROCESS_PATH INSTALL_PATH "/inject/process"
 #define INJECT_PROCESS_CMD "inject"
+
 
 static void dd_preload_run_process(dd_preload_ctx_t *ctx, dd_preload_buf_t *process_out)
 {
-    char *path = (char *)INSTALL_PATH "/inject/process";
+    char *path = (char *)PROCESS_PATH;
     char *args[3] = {
         path,
         (char *)INJECT_PROCESS_CMD,
