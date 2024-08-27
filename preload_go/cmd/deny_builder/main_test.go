@@ -2,7 +2,7 @@ package main
 
 import (
 	"fmt"
-	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -33,7 +33,7 @@ func TestFilterUnique(t *testing.T) {
 	for idx, tt := range testData {
 		t.Run(fmt.Sprintf("n-%d", idx), func(t *testing.T) {
 			actual := filterUnique(tt.in, tt.f)
-			if !reflect.DeepEqual(tt.out, actual) {
+			if !slices.Equal(tt.out, actual) {
 				t.Error("expected two equal arrays", tt.out, actual)
 			}
 		})
