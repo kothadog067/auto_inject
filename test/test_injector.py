@@ -83,6 +83,57 @@ def test_disabled(base_image, build_base, shell):
     assert "process" in logs
 
 
+@pytest.mark.parametrize("shell", ["/bin/ash"])
+@pytest.mark.parametrize(
+    "base_image",
+    [
+        "busybox:1.36",
+        "busybox:1.34",
+    ],
+)
+def test_busybox_dynamic(base_image, build_base, shell):
+    logs = build_base.run(
+        [
+            shell,
+            "-c",
+            "ls /opt/datadog/apm/inject/",
+        ],
+        env={
+            "DD_INSTRUMENT_SERVICE_WITH_APM": "false",
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+            "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
+            },
+    )
+    logs = logs.decode()
+    assert "flag set, not injecting\n" in logs
+    assert "process" in logs
+
+@pytest.mark.parametrize("shell", ["/bin/ash"])
+@pytest.mark.parametrize(
+    "base_image",
+    [
+        "busybox:1.33",
+        "busybox:1.36-glibc",
+        "busybox:1.36-uclibc",
+    ],
+)
+def test_busybox_static(base_image, build_base, shell):
+    logs = build_base.run(
+        [
+            shell,
+            "-c",
+            "ls /opt/datadog/apm/inject/",
+        ],
+        env={
+            "DD_INSTRUMENT_SERVICE_WITH_APM": "false",
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+            "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
+            },
+    )
+    logs = logs.decode()
+    assert "process" in logs
+
+
 @pytest.mark.parametrize(
     "base_image,command",
     [
