@@ -83,7 +83,19 @@ def test_disabled(base_image, build_base, shell):
     assert "process" in logs
 
 
-def test_deny_list(base_image, build_base):
+@pytest.mark.parametrize(
+    "base_image,command",
+    [
+        ("ubuntu:22.04", "ls home"),
+        ("ubuntu:20.04", "ls home"),
+        ("debian:10", "ls home"),
+        ("debian:12", "ls home"),
+        ("centos:8", "yum --version"),
+        ("fedora:37", "yum --version"),
+        ("fedora:40", "yum --version"),
+    ],
+)
+def test_deny_list(base_image, command, build_base):
     """
     When a program is run that is on the deny list (like `ls`)
         Then the program should be ignored
@@ -92,7 +104,7 @@ def test_deny_list(base_image, build_base):
         [
             "/bin/bash",
             "-c",
-            "ls home",
+            command,
         ],
         env={
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
