@@ -314,6 +314,7 @@ static void dd_preload_spawn_do_parent(dd_preload_ctx_t *ctx, dd_preload_buf_t *
     if (res < 0)
     {
         dd_preload_debug_println(ctx, "failed to close read end of the pipe");
+        ctx->is_error = 1;
         return;
     }
     // Kill the fork pid for good measure
@@ -325,6 +326,7 @@ static void dd_preload_spawn_do_parent(dd_preload_ctx_t *ctx, dd_preload_buf_t *
     if (res < 0)
     {
         dd_preload_debug_println(ctx, "failed to wait on inject process");
+        ctx->is_error = 1;
         return;
     }
     if (WIFEXITED(fork_status))
