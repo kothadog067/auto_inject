@@ -409,12 +409,16 @@ static size_t dd_preload_environ_len(char **envs)
 // * extra_envs doesn't have to be null-terminated
 //
 // The output of this function is a null-terminated array, and should be freed
-static char **dd_preload_add_extra_envs(char **current_envs, char **extra_envs, size_t extra_envs_len)
+static char **dd_preload_add_extra_envs(dd_preload_ctx_t *ctx, char **current_envs, char **extra_envs, size_t extra_envs_len)
 {
     size_t current_envs_len = dd_preload_environ_len(current_envs);
 
     // Allocate 1 extra for the null terminator
     char **new_envs = malloc((current_envs_len + extra_envs_len + 1) * sizeof(char *));
+    if (new_envs == NULL) {
+        ctx->is_error = 1;
+        return NULL;
+    }
     for (size_t i = 0; i < current_envs_len; i++)
     {
         new_envs[i] = current_envs[i];
@@ -448,7 +452,10 @@ static void dd_preload_run_process(dd_preload_ctx_t *ctx, dd_preload_buf_t *proc
     char *new_envs[1] = {
         (char *)"DD_INSTRUMENT_SERVICE_WITH_APM=false",
     };
-    char **envs = dd_preload_add_extra_envs(environ, new_envs, 1);
+    char **envs = dd_preload_add_extra_envs(ctx, environ, new_envs, 1);
+    if (ctx->is_error || envs == NULL) {
+        return;
+    }
 
     dd_preload_spawn_with_stdout(ctx, path, args, envs, process_out);
     free(envs);
