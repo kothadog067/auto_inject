@@ -9,43 +9,76 @@ import (
 	"text/template"
 )
 
-//go:embed deny_list/deny.txt
-var denyList string
+// deny lists
+var (
+	//go:embed deny_list/deny.txt
+	denyList string
 
-//go:embed extended_deny.txt
-var extendedDenyList string
+	//go:embed extended_deny.txt
+	extendedDenyList string
 
-//go:embed deny.go.template
-var denyTemplate string
+	//go:embed cmd_deny_list.txt
+	cmdDenyList string
 
-//go:embed cmd_deny_list.txt
-var cmdDenyList string
+	//go:embed pattern_deny_list.txt
+	patternDenyList string
+)
 
-//go:embed pattern_deny_list.txt
-var patternDenyList string
+// deny template
+var (
+	//go:embed deny.go.template
+	denyTemplate string
+	tpl          = template.Must(template.New("deny").Parse(denyTemplate))
+)
 
 func main() {
-	fullPathNames := strings.Split(strings.TrimSpace(denyList), "\n")
-	extendedFullPathNames := strings.Split(strings.TrimSpace(extendedDenyList), "\n")
-	fullPathNames = append(fullPathNames, extendedFullPathNames...)
-	//Remove lines with '#' prefix (comments)
-	filteredFullPathNames := make([]string, 0, len(fullPathNames))
-	for _, value := range fullPathNames {
-		if !strings.HasPrefix(value, "#") {
-			filteredFullPathNames = append(filteredFullPathNames, value)
-		}
-	}
-	cmdNames := strings.Split(strings.TrimSpace(cmdDenyList), "\n")
-	patterns := strings.Split(strings.TrimSpace(patternDenyList), "\n")
+	var (
+		cmdNames      = filterUnique(lines(cmdDenyList), nil)
+		patterns      = filterUnique(lines(patternDenyList), nil)
+		fullPathNames = filterUnique(
+			append(lines(denyList), lines(extendedDenyList)...),
+			func(line string) bool {
+				return !strings.HasPrefix(line, "#")
+			},
+		)
+	)
 
-	t := template.Must(template.New("deny").Parse(denyTemplate))
 	var b bytes.Buffer
-	err := t.Execute(&b, map[string]interface{}{"FullPathNames": filteredFullPathNames, "CmdNames": cmdNames, "Patterns": patterns})
+	err := tpl.Execute(&b, map[string]interface{}{
+		"FullPathNames": fullPathNames,
+		"CmdNames":      cmdNames,
+		"Patterns":      patterns,
+	})
 	if err != nil {
 		log.Fatalln("while running template:", err)
 	}
+
 	err = os.WriteFile("../../deny.go", b.Bytes(), 0666)
 	if err != nil {
 		log.Println("while writing file:", err)
 	}
+}
+
+func lines(in string) []string {
+	return strings.Split(strings.TrimSpace(in), "\n")
+}
+
+func filterUnique(list []string, keep func(string) bool) []string {
+	idx := 0
+	seen := map[string]bool{}
+
+	for _, n := range list {
+		if keep != nil && !keep(n) {
+			continue
+		}
+
+		if !seen[n] {
+			seen[n] = true
+			list[idx] = n
+			idx++
+		}
+	}
+
+	clear(list[idx:])
+	return list[:idx]
 }
