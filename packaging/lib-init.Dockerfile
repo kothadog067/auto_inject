@@ -17,4 +17,10 @@ RUN chmod -R g-w ./opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}
 RUN ln -s /opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION} /opt/datadog-packages/datadog-apm-inject/stable
 
 FROM public.ecr.aws/docker/library/alpine:latest
-COPY --from=0 /opt/datadog-packages /opt/datadog-packages
+
+ARG UID=10000
+RUN addgroup -g 10000 -S datadog && \
+    adduser -u ${UID} -S datadog -G datadog
+USER ${UID}
+
+COPY --from=0 --chown="datadog:datadog" /opt/datadog-packages /opt/datadog-packages
