@@ -1,0 +1,26 @@
+[[
+  {
+    "name": "__main__.do_GET",
+    "service": "test_app",
+    "resource": "__main__.do_GET",
+    "trace_id": 0,
+    "span_id": 1,
+    "parent_id": 0,
+    "type": "",
+    "error": 0,
+    "meta": {
+      "_dd.injection.mode": "host",
+      "_dd.p.dm": "-0",
+      "_dd.p.tid": "66cc9f1d00000000",
+      "language": "python",
+      "runtime-id": "3718245bb0f6442d9f31ad49855c8df6"
+    },
+    "metrics": {
+      "_dd.top_level": 1,
+      "_dd.tracer_kr": 1.0,
+      "_sampling_priority_v1": 1,
+      "process_id": 1
+    },
+    "duration": 1673792,
+    "start": 1724686109370190252
+  }]]
