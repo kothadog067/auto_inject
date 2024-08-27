@@ -8,9 +8,9 @@ services:
       context: .
     environment:
     - DD_AGENT_HOST=agent
-    - DD_GENERATE_DD_SERVICE=${TEST_GENERATE_DD_SERVICE}
+    - DD_GENERATE_DD_SERVICE=${TEST_GENERATE_DD_SERVICE:-true}
     ports:
-    - 8080:8080 
+    - ${APP_PORT:-8080}:${APP_PORT:-8080}
   agent:
     image: ghcr.io/datadog/dd-apm-test-agent/ddapm-test-agent:latest
     platform: linux/amd64

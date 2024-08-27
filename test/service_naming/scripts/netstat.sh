@@ -18,4 +18,4 @@ function getIP(str,ret){
     ret = ret":"hextodec(substr(str,index(str,":")+1,4))
     return ret
 } 
-NR > 1 {{if(NR==2)print "Local - Remote";local=getIP($2);remote=getIP($3)}{print local" - "remote}}' /proc/net/tcp
+NR > 1 {{if(NR==2)print "Local - Remote";local=getIP($2);remote=getIP($3)}{print local" - "remote}}' /proc/net/tcp /proc/net/tcp6
