@@ -28,10 +28,12 @@ func Deny(check string, args []string) bool {
     if denyFullPath[check] {
         return true
     }
+
     procName := filepath.Base(check)
     if denyCmds[procName] {
         return true
     }
+
     for _, v := range denyPatterns {
         if match, _ := doublestar.Match(v, check); match {
             return true
