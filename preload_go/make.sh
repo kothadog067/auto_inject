@@ -34,7 +34,7 @@ set_c_build_options() {
             echo "C_BUILD_OPTIONS, INSTALL_PATH and INJECT_VERSION are not set, set at least one"
             return 1
         fi
-		export C_BUILD_OPTIONS="-DLAUNCHER_PRELOAD_PATH=\"${INSTALL_PATH}/inject/glibc-launcher.preload.so\" -DMUSL_LAUNCHER_PRELOAD_PATH=\"${INSTALL_PATH}/inject/musl-launcher.preload.so\""
+		export C_BUILD_OPTIONS="-DINSTALL_PATH=\"${INSTALL_PATH}\""
 	fi 
 }
 

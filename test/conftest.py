@@ -132,7 +132,6 @@ ADD *.rs /src
 ADD *.c /src
 
 WORKDIR /src/preload_go
-ENV C_BUILD_OPTIONS="-DINSTALL_PATH='\\"/opt/datadog/apm\\"'"
 ENV INSTALL_PATH=/opt/datadog/apm
 RUN make build-rust
 RUN make build-c

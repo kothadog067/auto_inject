@@ -26,11 +26,6 @@ default:
   stage: build
   variables:
     FF_KUBERNETES_HONOR_ENTRYPOINT: 1
-    # Install path is different for oci-based installs, override it
-    GO_BUILD_OPTIONS: "-ldflags \"-X github.com/datadog/preload_go.BaseApmPath=/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION} -X github.com/datadog/preload_go.InjectorVersion=${INJECT_VERSION}\""
-    RUST_INSTALL_PATH: "/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}"
-    C_BUILD_OPTIONS: "-DINSTALL_PATH='\"/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}\"'"
-    ARCH: amd64
   tags: [ "arch:amd64" ]
   script:
     - cd preload_go
