@@ -113,7 +113,7 @@ func encodeEnvVars(envVars []EnvVar) []byte {
 }
 
 func encodeString(buf []byte, s string) []byte {
-	buf = encodeLength(buf, len(s) + 1)
+	buf = encodeLength(buf, len(s)+1)
 	buf = append(buf, s...)
 	// zero terminate the string so we can pass it directly to setenv
 	buf = append(buf, 0)
