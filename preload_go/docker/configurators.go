@@ -129,6 +129,12 @@ var (
 		Source:      preload_go.BinaryInstallPath + "/ld.so.preload",
 		Options:     []string{"bind", "ro"},
 	}
+	renameMount = specs.Mount{
+		Destination: preload_go.APMServiceNameFilePath,
+		Type:        "none",
+		Source:      preload_go.APMServiceNameFilePath,
+		Options:     []string{"bind", "ro"},
+	}
 )
 
 // exists uses a preload_go.FileFinder instance to check if a file exists.
@@ -231,6 +237,12 @@ func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectConfig,
 	if d.existsNoOpening(preload_go.LegacyLibraryConfigPath) {
 		injectMounts = append(injectMounts, mkMount(preload_go.LegacyLibraryConfigPath))
 	}
+
+	// if the renaming config file is present, mount it too
+	if exists(findFile, preload_go.APMServiceNameFilePath) {
+		injectMounts = append(injectMounts, renameMount)
+	}
+
 	additionalEnvs = append(additionalEnvs, []string{
 		// make sure that the host injector labels this as docker, since it's in a container
 		fmt.Sprintf("DD_INJECT_SENDER_TYPE=%s", preload_go.PlatformDocker),
