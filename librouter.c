@@ -1,6 +1,8 @@
 #define _GNU_SOURCE
 #include <stdio.h>
 #include <dlfcn.h>
+#include <sys/syscall.h>
+#include <asm/unistd.h>
 
 #define LIBC_BUFFER_SIZE 16
 #define MUSL_PREFIX "musl"
@@ -45,6 +47,14 @@ static void debug_print(const char *message) {
     }
 }
 
+// weak: to make sure that incase that memfd_create is available we'll use the one provided by libc
+// visibiility(default) to make sure that this symbol is visible and not hidden (by default we compile with visibility=hidden)
+__attribute__((weak, visibility("default"))) long memfd_create(const char *name, unsigned int flags)
+{
+    debug_print("\nUsing weak");
+    return syscall(__NR_memfd_create, name, flags);
+}
+
 static void __attribute__((constructor)) init_datadog(void) {
     setup_debugging();
     const char *error = dlerror();
@@ -54,7 +64,7 @@ static void __attribute__((constructor)) init_datadog(void) {
     char libc_buffer[LIBC_BUFFER_SIZE] = GLIBC_PREFIX;
     const char *libc = libc_buffer;
     error = dlerror();
-    if (error == NULL && libc_buffer != NULL) {
+    if (error == NULL) {
         const char *version = get_libc_version();
         if (version) {
             int offset = GLIBC_PREFIX_SIZE - 1;
