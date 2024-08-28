@@ -47,10 +47,6 @@
 // 64KiB
 #define PROCESSING_OUT_BUF_SIZE 65536
 
-// Max length of a env key or value, _without the null-terminator_
-// 8KiB - 1
-#define ENV_MAX_SIZE 8191
-
 #define PROCESS_CMD_TIMEOUT_EXIT_CODE 52
 
 typedef struct ctx_t
