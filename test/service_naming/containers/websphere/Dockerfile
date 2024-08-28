@@ -18,3 +18,5 @@ ENV DD_APM_INSTRUMENTATION_LIBRARIES=java
 USER root
 RUN /bin/bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script_agent7.sh)"
 COPY scripts/process /opt/datadog-packages/datadog-apm-inject/stable/inject/process
+
+ENV DD_APM_INSTRUMENTATION_DEBUG=true
