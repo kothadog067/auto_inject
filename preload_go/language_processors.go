@@ -542,7 +542,7 @@ var applicationServerJars = map[string]bool{
 var applicationServerClassNames = map[string]bool{
 	"org.apache.catalina.startup.Bootstrap": true,
 	"weblogic.Server":                       true,
-	"com.ibm.ws.runtime.WsServer":           true,
+	"com.ibm.ws.bootstrap.WSLauncher":       true,
 	"org.jboss.as.standalone":               true,
 	"org.jboss.as.server":                   true,
 }

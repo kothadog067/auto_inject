@@ -1,0 +1,45 @@
+[[
+  {
+    "name": "servlet.request",
+    "service": "payment-service",
+    "resource": "GET /",
+    "trace_id": 0,
+    "span_id": 1,
+    "parent_id": 0,
+    "type": "web",
+    "error": 0,
+    "meta": {
+      "_dd.base_service": "jboss-modules",
+      "_dd.injection.mode": "host",
+      "_dd.p.dm": "-1",
+      "_dd.p.tid": "66bf220100000000",
+      "_dd.tracer_host": "bc13f403d1d5",
+      "component": "undertow-http-server",
+      "http.hostname": "localhost",
+      "http.method": "GET",
+      "http.route": "/",
+      "http.status_code": "200",
+      "http.url": "http://localhost:8080/payment-service/",
+      "http.useragent": "curl/8.7.1",
+      "language": "jvm",
+      "peer.ipv4": "172.22.0.1",
+      "runtime-id": "cd55fdfb-6f8c-478b-95d6-7b38fcf70a94",
+      "servlet.context": "/payment-service",
+      "servlet.path": "/",
+      "span.kind": "server",
+      "thread.name": "default I/O-6"
+    },
+    "metrics": {
+      "_dd.agent_psr": 1.0,
+      "_dd.measured": 1,
+      "_dd.profiling.enabled": 0,
+      "_dd.top_level": 1,
+      "_dd.trace_span_attribute_schema": 0,
+      "_sampling_priority_v1": 1,
+      "peer.port": 8080,
+      "process_id": 263,
+      "thread.id": 133
+    },
+    "duration": 35863875,
+    "start": 1723802113384033560
+  }]]
