@@ -34,6 +34,7 @@ test_minio:
 
 vet:
 	go vet ./...
+	staticcheck ./...
 
 fmt:
 	go fmt ./...
@@ -47,6 +48,7 @@ generate:
 
 install:
 	go install golang.org/x/tools/cmd/goimports@latest
+	go install honnef.co/go/tools/cmd/staticcheck@latest
 
 deny_list:
 	go run cmd/deny_builder/deny_list/main.go -file cmd/deny_builder/deny_list/deny.txt
