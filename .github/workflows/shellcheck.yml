@@ -9,7 +9,11 @@ jobs:
       - name: generate files
         run: |
           cd packaging
-          source common_build_functions.sh
+          export BASE_APM_PATH="/opt/datadog/apm"
+          export BINARY_INSTALL_PATH="$BASE_APM_PATH/inject"
+          export UNIX_DOMAIN_SOCKET_PATH_DIR="$BINARY_INSTALL_PATH/run"
+          export UNIX_DOMAIN_SOCKET_PATH="$UNIX_DOMAIN_SOCKET_PATH_DIR/apm.socket"
+          export DOGSTATSD_SOCKET_PATH="$UNIX_DOMAIN_SOCKET_PATH_DIR/dsd.socket"
           ./render_templates.sh
       - name: shellcheck
         uses: reviewdog/action-shellcheck@96fa305c16b0f9cc9b093af22dcd09de1c8f1c2d # 1.19.0

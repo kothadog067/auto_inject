@@ -10,11 +10,10 @@ FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build-env
 WORKDIR /App
 RUN dotnet new console --no-restore --output /App
 
+RUN dotnet build /App
+
 RUN {DEBIAN_ADD_DATADOG_REPOSITORY}
 RUN apt-get install -y datadog-apm-library-dotnet
-
-RUN dotnet restore
-RUN dotnet build /App
 """
 
 
@@ -24,11 +23,10 @@ FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build-env
 WORKDIR /App
 RUN dotnet new console --no-restore --output /App
 
+RUN dotnet build /App
+
 {DATADOG_INSTALLER_UBUNTU}
 RUN apt-get install -y datadog-apm-library-dotnet
-
-RUN dotnet restore
-RUN dotnet build /App
 """
 
 
