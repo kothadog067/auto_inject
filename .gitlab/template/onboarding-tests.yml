@@ -3,7 +3,7 @@ include:
 
 onboarding_tests_host_block_list:
   extends: .base_job_onboarding
-  stage: onboarding-tests
+  stage: shared-pipeline
   needs: [ oci-internal-test-ecr-publish ]
   rules:
     - if: $SKIP_SHARED_PIPELINE == "true"
@@ -26,7 +26,7 @@ onboarding_tests_host_block_list:
 
 onboarding_tests_installer:
   extends: .base_job_onboarding
-  stage: onboarding-tests
+  stage: shared-pipeline
   needs: [ oci-internal-test-ecr-publish ]
   rules:
     - if: $SKIP_SHARED_PIPELINE == "true"
@@ -77,7 +77,7 @@ onboarding_tests_installer:
 
 onboarding_tests_not_supported_lang_version:
   extends: .base_job_onboarding
-  stage: onboarding-tests
+  stage: shared-pipeline
   needs: [ oci-internal-test-ecr-publish ]
   rules:
     - if: $SKIP_SHARED_PIPELINE == "true"
@@ -105,7 +105,7 @@ onboarding_tests_not_supported_lang_version:
 
 onboarding_tests_chaos:
   extends: .base_job_onboarding
-  stage: onboarding-tests
+  stage: shared-pipeline
   needs: [ oci-internal-test-ecr-publish ]
   rules:
     - if: $SKIP_SHARED_PIPELINE == "true"
