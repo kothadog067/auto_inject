@@ -257,19 +257,15 @@ def test_restrict_unknown_symbols(base_image, build_base):
     logs = logs.decode()
     assert (
         logs
-        == """__environ
-__errno_location
+        == """__errno_location
 close
 dup2
-environ
-execve
+execv
 exit
 fork
 fprintf
-free
 getenv
 kill
-malloc
 memset
 open
 pipe

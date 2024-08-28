@@ -145,7 +145,7 @@ static void dd_preload_disarm_alarm(dd_preload_ctx_t *ctx, dd_preload_alarm_t *a
     }
 }
 
-static void dd_preload_execve_process(dd_preload_ctx_t *ctx, char *file, char **args, char **envs, int stdout_pipes[2])
+static void dd_preload_execve_process(dd_preload_ctx_t *ctx, char *file, char **args, int stdout_pipes[2])
 {
     int res = 0;
 
@@ -182,7 +182,9 @@ static void dd_preload_execve_process(dd_preload_ctx_t *ctx, char *file, char **
         }
     }
 
-    res = execve(file, args, envs);
+    setenv("DD_INSTRUMENT_SERVICE_WITH_APM", "false", 1);
+
+    res = execv(file, args);
     if (res < 0)
     {
         dd_preload_ctx_set_errno(ctx);
@@ -254,9 +256,9 @@ static void dd_preload_read_to_end(int reader_fd, dd_preload_buf_t *process_out)
     return;
 }
 
-static void dd_preload_spawn_do_child(dd_preload_ctx_t *ctx, char *file, char **args, char **envs, int pipes[2])
+static void dd_preload_spawn_do_child(dd_preload_ctx_t *ctx, char *file, char **args, int pipes[2])
 {
-    dd_preload_execve_process(ctx, file, args, envs, pipes);
+    dd_preload_execve_process(ctx, file, args, pipes);
     dd_preload_debug_println(ctx, "executing the inject process failed");
     if (ctx->is_error)
     {
@@ -349,7 +351,7 @@ static void dd_preload_spawn_do_parent(dd_preload_ctx_t *ctx, dd_preload_buf_t *
     }
 }
 
-static void dd_preload_spawn_with_stdout(dd_preload_ctx_t *ctx, char *file, char **args, char **envs, dd_preload_buf_t *process_out)
+static void dd_preload_spawn_with_stdout(dd_preload_ctx_t *ctx, char *file, char **args, dd_preload_buf_t *process_out)
 {
     int res = 0;
     int pipes[2] = {0};
@@ -373,55 +375,11 @@ static void dd_preload_spawn_with_stdout(dd_preload_ctx_t *ctx, char *file, char
     if (child_pid == 0)
     {
         // We are the child
-        dd_preload_spawn_do_child(ctx, file, args, envs, pipes);
+        dd_preload_spawn_do_child(ctx, file, args, pipes);
         // If we reach there we failed the execve.
         exit(1);
     }
     dd_preload_spawn_do_parent(ctx, process_out, pipes, child_pid);
-}
-
-extern char **environ;
-
-// dd_preload_environ_len computes the length of a NULL terminated array of char arrays
-// It returns the number of items in the array.
-// * envs should be null-terminated
-static size_t dd_preload_environ_len(char **envs)
-{
-    size_t len = 0;
-    while (envs[len] != NULL)
-    {
-        ++len;
-    }
-    return len;
-}
-
-// dd_preload_add_extra_envs
-// Copies the env variable from current_envs and extra_envs into a new null-terminated array.
-// * current_envs should be null-terminated
-// * extra_envs doesn't have to be null-terminated
-//
-// The output of this function is a null-terminated array, and should be freed
-static char **dd_preload_add_extra_envs(dd_preload_ctx_t *ctx, char **current_envs, char **extra_envs, size_t extra_envs_len)
-{
-    size_t current_envs_len = dd_preload_environ_len(current_envs);
-
-    // Allocate 1 extra for the null terminator
-    char **new_envs = malloc((current_envs_len + extra_envs_len + 1) * sizeof(char *));
-    if (new_envs == NULL)
-    {
-        ctx->is_error = 1;
-        return NULL;
-    }
-    for (size_t i = 0; i < current_envs_len; i++)
-    {
-        new_envs[i] = current_envs[i];
-    }
-    for (size_t i = 0; i < extra_envs_len; i++)
-    {
-        new_envs[current_envs_len + i] = extra_envs[i];
-    }
-    new_envs[current_envs_len + extra_envs_len] = NULL;
-    return new_envs;
 }
 
 #ifndef INSTALL_PATH
@@ -439,19 +397,8 @@ static void dd_preload_run_process(dd_preload_ctx_t *ctx, dd_preload_buf_t *proc
         (char *)INJECT_PROCESS_CMD,
         NULL,
     };
-    // This env variable is added so that there is no risk of falling into a loop
-    // of injection if the inject process ended up as instrumentable.
-    char *new_envs[1] = {
-        (char *)"DD_INSTRUMENT_SERVICE_WITH_APM=false",
-    };
-    char **envs = dd_preload_add_extra_envs(ctx, environ, new_envs, 1);
-    if (ctx->is_error || envs == NULL)
-    {
-        return;
-    }
 
-    dd_preload_spawn_with_stdout(ctx, path, args, envs, process_out);
-    free(envs);
+    dd_preload_spawn_with_stdout(ctx, path, args, process_out);
 }
 
 // dd_preload_decode_u64 reads a big endian encoded 8 byte unsigned integer
