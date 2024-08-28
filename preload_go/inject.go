@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -11,7 +12,6 @@ import (
 	"os"
 	"strings"
 
-	"github.com/vmihailenco/msgpack/v5"
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go/security"
@@ -102,22 +102,31 @@ func InjectCmd(args []string, inEnvp []string, libc LibC, cfg InjectionConfig, l
 	return nil
 }
 
-type ProcessOutput [][2][]byte
-
-func convertEnvVarsToProcessOutput(envVars []EnvVar) ProcessOutput {
-	envs := make([][2][]byte, len(envVars))
-	for i, ev := range envVars {
-		envs[i] = [2][]byte{[]byte(ev.Key), []byte(ev.Value)}
+func encodeEnvVars(envVars []EnvVar) []byte {
+	output := []byte{}
+	output = encodeLength(output, len(envVars))
+	for _, envVar := range envVars {
+		output = encodeString(output, envVar.Key)
+		output = encodeString(output, envVar.Value)
 	}
-	return envs
+	return output
+}
+
+func encodeString(buf []byte, s string) []byte {
+	buf = encodeLength(buf, len(s) + 1)
+	buf = append(buf, s...)
+	// zero terminate the string so we can pass it directly to setenv
+	buf = append(buf, 0)
+	return buf
+}
+
+func encodeLength(buf []byte, len int) []byte {
+	return binary.BigEndian.AppendUint64(buf, uint64(len))
 }
 
 func writeProcessOutput(w io.Writer, envs []EnvVar) error {
-	output, err := msgpack.Marshal(convertEnvVarsToProcessOutput(envs))
-	if err != nil {
-		return err
-	}
-	_, err = w.Write(output)
+	output := encodeEnvVars(envs)
+	_, err := w.Write(output)
 	return err
 }
 

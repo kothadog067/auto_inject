@@ -268,7 +268,6 @@ free
 getenv
 kill
 malloc
-memcpy
 memset
 open
 pipe

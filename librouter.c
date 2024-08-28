@@ -221,16 +221,6 @@ static char *dd_preload_slice(dd_preload_ctx_t *ctx, dd_preload_buf_t buf, size_
     return &buf.data[idx];
 }
 
-// dd_preload_buf_to_str allocates a new char* with one extra character for the null
-// terminator and copy the buffer to this newly allocated string, with the null terminator
-// static char *dd_preload_buf_to_str(dd_preload_buf_t buf)
-// {
-//     char *str = malloc(buf.len + 1);
-//     memcpy(str, buf.data, buf.len);
-//     str[buf.len] = 0;
-//     return str;
-// }
-
 // dd_preload_read_to_end reads from the buffer and returns a variable size buffer.
 // It reads until it reaches EOF, or the first error and returns what it has read until then.
 // The buffer capacity is doubled everytime length reaches capacity.
@@ -417,7 +407,8 @@ static char **dd_preload_add_extra_envs(dd_preload_ctx_t *ctx, char **current_en
 
     // Allocate 1 extra for the null terminator
     char **new_envs = malloc((current_envs_len + extra_envs_len + 1) * sizeof(char *));
-    if (new_envs == NULL) {
+    if (new_envs == NULL)
+    {
         ctx->is_error = 1;
         return NULL;
     }
@@ -440,7 +431,6 @@ static char **dd_preload_add_extra_envs(dd_preload_ctx_t *ctx, char **current_en
 #define PROCESS_PATH INSTALL_PATH "/inject/process"
 #define INJECT_PROCESS_CMD "inject"
 
-
 static void dd_preload_run_process(dd_preload_ctx_t *ctx, dd_preload_buf_t *process_out)
 {
     char *path = (char *)PROCESS_PATH;
@@ -455,7 +445,8 @@ static void dd_preload_run_process(dd_preload_ctx_t *ctx, dd_preload_buf_t *proc
         (char *)"DD_INSTRUMENT_SERVICE_WITH_APM=false",
     };
     char **envs = dd_preload_add_extra_envs(ctx, environ, new_envs, 1);
-    if (ctx->is_error || envs == NULL) {
+    if (ctx->is_error || envs == NULL)
+    {
         return;
     }
 
@@ -463,10 +454,10 @@ static void dd_preload_run_process(dd_preload_ctx_t *ctx, dd_preload_buf_t *proc
     free(envs);
 }
 
-// dd_preload_decode_u16 reads a big endian encoded 2 byte unsigned integer
-static size_t dd_preload_decode_u16(dd_preload_ctx_t *ctx, dd_preload_buf_t buf, size_t offset, u_int16_t *out)
+// dd_preload_decode_u64 reads a big endian encoded 8 byte unsigned integer
+static u_int64_t dd_preload_decode_u64(dd_preload_ctx_t *ctx, dd_preload_buf_t buf, u_int64_t offset, u_int64_t *out)
 {
-    const size_t width = 2;
+    const size_t width = 8;
     char *len = dd_preload_slice(ctx, buf, offset, width);
     if (ctx->is_error)
     {
@@ -474,203 +465,95 @@ static size_t dd_preload_decode_u16(dd_preload_ctx_t *ctx, dd_preload_buf_t buf,
     }
     for (size_t i = 0; i < width; i++)
     {
-        *out = (u_int16_t)(*out << 8);
+        *out = *out << (u_int64_t)8;
         // len is of length width
-        *out = (u_int16_t)(*out + len[i]);
+        *out = *out + (u_int64_t)(len[i]);
     }
     return offset + width;
 }
 
-// dd_preload_decode_u16 reads a big endian encoded 4 byte unsigned integer
-static size_t dd_preload_decode_u32(dd_preload_ctx_t *ctx, dd_preload_buf_t buf, size_t offset, u_int32_t *out)
+// dd_preload_read_str reads a length prefixed str. In case of success the out buffer is a slice
+// of the input buffer.
+// We check that the last character of the string is equal to null, so it can be used as a C string
+// without extra copying
+static u_int64_t dd_preload_read_null_terminated_str(dd_preload_ctx_t *ctx, dd_preload_buf_t buf, u_int64_t offset, dd_preload_buf_t *out_str)
 {
-    const size_t width = 4;
-    char *len = dd_preload_slice(ctx, buf, offset, width);
+    u_int64_t str_len = 0;
+    offset = dd_preload_decode_u64(ctx, buf, offset, &str_len);
     if (ctx->is_error)
     {
         return 0;
     }
-    for (size_t i = 0; i < width; i++)
+    char *data = dd_preload_slice(ctx, buf, offset, str_len);
+    if (ctx->is_error)
     {
-        *out <<= (u_int16_t)8;
-        // len is of length width
-        *out += (u_int32_t)len[i];
+        return 0;
     }
-    return offset + width;
-}
+    offset += str_len;
 
-// dd_preload_mp_read_array_length reads the length of a messagepack array
-// Byte range taken from https://github.com/msgpack/msgpack/blob/master/spec.md
-static size_t dd_preload_mp_read_array_length(dd_preload_ctx_t *ctx, dd_preload_buf_t buf, size_t offset, size_t *array_len)
-{
-    char type_marker = dd_preload_get(ctx, buf, offset);
+    dd_preload_buf_t str_buf = {
+        .data = data,
+        .len = str_len,
+    };
+    if (str_len == 0)
+    {
+        dd_preload_debug_println(ctx, "tried to deserialize invalid string, it's length is zero");
+        ctx->is_error = 1;
+        return 0;
+    }
+    char last_byte = dd_preload_get(ctx, str_buf, str_len - 1);
     if (ctx->is_error)
     {
         return 0;
     }
-    offset += 1;
-    if (0x90 <= type_marker && type_marker <= 0x9f)
+    if (last_byte != '\0')
     {
-        *array_len = type_marker & 0xf;
-    }
-    else if (type_marker == 0xdc)
-    {
-        u_int16_t len = 0;
-        offset = dd_preload_decode_u16(ctx, buf, offset, &len);
-        if (ctx->is_error)
-        {
-            return 0;
-        }
-        *array_len = len;
-    }
-    else if (type_marker == 0xdd)
-    {
-        u_int32_t len = 0;
-        offset = dd_preload_decode_u32(ctx, buf, offset, &len);
-        if (ctx->is_error)
-        {
-            return 0;
-        }
-        *array_len = len;
-    }
-    else
-    {
+        dd_preload_debug_println(ctx, "tried to deserialize invalid string, it is not null-terminated");
         ctx->is_error = 1;
-        ctx->error = "unexpected type marker while reading array len";
         return 0;
     }
+    *out_str = str_buf;
 
     return offset;
 }
 
-// dd_preload_mp_read_bin_len reads the length of a messagepack binary array
-// Byte range taken from https://github.com/msgpack/msgpack/blob/master/spec.md
-static size_t dd_preload_mp_read_bin_len(dd_preload_ctx_t *ctx, dd_preload_buf_t buf, size_t offset, size_t *str_len)
-{
-    char type_marker = dd_preload_get(ctx, buf, offset);
-    if (ctx->is_error)
-    {
-        return 0;
-    }
-    offset += 1;
-    if (type_marker == 0xc4)
-    {
-        *str_len = dd_preload_get(ctx, buf, offset);
-        if (ctx->is_error)
-        {
-            return 0;
-        }
-        offset += 1;
-    }
-    else if (type_marker == 0xc5)
-    {
-        u_int16_t len = 0;
-        offset = dd_preload_decode_u16(ctx, buf, offset, &len);
-        if (ctx->is_error)
-        {
-            return 0;
-        }
-        *str_len = len;
-    }
-    else if (type_marker == 0xc6)
-    {
-        u_int32_t len = 0;
-        offset = dd_preload_decode_u32(ctx, buf, offset, &len);
-        if (ctx->is_error)
-        {
-            return 0;
-        }
-        *str_len = len;
-    }
-    else
-    {
-        ctx->is_error = 1;
-        ctx->error = "unexpected type marker while reading str len";
-        return 0;
-    }
-    return offset;
-}
-
-// dd_preload_mp_read_env_item reads a tuple [key: str, value: str] and sets the out parameters to slices of the original buffer
-static size_t dd_preload_mp_read_env_item(dd_preload_ctx_t *ctx, dd_preload_buf_t buf, size_t offset, dd_preload_buf_t *out_key, dd_preload_buf_t *out_value)
-{
-    size_t env_tuple_len = 0;
-    offset = dd_preload_mp_read_array_length(ctx, buf, offset, &env_tuple_len);
-    if (ctx->is_error)
-    {
-        return 0;
-    }
-    if (env_tuple_len != 2)
-    {
-        ctx->is_error = 1;
-        ctx->error = "invalid env tuple length";
-        return 0;
-    }
-    for (int i = 0; i < 2; i++)
-    {
-        size_t str_len = 0;
-        offset = dd_preload_mp_read_bin_len(ctx, buf, offset, &str_len);
-        if (ctx->is_error)
-        {
-            return 0;
-        }
-        char *data = dd_preload_slice(ctx, buf, offset, str_len);
-        if (ctx->is_error)
-        {
-            return 0;
-        }
-        offset += str_len;
-
-        dd_preload_buf_t str_buf = {
-            .data = data,
-            .len = str_len,
-        };
-        if (i == 0)
-        {
-            *out_key = str_buf;
-        }
-        else if (i == 1)
-        {
-            *out_value = str_buf;
-        }
-    }
-    return offset;
-}
-
+// dd_preload_set_envs parses the output of the inject process and sets env variables from it.
+//
+// The ouput is encoded with the following format:
+// <output> := <length> <env>{length}
+// <env> := <env_name> <env_value>
+// <env_name> := <string>
+// <env_value> := <string>
+// <string> := <length> BYTE{length - 1} 0x00
+// <length> := 8 byte unsigned integer, big endian encoded
 static void dd_preload_set_envs(dd_preload_ctx_t *ctx, dd_preload_buf_t buf)
 {
-    size_t offset = 0;
-    size_t array_len = 0;
-    offset = dd_preload_mp_read_array_length(ctx, buf, offset, &array_len);
+    u_int64_t offset = 0;
+    u_int64_t array_len = 0;
+    // Read the number of envs in the list
+    offset = dd_preload_decode_u64(ctx, buf, offset, &array_len);
     if (ctx->is_error)
     {
         return;
     }
-    for (size_t i = 0; i < array_len; i++)
+    for (u_int64_t i = 0; i < array_len; i++)
     {
         dd_preload_buf_t key_buf = {0};
         dd_preload_buf_t value_buf = {0};
-        offset = dd_preload_mp_read_env_item(ctx, buf, offset, &key_buf, &value_buf);
+        offset = dd_preload_read_null_terminated_str(ctx, buf, offset, &key_buf);
+        if (ctx->is_error)
+        {
+            return;
+        }
+        offset = dd_preload_read_null_terminated_str(ctx, buf, offset, &value_buf);
         if (ctx->is_error)
         {
             return;
         }
 
-        if (key_buf.len > ENV_MAX_SIZE || value_buf.len > ENV_MAX_SIZE)
-        {
-            ctx->is_error = 1;
-        }
-
-        // Copy the key and value to have null-terminated string
-        char key[ENV_MAX_SIZE + 1] = {0};
-        memcpy(key, key_buf.data, key_buf.len);
-        key[key_buf.len] = '\0';
-
-        char value[ENV_MAX_SIZE + 1] = {0};
-        memcpy(value, value_buf.data, value_buf.len);
-        value[value_buf.len] = '\0';
-
-        setenv(key, value, 1);
+        // This is valid because dd_preload_read_null_terminated_str ensures
+        // that there is a null-terminator at the end of the key and value
+        setenv(key_buf.data, value_buf.data, 1);
     }
 }
 
