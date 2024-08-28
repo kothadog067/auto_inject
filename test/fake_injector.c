@@ -1,0 +1,31 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <fcntl.h>
+#include <errno.h>
+
+int main()
+{
+    char *output_file = getenv("_DD_FAKE_INJECTOR_OUTPUT_FILE");
+    if (output_file == NULL)
+    {
+        exit(1);
+    }
+    int output_file_fd = open(output_file, O_RDONLY);
+    char buf[1024] = {0};
+    while (1)
+    {
+        ssize_t bytes_read = read(output_file_fd, buf, sizeof(buf));
+        if (bytes_read <= 0)
+        {
+            break;
+        }
+        if (write(STDOUT_FILENO, buf, bytes_read) <= bytes_read) {
+            break;
+        };
+    };
+    if (errno != 0) {
+        perror("Error copying output to stdout");
+    }
+    return 0;
+}

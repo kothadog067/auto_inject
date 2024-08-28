@@ -213,7 +213,7 @@ RUN echo "/opt/datadog/apm/inject/launcher.preload.so" >> /etc/ld.so.preload
 
             def run(self, *args, **kwargs):
                 out = self.image.run(*args, **kwargs)
-                if log_file:
+                if log_file and not kwargs.get("detach"):
                     log_file.write(out)
                 return out
 
@@ -325,7 +325,9 @@ FROM ubuntu:22.04
 RUN apt-get update && apt-get install -y build-essential
 WORKDIR /src
 COPY ./test/print_env.c .
+COPY ./test/fake_injector.c .
 RUN gcc -o print_env print_env.c
+RUN gcc -static -o fake_injector fake_injector.c
 """
     dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
     dockerfile_path.write_text(dockerfile)

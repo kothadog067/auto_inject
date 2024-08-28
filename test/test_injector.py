@@ -255,7 +255,9 @@ def test_restrict_unknown_symbols(base_image, build_base):
         ],
     )
     logs = logs.decode()
-    assert logs == """__environ
+    assert (
+        logs
+        == """__environ
 __errno_location
 close
 dup2
@@ -281,6 +283,8 @@ strcmp
 strerror
 waitpid
 """
+    )
+
 
 @pytest.mark.parametrize(
     "base_image_dockerfile",
@@ -1092,3 +1096,115 @@ def test_djm_config(library_dockerfile, build_library_image):
         "DD_TRACE_EXPERIMENTAL_LONG_RUNNING_ENABLED=true",
         'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
     ]
+
+
+def output_injection_image():
+    return f"""
+    FROM dd-inject-print-env AS print-env
+    FROM ubuntu:22.04
+    RUN apt-get update && apt-get install -y curl
+    {DATADOG_INSTALLER_UBUNTU}
+    RUN apt search datadog-apm
+    RUN apt-get install -y datadog-apm-library-python=2.9.2-1
+
+    COPY --from=print-env /src/print_env /usr/bin/python
+    COPY --from=print-env /src/fake_injector fake_injector
+    """
+
+
+@pytest.mark.parametrize(
+    "library_dockerfile", [output_injection_image()], ids=["ubuntu"]
+)
+@pytest.mark.parametrize(
+    "test",
+    [
+        {
+            "id": "empty_response",
+            "output": b"",
+            "logs": """[datadog_preload_hook] done waiting!
+[datadog_preload_hook] error while setting envs
+[datadog_preload_hook] out of bound buffer slice
+""",
+        },
+        {
+            "id": "truncated_response",
+            "output": b"\0",
+            "logs": """[datadog_preload_hook] done waiting!
+[datadog_preload_hook] error while setting envs
+[datadog_preload_hook] out of bound buffer slice
+""",
+        },
+        {
+            "id": "zero_length_response",
+            "output": b"\0\0\0\0\0\0\0\0",
+            "logs": """[datadog_preload_hook] done waiting!
+""",
+        },
+        {
+            "id": "missing_env_value",
+            "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\1\0",
+            "logs": """[datadog_preload_hook] done waiting!
+[datadog_preload_hook] error while setting envs
+[datadog_preload_hook] out of bound buffer slice
+""",
+        },
+        {
+            "id": "non_zero_terminated_string",
+            "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\2ab",
+            "logs": """[datadog_preload_hook] done waiting!
+[datadog_preload_hook] tried to deserialize invalid string, it is not null-terminated
+[datadog_preload_hook] error while setting envs
+""",
+        },
+        {
+            "id": "truncated_string",
+            "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\25ab",
+            "logs": """[datadog_preload_hook] done waiting!
+[datadog_preload_hook] error while setting envs
+[datadog_preload_hook] out of bound buffer slice
+""",
+        },
+        {
+            "id": "successful_set",
+            "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\2A\0\0\0\0\0\0\0\0\2B\0",
+            "logs": """[datadog_preload_hook] done waiting!
+""",
+            "envs": ["A=B"],
+        },
+    ],
+    ids=lambda t: t["id"],
+)
+def test_injection_output_parsing(
+    build_print_env, library_dockerfile, test, build_library_image, tmp_path
+):
+    output_file = tmp_path / "output"
+    with open(output_file, "wb") as f:
+        f.write(test["output"])
+    container = build_library_image.run(
+        [
+            "bash",
+            "-c",
+            """
+            cp fake_injector /opt/datadog/apm/inject/process
+            python
+            """,
+        ],
+        env={
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+            "_DD_FAKE_INJECTOR_OUTPUT_FILE": "/tmp/output_file",
+        },
+        volumes=[f"{output_file}:/tmp/output_file"],
+        detach=True,
+    )
+    try:
+        container.wait()
+        stdout = container.logs(stdout=True, stderr=False)
+        stderr = container.logs(stdout=False, stderr=True)
+    finally:
+        container.remove(force=True)
+    stdout = stdout.decode()
+    stderr = stderr.decode()
+    assert stderr.endswith(test["logs"])
+    if "envs" in test:
+        for e in test["envs"]:
+            assert e in stdout
