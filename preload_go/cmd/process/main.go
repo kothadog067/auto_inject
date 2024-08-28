@@ -26,6 +26,10 @@ const (
 )
 
 const processMaxRunTime = time.Second * 1
+// Arbitrary return code used to signal that this command timed out.
+// return codes on linux should be between 1 and 127, and both extremities
+// of the range are taken.  
+const cmdTimeoutExitCode = 52
 
 //go:generate go run ../deny_builder
 
@@ -38,7 +42,7 @@ func main() {
 	go func() {
 		// Inconditionnaly exit after running in order to not block new processes from spawning
 		time.Sleep(processMaxRunTime)
-		os.Exit(1)
+		os.Exit(cmdTimeoutExitCode)
 	}()
 
 	defer os.Exit(exitCode) // runs last

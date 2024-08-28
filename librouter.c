@@ -25,7 +25,7 @@
 
  ## Memory safety:
  C arrays are dangerous because of out-of-bound accesses.
- * We should restrict the use of zero-terminated char* as much as possible
+ * We should restrict the use of null-terminated char* as much as possible
  * All arrays passed as parameters or returned should have an extra size_t length parameter attached
  * All indexing should either:
    * Have a check for the array length associated
@@ -39,12 +39,20 @@
 
 */
 
+#define debug_print(ctx, ...)             \
+    {                                     \
+        if ((ctx)->is_debug)              \
+            fprintf(stderr, __VA_ARGS__); \
+    }
+
 // 64KiB
 #define PROCESSING_OUT_BUF_SIZE 65536
 
 // Max length of a env key or value, _without the null-terminator_
 // 8KiB - 1
 #define ENV_MAX_SIZE 8191
+
+#define PROCESS_CMD_TIMEOUT_EXIT_CODE 52
 
 typedef struct dd_preload_ctx_t
 {
@@ -78,16 +86,6 @@ static int dd_preload_is_enabled(void)
 {
     const char *enabled_env = getenv("DD_INSTRUMENT_SERVICE_WITH_APM");
     return enabled_env == NULL || !dd_preload_is_falsy(enabled_env);
-}
-
-// dd_preload_debug_println will print the message and append a line jump at the end
-// char is nullable, zero terminated
-static void dd_preload_debug_println(dd_preload_ctx_t *ctx, const char *message)
-{
-    if (ctx->is_debug && message != NULL)
-    {
-        fprintf(stderr, "[datadog_preload_hook] %s\n", message);
-    }
 }
 
 static void dd_preload_execve_process(dd_preload_ctx_t *ctx, char *file, char **args, int stdout_pipes[2])
@@ -204,15 +202,18 @@ static void dd_preload_read_to_end(int reader_fd, dd_preload_buf_t *process_out)
 static void dd_preload_spawn_do_child(dd_preload_ctx_t *ctx, char *file, char **args, int pipes[2])
 {
     dd_preload_execve_process(ctx, file, args, pipes);
-    dd_preload_debug_println(ctx, "executing the inject process failed");
+    debug_print(ctx, "[datadog_preload_hook] executing the inject process failed\n");
     if (ctx->is_error)
     {
-        dd_preload_debug_println(ctx, "error: ");
-        dd_preload_debug_println(ctx, ctx->error);
+        debug_print(ctx, "[datadog_preload_hook] error: \n");
+        if (ctx->error != NULL)
+        {
+            debug_print(ctx, "[datadog_preload_hook] %s\n", ctx->error);
+        }
     }
     else
     {
-        dd_preload_debug_println(ctx, "no error flag set ???");
+        debug_print(ctx, "[datadog_preload_hook] no error flag set ???\n");
     }
 }
 
@@ -230,24 +231,21 @@ static void dd_preload_spawn_do_parent(dd_preload_ctx_t *ctx, dd_preload_buf_t *
     }
 
     dd_preload_read_to_end(pipe_reader, process_out);
-    dd_preload_debug_println(ctx, "done waiting!");
+    debug_print(ctx, "[datadog_preload_hook] done waiting!\n");
 
     res = close(pipe_reader);
     if (res < 0)
     {
-        dd_preload_debug_println(ctx, "failed to close read end of the pipe");
+        debug_print(ctx, "[datadog_preload_hook] failed to close read end of the pipe\n");
         ctx->is_error = 1;
         return;
     }
-    // Kill the fork pid for good measure
-    // Ignore the result, because this will usually fail if the process already exited
-    kill(child_pid, SIGKILL);
 
     int fork_status = 0;
     res = waitpid(child_pid, &fork_status, 0);
     if (res < 0)
     {
-        dd_preload_debug_println(ctx, "failed to wait on inject process");
+        debug_print(ctx, "[datadog_preload_hook] failed to wait on inject process\n");
         ctx->is_error = 1;
         return;
     }
@@ -256,28 +254,26 @@ static void dd_preload_spawn_do_parent(dd_preload_ctx_t *ctx, dd_preload_buf_t *
         int exit_status = WEXITSTATUS(fork_status);
         if (exit_status != 0)
         {
-            if (ctx->is_debug)
+            debug_print(ctx, "[datadog_preload_hook] inject process exited with error %d\n", exit_status);
+            // We don't want to set the error flag if the error code is the one used by the timeout.
+            //
+            // This case is going to happen most of the time because the inject process timed out
+            // But since the only and last blocking operation is sending telmetry, we will have received
+            // injection commands properly, before hitting the timeout.
+            // So we just log the error without bubbling it up, and will try to parse the output of the
+            // inject process.
+            if (exit_status != PROCESS_CMD_TIMEOUT_EXIT_CODE)
             {
-                fprintf(stderr, "[datadog_preload_hook] inject process exited with error %d\n", exit_status);
+                ctx->is_error = 1;
             }
-            ctx->is_error = 1;
             return;
         }
     }
     else if (WIFSIGNALED(fork_status))
     {
-        // We don't want to set the error flag here.
-        //
-        // This case (killed by signal) is going to happen most of the time because the inject process
-        // received a SIGKILL from timing out
-        // But since the blocking operation is sending telmetry, we might very well have received
-        // injection commands properly, before hitting the timeout.
-        // So we just log the error without bubbling it up, and will try to parse the output of the
-        // inject process.
-        if (ctx->is_debug)
-        {
-            fprintf(stderr, "[datadog_preload_hook] inject process killed by signal %d\n", WTERMSIG(fork_status));
-        }
+        debug_print(ctx, "[datadog_preload_hook] inject process killed by signal %d\n", WTERMSIG(fork_status));
+        ctx->is_error = 1;
+        return;
     }
 }
 
@@ -294,7 +290,7 @@ static void dd_preload_spawn_with_stdout(dd_preload_ctx_t *ctx, char *file, char
 
     if (ctx->is_debug)
     {
-        fprintf(stderr, "[datadog_preload_hook] executing %s\n", file);
+        debug_print(ctx, "[datadog_preload_hook] executing %s\n", file);
     }
     pid_t child_pid = fork();
     if (child_pid < 0)
@@ -374,7 +370,7 @@ static u_int64_t dd_preload_read_null_terminated_str(dd_preload_ctx_t *ctx, dd_p
     };
     if (str_len == 0)
     {
-        dd_preload_debug_println(ctx, "tried to deserialize invalid string, it's length is zero");
+        debug_print(ctx, "[datadog_preload_hook] tried to deserialize invalid string, it's length is zero\n");
         ctx->is_error = 1;
         return 0;
     }
@@ -385,7 +381,7 @@ static u_int64_t dd_preload_read_null_terminated_str(dd_preload_ctx_t *ctx, dd_p
     }
     if (last_byte != '\0')
     {
-        dd_preload_debug_println(ctx, "tried to deserialize invalid string, it is not null-terminated");
+        debug_print(ctx, "[datadog_preload_hook] tried to deserialize invalid string, it is not null-terminated\n");
         ctx->is_error = 1;
         return 0;
     }
@@ -443,10 +439,10 @@ static void __attribute__((constructor)) init_datadog(void)
     };
 
     ctx.is_debug = dd_preload_is_debug();
-    dd_preload_debug_println(&ctx, "debug flag set, running injection");
+    debug_print(&ctx, "[datadog_preload_hook] debug flag set, running injection\n");
     if (!dd_preload_is_enabled())
     {
-        dd_preload_debug_println(&ctx, "disabled flag set, not injecting");
+        debug_print(&ctx, "[datadog_preload_hook] disabled flag set, not injecting\n");
         return;
     }
 
@@ -459,15 +455,17 @@ static void __attribute__((constructor)) init_datadog(void)
     dd_preload_run_process(&ctx, &processing_out);
     if (ctx.is_error)
     {
-        dd_preload_debug_println(&ctx, "error while running inject process");
-        dd_preload_debug_println(&ctx, ctx.error);
+        debug_print(&ctx, "[datadog_preload_hook] error while running inject process\n[datadog_preload_hook] %s\n", ctx.error);
         return;
     }
 
     dd_preload_set_envs(&ctx, processing_out);
     if (ctx.is_error)
     {
-        dd_preload_debug_println(&ctx, "error while setting envs");
-        dd_preload_debug_println(&ctx, ctx.error);
+        debug_print(&ctx, "[datadog_preload_hook] error while setting envs\n");
+        if (ctx.error != NULL)
+        {
+            debug_print(&ctx, "[datadog_preload_hook] %s\n", ctx.error)
+        }
     }
 }

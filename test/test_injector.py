@@ -165,28 +165,6 @@ def test_deny_list(base_image, command, build_base):
     assert """not injecting; on deny list""" in _scrub_logs(logs)
 
 
-def test_timeout(base_image, build_base):
-    logs = build_base.run(
-        [
-            "/bin/bash",
-            "-c",
-            """
-            echo '#!/bin/bash
-            sleep 5
-            ' > /opt/datadog/apm/inject/process
-
-            ls /opt/datadog/apm/inject/process
-            """,
-        ],
-        env={
-            "DD_APM_INSTRUMENTATION_DEBUG": "true",
-        },
-    )
-    logs = logs.decode()
-    assert "[datadog_preload_hook] inject process killed by signal 9" in logs
-    assert "/opt/datadog/apm/inject/process" in logs
-
-
 def test_no_process_binary(base_image, build_base):
     """
     When the process binary does not exist
@@ -264,6 +242,7 @@ execv
 exit
 fork
 fprintf
+fwrite
 getenv
 kill
 memset
