@@ -20,8 +20,7 @@
  ## Symbol visibility:
  Since we use LD_PRELOAD, any visible symbol will overwrite similarly named symbols in
  customer applications.
- * All functions defined should be prefixed by dd_preload_
- * All functions defined  should be marked as static
+\ * All functions defined  should be marked as static
 
  ## Memory safety:
  C arrays are dangerous because of out-of-bound accesses.
@@ -34,8 +33,8 @@
  ## Error handling:
  Obviously, not handling errors correctlt causes logic bugs and unexpected behaviours.
  * All functions producing errors that need to be hanlded should take a
-    dd_preload_ctx_t *ctx as first parameter
- * After all functions dd_preload_ctx_t *ctx, the error flag should be checked
+    ctx_t *ctx as first parameter
+ * After all functions ctx_t *ctx, the error flag should be checked
 
 */
 
@@ -54,7 +53,7 @@
 
 #define PROCESS_CMD_TIMEOUT_EXIT_CODE 52
 
-typedef struct dd_preload_ctx_t
+typedef struct ctx_t
 {
     // debug flag
     int is_debug;
@@ -62,33 +61,33 @@ typedef struct dd_preload_ctx_t
     int is_error;
     // A static string describing the error. It
     const char *error;
-} dd_preload_ctx_t;
+} ctx_t;
 
-void dd_preload_ctx_set_errno(dd_preload_ctx_t *ctx)
+void ctx_set_errno(ctx_t *ctx)
 {
     ctx->is_error = 1;
     ctx->error = strerror(errno);
 }
 
 // str should be zero terminated
-static int dd_preload_is_falsy(const char *str)
+static int is_falsy(const char *str)
 {
     return strcmp(str, "false") == 0 || strcmp(str, "FALSE") == 0 || strcmp(str, "0") == 0 || strcmp(str, "n") == 0 || strcmp(str, "N") == 0;
 }
 
-static int dd_preload_is_debug(void)
+static int is_debug(void)
 {
     const char *debug_env = getenv("DD_APM_INSTRUMENTATION_DEBUG");
-    return debug_env != NULL && !dd_preload_is_falsy(debug_env);
+    return debug_env != NULL && !is_falsy(debug_env);
 }
 
-static int dd_preload_is_enabled(void)
+static int is_enabled(void)
 {
     const char *enabled_env = getenv("DD_INSTRUMENT_SERVICE_WITH_APM");
-    return enabled_env == NULL || !dd_preload_is_falsy(enabled_env);
+    return enabled_env == NULL || !is_falsy(enabled_env);
 }
 
-static void dd_preload_execve_process(dd_preload_ctx_t *ctx, char *file, char **args, int stdout_pipes[2])
+static void execv_process(ctx_t *ctx, char *file, char **args, int stdout_pipes[2])
 {
     int res = 0;
 
@@ -97,14 +96,14 @@ static void dd_preload_execve_process(dd_preload_ctx_t *ctx, char *file, char **
     res = close(pipe_reader);
     if (res < 0)
     {
-        dd_preload_ctx_set_errno(ctx);
+        ctx_set_errno(ctx);
         return;
     }
 
     res = dup2(pipe_writer, STDOUT_FILENO);
     if (res < 0)
     {
-        dd_preload_ctx_set_errno(ctx);
+        ctx_set_errno(ctx);
         return;
     }
 
@@ -114,13 +113,13 @@ static void dd_preload_execve_process(dd_preload_ctx_t *ctx, char *file, char **
         int devnull_fd = open("/dev/null", O_RDONLY);
         if (devnull_fd < 0)
         {
-            dd_preload_ctx_set_errno(ctx);
+            ctx_set_errno(ctx);
             return;
         }
         res = dup2(devnull_fd, STDERR_FILENO);
         if (res < 0)
         {
-            dd_preload_ctx_set_errno(ctx);
+            ctx_set_errno(ctx);
             return;
         }
     }
@@ -130,21 +129,21 @@ static void dd_preload_execve_process(dd_preload_ctx_t *ctx, char *file, char **
     res = execv(file, args);
     if (res < 0)
     {
-        dd_preload_ctx_set_errno(ctx);
+        ctx_set_errno(ctx);
         return;
     }
 }
 
-// dd_preload_buf_t contains a char* which is valid over the associated length
+// buf_t contains a char* which is valid over the associated length
 // The data can be either owned, in which case i needs to be free-d after use
 // or a slice of another buffer.
-typedef struct dd_preload_buf_t
+typedef struct buf_t
 {
     char *data;
     size_t len;
-} dd_preload_buf_t;
+} buf_t;
 
-static char dd_preload_get(dd_preload_ctx_t *ctx, dd_preload_buf_t buf, size_t idx)
+static char buf_get(ctx_t *ctx, buf_t buf, size_t idx)
 {
     if (idx >= buf.len)
     {
@@ -155,7 +154,7 @@ static char dd_preload_get(dd_preload_ctx_t *ctx, dd_preload_buf_t buf, size_t i
     return buf.data[idx];
 }
 
-static char *dd_preload_slice(dd_preload_ctx_t *ctx, dd_preload_buf_t buf, size_t idx, size_t slice_len)
+static char *buf_slice(ctx_t *ctx, buf_t buf, size_t idx, size_t slice_len)
 {
     if (idx + slice_len > buf.len)
     {
@@ -166,12 +165,12 @@ static char *dd_preload_slice(dd_preload_ctx_t *ctx, dd_preload_buf_t buf, size_
     return &buf.data[idx];
 }
 
-// dd_preload_read_to_end reads from the buffer and returns a variable size buffer.
+// read_to_end reads from the buffer and returns a variable size buffer.
 // It reads until it reaches EOF, or the first error and returns what it has read until then.
 // The buffer capacity is doubled everytime length reaches capacity.
 //
 // In particular, it is interrupted by EINTR, and never returns an error
-static void dd_preload_read_to_end(int reader_fd, dd_preload_buf_t *process_out)
+static void read_to_end(int reader_fd, buf_t *process_out)
 {
     size_t buf_capacity = process_out->len, buf_len = 0;
     char *buf = process_out->data;
@@ -199,9 +198,9 @@ static void dd_preload_read_to_end(int reader_fd, dd_preload_buf_t *process_out)
     return;
 }
 
-static void dd_preload_spawn_do_child(dd_preload_ctx_t *ctx, char *file, char **args, int pipes[2])
+static void spawn_do_child(ctx_t *ctx, char *file, char **args, int pipes[2])
 {
-    dd_preload_execve_process(ctx, file, args, pipes);
+    execv_process(ctx, file, args, pipes);
     debug_print(ctx, "[datadog_preload_hook] executing the inject process failed\n");
     if (ctx->is_error)
     {
@@ -217,7 +216,7 @@ static void dd_preload_spawn_do_child(dd_preload_ctx_t *ctx, char *file, char **
     }
 }
 
-static void dd_preload_spawn_do_parent(dd_preload_ctx_t *ctx, dd_preload_buf_t *process_out, int pipes[2], pid_t child_pid)
+static void spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t child_pid)
 {
     int res = 0;
     // pipes length is 2
@@ -225,12 +224,12 @@ static void dd_preload_spawn_do_parent(dd_preload_ctx_t *ctx, dd_preload_buf_t *
     res = close(pipe_writer);
     if (res < 0)
     {
-        dd_preload_ctx_set_errno(ctx);
+        ctx_set_errno(ctx);
         close(pipe_reader);
         return;
     }
 
-    dd_preload_read_to_end(pipe_reader, process_out);
+    read_to_end(pipe_reader, process_out);
     debug_print(ctx, "[datadog_preload_hook] done waiting!\n");
 
     res = close(pipe_reader);
@@ -277,14 +276,14 @@ static void dd_preload_spawn_do_parent(dd_preload_ctx_t *ctx, dd_preload_buf_t *
     }
 }
 
-static void dd_preload_spawn_with_stdout(dd_preload_ctx_t *ctx, char *file, char **args, dd_preload_buf_t *process_out)
+static void spawn_with_stdout(ctx_t *ctx, char *file, char **args, buf_t *process_out)
 {
     int res = 0;
     int pipes[2] = {0};
     res = pipe(pipes);
     if (res < 0)
     {
-        dd_preload_ctx_set_errno(ctx);
+        ctx_set_errno(ctx);
         return;
     }
 
@@ -295,17 +294,17 @@ static void dd_preload_spawn_with_stdout(dd_preload_ctx_t *ctx, char *file, char
     pid_t child_pid = fork();
     if (child_pid < 0)
     {
-        dd_preload_ctx_set_errno(ctx);
+        ctx_set_errno(ctx);
         return;
     }
     if (child_pid == 0)
     {
         // We are the child
-        dd_preload_spawn_do_child(ctx, file, args, pipes);
+        spawn_do_child(ctx, file, args, pipes);
         // If we reach there we failed the execve.
         exit(1);
     }
-    dd_preload_spawn_do_parent(ctx, process_out, pipes, child_pid);
+    spawn_do_parent(ctx, process_out, pipes, child_pid);
 }
 
 #ifndef INSTALL_PATH
@@ -315,7 +314,7 @@ static void dd_preload_spawn_with_stdout(dd_preload_ctx_t *ctx, char *file, char
 #define PROCESS_PATH INSTALL_PATH "/inject/process"
 #define INJECT_PROCESS_CMD "inject"
 
-static void dd_preload_run_process(dd_preload_ctx_t *ctx, dd_preload_buf_t *process_out)
+static void run_process(ctx_t *ctx, buf_t *process_out)
 {
     char *path = (char *)PROCESS_PATH;
     char *args[3] = {
@@ -324,14 +323,14 @@ static void dd_preload_run_process(dd_preload_ctx_t *ctx, dd_preload_buf_t *proc
         NULL,
     };
 
-    dd_preload_spawn_with_stdout(ctx, path, args, process_out);
+    spawn_with_stdout(ctx, path, args, process_out);
 }
 
-// dd_preload_decode_u64 reads a big endian encoded 8 byte unsigned integer
-static u_int64_t dd_preload_decode_u64(dd_preload_ctx_t *ctx, dd_preload_buf_t buf, u_int64_t offset, u_int64_t *out)
+// decode_u64 reads a big endian encoded 8 byte unsigned integer
+static u_int64_t decode_u64(ctx_t *ctx, buf_t buf, u_int64_t offset, u_int64_t *out)
 {
     const size_t width = 8;
-    char *len = dd_preload_slice(ctx, buf, offset, width);
+    char *len = buf_slice(ctx, buf, offset, width);
     if (ctx->is_error)
     {
         return 0;
@@ -345,26 +344,26 @@ static u_int64_t dd_preload_decode_u64(dd_preload_ctx_t *ctx, dd_preload_buf_t b
     return offset + width;
 }
 
-// dd_preload_read_str reads a length prefixed str. In case of success the out buffer is a slice
+// read_str reads a length prefixed str. In case of success the out buffer is a slice
 // of the input buffer.
 // We check that the last character of the string is equal to null, so it can be used as a C string
 // without extra copying
-static u_int64_t dd_preload_read_null_terminated_str(dd_preload_ctx_t *ctx, dd_preload_buf_t buf, u_int64_t offset, dd_preload_buf_t *out_str)
+static u_int64_t read_null_terminated_str(ctx_t *ctx, buf_t buf, u_int64_t offset, buf_t *out_str)
 {
     u_int64_t str_len = 0;
-    offset = dd_preload_decode_u64(ctx, buf, offset, &str_len);
+    offset = decode_u64(ctx, buf, offset, &str_len);
     if (ctx->is_error)
     {
         return 0;
     }
-    char *data = dd_preload_slice(ctx, buf, offset, str_len);
+    char *data = buf_slice(ctx, buf, offset, str_len);
     if (ctx->is_error)
     {
         return 0;
     }
     offset += str_len;
 
-    dd_preload_buf_t str_buf = {
+    buf_t str_buf = {
         .data = data,
         .len = str_len,
     };
@@ -374,7 +373,7 @@ static u_int64_t dd_preload_read_null_terminated_str(dd_preload_ctx_t *ctx, dd_p
         ctx->is_error = 1;
         return 0;
     }
-    char last_byte = dd_preload_get(ctx, str_buf, str_len - 1);
+    char last_byte = buf_get(ctx, str_buf, str_len - 1);
     if (ctx->is_error)
     {
         return 0;
@@ -390,7 +389,7 @@ static u_int64_t dd_preload_read_null_terminated_str(dd_preload_ctx_t *ctx, dd_p
     return offset;
 }
 
-// dd_preload_set_envs parses the output of the inject process and sets env variables from it.
+// set_envs parses the output of the inject process and sets env variables from it.
 //
 // The ouput is encoded with the following format:
 // <output> := <length> <env>{length}
@@ -399,32 +398,32 @@ static u_int64_t dd_preload_read_null_terminated_str(dd_preload_ctx_t *ctx, dd_p
 // <env_value> := <string>
 // <string> := <length> BYTE{length - 1} 0x00
 // <length> := 8 byte unsigned integer, big endian encoded
-static void dd_preload_set_envs(dd_preload_ctx_t *ctx, dd_preload_buf_t buf)
+static void parse_and_set_envs(ctx_t *ctx, buf_t buf)
 {
     u_int64_t offset = 0;
     u_int64_t array_len = 0;
     // Read the number of envs in the list
-    offset = dd_preload_decode_u64(ctx, buf, offset, &array_len);
+    offset = decode_u64(ctx, buf, offset, &array_len);
     if (ctx->is_error)
     {
         return;
     }
     for (u_int64_t i = 0; i < array_len; i++)
     {
-        dd_preload_buf_t key_buf = {0};
-        dd_preload_buf_t value_buf = {0};
-        offset = dd_preload_read_null_terminated_str(ctx, buf, offset, &key_buf);
+        buf_t key_buf = {0};
+        buf_t value_buf = {0};
+        offset = read_null_terminated_str(ctx, buf, offset, &key_buf);
         if (ctx->is_error)
         {
             return;
         }
-        offset = dd_preload_read_null_terminated_str(ctx, buf, offset, &value_buf);
+        offset = read_null_terminated_str(ctx, buf, offset, &value_buf);
         if (ctx->is_error)
         {
             return;
         }
 
-        // This is valid because dd_preload_read_null_terminated_str ensures
+        // This is valid because read_null_terminated_str ensures
         // that there is a null-terminator at the end of the key and value
         setenv(key_buf.data, value_buf.data, 1);
     }
@@ -432,34 +431,34 @@ static void dd_preload_set_envs(dd_preload_ctx_t *ctx, dd_preload_buf_t buf)
 
 static void __attribute__((constructor)) init_datadog(void)
 {
-    dd_preload_ctx_t ctx = {
+    ctx_t ctx = {
         .is_debug = 0,
         .is_error = 0,
         .error = NULL,
     };
 
-    ctx.is_debug = dd_preload_is_debug();
+    ctx.is_debug = is_debug();
     debug_print(&ctx, "[datadog_preload_hook] debug flag set, running injection\n");
-    if (!dd_preload_is_enabled())
+    if (!is_enabled())
     {
         debug_print(&ctx, "[datadog_preload_hook] disabled flag set, not injecting\n");
         return;
     }
 
     char processing_out_buf[PROCESSING_OUT_BUF_SIZE] = {0};
-    dd_preload_buf_t processing_out = {
+    buf_t processing_out = {
         .data = processing_out_buf,
         .len = PROCESSING_OUT_BUF_SIZE,
     };
 
-    dd_preload_run_process(&ctx, &processing_out);
+    run_process(&ctx, &processing_out);
     if (ctx.is_error)
     {
         debug_print(&ctx, "[datadog_preload_hook] error while running inject process\n[datadog_preload_hook] %s\n", ctx.error);
         return;
     }
 
-    dd_preload_set_envs(&ctx, processing_out);
+    parse_and_set_envs(&ctx, processing_out);
     if (ctx.is_error)
     {
         debug_print(&ctx, "[datadog_preload_hook] error while setting envs\n");

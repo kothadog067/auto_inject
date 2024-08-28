@@ -102,7 +102,7 @@ def test_busybox_dynamic(base_image, build_base, shell):
             "DD_INSTRUMENT_SERVICE_WITH_APM": "false",
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
             "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
-            },
+        },
     )
     logs = logs.decode()
     assert "flag set, not injecting\n" in logs
@@ -128,7 +128,7 @@ def test_busybox_static(base_image, build_base, shell):
             "DD_INSTRUMENT_SERVICE_WITH_APM": "false",
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
             "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
-            },
+        },
     )
     logs = logs.decode()
     assert "process" in logs
@@ -244,7 +244,6 @@ fork
 fprintf
 fwrite
 getenv
-kill
 memset
 open
 pipe
@@ -254,6 +253,38 @@ stderr
 strcmp
 strerror
 waitpid
+"""
+    )
+
+
+@pytest.mark.parametrize(
+    "base_image_dockerfile",
+    ["RUN apt-get update && apt-get install -y binutils\n"],
+    ids=["base"],
+)
+def test_restrict_exported_symbols(base_image, build_base):
+    """
+    Enforcing that unknown symbols are from libdl https://github.com/DataDog/auto_inject/pull/256
+    """
+    logs = build_base.run(
+        [
+            "/bin/bash",
+            "-c",
+            "nm -D /opt/datadog/apm/inject/launcher.preload.so  | grep -E ' (A|B|D|G|R|S|T|V|W) ' | awk '{print $3}' | sed 's/@.*//' | sort",
+        ],
+    )
+    logs = logs.decode()
+    assert (
+        logs
+        == """__bss_end__
+__bss_start
+__bss_start__
+__end__
+_bss_end__
+_edata
+_end
+_fini
+_init
 """
     )
 
@@ -766,8 +797,7 @@ def _ignore_envs(e):
             ],
             "expected_env": [
                 # Output not modified
-                "JAVA_TOOL_OPTIONS="
-                + "A" * 1024,
+                "JAVA_TOOL_OPTIONS=" + "A" * 1024,
             ],
             "expected_apm_metrics": [
                 {
@@ -1014,9 +1044,7 @@ def test_injection(
 def ubuntu_djm_config():
     host_cfg = """---
 version: 1
-config_sources: LOCAL:/etc/datadog-agent/inject/tracer.yaml""".replace(
-        "\n", "\\n"
-    )
+config_sources: LOCAL:/etc/datadog-agent/inject/tracer.yaml""".replace("\n", "\\n")
     second_cfg = """---
 version: 1
 config_sources: LOCAL:/etc/datadog-agent/inject/tracer.yaml
@@ -1028,9 +1056,7 @@ additional_environment_variables:
   - key: DD_TRACE_AGENT_URL
     value: http://localhost:8126
   - key: DD_TRACE_EXPERIMENTAL_LONG_RUNNING_ENABLED
-    value: true""".replace(
-        "\n", "\\n"
-    )
+    value: true""".replace("\n", "\\n")
     return f"""
 FROM dd-inject-print-env AS print-env
 FROM ubuntu:22.04
