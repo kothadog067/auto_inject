@@ -90,61 +90,6 @@ static void dd_preload_debug_println(dd_preload_ctx_t *ctx, const char *message)
     }
 }
 
-static void dd_preload_alarm_handler(int sig)
-{
-    (void)(sig);
-}
-
-typedef struct dd_preload_alarm
-{
-    struct sigaction old_sigaction;
-    struct itimerval old_itimerval;
-} dd_preload_alarm_t;
-
-static void dd_preload_setup_alarm(dd_preload_ctx_t *ctx, dd_preload_alarm_t *alarm, int timeout_ms)
-{
-    int res = 0;
-    struct sigaction new_action = {0};
-    new_action.sa_handler = dd_preload_alarm_handler;
-    sigemptyset(&new_action.sa_mask);
-
-    res = sigaction(SIGALRM, &new_action, &alarm->old_sigaction);
-    if (res < 0)
-    {
-        dd_preload_ctx_set_errno(ctx);
-        return;
-    }
-    struct itimerval itimerval = {0};
-    itimerval.it_value.tv_sec = timeout_ms / 1000;
-    itimerval.it_value.tv_usec = (timeout_ms % 1000) * 1000;
-
-    res = setitimer(ITIMER_REAL, &itimerval, &alarm->old_itimerval);
-    if (res < 0)
-    {
-        dd_preload_ctx_set_errno(ctx);
-        return;
-    }
-}
-
-static void dd_preload_disarm_alarm(dd_preload_ctx_t *ctx, dd_preload_alarm_t *alarm)
-{
-    int res = 0;
-    // Restore previous timer
-    res = setitimer(ITIMER_REAL, &alarm->old_itimerval, NULL);
-    if (res < 0)
-    {
-        dd_preload_ctx_set_errno(ctx);
-        return;
-    }
-    // Restore previous signal handler
-    res = sigaction(SIGALRM, &alarm->old_sigaction, NULL);
-    if (res < 0)
-    {
-        dd_preload_ctx_set_errno(ctx);
-        return;
-    }
-}
-
 static void dd_preload_execve_process(dd_preload_ctx_t *ctx, char *file, char **args, int stdout_pipes[2])
 {
     int res = 0;
@@ -284,24 +229,9 @@ static void dd_preload_spawn_do_parent(dd_preload_ctx_t *ctx, dd_preload_buf_t *
         return;
     }
 
-    int inject_process_timeout_ms = 1000;
-    dd_preload_alarm_t alarm = {0};
-    dd_preload_setup_alarm(ctx, &alarm, inject_process_timeout_ms);
-    if (ctx->is_error)
-    {
-        close(pipe_reader);
-        return;
-    }
     dd_preload_read_to_end(pipe_reader, process_out);
     dd_preload_debug_println(ctx, "done waiting!");
-    dd_preload_disarm_alarm(ctx, &alarm);
-    if (ctx->is_error)
-    {
-        dd_preload_debug_println(ctx, "error while disarming alarm");
-        dd_preload_debug_println(ctx, ctx->error);
-        // we continue because what can we do?
-        ctx->is_error = 0;
-    }
+
     res = close(pipe_reader);
     if (res < 0)
     {

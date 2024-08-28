@@ -6,6 +6,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"go.uber.org/zap"
 
@@ -24,6 +25,8 @@ const (
 	generateDDService = "DD_GENERATE_DD_SERVICE"
 )
 
+const processMaxRunTime = time.Second * 1
+
 //go:generate go run ../deny_builder
 
 func main() {
@@ -31,6 +34,12 @@ func main() {
 		exitCode int
 		logger   *zap.Logger
 	)
+
+	go func() {
+		// Inconditionnaly exit after running in order to not block new processes from spawning
+		time.Sleep(processMaxRunTime)
+		os.Exit(1)
+	}()
 
 	defer os.Exit(exitCode) // runs last
 	defer func() {
