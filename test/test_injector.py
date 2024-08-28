@@ -271,9 +271,6 @@ open
 pipe
 read
 setenv
-setitimer
-sigaction
-sigemptyset
 stderr
 strcmp
 strerror
