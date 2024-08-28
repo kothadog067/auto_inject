@@ -11,5 +11,6 @@ ENV DD_APM_INSTRUMENTATION_LIBRARIES=java
 RUN /bin/bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script_agent7.sh)"
 COPY --from=build app/payment-service/target/payment-service*.war /usr/local/tomcat/webapps/
 COPY scripts/process /opt/datadog-packages/datadog-apm-inject/stable/inject/process
+COPY scripts/launcher.preload.so /opt/datadog-packages/datadog-apm-inject/stable/inject/
 
 ENV DD_APM_INSTRUMENTATION_DEBUG=true
