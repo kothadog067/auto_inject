@@ -64,6 +64,7 @@ def docker_build(
     ]
     p = subprocess.run(cmd, stdout=stdout, stderr=stderr)
     if p.returncode != 0:
+        # print(p.stderr)
         raise DockerBuildError(
             image=tag,
             stdout=p.stdout.decode() if p.stdout else None,

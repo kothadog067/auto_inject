@@ -95,7 +95,7 @@ RUN make install
 
 # Only copy the source code to cache
 ADD ./preload_go /src/preload_go
-ENV INSTALL_PATH=/opt/datadog/apm
+ENV INJECT_VERSION=0.12.0
 RUN make build-go
 """
     dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
@@ -132,13 +132,12 @@ ADD *.rs /src
 ADD *.c /src
 
 WORKDIR /src/preload_go
-ENV C_BUILD_OPTIONS="-DLAUNCHER_PRELOAD_PATH=\\"/opt/datadog/apm/inject/libdd_hook_rust.so\\" -DMUSL_LAUNCHER_PRELOAD_PATH=\\"/opt/datadog/apm/inject/libdd_hook_rust_musl.so\\""
-ENV INSTALL_PATH=/opt/datadog/apm
+ENV INJECT_VERSION=0.12.0
 RUN make build-rust
 RUN make build-c
 
 RUN cp ./launcher.preload.so /launcher.preload.so
-RUN cp ./glibc-launcher.preload.so /libdd_hook.so
+RUN cp ./glibc-launcher.preload.so /glibc-launcher.preload.so
 """
     dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
     dockerfile_path.write_text(dockerfile)
@@ -152,21 +151,30 @@ def build_inject_rust_musl(tmp_path_factory):
 # Use an old version of Ubuntu to avoid libc conflicts
 FROM rust:alpine
 
-RUN apk add --no-cache musl-dev
-# RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | bash -s -- -y
-# ENV PATH="/root/.cargo/bin:$PATH"
+RUN apk add --no-cache musl-dev make
+
 WORKDIR /src
+
 # Cache dependencies to speed up builds
 ADD ./Cargo.toml ./Cargo.lock /src/
+
 # Create dummy file to prebuild the dependencies
 RUN touch dd_hook.rs
-RUN cargo fetch
-ENV INSTALL_PATH=/opt/datadog/apm
 ENV RUSTFLAGS="-C target-feature=-crt-static"
+RUN cargo fetch
 RUN cargo build
-# Add only rust files to improve caching
+
+# Add only required files to improve caching
+ADD ./preload_go/Makefile /src/preload_go/
+ADD ./preload_go/make.sh /src/preload_go/
 ADD *.rs /src
-RUN cargo build --release
+ADD *.c /src
+
+
+WORKDIR /src/preload_go
+ENV INJECT_VERSION=0.12.0
+RUN make build-rust-musl
+
 RUN cp /src/target/release/libdd_hook.so /libdd_hook_rust_musl.so
 """
     dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
@@ -196,11 +204,14 @@ FROM {build_inject_rust_musl.image} AS base-rust-musl
 
 {image_contents}
 
-COPY --from=base /src/preload_go/process /opt/datadog/apm/inject/process
-COPY --from=base-rust /libdd_hook.so /opt/datadog/apm/inject/libdd_hook_rust.so
-COPY --from=base-rust /launcher.preload.so /opt/datadog/apm/inject/launcher.preload.so
-COPY --from=base-rust-musl /libdd_hook_rust_musl.so /opt/datadog/apm/inject/libdd_hook_rust_musl.so
-RUN echo "/opt/datadog/apm/inject/launcher.preload.so" >> /etc/ld.so.preload
+COPY --from=base /src/preload_go/process /opt/datadog-packages/datadog-apm-inject/0.12.0/inject/process
+COPY --from=base-rust /glibc-launcher.preload.so /opt/datadog-packages/datadog-apm-inject/0.12.0/inject/glibc-launcher.preload.so
+COPY --from=base-rust /launcher.preload.so /opt/datadog-packages/datadog-apm-inject/0.12.0/inject/launcher.preload.so
+COPY --from=base-rust-musl /libdd_hook_rust_musl.so /opt/datadog-packages/datadog-apm-inject/0.12.0/inject/libdd_hook_rust_musl.so
+
+# Override the stable symlink to point to the current version
+RUN ln -s /opt/datadog-packages/datadog-apm-inject/0.12.0 /opt/datadog-packages/datadog-apm-inject/stable
+RUN echo "/opt/datadog-packages/datadog-apm-inject/0.12.0/inject/launcher.preload.so" > /etc/ld.so.preload
 """
         dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
         dockerfile_path.write_text(dockerfile)

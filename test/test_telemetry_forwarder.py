@@ -25,7 +25,7 @@ import pytest
                     "name": "library_entrypoint.abort",
                     "tags": [
                         "language_name:python",
-                        "injector_version:unknown",
+                        "injector_version:0.12.0",
                         "platform:host",
                         "reason:integration",
                     ],
@@ -34,7 +34,7 @@ import pytest
                     "name": "library_entrypoint.abort.integration",
                     "tags": [
                         "language_name:python",
-                        "injector_version:unknown",
+                        "injector_version:0.12.0",
                         "platform:host",
                         "integration:flask",
                         "integration_version:0.28.1",
@@ -51,7 +51,7 @@ import pytest
                 {
                     "name": "library_entrypoint.injector.error",
                     "tags": [
-                        "injector_version:unknown",
+                        "injector_version:0.12.0",
                         "platform:host",
                         "reason:json_decode",
                     ],
@@ -85,7 +85,7 @@ import pytest
                     },
                     "tags": [
                         "language_name:python",
-                        "injector_version:unknown",
+                        "injector_version:0.12.0",
                         "platform:host",
                         "runtime_name:cpython",
                         "runtime_version:3.12.1",
@@ -110,7 +110,7 @@ def test_injection(
     # Run the command and capture the output
     logs = (
         build_library_image.run(
-            ["/opt/datadog/apm/inject/process", "library_entrypoint", test["stdin"]],
+            ["/opt/datadog-packages/datadog-apm-inject/0.12.0/inject/process", "library_entrypoint", test["stdin"]],
             env=env,
         )
         .decode()

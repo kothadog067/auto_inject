@@ -104,11 +104,11 @@ def test_injection_with_timeout(build_library_image, library_dockerfile):
             "/bin/bash",
             "-c",
             """
-            cp /opt/datadog/apm/inject/process /tmp/inject_process
+            cp /opt/datadog-packages/datadog-apm-inject/stable/inject/process /tmp/inject_process
             echo '#!/bin/bash
             /tmp/inject_process "$@"
             sleep 5
-            ' > /opt/datadog/apm/inject/process
+            ' > /opt/datadog-packages/datadog-apm-inject/stable/inject/process
 
             python3 -c 'import ddtrace; print(ddtrace)'
             """,
