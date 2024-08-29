@@ -38,13 +38,14 @@
 
 */
 
-#define debug_println(ctx, ...)             \
-    {                                     \
-        if ((ctx)->is_debug) {              \
-            fprintf(stderr, "[datadog_preload_hook] ");  \
-            fprintf(stderr, __VA_ARGS__); \
-            fprintf(stderr, "\n"); \
-        } \
+#define debug_println(ctx, ...)                         \
+    {                                                   \
+        if ((ctx)->is_debug)                            \
+        {                                               \
+            fprintf(stderr, "[datadog_preload_hook] "); \
+            fprintf(stderr, __VA_ARGS__);               \
+            fprintf(stderr, "\n");                      \
+        }                                               \
     }
 
 // 64KiB
@@ -86,7 +87,7 @@ static int is_enabled(void)
     return enabled_env == NULL || !is_falsy(enabled_env);
 }
 
-static void execv_process(ctx_t *ctx, char *file, char **args, int stdout_pipes[2])
+static void setup_child_process_std_fds(ctx_t *ctx, int stdout_pipes[2])
 {
     int res = 0;
 
@@ -99,6 +100,16 @@ static void execv_process(ctx_t *ctx, char *file, char **args, int stdout_pipes[
         return;
     }
 
+    // Close STDIN in order to make sure we don't inadvertantly read from it in the go code
+    // and interact with the injected process
+    res = close(STDIN_FILENO);
+    if (res < 0)
+    {
+        ctx_set_errno(ctx);
+        return;
+    }
+
+    // Setup the pipe writer as STDOUT
     res = dup2(pipe_writer, STDOUT_FILENO);
     if (res < 0)
     {
@@ -106,7 +117,7 @@ static void execv_process(ctx_t *ctx, char *file, char **args, int stdout_pipes[
         return;
     }
 
-    // If we are not in debug mode, blackhole the inject process stderr
+    // If we are not in debug mode, drop STDERR by directing it to /dev/null
     if (!ctx->is_debug)
     {
         int devnull_fd = open("/dev/null", O_RDONLY);
@@ -121,6 +132,17 @@ static void execv_process(ctx_t *ctx, char *file, char **args, int stdout_pipes[
             ctx_set_errno(ctx);
             return;
         }
+    }
+}
+
+static void setup_and_execv_go_bin(ctx_t *ctx, char *file, char **args, int stdout_pipes[2])
+{
+    int res = 0;
+
+    setup_child_process_std_fds(ctx, stdout_pipes);
+    if (ctx->is_error)
+    {
+        return;
     }
 
     setenv("DD_INSTRUMENT_SERVICE_WITH_APM", "false", 1);
@@ -199,7 +221,7 @@ static void read_to_end(int reader_fd, buf_t *process_out)
 
 static void spawn_do_child(ctx_t *ctx, char *file, char **args, int pipes[2])
 {
-    execv_process(ctx, file, args, pipes);
+    setup_and_execv_go_bin(ctx, file, args, pipes);
     debug_println(ctx, "executing the inject process failed");
     if (ctx->is_error)
     {
@@ -454,7 +476,7 @@ static void __attribute__((constructor)) init_datadog(void)
     if (ctx.is_error)
     {
         debug_println(&ctx, "error while running inject process");
-        debug_println(&ctx,"%s", ctx.error);
+        debug_println(&ctx, "%s", ctx.error);
         return;
     }
 
