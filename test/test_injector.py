@@ -242,6 +242,8 @@ execv
 exit
 fork
 fprintf
+fputc
+fputs
 fwrite
 getenv
 memset

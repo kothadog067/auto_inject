@@ -38,10 +38,13 @@
 
 */
 
-#define debug_print(ctx, ...)             \
+#define debug_println(ctx, ...)             \
     {                                     \
-        if ((ctx)->is_debug)              \
+        if ((ctx)->is_debug) {              \
+            fprintf(stderr, "[datadog_preload_hook] ");  \
             fprintf(stderr, __VA_ARGS__); \
+            fprintf(stderr, "\n"); \
+        } \
     }
 
 // 64KiB
@@ -197,18 +200,18 @@ static void read_to_end(int reader_fd, buf_t *process_out)
 static void spawn_do_child(ctx_t *ctx, char *file, char **args, int pipes[2])
 {
     execv_process(ctx, file, args, pipes);
-    debug_print(ctx, "[datadog_preload_hook] executing the inject process failed\n");
+    debug_println(ctx, "executing the inject process failed");
     if (ctx->is_error)
     {
-        debug_print(ctx, "[datadog_preload_hook] error: \n");
+        debug_println(ctx, "error:");
         if (ctx->error != NULL)
         {
-            debug_print(ctx, "[datadog_preload_hook] %s\n", ctx->error);
+            debug_println(ctx, "%s", ctx->error);
         }
     }
     else
     {
-        debug_print(ctx, "[datadog_preload_hook] no error flag set ???\n");
+        debug_println(ctx, "no error flag set ???");
     }
 }
 
@@ -226,12 +229,12 @@ static void spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t 
     }
 
     read_to_end(pipe_reader, process_out);
-    debug_print(ctx, "[datadog_preload_hook] done waiting!\n");
+    debug_println(ctx, "done waiting!");
 
     res = close(pipe_reader);
     if (res < 0)
     {
-        debug_print(ctx, "[datadog_preload_hook] failed to close read end of the pipe\n");
+        debug_println(ctx, "failed to close read end of the pipe");
         ctx->is_error = 1;
         return;
     }
@@ -240,7 +243,7 @@ static void spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t 
     res = waitpid(child_pid, &fork_status, 0);
     if (res < 0)
     {
-        debug_print(ctx, "[datadog_preload_hook] failed to wait on inject process\n");
+        debug_println(ctx, "failed to wait on inject process");
         ctx->is_error = 1;
         return;
     }
@@ -249,7 +252,7 @@ static void spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t 
         int exit_status = WEXITSTATUS(fork_status);
         if (exit_status != 0)
         {
-            debug_print(ctx, "[datadog_preload_hook] inject process exited with error %d\n", exit_status);
+            debug_println(ctx, "inject process exited with error %d", exit_status);
             // We don't want to set the error flag if the error code is the one used by the timeout.
             //
             // This case is going to happen most of the time because the inject process timed out
@@ -266,7 +269,7 @@ static void spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t 
     }
     else if (WIFSIGNALED(fork_status))
     {
-        debug_print(ctx, "[datadog_preload_hook] inject process killed by signal %d\n", WTERMSIG(fork_status));
+        debug_println(ctx, "inject process killed by signal %d", WTERMSIG(fork_status));
         ctx->is_error = 1;
         return;
     }
@@ -285,7 +288,7 @@ static void spawn_with_stdout(ctx_t *ctx, char *file, char **args, buf_t *proces
 
     if (ctx->is_debug)
     {
-        debug_print(ctx, "[datadog_preload_hook] executing %s\n", file);
+        debug_println(ctx, "executing %s", file);
     }
     pid_t child_pid = fork();
     if (child_pid < 0)
@@ -365,7 +368,7 @@ static u_int64_t read_null_terminated_str(ctx_t *ctx, buf_t buf, u_int64_t offse
     };
     if (str_len == 0)
     {
-        debug_print(ctx, "[datadog_preload_hook] tried to deserialize invalid string, it's length is zero\n");
+        debug_println(ctx, "tried to deserialize invalid string, it's length is zero");
         ctx->is_error = 1;
         return 0;
     }
@@ -376,7 +379,7 @@ static u_int64_t read_null_terminated_str(ctx_t *ctx, buf_t buf, u_int64_t offse
     }
     if (last_byte != '\0')
     {
-        debug_print(ctx, "[datadog_preload_hook] tried to deserialize invalid string, it is not null-terminated\n");
+        debug_println(ctx, "tried to deserialize invalid string, it is not null-terminated");
         ctx->is_error = 1;
         return 0;
     }
@@ -434,10 +437,10 @@ static void __attribute__((constructor)) init_datadog(void)
     };
 
     ctx.is_debug = is_debug();
-    debug_print(&ctx, "[datadog_preload_hook] debug flag set, running injection\n");
+    debug_println(&ctx, "debug flag set, running injection");
     if (!is_enabled())
     {
-        debug_print(&ctx, "[datadog_preload_hook] disabled flag set, not injecting\n");
+        debug_println(&ctx, "disabled flag set, not injecting");
         return;
     }
 
@@ -450,17 +453,18 @@ static void __attribute__((constructor)) init_datadog(void)
     run_process(&ctx, &processing_out);
     if (ctx.is_error)
     {
-        debug_print(&ctx, "[datadog_preload_hook] error while running inject process\n[datadog_preload_hook] %s\n", ctx.error);
+        debug_println(&ctx, "error while running inject process");
+        debug_println(&ctx,"%s", ctx.error);
         return;
     }
 
     parse_and_set_envs(&ctx, processing_out);
     if (ctx.is_error)
     {
-        debug_print(&ctx, "[datadog_preload_hook] error while setting envs\n");
+        debug_println(&ctx, "error while setting envs");
         if (ctx.error != NULL)
         {
-            debug_print(&ctx, "[datadog_preload_hook] %s\n", ctx.error)
+            debug_println(&ctx, "%s", ctx.error)
         }
     }
 }
