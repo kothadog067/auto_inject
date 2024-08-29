@@ -55,7 +55,7 @@ typedef struct ctx_t
     int is_debug;
     // error flag, not zero if we encountered an error
     int is_error;
-    // A static string describing the error. It
+    // A static string describing the error.
     const char *error;
 } ctx_t;
 

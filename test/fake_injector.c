@@ -1,3 +1,13 @@
+/**
+ * This small program is used to replace the real inject/process binary and
+ * output whatever we want.
+ *  It reads _DD_FAKE_INJECTOR_OUTPUT_FILE and writes the content of the file to
+ * stdout.
+ *
+ * It's written in C so we can statically link it and replace inject/process without
+ * risking cyclic injection.
+ */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -20,11 +30,13 @@ int main()
         {
             break;
         }
-        if (write(STDOUT_FILENO, buf, bytes_read) <= bytes_read) {
+        if (write(STDOUT_FILENO, buf, bytes_read) <= bytes_read)
+        {
             break;
         };
     };
-    if (errno != 0) {
+    if (errno != 0)
+    {
         perror("Error copying output to stdout");
     }
     return 0;
