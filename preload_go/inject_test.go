@@ -127,32 +127,37 @@ func Test_InjectCmdAgentURL(t *testing.T) {
 func Test_InjectCmd(t *testing.T) {
 	data := []struct {
 		name     string
-		args     []string
-		env      []string
-		libc     LibC
+		process  Process
 		expected []string
 		err      error
 	}{
 		{
-			name: "wrong zero args",
-			args: []string{},
-			err:  fmt.Errorf("invalid number of args, at least 1 args (filename) is required; got 0"),
+			name:    "empty command",
+			process: Process{},
+			err:     fmt.Errorf("invalid empty cmd"),
 		},
 
 		{
 			name: "ok path",
-			args: []string{"/bin/ls"},
-			err:  nil,
+			process: Process{
+				cmd:  "/bin/ls",
+				libc: LibC("musl:"),
+			},
+			err: nil,
 		},
 		{
 			name: "ok path args",
-			args: []string{"/bin/ls", "-lah", "/tmp"},
-			err:  nil,
+			process: Process{
+				cmd:  "/bin/ls",
+				args: []string{"ls", "-lah", "/tmp"},
+				libc: LibC("musl:"),
+			},
+			err: nil,
 		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			err := InjectCmd(d.args, d.env, d.libc, InjectionConfig{}, zap.NewNop())
+			err := InjectCmd(d.process, InjectionConfig{}, zap.NewNop())
 			assert.Equal(t, d.err, err)
 		})
 	}

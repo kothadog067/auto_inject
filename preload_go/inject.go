@@ -17,21 +17,50 @@ import (
 	"github.com/datadog/preload_go/security"
 )
 
-func InjectCmd(args []string, inEnvp []string, libc LibC, cfg InjectionConfig, logger *zap.Logger) error {
-	ctx := context.Background()
-	if len(args) < 1 {
-		return fmt.Errorf("invalid number of args, at least 1 args (filename) is required; got %d", len(args))
+func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger) error {
+	ppid := os.Getppid()
+	parentCmd, err := GetParentCmd(ppid)
+	if err != nil {
+		return fmt.Errorf("Failed to get parent cmd: %w", err)
 	}
-	inFilename := args[0]
-	var inArgs []string
-	if len(args) > 1 {
-		inArgs = args[1:]
+	parentArgs, err := GetParentArgs(ppid)
+	if err != nil {
+		return fmt.Errorf("Failed to get parent args: %w", err)
 	}
-	processOutputWriter := os.Stdout
+	parentEnvs, err := GetParentEnvs(ppid)
+	if err != nil {
+		return fmt.Errorf("Failed to get parent envs: %w", err)
+	}
+	libc, err := GetLibcVersion(ppid)
+	if err != nil {
+		return fmt.Errorf("Failed to get libc version: %w", err)
+	}
 
-	logger.Debug("arguments", zap.String("inFilename", inFilename), zap.String("libc", string(libc)), zap.Strings("envs", security.FilterEnvs(inEnvp)))
+	return InjectCmd(Process{
+		libc: libc,
+		cmd:  parentCmd,
+		args: parentArgs,
+		envs: parentEnvs,
+	}, cfg, logger)
+}
+
+type Process struct {
+	libc LibC
+	cmd  string
+	args []string
+	envs []string
+}
+
+func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger) error {
+	ctx := context.Background()
+	processOutputWriter := os.Stdout
+	if process.cmd == "" {
+		return fmt.Errorf("invalid empty cmd")
+	}
+
+	logger.Debug("arguments", zap.String("inFilename", process.cmd), zap.String("libc", string(process.libc)), zap.Strings("envs", security.FilterEnvs(process.envs)))
 	// check to see if the inFilename is on the deny list
-	if Deny(inFilename, inArgs) {
+	if Deny(process.cmd, process.args) {
 		logger.Debug("not injecting; on deny list")
 		// write output file and exit
 		err := writeProcessOutput(processOutputWriter, nil)
@@ -42,7 +71,7 @@ func InjectCmd(args []string, inEnvp []string, libc LibC, cfg InjectionConfig, l
 	}
 
 	// check to see if the inFilename and args comply with the user deny list patterns
-	if UserIgnoredProcesses(logger, inFilename, cfg.IgnoredProcesses) {
+	if UserIgnoredProcesses(logger, process.cmd, cfg.IgnoredProcesses) {
 		logger.Debug("not injecting; on user deny list")
 		// write output file and exit
 		err := writeProcessOutput(processOutputWriter, nil)
@@ -73,7 +102,7 @@ func InjectCmd(args []string, inEnvp []string, libc LibC, cfg InjectionConfig, l
 			GenerateDDService: cfg.GenerateDDService,
 		},
 	}
-	updates, err := p.Parser(ctx, ProcessInfo{Libc: libc, FileName: inFilename, Args: inArgs, Envs: inEnvp})
+	updates, err := p.Parser(ctx, ProcessInfo{Libc: process.libc, FileName: process.cmd, Args: process.args, Envs: process.envs})
 	defer func() {
 		if updates.SendTelemetry != nil {
 			updates.SendTelemetry()
@@ -155,16 +184,15 @@ func getLibcVersion(fs fs.FS, ppid int) (LibC, error) {
 
 }
 
-func GetLibcVersion() (LibC, error) {
-	return getLibcVersion(os.DirFS("/"), os.Getppid())
+func GetLibcVersion(ppid int) (LibC, error) {
+	return getLibcVersion(os.DirFS("/"), ppid)
 }
 
-func GetParentCmd() (string, error) {
-	ppid := os.Getppid()
+func GetParentCmd(ppid int) (string, error) {
 	return os.Readlink(fmt.Sprintf("/proc/%v/exe", ppid))
 }
 
-func GetParentArgs() ([]string, error) {
+func GetParentArgs(ppid int) ([]string, error) {
 	parentArgFile, err := os.Open(fmt.Sprintf("/proc/%v/cmdline", os.Getppid()))
 	if err != nil {
 		return nil, err
@@ -177,8 +205,7 @@ func GetParentArgs() ([]string, error) {
 	return parseNullSeparatedBytes(rawArgs), nil
 }
 
-func GetParentEnvs() ([]string, error) {
-	ppid := os.Getppid()
+func GetParentEnvs(ppid int) ([]string, error) {
 	parentEnvFile, err := os.Open(fmt.Sprintf("/proc/%v/environ", ppid))
 	if err != nil {
 		return nil, err

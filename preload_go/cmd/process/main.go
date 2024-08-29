@@ -26,9 +26,10 @@ const (
 )
 
 const processMaxRunTime = time.Second * 1
+
 // Arbitrary return code used to signal that this command timed out.
 // return codes on linux should be between 1 and 127, and both extremities
-// of the range are taken.  
+// of the range are taken.
 const cmdTimeoutExitCode = 52
 
 //go:generate go run ../deny_builder
@@ -118,33 +119,7 @@ func main() {
 	cmd := os.Args[1]
 	switch cmd {
 	case "inject":
-		parentCmd, err := preload_go.GetParentCmd()
-		if err != nil {
-			logger.Error("Failed to get parent cmd", zap.Error(err))
-			exitCode = 1
-			return
-		}
-		parentArgs, err := preload_go.GetParentArgs()
-		if err != nil {
-			logger.Error("Failed to get parent args", zap.Error(err))
-			exitCode = 1
-			return
-		}
-		parentArgs = append([]string{parentCmd}, parentArgs...)
-		parentEnvs, err := preload_go.GetParentEnvs()
-		if err != nil {
-			logger.Error("Failed to get parent envs", zap.Error(err))
-			exitCode = 1
-			return
-		}
-		libc, err := preload_go.GetLibcVersion()
-		if err != nil {
-			logger.Error("Failed to get libc version", zap.Error(err))
-			exitCode = 1
-			return
-		}
-
-		err = preload_go.InjectCmd(parentArgs, parentEnvs, libc, cfg, logger)
+		err = preload_go.InjectFromParentProcess(cfg, logger)
 		if err != nil {
 			logger.Error("error injecting", zap.Error(err))
 			exitCode = 1
