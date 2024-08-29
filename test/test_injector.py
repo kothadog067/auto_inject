@@ -108,6 +108,7 @@ def test_busybox_dynamic(base_image, build_base, shell):
     assert "flag set, not injecting\n" in logs
     assert "process" in logs
 
+
 @pytest.mark.parametrize("shell", ["/bin/ash"])
 @pytest.mark.parametrize(
     "base_image",
@@ -223,7 +224,7 @@ def test_bad_process_binary(base_image, build_base):
 )
 def test_restrict_unknown_symbols(base_image, build_base):
     """
-    Enforcing that unknown symbols are from libdl https://github.com/DataDog/auto_inject/pull/256
+    Enforce that we don't depend on unwanted symbols
     """
     logs = build_base.run(
         [
@@ -266,7 +267,7 @@ waitpid
 )
 def test_restrict_exported_symbols(base_image, build_base):
     """
-    Enforcing that unknown symbols are from libdl https://github.com/DataDog/auto_inject/pull/256
+    Enforce that we don't export unwanted symbols
     """
     logs = build_base.run(
         [
@@ -289,32 +290,6 @@ _fini
 _init
 """
     )
-
-
-@pytest.mark.parametrize(
-    "base_image_dockerfile",
-    ["RUN apt-get update && apt-get install -y python3\n"],
-    ids=["base"],
-)
-def test_non_utf8_env(build_base, base_image_dockerfile):
-    """
-    The hook and injector process handle non utf-8 envs correctly
-    """
-    logs = build_base.run(
-        [
-            "/bin/bash",
-            "-c",
-            "A=$(echo -e '\\xff') python3 -c 'import os; print(os.environb[b\"A\"] == b\"\\xff\")'",
-        ],
-        env={
-            "DD_APM_INSTRUMENTATION_DEBUG": "true",
-        },
-    )
-    logs = _scrub_logs(logs.decode().strip()).split("\n")[-2:]
-    assert logs == [
-        "[datadog_preload_hook] done waiting!",
-        "True",
-    ]
 
 
 def test_arguments_envs(base_image, build_base):
@@ -1041,6 +1016,43 @@ def test_injection(
 
     if "expected_apm_metrics" in test:
         assert_apm_telemetry(test["expected_apm_metrics"])
+
+
+@pytest.mark.parametrize("library_dockerfile", [ubuntu_config_image()], ids=["ubuntu"])
+@pytest.mark.parametrize(
+    "service_name",
+    [
+        "abcd",
+        "אבּגּדשׁשׂ",
+        "日本語",
+        "with a space"
+    ],
+)
+def test_utf8_handling(
+    build_print_env, build_library_image, library_dockerfile, service_name
+):
+    """
+    Test that non ascii values are correctly handled in service names
+    """
+    logs = build_library_image.run(
+        [
+            "/bin/bash",
+            "-c",
+            f"""
+            mkdir '{service_name}'
+            touch '{service_name}'/__init__.py
+
+            python '{service_name}'
+            """,
+        ],
+        env={
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+        },
+    )
+    logs = _scrub_logs(logs.decode().strip()).split("\n")
+    dd_service = [env for env in logs if env.startswith("DD_SERVICE=")]
+    assert len(dd_service) == 1
+    assert dd_service[0] == f"DD_SERVICE={service_name}"
 
 
 def ubuntu_djm_config():
