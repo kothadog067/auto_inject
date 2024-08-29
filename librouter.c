@@ -69,7 +69,7 @@ void ctx_set_errno(ctx_t *ctx)
     ctx->error = strerror(errno);
 }
 
-// str should be zero terminated
+// str should be null terminated
 static int is_falsy(const char *str)
 {
     return strcmp(str, "false") == 0 || strcmp(str, "FALSE") == 0 || strcmp(str, "0") == 0 || strcmp(str, "n") == 0 || strcmp(str, "N") == 0;
