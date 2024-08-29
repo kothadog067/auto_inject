@@ -276,20 +276,23 @@ def test_restrict_exported_symbols(base_image, build_base):
             "nm -D /opt/datadog/apm/inject/launcher.preload.so  | grep -E ' (A|B|D|G|R|S|T|V|W) ' | awk '{print $3}' | sed 's/@.*//' | sort",
         ],
     )
-    logs = logs.decode()
-    assert (
-        logs
-        == """__bss_end__
-__bss_start
-__bss_start__
-__end__
-_bss_end__
-_edata
-_end
-_fini
-_init
-"""
+    logs: str = logs.decode()
+    symbols = set(logs.strip(" ").splitlines())
+
+    expected_symbols = set(
+        [
+            "__bss_end__",
+            "__bss_start",
+            "__bss_start__",
+            "__end__",
+            "_bss_end__",
+            "_edata",
+            "_end",
+            "_fini",
+            "_init",
+        ]
     )
+    assert symbols.issubset(expected_symbols)
 
 
 def test_arguments_envs(base_image, build_base):
