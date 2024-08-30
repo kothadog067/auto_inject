@@ -413,12 +413,22 @@ static u_int64_t read_null_terminated_str(ctx_t *ctx, buf_t buf, u_int64_t offse
 // set_envs parses the output of the inject process and sets env variables from it.
 //
 // The ouput is encoded with the following format:
-// <output> := <length> <env>{length}
+// <output> := <n number_of_env_items> <env_1>...<env_n>
 // <env> := <env_name> <env_value>
 // <env_name> := <string>
 // <env_value> := <string>
-// <string> := <length> BYTE{length - 1} 0x00
-// <length> := 8 byte unsigned integer, big endian encoded
+// <string> := <n number_of_following_bytes> BYTE_1..BYTE_n-1 0x00
+//
+// <number_of_env_items> and <number_of_following_bytes> are 8 byte unsigned integer, big endian encoded
+//
+// Which gives us the following encoding for the example:
+// [DD_SERVICE=test, DD_ENV=dev] 
+// <2> <11> DD_SERVICE 0x00 <5> test 0x00 <7> DD_ENV 0x00 <4> dev 0x00
+//  ^ encoding 2 envs        ^ the value is 4 bytes + the null terminator
+//      ^ the name is 10 bytes + the null terminator
+//
+// Encoder code in here:
+// https://github.com/DataDog/auto_inject/blob/c3c06774eb0ad2340565983429cad2407ecc3f1e/preload_go/inject.go#L134-L154
 static void parse_and_set_envs(ctx_t *ctx, buf_t buf)
 {
     u_int64_t offset = 0;
