@@ -6,6 +6,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"go.uber.org/zap"
@@ -40,10 +41,15 @@ func main() {
 		logger   *zap.Logger
 	)
 
+	outputWritten := &atomic.Bool{}
 	go func() {
 		// Inconditionnaly exit after running in order to not block new processes from spawning
 		time.Sleep(processMaxRunTime)
-		os.Exit(cmdTimeoutExitCode)
+		if outputWritten.Load() {
+			os.Exit(cmdTimeoutExitCode)
+		} else {
+			os.Exit(1)
+		}
 	}()
 
 	defer os.Exit(exitCode) // runs last
@@ -119,7 +125,7 @@ func main() {
 	cmd := os.Args[1]
 	switch cmd {
 	case "inject":
-		err = preload_go.InjectFromParentProcess(cfg, logger)
+		err = preload_go.InjectFromParentProcess(cfg, logger, outputWritten)
 		if err != nil {
 			logger.Error("error injecting", zap.Error(err))
 			exitCode = 1

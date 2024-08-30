@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"sync/atomic"
 	"testing"
 	"testing/fstest"
 
@@ -157,8 +158,12 @@ func Test_InjectCmd(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			err := InjectCmd(d.process, InjectionConfig{}, zap.NewNop())
+			outputWritten := &atomic.Bool{}
+			err := InjectCmd(d.process, InjectionConfig{}, zap.NewNop(), outputWritten)
 			assert.Equal(t, d.err, err)
+			if d.err == nil {
+				assert.True(t, outputWritten.Load())
+			}
 		})
 	}
 
@@ -184,7 +189,7 @@ func Test_writeFile(t *testing.T) {
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			r, w, _ := os.Pipe()
-			_ = writeProcessOutput(w, d.outEnvp)
+			_ = writeProcessOutput(w, d.outEnvp, &atomic.Bool{})
 			w.Close()
 
 			var buf bytes.Buffer

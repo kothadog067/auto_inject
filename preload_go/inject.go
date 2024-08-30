@@ -11,13 +11,14 @@ import (
 	"io/fs"
 	"os"
 	"strings"
+	"sync/atomic"
 
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go/security"
 )
 
-func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger) error {
+func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool) error {
 	ppid := os.Getppid()
 	parentCmd, err := GetParentCmd(ppid)
 	if err != nil {
@@ -41,7 +42,7 @@ func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger) error {
 		cmd:  parentCmd,
 		args: parentArgs,
 		envs: parentEnvs,
-	}, cfg, logger)
+	}, cfg, logger, outputWritten)
 }
 
 type Process struct {
@@ -51,7 +52,7 @@ type Process struct {
 	envs []string
 }
 
-func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger) error {
+func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool) error {
 	ctx := context.Background()
 	processOutputWriter := os.Stdout
 	if process.cmd == "" {
@@ -63,7 +64,7 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger) error {
 	if Deny(process.cmd, process.args) {
 		logger.Debug("not injecting; on deny list")
 		// write output file and exit
-		err := writeProcessOutput(processOutputWriter, nil)
+		err := writeProcessOutput(processOutputWriter, nil, outputWritten)
 		if err != nil {
 			return fmt.Errorf("error when writing file: %w", err)
 		}
@@ -74,7 +75,7 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger) error {
 	if UserIgnoredProcesses(logger, process.cmd, cfg.IgnoredProcesses) {
 		logger.Debug("not injecting; on user deny list")
 		// write output file and exit
-		err := writeProcessOutput(processOutputWriter, nil)
+		err := writeProcessOutput(processOutputWriter, nil, outputWritten)
 		if err != nil {
 			return fmt.Errorf("error when writing file: %w", err)
 		}
@@ -115,7 +116,7 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger) error {
 			logger.Error("error when parsing", zap.Error(err))
 		}
 		// write output file and exit
-		e := writeProcessOutput(processOutputWriter, nil)
+		e := writeProcessOutput(processOutputWriter, nil, outputWritten)
 		if e != nil {
 			logger.Error("error when writing file", zap.Error(e))
 		}
@@ -124,7 +125,7 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger) error {
 	logger.Debug("results", zap.Strings("envs", security.FilterEnvs(EnvVarsToString(updates.EnvsToUpdate))))
 
 	// write output file
-	err = writeProcessOutput(processOutputWriter, updates.EnvsToUpdate)
+	err = writeProcessOutput(processOutputWriter, updates.EnvsToUpdate, outputWritten)
 	if err != nil {
 		return fmt.Errorf("error when writing result: %w", err)
 	}
@@ -153,10 +154,14 @@ func encodeLength(buf []byte, len int) []byte {
 	return binary.BigEndian.AppendUint64(buf, uint64(len))
 }
 
-func writeProcessOutput(w io.Writer, envs []EnvVar) error {
+func writeProcessOutput(w io.Writer, envs []EnvVar, outputWritten *atomic.Bool) error {
 	output := encodeEnvVars(envs)
 	_, err := w.Write(output)
-	return err
+	if err != nil {
+		return err
+	}
+	outputWritten.Store(true)
+	return nil
 }
 
 func getLibcVersion(fs fs.FS, ppid int) (LibC, error) {
