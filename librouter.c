@@ -329,7 +329,7 @@ static void spawn_with_stdout(ctx_t *ctx, char *file, char **args, buf_t *proces
 }
 
 #ifndef INSTALL_PATH
-#define INSTALL_PATH ""
+#error INSTALL_PATH is not set.
 #endif
 
 #define PROCESS_PATH INSTALL_PATH "/inject/process"
