@@ -247,14 +247,17 @@ fputc
 fputs
 fwrite
 getenv
+getpid
 memset
 open
 pipe
 read
 setenv
+snprintf
 stderr
 strcmp
 strerror
+uname
 waitpid
 """
     )
@@ -1141,6 +1144,8 @@ def output_injection_image():
             "logs": """[datadog_preload_hook] done waiting!
 [datadog_preload_hook] error while setting envs
 [datadog_preload_hook] out of bound buffer slice
+[datadog_preload_hook] error while opening process tracking file
+[datadog_preload_hook] No such file or directory
 """,
         },
         {
@@ -1149,12 +1154,16 @@ def output_injection_image():
             "logs": """[datadog_preload_hook] done waiting!
 [datadog_preload_hook] error while setting envs
 [datadog_preload_hook] out of bound buffer slice
+[datadog_preload_hook] error while opening process tracking file
+[datadog_preload_hook] No such file or directory
 """,
         },
         {
             "id": "zero_length_response",
             "output": b"\0\0\0\0\0\0\0\0",
             "logs": """[datadog_preload_hook] done waiting!
+[datadog_preload_hook] error while opening process tracking file
+[datadog_preload_hook] No such file or directory
 """,
         },
         {
@@ -1163,6 +1172,8 @@ def output_injection_image():
             "logs": """[datadog_preload_hook] done waiting!
 [datadog_preload_hook] error while setting envs
 [datadog_preload_hook] out of bound buffer slice
+[datadog_preload_hook] error while opening process tracking file
+[datadog_preload_hook] No such file or directory
 """,
         },
         {
@@ -1171,6 +1182,8 @@ def output_injection_image():
             "logs": """[datadog_preload_hook] done waiting!
 [datadog_preload_hook] error while setting envs
 [datadog_preload_hook] tried to deserialize invalid string not null-terminated
+[datadog_preload_hook] error while opening process tracking file
+[datadog_preload_hook] No such file or directory
 """,
         },
         {
@@ -1179,12 +1192,16 @@ def output_injection_image():
             "logs": """[datadog_preload_hook] done waiting!
 [datadog_preload_hook] error while setting envs
 [datadog_preload_hook] out of bound buffer slice
+[datadog_preload_hook] error while opening process tracking file
+[datadog_preload_hook] No such file or directory
 """,
         },
         {
             "id": "successful_set",
             "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\2A\0\0\0\0\0\0\0\0\2B\0",
             "logs": """[datadog_preload_hook] done waiting!
+[datadog_preload_hook] error while opening process tracking file
+[datadog_preload_hook] No such file or directory
 """,
             "envs": ["A=B"],
         },
@@ -1195,6 +1212,8 @@ def output_injection_image():
             + bytes((ord(c) for _ in range(20_000) for c in "ABC"))
             + b"\0",
             "logs": """[datadog_preload_hook] done waiting!
+[datadog_preload_hook] error while opening process tracking file
+[datadog_preload_hook] No such file or directory
 """,
             "envs": ["A=" + "ABC" * 20_000],
         },
