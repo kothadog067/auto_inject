@@ -9,6 +9,8 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <errno.h>
+#include <sys/utsname.h>
+#include <linux/limits.h>
 
 /*
  # Datadog LD_PRELOAD hook:
@@ -458,16 +460,15 @@ static void parse_and_set_envs(ctx_t *ctx, buf_t buf)
 static void open_process_tracking_file(ctx_t *ctx)
 {
     // build the path
-    char tmpChar;
-    int pidLength = snprintf(&tmpChar, 1, "%d", getpid());
-    if (pidLength == -1) {
+    struct utsname buffer;
+    if (uname(&buffer) < 0) {
         ctx_set_errno(ctx);
-        return; 
+        return;
     }
-    char process_tracking_filepath[32+pidLength+1];
-    snprintf(process_tracking_filepath, sizeof(process_tracking_filepath), "/opt/datadog-packages/run/locks/%d", getpid());
+    char process_tracking_filepath[PATH_MAX] = {0};
+    snprintf(process_tracking_filepath, sizeof(process_tracking_filepath), "/opt/datadog-packages/run/locks/%s_%d", buffer.nodename, getpid());
 
-    int fd = open(process_tracking_filepath, O_RDONLY);
+    int fd = open(process_tracking_filepath, O_RDONLY | O_CLOEXEC);
     if (fd < 0)
     {
         ctx_set_errno(ctx);

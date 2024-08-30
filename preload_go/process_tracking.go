@@ -20,6 +20,7 @@ type injectedProcess struct {
 	// viewed from its own perpective: if the process injected by LD_PRELOAD
 	// on Docker, this is the PID of the process inside the container.
 	LocalPID        int      `json:"local_pid"`
+	LocalHostname   string   `json:"local_hostname"`
 	InjectedEnv     []string `json:"injected_envs"`
 	LanguageName    string   `json:"language_name"`
 	TracerVersion   string   `json:"tracer_version"`
@@ -35,7 +36,11 @@ type injectedProcess struct {
 // This way, the installer can track the process by the presence of the file descriptor
 // in /proc/<pid>/fd.
 func TrackProcess(injectedEnv []string, installationLocation string) error {
-	pidFilePath := filepath.Join(DatadogInstallerBase, "run", "locks", fmt.Sprint(os.Getppid()))
+	hostname, err := os.Hostname()
+	if err != nil {
+		return err
+	}
+	pidFilePath := filepath.Join(DatadogInstallerBase, "run", "locks", fmt.Sprintf("%s_%d", hostname, os.Getppid()))
 	pidFile, err := os.Create(pidFilePath)
 	if err != nil {
 		return err
@@ -50,6 +55,7 @@ func TrackProcess(injectedEnv []string, installationLocation string) error {
 	// Write the process information to the file
 	process := injectedProcess{
 		LocalPID:        os.Getppid(),
+		LocalHostname:   hostname,
 		InjectedEnv:     injectedEnv,
 		InjectorVersion: InjectorVersion,
 	}
