@@ -323,6 +323,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		},
 		Found:        true,
 		EnvsToUpdate: newEnvs,
+		Lang:         lp,
 	}, nil
 }
 

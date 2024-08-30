@@ -125,6 +125,16 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 	}
 	logger.Debug("results", zap.Strings("envs", security.FilterEnvs(EnvVarsToString(updates.EnvsToUpdate))))
 
+	// write process tracking file
+	err = TrackProcess(
+		security.FilterEnvs(EnvVarsToString(updates.EnvsToUpdate)),
+		updates.Lang.InstallationLocation(),
+	)
+	if err != nil {
+		// don't block the injection if we can't track the process
+		logger.Error("error when tracking process", zap.Error(err))
+	}
+
 	// write output file
 	err = writeProcessOutput(processOutputWriter, updates.EnvsToUpdate, outputWritten)
 	if err != nil {

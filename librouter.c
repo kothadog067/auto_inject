@@ -451,6 +451,30 @@ static void parse_and_set_envs(ctx_t *ctx, buf_t buf)
     }
 }
 
+// open_process_tracking_file opens the process tracking file at 
+// /opt/datadog-packages/run/locks/<pid>, and keeps it open for as long
+// as the process lives. This is used to track the processes that are
+// currently injected.
+static void open_process_tracking_file(ctx_t *ctx)
+{
+    // build the path
+    char tmpChar;
+    int pidLength = snprintf(&tmpChar, 1, "%d", getpid());
+    if (pidLength == -1) {
+        ctx_set_errno(ctx);
+        return; 
+    }
+    char process_tracking_filepath[32+pidLength+1];
+    snprintf(process_tracking_filepath, sizeof(process_tracking_filepath), "/opt/datadog-packages/run/locks/%d", getpid());
+
+    int fd = open(process_tracking_filepath, O_RDONLY);
+    if (fd < 0)
+    {
+        ctx_set_errno(ctx);
+        return;
+    }
+}
+
 static void __attribute__((constructor)) init_datadog(void)
 {
     ctx_t ctx = {
@@ -486,5 +510,15 @@ static void __attribute__((constructor)) init_datadog(void)
     {
         debug_println(&ctx, "error while setting envs");
         debug_println(&ctx, "%s", ctx.error ? ctx.error : "error is missing");
+    }
+
+    open_process_tracking_file(&ctx);
+    if (ctx.is_error)
+    {
+        debug_println(&ctx, "error while opening process tracking file");
+        if (ctx.error != NULL)
+        {
+            debug_println(&ctx, "%s", ctx.error)
+        }
     }
 }

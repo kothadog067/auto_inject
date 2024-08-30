@@ -77,6 +77,7 @@ type ProcessInfoResult struct {
 	Found         bool
 	EnvsToUpdate  []EnvVar
 	SendTelemetry func()
+	Lang          LangProcessor
 }
 
 type ConfigProps struct {
