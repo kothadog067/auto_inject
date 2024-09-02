@@ -225,11 +225,7 @@ static void spawn_do_child(ctx_t *ctx, char *file, char **args, int pipes[2])
     debug_println(ctx, "executing the inject process failed");
     if (ctx->is_error)
     {
-        debug_println(ctx, "error:");
-        if (ctx->error != NULL)
-        {
-            debug_println(ctx, "%s", ctx->error);
-        }
+        debug_println(ctx, "error: %s", ctx->error ? ctx->error : "error is missing");
     }
     else
     {
@@ -297,8 +293,23 @@ static void spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t 
     }
 }
 
-static void spawn_with_stdout(ctx_t *ctx, char *file, char **args, buf_t *process_out)
+#ifndef INSTALL_PATH
+#error INSTALL_PATH is not set.
+#endif
+
+#define PROCESS_PATH INSTALL_PATH "/inject/process"
+#define INJECT_PROCESS_CMD "inject"
+
+static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out)
 {
+
+    char *path = (char *)PROCESS_PATH;
+    char *args[3] = {
+        path,
+        (char *)INJECT_PROCESS_CMD,
+        NULL,
+    };
+
     int res = 0;
     int pipes[2] = {0};
     res = pipe(pipes);
@@ -308,10 +319,7 @@ static void spawn_with_stdout(ctx_t *ctx, char *file, char **args, buf_t *proces
         return;
     }
 
-    if (ctx->is_debug)
-    {
-        debug_println(ctx, "executing %s", file);
-    }
+    debug_println(ctx, "executing %s", path);
     pid_t child_pid = fork();
     if (child_pid < 0)
     {
@@ -321,30 +329,11 @@ static void spawn_with_stdout(ctx_t *ctx, char *file, char **args, buf_t *proces
     if (child_pid == 0)
     {
         // We are the child
-        spawn_do_child(ctx, file, args, pipes);
+        spawn_do_child(ctx, path, args, pipes);
         // If we reach there we failed the execve.
         exit(1);
     }
     spawn_do_parent(ctx, process_out, pipes, child_pid);
-}
-
-#ifndef INSTALL_PATH
-#error INSTALL_PATH is not set.
-#endif
-
-#define PROCESS_PATH INSTALL_PATH "/inject/process"
-#define INJECT_PROCESS_CMD "inject"
-
-static void run_process(ctx_t *ctx, buf_t *process_out)
-{
-    char *path = (char *)PROCESS_PATH;
-    char *args[3] = {
-        path,
-        (char *)INJECT_PROCESS_CMD,
-        NULL,
-    };
-
-    spawn_with_stdout(ctx, path, args, process_out);
 }
 
 // decode_u64 reads a big endian encoded 8 byte unsigned integer
@@ -422,7 +411,7 @@ static u_int64_t read_null_terminated_str(ctx_t *ctx, buf_t buf, u_int64_t offse
 // <number_of_env_items> and <number_of_following_bytes> are 8 byte unsigned integer, big endian encoded
 //
 // Which gives us the following encoding for the example:
-// [DD_SERVICE=test, DD_ENV=dev] 
+// [DD_SERVICE=test, DD_ENV=dev]
 // <2> <11> DD_SERVICE 0x00 <5> test 0x00 <7> DD_ENV 0x00 <4> dev 0x00
 //  ^ encoding 2 envs        ^ the value is 4 bytes + the null terminator
 //      ^ the name is 10 bytes + the null terminator
@@ -482,7 +471,7 @@ static void __attribute__((constructor)) init_datadog(void)
         .len = PROCESSING_OUT_BUF_SIZE,
     };
 
-    run_process(&ctx, &processing_out);
+    spawn_with_stdout(&ctx, &processing_out);
     if (ctx.is_error)
     {
         debug_println(&ctx, "error while running inject process");
