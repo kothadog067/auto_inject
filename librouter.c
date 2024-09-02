@@ -475,7 +475,7 @@ static void __attribute__((constructor)) init_datadog(void)
     if (ctx.is_error)
     {
         debug_println(&ctx, "error while running inject process");
-        debug_println(&ctx, "%s", ctx.error);
+        debug_println(&ctx, "%s", ctx.error ? ctx.error : "error is missing");
         return;
     }
 
@@ -483,9 +483,6 @@ static void __attribute__((constructor)) init_datadog(void)
     if (ctx.is_error)
     {
         debug_println(&ctx, "error while setting envs");
-        if (ctx.error != NULL)
-        {
-            debug_println(&ctx, "%s", ctx.error)
-        }
+        debug_println(&ctx, "%s", ctx.error ? ctx.error : "error is missing");
     }
 }

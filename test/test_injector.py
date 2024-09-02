@@ -1169,6 +1169,7 @@ def output_injection_image():
             "logs": """[datadog_preload_hook] done waiting!
 [datadog_preload_hook] tried to deserialize invalid string, it is not null-terminated
 [datadog_preload_hook] error while setting envs
+[datadog_preload_hook] error is missing
 """,
         },
         {
