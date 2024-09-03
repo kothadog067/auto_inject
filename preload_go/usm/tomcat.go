@@ -18,7 +18,8 @@ const (
 
 type (
 	tomcatExtractor struct {
-		ctx         DetectionContext
+		ctx DetectionContext
+		//lint:ignore U1000 keeping this field around for now
 		fileMatcher regexp.Regexp //nolint:unused
 	}
 
