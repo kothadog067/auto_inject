@@ -281,6 +281,7 @@ static void spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t 
             if (exit_status != PROCESS_CMD_TIMEOUT_EXIT_CODE)
             {
                 ctx->is_error = 1;
+                ctx->error = "inject process error";
             }
             return;
         }
@@ -289,6 +290,7 @@ static void spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t 
     {
         debug_println(ctx, "inject process killed by signal %d", WTERMSIG(fork_status));
         ctx->is_error = 1;
+        ctx->error = "inject process error";
         return;
     }
 }
@@ -379,8 +381,8 @@ static u_int64_t read_null_terminated_str(ctx_t *ctx, buf_t buf, u_int64_t offse
     };
     if (str_len == 0)
     {
-        debug_println(ctx, "tried to deserialize invalid string, it's length is zero");
         ctx->is_error = 1;
+        ctx->error = "tried to deserialize invalid string with length zero";
         return 0;
     }
     char last_byte = buf_get(ctx, str_buf, str_len - 1);
@@ -390,8 +392,8 @@ static u_int64_t read_null_terminated_str(ctx_t *ctx, buf_t buf, u_int64_t offse
     }
     if (last_byte != '\0')
     {
-        debug_println(ctx, "tried to deserialize invalid string, it is not null-terminated");
         ctx->is_error = 1;
+        ctx->error = "tried to deserialize invalid string not null-terminated";
         return 0;
     }
     *out_str = str_buf;

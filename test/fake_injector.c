@@ -30,7 +30,8 @@ int main()
         {
             break;
         }
-        if (write(STDOUT_FILENO, buf, bytes_read) <= bytes_read)
+        ssize_t bytes_written = write(STDOUT_FILENO, buf, bytes_read);
+        if (bytes_written < bytes_read)
         {
             break;
         };

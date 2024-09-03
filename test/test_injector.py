@@ -1024,12 +1024,7 @@ def test_injection(
 @pytest.mark.parametrize("library_dockerfile", [ubuntu_config_image()], ids=["ubuntu"])
 @pytest.mark.parametrize(
     "service_name",
-    [
-        "abcd",
-        "אבּגּדשׁשׂ",
-        "日本語",
-        "with a space"
-    ],
+    ["abcd", "אבּגּדשׁשׂ", "日本語", "with a space"],
 )
 def test_utf8_handling(
     build_print_env, build_library_image, library_dockerfile, service_name
@@ -1167,9 +1162,8 @@ def output_injection_image():
             "id": "non_zero_terminated_string",
             "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\2ab",
             "logs": """[datadog_preload_hook] done waiting!
-[datadog_preload_hook] tried to deserialize invalid string, it is not null-terminated
 [datadog_preload_hook] error while setting envs
-[datadog_preload_hook] error is missing
+[datadog_preload_hook] tried to deserialize invalid string not null-terminated
 """,
         },
         {
@@ -1186,6 +1180,27 @@ def output_injection_image():
             "logs": """[datadog_preload_hook] done waiting!
 """,
             "envs": ["A=B"],
+        },
+        {
+            "id": "file_under_64kb",
+            "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\2A\0"
+            + (60_000 + 1).to_bytes(8, "big")
+            + bytes((ord(c) for _ in range(20_000) for c in "ABC"))
+            + b"\0",
+            "logs": """[datadog_preload_hook] done waiting!
+""",
+            "envs": ["A=" + "ABC" * 20_000],
+        },
+        {
+            "id": "file_over_64kb",
+            "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\2A\0"
+            + (10**5).to_bytes(8, "big")
+            + bytes(10**5 + 1),
+            "logs": """[datadog_preload_hook] done waiting!
+[datadog_preload_hook] inject process killed by signal 13
+[datadog_preload_hook] error while running inject process
+[datadog_preload_hook] inject process error
+""",
         },
     ],
     ids=lambda t: t["id"],
