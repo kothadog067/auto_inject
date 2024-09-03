@@ -1,3 +1,4 @@
+# Java
 jar
 jarsigner
 javac
@@ -12,16 +13,45 @@ jfr
 jhsdb
 jimage
 jinfo
+jjs
 jlink
 jmap
 jmod
 jpackage
 jps
+jrunscript
+jshell
 jstack
 jstat
 jstatd
 keytool
+pack200
+rmic
+rmid
+rmiregistry
 serialver
+unpack200
+# JVM based build tools
+gradle
+gradlew
+mvn
+mvnw
+ant
+sbt
+# Groovy
+groovysh
+# Scala
+scala-cli
+scalac
+scalap
+scaladoc
+fsc
+# Kotlin
+kotlinc
+kdoctor
+kotlin-dce-js
+ktor
+
 apt-check
 cnf-update-db
 dpkg-status

@@ -1,1 +1,7 @@
 **/.vscode-server/**
+# Kafka
+**/kafka**
+# Kotlin
+**/kotlinc-**
+# SDKMan!
+**/.sdkman/**
