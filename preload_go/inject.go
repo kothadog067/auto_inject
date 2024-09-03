@@ -10,6 +10,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 
@@ -37,20 +38,27 @@ func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWrit
 	if err != nil {
 		return fmt.Errorf("failed to get libc version: %w", err)
 	}
+	injectInfoFile, err := getParentInjectInfoFile(ppid)
+	if err != nil {
+		return fmt.Errorf("Failed to get open parent inject info: %w", err)
+	}
+	defer injectInfoFile.Close()
 
 	return InjectCmd(Process{
-		libc: libc,
-		cmd:  parentCmd,
-		args: parentArgs,
-		envs: parentEnvs,
+		libc:           libc,
+		cmd:            parentCmd,
+		args:           parentArgs,
+		envs:           parentEnvs,
+		injectInfoFile: injectInfoFile,
 	}, cfg, logger, outputWritten)
 }
 
 type Process struct {
-	libc libraryrequirements.LibC
-	cmd  string
-	args []string
-	envs []string
+	libc           libraryrequirements.LibC
+	cmd            string
+	args           []string
+	envs           []string
+	injectInfoFile *os.File
 }
 
 func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool) error {
@@ -125,14 +133,18 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 	}
 	logger.Debug("results", zap.Strings("envs", security.FilterEnvs(EnvVarsToString(updates.EnvsToUpdate))))
 
-	// write process tracking file
-	err = TrackProcess(
-		security.FilterEnvs(EnvVarsToString(updates.EnvsToUpdate)),
-		updates.Lang.InstallationLocation(),
-	)
-	if err != nil {
-		// don't block the injection if we can't track the process
-		logger.Error("error when tracking process", zap.Error(err))
+	if process.injectInfoFile != nil {
+		// write process tracking file
+		err = trackProcess(
+			process.injectInfoFile,
+			updates.Lang.Name(),
+			security.FilterEnvs(EnvVarsToString(updates.EnvsToUpdate)),
+			updates.Lang.InstallationLocation(),
+		)
+		if err != nil {
+			// don't block the injection if we can't track the process
+			logger.Error("error when tracking process", zap.Error(err))
+		}
 	}
 
 	// write output file
@@ -248,4 +260,28 @@ func parseNullSeparatedBytes(b []byte) []string {
 		data = rest
 	}
 	return strs
+}
+
+func getParentInjectInfoFile(ppid int) (*os.File, error) {
+	parentFdDir := fmt.Sprintf("/proc/%v/fd", ppid)
+	parentFds, err := os.ReadDir(parentFdDir)
+	if err != nil {
+		return nil, err
+	}
+
+	injectInfoPath := ""
+	for _, fdEntry := range parentFds {
+		entryPath := filepath.Join(parentFdDir, fdEntry.Name())
+		link, err := os.Readlink(entryPath)
+		if err != nil {
+			return nil, err
+		}
+		if strings.Contains(link, "dd_process_inject_info.msgpack") {
+			injectInfoPath = entryPath
+		}
+	}
+	if injectInfoPath == "" {
+		return nil, fmt.Errorf("failed to find the inject info file in the parent open FDs")
+	}
+	return os.OpenFile(injectInfoPath, os.O_WRONLY|os.O_TRUNC, 0)
 }

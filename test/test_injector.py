@@ -3,9 +3,10 @@ import platform
 import re
 
 import pytest
+import msgpack
 
 from .common import DATADOG_INSTALLER_UBUNTU, parse_docker_base_image
-
+from .test_python import ubuntu_python_image
 
 def arch():
     return "arm64" if platform.machine() == "aarch64" else "amd64"
@@ -1632,3 +1633,33 @@ def test_library_requirements_valid_json_allows_injection(
             ],
         },
     ])
+
+
+@pytest.mark.parametrize(
+    "library_dockerfile", [ubuntu_python_image("22.04")], ids=parse_docker_base_image
+)
+def test_injector_info_file(
+    library_dockerfile,
+    build_library_image,
+):
+    logs = build_library_image.run([
+        "bash", "-c",
+        """
+            python3 -c 'import time; time.sleep(100)' 2>out.log 1>out.log &
+            sleep_pid=$!
+            sleep 1
+            for f in $(ls -1 /proc/$sleep_pid/fd); do
+                if readlink /proc/$sleep_pid/fd/$f | grep dd_process_inject_info.msgpack > /dev/null; then
+                    cat /proc/$sleep_pid/fd/$f | od -A n -t x1 
+                fi
+            done
+        """
+    ],
+        env={
+        }
+    )
+    logs: str = logs.decode()
+    output = bytes([int(i, 16) for i in logs.strip().split()])
+    inject_info = msgpack.loads(output)
+    assert 'InjectedEnv' in inject_info
+    assert inject_info['LanguageName'] == 'python'

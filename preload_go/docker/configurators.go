@@ -12,7 +12,6 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go"
-	"github.com/datadog/preload_go/security"
 )
 
 var (
@@ -58,14 +57,6 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 
 	if !pir.Found {
 		return d.addInjectionToContainer(d.CLE.IC, props, args, envVars, findFile)
-	}
-
-	err = preload_go.TrackProcess(
-		security.FilterEnvs(preload_go.EnvVarsToString(pir.EnvsToUpdate)),
-		pir.Lang.InstallationLocation(),
-	)
-	if err != nil {
-		d.Logger.Error("error when tracking container process", zap.Error(err))
 	}
 
 	return d.addTracingToContainer(d.CLE.IC, props, envVars, pir)
