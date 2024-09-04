@@ -182,6 +182,7 @@ func mkMount(path string) specs.Mount {
 		Destination: path,
 		Type:        "none",
 		Source:      path,
+		Options:     []string{"bind", "ro"},
 	}
 }
 
