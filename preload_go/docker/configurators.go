@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/opencontainers/runtime-spec/specs-go"
@@ -93,10 +92,6 @@ func (d DefaultConfigurator) addTracingToContainer(ic preload_go.InjectConfig, p
 	// add a mount for the installer libraries if they exist
 	if d.existsNoOpening(ic.InstallerPackagePath) {
 		updates.AdditionalMounts = append(updates.AdditionalMounts, mkMount(ic.InstallerPackagePath))
-		installerLocksPath := filepath.Join(ic.InstallerPackagePath, "run", "locks")
-		if d.existsNoOpening(installerLocksPath) {
-			updates.AdditionalMounts = append(updates.AdditionalMounts, mkwMount(installerLocksPath))
-		}
 	}
 	// add a mount & env var for the unix domain socket if it exists
 	// as it may be in a different location than the apmMount
@@ -183,17 +178,10 @@ func findLibGcc(findFile preload_go.FileFinder) bool {
 }
 
 func mkMount(path string) specs.Mount {
-	spec := mkwMount(path)
-	spec.Options = append(spec.Options, "ro")
-	return spec
-}
-
-func mkwMount(path string) specs.Mount {
 	return specs.Mount{
 		Destination: path,
 		Type:        "none",
 		Source:      path,
-		Options:     []string{"bind"},
 	}
 }
 
@@ -219,10 +207,6 @@ func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectConfig,
 	// add a mount for the installer libraries if they exist
 	if d.existsNoOpening(ic.InstallerPackagePath) {
 		injectMounts = append(injectMounts, mkMount(ic.InstallerPackagePath))
-		installerLocksPath := filepath.Join(ic.InstallerPackagePath, "run", "locks")
-		if d.existsNoOpening(installerLocksPath) {
-			injectMounts = append(injectMounts, mkwMount(installerLocksPath))
-		}
 	}
 	// add a mount & env var for the unix domain socket if it exists
 	// as it may be in a different location than the apmMount
