@@ -40,7 +40,7 @@ func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWrit
 	}
 	injectInfoFile, err := getParentInjectInfoFile(ppid)
 	if err != nil {
-		return fmt.Errorf("Failed to get open parent inject info: %w", err)
+		return fmt.Errorf("failed to get open parent inject info: %w", err)
 	}
 	defer injectInfoFile.Close()
 

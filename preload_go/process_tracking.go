@@ -10,7 +10,7 @@ import (
 // Injected processes need to be tracked by the Installer for garbage collection
 // and by Service Discovery to report them to the customer.
 // We write the injection environment to a file in the installer locks directory
-// and the injected shareed library will keep the file open until the process exits.
+// and the injected shared library will keep the file open until the process exits.
 // This way, the installer can track the process by the presence of the file descriptor
 // in /proc/<pid>/fd.
 

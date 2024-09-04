@@ -1624,6 +1624,13 @@ def test_injector_info_file(
     library_dockerfile,
     build_library_image,
 ):
+    """
+    Test that the information file we use for service discovery tracking and installer
+    library update garbage collection works correctly.
+    We do that by spawning a long running python process in the background, and looking for the 
+    memfd info file in it's file descriptors.
+    We then read it and assert it's content is a valid messagepack, and it contains what we expect.
+    """
     logs = build_library_image.run([
         "bash", "-c",
         """

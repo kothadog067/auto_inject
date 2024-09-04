@@ -10,7 +10,6 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <errno.h>
-#include <sys/utsname.h>
 
 /*
  # Datadog LD_PRELOAD hook:
