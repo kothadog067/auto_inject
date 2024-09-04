@@ -458,6 +458,10 @@ static void parse_and_set_envs(ctx_t *ctx, buf_t buf)
 #define SYS_memfd_create -1
 #endif
 
+#ifndef MFD_CLOEXEC
+#define MFD_CLOEXEC 0x0001
+#endif
+
 // datadog_memfd_create is a stub that implements memfd_create.
 // The syscall is implemented in all kernel versions that we support (Centos 7 and above)
 // but it might not be implemented in the libc.
@@ -467,12 +471,12 @@ static int datadog_memfd_create(const char *name, unsigned int flags)
 }
 
 // open_process_tracking_file creates a new temporary file.
-// This file should be kept for the lifetime of the process as it is going to be read by 
+// This file should be kept for the lifetime of the process as it is going to be read by
 // service discovery to know which processes are instrumented.
 static int open_process_tracking_file(ctx_t *ctx)
 {
     const char *service_discovery_filename = "dd_process_inject_info.msgpack";
-    int service_discovery_fd = datadog_memfd_create(service_discovery_filename, O_WRONLY | O_CLOEXEC);
+    int service_discovery_fd = datadog_memfd_create(service_discovery_filename, MFD_CLOEXEC);
     if (service_discovery_fd < 0)
     {
         ctx_set_errno(ctx);
@@ -501,10 +505,8 @@ static void __attribute__((constructor)) init_datadog(void)
     if (ctx.is_error)
     {
         debug_println(&ctx, "error while opening process tracking file");
-        if (ctx.error != NULL)
-        {
-            debug_println(&ctx, "%s", ctx.error)
-        }
+        debug_println(&ctx, "%s", ctx.error ? ctx.error : "error is missing");
+        return;
     }
 
     char processing_out_buf[PROCESSING_OUT_BUF_SIZE] = {0};
@@ -526,5 +528,6 @@ static void __attribute__((constructor)) init_datadog(void)
     {
         debug_println(&ctx, "error while setting envs");
         debug_println(&ctx, "%s", ctx.error ? ctx.error : "error is missing");
+        return;
     }
 }
