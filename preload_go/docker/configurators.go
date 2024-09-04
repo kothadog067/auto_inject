@@ -18,7 +18,7 @@ var (
 		"/lib/libgcc_s.so.1",
 		"/usr/lib/libgcc_s.so.1",
 	}
-	NoLibgccErr = errors.New("libgcc not found on system, not injecting preload library")
+	ErrNoLibgcc = errors.New("libgcc not found on system, not injecting preload library")
 )
 
 type DefaultConfigurator struct {
@@ -251,7 +251,7 @@ func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectConfig,
 		} else if hasLibGcc {
 			preloadLib = "launcher.preload.so"
 		} else {
-			return ConfigUpdates{}, NoLibgccErr
+			return ConfigUpdates{}, ErrNoLibgcc
 		}
 		// TODO: this needs to be updated to support the installer directory
 		additionalEnvs = append(additionalEnvs, fmt.Sprintf("LD_PRELOAD=%s/%s", preload_go.BinaryInstallPath, preloadLib))

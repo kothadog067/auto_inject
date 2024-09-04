@@ -271,7 +271,7 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 			isGlibc:  false,
 			envs:     []string{},
 			mnts:     []specs.Mount{},
-			err:      NoLibgccErr,
+			err:      ErrNoLibgcc,
 		},
 		{
 			name:     "alpine-glibc",
