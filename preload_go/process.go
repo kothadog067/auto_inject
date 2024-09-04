@@ -250,7 +250,8 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	info.Ti.Language = lp.Name()
 	info.Ti.TracerVersion = lp.Version()
 
-	if !IsInstalled(lp.InstallationLocation()) {
+	installationLocation := lp.InstallationLocation()
+	if !IsInstalled(installationLocation) {
 		return ProcessInfoResult{}, MissingLanguageError{Language: lp.Name()}
 	}
 
@@ -321,9 +322,10 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 			FileName: pi.FileName,
 			Args:     pi.Args,
 		},
-		Found:        true,
-		EnvsToUpdate: newEnvs,
-		Lang:         lp,
+		Found:                true,
+		EnvsToUpdate:         newEnvs,
+		InstallationLocation: installationLocation,
+		Lang:                 lp,
 	}, nil
 }
 

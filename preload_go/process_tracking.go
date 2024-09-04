@@ -30,15 +30,18 @@ type injectedProcess struct {
 // and the injected shared library will keep the file open until the process exits.
 // This way, the installer can track the process by the presence of the file descriptor
 // in /proc/<pid>/fd.
-func trackProcess(injectInfoFile *os.File, lang string, injectedEnv []string, installationLocation string) error {
+func trackProcess(injectInfoFile *os.File, result *ProcessInfoResult) error {
 	hostname, err := os.Hostname()
 	if err != nil {
 		return err
 	}
 
 	envs := [][]byte{}
-	for _, e := range injectedEnv {
-		envs = append(envs, []byte(e))
+	for _, e := range result.NewEnvs {
+		env := append([]byte{}, e.Key...)
+		env = append(env, "="...)
+		env = append(env, e.Value...)
+		envs = append(envs, env)
 	}
 
 	// Write the process information to the file
@@ -46,10 +49,10 @@ func trackProcess(injectInfoFile *os.File, lang string, injectedEnv []string, in
 		LocalHostname:   hostname,
 		InjectedEnv:     envs,
 		InjectorVersion: InjectorVersion,
-		LanguageName:    lang,
+		LanguageName:    result.Lang.Name(),
 	}
 
-	if pkg, found := strings.CutPrefix(installationLocation, DatadogInstallerBase); found {
+	if pkg, found := strings.CutPrefix(result.InstallationLocation, DatadogInstallerBase); found {
 		// leftover /datadog-apm-library-{lang}/{version}
 		elements := strings.SplitN(pkg, "/", 3)
 		process.TracerVersion = elements[2]

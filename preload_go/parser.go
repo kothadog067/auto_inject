@@ -74,10 +74,11 @@ func (pi ProcessInfo) FileReader() (io.ReadCloser, bool) {
 
 type ProcessInfoResult struct {
 	ProcessInfo
-	Found         bool
-	EnvsToUpdate  []EnvVar
-	SendTelemetry func()
-	Lang          LangProcessor
+	Found                bool
+	EnvsToUpdate         []EnvVar
+	SendTelemetry        func()
+	InstallationLocation string
+	Lang                 LangProcessor
 }
 
 type ConfigProps struct {

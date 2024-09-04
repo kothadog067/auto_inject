@@ -137,9 +137,7 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 		// write process tracking file
 		err = trackProcess(
 			process.injectInfoFile,
-			updates.Lang.Name(),
-			security.FilterEnvs(EnvVarsToString(updates.EnvsToUpdate)),
-			updates.Lang.InstallationLocation(),
+			&updates,
 		)
 		if err != nil {
 			// don't block the injection if we can't track the process
