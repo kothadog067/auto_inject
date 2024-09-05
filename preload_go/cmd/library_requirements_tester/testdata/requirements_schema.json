@@ -1,0 +1,285 @@
+{
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1,
+      "description": "The version of the requirements.json schema in use. Must be 1"
+    },
+    "deny": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/string"
+          },
+          "description": {
+            "$ref": "#/$defs/string1"
+          },
+          "os": {
+            "$ref": "#/$defs/string2"
+          },
+          "cmds": {
+            "$ref": "#/$defs/arrayOfString"
+          },
+          "args": {
+            "$ref": "#/$defs/arrayOfArgument"
+          },
+          "envars": {
+            "$ref": "#/$defs/dictionaryOfStringAndString"
+          }
+        },
+        "required": [
+          "os",
+          "cmds",
+          "args",
+          "envars"
+        ]
+      }
+    },
+    "host": {
+      "type": "object",
+      "properties": {
+        "windows": {
+          "$ref": "#/$defs/windows"
+        },
+        "linux": {
+          "$ref": "#/$defs/linux"
+        },
+        "macos": {
+          "$ref": "#/$defs/macos"
+        }
+      },
+      "required": [
+        "windows",
+        "linux",
+        "macos"
+      ]
+    }
+  },
+  "required": [
+    "version",
+    "deny",
+    "host"
+  ],
+  "title": "requirements",
+  "description": "The requirements JSON, as defined in the specification",
+  "$defs": {
+    "string": {
+      "type": "string",
+      "description": "A lowercase, no space separated id, used for telemetry. Should be unique within the file",
+      "pattern": "^[_a-z0-9]\u002B$"
+    },
+    "string1": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "An optional description of the rule. For JSON maintainer purposes only"
+    },
+    "string2": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "If specified, the deny object only applies on the specified os. null means it applies to all"
+    },
+    "arrayOfString": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "description": "A list of doublestar patterns to compare against the executable. If ANY pattern matches, the cmds property is a match"
+      },
+      "uniqueItems": true,
+      "description": "A list of doublestar patterns to compare against the executable. If ANY pattern matches, the cmds property is a match"
+    },
+    "arrayOfArgument": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "args": {
+            "$ref": "#/$defs/arrayOfString1"
+          },
+          "position": {
+            "$ref": "#/$defs/nullableOfInt32"
+          }
+        },
+        "required": [
+          "args",
+          "position"
+        ],
+        "description": "A list of argument objects to compare against the command arguments. If ALL the argument values match, the args property is a match"
+      },
+      "description": "A list of argument objects to compare against the command arguments. If ALL the argument values match, the args property is a match"
+    },
+    "arrayOfString1": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "description": "A collection of wildcard patterns to match against arguments passed to the executable. If all the patterns matches the applicable arg values, it is a match. Which arguments are compared depends on the value of position"
+      },
+      "minItems": 1,
+      "description": "A collection of wildcard patterns to match against arguments passed to the executable. If all the patterns matches the applicable arg values, it is a match. Which arguments are compared depends on the value of position"
+    },
+    "nullableOfInt32": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "The position of the first value in args to match against. Position 0 is typically the path to the executable, Position 1 is the first argument passed to the executable.Negative indexes indicate position from the end of argument list i.e. -1 means last argument. Null means any position "
+    },
+    "dictionaryOfStringAndString": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "description": "An optional hashmap of environment variables to compare against the command. If ALL the variables match, the envars property is a match"
+    },
+    "windows": {
+      "type": "object",
+      "properties": {
+        "x64": {
+          "$ref": "#/$defs/windowsArch"
+        },
+        "x86": {
+          "$ref": "#/$defs/windowsArch"
+        },
+        "arm64": {
+          "$ref": "#/$defs/windowsArch"
+        }
+      },
+      "required": [
+        "x64",
+        "x86",
+        "arm64"
+      ]
+    },
+    "windowsArch": {
+      "type": "object",
+      "properties": {
+        "supported": {
+          "$ref": "#/$defs/boolean"
+        }
+      },
+      "required": [
+        "supported"
+      ]
+    },
+    "boolean": {
+      "type": "boolean",
+      "description": "If true, injection is supported on this architecture. If false, injection will never be attempted"
+    },
+    "linux": {
+      "type": "object",
+      "properties": {
+        "x64": {
+          "$ref": "#/$defs/linuxArch"
+        },
+        "x86": {
+          "$ref": "#/$defs/linuxArch"
+        },
+        "arm64": {
+          "$ref": "#/$defs/linuxArch"
+        }
+      },
+      "required": [
+        "x64",
+        "x86",
+        "arm64"
+      ]
+    },
+    "linuxArch": {
+      "type": "object",
+      "properties": {
+        "supported": {
+          "$ref": "#/$defs/boolean"
+        },
+        "glibc": {
+          "$ref": "#/$defs/libc"
+        },
+        "musl": {
+          "$ref": "#/$defs/libc"
+        }
+      },
+      "required": [
+        "supported",
+        "glibc",
+        "musl"
+      ]
+    },
+    "libc": {
+      "type": "object",
+      "properties": {
+        "supported": {
+          "$ref": "#/$defs/boolean1"
+        },
+        "description": {
+          "$ref": "#/$defs/string3"
+        },
+        "min": {
+          "$ref": "#/$defs/string4"
+        }
+      },
+      "required": [
+        "supported"
+      ]
+    },
+    "boolean1": {
+      "type": "boolean",
+      "description": "If false, injection for this libc will never be attempted on the given platform and architecture"
+    },
+    "string3": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "An optional description of the requirement. For JSON maintainer purposes only"
+    },
+    "string4": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^\\d\u002B\\.\\d\u002B(\\.\\d\u002B)?$",
+      "description": "The minimum version of the libc required for injection to be attempted. Ignored if supported is false, If null or missing, no minimum version is required"
+    },
+    "macos": {
+      "type": "object",
+      "properties": {
+        "x64": {
+          "$ref": "#/$defs/macosArch"
+        },
+        "arm64": {
+          "$ref": "#/$defs/macosArch"
+        }
+      },
+      "required": [
+        "x64",
+        "arm64"
+      ]
+    },
+    "macosArch": {
+      "type": "object",
+      "properties": {
+        "supported": {
+          "$ref": "#/$defs/boolean"
+        }
+      },
+      "required": [
+        "supported"
+      ]
+    }
+  }
+}

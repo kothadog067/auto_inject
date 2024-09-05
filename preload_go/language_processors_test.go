@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/datadog/preload_go/libraryrequirements"
+
 	"github.com/stretchr/testify/assert"
 
 	"go.uber.org/zap"
@@ -1336,7 +1338,7 @@ func Test_PHPLanguageSupport(t *testing.T) {
 		name string
 		env  []string
 		out  []string
-		libc LibC
+		libc libraryrequirements.LibC
 	}{
 		{
 			name: "empty env",
@@ -1345,7 +1347,7 @@ func Test_PHPLanguageSupport(t *testing.T) {
 				"PHP_INI_SCAN_DIR=:" + iniScanDir + "/linux-gnu/loader",
 				"DD_LOADER_PACKAGE_PATH=" + iniScanDir,
 			},
-			libc: LibC("glibc:2.35"),
+			libc: libraryrequirements.LibC("glibc:2.35"),
 		},
 		{
 			name: "existing php scan dir",
@@ -1357,7 +1359,7 @@ func Test_PHPLanguageSupport(t *testing.T) {
 				"PHP_INI_SCAN_DIR=/some/path:" + iniScanDir + "/linux-gnu/loader",
 				"DD_LOADER_PACKAGE_PATH=" + iniScanDir,
 			},
-			libc: LibC("glibc:2.17"),
+			libc: libraryrequirements.LibC("glibc:2.17"),
 		},
 		{
 			name: "musl libc",
@@ -1366,19 +1368,19 @@ func Test_PHPLanguageSupport(t *testing.T) {
 				"PHP_INI_SCAN_DIR=:" + iniScanDir + "/linux-musl/loader",
 				"DD_LOADER_PACKAGE_PATH=" + iniScanDir,
 			},
-			libc: LibC("musl"),
+			libc: libraryrequirements.LibC("musl"),
 		},
 		{
 			name: "old glibc",
 			env:  []string{},
 			out:  nil,
-			libc: LibC("glibc:2.16"),
+			libc: libraryrequirements.LibC("glibc:2.16"),
 		},
 		{
 			name: "unknown libc",
 			env:  []string{},
 			out:  nil,
-			libc: LibC("foo"),
+			libc: libraryrequirements.LibC("foo"),
 		},
 	}
 	for _, d := range data {

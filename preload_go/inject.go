@@ -10,6 +10,7 @@ import (
 	"github.com/vmihailenco/msgpack/v5"
 	"go.uber.org/zap"
 
+	"github.com/datadog/preload_go/libraryrequirements"
 	"github.com/datadog/preload_go/security"
 )
 
@@ -18,7 +19,7 @@ func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.
 	if len(args) < 2 {
 		return fmt.Errorf("invalid number of args, at least 2 args (libc, filename) are required; got %d", len(args))
 	}
-	libc := LibC(args[0])
+	libc := libraryrequirements.LibC(args[0])
 	inFilename := args[1]
 	var inArgs []string
 	if len(args) > 2 {
