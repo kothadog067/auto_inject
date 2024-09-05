@@ -39,13 +39,28 @@ func readTester(path string) ([]DenyListTester, error) {
 	if err != nil {
 		return nil, err
 	}
-	tester := &[]DenyListTester{}
-	err = json.Unmarshal(data, tester)
+	tester := []DenyListTester{}
+	err = json.Unmarshal(data, &tester)
 	if err != nil {
 		return nil, err
 	}
 
-	return *tester, nil
+	// Map the OS and architecture to the value used internally
+	for key := range tester {
+		test := &tester[key]
+		switch test.Host.Arch {
+		case "x86":
+			test.Host.Arch = "386"
+		case "x64":
+			test.Host.Arch = "amd64"
+		}
+		switch test.Host.Os {
+		case "macos":
+			test.Host.Os = "darwin"
+		}
+	}
+
+	return tester, nil
 }
 
 func main() {

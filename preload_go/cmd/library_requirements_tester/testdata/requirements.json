@@ -49,7 +49,7 @@
     },
     "macos": {
       "x64": {
-        "supported": false
+        "supported": true
       },
       "arm64": {
         "supported": false

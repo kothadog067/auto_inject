@@ -419,7 +419,7 @@ func (d Requirements) SupportedHost(info OsInfo) bool {
 		}
 	case "darwin":
 		switch info.Arch {
-		case "386":
+		case "amd64":
 			return d.Host.MacOs.X64.IsSupported
 		case "arm64":
 			return d.Host.MacOs.Arm64.IsSupported
