@@ -16,7 +16,7 @@ onboarding_tests_host_block_list:
     DD_INSTALLER_INJECTOR_VERSION: pipeline-${CI_PIPELINE_ID}
   parallel:
       matrix:
-        - TEST_LIBRARY: ["java","nodejs","python","dotnet","ruby"]
+        - TEST_LIBRARY: ["java","nodejs","python","dotnet","ruby","php"]
   script:
     - unset DD_INSTALLER_LIBRARY_VERSION
     - git clone https://git@github.com/DataDog/system-tests.git system-tests
@@ -64,10 +64,10 @@ onboarding_tests_installer:
           ONBOARDING_FILTER_WEBLOG:
             - test-app-ruby
             - test-app-ruby-container
-      # - TEST_LIBRARY: [php]
-      #   ONBOARDING_FILTER_WEBLOG:
-      #     - test-app-php
-      #     - test-app-php-container-83
+        - TEST_LIBRARY: [php]
+          ONBOARDING_FILTER_WEBLOG:
+            - test-app-php
+            - test-app-php-container-83
   script:
     - unset DD_INSTALLER_LIBRARY_VERSION
     - git clone https://git@github.com/DataDog/system-tests.git system-tests
@@ -117,7 +117,7 @@ onboarding_tests_chaos:
     DD_INSTALLER_INJECTOR_VERSION: pipeline-${CI_PIPELINE_ID}
   parallel:
       matrix:
-        - TEST_LIBRARY: [nodejs, java, python, dotnet, ruby]
+        - TEST_LIBRARY: [nodejs, java, python, dotnet, ruby, php]
           SCENARIO: [INSTALLER_HOST_AUTO_INJECTION_CHAOS, INSTALLER_AUTO_INJECTION_LD_PRELOAD]
   script:
     - unset DD_INSTALLER_LIBRARY_VERSION
