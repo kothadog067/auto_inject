@@ -51,6 +51,15 @@ kotlinc
 kdoctor
 kotlin-dce-js
 ktor
+# Cassandra
+cqlsh
+nodetool
+sstableloader
+sstablescrub
+sstable2json
+json2sstable
+dsetool
+cassandra-cli
 
 apt-check
 cnf-update-db
