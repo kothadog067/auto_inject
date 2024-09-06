@@ -2,18 +2,14 @@ package docker
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
-
-	"golang.org/x/exp/slices"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/opencontainers/runtime-spec/specs-go"
+	"github.com/stretchr/testify/assert"
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go"
@@ -45,7 +41,7 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 		t.Error("expected no error, got", err)
 	}
 
-	envs := []string{"DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=true", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=stderr", "DD_GENERATE_DD_SERVICE=true", "DD_SERVICE=java", "DD_INJECTION_ENABLED=tracer,service_name"}
+	envs := []string{"LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so", "DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=true", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=stderr", "DD_GENERATE_DD_SERVICE=true", "DD_SERVICE=java", "DD_INJECTION_ENABLED=tracer,service_name"}
 
 	var mounts []specs.Mount
 
@@ -236,88 +232,35 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 		ConfigPropsFinder: nil,
 	}
 	props := preload_go.ConfigProps{}
-	var envVars []string
-	var args []string
 	commonEnvs := []string{"DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=false", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=", "DD_GENERATE_DD_SERVICE=false"}
+
+	expectedMounts := []specs.Mount{
+		{Destination: "/etc/ld.so.preload", Type: "none", Source: "/opt/datadog/apm/inject/ld.so.preload", Options: []string{"bind", "ro"}},
+		{Destination: tmpDir, Type: "none", Source: tmpDir, Options: []string{"bind", "ro"}},
+	}
+
 	data := []struct {
-		name     string
-		isAlpine bool
-		isLibgcc bool
-		isGlibc  bool
-		envs     []string
-		mnts     []specs.Mount
-		err      error
+		name         string
+		inEnvs       []string
+		expectedEnvs []string
+		err          error
 	}{
 		{
-			name:     "glibc",
-			isAlpine: false,
-			isLibgcc: false,
-			isGlibc:  false,
-			envs:     commonEnvs,
-			mnts:     []specs.Mount{{Destination: "/etc/ld.so.preload", Type: "none", Source: "/opt/datadog/apm/inject/ld.so.preload", Options: []string{"bind", "ro"}}},
+			name:         "no_ld_preload",
+			expectedEnvs: append([]string{"LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so"}, commonEnvs...),
 		},
 		{
-			name:     "alpine-musl",
-			isAlpine: true,
-			isLibgcc: true,
-			isGlibc:  false,
-			envs:     append([]string{"LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so"}, commonEnvs...),
-			mnts:     []specs.Mount{},
-		},
-		{
-			name:     "alpine-musl-no-libgcc",
-			isAlpine: true,
-			isLibgcc: false,
-			isGlibc:  false,
-			envs:     []string{},
-			mnts:     []specs.Mount{},
-			err:      ErrNoLibgcc,
-		},
-		{
-			name:     "alpine-glibc",
-			isAlpine: true,
-			isLibgcc: false,
-			isGlibc:  true,
-			envs:     append([]string{"LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so"}, commonEnvs...),
-			mnts:     []specs.Mount{},
+			name:         "with_ld_preload",
+			inEnvs:       []string{"AA=22", "BB=33", "LD_PRELOAD=/usr/lib/libc.so"},
+			expectedEnvs: append([]string{"LD_PRELOAD=/usr/lib/libc.so:/opt/datadog/apm/inject/launcher.preload.so"}, commonEnvs...),
 		},
 	}
-	for caseIdx, d := range data {
+	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			// we aren't checking the contents, just the existence
-			files := map[string]io.ReadCloser{}
-			if d.isAlpine {
-				files["/etc/alpine-release"] = io.NopCloser(strings.NewReader("exists"))
-			}
-			if d.isGlibc {
-				files["/usr/glibc-compat/lib/libc.so"] = io.NopCloser(strings.NewReader("exists"))
-			}
-			if d.isLibgcc {
-				files["/usr/lib/libgcc_s.so.1"] = io.NopCloser(strings.NewReader("exists"))
-			}
-			findFile := func(name string) (io.ReadCloser, bool) {
-				rc, found := files[name]
-				return rc, found
-			}
-			updates, err := dc.addInjectionToContainer(ic, props, args, envVars, findFile)
-			fmt.Printf("%#v\n", updates.NewEnvs)
-			fmt.Printf("%#v\n", updates.AdditionalMounts)
-			for _, cm := range d.mnts {
-				if !slices.ContainsFunc(updates.AdditionalMounts, func(mount specs.Mount) bool {
-					return slices.Equal(mount.Options, cm.Options) && mount.Type == cm.Type &&
-						mount.Source == cm.Source && mount.Destination == cm.Destination
-				}) {
-					t.Errorf("case %v: missing mount %v", caseIdx, cm)
-				}
-			}
-			for _, ce := range d.envs {
-				if !slices.Contains(updates.NewEnvs, ce) {
-					t.Error("missing", ce)
-				}
-			}
-			if !errors.Is(err, d.err) {
-				t.Error("expected", d.err, "got", err)
-			}
+			updates, err := dc.addInjectionToContainer(ic, props, d.inEnvs)
+			assert.NoError(t, err)
+			assert.ElementsMatch(t, d.expectedEnvs, updates.NewEnvs)
+			assert.ElementsMatch(t, expectedMounts, updates.AdditionalMounts)
 		})
 	}
 }
