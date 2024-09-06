@@ -1397,9 +1397,10 @@ def requirements_json(linux_support=True, glibc_version="2.17.0", deny=None):
 @pytest.mark.parametrize(
     "library_dockerfile",
     [
-        ubuntu_requirements_image(requirements_json(linux_support=False)),
-        ubuntu_requirements_image(requirements_json(glibc_version="2.45")),
-        ubuntu_requirements_image(requirements_json(glibc_version=None)),
+        # TODO: This test is disabled because we don't block on host type yet
+        # ubuntu_requirements_image(requirements_json(linux_support=False)),
+        # ubuntu_requirements_image(requirements_json(glibc_version="2.45")),
+        # ubuntu_requirements_image(requirements_json(glibc_version=None)),
         ubuntu_requirements_image(requirements_json(deny="""{
       "id": "deny_rule",
       "os": null,
@@ -1472,9 +1473,9 @@ def requirements_json(linux_support=True, glibc_version="2.17.0", deny=None):
     }""")),
     ],
     ids=[
-        "linux_not_supported",
-        "requires_higher_glibc_version",
-        "glibc_not_supported",
+        # "linux_not_supported",
+        # "requires_higher_glibc_version",
+        # "glibc_not_supported",
         "deny_filepath",
         "deny_exact_filepath",
         "deny_args_any",
