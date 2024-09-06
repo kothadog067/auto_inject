@@ -83,7 +83,71 @@ def test_disabled(base_image, build_base, shell):
     assert "process" in logs
 
 
-def test_deny_list(base_image, build_base):
+@pytest.mark.parametrize("shell", ["/bin/ash"])
+@pytest.mark.parametrize(
+    "base_image",
+    [
+        "busybox:1.36",
+        "busybox:1.34",
+    ],
+)
+def test_busybox_dynamic(base_image, build_base, shell):
+    logs = build_base.run(
+        [
+            shell,
+            "-c",
+            "ls /opt/datadog/apm/inject/",
+        ],
+        env={
+            "DD_INSTRUMENT_SERVICE_WITH_APM": "false",
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+            "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
+        },
+    )
+    logs = logs.decode()
+    assert "flag set, not injecting\n" in logs
+    assert "process" in logs
+
+
+@pytest.mark.parametrize("shell", ["/bin/ash"])
+@pytest.mark.parametrize(
+    "base_image",
+    [
+        "busybox:1.33",
+        "busybox:1.36-glibc",
+        "busybox:1.36-uclibc",
+    ],
+)
+def test_busybox_static(base_image, build_base, shell):
+    logs = build_base.run(
+        [
+            shell,
+            "-c",
+            "ls /opt/datadog/apm/inject/",
+        ],
+        env={
+            "DD_INSTRUMENT_SERVICE_WITH_APM": "false",
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+            "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
+        },
+    )
+    logs = logs.decode()
+    assert "process" in logs
+
+
+@pytest.mark.parametrize(
+    "base_image,command",
+    [
+        ("ubuntu:22.04", "ls home"),
+        ("ubuntu:20.04", "ls home"),
+        ("debian:10", "ls home"),
+        ("debian:12", "ls home"),
+        ("centos:8", "yum --version"),
+        ("fedora:37", "yum --version"),
+        ("fedora:40", "yum --version"),
+    ],
+)
+def test_deny_list(base_image, command, build_base):
     """
     When a program is run that is on the deny list (like `ls`)
         Then the program should be ignored
@@ -92,7 +156,7 @@ def test_deny_list(base_image, build_base):
         [
             "/bin/bash",
             "-c",
-            "ls home",
+            command,
         ],
         env={
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
@@ -100,30 +164,6 @@ def test_deny_list(base_image, build_base):
     )
     logs = logs.decode()
     assert """not injecting; on deny list""" in _scrub_logs(logs)
-
-
-def test_timeout(base_image, build_base):
-    logs = build_base.run(
-        [
-            "/bin/bash",
-            "-c",
-            """
-            echo '#!/bin/bash
-            sleep 5
-            ' > /opt/datadog/apm/inject/process
-
-            ls /opt/datadog/apm/inject/process
-            """,
-        ],
-        env={
-            "DD_APM_INSTRUMENTATION_DEBUG": "true",
-        },
-    )
-    logs = logs.decode()
-    assert re.search(r"Operation took 1\d{3}ms", logs) is not None
-    assert "command failed terminated by signal: Some(9)" in logs
-    assert "timed out" in logs
-    assert "/opt/datadog/apm/inject/process" in logs
 
 
 def test_no_process_binary(base_image, build_base):
@@ -184,7 +224,7 @@ def test_bad_process_binary(base_image, build_base):
 )
 def test_restrict_unknown_symbols(base_image, build_base):
     """
-    Enforcing that unknown symbols are from libdl https://github.com/DataDog/auto_inject/pull/256
+    Enforce that we don't depend on unwanted symbols
     """
     logs = build_base.run(
         [
@@ -194,33 +234,65 @@ def test_restrict_unknown_symbols(base_image, build_base):
         ],
     )
     logs = logs.decode()
-    assert logs == "dlclose\ndlerror\ndlopen\ndlsym\n"
+    assert (
+        logs
+        == """__errno_location
+close
+dup2
+execv
+exit
+fork
+fprintf
+fputc
+fputs
+fwrite
+getenv
+memset
+open
+pipe
+read
+setenv
+stderr
+strcmp
+strerror
+waitpid
+"""
+    )
 
 
 @pytest.mark.parametrize(
     "base_image_dockerfile",
-    ["RUN apt-get update && apt-get install -y python3\n"],
+    ["RUN apt-get update && apt-get install -y binutils\n"],
     ids=["base"],
 )
-def test_non_utf8_env(build_base, base_image_dockerfile):
+def test_restrict_exported_symbols(base_image, build_base):
     """
-    The hook and injector process handle non utf-8 envs correctly
+    Enforce that we don't export unwanted symbols
     """
     logs = build_base.run(
         [
             "/bin/bash",
             "-c",
-            "A=$(echo -e '\\xff') python3 -c 'import os; print(os.environb[b\"A\"] == b\"\\xff\")'",
+            "nm -D /opt/datadog/apm/inject/launcher.preload.so  | grep -E ' (A|B|D|G|R|S|T|V|W) ' | awk '{print $3}' | sed 's/@.*//' | sort",
         ],
-        env={
-            "DD_APM_INSTRUMENTATION_DEBUG": "true",
-        },
     )
-    logs = _scrub_logs(logs.decode().strip()).split("\n")[-2:]
-    assert logs == [
-        "done waiting!",
-        "True",
-    ]
+    logs: str = logs.decode()
+    symbols = set(logs.strip(" ").splitlines())
+
+    expected_symbols = set(
+        [
+            "__bss_end__",
+            "__bss_start",
+            "__bss_start__",
+            "__end__",
+            "_bss_end__",
+            "_edata",
+            "_end",
+            "_fini",
+            "_init",
+        ]
+    )
+    assert symbols.issubset(expected_symbols)
 
 
 def test_arguments_envs(base_image, build_base):
@@ -686,6 +758,13 @@ def _ignore_envs(e):
             ],
         },
         {
+            "name": "php_ignore_arguments",
+            "cmd": "php index.php --ignore-me",
+            "input_env": ["DD_PHP_IGNORED_ARGS=--ignore-me"],
+            "expected_env": ["DD_PHP_IGNORED_ARGS=--ignore-me"],
+            "expected_apm_metrics": [],
+        },
+        {
             "name": "java_ignore_arguments",
             "cmd": "java -jar myjar.jar --ignore-me",
             "input_env": ["DD_JAVA_IGNORED_ARGS=--ignore-me"],
@@ -705,8 +784,7 @@ def _ignore_envs(e):
             ],
             "expected_env": [
                 # Output not modified
-                "JAVA_TOOL_OPTIONS="
-                + "A" * 1024,
+                "JAVA_TOOL_OPTIONS=" + "A" * 1024,
             ],
             "expected_apm_metrics": [
                 {
@@ -940,6 +1018,7 @@ def test_injection(
     # Run the command and capture the output
     logs = build_library_image.run(cmd, env=env).decode().strip()
 
+    print(logs)
     # Sort the envs to make the diff more stable and easier to read
     actual_envs = sorted([e for e in logs.split("\n") if not _ignore_envs(e)])
     expected_envs = sorted([e for e in test.get("expected_env", [])])
@@ -949,12 +1028,42 @@ def test_injection(
         assert_apm_telemetry(test["expected_apm_metrics"])
 
 
+@pytest.mark.parametrize("library_dockerfile", [ubuntu_config_image()], ids=["ubuntu"])
+@pytest.mark.parametrize(
+    "service_name",
+    ["abcd", "אבּגּדשׁשׂ", "日本語", "with a space"],
+)
+def test_utf8_handling(
+    build_print_env, build_library_image, library_dockerfile, service_name
+):
+    """
+    Test that non ascii values are correctly handled in service names
+    """
+    logs = build_library_image.run(
+        [
+            "/bin/bash",
+            "-c",
+            f"""
+            mkdir '{service_name}'
+            touch '{service_name}'/__init__.py
+
+            python '{service_name}'
+            """,
+        ],
+        env={
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+        },
+    )
+    logs = _scrub_logs(logs.decode().strip()).split("\n")
+    dd_service = [env for env in logs if env.startswith("DD_SERVICE=")]
+    assert len(dd_service) == 1
+    assert dd_service[0] == f"DD_SERVICE={service_name}"
+
+
 def ubuntu_djm_config():
     host_cfg = """---
 version: 1
-config_sources: LOCAL:/etc/datadog-agent/inject/tracer.yaml""".replace(
-        "\n", "\\n"
-    )
+config_sources: LOCAL:/etc/datadog-agent/inject/tracer.yaml""".replace("\n", "\\n")
     second_cfg = """---
 version: 1
 config_sources: LOCAL:/etc/datadog-agent/inject/tracer.yaml
@@ -966,9 +1075,7 @@ additional_environment_variables:
   - key: DD_TRACE_AGENT_URL
     value: http://localhost:8126
   - key: DD_TRACE_EXPERIMENTAL_LONG_RUNNING_ENABLED
-    value: true""".replace(
-        "\n", "\\n"
-    )
+    value: true""".replace("\n", "\\n")
     return f"""
 FROM dd-inject-print-env AS print-env
 FROM ubuntu:22.04
@@ -1006,3 +1113,504 @@ def test_djm_config(library_dockerfile, build_library_image):
         "DD_TRACE_EXPERIMENTAL_LONG_RUNNING_ENABLED=true",
         'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
     ]
+
+
+def output_injection_image():
+    return f"""
+    FROM dd-inject-print-env AS print-env
+    FROM ubuntu:22.04
+    RUN apt-get update && apt-get install -y curl
+    {DATADOG_INSTALLER_UBUNTU}
+    RUN apt search datadog-apm
+    RUN apt-get install -y datadog-apm-library-python=2.9.2-1
+
+    COPY --from=print-env /src/print_env /usr/bin/python
+    COPY --from=print-env /src/fake_injector fake_injector
+    """
+
+
+@pytest.mark.parametrize(
+    "library_dockerfile", [output_injection_image()], ids=["ubuntu"]
+)
+@pytest.mark.parametrize(
+    "test",
+    [
+        {
+            "id": "empty_response",
+            "output": b"",
+            "logs": """[datadog_preload_hook] done waiting!
+[datadog_preload_hook] error while setting envs
+[datadog_preload_hook] out of bound buffer slice
+""",
+        },
+        {
+            "id": "truncated_response",
+            "output": b"\0",
+            "logs": """[datadog_preload_hook] done waiting!
+[datadog_preload_hook] error while setting envs
+[datadog_preload_hook] out of bound buffer slice
+""",
+        },
+        {
+            "id": "zero_length_response",
+            "output": b"\0\0\0\0\0\0\0\0",
+            "logs": """[datadog_preload_hook] done waiting!
+""",
+        },
+        {
+            "id": "missing_env_value",
+            "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\1\0",
+            "logs": """[datadog_preload_hook] done waiting!
+[datadog_preload_hook] error while setting envs
+[datadog_preload_hook] out of bound buffer slice
+""",
+        },
+        {
+            "id": "non_zero_terminated_string",
+            "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\2ab",
+            "logs": """[datadog_preload_hook] done waiting!
+[datadog_preload_hook] error while setting envs
+[datadog_preload_hook] tried to deserialize invalid string not null-terminated
+""",
+        },
+        {
+            "id": "truncated_string",
+            "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\25ab",
+            "logs": """[datadog_preload_hook] done waiting!
+[datadog_preload_hook] error while setting envs
+[datadog_preload_hook] out of bound buffer slice
+""",
+        },
+        {
+            "id": "successful_set",
+            "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\2A\0\0\0\0\0\0\0\0\2B\0",
+            "logs": """[datadog_preload_hook] done waiting!
+""",
+            "envs": ["A=B"],
+        },
+        {
+            "id": "file_under_64kb",
+            "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\2A\0"
+            + (60_000 + 1).to_bytes(8, "big")
+            + bytes((ord(c) for _ in range(20_000) for c in "ABC"))
+            + b"\0",
+            "logs": """[datadog_preload_hook] done waiting!
+""",
+            "envs": ["A=" + "ABC" * 20_000],
+        },
+        {
+            "id": "file_over_64kb",
+            "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\2A\0"
+            + (10**5).to_bytes(8, "big")
+            + bytes(10**5 + 1),
+            "logs": """[datadog_preload_hook] done waiting!
+[datadog_preload_hook] inject process killed by signal 13
+[datadog_preload_hook] error while running inject process
+[datadog_preload_hook] inject process error
+""",
+        },
+    ],
+    ids=lambda t: t["id"],
+)
+def test_injection_output_parsing(
+    build_print_env, library_dockerfile, test, build_library_image, tmp_path
+):
+    output_file = tmp_path / "output"
+    with open(output_file, "wb") as f:
+        f.write(test["output"])
+    container = build_library_image.run(
+        [
+            "bash",
+            "-c",
+            """
+            cp fake_injector /opt/datadog/apm/inject/process
+            python
+            """,
+        ],
+        env={
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+            "_DD_FAKE_INJECTOR_OUTPUT_FILE": "/tmp/output_file",
+        },
+        volumes=[f"{output_file}:/tmp/output_file"],
+        detach=True,
+    )
+    try:
+        container.wait()
+        stdout = container.logs(stdout=True, stderr=False)
+        stderr = container.logs(stdout=False, stderr=True)
+    finally:
+        container.remove(force=True)
+    stdout = stdout.decode()
+    stderr = stderr.decode()
+    assert stderr.endswith(test["logs"])
+    if "envs" in test:
+        for e in test["envs"]:
+            assert e in stdout
+
+
+def ubuntu_requirements_image(requirements_json):
+    """
+    Create an image whic with a bunch of phony executables that look like user applications but really just
+    run env and return.
+    """
+    return f"""
+FROM dd-inject-print-env AS print-env
+FROM ubuntu:22.04
+RUN apt-get update && apt-get install -y curl
+{DATADOG_INSTALLER_UBUNTU}
+RUN apt search datadog-apm
+RUN apt-get install -y datadog-apm-library-dotnet
+
+COPY --from=print-env /src/print_env /usr/bin/dotnet
+
+RUN mkdir -p /etc/datadog-agent/inject
+
+# Put this in the deb install path
+RUN echo '{requirements_json}' > /opt/datadog/apm/library/dotnet/requirements.json
+"""
+
+@pytest.mark.parametrize(
+    "library_dockerfile",
+    [
+        ubuntu_requirements_image(""),
+        ubuntu_requirements_image("{"),
+        ubuntu_requirements_image("}"),
+        ubuntu_requirements_image("{}"),
+        ubuntu_requirements_image("""{ "version": "not a number" }"""),
+    ],
+    ids=[
+        "",
+        "{",
+        "}",
+        "{}",
+        """{ "version": "not a number" }""",
+    ]
+)
+@pytest.mark.parametrize(
+    "test",
+    [
+        {
+            "name": "dotnet_default_config",
+            "cmd": "dotnet app",
+            "success": True,
+        },
+        {
+            "name": "dotnet_not_instrumented",
+            "cmd": "dotnet",
+            "success": False,
+        },
+    ],
+    ids=lambda test: test["name"],
+)
+def test_library_requirements_invalid_json(
+        library_dockerfile,
+        build_library_image,
+        test,
+        assert_apm_telemetry
+):
+    """
+    When the requirements.json file is invalid
+        Then the program should be instrumented or ignored as normal
+    """
+    # Configure the test for the test agent
+    env = test.get("input_env", [])
+    env += ["DD_APM_RECEIVER_SOCKET=/var/run/datadog/apm.socket"]
+
+    # Build the test command. If config files are specified write those out before running the test command.
+    test_cmd = test["cmd"]
+    cmd = test_cmd.split(" ")
+
+    # Run the command and capture the output
+    logs = build_library_image.run(cmd, env=env).decode().strip()
+
+    if test["success"]:
+        assert_apm_telemetry([
+            {
+                "name": "inject.success",
+                "tags": [
+                    "language_name:dotnet",
+                    "injector_version:unknown",
+                    "platform:host",
+                ],
+            },
+        ])
+    else:
+        # Sort the envs to make the diff more stable and easier to read
+        actual_envs = sorted([e for e in logs.split("\n") if not _ignore_envs(e)])
+        assert actual_envs == []
+
+
+def requirements_json(linux_support=True, glibc_version="2.17.0", deny=None):
+    valid_json="""{
+  "version": 1,
+  "host": {
+    "windows": {
+      "x64": { "supported": true },
+      "x86": { "supported": false },
+      "arm64": { "supported": false }
+    },
+    "macos": {
+      "x64": { "supported": false },
+      "arm64": { "supported": true }
+    },
+    "linux": {
+      "x64": {
+        "supported": true,
+        "glibc": {
+          "supported": true,
+          "min": null
+        },
+        "musl": {
+          "supported": true,
+          "min": null
+        }
+      },
+      "arm64": {
+        "supported": true,
+        "glibc": {
+          "supported": true,
+          "min": null
+        },
+        "musl": { "supported": false }
+      },
+      "x86": {
+        "supported": false,
+        "glibc": { "supported": false },
+        "musl": {"supported": false }
+      }
+    }
+  },
+  "deny": []
+}
+"""
+    loaded_json=json.loads(valid_json)
+    loaded_json["host"]["linux"]["x64"]["supported"]=linux_support
+    if glibc_version:
+        loaded_json["host"]["linux"]["x64"]["glibc"]["min"]=glibc_version
+    else:
+        loaded_json["host"]["linux"]["x64"]["glibc"]["supported"]=False
+
+    if deny:
+        loaded_json["deny"].append(json.loads(deny))
+    return json.dumps(loaded_json)
+
+@pytest.mark.parametrize(
+    "library_dockerfile",
+    [
+        # TODO: This test is disabled because we don't block on host type yet
+        # ubuntu_requirements_image(requirements_json(linux_support=False)),
+        # ubuntu_requirements_image(requirements_json(glibc_version="2.45")),
+        # ubuntu_requirements_image(requirements_json(glibc_version=None)),
+        ubuntu_requirements_image(requirements_json(deny="""{
+      "id": "deny_rule",
+      "os": null,
+      "cmds": ["**/dotnet"],
+      "args": [],
+      "envars": null
+    }""")),
+        ubuntu_requirements_image(requirements_json(deny="""{
+      "id": "deny_rule",
+      "os": null,
+      "cmds": ["/usr/bin/dotnet"],
+      "args": [],
+      "envars": null
+    }""")),
+        ubuntu_requirements_image(requirements_json(deny="""{
+      "id": "deny_rule",
+      "os": null,
+      "cmds": [],
+      "args": [{"args": ["app"],"position": null}],
+      "envars": null
+    }""")),
+        ubuntu_requirements_image(requirements_json(deny="""{
+      "id": "deny_rule",
+      "os": null,
+      "cmds": [],
+      "args": [{"args": ["a?p"],"position": null}],
+      "envars": null
+    }""")),
+        ubuntu_requirements_image(requirements_json(deny="""{
+      "id": "deny_rule",
+      "os": null,
+      "cmds": [],
+      "args": [{"args": ["app"],"position": 1}],
+      "envars": null
+    }""")),
+        ubuntu_requirements_image(requirements_json(deny="""{
+      "id": "deny_rule",
+      "os": null,
+      "cmds": [],
+      "args": [{"args": ["app"],"position": -1}],
+      "envars": null
+    }""")),
+        ubuntu_requirements_image(requirements_json(deny="""{
+      "id": "deny_rule",
+      "os": null,
+      "cmds": [],
+      "args": [],
+      "envars": { "DUMMY_VAR": null }
+    }""")),
+        ubuntu_requirements_image(requirements_json(deny="""{
+      "id": "deny_rule",
+      "os": null,
+      "cmds": [],
+      "args": [],
+      "envars": { "DUMMY_*": null }
+    }""")),
+        ubuntu_requirements_image(requirements_json(deny="""{
+      "id": "deny_rule",
+      "os": null,
+      "cmds": [],
+      "args": [],
+      "envars": { "DUMMY_VAR": "1" }
+    }""")),
+        ubuntu_requirements_image(requirements_json(deny="""{
+      "id": "deny_rule",
+      "os": null,
+      "cmds": [],
+      "args": [],
+      "envars": { "DUMMY_*": "1" }
+    }""")),
+    ],
+    ids=[
+        # "linux_not_supported",
+        # "requires_higher_glibc_version",
+        # "glibc_not_supported",
+        "deny_filepath",
+        "deny_exact_filepath",
+        "deny_args_any",
+        "deny_args_glob",
+        "deny_args_exact_position",
+        "deny_args_exact_position_reverse",
+        "deny_env_any",
+        "deny_env_glob_any",
+        "deny_env_specific",
+        "deny_env_glob_specific",
+    ]
+)
+def test_library_requirements_valid_json_skips_injection(
+        library_dockerfile,
+        build_library_image,
+):
+    """
+    When the requirements.json file is invalid
+        Then the program should be instrumented or ignored as normal
+    """
+    # Configure the test for the test agent
+    env = ["DD_APM_RECEIVER_SOCKET=/var/run/datadog/apm.socket", "DUMMY_VAR=1"]
+    cmd = ["dotnet", "app"]
+
+    print("Using library dockerfile:")
+    print(library_dockerfile)
+
+    # Run the command and capture the output
+    logs = build_library_image.run(cmd, env=env).decode().strip()
+
+    # Should not have injected
+    # Sort the envs to make the diff more stable and easier to read
+    actual_envs = sorted([e for e in logs.split("\n") if not _ignore_envs(e)])
+    expected_envs = ["DUMMY_VAR=1"]
+    assert actual_envs == expected_envs
+
+@pytest.mark.parametrize(
+    "library_dockerfile",
+    [
+        ubuntu_requirements_image(requirements_json()),
+        ubuntu_requirements_image(requirements_json(glibc_version="2.17")),
+        ubuntu_requirements_image(requirements_json(deny="""{
+      "id": "deny_rule",
+      "os": null,
+      "cmds": ["**/something-else"],
+      "args": [],
+      "envars": null
+    }""")),
+        ubuntu_requirements_image(requirements_json(deny="""{
+      "id": "deny_rule",
+      "os": null,
+      "cmds": ["dotnet"],
+      "args": [],
+      "envars": null
+    }""")),
+        ubuntu_requirements_image(requirements_json(deny="""{
+      "id": "deny_rule",
+      "os": null,
+      "cmds": [],
+      "args": [{"args": ["a"],"position": null}],
+      "envars": null
+    }""")),
+        ubuntu_requirements_image(requirements_json(deny="""{
+      "id": "deny_rule",
+      "os": null,
+      "cmds": [],
+      "args": [{"args": ["app"],"position": 0}],
+      "envars": null
+    }""")),
+        ubuntu_requirements_image(requirements_json(deny="""{
+      "id": "deny_rule",
+      "os": null,
+      "cmds": [],
+      "args": [{"args": ["app"],"position": -2}],
+      "envars": null
+    }""")),
+        ubuntu_requirements_image(requirements_json(deny="""{
+      "id": "deny_rule",
+      "os": null,
+      "cmds": [],
+      "args": [],
+      "envars": { "OTHER_VAR": null }
+    }""")),
+        ubuntu_requirements_image(requirements_json(deny="""{
+      "id": "deny_rule",
+      "os": null,
+      "cmds": [],
+      "args": [],
+      "envars": { "DUMMY_?": null }
+    }""")),
+        ubuntu_requirements_image(requirements_json(deny="""{
+      "id": "deny_rule",
+      "os": null,
+      "cmds": [],
+      "args": [],
+      "envars": { "DUMMY_VAR": "2" }
+    }""")),
+    ],
+    ids=[
+        "default_requirements",
+        "satisfied_glibc_requirement",
+        "deny_filepath_not_match",
+        "deny_exact_filepath_not_match",
+        "deny_args_any_not_match",
+        "deny_args_exact_position_not_match",
+        "deny_args_exact_position_reverse",
+        "deny_env_any_not_match",
+        "deny_env_glob_any_not_match",
+        "deny_env_specific_not_match",
+    ]
+)
+def test_library_requirements_valid_json_allows_injection(
+        library_dockerfile,
+        build_library_image,
+        assert_apm_telemetry
+):
+    """
+    When the requirements.json file is invalid
+        Then the program should be instrumented or ignored as normal
+    """
+    # Configure the test for the test agent
+    env = ["DD_APM_RECEIVER_SOCKET=/var/run/datadog/apm.socket", "DUMMY_VAR=1"]
+    cmd = ["dotnet", "app"]
+
+    # Run the command and capture the output
+    logs = build_library_image.run(cmd, env=env).decode().strip()
+
+    # Should have injected
+    assert_apm_telemetry([
+        {
+            "name": "inject.success",
+            "tags": [
+                "language_name:dotnet",
+                "injector_version:unknown",
+                "platform:host",
+            ],
+        },
+    ])

@@ -1,0 +1,148 @@
+{
+  "version": 1,
+  "host": {
+    "windows": {
+      "x64": {
+        "supported": true
+      },
+      "x86": {
+        "supported": false
+      },
+      "arm64": {
+        "supported": false
+      }
+    },
+    "linux": {
+      "x64": {
+        "supported": true,
+        "glibc": {
+          "supported": true,
+          "description": "From centOS 7",
+          "min": "2.17.0"
+        },
+        "musl": {
+          "supported": true,
+          "description": "From alpine 2.14",
+          "min": "1.2.2"
+        }
+      },
+      "arm64": {
+        "supported": true,
+        "glibc": {
+          "supported": true,
+          "description": "From debian buster",
+          "min": "2.23"
+        },
+        "musl": {
+          "supported": false
+        }
+      },
+      "x86": {
+        "supported": false,
+        "glibc": {
+          "supported": false
+        },
+        "musl": {
+          "supported": false
+        }
+      }
+    },
+    "macos": {
+      "x64": {
+        "supported": true
+      },
+      "arm64": {
+        "supported": false
+      }
+    }
+  },
+  "deny": [
+    {
+      "id": "sqlserver",
+      "description": "Ignore SqlServer on all platforms, when variables are set",
+      "os": null,
+      "cmds": [
+        "**/sqlserver"
+      ],
+      "args": [],
+      "envars": {
+        "SOMEVARIABLE": null,
+        "SOMEOTHERVARIABLE": "1"
+      }
+    },
+    {
+      "id": "sqlserver_windows",
+      "description": "Ignore SqlServer on Windows",
+      "os": "windows",
+      "cmds": [
+        "**/MsDtsSrvr.exe"
+      ],
+      "args": [],
+      "envars": {
+        "SOMEVARIABLE": "1"
+      }
+    },
+    {
+      "id": "run",
+      "description": "Block command that includes --run anywhere in the arguments",
+      "os": null,
+      "cmds": [],
+      "args": [
+        {
+          "args": [
+            "--run"
+          ],
+          "position": null
+        }
+      ],
+      "envars": null
+    },
+    {
+      "id": "require_ddtrace",
+      "description": "Block command that includes --require dd-trace in the arguments",
+      "os": null,
+      "cmds": [],
+      "args": [
+        {
+          "args": [
+            "--require",
+            "dd-trace"
+          ],
+          "position": null
+        }
+      ],
+      "envars": null
+    },
+    {
+      "id": "new",
+      "description": "Block command where the first argument is 'new' ",
+      "os": null,
+      "cmds": [],
+      "args": [
+        {
+          "args": [
+            "new"
+          ],
+          "position": 1
+        }
+      ],
+      "envars": null
+    },
+    {
+      "id": "exec_csc",
+      "description": "Block command that includes exec *.csc in positions 1 and 2",
+      "os": null,
+      "cmds": [],
+      "args": [
+        {
+          "args": [
+            "exec",
+            "*csc.dll"
+          ],
+          "position": 1
+        }
+      ],
+      "envars": null
+    }
+  ]
+}

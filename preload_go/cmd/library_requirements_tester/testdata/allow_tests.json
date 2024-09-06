@@ -1,0 +1,15 @@
+[
+  {"filepath":  "/some/path", "args": [], "envars":  [], "host": {"os": "linux", "arch": "x64", "libc":  "glibc:2.17"}},
+  {"filepath":  "/path/to/something", "args": [], "envars":  ["SOMEVARIABLE=1", "SOMEOTHERVARIABLE=1"], "host": {"os": "linux", "arch": "x64", "libc":  "glibc:2.17"}},
+  {"filepath":  "/path/to/sqlserver", "args": [], "envars":  ["SOMEVARIABLE=1", "WRONGVARIABLE=1"], "host": {"os": "linux", "arch": "x64", "libc":  "glibc:2.17"}},
+  {"filepath":  "/path/to/MsDtsSrvr.exe", "args": [], "envars":  ["SOMEVARIABLE=1"], "host": {"os": "linux", "arch": "x64", "libc":  "glibc:2.17"}},
+  {"filepath":  "/path/to/node", "args": ["path/to/node", "some", "--not-run", "arg"], "envars":  [], "host": {"os": "linux", "arch": "x64", "libc":  "glibc:2.17"}},
+  {"filepath":  "/path/to/node", "args": ["path/to/node", "myapp.js", "--require", "competitor"], "envars":  [], "host": {"os": "linux", "arch": "x64", "libc":  "glibc:2.17"}},
+  {"filepath":  "/path/to/dotnet", "args": ["path/to/dotnet", "run", "web"], "envars":  [], "host": {"os": "linux", "arch": "x64", "libc":  "glibc:2.17"}},
+  {"filepath":  "/path/to/dotnet", "args": ["path/to/dotnet", "exec", "/something/my_csc.exe", "--update"], "envars":  [], "host": {"os": "linux", "arch": "x64", "libc":  "glibc:2.17"}},
+  {"filepath":  "/app", "args": [], "envars":  [], "host": {"os": "linux", "arch": "x64", "libc":  "glibc:2.17"}},
+  {"filepath":  "/app", "args": [], "envars":  [], "host": {"os": "linux", "arch": "arm64", "libc":  "glibc:2.25"}},
+  {"filepath":  "/app", "args": [], "envars":  [], "host": {"os": "linux", "arch": "x64", "libc":  "musl:1.2.3"}},
+  {"filepath":  "/app", "args": [], "envars":  [], "host": {"os": "windows", "arch": "x64"}},
+ {"filepath":  "/app", "args": [], "envars":  [], "host": {"os": "macos", "arch": "x64"}}
+]

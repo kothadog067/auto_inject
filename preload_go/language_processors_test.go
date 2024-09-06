@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/datadog/preload_go/libraryrequirements"
+
 	"github.com/stretchr/testify/assert"
 
 	"go.uber.org/zap"
@@ -947,6 +949,13 @@ func TestJava_GenerateDDService(t *testing.T) {
 			args:   []string{"java", "-Ddd.service=my-service", "-jar", "myapp.jar"},
 			result: false,
 		},
+		{
+			name: "spawned websphere",
+			args: []string{
+				"/opt/IBM/WebSphere/AppServer/java/8.0/bin/java", "-Dosgi.install.area=/opt/IBM/WebSphere/AppServer", "-Dwas.status.socket=45195", "-Dosgi.configuration.area=/opt/IBM/WebSphere/AppServer/profiles/AppSrv01/servers/server1/configuration", "-Djava.awt.headless=true", "-Dosgi.framework.extensions=com.ibm.cds,com.ibm.ws.eclipse.adaptors", "-Xshareclasses:name=webspherev9_8.0_64_%g,nonFatal", "-Dcom.ibm.xtq.processor.overrideSecureProcessing=true", "-Xcheck:dump", "-Djava.security.properties=/opt/IBM/WebSphere/AppServer/properties/java.security", "-Djava.security.policy=/opt/IBM/WebSphere/AppServer/properties/java.policy", "-Dcom.ibm.CORBA.ORBPropertyFilePath=/opt/IBM/WebSphere/AppServer/properties", "-Xbootclasspath/p:/opt/IBM/WebSphere/AppServer/java/8.0/jre/lib/ibmorb.jar", "-classpath", "/opt/IBM/WebSphere/AppServer/profiles/AppSrv01/properties:/opt/IBM/WebSphere/AppServer/properties:/opt/IBM/WebSphere/AppServer/lib/startup.jar:/opt/IBM/WebSphere/AppServer/lib/bootstrap.jar:/opt/IBM/WebSphere/AppServer/lib/lmproxy.jar:/opt/IBM/WebSphere/AppServer/lib/urlprotocols.jar:/opt/IBM/WebSphere/AppServer/deploytool/itp/batchboot.jar:/opt/IBM/WebSphere/AppServer/deploytool/itp/batch2.jar:/opt/IBM/WebSphere/AppServer/java/8.0/lib/tools.jar", "-Dibm.websphere.internalClassAccessMode=allow", "-verbose:gc", "-Xverbosegclog:/opt/IBM/WebSphere/AppServer/profiles/AppSrv01/logs/server1/verbosegc.%seq.log,10,7000", "-Xms50m", "-Xmx1962m", "-Xcompressedrefs", "-Xscmaxaot12M", "-Xscmx90M", "-Dws.ext.dirs=/opt/IBM/WebSphere/AppServer/java/8.0/lib:/opt/IBM/WebSphere/AppServer/profiles/AppSrv01/classes:/opt/IBM/WebSphere/AppServer/classes:/opt/IBM/WebSphere/AppServer/lib:/opt/IBM/WebSphere/AppServer/installedChannels:/opt/IBM/WebSphere/AppServer/lib/ext:/opt/IBM/WebSphere/AppServer/web/help:/opt/IBM/WebSphere/AppServer/deploytool/itp/plugins/com.ibm.etools.ejbdeploy/runtime", "-Dderby.system.home=/opt/IBM/WebSphere/AppServer/derby", "-Dcom.ibm.itp.location=/opt/IBM/WebSphere/AppServer/bin", "-Djava.util.logging.configureByServer=true", "-Duser.install.root=/opt/IBM/WebSphere/AppServer/profiles/AppSrv01", "-Djava.ext.dirs=/opt/IBM/WebSphere/AppServer/tivoli/tam:/opt/IBM/WebSphere/AppServer/javaext:/opt/IBM/WebSphere/AppServer/java/8.0/jre/lib/ext", "-Djavax.management.builder.initial=com.ibm.ws.management.PlatformMBeanServerBuilder", "-Dpython.cachedir=/opt/IBM/WebSphere/AppServer/profiles/AppSrv01/temp/cachedir", "-Dwas.install.root=/opt/IBM/WebSphere/AppServer", "-Djava.util.logging.manager=com.ibm.ws.bootstrap.WsLogManager", "-Dserver.root=/opt/IBM/WebSphere/AppServer/profiles/AppSrv01", "-Dcom.ibm.security.jgss.debug=off", "-Dcom.ibm.security.krb5.Krb5Debug=off", "-Djava.util.prefs.userRoot=/home/was/", "-Xnoloa", "-Djava.library.path=/opt/IBM/WebSphere/AppServer/lib/native/linux/x86_64/:/opt/IBM/WebSphere/AppServer/java/8.0/jre/lib/amd64/compressedrefs:/opt/IBM/WebSphere/AppServer/java/8.0/jre/lib/amd64:/opt/IBM/WebSphere/AppServer/bin:/opt/IBM/WebSphere/AppServer/nulldllsdir:/usr/lib64:/usr/lib:", "-Djava.endorsed.dirs=/opt/IBM/WebSphere/AppServer/endorsed_apis:/opt/IBM/WebSphere/AppServer/java/8.0/jre/lib/endorsed", "-Djava.security.auth.login.config=/opt/IBM/WebSphere/AppServer/profiles/AppSrv01/properties/wsjaas.conf", "-Djava.security.policy=/opt/IBM/WebSphere/AppServer/profiles/AppSrv01/properties/server.policy", "com.ibm.wsspi.bootstrap.WSPreLauncher", "-nosplash", "-application", "com.ibm.ws.bootstrap.WSLauncher", "com.ibm.ws.runtime.WsServer", "/opt/IBM/WebSphere/AppServer/profiles/AppSrv01/config", "DefaultCell01", "DefaultNode01", "server1",
+			},
+			result: false,
+		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
@@ -1329,7 +1338,7 @@ func Test_PHPLanguageSupport(t *testing.T) {
 		name string
 		env  []string
 		out  []string
-		libc LibC
+		libc libraryrequirements.LibC
 	}{
 		{
 			name: "empty env",
@@ -1338,7 +1347,7 @@ func Test_PHPLanguageSupport(t *testing.T) {
 				"PHP_INI_SCAN_DIR=:" + iniScanDir + "/linux-gnu/loader",
 				"DD_LOADER_PACKAGE_PATH=" + iniScanDir,
 			},
-			libc: LibC("glibc:2.35"),
+			libc: libraryrequirements.LibC("glibc:2.35"),
 		},
 		{
 			name: "existing php scan dir",
@@ -1350,7 +1359,7 @@ func Test_PHPLanguageSupport(t *testing.T) {
 				"PHP_INI_SCAN_DIR=/some/path:" + iniScanDir + "/linux-gnu/loader",
 				"DD_LOADER_PACKAGE_PATH=" + iniScanDir,
 			},
-			libc: LibC("glibc:2.17"),
+			libc: libraryrequirements.LibC("glibc:2.17"),
 		},
 		{
 			name: "musl libc",
@@ -1359,19 +1368,19 @@ func Test_PHPLanguageSupport(t *testing.T) {
 				"PHP_INI_SCAN_DIR=:" + iniScanDir + "/linux-musl/loader",
 				"DD_LOADER_PACKAGE_PATH=" + iniScanDir,
 			},
-			libc: LibC("musl"),
+			libc: libraryrequirements.LibC("musl"),
 		},
 		{
 			name: "old glibc",
 			env:  []string{},
 			out:  nil,
-			libc: LibC("glibc:2.16"),
+			libc: libraryrequirements.LibC("glibc:2.16"),
 		},
 		{
 			name: "unknown libc",
 			env:  []string{},
 			out:  nil,
-			libc: LibC("foo"),
+			libc: libraryrequirements.LibC("foo"),
 		},
 	}
 	for _, d := range data {
@@ -1499,4 +1508,43 @@ func Test_DotnetCoreCLR(t *testing.T) {
 			assert.Equal(t, d.res, res)
 		})
 	}
+}
+
+func TestInstallerInstallationLocation(t *testing.T) {
+	tempDir := t.TempDir()
+	err := os.MkdirAll(filepath.Join(tempDir, "datadog-apm-library-java", "0.0.1"), 0755)
+	assert.NoError(t, err)
+	err = os.WriteFile(filepath.Join(tempDir, "datadog-apm-library-java", "0.0.1", "dd-java-agent.jar"), []byte("test"), 0644)
+	assert.NoError(t, err)
+	err = os.MkdirAll(filepath.Join(tempDir, "datadog-apm-library-java", "0.0.2"), 0755)
+	assert.NoError(t, err)
+	err = os.WriteFile(filepath.Join(tempDir, "datadog-apm-library-java", "0.0.2", "dd-java-agent.jar"), []byte("test"), 0644)
+	assert.NoError(t, err)
+
+	// tmpdir may be symlinked
+	resolvedTmpDir, err := filepath.EvalSymlinks(tempDir)
+	assert.NoError(t, err)
+
+	// Symlink to stable
+	err = os.Symlink(filepath.Join(tempDir, "datadog-apm-library-java", "0.0.1"), filepath.Join(tempDir, "datadog-apm-library-java", "stable"))
+	assert.NoError(t, err)
+	installLocationStable, err := findUpdaterInstallationLocation(tempDir, "datadog-apm-library-java", "dd-java-agent.jar")
+	assert.NoError(t, err)
+	assert.Equal(t, filepath.Join(resolvedTmpDir, "datadog-apm-library-java", "0.0.1"), installLocationStable)
+
+	// Symlink to experiment takes priority
+	err = os.Symlink(filepath.Join(tempDir, "datadog-apm-library-java", "0.0.2"), filepath.Join(tempDir, "datadog-apm-library-java", "experiment"))
+	assert.NoError(t, err)
+	installLocationExperiment, err := findUpdaterInstallationLocation(tempDir, "datadog-apm-library-java", "dd-java-agent.jar")
+	assert.NoError(t, err)
+	assert.Equal(t, filepath.Join(resolvedTmpDir, "datadog-apm-library-java", "0.0.2"), installLocationExperiment)
+
+	// Experiment symlinked to stable
+	err = os.Remove(filepath.Join(tempDir, "datadog-apm-library-java", "experiment"))
+	assert.NoError(t, err)
+	err = os.Symlink(filepath.Join(tempDir, "datadog-apm-library-java", "stable"), filepath.Join(tempDir, "datadog-apm-library-java", "experiment"))
+	assert.NoError(t, err)
+	installLocationExperiment, err = findUpdaterInstallationLocation(tempDir, "datadog-apm-library-java", "dd-java-agent.jar")
+	assert.NoError(t, err)
+	assert.Equal(t, filepath.Join(resolvedTmpDir, "datadog-apm-library-java", "0.0.1"), installLocationExperiment)
 }

@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 )
 
@@ -39,8 +38,8 @@ func resolveSocketPaths() (string, string) {
 	// Shell env var > /var/run/datadog-installer/environment > default
 
 	// Default values
-	unixDomainSocketPath := filepath.Join(BinaryInstallPath, "/run/apm.socket")
-	dogstatsdSocketPath := filepath.Join(BinaryInstallPath, "/run/dsd.socket")
+	unixDomainSocketPath := "/var/run/datadog/apm.socket"
+	dogstatsdSocketPath := "/var/run/datadog/dsd.socket"
 
 	// Shell env vars
 	envsSet := map[string]bool{}

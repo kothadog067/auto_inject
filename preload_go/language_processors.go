@@ -542,7 +542,7 @@ var applicationServerJars = map[string]bool{
 var applicationServerClassNames = map[string]bool{
 	"org.apache.catalina.startup.Bootstrap": true,
 	"weblogic.Server":                       true,
-	"com.ibm.ws.runtime.WsServer":           true,
+	"com.ibm.ws.bootstrap.WSLauncher":       true,
 	"org.jboss.as.standalone":               true,
 	"org.jboss.as.server":                   true,
 }
@@ -643,7 +643,7 @@ func resolveAndCheckUpdaterSymLink(path string, pkgFile string) (string, error) 
 
 func findUpdaterInstallationLocation(installerBasePath string, pkgName string, pkgFile string) (string, error) {
 	baseLoc := filepath.Join(installerBasePath, pkgName)
-	expLnPath := filepath.Join(baseLoc, "experimental")
+	expLnPath := filepath.Join(baseLoc, "experiment")
 	expPath, err := resolveAndCheckUpdaterSymLink(expLnPath, pkgFile)
 	if err != nil {
 		stableLnPath := filepath.Join(baseLoc, "stable")

@@ -7,8 +7,10 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
+	"github.com/datadog/preload_go/libraryrequirements"
 	"github.com/datadog/preload_go/telemetry"
 
 	"go.uber.org/zap"
@@ -25,13 +27,15 @@ func (mle MissingLanguageError) Error() string {
 type IgnoreType int
 
 const (
-	IgnoreTypeNone                IgnoreType = iota
-	IgnoreTypeNotInstalled        IgnoreType = iota
-	IgnoreTypeUserProc            IgnoreType = iota
-	IgnoreTypeUserArg             IgnoreType = iota
-	IgnoreTypeBuiltin             IgnoreType = iota
-	IgnoreTypeBuiltinProc         IgnoreType = iota
-	IgnoreTypeAlreadyInstrumented IgnoreType = iota
+	IgnoreTypeNone IgnoreType = iota
+	IgnoreTypeNotInstalled
+	IgnoreTypeUserProc
+	IgnoreTypeUserArg
+	IgnoreTypeBuiltin
+	IgnoreTypeBuiltinProc
+	IgnoreTypeAlreadyInstrumented
+	IgnoreTypeLibraryRequirementsHost
+	IgnoreTypeLibraryRequirementsDeny
 )
 
 type IgnoreError struct {
@@ -103,7 +107,6 @@ func (ic InjectConfig) findInstallationLocation(logger *zap.Logger,
 	if !os.IsNotExist(err) {
 		logger.Debug("error evaluating oci path", zap.Error(err))
 	}
-
 	for _, packagePath := range debPackageDirs {
 		path = filepath.Join(ic.DebRpmPackagePath, packagePath)
 		_, err := os.Stat(path)
@@ -249,6 +252,27 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 
 	if !IsInstalled(lp.InstallationLocation()) {
 		return ProcessInfoResult{}, MissingLanguageError{Language: lp.Name()}
+	}
+
+	// Check if the process should be ignored based on libraryrequirements
+	requirements := libraryrequirements.ParseRequirementsForInstallationLocation(lp.InstallationLocation(), cle.Logger)
+	if requirements != nil {
+		requireArgs := libraryrequirements.RequirementArgs{
+			FileName: pi.FileName,
+			Args:     pi.Args,
+			Envs:     pi.Envs,
+			Os:       libraryrequirements.OsInfo{OS: runtime.GOOS, Arch: runtime.GOARCH, Libc: pi.Libc},
+		}
+
+		// TODO: Host checking is not used as musl version detection is not implemented
+		//if !requirements.SupportedHost(requireArgs.Os) {
+		//	return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: IgnoreTypeLibraryRequirementsHost}
+		//}
+
+		if ignore, _ := requirements.IgnoreCommand(requireArgs); ignore {
+			// TODO: use returned id as tag for telemetry?
+			return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: IgnoreTypeLibraryRequirementsDeny}
+		}
 	}
 
 	// Check if the process should be ignored

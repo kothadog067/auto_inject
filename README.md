@@ -66,6 +66,20 @@ sudo apt-get install -y datadog-apm-library-java
 # sudo yum -y install datadog-apm-library-(java|js|python|dotnet|ruby) 
 ```
 
+## Building locally
+
+It is recommended that you specify both `INSTALL_PATH` and `INJECT_VERSION`.  
+If you don't set either `INSTALL_PATH` or `INJECT_VERSION`, the build fails.  
+If you set only `INSTALL_PATH`, the Go processor will report the version as "unknown".  
+If you set only `INJECT_VERSION`, `INSTALL_PATH` will be initialized to `/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1`
+
+```bash
+export INSTALL_PATH="~/dd/auto_inject/preload_go"
+export INJECT_VERSION="1.2.3-dev"
+make
+```
+
+
 ## Integration tests
 
 To run the integration tests locally you just need:
@@ -79,6 +93,8 @@ To run the integration tests locally you just need:
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+# Reload venv
+deactivate && source .venv/bin/activate
 ```
 
 
@@ -93,9 +109,10 @@ pytest -vv -k test_java
 pytest -vv -k test_injection -k java_default_config-ubuntu
 ```
 
-## Release OCI
+## Releasing
 
-[Link to instructions](https://datadoghq.atlassian.net/wiki/spaces/FAU/pages/3803938937/Release+Promote+the+APM+Injector)
+[Link to instructions](https://datadoghq.atlassian.net/wiki/spaces/AO/pages/4059923178/Releasing+the+Injector)
+
 
 ## GitLab CI
 

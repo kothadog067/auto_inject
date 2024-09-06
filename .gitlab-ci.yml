@@ -1,111 +1,114 @@
+include:
+  - remote: https://gitlab-templates.ddbuild.io/libdatadog/include/one-pipeline.yml
+  - local: ".gitlab/template/onboarding-tests.yml"
 
 variables:
   DOCKER_REGISTRY: registry.ddbuild.io
   CI_DOCKER_IMAGE_BASE: $DOCKER_REGISTRY/ci/auto_inject
   PROMOTION_TAG: current
-  AGENT_BUILDIMAGE_VERSION: v27950662-17e84032
+  OCI_PACKAGE_NAME: datadog-apm-inject
+  OCI_AGENT_REGISTRY_PACKAGE_NAME: apm-inject-package
+  AGENT_REPO_PRODUCT_NAME: auto_inject
+  LIB_INJECTION_NAME: apm-inject
 
 stages:
   - manual-images
-  - compute-ci
-  - trigger-ci
-  - release
-
-default:
-  tags: ["arch:amd64"]
-
-compute-ci:
-  image: $CI_DOCKER_IMAGE_BASE/gitlab:current  
-  stage: compute-ci
-  before_script:
-    - export GH_TOKEN=$(aws ssm get-parameter --region us-east-1 --name ci.auto_inject.gh-token --with-decryption --query "Parameter.Value" --out text) 
-  script: 
-    - echo "Generating CI configuration"
-    - ./.gitlab/compute_gitlab_build_jobs.sh
-  artifacts:
-    paths:
-      - gitlab-ci-build.yml
-
-trigger-ci:
-  stage: trigger-ci
-  trigger:
-    strategy: depend
-    include:
-      - artifact: gitlab-ci-build.yml
-        job: compute-ci
+  - build
+  - shared-pipeline
 
 build-image:
   stage: manual-images
   when: manual
   allow_failure: true
-  # rules:
-  #   - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_PIPELINE_SOURCE == "push"
-  #     changes:
-  #       - .gitlab/Dockerfile.*
-  #   - when: manual
-  #     allow_failure: true
-  tags: [ "arch:amd64" ]
+  tags: [ "arch:$ARCH" ]
   image: $DOCKER_REGISTRY/docker:20.10.13
   parallel:
     matrix:
-      - BUILD_NAME: [ gitlab, deb-x64, rpm-x64, musl-x64 ] 
+      - ARCH: amd64
+        BUILD_NAME: [ rpm-x64, musl-x64 ]
+      - ARCH: arm64
+        BUILD_NAME: [ rpm-arm64, musl-arm64 ]
   script:
     - >
       docker buildx build 
       --tag $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$CI_PIPELINE_ID 
-      --platform linux/amd64
+      --platform linux/$ARCH
       --push
-      --build-arg AGENT_BUILDIMAGE_VERSION=$AGENT_BUILDIMAGE_VERSION
-      --file .gitlab/Dockerfile.$BUILD_NAME
-      .
-
-build-image-arm:
-  stage: manual-images
-  when: manual
-  allow_failure: true
-  # rules:
-  #   - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_PIPELINE_SOURCE == "push"
-  #     changes:
-  #       - .gitlab/Dockerfile.*
-  #   - when: manual
-  #     allow_failure: true
-  tags: [ "arch:arm64"]
-  image: $DOCKER_REGISTRY/docker:20.10.13
-  parallel:
-    matrix:
-      - BUILD_NAME: [ deb-arm64, rpm-arm64, musl-arm64 ]
-  script:
-    - >
-      docker buildx build 
-      --tag $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$CI_PIPELINE_ID 
-      --platform linux/arm64
-      --push
-      --build-arg AGENT_BUILDIMAGE_VERSION=$AGENT_BUILDIMAGE_VERSION
       --file .gitlab/Dockerfile.$BUILD_NAME
       .
 
 promote-image:
   stage: manual-images
   when: manual
-  tags: [ "runner:docker" ]
+  tags: [ "arch:amd64" ]
   image: $DOCKER_REGISTRY/docker:20.10.13
   parallel:
     matrix:
-      - BUILD_NAME: [ gitlab, deb-x64, rpm-x64, musl-x64 ]
+      - BUILD_NAME: [ rpm-x64, musl-x64, rpm-arm64, musl-arm64]
   script:
-    - docker pull $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$CI_PIPELINE_ID
-    - docker tag $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$CI_PIPELINE_ID $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:current
-    - docker push $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:current
+    ->
+      docker buildx imagetools create
+      $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$CI_PIPELINE_ID
+      --tag current $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:current
 
-promote-image-arm:
-  stage: manual-images
-  when: manual
-  tags: [ "runner:docker-arm", "platform:arm64"]
+calculate-version:
+  stage: build
+  tags: [ "arch:amd64" ]
   image: $DOCKER_REGISTRY/docker:20.10.13
+  script:
+    - .gitlab/compute_gitlab_build_jobs.sh
+  artifacts:
+    paths:
+      - version
+
+build-library:
+  stage: build
+  needs: [ calculate-version ]
   parallel:
     matrix:
-      - BUILD_NAME: [ deb-arm64, rpm-arm64, musl-arm64 ]
+      - ARCH: amd64
+        IMAGE: [ rpm-x64, musl-x64 ]
+      - ARCH: arm64
+        IMAGE: [ rpm-arm64, musl-arm64 ]
+  image: $CI_DOCKER_IMAGE_BASE/$IMAGE:$PROMOTION_TAG
+  tags: [ "arch:$ARCH" ]
+  variables:
+    FF_KUBERNETES_HONOR_ENTRYPOINT: 1
   script:
-    - docker pull $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$CI_PIPELINE_ID
-    - docker tag $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$CI_PIPELINE_ID $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:current
-    - docker push $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:current
+    - export INJECT_VERSION=$(<version)
+    - cd preload_go
+    - if [[ $IMAGE == musl* ]]; then export MAKE_TARGET="build-rust-musl"; else export MAKE_TARGET=""; fi
+    - make $MAKE_TARGET
+    - cd ..
+    - mkdir -p $ARCH/preload_go
+    - cp -r preload_go/* $ARCH/preload_go
+  artifacts:
+    paths:
+      - $ARCH/preload_go/*.so
+      - $ARCH/preload_go/process
+      - $ARCH/preload_go/auto_inject_runc
+
+package-oci:
+  needs:
+    - build-library
+    - calculate-version
+
+# Override the one pipeline job to change the Dockerfile & build tag
+# as the injector is version-dependent & and needs a build arg
+create-arch-specific-lib-injection-image:
+  script:
+    - datadog-package decompose --single-manifest-image packaging/*${ARCH}*.tar scripts/lib-injection/decomposed
+    - export INJECT_VERSION=$(scripts/lib-injection/decomposed/version)
+    - >
+      docker buildx build
+      --tag ${GHCR_BASE}/${LIB_INJECTION_NAME}:$CI_COMMIT_SHA-${ARCH}
+      --platform $DOCKER_PLATFORM
+      --push
+      --file ./packaging/lib-init.Dockerfile
+      --build-arg INJECT_VERSION="${INJECT_VERSION}"
+      scripts/lib-injection
+
+# Disable the deploy to reliability env job as it's unrelated to the injector
+deploy_to_reliability_env:
+  rules:
+    - when: never

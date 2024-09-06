@@ -1,0 +1,4 @@
+---
+fixes:
+  - |
+    Fixes a bug where the injector would eagerly inject the Python tracer into distribution tools like ``yum``.
