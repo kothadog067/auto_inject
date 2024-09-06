@@ -1,0 +1,6 @@
+---
+features:
+  - |
+    On injection create a file descriptor and write injection related informations to be able
+    to detect SSI instrumented processes with service discovery.
+  
