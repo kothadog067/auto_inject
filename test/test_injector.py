@@ -318,7 +318,7 @@ def test_musl_disabled(build_library_image, library_dockerfile):
 
 
 def ubuntu_no_library_installed():
-    return f"""
+    return """
 FROM ubuntu:22.04
 RUN apt-get update && apt-get install -y python3 default-jre
 """
@@ -1653,8 +1653,8 @@ def test_library_requirements_valid_json_allows_injection(
     env = ["DD_APM_RECEIVER_SOCKET=/var/run/datadog/apm.socket", "DUMMY_VAR=1"]
     cmd = ["dotnet", "app"]
 
-    # Run the command and capture the output
-    logs = build_library_image.run(cmd, env=env).decode().strip()
+    # Run the command
+    build_library_image.run(cmd, env=env).decode().strip()
 
     # Should have injected
     assert_apm_telemetry(

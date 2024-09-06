@@ -1,4 +1,3 @@
-import re
 import pytest
 
 from .common import DATADOG_INSTALLER_UBUNTU, parse_docker_base_image

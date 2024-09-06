@@ -44,3 +44,7 @@ install:
 
 deny_list:
 	go run cmd/deny_builder/deny_list/main.go -file cmd/deny_builder/deny_list/deny.txt
+
+fmt_python:
+	ruff format ./..
+	ruff check ./..
