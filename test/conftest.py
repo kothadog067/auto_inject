@@ -64,7 +64,7 @@ def _test_agent(docker_network, testagent_port, apm_socket_uds_dir):
     agent = TestAgentClient(base_url=f"http://localhost:{testagent_port}")
     try:
         agent.wait_to_start()
-    except:
+    except Exception:
         raise AssertionError(c.logs(stdout=True, stderr=True).decode())
     yield agent
     c.kill()
@@ -106,7 +106,7 @@ RUN make build-go
 @pytest.fixture(scope="session")
 def build_inject_c(tmp_path_factory):
     # Old version of Ubuntu used in order not to link against the system's libc
-    dockerfile = f"""
+    dockerfile = """
 # Use an old version of Ubuntu to avoid libc conflicts
 FROM ubuntu:16.04
 
@@ -139,7 +139,6 @@ def build_inject_image(
     apm_socket_uds_dir,
     _test_agent,
 ):
-
     def _build_wrapper_inject_image(image, image_contents, log_file_name=None):
         """
         Wraps the given image to install the injector.
