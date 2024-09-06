@@ -42,7 +42,7 @@ build_c() {
     if ! set_c_build_options; then
         return 1
     fi
-	gcc -std=c99 -shared -fPIC -o ./launcher.preload.so ../librouter.c -fvisibility=hidden ${C_BUILD_OPTIONS} \
+	gcc -std=c99 -shared -fPIC -o ./launcher.preload.so ../libinject.c -fvisibility=hidden ${C_BUILD_OPTIONS} \
     -Werror -Wall -Wextra -funsigned-char -fwrapv -fno-stack-protector -Wconversion \
     -Wno-sign-conversion -Wmissing-format-attribute \
     -Wpointer-arith -Wformat-nonliteral -Winit-self \
