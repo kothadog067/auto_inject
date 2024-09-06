@@ -34,7 +34,7 @@ set_c_build_options() {
             echo "C_BUILD_OPTIONS, INSTALL_PATH and INJECT_VERSION are not set, set at least one"
             return 1
         fi
-		export C_BUILD_OPTIONS="-DLAUNCHER_PRELOAD_PATH=\"${INSTALL_PATH}/inject/glibc-launcher.preload.so\" -DMUSL_LAUNCHER_PRELOAD_PATH=\"${INSTALL_PATH}/inject/musl-launcher.preload.so\""
+		export C_BUILD_OPTIONS="-DINSTALL_PATH=\"${INSTALL_PATH}\""
 	fi 
 }
 
@@ -42,13 +42,13 @@ build_c() {
     if ! set_c_build_options; then
         return 1
     fi
-    gcc -std=c99 -shared -fPIC -o ./launcher.preload.so ../librouter.c -ldl -fvisibility=hidden $C_BUILD_OPTIONS \
-	-Werror -Wall -Wextra -funsigned-char -fwrapv -fno-stack-protector -Wconversion \
-	-Wno-sign-conversion -Wmissing-format-attribute \
-	-Wpointer-arith -Wformat-nonliteral -Winit-self \
-	-Wwrite-strings -Wshadow -Wenum-compare -Wempty-body \
-	-Wparentheses -Wcast-align -Wstrict-aliasing \
-	--pedantic-errors -Wno-implicit-function-declaration
+	gcc -std=c99 -shared -fPIC -o ./launcher.preload.so ../librouter.c -fvisibility=hidden ${C_BUILD_OPTIONS} \
+    -Werror -Wall -Wextra -funsigned-char -fwrapv -fno-stack-protector -Wconversion \
+    -Wno-sign-conversion -Wmissing-format-attribute \
+    -Wpointer-arith -Wformat-nonliteral -Winit-self \
+    -Wwrite-strings -Wshadow -Wenum-compare -Wempty-body \
+    -Wparentheses -Wcast-align -Wstrict-aliasing \
+    --pedantic-errors -Wno-implicit-function-declaration -Wno-missing-braces -Wno-missing-field-initializers
 }
 
 set_rust_build_options() {

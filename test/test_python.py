@@ -93,32 +93,3 @@ def test_diff_execs(build_library_image, library_dockerfile, exec, test_agent):
     telemetry_req = test_agent.wait_for_telemetry_event("generate-metrics")
     assert b"<module 'ddtrace'" in logs
     assert telemetry_req["application"]["tracer_version"] == python_library_version()
-
-
-@pytest.mark.parametrize(
-    "library_dockerfile", [ubuntu_multi_exec_image()], ids=parse_docker_base_image
-)
-def test_injection_with_timeout(build_library_image, library_dockerfile):
-    logs = build_library_image.run(
-        [
-            "/bin/bash",
-            "-c",
-            """
-            cp /opt/datadog/apm/inject/process /tmp/inject_process
-            echo '#!/bin/bash
-            /tmp/inject_process "$@"
-            sleep 5
-            ' > /opt/datadog/apm/inject/process
-
-            python3 -c 'import ddtrace; print(ddtrace)'
-            """,
-        ],
-        env={
-            "DD_APM_INSTRUMENTATION_DEBUG": "true",
-        },
-    )
-    logs = logs.decode()
-    assert re.search(r"Operation took 1\d{3}ms", logs) is not None
-    assert "command failed terminated by signal: Some(9)" in logs
-    assert "timed out" in logs
-    assert "<module 'ddtrace'" in logs

@@ -1,0 +1,9 @@
+---
+prelude: >
+    This release implements all of the preload hook features in C and drops the rust shared library,
+    in order to require no shared libraries other than a libc, and injection portable on distros
+    such as busybox and alpine.
+fixes:
+  - |
+    Fix compatibility with crashes on busybox containers, and make injection possible on alpine containers
+    with libgcc not installed.

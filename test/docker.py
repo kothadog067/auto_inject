@@ -66,8 +66,8 @@ def docker_build(
     if p.returncode != 0:
         raise DockerBuildError(
             image=tag,
-            stdout=p.stdout.decode() if p.stdout else None,
-            stderr=p.stderr.decode() if p.stderr else None,
+            stdout=p.stdout.decode(errors="replace") if p.stdout else None,
+            stderr=p.stderr.decode(errors="replace") if p.stderr else None,
         )
     return DockerImage(
         image=tag,
