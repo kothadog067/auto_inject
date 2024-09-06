@@ -4,7 +4,7 @@ import re
 
 import pytest
 
-from .common import DATADOG_INSTALLER_UBUNTU, parse_docker_base_image
+from .common import DATADOG_INSTALLER_UBUNTU, parse_docker_base_image, DATADOG_INSTALLER_ALPINE
 
 
 def arch():
@@ -1026,6 +1026,26 @@ def test_djm_config(library_dockerfile, build_library_image):
         'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
     ]
 
+def alpine_requirements_image(alpine_version, requirements_json):
+    return f"""
+FROM dd-inject-print-env AS print-env
+FROM alpine:{alpine_version}
+
+# Currently the injector requires libgcc to be present on the system
+RUN apk add libgcc
+{DATADOG_INSTALLER_ALPINE}
+RUN apk search datadog-apm
+RUN apk add datadog-apm-library-dotnet
+
+COPY --from=print-env /src/print_env /usr/bin/dotnet
+
+RUN mkdir -p /etc/datadog-agent/inject
+
+# Put this in the install path
+RUN echo '{requirements_json}' > /opt/datadog/apm/library/dotnet/requirements.json
+"""
+
+
 def ubuntu_requirements_image(requirements_json):
     """
     Create an image whic with a bunch of phony executables that look like user applications but really just
@@ -1118,7 +1138,7 @@ def test_library_requirements_invalid_json(
         assert actual_envs == []
 
 
-def requirements_json(linux_support=True, glibc_version="2.17.0", deny=None):
+def requirements_json(linux_support=True, libc="glibc", libc_version="2.17.0", deny=None):
     valid_json="""{
   "version": 1,
   "host": {
@@ -1163,10 +1183,10 @@ def requirements_json(linux_support=True, glibc_version="2.17.0", deny=None):
 """
     loaded_json=json.loads(valid_json)
     loaded_json["host"]["linux"]["x64"]["supported"]=linux_support
-    if glibc_version:
-        loaded_json["host"]["linux"]["x64"]["glibc"]["min"]=glibc_version
+    if libc_version:
+        loaded_json["host"]["linux"]["x64"][libc]["min"]=libc_version
     else:
-        loaded_json["host"]["linux"]["x64"]["glibc"]["supported"]=False
+        loaded_json["host"]["linux"]["x64"][libc]["supported"]=False
 
     if deny:
         loaded_json["deny"].append(json.loads(deny))
@@ -1175,9 +1195,12 @@ def requirements_json(linux_support=True, glibc_version="2.17.0", deny=None):
 @pytest.mark.parametrize(
     "library_dockerfile",
     [
+        alpine_requirements_image("3.14", requirements_json(linux_support=False)),
+        alpine_requirements_image("3.14", requirements_json(libc="musl", libc_version="1.2.4")),
+        alpine_requirements_image("3.14", requirements_json(libc="musl", libc_version=None)),
         ubuntu_requirements_image(requirements_json(linux_support=False)),
-        ubuntu_requirements_image(requirements_json(glibc_version="2.45")),
-        ubuntu_requirements_image(requirements_json(glibc_version=None)),
+        ubuntu_requirements_image(requirements_json(libc_version="2.45")),
+        ubuntu_requirements_image(requirements_json(libc_version=None)),
         ubuntu_requirements_image(requirements_json(deny="""{
       "id": "deny_rule",
       "os": null,
@@ -1250,6 +1273,9 @@ def requirements_json(linux_support=True, glibc_version="2.17.0", deny=None):
     }""")),
     ],
     ids=[
+        "linux_not_supported_alpine",
+        "requires_higher_musl_version",
+        "musl_not_supported",
         "linux_not_supported",
         "requires_higher_glibc_version",
         "glibc_not_supported",
@@ -1292,8 +1318,10 @@ def test_library_requirements_valid_json_skips_injection(
 @pytest.mark.parametrize(
     "library_dockerfile",
     [
+        alpine_requirements_image("3.14", requirements_json(libc="musl", libc_version="1.2.2")),
+        alpine_requirements_image("3.18", requirements_json(libc="musl", libc_version="1.2.2")),
         ubuntu_requirements_image(requirements_json()),
-        ubuntu_requirements_image(requirements_json(glibc_version="2.17")),
+        ubuntu_requirements_image(requirements_json(libc_version="2.17")),
         ubuntu_requirements_image(requirements_json(deny="""{
       "id": "deny_rule",
       "os": null,
@@ -1352,7 +1380,9 @@ def test_library_requirements_valid_json_skips_injection(
     }""")),
     ],
     ids=[
-        "default_requirements",
+        "default_requirements_alpine",
+        "satisfied_musl_requirement",
+        "default_requirements_ubuntu",
         "satisfied_glibc_requirement",
         "deny_filepath_not_match",
         "deny_exact_filepath_not_match",
