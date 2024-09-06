@@ -1364,12 +1364,15 @@ def requirements_json(linux_support=True, glibc_version="2.17.0", deny=None):
   "deny": []
 }
 """
-    loaded_json = json.loads(valid_json)
-    loaded_json["host"]["linux"]["x64"]["supported"] = linux_support
+    loaded_json=json.loads(valid_json)
+    loaded_json["host"]["linux"]["x64"]["supported"]=linux_support
+    loaded_json["host"]["linux"]["arm64"]["supported"]=linux_support
     if glibc_version:
-        loaded_json["host"]["linux"]["x64"]["glibc"]["min"] = glibc_version
+        loaded_json["host"]["linux"]["x64"]["glibc"]["min"]=glibc_version
+        loaded_json["host"]["linux"]["arm64"]["glibc"]["min"]=glibc_version
     else:
-        loaded_json["host"]["linux"]["x64"]["glibc"]["supported"] = False
+        loaded_json["host"]["linux"]["x64"]["glibc"]["supported"]=False
+        loaded_json["host"]["linux"]["arm64"]["glibc"]["supported"]=False
 
     if deny:
         loaded_json["deny"].append(json.loads(deny))
