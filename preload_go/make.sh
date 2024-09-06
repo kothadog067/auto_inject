@@ -51,18 +51,4 @@ build_c() {
     --pedantic-errors -Wno-implicit-function-declaration -Wno-missing-braces -Wno-missing-field-initializers
 }
 
-set_rust_build_options() {
-    if ! set_install_path; then 
-        echo "INSTALL_PATH and INJECT_VERSION are not set, set at least one"
-        return 1
-    fi
-}
-
-build_rust() {
-    if ! set_rust_build_options; then
-        return 1
-    fi
-    cargo build --release --manifest-path=../Cargo.toml
-}
-
 "$@"

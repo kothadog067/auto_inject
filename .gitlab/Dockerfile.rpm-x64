@@ -11,7 +11,3 @@ RUN tar -C /usr/local -xzf go.tar.gz
 ENV PATH="$PATH:/usr/local/go/bin"
 ENV PATH="$PATH:/root/go/bin"
 RUN go install golang.org/x/tools/cmd/goimports@latest
-
-# Install Rust
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | bash -s -- -y
-ENV PATH="/root/.cargo/bin:$PATH"
