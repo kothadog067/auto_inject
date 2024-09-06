@@ -1,6 +1,8 @@
 #define _GNU_SOURCE
 #include <stdio.h>
 #include <dlfcn.h>
+#include <unistd.h>
+#include <sys/syscall.h>
 
 #define LIBC_BUFFER_SIZE 16
 #define MUSL_PREFIX "musl"
@@ -16,6 +18,7 @@ static const char* (*get_libc_version)(void) = NULL;
 static const char* (*datadog_getenv)(const char *name) = NULL;
 static int (*datadog_strcmp)(const char *s1, const char *s2) = NULL;
 static FILE *(*datadog_stderr) = NULL;
+static void (*original_exit)(int status) = NULL;
 
 static void setup_debugging() {
     *(void **) (&datadog_getenv) = dlsym(RTLD_DEFAULT, "getenv");
@@ -101,6 +104,20 @@ static void __attribute__((constructor)) init_datadog(void) {
     }
     instrument_datadog(libc);
     dlclose(datadog_lib);
+
+
+    *(void **)(&original_exit) = dlsym(RTLD_NEXT, "_exit");
+    error = dlerror();
+    if (error != NULL || original_exit == NULL || original_exit == _exit) {
+      if (original_exit == _exit) {
+        debug_print("\nthe _exit adress we got from dlsym is the same as our override");
+      }
+      debug_print("\nfailed to get the original _exit symbol: ");
+      if (error != NULL) {
+        debug_print(error);
+      }
+      original_exit = NULL;
+    }
 }
 
 static void __attribute__((destructor)) close_datadog(void) {
@@ -165,4 +182,22 @@ static void __attribute__((destructor)) close_datadog(void) {
     }
     trace_datadog();
     dlclose(datadog_lib);
+}
+
+static void original_exit_shim(int status) {
+    if (original_exit == NULL) {
+        // If we failed to grab the original _exit, we ultimately invoke the syscall
+        syscall(SYS_exit_group, status);
+    }
+    original_exit(status);
+}
+
+__attribute__((visibility("default")))
+void _exit(int status) {
+    close_datadog();
+    original_exit_shim(status);
+    // copied from https://git.musl-libc.org/cgit/musl/tree/src/exit/_Exit.c to avoid a warning because the function is marked as noreturn
+    for (;;) {
+        syscall(SYS_exit, status);
+    }
 }
