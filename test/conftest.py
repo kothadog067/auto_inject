@@ -104,8 +104,8 @@ RUN make build-go
 
 
 @pytest.fixture(scope="session")
-def build_inject_rust(tmp_path_factory):
-    # Old version of Ubuntu used since Rust links against the system's libc
+def build_inject_c(tmp_path_factory):
+    # Old version of Ubuntu used in order not to link against the system's libc
     dockerfile = f"""
 # Use an old version of Ubuntu to avoid libc conflicts
 FROM ubuntu:16.04
@@ -127,13 +127,13 @@ RUN cp ./launcher.preload.so /launcher.preload.so
 """
     dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
     dockerfile_path.write_text(dockerfile)
-    return docker_build("ddinjector_rust", dockerfile_path, ".")
+    return docker_build("ddinjector_c", dockerfile_path, ".")
 
 
 @pytest.fixture(scope="session")
 def build_inject_image(
     build_inject,
-    build_inject_rust,
+    build_inject_c,
     tmp_path_factory,
     docker_network,
     apm_socket_uds_dir,
@@ -146,12 +146,12 @@ def build_inject_image(
         """
         dockerfile = f"""
 FROM {build_inject.image} AS base
-FROM {build_inject_rust.image} AS base-rust
+FROM {build_inject_c.image} AS base-c
 
 {image_contents}
 
 COPY --from=base /src/preload_go/process /opt/datadog/apm/inject/process
-COPY --from=base-rust /launcher.preload.so /opt/datadog/apm/inject/launcher.preload.so
+COPY --from=base-c /launcher.preload.so /opt/datadog/apm/inject/launcher.preload.so
 RUN echo "/opt/datadog/apm/inject/launcher.preload.so" >> /etc/ld.so.preload
 """
         dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
