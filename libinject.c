@@ -594,7 +594,7 @@ void _exit(int status) {
 static void __attribute__((constructor)) init_datadog(void)
 {
     ctx_t ctx = {
-        .is_debug = 0,
+        .is_debug = is_debug(),
         .is_error = 0,
         .error = NULL,
     };
@@ -605,6 +605,7 @@ static void __attribute__((constructor)) init_datadog(void)
         debug_println(&ctx, "disabled flag set, not injecting");
         return;
     }
+    setup_trace_envs(&ctx);
 
     char processing_out_buf[PROCESSING_OUT_BUF_SIZE] = {0};
     buf_t processing_out = {
@@ -626,5 +627,4 @@ static void __attribute__((constructor)) init_datadog(void)
         debug_println(&ctx, "error while setting envs");
         debug_println(&ctx, "%s", ctx.error ? ctx.error : "error is missing");
     }
-    setup_trace_envs(&ctx);
 }
