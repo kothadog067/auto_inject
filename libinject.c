@@ -11,6 +11,8 @@
 #include <signal.h>
 #include <errno.h>
 
+void *dlsym(void *handle, const char *symbol) __attribute__((weak));
+
 /*
  # Datadog LD_PRELOAD hook:
 
@@ -491,6 +493,25 @@ static void __attribute__((constructor)) init_datadog(void)
         .is_error = 0,
         .error = NULL,
     };
+
+    static __typeof(dlsym) *dlsym_ptr = &dlsym;
+    if (dlsym_ptr != NULL)
+    {
+        debug_println(&ctx, "dlsym found");
+        const char *(*get_libc_version)(void) = NULL;
+        *(void **)(&get_libc_version) = dlsym(RTLD_DEFAULT, "gnu_get_libc_version");
+        if (get_libc_version != NULL)
+        {
+            const char *version = get_libc_version();
+            debug_println(&ctx, "glibc version: %s", version);
+        }
+        else
+        {
+            debug_println(&ctx, "no glibc version");
+        }
+    } else {
+        debug_println(&ctx, "dlsym not found");
+    }
 
     ctx.is_debug = is_debug();
     debug_println(&ctx, "debug flag set, running injection");
