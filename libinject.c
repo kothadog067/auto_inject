@@ -529,6 +529,17 @@ void set_offset(ctx_t *ctx) {
     setenv("DD_SC_CLK_TCK", clk_tck_str, 1);
 }
 
+uint64_t hash_djb2(unsigned char *s) {
+    uint64_t hash = 5381; /* init value */
+    size_t i = 0;
+    while (s[i] != '\0')
+    {
+        hash = ((hash << 5) + hash) + s[i];
+        i++;
+    }
+    return hash;
+}
+
 void setup_trace_envs(ctx_t *ctx) {
     if (!is_trace_enabled()) {
         debug_println(ctx, "not setting up trace envs");
@@ -536,7 +547,18 @@ void setup_trace_envs(ctx_t *ctx) {
     }
 
     if (getenv("DD_TRACE_ID") == NULL) {
-        uint64_t trace_id = (uint64_t)rand();
+	char hostname[256];
+        if (gethostname(hostname, sizeof(hostname)) != 0) {
+            debug_println(ctx, "failed to get hostname");
+		return ;
+        }
+	time_t t = time(NULL);
+        char combined[512];
+        snprintf(combined, sizeof(combined), "%s%ld", hostname, t);
+        uint64_t seed = hash_djb2((unsigned char *)combined);
+        srandom((unsigned int)seed);
+        uint64_t trace_id = (uint64_t)random() << 32 | random();	
+        
         char trace_id_str[21];
         snprintf(trace_id_str, sizeof(trace_id_str), "%" PRIu64, trace_id);
         setenv("DD_TRACE_ID", trace_id_str, 1);
