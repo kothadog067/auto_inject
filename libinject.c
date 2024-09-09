@@ -93,6 +93,12 @@ static int is_enabled(void)
     return enabled_env == NULL || !is_falsy(enabled_env);
 }
 
+static int is_trace_enabled(void)
+{
+    const char *enabled_env = getenv("DD_TRACE_PROCESS");
+    return enabled_env != NULL && !is_falsy(enabled_env);
+}
+
 static void setup_child_process_std_fds(ctx_t *ctx, int stdout_pipes[2])
 {
     int res = 0;
@@ -152,6 +158,7 @@ static void setup_and_execv_go_bin(ctx_t *ctx, char *file, char **args, int stdo
     }
 
     setenv("DD_INSTRUMENT_SERVICE_WITH_APM", "false", 1);
+    setenv("DD_TRACE_PROCESS", "false", 1);
 
     res = execv(file, args);
     if (res < 0)
@@ -308,13 +315,13 @@ static void spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t 
 #define PROCESS_PATH INSTALL_PATH "/inject/process"
 #define INJECT_PROCESS_CMD "inject"
 
-static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out)
+static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out, char * command)
 {
 
     char *path = (char *)PROCESS_PATH;
     char *args[3] = {
         path,
-        (char *)INJECT_PROCESS_CMD,
+        command,
         NULL,
     };
 
@@ -523,8 +530,8 @@ void set_offset(ctx_t *ctx) {
 }
 
 void setup_trace_envs(ctx_t *ctx) {
-    if (getenv("DD_TRACE_PROCESS") == NULL) {
-        debug_println(ctx, "not enabling trace");
+    if (!is_trace_enabled()) {
+        debug_println(ctx, "not setting up trace envs");
         return;
     }
 
@@ -555,30 +562,20 @@ static void __attribute__((destructor)) close_datadog(void) {
         .error = NULL,
     };
 
-    if (getenv("DD_TRACE_PROCESS") == NULL) {
-        debug_println(&ctx, "closing without tracing");
+    if (!is_trace_enabled()) {
+        debug_println(&ctx, "process closing and trace disabled");
         return;
     }
 
-    pid_t pid = fork();
-    if (pid < 0) {
-	debug_println(&ctx, "failed to fork");
-        return;
-    }
-    if (pid == 0) {
-        char *path = (char *)PROCESS_PATH;
-	char *args[3] = {
-            path,
-            (char *)INJECT_TRACE_CMD,
-            NULL,
-        };
-        if (execvp(args[0], args) < 0) {
-            debug_println(&ctx, "failed to exec");
-            exit(1);
-        }
-    } else {
-        wait(NULL);
-        return;
+    char processing_out_buf[PROCESSING_OUT_BUF_SIZE] = {0};
+    buf_t processing_out = {
+        .data = processing_out_buf,
+        .len = PROCESSING_OUT_BUF_SIZE,
+    };
+    spawn_with_stdout(&ctx, &processing_out, (char *) INJECT_TRACE_CMD);
+    if (ctx.is_error) {
+	debug_println(&ctx, "error while running inject trace");
+	debug_println(&ctx, "%s", ctx.error ? ctx.error : "error is missing");
     }
 }
 
@@ -614,7 +611,7 @@ static void __attribute__((constructor)) init_datadog(void)
         .len = PROCESSING_OUT_BUF_SIZE,
     };
 
-    spawn_with_stdout(&ctx, &processing_out);
+    spawn_with_stdout(&ctx, &processing_out, (char *) INJECT_PROCESS_CMD);
     if (ctx.is_error)
     {
         debug_println(&ctx, "error while running inject process");
