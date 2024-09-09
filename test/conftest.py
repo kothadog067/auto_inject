@@ -64,7 +64,7 @@ def _test_agent(docker_network, testagent_port, apm_socket_uds_dir):
     agent = TestAgentClient(base_url=f"http://localhost:{testagent_port}")
     try:
         agent.wait_to_start()
-    except:
+    except Exception:
         raise AssertionError(c.logs(stdout=True, stderr=True).decode())
     yield agent
     c.kill()
@@ -104,101 +104,53 @@ RUN make build-go
 
 
 @pytest.fixture(scope="session")
-def build_inject_rust(tmp_path_factory):
-    # Old version of Ubuntu used since Rust links against the system's libc
-    dockerfile = f"""
+def build_inject_c(tmp_path_factory):
+    # Old version of Ubuntu used in order not to link against the system's libc
+    dockerfile = """
 # Use an old version of Ubuntu to avoid libc conflicts
 FROM ubuntu:16.04
 
 WORKDIR /src
 
-# Install Rust
-RUN apt-get update && apt-get install -y curl gcc build-essential
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | bash -s -- -y
-ENV PATH="/root/.cargo/bin:$PATH"
-
-# Cache dependencies to speed up builds
-ADD ./Cargo.toml ./Cargo.lock /src/
-
-# Create dummy file to prebuild the dependencies
-RUN touch dd_hook.rs
-RUN cargo fetch
-RUN cargo build
+RUN apt-get update && apt-get install -y gcc build-essential
 
 # Add only required files to improve caching
 ADD ./preload_go/Makefile /src/preload_go/
 ADD ./preload_go/make.sh /src/preload_go/
-ADD *.rs /src
 ADD *.c /src
 
 WORKDIR /src/preload_go
 ENV INSTALL_PATH=/opt/datadog/apm
-RUN make build-rust
 RUN make build-c
 
 RUN cp ./launcher.preload.so /launcher.preload.so
-RUN cp ./glibc-launcher.preload.so /libdd_hook.so
 """
     dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
     dockerfile_path.write_text(dockerfile)
-    return docker_build("ddinjector_rust", dockerfile_path, ".")
-
-
-@pytest.fixture(scope="session")
-def build_inject_rust_musl(tmp_path_factory):
-    # Old version of Ubuntu used since Rust links against the system's libc
-    dockerfile = f"""
-# Use an old version of Ubuntu to avoid libc conflicts
-FROM rust:alpine
-
-RUN apk add --no-cache musl-dev
-# RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | bash -s -- -y
-# ENV PATH="/root/.cargo/bin:$PATH"
-WORKDIR /src
-# Cache dependencies to speed up builds
-ADD ./Cargo.toml ./Cargo.lock /src/
-# Create dummy file to prebuild the dependencies
-RUN touch dd_hook.rs
-RUN cargo fetch
-ENV INSTALL_PATH=/opt/datadog/apm
-ENV RUSTFLAGS="-C target-feature=-crt-static"
-RUN cargo build
-# Add only rust files to improve caching
-ADD *.rs /src
-RUN cargo build --release
-RUN cp /src/target/release/libdd_hook.so /libdd_hook_rust_musl.so
-"""
-    dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
-    dockerfile_path.write_text(dockerfile)
-    return docker_build("ddinjector_rust_musl", dockerfile_path, ".")
+    return docker_build("ddinjector_c", dockerfile_path, ".")
 
 
 @pytest.fixture(scope="session")
 def build_inject_image(
     build_inject,
-    build_inject_rust,
-    build_inject_rust_musl,
+    build_inject_c,
     tmp_path_factory,
     docker_network,
     apm_socket_uds_dir,
     _test_agent,
 ):
-
     def _build_wrapper_inject_image(image, image_contents, log_file_name=None):
         """
         Wraps the given image to install the injector.
         """
         dockerfile = f"""
 FROM {build_inject.image} AS base
-FROM {build_inject_rust.image} AS base-rust
-FROM {build_inject_rust_musl.image} AS base-rust-musl
+FROM {build_inject_c.image} AS base-c
 
 {image_contents}
 
 COPY --from=base /src/preload_go/process /opt/datadog/apm/inject/process
-COPY --from=base-rust /libdd_hook.so /opt/datadog/apm/inject/libdd_hook_rust.so
-COPY --from=base-rust /launcher.preload.so /opt/datadog/apm/inject/launcher.preload.so
-COPY --from=base-rust-musl /libdd_hook_rust_musl.so /opt/datadog/apm/inject/libdd_hook_rust_musl.so
+COPY --from=base-c /launcher.preload.so /opt/datadog/apm/inject/launcher.preload.so
 RUN echo "/opt/datadog/apm/inject/launcher.preload.so" >> /etc/ld.so.preload
 """
         dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
