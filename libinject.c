@@ -548,7 +548,6 @@ void setup_trace_envs(ctx_t *ctx) {
 
 #define INJECT_TRACE_CMD "trace"
 
-static void (*original_exit)(int status) = NULL;
 static void __attribute__((destructor)) close_datadog(void) {
     pid_t pid = fork();
 
@@ -581,18 +580,10 @@ static void __attribute__((destructor)) close_datadog(void) {
     }
 }
 
-static void original_exit_shim(int status) {
-    if (original_exit == NULL) {
-        // If we failed to grab the original _exit, we ultimately invoke the syscall
-        syscall(SYS_exit_group, status);
-    }
-    original_exit(status);
-}
-
 __attribute__((visibility("default")))
 void _exit(int status) {
     close_datadog();
-    original_exit_shim(status);
+    syscall(SYS_exit_group, status);
     // copied from https://git.musl-libc.org/cgit/musl/tree/src/exit/_Exit.c to avoid a warning because the function is marked as noreturn
     for (;;) {
         syscall(SYS_exit, status);
