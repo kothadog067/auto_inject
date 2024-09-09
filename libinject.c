@@ -505,7 +505,7 @@ void set_offset(ctx_t *ctx) {
     }
 
     uint64_t start_time_ticks;
-    if (sscanf(stat_parts[21], PRIu64, &start_time_ticks) != 1) {
+    if (sscanf(stat_parts[21], "%" PRIu64, &start_time_ticks) != 1) {
         debug_println(ctx, "failed to parse start time ticks");
         return;
     }
@@ -514,11 +514,11 @@ void set_offset(ctx_t *ctx) {
     uint64_t offset = now - (start_time_ticks * 1000000000LL) / clk_tck;
 
     char offset_str[32];
-    snprintf(offset_str, sizeof(offset_str), PRIu64, offset);
+    snprintf(offset_str, sizeof(offset_str), "%" PRIu64, offset);
     setenv("DD_OFFSET", offset_str, 1);
 
     char clk_tck_str[32];
-    snprintf(clk_tck_str, sizeof(clk_tck_str), PRIu64, clk_tck);
+    snprintf(clk_tck_str, sizeof(clk_tck_str), "%" PRIu64, clk_tck);
     setenv("DD_SC_CLK_TCK", clk_tck_str, 1);
 }
 
@@ -531,7 +531,7 @@ void setup_trace_envs(ctx_t *ctx) {
     if (getenv("DD_TRACE_ID") == NULL) {
         uint64_t trace_id = (uint64_t)rand();
         char trace_id_str[21];
-        snprintf(trace_id_str, sizeof(trace_id_str), PRIu64, trace_id);
+        snprintf(trace_id_str, sizeof(trace_id_str), "%" PRIu64, trace_id);
         setenv("DD_TRACE_ID", trace_id_str, 1);
         debug_println(ctx, "setting_trace_id %s", trace_id_str);
     }
