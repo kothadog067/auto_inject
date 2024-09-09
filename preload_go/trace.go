@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"io/ioutil"
 	"net"
 	"net/http"
 	"os"
@@ -164,17 +163,17 @@ func getInt64FromEnv(varName string) (int64, error) {
 
 func bestEffortParentID() (uint64, error) {
 	statPath := fmt.Sprintf("/proc/%d/stat", os.Getppid())
-	statData, err := ioutil.ReadFile(statPath)
+	statData, err := os.ReadFile(statPath)
 	if err != nil {
-		return 0, fmt.Errorf("Error reading stat file: %v\n", err)
+		return 0, fmt.Errorf("error reading stat file %v", err)
 	}
 	fields := strings.Fields(string(statData))
 	if len(fields) < 4 {
-		return 0, fmt.Errorf("Invalid stat file format")
+		return 0, fmt.Errorf("invalid stat file format")
 	}
 	gppid, err := strconv.Atoi(fields[3])
 	if err != nil {
-		return 0, fmt.Errorf("Error parsing parent process id: %v\n", err)
+		return 0, fmt.Errorf("error parsing parent process id %v", err)
 	}
 	return uint64(gppid), nil
 }
