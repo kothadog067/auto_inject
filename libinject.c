@@ -545,8 +545,8 @@ void setup_trace_envs(ctx_t *ctx) {
 
     if (getenv("DD_ROOT_PID") == NULL) {
         char *parent_pid = get_parent_id();
-        setenv("DD_ROOT_PID", parent_pid_str, 1);
-	debug_println(ctx, "setting_root_pid %s", parent_pid_str);
+        setenv("DD_ROOT_PID", parent_pid, 1);
+	debug_println(ctx, "setting_root_pid %s", parent_pid);
 
 	set_offset(ctx);
     }
