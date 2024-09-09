@@ -556,7 +556,7 @@ static void __attribute__((destructor)) close_datadog(void) {
     };
 
     if (getenv("DD_TRACE_PROCESS") == NULL) {
-        debug_println(ctx, "closing without tracing");
+        debug_println(&ctx, "closing without tracing");
         return;
     }
 
@@ -599,7 +599,6 @@ static void __attribute__((constructor)) init_datadog(void)
         .error = NULL,
     };
 
-    ctx.is_debug = is_debug();
     debug_println(&ctx, "debug flag set, running injection");
     if (!is_enabled())
     {

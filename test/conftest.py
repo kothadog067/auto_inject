@@ -52,7 +52,6 @@ def _test_agent(docker_network, testagent_port, apm_socket_uds_dir):
     c = docker_run(
         image="ghcr.io/datadog/dd-apm-test-agent/ddapm-test-agent:v1.17.0",
         environment={
-            "DD_APM_RECEIVER_SOCKET": "/var/run/datadog/apm.socket",
             # Still use the network port to communicate with the test suite.
             "PORT": testagent_port,
         },
