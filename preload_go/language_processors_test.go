@@ -314,35 +314,35 @@ func TestIgnoreJava(t *testing.T) {
 		cmd               string
 		args              []string
 		java_ignored_args []string
-		result            bool
+		result            IgnoreType
 	}{
 		{
 			name:              "match_ignore_builtIn",
 			cmd:               "/usr/local/bin/java",
 			args:              []string{"java", "-version"},
 			java_ignored_args: []string{},
-			result:            true,
+			result:            IgnoreTypeBuiltinArg,
 		},
 		{
 			name:              "match_nothing",
 			cmd:               "/usr/local/bin/java",
 			args:              []string{"java", "-jar", "Foo.jar"},
 			java_ignored_args: []string{},
-			result:            false,
+			result:            IgnoreTypeNone,
 		},
 		{
 			name:              "match_ignore_by_user_args",
 			cmd:               "/usr/local/bin/java",
 			args:              []string{"java", "-DTEST=1", "-jar", "Foo.jar"},
 			java_ignored_args: []string{"-DTEST=2", "-DTEST=1"},
-			result:            true,
+			result:            IgnoreTypeUserArg,
 		},
 		{
 			name:              "match_nothing_by_user_args",
 			cmd:               "/usr/local/bin/java",
 			args:              []string{"java", "-DTEST=1", "-jar", "Foo.jar"},
 			java_ignored_args: []string{"-DTEST=2", "-DTEST=11"},
-			result:            false,
+			result:            IgnoreTypeNone,
 		},
 	}
 	for _, d := range data {
@@ -400,102 +400,102 @@ func TestIgnoreDotnet(t *testing.T) {
 		args              []string
 		dotnetIgnoredArgs []string
 		directory         string
-		result            bool
+		result            IgnoreType
 	}{
 		{
 			name:   "match_builtin_ignore",
 			cmd:    "dotnet",
 			args:   []string{"dotnet", "build", "-c", "Release"},
-			result: true,
+			result: IgnoreTypeNotService,
 		},
 		{
 			name:   "match_nothing",
 			cmd:    "dotnet",
 			args:   []string{"dotnet", "MinimalWebApp.dll"},
-			result: false,
+			result: IgnoreTypeNone,
 		},
 		{
 			name:   "match_nothing_with_build_as_run_parameter",
 			cmd:    "dotnet",
 			args:   []string{"dotnet", "run", "--", "-p", "build"},
-			result: false,
+			result: IgnoreTypeNone,
 		},
 		{
 			name:              "match_arg_ignore_by_user",
 			cmd:               "dotnet",
 			args:              []string{"dotnet", "run", "--", "-p", "build"},
 			dotnetIgnoredArgs: []string{"build"},
-			result:            true,
+			result:            IgnoreTypeUserArg,
 		},
 		{
 			name:              "no_match_arg_ignore_by_user",
 			cmd:               "dotnet",
 			args:              []string{"dotnet", "run", "--", "-p", "build"},
 			dotnetIgnoredArgs: []string{"builds"},
-			result:            false,
+			result:            IgnoreTypeNone,
 		},
 		{
 			name:              "match_arg_ignore_by_user2",
 			cmd:               "dotnet",
 			args:              []string{"dotnet", "run", "--", "-p", "/Users/user/Pictures"},
 			dotnetIgnoredArgs: []string{"/Users/user/Pictures"},
-			result:            true,
+			result:            IgnoreTypeUserArg,
 		},
 		{
 			name:              "match_arg_ignore_by_user3",
 			cmd:               "dotnet",
 			args:              []string{"dotnet", "run", "/MySetting:SomeValue=123"},
 			dotnetIgnoredArgs: []string{"/MySetting:SomeValue=123"},
-			result:            true,
+			result:            IgnoreTypeUserArg,
 		},
 		{
 			name:      "no_ignore_binary_dll",
 			cmd:       "is_dot_net",
 			args:      []string{"is_dot_net"},
 			directory: "binary_dll",
-			result:    false,
+			result:    IgnoreTypeNone,
 		},
 		{
 			name:      "ignore_binary_dll_instrumented",
 			cmd:       "is_dot_net",
 			args:      []string{"is_dot_net"},
 			directory: "binary_dll_instrumented",
-			result:    true,
+			result:    IgnoreTypeAlreadyInstrumented,
 		},
 		{
 			name:      "ignore_binary_dll_instrumented_dd",
 			cmd:       "is_dot_net",
 			args:      []string{"is_dot_net"},
 			directory: "binary_dll_instrumented_dd",
-			result:    true,
+			result:    IgnoreTypeAlreadyInstrumented,
 		},
 		{
 			name:      "no_ignore_binary_only",
 			cmd:       "is_dot_net",
 			args:      []string{"is_dot_net"},
 			directory: "binary_only",
-			result:    false,
+			result:    IgnoreTypeNone,
 		},
 		{
 			name:      "ignore_binary_only_instrumented",
 			cmd:       "is_dot_net_instrumented",
 			args:      []string{"is_dot_net_instrumented"},
 			directory: "binary_only_instrumented",
-			result:    true,
+			result:    IgnoreTypeAlreadyInstrumented,
 		},
 		{
 			name:      "no_ignore_dotnet_launcher",
 			cmd:       "dotnet",
 			args:      []string{"dotnet", "is_dot_net.dll"},
 			directory: "dotnet_launcher",
-			result:    false,
+			result:    IgnoreTypeNone,
 		},
 		{
 			name:      "ignore_dotnet_launcher_instrumented",
 			cmd:       "dotnet",
 			args:      []string{"dotnet", "is_dot_net.dll"},
 			directory: "dotnet_launcher_instrumented",
-			result:    true,
+			result:    IgnoreTypeAlreadyInstrumented,
 		},
 	}
 	for _, d := range data {
@@ -515,54 +515,54 @@ func TestIgnorePython(t *testing.T) {
 		cmd                 string
 		args                []string
 		python_ignored_args []string
-		result              bool
+		result              IgnoreType
 	}{
 		{
 			name:   "match_nothing",
 			cmd:    "python",
 			args:   []string{"python", "-c", "print('Real Python')"},
-			result: false,
+			result: IgnoreTypeNone,
 		},
 		{
 			name:                "match_ignore",
 			cmd:                 "python",
 			args:                []string{"python", "myscript.py", "arg1", "arg2", "arg3"},
 			python_ignored_args: []string{"arg1", "arg33", "arg55"},
-			result:              true,
+			result:              IgnoreTypeUserArg,
 		},
 		{
 			name:                "match_ignore_python2",
 			cmd:                 "python2",
 			args:                []string{"python2", "myscript.py", "arg1", "arg2", "arg3"},
 			python_ignored_args: []string{"arg1", "arg33", "arg55"},
-			result:              true,
+			result:              IgnoreTypeUserArg,
 		},
 		{
 			name:                "match_ignore_python3",
 			cmd:                 "python3",
 			args:                []string{"python3", "myscript.py", "arg1", "arg2", "arg3"},
 			python_ignored_args: []string{"arg1", "arg33", "arg55"},
-			result:              true,
+			result:              IgnoreTypeUserArg,
 		},
 		{
 			name:                "match_nothing_by_user",
 			cmd:                 "python",
 			args:                []string{"python", "myscript.py", "arg1", "arg2", "arg3"},
 			python_ignored_args: []string{"arg11", "arg33", "arg55"},
-			result:              false,
+			result:              IgnoreTypeNone,
 		},
 		{
 			name:                "match_ignore_2",
 			cmd:                 "python",
 			args:                []string{"python", "myscript.py", "--help"},
 			python_ignored_args: []string{"--help"},
-			result:              true,
+			result:              IgnoreTypeUserArg,
 		},
 		{
 			name:   "ignore_ansible",
 			cmd:    "/usr/bin/python3",
 			args:   []string{"/usr/bin/python3", "/home/vagrant/.ansible/tmp/ansible-tmp-1709647408.640815-1623174-195895758808250/AnsiballZ_command.py"},
-			result: true,
+			result: IgnoreTypeNotService,
 		},
 	}
 	for _, d := range data {
@@ -582,34 +582,34 @@ func TestIgnoreNodejs(t *testing.T) {
 		cmd               string
 		args              []string
 		node_ignored_args []string
-		result            bool
+		result            IgnoreType
 	}{
 		{
 			name:   "match_nothing",
 			cmd:    "node",
 			args:   []string{"node", "example.js", "-a", "-b", "-c"},
-			result: false,
+			result: IgnoreTypeNone,
 		},
 		{
 			name:              "match_ignore_by_user",
 			cmd:               "node",
 			args:              []string{"node", "example.js", "-a", "-b", "-c"},
 			node_ignored_args: []string{"-c"},
-			result:            true,
+			result:            IgnoreTypeUserArg,
 		},
 		{
 			name:              "match_ignore_by_user_2",
 			cmd:               "node",
 			args:              []string{"node", "example.js", "-a", "-b", "-c"},
 			node_ignored_args: []string{"-a", "-b", "-c", "-d"},
-			result:            true,
+			result:            IgnoreTypeUserArg,
 		},
 		{
 			name:              "match_nothing_by_user",
 			cmd:               "node",
 			args:              []string{"node", "example.js", "-a", "-b", "-c"},
 			node_ignored_args: []string{"-w", "-x", "-y", "-z"},
-			result:            false,
+			result:            IgnoreTypeNone,
 		},
 	}
 	for _, d := range data {
@@ -628,33 +628,33 @@ func TestIgnoreRuby(t *testing.T) {
 		cmd               string
 		args              []string
 		ruby_ignored_args []string
-		result            bool
+		result            IgnoreType
 	}{
 		{
 			name:   "match_nothing",
 			cmd:    "ruby",
 			args:   []string{"ruby", "-w", "-", "Hello World"},
-			result: false,
+			result: IgnoreTypeNone,
 		},
 		{
 			name:   "match_nothing_1",
 			cmd:    "ruby",
 			args:   []string{"ruby", "my_cat.rb", "test1", "test2"},
-			result: false,
+			result: IgnoreTypeNone,
 		},
 		{
 			name:              "match_ignore_by_user",
 			cmd:               "ruby",
 			args:              []string{"ruby", "my_cat.rb", "test1", "test2"},
 			ruby_ignored_args: []string{"test2"},
-			result:            true,
+			result:            IgnoreTypeUserArg,
 		},
 		{
 			name:              "match_nothing_by_user",
 			cmd:               "ruby",
 			args:              []string{"ruby", "my_cat.rb", "test1", "test2"},
 			ruby_ignored_args: []string{"test22"},
-			result:            false,
+			result:            IgnoreTypeNone,
 		},
 
 		{
@@ -662,21 +662,21 @@ func TestIgnoreRuby(t *testing.T) {
 			cmd:               "ruby",
 			args:              []string{"ruby", "names.rb", "--name", "pepe"},
 			ruby_ignored_args: []string{"--name"},
-			result:            true,
+			result:            IgnoreTypeUserArg,
 		},
 		{
 			name:              "match_bundle_nothing",
 			cmd:               "bundle",
 			args:              []string{"bundle", "config", "build.pg", "--with-pg-config=/path/to/pg_config"},
 			ruby_ignored_args: []string{"test2"},
-			result:            false,
+			result:            IgnoreTypeNone,
 		},
 		{
 			name:              "match_bundle_ignore",
 			cmd:               "bundle",
 			args:              []string{"bundle", "config", "build.pg", "--with-pg-config=/path/to/pg_config"},
 			ruby_ignored_args: []string{"--with-pg-config=/path/to/pg_config"},
-			result:            true,
+			result:            IgnoreTypeUserArg,
 		},
 	}
 	for _, d := range data {
@@ -696,48 +696,48 @@ func TestIgnorePHP(t *testing.T) {
 		cmd              string
 		args             []string
 		php_ignored_args []string
-		result           bool
+		result           IgnoreType
 	}{
 		{
 			name:   "match_nothing",
 			cmd:    "php",
 			args:   []string{"php", "-r", "echo 'hello';"},
-			result: false,
+			result: IgnoreTypeNone,
 		},
 		{
 			name:             "match_ignore",
 			cmd:              "php",
 			args:             []string{"php", "myscript.php", "arg1", "arg2", "arg3"},
 			php_ignored_args: []string{"arg1", "arg33", "arg55"},
-			result:           true,
+			result:           IgnoreTypeUserArg,
 		},
 		{
 			name:             "match_ignore_php7",
 			cmd:              "php7",
 			args:             []string{"php7", "myscript.php", "arg1", "arg2", "arg3"},
 			php_ignored_args: []string{"arg1", "arg33", "arg55"},
-			result:           true,
+			result:           IgnoreTypeUserArg,
 		},
 		{
 			name:             "match_ignore_php8",
 			cmd:              "php8",
 			args:             []string{"php8", "myscript.php", "arg1", "arg2", "arg3"},
 			php_ignored_args: []string{"arg1", "arg33", "arg55"},
-			result:           true,
+			result:           IgnoreTypeUserArg,
 		},
 		{
 			name:             "match_nothing_by_user",
 			cmd:              "php",
 			args:             []string{"php", "myscript.php", "arg1", "arg2", "arg3"},
 			php_ignored_args: []string{"arg11", "arg33", "arg55"},
-			result:           false,
+			result:           IgnoreTypeNone,
 		},
 		{
 			name:             "match_ignore_2",
 			cmd:              "php",
 			args:             []string{"php", "myscript.php", "--help"},
 			php_ignored_args: []string{"--help"},
-			result:           true,
+			result:           IgnoreTypeUserArg,
 		},
 	}
 	for _, d := range data {
@@ -758,37 +758,37 @@ func TestNodeIgnore(t *testing.T) {
 	data := []struct {
 		name   string
 		env    []string
-		result bool
+		result IgnoreType
 	}{
 		{
 			name:   "empty_env",
 			env:    nil,
-			result: false,
+			result: IgnoreTypeNone,
 		},
 		{
 			name:   "env_no_pwd",
 			env:    []string{"FOO=BAR", "ABC=123"},
-			result: false,
+			result: IgnoreTypeNone,
 		},
 		{
 			name:   "env_has_pwd_no_pj",
 			env:    []string{"FOO=BAR", "ABC=123", "PWD=" + dir + "/testdata/pkgjson/no_pj"},
-			result: false,
+			result: IgnoreTypeNone,
 		},
 		{
 			name:   "env_has_pwd_has_pj_no_trace",
 			env:    []string{"FOO=BAR", "ABC=123", "PWD=" + dir + "/testdata/pkgjson/has_pj/no_trace"},
-			result: false,
+			result: IgnoreTypeNone,
 		},
 		{
 			name:   "env_has_pwd_has_pj_has_trace",
 			env:    []string{"FOO=BAR", "ABC=123", "PWD=" + dir + "/testdata/pkgjson/has_pj/has_trace"},
-			result: true,
+			result: IgnoreTypeAlreadyInstrumented,
 		},
 		{
 			name:   "env_has_pwd_has_pj_has_parent_trace",
 			env:    []string{"FOO=BAR", "ABC=123", "PWD=" + dir + "/testdata/pkgjson/has_pj/pj_parent"},
-			result: true,
+			result: IgnoreTypeAlreadyInstrumented,
 		},
 	}
 	n := Node{logger: zap.NewNop()}

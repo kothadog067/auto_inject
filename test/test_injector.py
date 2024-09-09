@@ -774,7 +774,7 @@ def _ignore_envs(e):
                         "language_name:jvm",
                         "injector_version:unknown",
                         "platform:host",
-                        "reason:unknown",
+                        "reason:error_language_support_env_var_java_tool_options_is_too_long_to_merge",
                     ],
                     "application": {
                         "service_name": "myjar",

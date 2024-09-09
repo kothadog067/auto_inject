@@ -75,6 +75,16 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 		)
 	}
 
+	apm2 := "/var/run/datadog/apm.socket"
+	if _, err := os.Stat(apm2); err == nil {
+		mounts = append(mounts, specs.Mount{
+			Destination: "/var/run/datadog/apm.socket",
+			Type:        "none",
+			Source:      apm2,
+			Options:     []string{"bind"}},
+		)
+	}
+
 	// if the dogstatsd socket is on this machine, add it to the list of mounts
 	if _, err := os.Stat(preload_go.DogstatsDSocketPath); err == nil {
 		mounts = append(mounts, specs.Mount{

@@ -234,7 +234,7 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "skipping due to ignore rules for language jvm",
+			errMsg: "skipping due to ignore rules for language jvm: Service is already instrumented",
 		},
 		{
 			testName: "java_javaagent_JAVA_TOOL_OPTIONS_set",
@@ -254,7 +254,7 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "skipping due to ignore rules for language jvm",
+			errMsg: "skipping due to ignore rules for language jvm: Service is already instrumented",
 		},
 		{
 			testName: "java_javaagent__JAVA_OPTIONS_set",
@@ -274,7 +274,7 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "skipping due to ignore rules for language jvm",
+			errMsg: "skipping due to ignore rules for language jvm: Service is already instrumented",
 		},
 		{
 			testName: "java_javaagent_JDK_JAVA_OPTIONS_set",
@@ -294,7 +294,7 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "skipping due to ignore rules for language jvm",
+			errMsg: "skipping due to ignore rules for language jvm: Service is already instrumented",
 		},
 		{
 			testName: "java_javaagent_JAVA_OPTIONS_set",
@@ -314,7 +314,7 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "skipping due to ignore rules for language jvm",
+			errMsg: "skipping due to ignore rules for language jvm: Service is already instrumented",
 		},
 		{
 			testName: "java_javaagent_CATALINA_OPTS_set",
@@ -334,7 +334,7 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "skipping due to ignore rules for language jvm",
+			errMsg: "skipping due to ignore rules for language jvm: Service is already instrumented",
 		},
 		{
 			testName: "java_javaagent_JDPA_OPTS_set",
@@ -354,7 +354,7 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "skipping due to ignore rules for language jvm",
+			errMsg: "skipping due to ignore rules for language jvm: Service is already instrumented",
 		},
 		{
 			testName: "java_JAVA_TOOL_OPTIONS_set",
@@ -566,7 +566,7 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "skipping due to ignore rules for language jvm",
+			errMsg: "skipping due to ignore rules for language jvm: Argument on builtin ignore list",
 		},
 		{
 			testName: "dotnet",
@@ -631,7 +631,7 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "skipping due to ignore rules for language dotnet",
+			errMsg: "skipping due to ignore rules for language dotnet: Service is already instrumented",
 		},
 	}
 	var failed bool
