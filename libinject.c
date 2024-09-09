@@ -544,12 +544,11 @@ void setup_trace_envs(ctx_t *ctx) {
     }
 
     if (getenv("DD_ROOT_PID") == NULL) {
-        pid_t parent_pid = getppid();
-        char parent_pid_str[21];
-        snprintf(parent_pid_str, sizeof(parent_pid_str), "%d", parent_pid);
+        char *parent_pid = get_parent_id();
         setenv("DD_ROOT_PID", parent_pid_str, 1);
-        set_offset(ctx);
 	debug_println(ctx, "setting_root_pid %s", parent_pid_str);
+
+	set_offset(ctx);
     }
 }
 
@@ -572,6 +571,9 @@ static void __attribute__((destructor)) close_datadog(void) {
         .data = processing_out_buf,
         .len = PROCESSING_OUT_BUF_SIZE,
     };
+    char *parent_id = get_parent_id();
+    setenv("DD_PARENT_PID", parent_id, 1);
+
     spawn_with_stdout(&ctx, &processing_out, (char *) INJECT_TRACE_CMD);
     if (ctx.is_error) {
 	debug_println(&ctx, "error while running inject trace");
