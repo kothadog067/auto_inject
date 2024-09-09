@@ -563,18 +563,19 @@ static void __attribute__((destructor)) close_datadog(void) {
     pid_t pid = fork();
     if (pid < 0) {
 	debug_println(&ctx, "failed to fork");
-        exit(1);
-    } else if (pid == 0) {
+        return;
+    }
+    if (pid == 0) {
         char *path = (char *)PROCESS_PATH;
 	char *args[3] = {
             path,
             (char *)INJECT_TRACE_CMD,
             NULL,
-    };
-    if (execvp(args[0], args) < 0) {
-        debug_println(&ctx, "failed to exec");
-        return;
-    }
+        };
+        if (execvp(args[0], args) < 0) {
+            debug_println(&ctx, "failed to exec");
+            exit(1);
+        }
     } else {
         wait(NULL);
         return;
