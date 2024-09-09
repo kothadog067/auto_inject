@@ -8,6 +8,7 @@ import msgpack
 from .common import DATADOG_INSTALLER_UBUNTU, parse_docker_base_image
 from .test_python import ubuntu_python_image
 
+
 def arch():
     return "arm64" if platform.machine() == "aarch64" else "amd64"
 
@@ -180,23 +181,7 @@ def test_no_process_binary(base_image, build_base):
         ],
     )
     logs = logs.decode()
-    assert logs == "launcher.preload.so\nlibdd_hook_rust.so\nlibdd_hook_rust_musl.so\n"
-
-
-def test_no_rust_library(base_image, build_base):
-    """
-    When the process binary does not exist
-        Then the hook should not break the application
-    """
-    logs = build_base.run(
-        [
-            "/bin/bash",
-            "-c",
-            "rm /opt/datadog/apm/inject/libdd_hook_rust.so && rm /opt/datadog/apm/inject/libdd_hook_rust_musl.so && ls /opt/datadog/apm/inject/",
-        ],
-    )
-    logs = logs.decode()
-    assert logs == "launcher.preload.so\nprocess\n"
+    assert logs == "launcher.preload.so\n"
 
 
 def test_bad_process_binary(base_image, build_base):
@@ -212,10 +197,7 @@ def test_bad_process_binary(base_image, build_base):
         ],
     )
     logs = logs.decode()
-    assert (
-        logs
-        == "launcher.preload.so\nlibdd_hook_rust.so\nlibdd_hook_rust_musl.so\nprocess\n"
-    )
+    assert logs == "launcher.preload.so\nprocess\n"
 
 
 @pytest.mark.parametrize(
@@ -339,7 +321,7 @@ def test_musl_disabled(build_library_image, library_dockerfile):
 
 
 def ubuntu_no_library_installed():
-    return f"""
+    return """
 FROM ubuntu:22.04
 RUN apt-get update && apt-get install -y python3 default-jre
 """
@@ -1271,6 +1253,7 @@ RUN mkdir -p /etc/datadog-agent/inject
 RUN echo '{requirements_json}' > /opt/datadog/apm/library/dotnet/requirements.json
 """
 
+
 @pytest.mark.parametrize(
     "library_dockerfile",
     [
@@ -1286,7 +1269,7 @@ RUN echo '{requirements_json}' > /opt/datadog/apm/library/dotnet/requirements.js
         "}",
         "{}",
         """{ "version": "not a number" }""",
-    ]
+    ],
 )
 @pytest.mark.parametrize(
     "test",
@@ -1305,10 +1288,7 @@ RUN echo '{requirements_json}' > /opt/datadog/apm/library/dotnet/requirements.js
     ids=lambda test: test["name"],
 )
 def test_library_requirements_invalid_json(
-        library_dockerfile,
-        build_library_image,
-        test,
-        assert_apm_telemetry
+    library_dockerfile, build_library_image, test, assert_apm_telemetry
 ):
     """
     When the requirements.json file is invalid
@@ -1326,16 +1306,18 @@ def test_library_requirements_invalid_json(
     logs = build_library_image.run(cmd, env=env).decode().strip()
 
     if test["success"]:
-        assert_apm_telemetry([
-            {
-                "name": "inject.success",
-                "tags": [
-                    "language_name:dotnet",
-                    "injector_version:unknown",
-                    "platform:host",
-                ],
-            },
-        ])
+        assert_apm_telemetry(
+            [
+                {
+                    "name": "inject.success",
+                    "tags": [
+                        "language_name:dotnet",
+                        "injector_version:unknown",
+                        "platform:host",
+                    ],
+                },
+            ]
+        )
     else:
         # Sort the envs to make the diff more stable and easier to read
         actual_envs = sorted([e for e in logs.split("\n") if not _ignore_envs(e)])
@@ -1343,7 +1325,7 @@ def test_library_requirements_invalid_json(
 
 
 def requirements_json(linux_support=True, glibc_version="2.17.0", deny=None):
-    valid_json="""{
+    valid_json = """{
   "version": 1,
   "host": {
     "windows": {
@@ -1385,98 +1367,143 @@ def requirements_json(linux_support=True, glibc_version="2.17.0", deny=None):
   "deny": []
 }
 """
-    loaded_json=json.loads(valid_json)
-    loaded_json["host"]["linux"]["x64"]["supported"]=linux_support
+    loaded_json = json.loads(valid_json)
+    loaded_json["host"]["linux"]["x64"]["supported"] = linux_support
+    loaded_json["host"]["linux"]["arm64"]["supported"] = linux_support
     if glibc_version:
-        loaded_json["host"]["linux"]["x64"]["glibc"]["min"]=glibc_version
+        loaded_json["host"]["linux"]["x64"]["glibc"]["min"] = glibc_version
+        loaded_json["host"]["linux"]["arm64"]["glibc"]["min"] = glibc_version
     else:
-        loaded_json["host"]["linux"]["x64"]["glibc"]["supported"]=False
+        loaded_json["host"]["linux"]["x64"]["glibc"]["supported"] = False
+        loaded_json["host"]["linux"]["arm64"]["glibc"]["supported"] = False
 
     if deny:
         loaded_json["deny"].append(json.loads(deny))
     return json.dumps(loaded_json)
 
+
 @pytest.mark.parametrize(
     "library_dockerfile",
     [
-        ubuntu_requirements_image(requirements_json(linux_support=False)),
-        ubuntu_requirements_image(requirements_json(glibc_version="2.45")),
-        ubuntu_requirements_image(requirements_json(glibc_version=None)),
-        ubuntu_requirements_image(requirements_json(deny="""{
+        # TODO: This test is disabled because we don't block on host type yet
+        # ubuntu_requirements_image(requirements_json(linux_support=False)),
+        # ubuntu_requirements_image(requirements_json(glibc_version="2.45")),
+        # ubuntu_requirements_image(requirements_json(glibc_version=None)),
+        ubuntu_requirements_image(
+            requirements_json(
+                deny="""{
       "id": "deny_rule",
       "os": null,
       "cmds": ["**/dotnet"],
       "args": [],
       "envars": null
-    }""")),
-        ubuntu_requirements_image(requirements_json(deny="""{
+    }"""
+            )
+        ),
+        ubuntu_requirements_image(
+            requirements_json(
+                deny="""{
       "id": "deny_rule",
       "os": null,
       "cmds": ["/usr/bin/dotnet"],
       "args": [],
       "envars": null
-    }""")),
-        ubuntu_requirements_image(requirements_json(deny="""{
+    }"""
+            )
+        ),
+        ubuntu_requirements_image(
+            requirements_json(
+                deny="""{
       "id": "deny_rule",
       "os": null,
       "cmds": [],
       "args": [{"args": ["app"],"position": null}],
       "envars": null
-    }""")),
-        ubuntu_requirements_image(requirements_json(deny="""{
+    }"""
+            )
+        ),
+        ubuntu_requirements_image(
+            requirements_json(
+                deny="""{
       "id": "deny_rule",
       "os": null,
       "cmds": [],
       "args": [{"args": ["a?p"],"position": null}],
       "envars": null
-    }""")),
-        ubuntu_requirements_image(requirements_json(deny="""{
+    }"""
+            )
+        ),
+        ubuntu_requirements_image(
+            requirements_json(
+                deny="""{
       "id": "deny_rule",
       "os": null,
       "cmds": [],
       "args": [{"args": ["app"],"position": 1}],
       "envars": null
-    }""")),
-        ubuntu_requirements_image(requirements_json(deny="""{
+    }"""
+            )
+        ),
+        ubuntu_requirements_image(
+            requirements_json(
+                deny="""{
       "id": "deny_rule",
       "os": null,
       "cmds": [],
       "args": [{"args": ["app"],"position": -1}],
       "envars": null
-    }""")),
-        ubuntu_requirements_image(requirements_json(deny="""{
+    }"""
+            )
+        ),
+        ubuntu_requirements_image(
+            requirements_json(
+                deny="""{
       "id": "deny_rule",
       "os": null,
       "cmds": [],
       "args": [],
       "envars": { "DUMMY_VAR": null }
-    }""")),
-        ubuntu_requirements_image(requirements_json(deny="""{
+    }"""
+            )
+        ),
+        ubuntu_requirements_image(
+            requirements_json(
+                deny="""{
       "id": "deny_rule",
       "os": null,
       "cmds": [],
       "args": [],
       "envars": { "DUMMY_*": null }
-    }""")),
-        ubuntu_requirements_image(requirements_json(deny="""{
+    }"""
+            )
+        ),
+        ubuntu_requirements_image(
+            requirements_json(
+                deny="""{
       "id": "deny_rule",
       "os": null,
       "cmds": [],
       "args": [],
       "envars": { "DUMMY_VAR": "1" }
-    }""")),
-        ubuntu_requirements_image(requirements_json(deny="""{
+    }"""
+            )
+        ),
+        ubuntu_requirements_image(
+            requirements_json(
+                deny="""{
       "id": "deny_rule",
       "os": null,
       "cmds": [],
       "args": [],
       "envars": { "DUMMY_*": "1" }
-    }""")),
+    }"""
+            )
+        ),
     ],
     ids=[
-        "linux_not_supported",
-        "requires_higher_glibc_version",
-        "glibc_not_supported",
+        # "linux_not_supported",
+        # "requires_higher_glibc_version",
+        # "glibc_not_supported",
         "deny_filepath",
         "deny_exact_filepath",
         "deny_args_any",
@@ -1487,11 +1514,11 @@ def requirements_json(linux_support=True, glibc_version="2.17.0", deny=None):
         "deny_env_glob_any",
         "deny_env_specific",
         "deny_env_glob_specific",
-    ]
+    ],
 )
 def test_library_requirements_valid_json_skips_injection(
-        library_dockerfile,
-        build_library_image,
+    library_dockerfile,
+    build_library_image,
 ):
     """
     When the requirements.json file is invalid
@@ -1513,67 +1540,100 @@ def test_library_requirements_valid_json_skips_injection(
     expected_envs = ["DUMMY_VAR=1"]
     assert actual_envs == expected_envs
 
+
 @pytest.mark.parametrize(
     "library_dockerfile",
     [
         ubuntu_requirements_image(requirements_json()),
         ubuntu_requirements_image(requirements_json(glibc_version="2.17")),
-        ubuntu_requirements_image(requirements_json(deny="""{
+        ubuntu_requirements_image(
+            requirements_json(
+                deny="""{
       "id": "deny_rule",
       "os": null,
       "cmds": ["**/something-else"],
       "args": [],
       "envars": null
-    }""")),
-        ubuntu_requirements_image(requirements_json(deny="""{
+    }"""
+            )
+        ),
+        ubuntu_requirements_image(
+            requirements_json(
+                deny="""{
       "id": "deny_rule",
       "os": null,
       "cmds": ["dotnet"],
       "args": [],
       "envars": null
-    }""")),
-        ubuntu_requirements_image(requirements_json(deny="""{
+    }"""
+            )
+        ),
+        ubuntu_requirements_image(
+            requirements_json(
+                deny="""{
       "id": "deny_rule",
       "os": null,
       "cmds": [],
       "args": [{"args": ["a"],"position": null}],
       "envars": null
-    }""")),
-        ubuntu_requirements_image(requirements_json(deny="""{
+    }"""
+            )
+        ),
+        ubuntu_requirements_image(
+            requirements_json(
+                deny="""{
       "id": "deny_rule",
       "os": null,
       "cmds": [],
       "args": [{"args": ["app"],"position": 0}],
       "envars": null
-    }""")),
-        ubuntu_requirements_image(requirements_json(deny="""{
+    }"""
+            )
+        ),
+        ubuntu_requirements_image(
+            requirements_json(
+                deny="""{
       "id": "deny_rule",
       "os": null,
       "cmds": [],
       "args": [{"args": ["app"],"position": -2}],
       "envars": null
-    }""")),
-        ubuntu_requirements_image(requirements_json(deny="""{
+    }"""
+            )
+        ),
+        ubuntu_requirements_image(
+            requirements_json(
+                deny="""{
       "id": "deny_rule",
       "os": null,
       "cmds": [],
       "args": [],
       "envars": { "OTHER_VAR": null }
-    }""")),
-        ubuntu_requirements_image(requirements_json(deny="""{
+    }"""
+            )
+        ),
+        ubuntu_requirements_image(
+            requirements_json(
+                deny="""{
       "id": "deny_rule",
       "os": null,
       "cmds": [],
       "args": [],
       "envars": { "DUMMY_?": null }
-    }""")),
-        ubuntu_requirements_image(requirements_json(deny="""{
+    }"""
+            )
+        ),
+        ubuntu_requirements_image(
+            requirements_json(
+                deny="""{
       "id": "deny_rule",
       "os": null,
       "cmds": [],
       "args": [],
       "envars": { "DUMMY_VAR": "2" }
-    }""")),
+    }"""
+            )
+        ),
     ],
     ids=[
         "default_requirements",
@@ -1586,12 +1646,10 @@ def test_library_requirements_valid_json_skips_injection(
         "deny_env_any_not_match",
         "deny_env_glob_any_not_match",
         "deny_env_specific_not_match",
-    ]
+    ],
 )
 def test_library_requirements_valid_json_allows_injection(
-        library_dockerfile,
-        build_library_image,
-        assert_apm_telemetry
+    library_dockerfile, build_library_image, assert_apm_telemetry
 ):
     """
     When the requirements.json file is invalid
@@ -1601,20 +1659,22 @@ def test_library_requirements_valid_json_allows_injection(
     env = ["DD_APM_RECEIVER_SOCKET=/var/run/datadog/apm.socket", "DUMMY_VAR=1"]
     cmd = ["dotnet", "app"]
 
-    # Run the command and capture the output
-    logs = build_library_image.run(cmd, env=env).decode().strip()
+    # Run the command
+    build_library_image.run(cmd, env=env).decode().strip()
 
     # Should have injected
-    assert_apm_telemetry([
-        {
-            "name": "inject.success",
-            "tags": [
-                "language_name:dotnet",
-                "injector_version:unknown",
-                "platform:host",
-            ],
-        },
-    ])
+    assert_apm_telemetry(
+        [
+            {
+                "name": "inject.success",
+                "tags": [
+                    "language_name:dotnet",
+                    "injector_version:unknown",
+                    "platform:host",
+                ],
+            },
+        ]
+    )
 
 
 @pytest.mark.parametrize(
@@ -1627,13 +1687,15 @@ def test_injector_info_file(
     """
     Test that the information file we use for service discovery tracking and installer
     library update garbage collection works correctly.
-    We do that by spawning a long running python process in the background, and looking for the 
+    We do that by spawning a long running python process in the background, and looking for the
     memfd info file in it's file descriptors.
     We then read it and assert it's content is a valid messagepack, and it contains what we expect.
     """
-    logs = build_library_image.run([
-        "bash", "-c",
-        """
+    logs = build_library_image.run(
+        [
+            "bash",
+            "-c",
+            """
             python3 -c 'import time; time.sleep(100)' 2>out.log 1>out.log &
             sleep_pid=$!
             sleep 1
@@ -1642,13 +1704,12 @@ def test_injector_info_file(
                     cat /proc/$sleep_pid/fd/$f | od -A n -t x1 
                 fi
             done
-        """
-    ],
-        env={
-        }
+        """,
+        ],
+        env={},
     )
     logs: str = logs.decode()
     output = bytes([int(i, 16) for i in logs.strip().split()])
     inject_info = msgpack.loads(output)
-    assert 'InjectedEnv' in inject_info
-    assert inject_info['LanguageName'] == 'python'
+    assert "InjectedEnv" in inject_info
+    assert inject_info["LanguageName"] == "python"

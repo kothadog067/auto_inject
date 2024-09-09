@@ -1,6 +1,4 @@
-import os
 import pytest
-import tempfile
 
 from .common import DATADOG_INSTALLER_UBUNTU
 from .common import DEBIAN_ADD_DATADOG_REPOSITORY

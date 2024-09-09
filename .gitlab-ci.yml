@@ -25,9 +25,9 @@ build-image:
   parallel:
     matrix:
       - ARCH: amd64
-        BUILD_NAME: [ rpm-x64, musl-x64 ]
+        BUILD_NAME: [ rpm-x64 ]
       - ARCH: arm64
-        BUILD_NAME: [ rpm-arm64, musl-arm64 ]
+        BUILD_NAME: [ rpm-arm64 ]
   script:
     - >
       docker buildx build 
@@ -44,7 +44,7 @@ promote-image:
   image: $DOCKER_REGISTRY/docker:20.10.13
   parallel:
     matrix:
-      - BUILD_NAME: [ rpm-x64, musl-x64, rpm-arm64, musl-arm64]
+      - BUILD_NAME: [ rpm-x64, rpm-arm64 ]
   script:
     ->
       docker buildx imagetools create
@@ -67,9 +67,9 @@ build-library:
   parallel:
     matrix:
       - ARCH: amd64
-        IMAGE: [ rpm-x64, musl-x64 ]
+        IMAGE: [ rpm-x64 ]
       - ARCH: arm64
-        IMAGE: [ rpm-arm64, musl-arm64 ]
+        IMAGE: [ rpm-arm64 ]
   image: $CI_DOCKER_IMAGE_BASE/$IMAGE:$PROMOTION_TAG
   tags: [ "arch:$ARCH" ]
   variables:
@@ -77,8 +77,7 @@ build-library:
   script:
     - export INJECT_VERSION=$(<version)
     - cd preload_go
-    - if [[ $IMAGE == musl* ]]; then export MAKE_TARGET="build-rust-musl"; else export MAKE_TARGET=""; fi
-    - make $MAKE_TARGET
+    - make
     - cd ..
     - mkdir -p $ARCH/preload_go
     - cp -r preload_go/* $ARCH/preload_go

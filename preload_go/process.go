@@ -265,9 +265,10 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 			Os:       libraryrequirements.OsInfo{OS: runtime.GOOS, Arch: runtime.GOARCH, Libc: pi.Libc},
 		}
 
-		if !requirements.SupportedHost(requireArgs.Os) {
-			return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: IgnoreTypeLibraryRequirementsHost}
-		}
+		// TODO: Host checking is not used as musl version detection is not implemented
+		//if !requirements.SupportedHost(requireArgs.Os) {
+		//	return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: IgnoreTypeLibraryRequirementsHost}
+		//}
 
 		if ignore, _ := requirements.IgnoreCommand(requireArgs); ignore {
 			// TODO: use returned id as tag for telemetry?

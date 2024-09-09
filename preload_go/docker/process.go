@@ -74,11 +74,6 @@ func (p Processor) Run() error {
 		return p.RunRealRuntime(realRuntime)
 	}
 
-	if errors.Is(err, ErrNoLibgcc) {
-		p.Logger.Debug("skipping", zap.Error(err))
-		return p.RunRealRuntime(realRuntime)
-	}
-
 	if err != nil {
 		return err
 	}
@@ -194,7 +189,7 @@ func (p Processor) Process(ctx context.Context, spec specs.Spec) (specs.Spec, er
 	}
 
 	p.Logger.Debug("config updates", zap.Any("additionalVolumeMounts", configUpdate.AdditionalMounts), zap.Strings("newEnvs", security.FilterEnvs(configUpdate.NewEnvs)))
-	spec.Process.Env = configUpdate.NewEnvs
+	spec.Process.Env = mergeEnvs(spec.Process.Env, configUpdate.NewEnvs)
 	// only add in a mount if it isn't already in the list (avoid rewriting a read-write mount to a read-only mount)
 	type mountKey struct {
 		Source      string
@@ -217,6 +212,29 @@ func (p Processor) Process(ctx context.Context, spec specs.Spec) (specs.Spec, er
 	}
 
 	return spec, nil
+}
+
+func mergeEnvs(existing []string, newEnvs []string) []string {
+	envMap := make(map[string]string)
+	for _, v := range existing {
+		key, val, ok := strings.Cut(v, "=")
+		if !ok {
+			continue
+		}
+		envMap[key] = val
+	}
+	for _, v := range newEnvs {
+		key, val, ok := strings.Cut(v, "=")
+		if !ok {
+			continue
+		}
+		envMap[key] = val
+	}
+	envs := make([]string, 0, len(envMap))
+	for k, v := range envMap {
+		envs = append(envs, k+"="+v)
+	}
+	return envs
 }
 
 type ConfigUpdates struct {
