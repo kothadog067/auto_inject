@@ -19,11 +19,6 @@ import (
 	"github.com/datadog/preload_go/trace"
 )
 
-const (
-	// https://github.com/tklauser/go-sysconf/blob/main/sysconf_linux.go#L18-L25
-	_SYSTEM_CLK_TCK = 100
-)
-
 type ProcInfo struct {
 	CommandLine       []string
 	FileName          string
@@ -253,7 +248,7 @@ func sendToUnixSocket(socketPath string, traceBytes []byte) error {
 
 	resp, err := client.Do(req)
 	if err != nil {
-		return fmt.Errorf("Error sending request: %w:", err)
+		return fmt.Errorf("Error sending request: %w", err)
 	}
 	defer resp.Body.Close()
 	return nil

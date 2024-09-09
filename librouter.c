@@ -11,6 +11,10 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <errno.h>
+#include <time.h>
+#include <stdint.h>
+#include <inttypes.h>
+
 
 /*
  # Datadog LD_PRELOAD hook:
@@ -453,6 +457,148 @@ static void parse_and_set_envs(ctx_t *ctx, buf_t buf)
     }
 }
 
+char *get_parent_id() {
+    char *root_pid = getenv("DD_ROOT_PID");
+    if (root_pid == NULL) {
+        root_pid = (char *)"0";
+    }
+
+    pid_t parent_pid = getppid();
+    char parent_pid_str[21];
+    snprintf(parent_pid_str, sizeof(parent_pid_str), "%d", parent_pid);
+
+    if (strcmp(parent_pid_str, root_pid) == 0) {
+        return strdup("0");
+    } else {
+        return strdup(parent_pid_str);
+    }
+}
+
+void set_offset(ctx_t *ctx) {
+    struct timespec ts;
+    if (clock_gettime(CLOCK_REALTIME, &ts) != 0) {
+        debug_println(ctx, "failed to get current time");
+        return;
+    }
+    uint64_t now = (uint64_t)ts.tv_sec * 1000000000LL + ts.tv_nsec;
+
+    FILE *stat_file = fopen("/proc/self/stat", "r");
+    if (stat_file == NULL) {
+        debug_println(ctx, "failed to read proc/self/stat");
+        return;
+    }
+
+    char buffer[4096];
+    if (fgets(buffer, sizeof(buffer), stat_file) == NULL) {
+        debug_println(ctx, "failed to read content of proc/self/stat");
+        fclose(stat_file);
+        return;
+    }
+    fclose(stat_file);
+
+    char *stat_parts[64];
+    int i = 0;
+    char *token = strtok(buffer, " ");
+    while (token != NULL && i < 64) {
+        stat_parts[i++] = token;
+        token = strtok(NULL, " ");
+    }
+
+    uint64_t start_time_ticks;
+    if (sscanf(stat_parts[21], PRIu64, &start_time_ticks) != 1) {
+        debug_println(ctx, "failed to parse start time ticks");
+        return;
+    }
+
+    uint64_t clk_tck = (uint64_t)sysconf(_SC_CLK_TCK);
+    uint64_t offset = now - (start_time_ticks * 1000000000LL) / clk_tck;
+
+    char offset_str[32];
+    snprintf(offset_str, sizeof(offset_str), PRIu64, offset);
+    setenv("DD_OFFSET", offset_str, 1);
+
+    char clk_tck_str[32];
+    snprintf(clk_tck_str, sizeof(clk_tck_str), PRIu64, clk_tck);
+    setenv("DD_SC_CLK_TCK", clk_tck_str, 1);
+}
+
+void setup_trace_envs(ctx_t *ctx) {
+    if (getenv("DD_TRACE_PROCESS") == NULL) {
+        debug_println(ctx, "not enabling trace");
+        return;
+    }
+
+    if (getenv("DD_TRACE_ID") == NULL) {
+        uint64_t trace_id = (uint64_t)rand();
+        char trace_id_str[21];
+        snprintf(trace_id_str, sizeof(trace_id_str), PRIu64, trace_id);
+        setenv("DD_TRACE_ID", trace_id_str, 1);
+        debug_println(ctx, "setting_trace_id %s", trace_id_str);
+    }
+
+    if (getenv("DD_ROOT_PID") == NULL) {
+        pid_t parent_pid = getppid();
+        char parent_pid_str[21];
+        snprintf(parent_pid_str, sizeof(parent_pid_str), "%d", parent_pid);
+        setenv("DD_ROOT_PID", parent_pid_str, 1);
+        set_offset(ctx);
+	debug_println(ctx, "setting_root_pid %s", parent_pid_str);
+    }
+}
+
+#define INJECT_TRACE_CMD "trace"
+
+static void (*original_exit)(int status) = NULL;
+static void __attribute__((destructor)) close_datadog(void) {
+    pid_t pid = fork();
+
+    ctx_t ctx = {
+        .is_debug = 0,
+        .is_error = 0,
+        .error = NULL,
+    };
+
+    ctx.is_debug = is_debug();
+    if (pid < 0) {
+	debug_println(&ctx, "failed to fork");
+        exit(1);
+    } else if (pid == 0) {
+        
+        char *path = (char *)PROCESS_PATH;
+	char *args[3] = {
+            path,
+            (char *)INJECT_TRACE_CMD,
+            NULL,
+    };
+        if (execvp(args[0], args) < 0) {
+            perror("Exec failed");
+        debug_println(&ctx, "failed to exec");
+        return;
+	}
+    } else {
+        wait(NULL);
+        return;
+    }
+}
+
+static void original_exit_shim(int status) {
+    if (original_exit == NULL) {
+        // If we failed to grab the original _exit, we ultimately invoke the syscall
+        syscall(SYS_exit_group, status);
+    }
+    original_exit(status);
+}
+
+__attribute__((visibility("default")))
+void _exit(int status) {
+    close_datadog();
+    original_exit_shim(status);
+    // copied from https://git.musl-libc.org/cgit/musl/tree/src/exit/_Exit.c to avoid a warning because the function is marked as noreturn
+    for (;;) {
+        syscall(SYS_exit, status);
+    }
+}
+
 static void __attribute__((constructor)) init_datadog(void)
 {
     ctx_t ctx = {
@@ -490,145 +636,4 @@ static void __attribute__((constructor)) init_datadog(void)
         debug_println(&ctx, "%s", ctx.error ? ctx.error : "error is missing");
     }
     setup_trace_envs(&ctx);
-}
-
-void setup_trace_envs(ctx_t *ctx) {
-    if (getenv("DD_TRACE_PROCESS") == NULL) {
-        debug_println(&ctx, "not enabling trace");
-        return;
-    }
-
-    if (getenv("DD_TRACE_ID") == NULL) {
-        uint64_t trace_id = (uint64_t)rand();
-        char trace_id_str[21];
-        snprintf(trace_id_str, sizeof(trace_id_str), "%llu", trace_id);
-        setenv("DD_TRACE_ID", trace_id_str, 1);
-        debug_println(&ctx, "setting_trace_id %s", trace_id_str);
-    }
-
-    if (getenv("DD_ROOT_PID") == NULL) {
-        pid_t parent_pid = getppid();
-        char parent_pid_str[21];
-        snprintf(parent_pid_str, sizeof(parent_pid_str), "%d", parent_pid);
-        setenv("DD_ROOT_PID", parent_pid_str, 1);
-        set_offset(&ctx);
-	debug_println(&ctx, "setting_root_pid %s", parent_pid_str);
-    }
-}
-
-void set_offset(ctx_t *ctx) {
-    struct timespec ts;
-    if (clock_gettime(CLOCK_REALTIME, &ts) != 0) {
-        debug_println(&ctx, "failed to get current time");
-        return;
-    }
-    uint64_t now = (uint64_t)ts.tv_sec * 1000000000LL + ts.tv_nsec;
-
-    FILE *stat_file = fopen("/proc/self/stat", "r");
-    if (stat_file == NULL) {
-        debug_println(&ctx, "failed to read proc/self/stat");
-        return;
-    }
-
-    char buffer[4096];
-    if (fgets(buffer, sizeof(buffer), stat_file) == NULL) {
-        debug_println(&ctx, "failed to read content of proc/self/stat");
-        fclose(stat_file);
-        return;
-    }
-    fclose(stat_file);
-
-    char *stat_parts[64];
-    int i = 0;
-    char *token = strtok(buffer, " ");
-    while (token != NULL && i < 64) {
-        stat_parts[i++] = token;
-        token = strtok(NULL, " ");
-    }
-
-    uint64_t start_time_ticks;
-    if (sscanf(stat_parts[21], "%llu", &start_time_ticks) != 1) {
-        debug_println(&ctx, "failed to parse start time ticks");
-        return;
-    }
-
-    uint64_t clk_tck = (uint64_t)sysconf(_SC_CLK_TCK);
-    uint64_t offset = now - ((uint128_t)start_time_ticks * 1000000000LL) / clk_tck;
-
-    char offset_str[32];
-    snprintf(offset_str, sizeof(offset_str), "%llu", offset);
-    setenv("DD_OFFSET", offset_str, 1);
-
-    char clk_tck_str[32];
-    snprintf(clk_tck_str, sizeof(clk_tck_str), "%llu", clk_tck);
-    setenv("DD_SC_CLK_TCK", clk_tck_str, 1);
-}
-
-char *get_parent_id() {
-    char *root_pid = getenv("DD_ROOT_PID");
-    if (root_pid == NULL) {
-        root_pid = "0";
-    }
-
-    pid_t parent_pid = getppid();
-    char parent_pid_str[21];
-    snprintf(parent_pid_str, sizeof(parent_pid_str), "%d", parent_pid);
-
-    if (strcmp(parent_pid_str, root_pid) == 0) {
-        return strdup("0");
-    } else {
-        return strdup(parent_pid_str);
-    }
-}
-
-#define INJECT_TRACE_CMD "trace"
-
-static void __attribute__((destructor)) close_datadog(void) {
-    pid_t pid = fork();
-
-    ctx_t ctx = {
-        .is_debug = 0,
-        .is_error = 0,
-        .error = NULL,
-    };
-
-    ctx.is_debug = is_debug();
-    if (pid < 0) {
-	debug_println(&ctx, "failed to fork");
-        exit(1);
-    } else if (pid == 0) {
-        
-        char *path = (char *)PROCESS_PATH;
-	char *args[3] = {
-            path,
-            (char *)INJECT_TRACE_CMD,
-            NULL,
-    };
-        if (execvp(args[0], args) < 0) {
-            perror("Exec failed");
-        debug_println(&ctx, "failed to exec");
-        return;
-	}
-    } else {
-        wait(NULL);
-        return;
-    }
-}	
-
-static void original_exit_shim(int status) {
-    if (original_exit == NULL) {
-        // If we failed to grab the original _exit, we ultimately invoke the syscall
-        syscall(SYS_exit_group, status);
-    }
-    original_exit(status);
-}
-
-__attribute__((visibility("default")))
-void _exit(int status) {
-    close_datadog();
-    original_exit_shim(status);
-    // copied from https://git.musl-libc.org/cgit/musl/tree/src/exit/_Exit.c to avoid a warning because the function is marked as noreturn
-    for (;;) {
-        syscall(SYS_exit, status);
-    }
 }
