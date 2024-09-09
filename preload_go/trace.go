@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io/ioutil"
 	"net"
 	"net/http"
 	"os"
@@ -161,6 +162,23 @@ func getInt64FromEnv(varName string) (int64, error) {
 	return strconv.ParseInt(id, 10, 64)
 }
 
+func bestEffortParentID() (uint64, error) {
+	statPath := fmt.Sprintf("/proc/%d/stat", os.Getppid())
+	statData, err := ioutil.ReadFile(statPath)
+	if err != nil {
+		return 0, fmt.Errorf("Error reading stat file: %v\n", err)
+	}
+	fields := strings.Fields(string(statData))
+	if len(fields) < 4 {
+		return 0, fmt.Errorf("Invalid stat file format")
+	}
+	gppid, err := strconv.Atoi(fields[3])
+	if err != nil {
+		return 0, fmt.Errorf("Error parsing parent process id: %v\n", err)
+	}
+	return uint64(gppid), nil
+}
+
 func TraceCmd(args []string, logger *zap.Logger) error {
 	logger.Debug("env", zap.Any("env", security.FilterEnvs(os.Environ())))
 	traceId, err := getUint64FromEnv("DD_TRACE_ID")
@@ -169,7 +187,10 @@ func TraceCmd(args []string, logger *zap.Logger) error {
 	}
 	parentId, err := getUint64FromEnv("DD_PARENT_PID")
 	if err != nil {
-		return err
+		parentId, err = bestEffortParentID()
+		if err != nil {
+			return err
+		}
 	}
 	startOffset, err := getInt64FromEnv("DD_OFFSET")
 	if err != nil {
