@@ -1,0 +1,4 @@
+---
+fixes:
+  - |
+    Fix an issue where an incorrect path was preventing injection from occuring in Kubernetes.
