@@ -1,6 +1,7 @@
 FROM public.ecr.aws/docker/library/alpine:latest
 
 ARG INJECT_VERSION
+RUN test -n "$INJECT_VERSION" || (echo "INJECT_VERSION not set" && false)
 
 RUN mkdir -p /opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}
 RUN mkdir -p /tmp/sources
