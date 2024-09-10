@@ -92,7 +92,8 @@ type InjectionConfig struct {
 	//  - the short name of an image without version
 	//
 	// An image that doesn't match any list configuration uses the default config.
-	ImageConfigs []NamedConfig `yaml:"image_configs"`
+	ImageConfigs      []NamedConfig `yaml:"image_configs"`
+	ServiceNameSource string        `yaml:"service_name_source"`
 }
 
 func getDefaultConfig() InjectionConfig {

@@ -25,6 +25,7 @@ const (
 	pythonIgnoredArgs = "DD_PYTHON_IGNORED_ARGS"
 	phpIgnoredArgs    = "DD_PHP_IGNORED_ARGS"
 	generateDDService = "DD_GENERATE_DD_SERVICE"
+	serviceNameSource = "DD_SERVICE_NAME_SOURCE"
 )
 
 const processMaxRunTime = time.Second * 1
@@ -102,6 +103,9 @@ func main() {
 		if generate, err := strconv.ParseBool(val); err == nil {
 			cfg.GenerateDDService = generate
 		}
+	}
+	if val, ok := os.LookupEnv(serviceNameSource); ok {
+		cfg.ServiceNameSource = val
 	}
 
 	logger, err := preload_go.ConfigureLogger(cfg)

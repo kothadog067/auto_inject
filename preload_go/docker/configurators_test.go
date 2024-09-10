@@ -45,6 +45,10 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 
 	var mounts []specs.Mount
 
+	mounts = append(mounts,
+		specs.Mount{Destination: "/etc/ld.so.preload", Type: "none", Source: preload_go.BinaryInstallPath + "/ld.so.preload", Options: []string{"bind", "ro"}},
+	)
+
 	if _, err := os.Stat(preload_go.DebRPMBasePath); err == nil {
 		mounts = append(mounts, specs.Mount{
 			Destination: preload_go.DebRPMBasePath,
@@ -94,10 +98,6 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 			Options:     []string{"bind"}},
 		)
 	}
-
-	mounts = append(mounts,
-		specs.Mount{Destination: "/etc/ld.so.preload", Type: "none", Source: preload_go.BinaryInstallPath + "/ld.so.preload", Options: []string{"bind", "ro"}},
-	)
 
 	expectedCu := ConfigUpdates{
 		NewEnvs:          envs,

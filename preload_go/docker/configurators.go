@@ -47,10 +47,11 @@ func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars 
 		fileName = args[0]
 	}
 	pi := preload_go.ProcessInfo{
-		FileName: fileName,
-		Args:     args,
-		Envs:     envVars,
-		FindFile: findFile,
+		FileName:          fileName,
+		Args:              args,
+		Envs:              envVars,
+		FindFile:          findFile,
+		ServiceNameSource: d.Cfg.ServiceNameSource,
 	}
 	props, err := d.ConfigPropsFinder.FindEnvAndService(pi)
 	if err != nil {
