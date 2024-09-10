@@ -494,6 +494,14 @@ static void __attribute__((constructor)) init_datadog(void)
         .error = NULL,
     };
 
+    ctx.is_debug = is_debug();
+    debug_println(&ctx, "debug flag set, running injection");
+    if (!is_enabled())
+    {
+        debug_println(&ctx, "disabled flag set, not injecting");
+        return;
+    }
+
     static __typeof(dlsym) *dlsym_ptr = &dlsym;
     if (dlsym_ptr != NULL)
     {
@@ -509,16 +517,10 @@ static void __attribute__((constructor)) init_datadog(void)
         {
             debug_println(&ctx, "no glibc version");
         }
-    } else {
-        debug_println(&ctx, "dlsym not found");
     }
-
-    ctx.is_debug = is_debug();
-    debug_println(&ctx, "debug flag set, running injection");
-    if (!is_enabled())
+    else
     {
-        debug_println(&ctx, "disabled flag set, not injecting");
-        return;
+        debug_println(&ctx, "dlsym not found");
     }
 
     open_process_tracking_file(&ctx);
