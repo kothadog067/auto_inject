@@ -3,7 +3,7 @@ set_install_path() {
         if [ -z "${INJECT_VERSION}" ]; then
             return 1
         else
-            export INSTALL_PATH="/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}"
+            export INSTALL_PATH="/opt/datadog-packages/datadog-apm-inject/stable"
         fi
 	fi
     return 0
