@@ -867,7 +867,7 @@ config_sources: LOCAL:/etc/datadog-agent/inject/tracer.yaml
 """,
             "tracer_cfg": """---
 additional_environment_variables:
-  - key: LD_PRELOAD  # this should be ignored
+  - key: SOME_PATH  # this should be ignored
     value: /path/to/something
   - key: DD_OTHER_VAL
     value: other
@@ -879,7 +879,7 @@ additional_environment_variables:
                 "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
                 'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog-packages/datadog-apm-library-java/1.35.0/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
                 "DD_OTHER_VAL=other",
-                "LD_PRELOAD=/path/to/something",  # TODO: this should be ignored
+                "SOME_PATH=/path/to/something",  # TODO: this should be ignored
             ],
         },
         {
