@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 
 	"go.uber.org/zap"
@@ -59,6 +60,10 @@ func HandleEntryPointTelemetry(logger *zap.Logger, tc *TelemetryClient, args []s
 		return err
 	}
 
+	if err = writeTelemetryProcessInfo(&payload); err != nil {
+		logger.Debug("writing telemetry to process info", zap.Error(err))
+	}
+
 	rt := []string{
 		fmt.Sprintf("runtime_name:%s", payload.Metadata.RuntimeName),
 		fmt.Sprintf("runtime_version:%s", payload.Metadata.RuntimeVersion),
@@ -78,6 +83,20 @@ func HandleEntryPointTelemetry(logger *zap.Logger, tc *TelemetryClient, args []s
 	if err != nil {
 		logger.Error("error sending entrypoint telemetry", zap.Error(err))
 		return err
+	}
+	return nil
+}
+
+func writeTelemetryProcessInfo(telemetry *LibraryEntryPointTelemetry) error {
+	injectInfoFile, err := getParentInjectInfoFile(os.Getppid())
+	if err != nil {
+		return fmt.Errorf("finding inject info file: %w", err)
+	}
+	defer injectInfoFile.Close()
+
+	err = trackGuardrailsOutput(injectInfoFile, telemetry)
+	if err != nil {
+		return fmt.Errorf("writing guardrail output to process info file: %w", err)
 	}
 	return nil
 }

@@ -281,5 +281,5 @@ func getParentInjectInfoFile(ppid int) (*os.File, error) {
 	if injectInfoPath == "" {
 		return nil, fmt.Errorf("failed to find the inject info file in the parent open FDs")
 	}
-	return os.OpenFile(injectInfoPath, os.O_WRONLY|os.O_TRUNC, 0)
+	return os.OpenFile(injectInfoPath, os.O_WRONLY|os.O_APPEND, 0)
 }
