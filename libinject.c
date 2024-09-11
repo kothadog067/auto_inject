@@ -9,6 +9,7 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <errno.h>
+#include <limits.h>
 
 /*
  # Datadog LD_PRELOAD hook:
@@ -420,15 +421,21 @@ static u_int64_t read_null_terminated_str(ctx_t *ctx, buf_t buf, u_int64_t offse
 //
 // Encoder code in here:
 // https://github.com/DataDog/auto_inject/blob/c3c06774eb0ad2340565983429cad2407ecc3f1e/preload_go/inject.go#L134-L154
-static void parse_and_set_envs(ctx_t *ctx, buf_t buf)
+//
+// If the output is not correctly formatted, we will set the error flag and return.
+//
+// If a variable is found which requires re-exec to be performed, returns 1, otherwise returns 0
+static int parse_and_set_envs(ctx_t *ctx, buf_t buf)
 {
     u_int64_t offset = 0;
     u_int64_t array_len = 0;
+    int need_execv = 0;
+
     // Read the number of envs in the list
     offset = decode_u64(ctx, buf, offset, &array_len);
     if (ctx->is_error)
     {
-        return;
+        return need_execv;
     }
     for (u_int64_t i = 0; i < array_len; i++)
     {
@@ -437,18 +444,164 @@ static void parse_and_set_envs(ctx_t *ctx, buf_t buf)
         offset = read_null_terminated_str(ctx, buf, offset, &key_buf);
         if (ctx->is_error)
         {
-            return;
+            return need_execv;
         }
         offset = read_null_terminated_str(ctx, buf, offset, &value_buf);
         if (ctx->is_error)
         {
-            return;
+            return need_execv;
         }
 
         // This is valid because read_null_terminated_str ensures
         // that there is a null-terminator at the end of the key and value
         setenv(key_buf.data, value_buf.data, 1);
+        if (strcmp(key_buf.data, "LD_PRELOAD") == 0)
+        {
+            // We need to re-exec to set the LD_PRELOAD value
+            need_execv = 1;
+        }
     }
+
+    return need_execv;
+}
+
+char** read_cmdline_into_argv(ctx_t *ctx) {
+    FILE *fp = fopen("/proc/self/cmdline", "rb");
+    if (!fp) {
+        ctx->is_error = 1;
+        ctx->error = "failed to read /proc/self/cmdline";
+        return NULL;
+    }
+
+    // We don't know how long the args will be, so need to expand the buffer dynamically
+    // We start with a buffer of 1024 bytes
+    size_t buffer_size = 1024;
+    char *buffer = (char *)malloc(buffer_size * sizeof(char));
+    if (!buffer) {
+        ctx->is_error = 1;
+        ctx->error = "failed to malloc for reading /proc/self/cmdline";
+        fclose(fp);
+        return NULL;
+    }
+
+    size_t length = 0;
+    size_t bytes_read;
+
+    while ((bytes_read = fread(buffer + length, sizeof(char), buffer_size - length, fp)) > 0) {
+        length += bytes_read;
+
+        // If the buffer is full, resize it
+        if (length == buffer_size) {
+            buffer_size *= 2; // Double the buffer size
+            char *new_buffer = realloc(buffer, buffer_size);
+            if (!new_buffer) {
+                ctx->is_error = 1;
+                ctx->error = "failed to resize malloc for reading /proc/self/cmdline";
+                fclose(fp);
+                return NULL;
+            }
+            buffer = new_buffer;
+        }
+    }
+
+    if (ferror(fp)) {
+        ctx->is_error = 1;
+        ctx->error = "error reading /proc/self/cmdline";
+        fclose(fp);
+        return NULL;
+    }
+
+    fclose(fp);
+
+    if(buffer_size == length) {
+        // we still need one more byte for the null terminator
+        // so this is irritating but we need to resize the buffer
+        buffer_size++;
+        char *new_buffer = realloc(buffer, buffer_size);
+        if (!new_buffer) {
+            ctx->is_error = 1;
+            ctx->error = "failed to resize malloc for appending null char to /proc/self/cmdline";
+            return NULL;
+        }
+        buffer = new_buffer;
+    }
+
+    // Ensure the buffer is null-terminated
+    buffer[length] = '\0';
+
+    // Count the number of arguments
+    size_t argc = 0;
+    for (size_t i = 0; i < length; i++) {
+        if (buffer[i] == '\0') {
+            argc++;
+        }
+    }
+
+    // Allocate the argv array (including an extra for the null terminator
+    char **argv = (char **)malloc((argc + 1) * sizeof(char *));
+    if (!argv) {
+        ctx->is_error = 1;
+        ctx->error = "failed to malloc creating argv of /proc/self/cmdline";
+        free(buffer);
+        return NULL;
+    }
+
+    // Fill the argv array with pointers to the arguments
+    argv[0] = buffer;
+    size_t arg_idx = 1;
+
+    // We use length-1 because we know the final byte is a null terminator
+    // and we don't want to count that as an argument
+    for (size_t i = 0; arg_idx < argc && i < length - 1; i++) {
+        if (buffer[i] == '\0') {
+            // set the next argument pointer to the address of the _next_ byte
+            // (i.e. the start of the next argument)
+            argv[arg_idx] = &buffer[i + 1];
+            arg_idx++;
+        }
+    }
+
+    if (arg_idx != argc) {
+        ctx->is_error = 1;
+        ctx->error = "failed to parse /proc/self/cmdline";
+        free(buffer);
+        free(argv);
+        return NULL;
+    }
+
+    argv[argc] = NULL;
+
+    return argv;
+}
+
+static void execv_self(ctx_t *ctx, char *pid)
+{
+    debug_println(ctx, "re-exec required");
+    setenv("DD_INTERNAL_FORCE_EXEC", pid, 1);
+
+    char path[PATH_MAX];
+
+    // Read the executable path
+    ssize_t len = readlink("/proc/self/exe", path, sizeof(path) - 1);
+    if (len == -1) {
+        ctx->is_error = 1;
+        ctx->error = "failed to read /proc/self/exe";
+        return;
+    }
+    path[len] = '\0';
+
+    // Read the command-line arguments
+    char **argv = read_cmdline_into_argv(ctx);
+
+    if(!argv) {
+        return;
+    }
+
+    execv(path, argv);
+
+    // If execv returns, there was an error
+     ctx->is_error = 1;
+     ctx->error = "returned from execv re-execution";
 }
 
 static void __attribute__((constructor)) init_datadog(void)
@@ -467,6 +620,18 @@ static void __attribute__((constructor)) init_datadog(void)
         return;
     }
 
+    // If we have to re-execute with execv, then we set this variable
+    // to the pid of the current process. Check here to avoid recursion
+    char pid[20];
+    sprintf(pid, "%d", getpid());
+    const char *force_exec_env = getenv("DD_INTERNAL_FORCE_EXEC");
+
+    if (force_exec_env != NULL && strcmp(force_exec_env, pid) == 0)
+    {
+        debug_println(&ctx, "re-execution of library, not re-injecting");
+        return;
+    }
+
     char processing_out_buf[PROCESSING_OUT_BUF_SIZE] = {0};
     buf_t processing_out = {
         .data = processing_out_buf,
@@ -481,7 +646,13 @@ static void __attribute__((constructor)) init_datadog(void)
         return;
     }
 
-    parse_and_set_envs(&ctx, processing_out);
+    int need_execv = parse_and_set_envs(&ctx, processing_out);
+
+    if (need_execv == 1)
+    {
+        execv_self(&ctx, pid);
+    }
+
     if (ctx.is_error)
     {
         debug_println(&ctx, "error while setting envs");
