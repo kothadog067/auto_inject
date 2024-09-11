@@ -893,6 +893,109 @@ func Test_mergedEnvVars(t *testing.T) {
 			},
 			err: fmt.Errorf("env var FOO is too long to merge"),
 		},
+		{
+			name: "single merge prepend",
+			envs: []string{"FOO=BAR", "OTHER=VAL"},
+			toMerge: []envValMerge{
+				{
+					Name:    "FOO",
+					Val:     "BAZ",
+					Sep:     ":",
+					Prepend: true,
+				},
+			},
+			result: []string{"FOO=BAZ:BAR"},
+		},
+		{
+			name: "double merge prepend",
+			envs: []string{"FOO=BAR", "OTHER=VAL"},
+			toMerge: []envValMerge{
+				{
+					Name:    "FOO",
+					Val:     "BAZ",
+					Sep:     ":",
+					Prepend: true,
+				},
+				{
+					Name:    "OTHER",
+					Val:     "VAL2",
+					Sep:     ",",
+					Prepend: true,
+				},
+			},
+			result: []string{"FOO=BAZ:BAR", "OTHER=VAL2,VAL"},
+		},
+		{
+			name: "double merge mixed prepend",
+			envs: []string{"FOO=BAR", "OTHER=VAL"},
+			toMerge: []envValMerge{
+				{
+					Name:    "FOO",
+					Val:     "BAZ",
+					Sep:     ":",
+					Prepend: true,
+				},
+				{
+					Name:    "OTHER",
+					Val:     "VAL2",
+					Sep:     ",",
+					Prepend: false,
+				},
+			},
+			result: []string{"FOO=BAZ:BAR", "OTHER=VAL,VAL2"},
+		},
+		{
+			name: "repeat value prepend",
+			envs: []string{"FOO=BAR", "FOO=BAZ"},
+			toMerge: []envValMerge{
+				{
+					Name:    "FOO",
+					Val:     "ZAP",
+					Sep:     ":",
+					Prepend: true,
+				},
+			},
+			result: []string{"FOO=ZAP:BAR", "FOO=ZAP:BAZ"},
+		},
+		{
+			name: "replace value prepend",
+			envs: []string{"FOO=BAR"},
+			toMerge: []envValMerge{
+				{
+					Name:    "FOO",
+					Val:     "ZAP",
+					Replace: true,
+					Prepend: true,
+				},
+			},
+			result: []string{"FOO=ZAP"},
+		},
+		{
+			name: "replace value multi prepend",
+			envs: []string{"FOO=BAR", "FOO=BAZ"},
+			toMerge: []envValMerge{
+				{
+					Name:    "FOO",
+					Val:     "ZAP",
+					Replace: true,
+					Prepend: true,
+				},
+			},
+			result: []string{"FOO=ZAP"},
+		},
+		{
+			name: "val too long prepend",
+			envs: []string{"FOO=BAR"},
+			toMerge: []envValMerge{
+				{
+					Name:    "FOO",
+					Val:     strings.Repeat("A", 1000),
+					MaxLen:  1000,
+					Prepend: true,
+				},
+			},
+			err: fmt.Errorf("env var FOO is too long to merge"),
+		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
