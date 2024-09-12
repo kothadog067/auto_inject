@@ -54,6 +54,8 @@
 
 #define PROCESS_CMD_TIMEOUT_EXIT_CODE 52
 
+#define DD_FORCE_EXECV_ENVAR "DD_INTERNAL_FORCE_EXECV"
+
 typedef struct ctx_t
 {
     // debug flag
@@ -435,7 +437,7 @@ static int parse_and_set_envs(ctx_t *ctx, buf_t buf)
     offset = decode_u64(ctx, buf, offset, &array_len);
     if (ctx->is_error)
     {
-        return need_execv;
+        return -1;
     }
     for (u_int64_t i = 0; i < array_len; i++)
     {
@@ -444,12 +446,12 @@ static int parse_and_set_envs(ctx_t *ctx, buf_t buf)
         offset = read_null_terminated_str(ctx, buf, offset, &key_buf);
         if (ctx->is_error)
         {
-            return need_execv;
+            return -1;
         }
         offset = read_null_terminated_str(ctx, buf, offset, &value_buf);
         if (ctx->is_error)
         {
-            return need_execv;
+            return -1;
         }
 
         // This is valid because read_null_terminated_str ensures
@@ -465,119 +467,10 @@ static int parse_and_set_envs(ctx_t *ctx, buf_t buf)
     return need_execv;
 }
 
-char** read_cmdline_into_argv(ctx_t *ctx) {
-    FILE *fp = fopen("/proc/self/cmdline", "rb");
-    if (!fp) {
-        ctx->is_error = 1;
-        ctx->error = "failed to read /proc/self/cmdline";
-        return NULL;
-    }
-
-    // We don't know how long the args will be, so need to expand the buffer dynamically
-    // We start with a buffer of 1024 bytes
-    size_t buffer_size = 1024;
-    char *buffer = (char *)malloc(buffer_size * sizeof(char));
-    if (!buffer) {
-        ctx->is_error = 1;
-        ctx->error = "failed to malloc for reading /proc/self/cmdline";
-        fclose(fp);
-        return NULL;
-    }
-
-    size_t length = 0;
-    size_t bytes_read;
-
-    while ((bytes_read = fread(buffer + length, sizeof(char), buffer_size - length, fp)) > 0) {
-        length += bytes_read;
-
-        // If the buffer is full, resize it
-        if (length == buffer_size) {
-            buffer_size *= 2; // Double the buffer size
-            char *new_buffer = realloc(buffer, buffer_size);
-            if (!new_buffer) {
-                ctx->is_error = 1;
-                ctx->error = "failed to resize malloc for reading /proc/self/cmdline";
-                fclose(fp);
-                return NULL;
-            }
-            buffer = new_buffer;
-        }
-    }
-
-    if (ferror(fp)) {
-        ctx->is_error = 1;
-        ctx->error = "error reading /proc/self/cmdline";
-        fclose(fp);
-        return NULL;
-    }
-
-    fclose(fp);
-
-    if(buffer_size == length) {
-        // we still need one more byte for the null terminator
-        // so this is irritating but we need to resize the buffer
-        buffer_size++;
-        char *new_buffer = realloc(buffer, buffer_size);
-        if (!new_buffer) {
-            ctx->is_error = 1;
-            ctx->error = "failed to resize malloc for appending null char to /proc/self/cmdline";
-            return NULL;
-        }
-        buffer = new_buffer;
-    }
-
-    // Ensure the buffer is null-terminated
-    buffer[length] = '\0';
-
-    // Count the number of arguments
-    size_t argc = 0;
-    for (size_t i = 0; i < length; i++) {
-        if (buffer[i] == '\0') {
-            argc++;
-        }
-    }
-
-    // Allocate the argv array (including an extra for the null terminator
-    char **argv = (char **)malloc((argc + 1) * sizeof(char *));
-    if (!argv) {
-        ctx->is_error = 1;
-        ctx->error = "failed to malloc creating argv of /proc/self/cmdline";
-        free(buffer);
-        return NULL;
-    }
-
-    // Fill the argv array with pointers to the arguments
-    argv[0] = buffer;
-    size_t arg_idx = 1;
-
-    // We use length-1 because we know the final byte is a null terminator
-    // and we don't want to count that as an argument
-    for (size_t i = 0; arg_idx < argc && i < length - 1; i++) {
-        if (buffer[i] == '\0') {
-            // set the next argument pointer to the address of the _next_ byte
-            // (i.e. the start of the next argument)
-            argv[arg_idx] = &buffer[i + 1];
-            arg_idx++;
-        }
-    }
-
-    if (arg_idx != argc) {
-        ctx->is_error = 1;
-        ctx->error = "failed to parse /proc/self/cmdline";
-        free(buffer);
-        free(argv);
-        return NULL;
-    }
-
-    argv[argc] = NULL;
-
-    return argv;
-}
-
 static void execv_self(ctx_t *ctx, char *pid)
 {
     debug_println(ctx, "re-exec required");
-    setenv("DD_INTERNAL_FORCE_EXEC", pid, 1);
+    setenv(DD_FORCE_EXECV_ENVAR, pid, 1);
 
     char path[PATH_MAX];
 
@@ -591,12 +484,65 @@ static void execv_self(ctx_t *ctx, char *pid)
     path[len] = '\0';
 
     // Read the command-line arguments
-    char **argv = read_cmdline_into_argv(ctx);
-
-    if(!argv) {
+    // Create a buffer to hold the whole command line,
+    // plus a potential trailing null terminator
+    char buffer[sysconf(_SC_ARG_MAX) + 1];
+    FILE *fp = fopen("/proc/self/cmdline", "rb");
+    if (!fp) {
+        ctx->is_error = 1;
+        ctx->error = "failed to open /proc/self/cmdline";
         return;
     }
 
+    size_t args_length = fread(buffer, sizeof(char), sizeof(buffer) - 1, fp);
+    if (args_length == 0 && ferror(fp)) {
+        ctx->is_error = 1;
+        ctx->error = "failed to read /proc/self/cmdline";
+        fclose(fp);
+        return;
+    }
+
+    fclose(fp);
+
+    // Ensure the buffer is null-terminated
+    buffer[args_length] = '\0';
+
+    // Build the argv array
+
+    // Count the number of arguments
+    size_t argc = 0;
+    for (size_t i = 0; i < args_length; i++) {
+        if (buffer[i] == '\0') {
+            argc++;
+        }
+    }
+
+    // Allocate the argv array (including an extra for the null terminator)
+    char *argv[argc + 1];
+
+    // Fill the argv array with pointers to the arguments
+    argv[0] = buffer;
+    size_t argv_idx = 1;
+
+    for (size_t i = 0; argv_idx < argc && i < args_length; i++) {
+        if (buffer[i] == '\0') {
+            // set the next argument pointer to the address of the _next_ byte
+            // (i.e. the start of the next argument)
+            argv[argv_idx] = &buffer[i + 1];
+            argv_idx++;
+        }
+    }
+
+    // This shouldn't happen, something weird happened
+    if (argv_idx != argc) {
+        ctx->is_error = 1;
+        ctx->error = "failed to parse /proc/self/cmdline";
+        return;
+    }
+
+    argv[argc] = NULL;
+
+    // Run the rexec
     execv(path, argv);
 
     // If execv returns, there was an error
@@ -622,9 +568,9 @@ static void __attribute__((constructor)) init_datadog(void)
 
     // If we have to re-execute with execv, then we set this variable
     // to the pid of the current process. Check here to avoid recursion
-    char pid[20];
+    char pid[8];
     sprintf(pid, "%d", getpid());
-    const char *force_exec_env = getenv("DD_INTERNAL_FORCE_EXEC");
+    const char *force_exec_env = getenv(DD_FORCE_EXECV_ENVAR);
 
     if (force_exec_env != NULL && strcmp(force_exec_env, pid) == 0)
     {
@@ -648,7 +594,7 @@ static void __attribute__((constructor)) init_datadog(void)
 
     int need_execv = parse_and_set_envs(&ctx, processing_out);
 
-    if (need_execv == 1)
+    if (!ctx.is_error && need_execv == 1)
     {
         execv_self(&ctx, pid);
     }
