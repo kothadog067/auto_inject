@@ -21,7 +21,7 @@ import (
 	"github.com/valyala/fastjson"
 )
 
-func mergeEnvVar(env string, val string, sep string, maxlen int) (string, error) {
+func mergeEnvVar(env string, val string, sep string, maxlen int, prepend bool) (string, error) {
 	name, oldVal, _ := strings.Cut(env, "=")
 	if name == "" {
 		return env, nil
@@ -29,7 +29,13 @@ func mergeEnvVar(env string, val string, sep string, maxlen int) (string, error)
 	if maxlen > 0 && len(oldVal)+len(sep)+len(val) > maxlen {
 		return "", fmt.Errorf("env var %s is too long to merge", name)
 	}
-	newValue := fmt.Sprintf("%s%s%s", oldVal, sep, val)
+	var newValue string
+	if prepend {
+		newValue = fmt.Sprintf("%s%s%s", val, sep, oldVal)
+
+	} else {
+		newValue = fmt.Sprintf("%s%s%s", oldVal, sep, val)
+	}
 	return fmt.Sprintf("%s=%s", name, newValue), nil
 }
 
@@ -37,6 +43,8 @@ type envValMerge struct {
 	Name, Val, Sep string
 	// if true, replace the value entirely if it already exists, rather than merging
 	Replace bool
+	// if true, prepend the new value to the existing value, rather than appending
+	Prepend bool
 	MaxLen  int
 }
 
@@ -46,7 +54,7 @@ func mergedEnvVars(envs []string, toMerge []envValMerge) ([]string, error) {
 		found := false
 		for _, env := range envs {
 			if !v.Replace && strings.HasPrefix(env, v.Name+"=") {
-				m, err := mergeEnvVar(env, v.Val, v.Sep, v.MaxLen)
+				m, err := mergeEnvVar(env, v.Val, v.Sep, v.MaxLen, v.Prepend)
 				if err != nil {
 					return nil, err
 				}
