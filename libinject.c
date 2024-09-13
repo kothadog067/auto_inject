@@ -437,7 +437,7 @@ static int parse_and_set_envs(ctx_t *ctx, buf_t buf)
     offset = decode_u64(ctx, buf, offset, &array_len);
     if (ctx->is_error)
     {
-        return -1;
+        return 0;
     }
     for (u_int64_t i = 0; i < array_len; i++)
     {
@@ -446,12 +446,12 @@ static int parse_and_set_envs(ctx_t *ctx, buf_t buf)
         offset = read_null_terminated_str(ctx, buf, offset, &key_buf);
         if (ctx->is_error)
         {
-            return -1;
+            return 0;
         }
         offset = read_null_terminated_str(ctx, buf, offset, &value_buf);
         if (ctx->is_error)
         {
-            return -1;
+            return 0;
         }
 
         // This is valid because read_null_terminated_str ensures
@@ -477,27 +477,26 @@ static void execv_self(ctx_t *ctx, char *pid)
     // Read the executable path
     ssize_t len = readlink("/proc/self/exe", path, sizeof(path) - 1);
     if (len == -1) {
-        ctx->is_error = 1;
-        ctx->error = "failed to read /proc/self/exe";
+        ctx_set_errno(ctx);
         return;
     }
     path[len] = '\0';
 
     // Read the command-line arguments
-    // Create a buffer to hold the whole command line,
-    // plus a potential trailing null terminator
-    char buffer[sysconf(_SC_ARG_MAX) + 1];
     FILE *fp = fopen("/proc/self/cmdline", "rb");
     if (!fp) {
-        ctx->is_error = 1;
-        ctx->error = "failed to open /proc/self/cmdline";
+        ctx_set_errno(ctx);
         return;
     }
 
-    size_t args_length = fread(buffer, sizeof(char), sizeof(buffer) - 1, fp);
-    if (args_length == 0 && ferror(fp)) {
-        ctx->is_error = 1;
-        ctx->error = "failed to read /proc/self/cmdline";
+    // Create a buffer to hold the whole command line,
+    // plus a potential trailing null terminator
+    size_t buffer_size = (sysconf(_SC_ARG_MAX) + 1);
+    char *buffer = (char *)malloc(buffer_size);
+
+    size_t args_length = fread(buffer, sizeof(char), buffer_size - 1, fp);
+    if (ferror(fp)) {
+        ctx_set_errno(ctx);
         fclose(fp);
         return;
     }
@@ -518,7 +517,7 @@ static void execv_self(ctx_t *ctx, char *pid)
     }
 
     // Allocate the argv array (including an extra for the null terminator)
-    char *argv[argc + 1];
+    char **argv = (char **)malloc((argc + 1) * sizeof(char *));
 
     // Fill the argv array with pointers to the arguments
     argv[0] = buffer;
@@ -537,8 +536,11 @@ static void execv_self(ctx_t *ctx, char *pid)
     if (argv_idx != argc) {
         ctx->is_error = 1;
         ctx->error = "failed to parse /proc/self/cmdline";
+        free(argv);
+        free(buffer);
         return;
     }
+
 
     argv[argc] = NULL;
 
@@ -548,6 +550,8 @@ static void execv_self(ctx_t *ctx, char *pid)
     // If execv returns, there was an error
      ctx->is_error = 1;
      ctx->error = "returned from execv re-execution";
+    free(argv);
+    free(buffer);
 }
 
 static void __attribute__((constructor)) init_datadog(void)
@@ -575,6 +579,7 @@ static void __attribute__((constructor)) init_datadog(void)
     if (force_exec_env != NULL && strcmp(force_exec_env, pid) == 0)
     {
         debug_println(&ctx, "re-execution of library, not re-injecting");
+        unsetenv(DD_FORCE_EXECV_ENVAR);
         return;
     }
 
@@ -594,14 +599,21 @@ static void __attribute__((constructor)) init_datadog(void)
 
     int need_execv = parse_and_set_envs(&ctx, processing_out);
 
-    if (!ctx.is_error && need_execv == 1)
+    if (ctx.is_error)
+    {
+        debug_println(&ctx, "error while setting envs");
+        debug_println(&ctx, "%s", ctx.error ? ctx.error : "error is missing");
+        return;
+    }
+    
+    if (need_execv == 1)
     {
         execv_self(&ctx, pid);
     }
 
     if (ctx.is_error)
     {
-        debug_println(&ctx, "error while setting envs");
+        debug_println(&ctx, "error while re-executing with execv");
         debug_println(&ctx, "%s", ctx.error ? ctx.error : "error is missing");
     }
 }
