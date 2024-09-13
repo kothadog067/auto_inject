@@ -152,7 +152,7 @@ func (p ServiceNameSourceParser) evaluate() string {
 				return val
 			}
 		}
-	case "prop":
+	case "java_prop":
 		for _, v := range p.Args {
 			if strings.HasPrefix(v, "-D") {
 				name, val, _ := strings.Cut(v[2:], "=")

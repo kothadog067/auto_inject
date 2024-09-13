@@ -855,14 +855,14 @@ func TestServiceNameSourceParser_evaluate(t *testing.T) {
 			name:              "prop_no_match",
 			args:              []string{"java", "-jar", "Foo.jar"},
 			env:               []string{"X=1", "DD_SOMETHING=asdf"},
-			serviceNameSource: "prop:my.name",
+			serviceNameSource: "java_prop:my.name",
 			result:            "",
 		},
 		{
 			name:              "prop_match",
 			args:              []string{"java", "-jar", "Foo.jar", "-Dmy.name=test"},
 			env:               []string{"X=1", "DD_SOMETHING=asdf", "MY_NAME=test2"},
-			serviceNameSource: "prop:my.name",
+			serviceNameSource: "java_prop:my.name",
 			result:            "test",
 		},
 		{
