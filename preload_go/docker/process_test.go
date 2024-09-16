@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/opencontainers/runtime-spec/specs-go"
@@ -235,6 +236,28 @@ func TestProcessor_Process(t *testing.T) {
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			spec, err := p.Process(context.Background(), d.inSpec)
+			if !slices.Contains(d.inSpec.Process.Env, "DD_INSTRUMENT_SERVICE_WITH_APM=n") {
+				apm2 := "/var/run/datadog/apm.socket"
+				if _, err := os.Stat(apm2); err == nil {
+					d.outSpec.Mounts = append(d.outSpec.Mounts, specs.Mount{
+						Destination: "/var/run/datadog/apm.socket",
+						Type:        "none",
+						Source:      apm2,
+						Options:     []string{"bind"}},
+					)
+				}
+
+				dsd2 := "/var/run/datadog/dsd.socket"
+				if _, err := os.Stat(dsd2); err == nil {
+					d.outSpec.Mounts = append(d.outSpec.Mounts, specs.Mount{
+						Destination: "/var/run/datadog/dsd.socket",
+						Type:        "none",
+						Source:      dsd2,
+						Options:     []string{"bind"}},
+					)
+				}
+			}
+
 			assert.Equal(t, d.err, err)
 			assert.ElementsMatch(t, d.outSpec.Process.Env, spec.Process.Env)
 			assert.ElementsMatch(t, d.outSpec.Process.Args, spec.Process.Args)

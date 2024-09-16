@@ -21,7 +21,7 @@ import (
 	"github.com/valyala/fastjson"
 )
 
-func mergeEnvVar(env string, val string, sep string, maxlen int) (string, error) {
+func mergeEnvVar(env string, val string, sep string, maxlen int, prepend bool) (string, error) {
 	name, oldVal, _ := strings.Cut(env, "=")
 	if name == "" {
 		return env, nil
@@ -29,7 +29,13 @@ func mergeEnvVar(env string, val string, sep string, maxlen int) (string, error)
 	if maxlen > 0 && len(oldVal)+len(sep)+len(val) > maxlen {
 		return "", fmt.Errorf("env var %s is too long to merge", name)
 	}
-	newValue := fmt.Sprintf("%s%s%s", oldVal, sep, val)
+	var newValue string
+	if prepend {
+		newValue = fmt.Sprintf("%s%s%s", val, sep, oldVal)
+
+	} else {
+		newValue = fmt.Sprintf("%s%s%s", oldVal, sep, val)
+	}
 	return fmt.Sprintf("%s=%s", name, newValue), nil
 }
 
@@ -37,6 +43,8 @@ type envValMerge struct {
 	Name, Val, Sep string
 	// if true, replace the value entirely if it already exists, rather than merging
 	Replace bool
+	// if true, prepend the new value to the existing value, rather than appending
+	Prepend bool
 	MaxLen  int
 }
 
@@ -46,7 +54,7 @@ func mergedEnvVars(envs []string, toMerge []envValMerge) ([]string, error) {
 		found := false
 		for _, env := range envs {
 			if !v.Replace && strings.HasPrefix(env, v.Name+"=") {
-				m, err := mergeEnvVar(env, v.Val, v.Sep, v.MaxLen)
+				m, err := mergeEnvVar(env, v.Val, v.Sep, v.MaxLen, v.Prepend)
 				if err != nil {
 					return nil, err
 				}
@@ -85,10 +93,10 @@ func (DotNet) GenerateDDService([]string, []string) bool {
 
 const datadogDotNetInstrumented = "Datadog.Trace.ClrProfiler.Native"
 
-func (d DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
+func (d DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreType {
 	// if it's just the word `dotnet` by itself, don't instrument
 	if len(args) == 1 && args[0] == "dotnet" {
-		return true
+		return IgnoreTypeNotService
 	}
 
 	ignoreArgs := map[string]bool{
@@ -115,14 +123,14 @@ func (d DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArg
 		}
 	}
 	if foundFlags == 3 {
-		return true
+		return IgnoreTypeAlreadyInstrumented
 	}
 
 	if len(args) > 1 {
 
 		// Ignore only if the first arg match with the ignore list
 		if ignoreArgs[args[1]] {
-			return true
+			return IgnoreTypeNotService
 		}
 		// Check to see if there's a DLL on the command line that contain the string Datadog.Trace.ClrProfiler.Native
 		// If so, it's already instrumented with Datadog, ignore the process
@@ -132,7 +140,7 @@ func (d DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArg
 					defer f.Close()
 					offset, err := reader.Index(f, datadogDotNetInstrumented)
 					if offset != -1 && err == nil {
-						return true
+						return IgnoreTypeAlreadyInstrumented
 					}
 				}
 			}
@@ -146,7 +154,7 @@ func (d DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArg
 			defer f.Close()
 			offset, err := reader.Index(f, datadogDotNetInstrumented)
 			if offset != -1 && err == nil {
-				return true
+				return IgnoreTypeAlreadyInstrumented
 			}
 		}
 
@@ -157,7 +165,7 @@ func (d DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArg
 			defer f.Close()
 			offset, err := reader.Index(f, datadogDotNetInstrumented)
 			if offset != -1 && err == nil {
-				return true
+				return IgnoreTypeAlreadyInstrumented
 			}
 		}
 
@@ -167,7 +175,7 @@ func (d DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArg
 	// if so, it's already instrumented with Datadog, ignore the process
 	if f, ok := findFile("Datadog.Trace.dll"); ok {
 		f.Close()
-		return true
+		return IgnoreTypeAlreadyInstrumented
 	}
 
 	return IgnoreUserArgs(args, ignoredArguments.DotNet)
@@ -271,10 +279,10 @@ func (DotNet) LibraryConfigurationSupport() LibraryConfigurationSupport {
 
 // IgnoreUserArgs is a common function to check if the command args match with the ignored args
 // Simple example, we can set the parameter "-Dparam=1", and if we find this parameter as the command args, we won't inject the library.
-func IgnoreUserArgs(args []string, ignoredUserArgs []string) bool {
+func IgnoreUserArgs(args []string, ignoredUserArgs []string) IgnoreType {
 
 	if len(ignoredUserArgs) == 0 {
-		return false
+		return IgnoreTypeNone
 	}
 
 	argMap := map[string]bool{}
@@ -283,11 +291,11 @@ func IgnoreUserArgs(args []string, ignoredUserArgs []string) bool {
 	}
 	for _, v := range ignoredUserArgs {
 		if argMap[v] {
-			return true
+			return IgnoreTypeUserArg
 		}
 	}
 
-	return false
+	return IgnoreTypeNone
 }
 
 func validVersion(str string) bool {
@@ -331,11 +339,11 @@ func (Python) GenerateDDService([]string, []string) bool {
 	return true
 }
 
-func (Python) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
+func (Python) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreType {
 	// check the command line for .py, see if it contains AnsiballZ
 	for _, v := range args {
 		if strings.HasSuffix(v, ".py") && strings.Contains(v, "AnsiballZ") {
-			return true
+			return IgnoreTypeNotService
 		}
 	}
 	return IgnoreUserArgs(args, ignoredArguments.Python)
@@ -413,10 +421,10 @@ func (Node) GenerateDDService([]string, []string) bool {
 	return true
 }
 
-func (n Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
+func (n Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreType {
 	// first check if we should ignore based on args
-	if IgnoreUserArgs(args, ignoredArguments.Node) {
-		return true
+	if ignoreReason := IgnoreUserArgs(args, ignoredArguments.Node); ignoreReason != IgnoreTypeNone {
+		return ignoreReason
 	}
 
 	// check package.json, see if it has dd-trace in it.
@@ -431,7 +439,7 @@ func (n Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArgum
 	if wd == "" {
 		// don't know the working directory, just quit
 		n.logger.Debug("unable to determine working directory, assuming injection should happen")
-		return false
+		return IgnoreTypeNone
 	}
 
 	// find package.json, see if already instrumented
@@ -457,14 +465,14 @@ func (n Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArgum
 		}
 		if offset != -1 {
 			_ = f.Close()
-			return true
+			return IgnoreTypeAlreadyInstrumented
 		}
 		// intentionally ignoring error here
 		_ = f.Close()
-		return false
+		return IgnoreTypeNone
 	}
 
-	return false
+	return IgnoreTypeNone
 }
 
 const nodeInitJS = "/node_modules/dd-trace/init.js"
@@ -566,16 +574,16 @@ func (Java) GenerateDDService(args []string, _ []string) bool {
 	return true
 }
 
-func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
+func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreType {
 	if isMaven(args) {
 		if len(args) < 2 {
-			return true
+			return IgnoreTypeNotService
 		}
 		switch args[1] {
 		case "spring-boot:run":
-			return false
+			return IgnoreTypeNone
 		}
-		return true
+		return IgnoreTypeNotService
 	}
 
 	ignoreArgs := map[string]bool{
@@ -587,11 +595,11 @@ func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 	//Check simple args on builtIn list.
 	for _, v := range args {
 		if ignoreArgs[v] {
-			return true
+			return IgnoreTypeBuiltinArg
 		}
 		// don't instrument if javaagent is already there on the command line
 		if strings.HasPrefix(v, "-javaagent:") && strings.Contains(v, datadogJavaAgent) {
-			return true
+			return IgnoreTypeAlreadyInstrumented
 		}
 	}
 	// also don't instrument if the javaagent is there in the environment variable JAVA_TOOL_OPTIONS and friends
@@ -610,7 +618,7 @@ func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 		name, val, _ := strings.Cut(v, "=")
 		if toolOptionEnvs[name] {
 			if strings.Contains(val, "-javaagent:") && strings.Contains(val, datadogJavaAgent) {
-				return true
+				return IgnoreTypeAlreadyInstrumented
 			}
 		}
 	}
@@ -804,7 +812,7 @@ func (Ruby) GenerateDDService([]string, []string) bool {
 	return true
 }
 
-func (Ruby) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
+func (Ruby) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreType {
 	return IgnoreUserArgs(args, ignoredArguments.Ruby)
 }
 
@@ -940,7 +948,7 @@ func (PHP) GenerateDDService([]string, []string) bool {
 	return true
 }
 
-func (PHP) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
+func (PHP) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreType {
 	return IgnoreUserArgs(args, ignoredArguments.PHP)
 }
 

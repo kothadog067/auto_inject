@@ -97,7 +97,7 @@ package-oci:
 create-arch-specific-lib-injection-image:
   script:
     - datadog-package decompose --single-manifest-image packaging/*${ARCH}*.tar scripts/lib-injection/decomposed
-    - export INJECT_VERSION=$(scripts/lib-injection/decomposed/version)
+    - export INJECT_VERSION=$(<scripts/lib-injection/decomposed/contents/version)
     - >
       docker buildx build
       --tag ${GHCR_BASE}/${LIB_INJECTION_NAME}:$CI_COMMIT_SHA-${ARCH}

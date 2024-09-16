@@ -3507,6 +3507,7 @@ var denyCmds = map[string]bool{
 	"ifpromisc":         true,
 	"emctl":             true,
 	"semodule":          true,
+	"crashtracker_exe":  true,
 }
 
 var denyPatterns = []string{

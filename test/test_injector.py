@@ -5,8 +5,12 @@ import re
 import pytest
 import msgpack
 
-from .common import DATADOG_INSTALLER_UBUNTU, parse_docker_base_image
 from .test_python import ubuntu_python_image
+from .common import (
+    DATADOG_INSTALLER_UBUNTU,
+    oci_package_language,
+    parse_docker_base_image,
+)
 
 
 def arch():
@@ -375,12 +379,12 @@ FROM dd-inject-print-env AS print-env
 FROM ubuntu:22.04
 RUN apt-get update && apt-get install -y curl
 {DATADOG_INSTALLER_UBUNTU}
-RUN apt search datadog-apm
-RUN apt-get install -y datadog-apm-library-python=2.9.2-1
-RUN apt-get install -y datadog-apm-library-java=1.35.0-1
-RUN apt-get install -y datadog-apm-library-dotnet
-RUN apt-get install -y datadog-apm-library-js
-RUN apt-get install -y datadog-apm-library-ruby
+
+{oci_package_language("apm-library-python-package", "2.12.2")}
+{oci_package_language("apm-library-java-package", "1.35.0")}
+{oci_package_language("apm-library-dotnet-package", "3.2.0")}
+{oci_package_language("apm-library-js-package", "5.22.0")}
+{oci_package_language("apm-library-ruby-package", "2.3.0")}
 
 COPY --from=print-env /src/print_env /usr/bin/java
 COPY --from=print-env /src/print_env /usr/bin/mvn
@@ -437,7 +441,7 @@ def _ignore_envs(e):
                 "DD_INJECTION_ENABLED=tracer,service_name",
                 "DD_SERVICE=myjar",
                 (
-                    "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar "
+                    "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog-packages/datadog-apm-library-java/1.35.0/dd-java-agent.jar "
                     "-XX:+IgnoreUnrecognizedVMOptions "
                     '-XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" '
                     "-XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log "
@@ -469,7 +473,7 @@ def _ignore_envs(e):
                 "DD_TRACE_HEALTH_METRICS_ENABLED=true",
                 "DD_INJECTION_ENABLED=tracer",
                 (
-                    "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar "
+                    "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog-packages/datadog-apm-library-java/1.35.0/dd-java-agent.jar "
                     "-XX:+IgnoreUnrecognizedVMOptions "
                     '-XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" '
                     "-XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log "
@@ -490,7 +494,7 @@ def _ignore_envs(e):
                 "DD_INJECTION_ENABLED=tracer",
                 "DD_SERVICE=myapp",
                 (
-                    "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar "
+                    "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog-packages/datadog-apm-library-java/1.35.0/dd-java-agent.jar "
                     "-XX:+IgnoreUnrecognizedVMOptions "
                     '-XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" '
                     "-XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log "
@@ -512,7 +516,7 @@ def _ignore_envs(e):
                 "DD_INJECTION_ENABLED=tracer",
                 "DD_SERVICE=myapp",
                 (
-                    "JAVA_TOOL_OPTIONS=-other_option:other -javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar "
+                    "JAVA_TOOL_OPTIONS=-other_option:other -javaagent:/opt/datadog-packages/datadog-apm-library-java/1.35.0/dd-java-agent.jar "
                     "-XX:+IgnoreUnrecognizedVMOptions "
                     '-XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" '
                     "-XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log "
@@ -531,7 +535,7 @@ def _ignore_envs(e):
                 "DD_TRACE_ENABLED=true",
                 "DD_INJECTION_ENABLED=tracer",
                 "DD_RUNTIME_METRICS_ENABLED=true",
-                "PYTHONPATH=/opt/datadog/apm/library/python",
+                "PYTHONPATH=/opt/datadog-packages/datadog-apm-library-python/2.12.2",
             ],
             "expected_apm_metrics": [
                 {
@@ -545,7 +549,7 @@ def _ignore_envs(e):
                         "service_name": "unknown",
                         "env": "dev",
                         "service_version": "1.0",
-                        "tracer_version": "2.9.2",
+                        "tracer_version": "2.12.2",
                         "language_name": "python",
                         "language_version": "unknown",
                     },
@@ -567,7 +571,7 @@ def _ignore_envs(e):
                 "DD_TRACE_ENABLED=true",
                 "DD_INJECTION_ENABLED=tracer",
                 "DD_RUNTIME_METRICS_ENABLED=true",
-                "PYTHONPATH=/usr/lib/python3.8:/opt/datadog/apm/library/python",
+                "PYTHONPATH=/usr/lib/python3.8:/opt/datadog-packages/datadog-apm-library-python/2.12.2",
             ],
             "expected_apm_metrics": [
                 {
@@ -594,7 +598,7 @@ def _ignore_envs(e):
                 "DD_TRACE_ENABLED=false",
                 "DD_INJECTION_ENABLED=tracer",
                 "DD_RUNTIME_METRICS_ENABLED=true",
-                "PYTHONPATH=/usr/lib/python3.8:/opt/datadog/apm/library/python",
+                "PYTHONPATH=/usr/lib/python3.8:/opt/datadog-packages/datadog-apm-library-python/2.12.2",
                 "DD_TAGS=host:a,_dd.injection.mode:host",
                 "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
             ],
@@ -619,7 +623,7 @@ def _ignore_envs(e):
                 "DD_TRACE_ENABLED=true",
                 "DD_INJECTION_ENABLED=tracer",
                 "DD_RUNTIME_METRICS_ENABLED=true",
-                "PYTHONPATH=/opt/datadog/apm/library/python",
+                "PYTHONPATH=/opt/datadog-packages/datadog-apm-library-python/2.12.2",
                 "DD_TAGS=_dd.injection.mode:docker",
                 "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
             ],
@@ -642,8 +646,8 @@ def _ignore_envs(e):
                 "DD_TRACE_ENABLED=true",
                 "CORECLR_ENABLE_PROFILING=1",
                 "CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
-                f"CORECLR_PROFILER_PATH=/opt/datadog/apm/library/dotnet/linux-{'x64' if arch() == 'amd64' else 'arm64'}/Datadog.Trace.ClrProfiler.Native.so",
-                "DD_DOTNET_TRACER_HOME=/opt/datadog/apm/library/dotnet",
+                "CORECLR_PROFILER_PATH=/opt/datadog-packages/datadog-apm-library-dotnet/3.2.0/Datadog.Trace.ClrProfiler.Native.so",
+                "DD_DOTNET_TRACER_HOME=/opt/datadog-packages/datadog-apm-library-dotnet/3.2.0",
                 "DD_INJECTION_ENABLED=tracer",
                 "DD_RUNTIME_METRICS_ENABLED=true",
             ],
@@ -669,7 +673,7 @@ def _ignore_envs(e):
             "expected_env": LIBRARY_DEFAULT_ENVS
             + [
                 "DD_TRACING_ENABLED=true",
-                "NODE_OPTIONS=--require /opt/datadog/apm/library/nodejs/node_modules/dd-trace/init",
+                "NODE_OPTIONS=--require /opt/datadog-packages/datadog-apm-library-js/5.22.0/node_modules/dd-trace/init",
                 "DD_INJECTION_ENABLED=tracer",
                 "DD_RUNTIME_METRICS_ENABLED=true",
             ],
@@ -693,7 +697,7 @@ def _ignore_envs(e):
             "expected_env": LIBRARY_DEFAULT_ENVS
             + [
                 "DD_TRACING_ENABLED=true",
-                "NODE_OPTIONS=--require another/thing --require /opt/datadog/apm/library/nodejs/node_modules/dd-trace/init",
+                "NODE_OPTIONS=--require another/thing --require /opt/datadog-packages/datadog-apm-library-js/5.22.0/node_modules/dd-trace/init",
                 "DD_INJECTION_ENABLED=tracer",
                 "DD_RUNTIME_METRICS_ENABLED=true",
             ],
@@ -704,7 +708,7 @@ def _ignore_envs(e):
             "expected_env": LIBRARY_DEFAULT_ENVS
             + [
                 "DD_TRACE_ENABLED=true",
-                "RUBYOPT=-r/opt/datadog/apm/library/ruby/host_inject",
+                "RUBYOPT=-r/opt/datadog-packages/datadog-apm-library-ruby/2.3.0/auto_inject",
                 "DD_INJECTION_ENABLED=tracer,service_name",
                 "DD_RUNTIME_METRICS_ENABLED=true",
                 "DD_SERVICE=app.rb",
@@ -777,7 +781,7 @@ def _ignore_envs(e):
                         "language_name:jvm",
                         "injector_version:unknown",
                         "platform:host",
-                        "reason:unknown",
+                        "reason:error_language_support_env_var_java_tool_options_is_too_long_to_merge",
                     ],
                     "application": {
                         "service_name": "myjar",
@@ -819,7 +823,7 @@ tracing_enabled: false
                 "DD_TAGS=_dd.injection.mode:host",
                 "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
                 "DD_TRACE_ENABLED=false",
-                'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
+                'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog-packages/datadog-apm-library-java/1.35.0/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
             ],
         },
         {
@@ -838,7 +842,7 @@ env: prod
                 "DD_TRACE_ENABLED=true",
                 "DD_TRACE_HEALTH_METRICS_ENABLED=true",
                 # "DD_ENV=prod",  # Bug?
-                'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
+                'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog-packages/datadog-apm-library-java/1.35.0/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
             ],
         },
         {
@@ -855,7 +859,7 @@ config_sources: LOCAL:/etc/datadog-agent/inject/does_not_exist.yaml
                 "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
                 "DD_TRACE_ENABLED=true",
                 "DD_TRACE_HEALTH_METRICS_ENABLED=true",
-                'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
+                'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog-packages/datadog-apm-library-java/1.35.0/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
             ],
         },
         {
@@ -876,7 +880,7 @@ additional_environment_variables:
                 "DD_SERVICE=myjar",
                 "DD_TAGS=_dd.injection.mode:host",
                 "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
-                'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
+                'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog-packages/datadog-apm-library-java/1.35.0/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
                 "DD_OTHER_VAL=other",
                 "LD_PRELOAD=/path/to/something",  # TODO: this should be ignored
             ],
@@ -923,7 +927,7 @@ additional_environment_variables:
                 # "DD_TRACE_LOG_LEVEL=debug",  # not supported in java
                 "DD_TRACE_SAMPLE_RATE=0.20",
                 # "DD_TRACE_RATE_LIMIT=80",  # not supported in java
-                'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
+                'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog-packages/datadog-apm-library-java/1.35.0/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
                 "DD_OTHER_VAL=other",
             ],
         },
@@ -940,7 +944,7 @@ additional_environment_variables:
                 "DD_TRACE_ENABLED=true",
                 "DD_TRACE_HEALTH_METRICS_ENABLED=true",
                 # "DD_ENV=prod",  # Bug?
-                'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
+                'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog-packages/datadog-apm-library-java/1.35.0/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
             ],
         },
         {
@@ -957,7 +961,7 @@ fdaslfd:fdasfdas:fdsafda:
                 "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
                 "DD_TRACE_ENABLED=true",
                 "DD_TRACE_HEALTH_METRICS_ENABLED=true",
-                'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
+                'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog-packages/datadog-apm-library-java/1.35.0/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
             ],
             "expected_apm_metrics": [],
         },
@@ -1066,7 +1070,7 @@ FROM ubuntu:22.04
 RUN apt-get update && apt-get install -y curl
 {DATADOG_INSTALLER_UBUNTU}
 RUN apt search datadog-apm
-RUN apt-get install -y datadog-apm-library-java=1.35.0-1
+{oci_package_language("apm-library-java-package", "1.35.0")}
 
 RUN mkdir -p /etc/datadog-agent/inject
 RUN echo "{host_cfg}" > /etc/datadog-agent/inject/host_config.yaml
@@ -1095,7 +1099,7 @@ def test_djm_config(library_dockerfile, build_library_image):
         "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
         "DD_TRACE_AGENT_URL=http://localhost:8126",
         "DD_TRACE_EXPERIMENTAL_LONG_RUNNING_ENABLED=true",
-        'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
+        'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog-packages/datadog-apm-library-java/1.35.0/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
     ]
 
 
@@ -1105,8 +1109,7 @@ def output_injection_image():
     FROM ubuntu:22.04
     RUN apt-get update && apt-get install -y curl
     {DATADOG_INSTALLER_UBUNTU}
-    RUN apt search datadog-apm
-    RUN apt-get install -y datadog-apm-library-python=2.9.2-1
+    {oci_package_language("apm-library-python-package", "latest")}
 
     COPY --from=print-env /src/print_env /usr/bin/python
     COPY --from=print-env /src/fake_injector fake_injector
@@ -1185,8 +1188,8 @@ def output_injection_image():
         {
             "id": "file_over_64kb",
             "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\2A\0"
-            + (10**5).to_bytes(8, "big")
-            + bytes(10**5 + 1),
+            + (200_000).to_bytes(8, "big")
+            + bytes(200_000 + 1),
             "logs": """[datadog_preload_hook] done waiting!
 [datadog_preload_hook] inject process killed by signal 13
 [datadog_preload_hook] error while running inject process
@@ -1242,15 +1245,14 @@ FROM dd-inject-print-env AS print-env
 FROM ubuntu:22.04
 RUN apt-get update && apt-get install -y curl
 {DATADOG_INSTALLER_UBUNTU}
-RUN apt search datadog-apm
-RUN apt-get install -y datadog-apm-library-dotnet
+{oci_package_language("apm-library-dotnet-package", "latest")}
 
 COPY --from=print-env /src/print_env /usr/bin/dotnet
 
 RUN mkdir -p /etc/datadog-agent/inject
 
 # Put this in the deb install path
-RUN echo '{requirements_json}' > /opt/datadog/apm/library/dotnet/requirements.json
+RUN echo '{requirements_json}' > /opt/datadog-packages/datadog-apm-library-dotnet/stable/requirements.json
 """
 
 
