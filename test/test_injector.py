@@ -5,7 +5,6 @@ import re
 import pytest
 import msgpack
 
-from .test_python import ubuntu_python_image
 from .common import (
     DATADOG_INSTALLER_UBUNTU,
     oci_package_language,
@@ -1724,15 +1723,17 @@ def test_injector_info_file(
     unpacker.feed(output)
     inject_info = unpacker.unpack()
     guardrails_status = unpacker.unpack()
-    assert set(inject_info["InjectedEnv"]) == set([
-        b"DD_LOGS_INJECTION=true",
-        b"DD_TAGS=_dd.injection.mode:host",
-        b"NODE_OPTIONS=--require /opt/datadog-packages/datadog-apm-library-js/5.22.0/node_modules/dd-trace/init",
-        b"DD_RUNTIME_METRICS_ENABLED=true",
-        b"DD_INJECTION_ENABLED=tracer",
-        b"DD_TRACING_ENABLED=true",
-        b"DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
-    ])
+    assert set(inject_info["InjectedEnv"]) == set(
+        [
+            b"DD_LOGS_INJECTION=true",
+            b"DD_TAGS=_dd.injection.mode:host",
+            b"NODE_OPTIONS=--require /opt/datadog-packages/datadog-apm-library-js/5.22.0/node_modules/dd-trace/init",
+            b"DD_RUNTIME_METRICS_ENABLED=true",
+            b"DD_INJECTION_ENABLED=tracer",
+            b"DD_TRACING_ENABLED=true",
+            b"DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
+        ]
+    )
     assert inject_info["LanguageName"] == "nodejs"
 
     assert guardrails_status == {
