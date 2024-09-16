@@ -1,7 +1,10 @@
 import pytest
 
-from .common import DATADOG_INSTALLER_UBUNTU, parse_docker_base_image
-from .common import DEBIAN_ADD_DATADOG_REPOSITORY
+from .common import (
+    parse_docker_base_image,
+    oci_package_language,
+    DATADOG_INSTALLER_UBUNTU,
+)
 
 
 def dotnet_image():
@@ -12,8 +15,8 @@ RUN dotnet new console --no-restore --output /App
 
 RUN dotnet build /App
 
-RUN {DEBIAN_ADD_DATADOG_REPOSITORY}
-RUN apt-get install -y datadog-apm-library-dotnet
+{DATADOG_INSTALLER_UBUNTU}
+{oci_package_language("apm-library-dotnet-package", "latest")}
 """
 
 
@@ -26,7 +29,7 @@ RUN dotnet new console --no-restore --output /App
 RUN dotnet build /App
 
 {DATADOG_INSTALLER_UBUNTU}
-RUN apt-get install -y datadog-apm-library-dotnet
+{oci_package_language("apm-library-dotnet-package", "latest")}
 """
 
 
