@@ -1,13 +1,18 @@
 import json
 import platform
 import re
+import os
 
 import pytest
 
 from .common import DATADOG_INSTALLER_UBUNTU, parse_docker_base_image
 
 
+INJECTOR_VERSION = os.environ["INJECTOR_VERSION"]
+
+
 def arch():
+    print("arch(): ", platform.machine())
     return "arm64" if platform.machine() == "aarch64" else "amd64"
 
 
@@ -357,7 +362,7 @@ def test_no_installation(build_library_image, library_dockerfile, test):
     assert event["payload"]["series"][0]["metric"] == "inject.skip"
     assert event["payload"]["series"][0]["tags"] == [
         "reason:library_not_installed",
-        "injector_version:unknown",
+        "injector_version:" + INJECTOR_VERSION,
         "platform:host",
     ]
 
@@ -446,7 +451,7 @@ def _ignore_envs(e):
                     "name": "inject.success",
                     "tags": [
                         "language_name:jvm",
-                        "injector_version:unknown",
+                        "injector_version:" + INJECTOR_VERSION,
                         "platform:host",
                     ],
                 },
@@ -535,7 +540,7 @@ def _ignore_envs(e):
                     "name": "inject.success",
                     "tags": [
                         "language_name:python",
-                        "injector_version:unknown",
+                        "injector_version:" + INJECTOR_VERSION,
                         "platform:host",
                     ],
                     "application": {
@@ -571,7 +576,7 @@ def _ignore_envs(e):
                     "name": "inject.success",
                     "tags": [
                         "language_name:python",
-                        "injector_version:unknown",
+                        "injector_version:" + INJECTOR_VERSION,
                         "platform:host",
                     ],
                 },
@@ -600,7 +605,7 @@ def _ignore_envs(e):
                     "name": "inject.success",
                     "tags": [
                         "language_name:python",
-                        "injector_version:unknown",
+                        "injector_version:" + INJECTOR_VERSION,
                         "platform:host",
                     ],
                 },
@@ -625,7 +630,7 @@ def _ignore_envs(e):
                     "name": "inject.success",
                     "tags": [
                         "language_name:python",
-                        "injector_version:unknown",
+                        "injector_version:" + INJECTOR_VERSION,
                         "platform:docker",
                     ],
                 },
@@ -649,7 +654,7 @@ def _ignore_envs(e):
                     "name": "inject.success",
                     "tags": [
                         "language_name:dotnet",
-                        "injector_version:unknown",
+                        "injector_version:" + INJECTOR_VERSION,
                         "platform:host",
                     ],
                 },
@@ -675,7 +680,7 @@ def _ignore_envs(e):
                     "name": "inject.success",
                     "tags": [
                         "language_name:nodejs",
-                        "injector_version:unknown",
+                        "injector_version:" + INJECTOR_VERSION,
                         "platform:host",
                     ],
                 },
@@ -711,7 +716,7 @@ def _ignore_envs(e):
                     "name": "inject.success",
                     "tags": [
                         "language_name:ruby",
-                        "injector_version:unknown",
+                        "injector_version:" + INJECTOR_VERSION,
                         "platform:host",
                     ],
                 },
@@ -732,7 +737,7 @@ def _ignore_envs(e):
                     "name": "inject.success",
                     "tags": [
                         "language_name:php",
-                        "injector_version:unknown",
+                        "injector_version:" + INJECTOR_VERSION,
                         "platform:host",
                     ],
                 },
@@ -772,7 +777,7 @@ def _ignore_envs(e):
                     "name": "inject.error",
                     "tags": [
                         "language_name:jvm",
-                        "injector_version:unknown",
+                        "injector_version:" + INJECTOR_VERSION,
                         "platform:host",
                         "reason:unknown",
                     ],
@@ -1309,7 +1314,7 @@ def test_library_requirements_invalid_json(
                     "name": "inject.success",
                     "tags": [
                         "language_name:dotnet",
-                        "injector_version:unknown",
+                        "injector_version:" + INJECTOR_VERSION,
                         "platform:host",
                     ],
                 },
@@ -1364,15 +1369,15 @@ def requirements_json(linux_support=True, glibc_version="2.17.0", deny=None):
   "deny": []
 }
 """
-    loaded_json=json.loads(valid_json)
-    loaded_json["host"]["linux"]["x64"]["supported"]=linux_support
-    loaded_json["host"]["linux"]["arm64"]["supported"]=linux_support
+    loaded_json = json.loads(valid_json)
+    loaded_json["host"]["linux"]["x64"]["supported"] = linux_support
+    loaded_json["host"]["linux"]["arm64"]["supported"] = linux_support
     if glibc_version:
-        loaded_json["host"]["linux"]["x64"]["glibc"]["min"]=glibc_version
-        loaded_json["host"]["linux"]["arm64"]["glibc"]["min"]=glibc_version
+        loaded_json["host"]["linux"]["x64"]["glibc"]["min"] = glibc_version
+        loaded_json["host"]["linux"]["arm64"]["glibc"]["min"] = glibc_version
     else:
-        loaded_json["host"]["linux"]["x64"]["glibc"]["supported"]=False
-        loaded_json["host"]["linux"]["arm64"]["glibc"]["supported"]=False
+        loaded_json["host"]["linux"]["x64"]["glibc"]["supported"] = False
+        loaded_json["host"]["linux"]["arm64"]["glibc"]["supported"] = False
 
     if deny:
         loaded_json["deny"].append(json.loads(deny))
@@ -1666,7 +1671,7 @@ def test_library_requirements_valid_json_allows_injection(
                 "name": "inject.success",
                 "tags": [
                     "language_name:dotnet",
-                    "injector_version:unknown",
+                    "injector_version:" + INJECTOR_VERSION,
                     "platform:host",
                 ],
             },

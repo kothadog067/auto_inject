@@ -128,6 +128,8 @@ func main() {
 	}
 	cmd := os.Args[1]
 	switch cmd {
+	case "version":
+		fmt.Println("injector_version:", preload_go.InjectorVersion)
 	case "inject":
 		err = preload_go.InjectFromParentProcess(cfg, logger, outputWritten)
 		if err != nil {

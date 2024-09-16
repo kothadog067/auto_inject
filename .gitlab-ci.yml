@@ -76,16 +76,16 @@ build-library:
     FF_KUBERNETES_HONOR_ENTRYPOINT: 1
   script:
     - export INJECT_VERSION=$(<version)
-    - cd preload_go
+    - cd src-go
     - make
     - cd ..
-    - mkdir -p $ARCH/preload_go
-    - cp -r preload_go/* $ARCH/preload_go
+    - mkdir -p $ARCH/src-go
+    - cp -r src-go/* $ARCH/src-go
   artifacts:
     paths:
-      - $ARCH/preload_go/*.so
-      - $ARCH/preload_go/process
-      - $ARCH/preload_go/auto_inject_runc
+      - $ARCH/src-go/*.so
+      - $ARCH/src-go/process
+      - $ARCH/src-go/auto_inject_runc
 
 package-oci:
   needs:

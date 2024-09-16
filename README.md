@@ -67,16 +67,19 @@ sudo apt-get install -y datadog-apm-library-java
 ```
 
 ## Building locally
-
-It is recommended that you specify both `INSTALL_PATH` and `INJECT_VERSION`.  
-If you don't set either `INSTALL_PATH` or `INJECT_VERSION`, the build fails.  
-If you set only `INSTALL_PATH`, the Go processor will report the version as "unknown".  
-If you set only `INJECT_VERSION`, `INSTALL_PATH` will be initialized to `/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1`
-
+To clean\build both go and c sources:
 ```bash
-export INSTALL_PATH="~/dd/auto_inject/preload_go"
-export INJECT_VERSION="1.2.3-dev"
-make
+make clean
+make build
+```
+
+To build\clean\install language specific `make <cmd>-<lang>`:
+```bash
+make build-c # to build the c source
+make build-go # to build the go source
+
+make clean-c # to clean the c build
+make clean-go # to clean the c build
 ```
 
 
@@ -87,7 +90,27 @@ To run the integration tests locally you just need:
 - Docker
 - Pytest (Python 3.11+ recommended)
 
-### Setup
+### Test using Makefile:
+
+This will also verify dependencies, and automatically will setup the enviroment
+
+```bash
+# Run specific tests
+make test TESTS="test_injection java_default_config-ubuntu"
+
+# Run all tests:
+make test-all
+
+# Pass command line arguments to pytest (for example -s)
+make test PYTEST_CMDLINE_ARGS=-s
+
+# Set verbosity:
+make test TEST_VERBOSITY=vvv
+
+```
+
+### Manual:
+#### Setup
 
 ```bash
 python3 -m venv .venv
@@ -97,7 +120,7 @@ pip install -r requirements.txt
 deactivate && source .venv/bin/activate
 ```
 
-### Formatting the tests
+#### Formatting the tests
 
 ```bash
 source .venv/bin/activate
@@ -105,7 +128,7 @@ cd preload_go
 make fmt_python
 ```
 
-### Running the tests
+#### Running the tests
 
 ```bash
 # run all tests

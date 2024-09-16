@@ -1,4 +1,7 @@
 import pytest
+import os
+
+INJECTOR_VERSION = os.environ["INJECTOR_VERSION"]
 
 
 @pytest.mark.parametrize(
@@ -25,7 +28,7 @@ import pytest
                     "name": "library_entrypoint.abort",
                     "tags": [
                         "language_name:python",
-                        "injector_version:unknown",
+                        "injector_version:" + INJECTOR_VERSION,
                         "platform:host",
                         "reason:integration",
                     ],
@@ -34,7 +37,7 @@ import pytest
                     "name": "library_entrypoint.abort.integration",
                     "tags": [
                         "language_name:python",
-                        "injector_version:unknown",
+                        "injector_version:" + INJECTOR_VERSION,
                         "platform:host",
                         "integration:flask",
                         "integration_version:0.28.1",
@@ -51,7 +54,7 @@ import pytest
                 {
                     "name": "library_entrypoint.injector.error",
                     "tags": [
-                        "injector_version:unknown",
+                        "injector_version:" + INJECTOR_VERSION,
                         "platform:host",
                         "reason:json_decode",
                     ],
@@ -85,7 +88,7 @@ import pytest
                     },
                     "tags": [
                         "language_name:python",
-                        "injector_version:unknown",
+                        "injector_version:" + INJECTOR_VERSION,
                         "platform:host",
                         "runtime_name:cpython",
                         "runtime_version:3.12.1",

@@ -17,7 +17,7 @@ jobs:
       - name: goimports
         run: |
           go install golang.org/x/tools/cmd/goimports@latest
-          if [ "$(~/go/bin/goimports -e -l -local github.com/datadog/preload_go . | wc -l)" -gt 0 ]; then
+          if [ "$(~/go/bin/goimports -e -l -local github.com/datadog/src-go . | wc -l)" -gt 0 ]; then
             echo "Run '~/go/bin/goimports -w -l .' to format code."
             ~/go/bin/goimports -d -l .
             exit 1
@@ -26,7 +26,7 @@ jobs:
         uses: golangci/golangci-lint-action@v6
         with:
           version: v1.59
-          working-directory: preload_go
+          working-directory: src-go
   preload-unit-tests:
     runs-on: ubuntu-latest
     steps:
@@ -38,4 +38,4 @@ jobs:
         with:
           go-version: '1.21.7'
       - name: Run unit tests
-        run: cd preload_go/ && make install && make test
+        run: cd src-go/ && make install && make test

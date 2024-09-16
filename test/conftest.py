@@ -4,11 +4,17 @@ import shutil
 import socket
 import subprocess
 import uuid
+import os
 
 import pytest
 
 from ddapm_test_agent.client import TestAgentClient
 from .docker import get_platform, docker_build, docker_run
+
+
+def get_dockerfile_path(dockerfile):
+    # return open(os.path.dirname(os.path.abspath(__file__)) + "/dockerfiles/" + dockerfile).read()
+    return os.path.dirname(os.path.abspath(__file__)) + "/dockerfiles/" + dockerfile
 
 
 @pytest.fixture(scope="session")
@@ -71,69 +77,15 @@ def _test_agent(docker_network, testagent_port, apm_socket_uds_dir):
 
 
 @pytest.fixture(scope="session")
-def build_inject(tmp_path_factory, platform):
-    dockerfile = f"""
-FROM ubuntu:22.04
-
-RUN apt-get update && apt-get install -y \
-    curl \
-    build-essential \
-    musl-dev \
-    musl-tools \
-    uuid-dev
-RUN curl -L -o go.tgz https://golang.org/dl/go1.21.7.linux-{platform}.tar.gz
-RUN tar -C /usr/local -xzf go.tgz
-ENV PATH="/usr/local/go/bin:/root/go/bin/:$PATH"
-
-# Cache dependencies to speed up builds
-WORKDIR /src/preload_go
-ADD ./preload_go/go.mod ./preload_go/go.sum /src/preload_go/
-ADD ./preload_go/Makefile /src/preload_go/
-ADD ./preload_go/make.sh /src/preload_go/
-RUN go mod download
-RUN make install
-
-# Only copy the source code to cache
-ADD ./preload_go /src/preload_go
-ENV INSTALL_PATH=/opt/datadog/apm
-RUN make build-go
-"""
-    dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
-    dockerfile_path.write_text(dockerfile)
-    return docker_build("ddinjector", dockerfile_path, ".")
-
-
-@pytest.fixture(scope="session")
-def build_inject_c(tmp_path_factory):
+def build_inject(tmp_path_factory):
     # Old version of Ubuntu used in order not to link against the system's libc
-    dockerfile = """
-# Use an old version of Ubuntu to avoid libc conflicts
-FROM ubuntu:16.04
-
-WORKDIR /src
-
-RUN apt-get update && apt-get install -y gcc build-essential
-
-# Add only required files to improve caching
-ADD ./preload_go/Makefile /src/preload_go/
-ADD ./preload_go/make.sh /src/preload_go/
-ADD *.c /src
-
-WORKDIR /src/preload_go
-ENV INSTALL_PATH=/opt/datadog/apm
-RUN make build-c
-
-RUN cp ./launcher.preload.so /launcher.preload.so
-"""
-    dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
-    dockerfile_path.write_text(dockerfile)
-    return docker_build("ddinjector_c", dockerfile_path, ".")
+    dockerfile_path = get_dockerfile_path("ubuntu-1604.Dockerfile")
+    return docker_build("ddinjector_build", dockerfile_path, ".")
 
 
 @pytest.fixture(scope="session")
 def build_inject_image(
     build_inject,
-    build_inject_c,
     tmp_path_factory,
     docker_network,
     apm_socket_uds_dir,
@@ -145,12 +97,11 @@ def build_inject_image(
         """
         dockerfile = f"""
 FROM {build_inject.image} AS base
-FROM {build_inject_c.image} AS base-c
 
 {image_contents}
 
-COPY --from=base /src/preload_go/process /opt/datadog/apm/inject/process
-COPY --from=base-c /launcher.preload.so /opt/datadog/apm/inject/launcher.preload.so
+COPY --from=base /src/src-go/process /opt/datadog/apm/inject/process
+COPY --from=base /src/src-c/launcher.preload.so /opt/datadog/apm/inject/launcher.preload.so
 RUN echo "/opt/datadog/apm/inject/launcher.preload.so" >> /etc/ld.so.preload
 """
         dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
