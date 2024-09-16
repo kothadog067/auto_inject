@@ -9,9 +9,9 @@ import (
 // MarshalMsg implements msgp.Marshaler
 func (z *GuardrailsProcess) MarshalMsg(b []byte) (o []byte, err error) {
 	o = msgp.Require(b, z.Msgsize())
-	// map header, size 5
+	// map header, size 6
 	// string "LanguageVersion"
-	o = append(o, 0x85, 0xaf, 0x4c, 0x61, 0x6e, 0x67, 0x75, 0x61, 0x67, 0x65, 0x56, 0x65, 0x72, 0x73, 0x69, 0x6f, 0x6e)
+	o = append(o, 0x86, 0xaf, 0x4c, 0x61, 0x6e, 0x67, 0x75, 0x61, 0x67, 0x65, 0x56, 0x65, 0x72, 0x73, 0x69, 0x6f, 0x6e)
 	o = msgp.AppendString(o, z.LanguageVersion)
 	// string "RuntimeName"
 	o = append(o, 0xab, 0x52, 0x75, 0x6e, 0x74, 0x69, 0x6d, 0x65, 0x4e, 0x61, 0x6d, 0x65)
@@ -25,6 +25,9 @@ func (z *GuardrailsProcess) MarshalMsg(b []byte) (o []byte, err error) {
 	// string "InjectionStatus"
 	o = append(o, 0xaf, 0x49, 0x6e, 0x6a, 0x65, 0x63, 0x74, 0x69, 0x6f, 0x6e, 0x53, 0x74, 0x61, 0x74, 0x75, 0x73)
 	o = msgp.AppendString(o, z.InjectionStatus)
+	// string "Reason"
+	o = append(o, 0xa6, 0x52, 0x65, 0x61, 0x73, 0x6f, 0x6e)
+	o = msgp.AppendString(o, z.Reason)
 	return
 }
 
@@ -76,6 +79,12 @@ func (z *GuardrailsProcess) UnmarshalMsg(bts []byte) (o []byte, err error) {
 				err = msgp.WrapError(err, "InjectionStatus")
 				return
 			}
+		case "Reason":
+			z.Reason, bts, err = msgp.ReadStringBytes(bts)
+			if err != nil {
+				err = msgp.WrapError(err, "Reason")
+				return
+			}
 		default:
 			bts, err = msgp.Skip(bts)
 			if err != nil {
@@ -90,7 +99,7 @@ func (z *GuardrailsProcess) UnmarshalMsg(bts []byte) (o []byte, err error) {
 
 // Msgsize returns an upper bound estimate of the number of bytes occupied by the serialized message
 func (z *GuardrailsProcess) Msgsize() (s int) {
-	s = 1 + 16 + msgp.StringPrefixSize + len(z.LanguageVersion) + 12 + msgp.StringPrefixSize + len(z.RuntimeName) + 15 + msgp.StringPrefixSize + len(z.RuntimeVersion) + 19 + msgp.BoolSize + 16 + msgp.StringPrefixSize + len(z.InjectionStatus)
+	s = 1 + 16 + msgp.StringPrefixSize + len(z.LanguageVersion) + 12 + msgp.StringPrefixSize + len(z.RuntimeName) + 15 + msgp.StringPrefixSize + len(z.RuntimeVersion) + 19 + msgp.BoolSize + 16 + msgp.StringPrefixSize + len(z.InjectionStatus) + 7 + msgp.StringPrefixSize + len(z.Reason)
 	return
 }
 

@@ -137,6 +137,11 @@ func (t TestLangProcessor) GenerateDDService(args []string, envs []string) bool 
 }
 
 func TestCommandLineEvaluatorProcess(t *testing.T) {
+	successLangProcessor := TestLangProcessor{
+		IgnoreType: IgnoreTypeNone,
+		MatchFlag:  true,
+		Location:   t.TempDir(),
+	}
 	data := []struct {
 		name       string
 		processors []LangProcessor
@@ -148,15 +153,9 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 		ttc        TestTelemetryClient
 	}{
 		{
-			name: "success",
-			processors: []LangProcessor{
-				TestLangProcessor{
-					IgnoreType: IgnoreTypeNone,
-					MatchFlag:  true,
-					Location:   t.TempDir(),
-				},
-			},
-			err: nil,
+			name:       "success",
+			processors: []LangProcessor{successLangProcessor},
+			err:        nil,
 			pir: ProcessInfoResult{
 				Found: true,
 				EnvsToUpdate: []EnvVar{
@@ -165,6 +164,8 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 					{Key: "enable", Value: "true"},
 					{Key: "DD_TELEMETRY_FORWARDER_PATH", Value: os.Args[0]},
 				},
+				InstallationLocation: successLangProcessor.Location,
+				Lang:                 successLangProcessor,
 			},
 			ttc: TestTelemetryClient{
 				Ti: telemetry.TelemetryInfo{

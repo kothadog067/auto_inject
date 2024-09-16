@@ -45,6 +45,7 @@ type GuardrailsProcess struct {
 	RuntimeVersion     string `json:"runtime_version"`
 	InjectionCompleted bool   `json:"injection_completed"`
 	InjectionStatus    string `json:"injection_status"`
+	Reason             string `json:"reason"`
 }
 
 // trackProcess writes the inject process information to a file
@@ -93,7 +94,13 @@ func trackProcess(injectInfoFile io.Writer, result *ProcessInfoResult) error {
 func trackGuardrailsOutput(injectInfoFile io.Writer, telemetry *LibraryEntryPointTelemetry) error {
 	injectionCompleted := false
 	injectionsStatus := ""
+	reason := ""
 	for _, p := range telemetry.Points {
+		for _, t := range p.Tags {
+			if tag, found := strings.CutPrefix("reason:", t); found {
+				reason = tag
+			}
+		}
 		switch p.Name {
 		case "library_entrypoint.error":
 			injectionsStatus = "error"
@@ -110,6 +117,7 @@ func trackGuardrailsOutput(injectInfoFile io.Writer, telemetry *LibraryEntryPoin
 		RuntimeVersion:     telemetry.Metadata.RuntimeVersion,
 		InjectionCompleted: injectionCompleted,
 		InjectionStatus:    injectionsStatus,
+		Reason:             reason,
 	}
 	content, err := guardrailsInfo.MarshalMsg([]byte{})
 	if err != nil {

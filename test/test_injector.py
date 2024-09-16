@@ -1679,8 +1679,17 @@ def test_library_requirements_valid_json_allows_injection(
     )
 
 
+def ubuntu_nodejs_image():
+    return f"""
+FROM node:22.8.0-bookworm-slim
+RUN apt-get update && apt-get install -y curl
+{DATADOG_INSTALLER_UBUNTU}
+{oci_package_language("apm-library-js-package", "latest")}
+"""
+
+
 @pytest.mark.parametrize(
-    "library_dockerfile", [ubuntu_python_image("22.04")], ids=parse_docker_base_image
+    "library_dockerfile", [ubuntu_nodejs_image()], ids=parse_docker_base_image
 )
 def test_injector_info_file(
     library_dockerfile,
@@ -1689,7 +1698,7 @@ def test_injector_info_file(
     """
     Test that the information file we use for service discovery tracking and installer
     library update garbage collection works correctly.
-    We do that by spawning a long running python process in the background, and looking for the
+    We do that by spawning a long running nodejs process in the background, and looking for the
     memfd info file in it's file descriptors.
     We then read it and assert it's content is a valid messagepack, and it contains what we expect.
     """
@@ -1698,7 +1707,7 @@ def test_injector_info_file(
             "bash",
             "-c",
             """
-            python3 -c 'import time; time.sleep(100)' 2>out.log 1>out.log &
+            DD_APM_INSTRUMENTATION_DEBUG=true node -e 'setTimeout(() => {}, 10000)' 2>out.log 1>out.log &
             sleep_pid=$!
             sleep 1
             for f in $(ls -1 /proc/$sleep_pid/fd); do
@@ -1708,10 +1717,29 @@ def test_injector_info_file(
             done
         """,
         ],
-        env={},
     )
     logs: str = logs.decode()
     output = bytes([int(i, 16) for i in logs.strip().split()])
-    inject_info = msgpack.loads(output)
-    assert "InjectedEnv" in inject_info
-    assert inject_info["LanguageName"] == "python"
+    unpacker = msgpack.Unpacker(None, max_buffer_size=len(output))
+    unpacker.feed(output)
+    inject_info = unpacker.unpack()
+    guardrails_status = unpacker.unpack()
+    assert set(inject_info["InjectedEnv"]) == set([
+        b"DD_LOGS_INJECTION=true",
+        b"DD_TAGS=_dd.injection.mode:host",
+        b"NODE_OPTIONS=--require /opt/datadog-packages/datadog-apm-library-js/5.22.0/node_modules/dd-trace/init",
+        b"DD_RUNTIME_METRICS_ENABLED=true",
+        b"DD_INJECTION_ENABLED=tracer",
+        b"DD_TRACING_ENABLED=true",
+        b"DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
+    ])
+    assert inject_info["LanguageName"] == "nodejs"
+
+    assert guardrails_status == {
+        "LanguageVersion": "22.8.0",
+        "RuntimeName": "nodejs",
+        "RuntimeVersion": "22.8.0",
+        "InjectionCompleted": True,
+        "InjectionStatus": "complete",
+        "Reason": "",
+    }
