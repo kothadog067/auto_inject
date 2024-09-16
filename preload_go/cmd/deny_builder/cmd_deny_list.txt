@@ -37,3 +37,4 @@ chkutmp
 ifpromisc
 emctl
 semodule
+crashtracker_exe

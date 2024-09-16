@@ -223,6 +223,7 @@ def test_agent(_test_agent, test_agent_ensure_uds):
     We run the test agent once for the entirety of the test suite. So in order to not have conflicts between test cases
     the test agent state is cleared between runs.
     """
+    _test_agent.clear()
     yield _test_agent
     _test_agent.clear()
 

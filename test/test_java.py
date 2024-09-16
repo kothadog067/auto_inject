@@ -1,8 +1,11 @@
+import re
 import pytest
 
-from .common import DATADOG_INSTALLER_UBUNTU
-from .common import DEBIAN_ADD_DATADOG_REPOSITORY
-from .common import parse_docker_base_image
+from .common import (
+    oci_package_language,
+    DATADOG_INSTALLER_UBUNTU,
+    parse_docker_base_image,
+)
 
 
 def ubuntu_java_image(ubuntu_version):
@@ -10,9 +13,9 @@ def ubuntu_java_image(ubuntu_version):
 FROM ubuntu:{ubuntu_version}
 RUN apt-get update && apt-get install -y curl default-jdk-headless
 RUN apt-get install -y maven
-RUN {DEBIAN_ADD_DATADOG_REPOSITORY}
-# Test with the latest published version of the Java package
-RUN apt-get install -y datadog-apm-library-java
+
+{DATADOG_INSTALLER_UBUNTU}
+{oci_package_language("apm-library-java-package", "latest")}
 # Create a sample java class we can test against
 RUN echo 'public class Sample {{ public static void main(String ... args) {{ System.out.println(\"Hello \" + java.util.Arrays.toString(args)); }} }}' > Sample.java
 RUN javac Sample.java
@@ -24,8 +27,7 @@ def injector_oci_java_migration(ubuntu_version):
 FROM ubuntu:{ubuntu_version}
 RUN apt-get update && apt-get install -y default-jre
 {DATADOG_INSTALLER_UBUNTU}
-# Test with the latest published version of the Java package
-RUN apt-get install -y datadog-apm-library-java
+{oci_package_language("apm-library-java-package", "latest")}
 """
 
 
@@ -92,6 +94,9 @@ def test_mvn_configuration_default(build_library_image, library_dockerfile):
         ]
     )
     assert (
-        b'Picked up JAVA_TOOL_OPTIONS: -javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"\n'
-        in logs
+        re.search(
+            rb"^Picked up JAVA_TOOL_OPTIONS: -javaagent:/opt/datadog-packages/datadog-apm-library-java/\d+(\.\d+){2}/dd-java-agent\.jar -XX:\+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader\.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p\.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier\.sh %p\"\n",
+            logs,
+        )
+        is not None
     )
