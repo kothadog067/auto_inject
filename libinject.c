@@ -491,10 +491,9 @@ static void execv_self(ctx_t *ctx, char *pid)
 
     // Create a buffer to hold the whole command line,
     // plus a potential trailing null terminator
-    size_t buffer_size = (sysconf(_SC_ARG_MAX) + 1);
-    char *buffer = (char *)malloc(buffer_size);
 
-    size_t args_length = fread(buffer, sizeof(char), buffer_size - 1, fp);
+    char buffer[sysconf(_SC_ARG_MAX) + 1];
+    size_t args_length = fread(buffer, 1, sizeof(buffer) - 1, fp);
     if (ferror(fp)) {
         ctx_set_errno(ctx);
         fclose(fp);
@@ -504,43 +503,34 @@ static void execv_self(ctx_t *ctx, char *pid)
     fclose(fp);
 
     // Ensure the buffer is null-terminated
+    if(buffer[args_length - 1] == '\0') {
+        args_length--;
+    }
+
     buffer[args_length] = '\0';
 
     // Build the argv array
 
-    // Count the number of arguments
-    size_t argc = 0;
+    // Allocate the argv array (including an extra for the null terminator)
+    // The maximum size (in bytes) is sysconf(_SC_ARG_MAX)
+    char *argv[(sysconf(_SC_ARG_MAX) / sizeof(char *))  + 1];
+
+    // Fill the argv array with pointers to the arguments
+    argv[0] = buffer;
+    size_t argc = 1;
+
     for (size_t i = 0; i < args_length; i++) {
+        debug_println(ctx, "buffer[%ld] = %d", i, buffer[i]);
+
         if (buffer[i] == '\0') {
+            // set the next argument pointer to the address of the _next_ byte
+            // (i.e. the start of the next argument)
+            argv[argc] = &buffer[i + 1];
             argc++;
         }
     }
 
-    // Allocate the argv array (including an extra for the null terminator)
-    char **argv = (char **)malloc((argc + 1) * sizeof(char *));
-
-    // Fill the argv array with pointers to the arguments
-    argv[0] = buffer;
-    size_t argv_idx = 1;
-
-    for (size_t i = 0; argv_idx < argc && i < args_length; i++) {
-        if (buffer[i] == '\0') {
-            // set the next argument pointer to the address of the _next_ byte
-            // (i.e. the start of the next argument)
-            argv[argv_idx] = &buffer[i + 1];
-            argv_idx++;
-        }
-    }
-
-    // This shouldn't happen, something weird happened
-    if (argv_idx != argc) {
-        ctx->is_error = 1;
-        ctx->error = "failed to parse /proc/self/cmdline";
-        free(argv);
-        free(buffer);
-        return;
-    }
-
+    debug_println(ctx, "found %ld arguments", argc);
 
     argv[argc] = NULL;
 
@@ -550,8 +540,6 @@ static void execv_self(ctx_t *ctx, char *pid)
     // If execv returns, there was an error
      ctx->is_error = 1;
      ctx->error = "returned from execv re-execution";
-    free(argv);
-    free(buffer);
 }
 
 static void __attribute__((constructor)) init_datadog(void)

@@ -234,11 +234,9 @@ fprintf
 fputc
 fputs
 fread
-free
 fwrite
 getenv
 getpid
-malloc
 memset
 open
 pipe
