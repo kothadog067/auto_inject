@@ -15,8 +15,8 @@ import (
 )
 
 type OsInfo struct {
-	OS   string
-	Arch string
+	OS   string // the GOOS value
+	Arch string // the GOARCH value
 	Libc LibC
 }
 
@@ -30,7 +30,23 @@ type RequirementArgs struct {
 type Requirements struct {
 	SchemaVersion int        `json:"version"`
 	DenyList      []DenyList `json:"deny"`
-	Host          Host       `json:"host"`
+	NativeDeps    NativeDeps `json:"native_deps"`
+}
+
+type NativeDeps struct {
+	GlibcSupport []GlibcSupport `json:"glibc"`
+	MuslSupport  []MuslSupport  `json:"musl"`
+}
+
+type GlibcSupport struct {
+	Arch                   string           `json:"arch"`
+	IsSupported            bool             `json:"supported"`
+	RequiredMinimumVersion *RequiredVersion `json:"min"`
+}
+
+type MuslSupport struct {
+	Arch        string `json:"arch"`
+	IsSupported bool   `json:"supported"`
 }
 
 type DenyList struct {
@@ -44,44 +60,6 @@ type DenyList struct {
 type ArgumentList struct {
 	Arguments []string `json:"args"`
 	Position  *int     `json:"position"`
-}
-
-type Host struct {
-	Windows WindowsHost `json:"windows"`
-	Linux   LinuxHost   `json:"linux"`
-	MacOs   MacOsHost   `json:"macos"`
-}
-
-type WindowsHost struct {
-	X64   ArchSupport `json:"x64"`
-	X86   ArchSupport `json:"x86"`
-	Arm64 ArchSupport `json:"arm64"`
-}
-
-type MacOsHost struct {
-	X64   ArchSupport `json:"x64"`
-	Arm64 ArchSupport `json:"arm64"`
-}
-
-type LinuxHost struct {
-	X64   LinuxArchSupport `json:"x64"`
-	X86   LinuxArchSupport `json:"x86"`
-	Arm64 LinuxArchSupport `json:"arm64"`
-}
-
-type ArchSupport struct {
-	IsSupported bool `json:"supported"`
-}
-
-type LinuxArchSupport struct {
-	IsSupported bool             `json:"supported"`
-	Glibc       NativeDependency `json:"glibc"`
-	Musl        NativeDependency `json:"musl"`
-}
-
-type NativeDependency struct {
-	IsSupported            bool             `json:"supported"`
-	RequiredMinimumVersion *RequiredVersion `json:"min"`
 }
 
 type RequiredVersion struct {
@@ -141,32 +119,20 @@ func ParseRequirementsForInstallationLocation(installationLocation string, logge
 	return deny
 }
 
-func (d NativeDependency) Supports(libc LibC) bool {
-	if !d.IsSupported {
+func (g GlibcSupport) isSupported(libc LibC) bool {
+	if !g.IsSupported || !libc.IsGlibc() {
 		return false
 	}
 
-	if d.RequiredMinimumVersion == nil {
+	if g.RequiredMinimumVersion == nil {
 		return true
 	}
 
-	return libc.AtLeastVersionByVersion(&d.RequiredMinimumVersion.Version)
+	return libc.AtLeastVersionByVersion(&g.RequiredMinimumVersion.Version)
 }
 
-func (d LinuxArchSupport) isSupported(libc LibC) bool {
-	if !d.IsSupported {
-		return false
-	}
-
-	if libc.IsGlibc() {
-		return d.Glibc.Supports(libc)
-	}
-
-	if libc.IsMusl() {
-		return d.Musl.Supports(libc)
-	}
-
-	return false
+func (g MuslSupport) isSupported(libc LibC) bool {
+	return g.IsSupported && libc.IsMusl()
 }
 
 func wildcardMatch(pattern string, str string, caseSensitive bool) bool {
@@ -404,41 +370,46 @@ func isArgsMatch(args []string, requiredArgs []ArgumentList) bool {
 	return true
 }
 
+func goArchToRequirementsArch(goarch string) string {
+	switch goarch {
+	case "amd64":
+		return "x64"
+	case "386":
+		return "x86"
+	default:
+		return goarch
+	}
+}
+
 func (d Requirements) SupportedHost(info OsInfo) bool {
 	switch info.OS {
-	case "windows":
-		switch info.Arch {
-		case "386":
-			return d.Host.Windows.X86.IsSupported
-		case "amd64":
-			return d.Host.Windows.X64.IsSupported
-		case "arm64":
-			return d.Host.Windows.Arm64.IsSupported
-		default:
-			return false
-		}
-	case "darwin":
-		switch info.Arch {
-		case "amd64":
-			return d.Host.MacOs.X64.IsSupported
-		case "arm64":
-			return d.Host.MacOs.Arm64.IsSupported
-		default:
-			return false
-		}
 	case "linux":
-		switch info.Arch {
-		case "386":
-			return d.Host.Linux.X86.isSupported(info.Libc)
-		case "amd64":
-			return d.Host.Linux.X64.isSupported(info.Libc)
-		case "arm64":
-			return d.Host.Linux.Arm64.isSupported(info.Libc)
-		default:
+		arch := goArchToRequirementsArch(info.Arch)
+		if info.Libc.IsGlibc() {
+			for _, glibc := range d.NativeDeps.GlibcSupport {
+				if glibc.Arch == arch {
+					return glibc.isSupported(info.Libc)
+				}
+			}
+
+			// No explicit support, so assume not supported
+			return false
+		} else if info.Libc.IsMusl() {
+			for _, musl := range d.NativeDeps.MuslSupport {
+				if musl.Arch == arch {
+					return musl.isSupported(info.Libc)
+				}
+			}
+
+			// No explicit support, so assume not supported
 			return false
 		}
-	default:
+
+		// Unknown libc
 		return false
+	default:
+		// No additional requirement checks
+		return true
 	}
 }
 

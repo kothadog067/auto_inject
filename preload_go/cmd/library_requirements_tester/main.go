@@ -22,6 +22,7 @@ var testBlock = flag.String("block", "", "Path to the test patterns that should 
 var testAllow = flag.String("allow", "", "Path to the test patterns that should not be blocked")
 
 type DenyListTester struct {
+	Name     string     `json:"name"`
 	FilePath string     `json:"filepath"`
 	Args     []string   `json:"args"`
 	Envars   []string   `json:"envars"`
@@ -190,11 +191,16 @@ func main() {
 		hostSupported := libDeny.SupportedHost(osInfo)
 		ignore, id := libDeny.IgnoreCommand(info)
 
+		testName := test.Name
+		if testName == "" {
+			testName = fmt.Sprint(test)
+		}
+
 		if hostSupported && !ignore {
 			blockFailCount += 1
-			Error("FAIL❌: hostSupported: true, ignore: false | %s\n", test)
+			Error("FAIL❌: hostSupported: true, ignore: false | %s\n", testName)
 		} else {
-			Info("PASS✔: hostSupported: %t, ignore: %t (id: %s) | %s\n", hostSupported, ignore, id, test)
+			Info("PASS✔: hostSupported: %t, ignore: %t (id: %s) | %s\n", hostSupported, ignore, id, testName)
 		}
 	}
 
@@ -215,11 +221,16 @@ func main() {
 		hostSupported := libDeny.SupportedHost(osInfo)
 		ignore, id := libDeny.IgnoreCommand(info)
 
+		testName := test.Name
+		if testName == "" {
+			testName = fmt.Sprint(test)
+		}
+
 		if hostSupported && !ignore {
-			Info("PASS✔: hostSupported: true, ignore: false | %s\n", test)
+			Info("PASS✔: hostSupported: true, ignore: false | %s\n", testName)
 		} else {
 			allowFailCount += 1
-			Error("FAIL❌: hostSupported: %t, ignore: %t (id: %s) | %s\n", hostSupported, ignore, id, test)
+			Error("FAIL❌: hostSupported: %t, ignore: %t (id: %s) | %s\n", hostSupported, ignore, id, testName)
 		}
 	}
 
