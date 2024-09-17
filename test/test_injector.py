@@ -656,8 +656,15 @@ def _ignore_envs(e):
                 "CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
                 "CORECLR_PROFILER_PATH=/opt/datadog-packages/datadog-apm-library-dotnet/3.2.0/Datadog.Trace.ClrProfiler.Native.so",
                 "DD_DOTNET_TRACER_HOME=/opt/datadog-packages/datadog-apm-library-dotnet/3.2.0",
+                "LD_PRELOAD=/opt/datadog-packages/datadog-apm-library-dotnet/3.2.0/continuousprofiler/Datadog.Linux.ApiWrapper.x64.so",
                 "DD_INJECTION_ENABLED=tracer",
                 "DD_RUNTIME_METRICS_ENABLED=true",
+            ] + [ # crash tracking variables
+                "COMPlus_DbgEnableMiniDump=1",
+                "COMPlus_DbgMiniDumpName=datadog_crashtracking",
+                "DOTNET_DbgEnableMiniDump=1",
+                "DOTNET_DbgMiniDumpName=datadog_crashtracking",
+                "DD_INTERNAL_CRASHTRACKING_PASSTHROUGH=0",
             ],
             "expected_apm_metrics": [
                 {
