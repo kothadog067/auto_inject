@@ -1323,58 +1323,39 @@ def test_library_requirements_invalid_json(
         assert actual_envs == []
 
 
-def requirements_json(linux_support=True, glibc_version="2.17.0", deny=None):
+def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
     valid_json = """{
   "version": 1,
-  "host": {
-    "windows": {
-      "x64": { "supported": true },
-      "x86": { "supported": false },
-      "arm64": { "supported": false }
-    },
-    "macos": {
-      "x64": { "supported": false },
-      "arm64": { "supported": true }
-    },
-    "linux": {
-      "x64": {
+  "native_deps": {
+    "glibc": [
+      {
+        "arch": "x64",
         "supported": true,
-        "glibc": {
-          "supported": true,
-          "min": null
-        },
-        "musl": {
-          "supported": true,
-          "min": null
-        }
-      },
-      "arm64": {
-        "supported": true,
-        "glibc": {
-          "supported": true,
-          "min": null
-        },
-        "musl": { "supported": false }
-      },
-      "x86": {
-        "supported": false,
-        "glibc": { "supported": false },
-        "musl": {"supported": false }
+        "description": "From centOS 7",
+        "min": "2.17.0"
       }
-    }
+    ],
+    "musl": [
+      {
+        "arch": "x64",
+        "supported": true
+      },
+      {
+        "arch": "arm64",
+        "supported": false
+      }
+    ]
   },
   "deny": []
 }
 """
     loaded_json = json.loads(valid_json)
-    loaded_json["host"]["linux"]["x64"]["supported"] = linux_support
-    loaded_json["host"]["linux"]["arm64"]["supported"] = linux_support
-    if glibc_version:
-        loaded_json["host"]["linux"]["x64"]["glibc"]["min"] = glibc_version
-        loaded_json["host"]["linux"]["arm64"]["glibc"]["min"] = glibc_version
-    else:
-        loaded_json["host"]["linux"]["x64"]["glibc"]["supported"] = False
-        loaded_json["host"]["linux"]["arm64"]["glibc"]["supported"] = False
+    for dep in loaded_json["native_deps"]["glibc"]:
+        dep["supported"] = glibc_support
+        if glibc_version:
+            dep["min"]=glibc_version
+        else:
+            dep["min"]=None
 
     if deny:
         loaded_json["deny"].append(json.loads(deny))
@@ -1384,10 +1365,8 @@ def requirements_json(linux_support=True, glibc_version="2.17.0", deny=None):
 @pytest.mark.parametrize(
     "library_dockerfile",
     [
-        # TODO: This test is disabled because we don't block on host type yet
-        # ubuntu_requirements_image(requirements_json(linux_support=False)),
-        # ubuntu_requirements_image(requirements_json(glibc_version="2.45")),
-        # ubuntu_requirements_image(requirements_json(glibc_version=None)),
+        ubuntu_requirements_image(requirements_json(glibc_support=False)),
+        ubuntu_requirements_image(requirements_json(glibc_version="2.45")),
         ubuntu_requirements_image(
             requirements_json(
                 deny="""{
@@ -1500,9 +1479,8 @@ def requirements_json(linux_support=True, glibc_version="2.17.0", deny=None):
         ),
     ],
     ids=[
-        # "linux_not_supported",
-        # "requires_higher_glibc_version",
-        # "glibc_not_supported",
+        "glibc_not_supported",
+        "requires_higher_glibc_version",
         "deny_filepath",
         "deny_exact_filepath",
         "deny_args_any",
@@ -1545,6 +1523,7 @@ def test_library_requirements_valid_json_skips_injection(
     [
         ubuntu_requirements_image(requirements_json()),
         ubuntu_requirements_image(requirements_json(glibc_version="2.17")),
+        ubuntu_requirements_image(requirements_json(glibc_version="")),
         ubuntu_requirements_image(
             requirements_json(
                 deny="""{
@@ -1637,6 +1616,7 @@ def test_library_requirements_valid_json_skips_injection(
     ids=[
         "default_requirements",
         "satisfied_glibc_requirement",
+        "no_minimum_glibc_requirement",
         "deny_filepath_not_match",
         "deny_exact_filepath_not_match",
         "deny_args_any_not_match",
@@ -1655,7 +1635,7 @@ def test_library_requirements_valid_json_allows_injection(
         Then the program should be instrumented or ignored as normal
     """
     # Configure the test for the test agent
-    env = ["DD_APM_RECEIVER_SOCKET=/var/run/datadog/apm.socket", "DUMMY_VAR=1"]
+    env = ["DUMMY_VAR=1"]
     cmd = ["dotnet", "app"]
 
     # Run the command
