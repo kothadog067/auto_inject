@@ -17,12 +17,13 @@ import (
 type FileFinder func(string) (io.ReadCloser, bool)
 
 type ProcessInfo struct {
-	FileName string
-	Libc     libraryrequirements.LibC
-	Args     []string
-	Envs     []string
-	NewEnvs  []EnvVar
-	FindFile FileFinder
+	FileName          string
+	Libc              libraryrequirements.LibC
+	Args              []string
+	Envs              []string
+	NewEnvs           []EnvVar
+	FindFile          FileFinder
+	ServiceNameSource string
 }
 
 func (pi ProcessInfo) FileExists(path string) bool {
@@ -135,6 +136,35 @@ type USMConfigPropsFinder struct {
 	GenerateDDService bool
 }
 
+type ServiceNameSourceParser struct {
+	Args              []string
+	Envs              []string
+	ServiceNameSource string
+}
+
+func (p ServiceNameSourceParser) evaluate() string {
+	source, prop, _ := strings.Cut(p.ServiceNameSource, ":")
+	switch source {
+	case "env":
+		for _, v := range p.Envs {
+			name, val, _ := strings.Cut(v, "=")
+			if name == prop {
+				return val
+			}
+		}
+	case "java_prop":
+		for _, v := range p.Args {
+			if strings.HasPrefix(v, "-D") {
+				name, val, _ := strings.Cut(v[2:], "=")
+				if name == prop {
+					return val
+				}
+			}
+		}
+	}
+	return ""
+}
+
 // FindEnvAndService
 // share this with USM functionality so the names match in service catalog
 func (u USMConfigPropsFinder) FindEnvAndService(pi ProcessInfo) (ConfigProps, error) {
@@ -159,6 +189,13 @@ func (u USMConfigPropsFinder) FindEnvAndService(pi ProcessInfo) (ConfigProps, er
 		if strings.HasPrefix(v, "DD_VERSION=") {
 			_, val, _ := strings.Cut(v, "=")
 			props.Version = val
+		}
+	}
+	if props.ServiceProps.ConfigKey == "" && pi.ServiceNameSource != "" {
+		parser := ServiceNameSourceParser{Args: pi.Args, Envs: pi.Envs, ServiceNameSource: pi.ServiceNameSource}
+		if serviceName := parser.evaluate(); serviceName != "" {
+			props.ServiceProps.ConfigKey = serviceName
+			props.ServiceProps.DDName = serviceName
 		}
 	}
 	if props.ServiceProps.ConfigKey == "" && u.GenerateDDService {
