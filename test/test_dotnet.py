@@ -50,8 +50,7 @@ RUN apt-get update && apt-get install -y curl
 
 # Cheeky work-around since the installer requires systemctl
 COPY --from=print-env /src/print_env /usr/bin/systemctl
-RUN datadog-installer install oci://gcr.io/datadoghq/apm-inject-package:latest
-RUN datadog-installer install oci://gcr.io/datadoghq/apm-library-dotnet-package:{tracer_version}
+{oci_package_language("apm-library-dotnet-package", tracer_version)}
 
 COPY --from=print-env /src/print_env /usr/bin/dotnet
 RUN mkdir -p /etc/datadog-agent/inject
@@ -133,7 +132,7 @@ def test_dotnet_ld_preload_set_correctly_for_new_versions(build_library_image, l
     assert b"LD_PRELOAD current value: <empty>" not in logs
 
 @pytest.mark.parametrize(
-    "library_dockerfile", [oci_profiling_enabled_image("3", runtime_cmds="ENV LD_PRELOAD=/some/ld/path")], ids=parse_docker_base_image
+    "library_dockerfile", [oci_profiling_enabled_image("3.2.0", runtime_cmds="ENV LD_PRELOAD=/some/ld/path")], ids=parse_docker_base_image
 )
 def test_dotnet_ld_preload_prepends_values(build_library_image, library_dockerfile):
     logs = build_library_image.run(
@@ -144,11 +143,7 @@ def test_dotnet_ld_preload_prepends_values(build_library_image, library_dockerfi
         ]
     )
 
-    # Not setting the full path to ignore versioning differences
-    assert b"LD_PRELOAD=/opt/datadog-packages/datadog-apm-library-dotnet/" in logs
-
-    # If we prepended to LD_PRELOAD correctly, we should still have this in the env vars
-    assert b" /some/ld/path\n" in logs
+    assert b"LD_PRELOAD=/opt/datadog-packages/datadog-apm-library-dotnet/3.2.0/continuousprofiler/Datadog.Linux.ApiWrapper.x64.so /some/ld/path\n" in logs
 
 def dotnet_echo_args():
     return """
