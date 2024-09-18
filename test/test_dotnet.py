@@ -1,3 +1,5 @@
+import platform
+
 import pytest
 
 from .common import (
@@ -93,6 +95,7 @@ def test_dotnet_oci_migration(build_library_image, library_dockerfile):
 @pytest.mark.parametrize(
     "library_dockerfile", [oci_profiling_enabled_image("2")], ids=parse_docker_base_image
 )
+@pytest.mark.skipif(platform.machine() == "aarch64", reason="continuous profiler doesn't support arm64")
 def test_dotnet_ld_preload_not_set_for_old_versions(build_library_image, library_dockerfile):
     logs = build_library_image.run(
         [
@@ -114,6 +117,7 @@ def test_dotnet_ld_preload_not_set_for_old_versions(build_library_image, library
 @pytest.mark.parametrize(
     "library_dockerfile", [oci_profiling_enabled_image("3")], ids=parse_docker_base_image
 )
+@pytest.mark.skipif(platform.machine() == "aarch64", reason="continuous profiler doesn't support arm64")
 def test_dotnet_ld_preload_set_correctly_for_new_versions(build_library_image, library_dockerfile):
     logs = build_library_image.run(
         [
