@@ -188,7 +188,7 @@ func main() {
 			Os:       osInfo,
 		}
 
-		hostSupported := libDeny.SupportedHost(osInfo)
+		hostSupported, hostErr := libDeny.SupportedHost(osInfo)
 		ignore, id := libDeny.IgnoreCommand(info)
 
 		testName := test.Name
@@ -200,7 +200,7 @@ func main() {
 			blockFailCount += 1
 			Error("FAIL❌: hostSupported: true, ignore: false | %s\n", testName)
 		} else {
-			Info("PASS✔: hostSupported: %t, ignore: %t (id: %s) | %s\n", hostSupported, ignore, id, testName)
+			Info("PASS✔: hostSupported: %t (rule: %s), ignore: %t (id: %s) | %s\n", hostSupported, hostErr, ignore, id, testName)
 		}
 	}
 
@@ -218,7 +218,7 @@ func main() {
 			Os:       osInfo,
 		}
 
-		hostSupported := libDeny.SupportedHost(osInfo)
+		hostSupported, hostErr := libDeny.SupportedHost(osInfo)
 		ignore, id := libDeny.IgnoreCommand(info)
 
 		testName := test.Name
@@ -230,7 +230,7 @@ func main() {
 			Info("PASS✔: hostSupported: true, ignore: false | %s\n", testName)
 		} else {
 			allowFailCount += 1
-			Error("FAIL❌: hostSupported: %t, ignore: %t (id: %s) | %s\n", hostSupported, ignore, id, testName)
+			Error("FAIL❌: hostSupported: %t (rule: %s), ignore: %t (id: %s) | %s\n", hostSupported, hostErr, ignore, id, testName)
 		}
 	}
 

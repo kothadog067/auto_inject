@@ -1363,11 +1363,11 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
 
 
 @pytest.mark.parametrize(
-    "library_dockerfile",
+    "library_dockerfile, is_host_deny",
     [
-        ubuntu_requirements_image(requirements_json(glibc_support=False)),
-        ubuntu_requirements_image(requirements_json(glibc_version="2.45")),
-        ubuntu_requirements_image(
+        (ubuntu_requirements_image(requirements_json(glibc_support=False)), True),
+        (ubuntu_requirements_image(requirements_json(glibc_version="2.45")), True),
+        (ubuntu_requirements_image(
             requirements_json(
                 deny="""{
       "id": "deny_rule",
@@ -1377,8 +1377,8 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
       "envars": null
     }"""
             )
-        ),
-        ubuntu_requirements_image(
+        ), False),
+        (ubuntu_requirements_image(
             requirements_json(
                 deny="""{
       "id": "deny_rule",
@@ -1388,8 +1388,8 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
       "envars": null
     }"""
             )
-        ),
-        ubuntu_requirements_image(
+        ), False),
+        (ubuntu_requirements_image(
             requirements_json(
                 deny="""{
       "id": "deny_rule",
@@ -1399,8 +1399,8 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
       "envars": null
     }"""
             )
-        ),
-        ubuntu_requirements_image(
+        ), False),
+        (ubuntu_requirements_image(
             requirements_json(
                 deny="""{
       "id": "deny_rule",
@@ -1410,8 +1410,8 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
       "envars": null
     }"""
             )
-        ),
-        ubuntu_requirements_image(
+        ), False),
+        (ubuntu_requirements_image(
             requirements_json(
                 deny="""{
       "id": "deny_rule",
@@ -1421,8 +1421,8 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
       "envars": null
     }"""
             )
-        ),
-        ubuntu_requirements_image(
+        ), False),
+        (ubuntu_requirements_image(
             requirements_json(
                 deny="""{
       "id": "deny_rule",
@@ -1432,8 +1432,8 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
       "envars": null
     }"""
             )
-        ),
-        ubuntu_requirements_image(
+        ), False),
+        (ubuntu_requirements_image(
             requirements_json(
                 deny="""{
       "id": "deny_rule",
@@ -1443,8 +1443,8 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
       "envars": { "DUMMY_VAR": null }
     }"""
             )
-        ),
-        ubuntu_requirements_image(
+        ), False),
+        (ubuntu_requirements_image(
             requirements_json(
                 deny="""{
       "id": "deny_rule",
@@ -1454,8 +1454,8 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
       "envars": { "DUMMY_*": null }
     }"""
             )
-        ),
-        ubuntu_requirements_image(
+        ), False),
+        (ubuntu_requirements_image(
             requirements_json(
                 deny="""{
       "id": "deny_rule",
@@ -1465,8 +1465,8 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
       "envars": { "DUMMY_VAR": "1" }
     }"""
             )
-        ),
-        ubuntu_requirements_image(
+        ), False),
+        (ubuntu_requirements_image(
             requirements_json(
                 deny="""{
       "id": "deny_rule",
@@ -1476,7 +1476,7 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
       "envars": { "DUMMY_*": "1" }
     }"""
             )
-        ),
+        ), False),
     ],
     ids=[
         "glibc_not_supported",
@@ -1495,7 +1495,9 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
 )
 def test_library_requirements_valid_json_skips_injection(
     library_dockerfile,
+    is_host_deny,
     build_library_image,
+    assert_apm_telemetry
 ):
     """
     When the requirements.json file is invalid
@@ -1516,6 +1518,29 @@ def test_library_requirements_valid_json_skips_injection(
     actual_envs = sorted([e for e in logs.split("\n") if not _ignore_envs(e)])
     expected_envs = ["DUMMY_VAR=1"]
     assert actual_envs == expected_envs
+
+    if is_host_deny:
+        reason = "unsupported_host_architecture_combination"
+        rule ="glibc_version_not_supported"
+    else:
+        reason = "unsupported_command_env_argument"
+        rule ="deny_rule"
+
+    # Should not have injected
+    assert_apm_telemetry(
+        [
+            {
+                "name": "inject.skip",
+                "tags": [
+                    "language_name:dotnet",
+                    "injector_version:unknown",
+                    "platform:host",
+                    "reason:" + reason,
+                    "rule:" + rule,
+                ],
+            },
+        ]
+    )
 
 
 @pytest.mark.parametrize(

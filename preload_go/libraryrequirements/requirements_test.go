@@ -547,9 +547,10 @@ func Test_SupportedHost_DefaultSupported(t *testing.T) {
 				Arch: os_arch.Arch,
 				Libc: LibC("glibc:2.17"),
 			}
-			res := lib.SupportedHost(info)
+			res, err := lib.SupportedHost(info)
 
 			assert.True(t, res)
+			assert.Equal(t, err, "")
 		})
 	}
 }
@@ -557,12 +558,14 @@ func Test_SupportedHost_DefaultSupported(t *testing.T) {
 func Test_SupportedHost_Linux(t *testing.T) {
 	glibc := LibC("glibc:2.17")
 	musl := LibC("musl:")
+	unknown := LibC("other:1.2.3")
 	data := []struct {
 		name string
 		arch string // GOARCH values
 		libc LibC
 		lib  Requirements
 		res  bool
+		err  string
 	}{
 		{
 			name: "glibc supported x64",
@@ -593,18 +596,20 @@ func Test_SupportedHost_Linux(t *testing.T) {
 			res:  true,
 		},
 		{
-			name: "musl not supported",
+			name: "glibc not supported",
 			arch: "amd64",
 			libc: glibc,
 			lib:  Requirements{NativeDeps: NativeDeps{MuslSupport: []MuslSupport{{Arch: "x64", IsSupported: true}}}},
 			res:  false,
+			err:  "glibc_version_not_supported",
 		},
 		{
-			name: "glibc not supported",
+			name: "musl not supported",
 			arch: "amd64",
 			libc: musl,
 			lib:  Requirements{NativeDeps: NativeDeps{GlibcSupport: []GlibcSupport{{Arch: "x64", IsSupported: true}}}},
 			res:  false,
+			err:  "musl_not_supported",
 		},
 		{
 			name: "glibc too low not supported",
@@ -615,6 +620,7 @@ func Test_SupportedHost_Linux(t *testing.T) {
 					{Arch: "x64", IsSupported: true, RequiredMinimumVersion: &RequiredVersion{*version.Must(version.NewVersion("2.23"))}},
 				}}},
 			res: false,
+			err: "glibc_version_not_supported",
 		},
 		{
 			name: "Explicit musl not supported",
@@ -622,6 +628,7 @@ func Test_SupportedHost_Linux(t *testing.T) {
 			libc: musl,
 			lib:  Requirements{NativeDeps: NativeDeps{MuslSupport: []MuslSupport{{Arch: "x64", IsSupported: false}}}},
 			res:  false,
+			err:  "musl_not_supported",
 		},
 		{
 			name: "Explicit glibc not supported",
@@ -629,6 +636,7 @@ func Test_SupportedHost_Linux(t *testing.T) {
 			libc: glibc,
 			lib:  Requirements{NativeDeps: NativeDeps{GlibcSupport: []GlibcSupport{{Arch: "x64", IsSupported: false}}}},
 			res:  false,
+			err:  "glibc_version_not_supported",
 		},
 		{
 			name: "glibc wrong arch not supported",
@@ -636,6 +644,7 @@ func Test_SupportedHost_Linux(t *testing.T) {
 			libc: glibc,
 			lib:  Requirements{NativeDeps: NativeDeps{GlibcSupport: []GlibcSupport{{Arch: "x64", IsSupported: true}}}},
 			res:  false,
+			err:  "glibc_version_not_supported",
 		},
 		{
 			name: "musl wrong arch not supported",
@@ -643,6 +652,18 @@ func Test_SupportedHost_Linux(t *testing.T) {
 			libc: musl,
 			lib:  Requirements{NativeDeps: NativeDeps{MuslSupport: []MuslSupport{{Arch: "x64", IsSupported: true}}}},
 			res:  false,
+			err:  "musl_not_supported",
+		},
+		{
+			name: "unknown libc",
+			arch: "amd64",
+			libc: unknown,
+			lib: Requirements{NativeDeps: NativeDeps{
+				GlibcSupport: []GlibcSupport{{Arch: "x64", IsSupported: true}},
+				MuslSupport:  []MuslSupport{{Arch: "x64", IsSupported: true}},
+			}},
+			res: false,
+			err: "unknown_libc",
 		},
 	}
 
@@ -654,8 +675,9 @@ func Test_SupportedHost_Linux(t *testing.T) {
 				Libc: d.libc,
 			}
 
-			res := d.lib.SupportedHost(info)
+			res, err := d.lib.SupportedHost(info)
 			assert.Equal(t, d.res, res)
+			assert.Equal(t, d.err, err)
 		})
 	}
 }

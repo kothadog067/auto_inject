@@ -381,35 +381,43 @@ func goArchToRequirementsArch(goarch string) string {
 	}
 }
 
-func (d Requirements) SupportedHost(info OsInfo) bool {
+func (d Requirements) SupportedHost(info OsInfo) (bool, string) {
 	switch info.OS {
 	case "linux":
 		arch := goArchToRequirementsArch(info.Arch)
 		if info.Libc.IsGlibc() {
 			for _, glibc := range d.NativeDeps.GlibcSupport {
 				if glibc.Arch == arch {
-					return glibc.isSupported(info.Libc)
+					if glibc.isSupported(info.Libc) {
+						return true, ""
+					}
+
+					return false, "glibc_version_not_supported"
 				}
 			}
 
 			// No explicit support, so assume not supported
-			return false
+			return false, "glibc_version_not_supported"
 		} else if info.Libc.IsMusl() {
 			for _, musl := range d.NativeDeps.MuslSupport {
 				if musl.Arch == arch {
-					return musl.isSupported(info.Libc)
+					if musl.isSupported(info.Libc) {
+						return true, ""
+					}
+
+					return false, "musl_not_supported"
 				}
 			}
 
 			// No explicit support, so assume not supported
-			return false
+			return false, "musl_not_supported"
 		}
 
 		// Unknown libc
-		return false
+		return false, "unknown_libc"
 	default:
 		// No additional requirement checks
-		return true
+		return true, ""
 	}
 }
 

@@ -1,0 +1,6 @@
+---
+features:
+  - |
+    An additional tag is added when injection is skips based on 
+    denylist or incompatible libc requirements, with the specific
+    skip rule tagged as `rule:some_rule`

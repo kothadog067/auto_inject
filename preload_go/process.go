@@ -51,6 +51,7 @@ func ToSnakeCase(s string) string {
 type IgnoreError struct {
 	Language string
 	Type     IgnoreType
+	Rule     string
 }
 
 var (
@@ -276,7 +277,13 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 			if e := (IgnoreError{}); errors.As(err, &e) {
 				// don't send telemetry for built-in ignored processes, for performance
 				if !ignoreTypeNoTelemetry[e.Type] {
-					cle.tc.Incr(info, "inject.skip", 1, []string{"reason:" + ToSnakeCase(e.Type.Reason())})
+					var tags []string
+					if e.Rule == "" {
+						tags = []string{"reason:" + ToSnakeCase(e.Type.Reason())}
+					} else {
+						tags = []string{"reason:" + ToSnakeCase(e.Type.Reason()), "rule:" + ToSnakeCase(e.Rule)}
+					}
+					cle.tc.Incr(info, "inject.skip", 1, tags)
 				}
 			} else if e := (MissingLanguageError{}); errors.As(err, &e) {
 				cle.tc.Incr(info, "inject.skip", 1, []string{"reason:library_not_installed"})
@@ -329,13 +336,12 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 			Os:       libraryrequirements.OsInfo{OS: runtime.GOOS, Arch: runtime.GOARCH, Libc: pi.Libc},
 		}
 
-		if !requirements.SupportedHost(requireArgs.Os) {
-			return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: IgnoreTypeLibraryRequirementsHost}
+		if supported, rule := requirements.SupportedHost(requireArgs.Os); !supported {
+			return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: IgnoreTypeLibraryRequirementsHost, Rule: rule}
 		}
 
-		if ignore, _ := requirements.IgnoreCommand(requireArgs); ignore {
-			// TODO: use returned id as tag for telemetry?
-			return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: IgnoreTypeLibraryRequirementsDeny}
+		if ignore, rule := requirements.IgnoreCommand(requireArgs); ignore {
+			return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: IgnoreTypeLibraryRequirementsDeny, Rule: rule}
 		}
 	}
 
