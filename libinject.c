@@ -452,15 +452,10 @@ static void parse_and_set_envs(ctx_t *ctx, buf_t buf)
     }
 }
 
-#ifdef __APPLE__
-// Stub on mac so there is no red squiggle
-#define SYS_memfd_create -1
-#endif
-
-#ifndef MFD_CLOEXEC
 #define MFD_CLOEXEC 0x0001
-#endif
 
+
+#ifdef __linux__
 // datadog_memfd_create is a stub that implements memfd_create.
 // The syscall is implemented in all kernel versions that we support (Centos 7 and above)
 // but it might not be implemented in the libc.
@@ -468,6 +463,16 @@ static int datadog_memfd_create(const char *name, unsigned int flags)
 {
     return (int)(syscall(SYS_memfd_create, name, flags));
 }
+
+#else
+// Stub implementation
+static int datadog_memfd_create(const char *name, unsigned int flags)
+{
+    return -1;
+}
+#endif
+
+
 
 // open_process_tracking_file creates a new temporary file.
 // This file should be kept for the lifetime of the process as it is going to be read by
