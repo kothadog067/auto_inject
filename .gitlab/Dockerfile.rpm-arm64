@@ -1,4 +1,4 @@
-FROM public.ecr.aws/docker/library/centos:centos7.9.2009
+FROM public.ecr.aws/docker/library/centos:6.10
 
 COPY ./.gitlab/set_yum_repo.sh ./
 RUN ./set_yum_repo.sh arm64
