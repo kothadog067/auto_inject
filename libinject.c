@@ -454,7 +454,6 @@ static void parse_and_set_envs(ctx_t *ctx, buf_t buf)
 
 #define MFD_CLOEXEC 0x0001
 
-
 #ifdef __linux__
 // datadog_memfd_create is a stub that implements memfd_create.
 // The syscall is implemented in all kernel versions that we support (Centos 7 and above)
@@ -472,15 +471,14 @@ static int datadog_memfd_create(const char *name, unsigned int flags)
 }
 #endif
 
-
+#define SERVICE_DISCOVERY_FILENAME "dd_process_inject_info.msgpack"
 
 // open_process_tracking_file creates a new temporary file.
 // This file should be kept for the lifetime of the process as it is going to be read by
 // service discovery to know which processes are instrumented.
 static int open_process_tracking_file(ctx_t *ctx)
 {
-    const char *service_discovery_filename = "dd_process_inject_info.msgpack";
-    int service_discovery_fd = datadog_memfd_create(service_discovery_filename, MFD_CLOEXEC);
+    int service_discovery_fd = datadog_memfd_create((char *)SERVICE_DISCOVERY_FILENAME, MFD_CLOEXEC);
     if (service_discovery_fd < 0)
     {
         ctx_set_errno(ctx);
