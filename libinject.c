@@ -509,6 +509,8 @@ static void __attribute__((constructor)) init_datadog(void)
         debug_println(&ctx, "error while opening process tracking file");
         debug_println(&ctx, "%s", ctx.error ? ctx.error : "error is missing");
         // We continue since this is not a critical error
+        ctx.is_error = 0;
+        ctx.error = NULL;
     }
 
     char processing_out_buf[PROCESSING_OUT_BUF_SIZE] = {0};
