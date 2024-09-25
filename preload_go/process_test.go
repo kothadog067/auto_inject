@@ -93,6 +93,7 @@ type TestLangProcessor struct {
 	Location             string
 	Fields               map[libraryConfigField]libraryConfigFieldSupport
 	LanguageSupportError bool
+	NoGenerateArg        string
 }
 
 func (t TestLangProcessor) LibraryConfigurationSupport() LibraryConfigurationSupport {
@@ -133,7 +134,7 @@ func (t TestLangProcessor) Ignore(args []string, envs []string, ignoredArguments
 }
 
 func (t TestLangProcessor) GenerateDDService(args []string, envs []string) bool {
-	return true
+	return !slices.Contains(args, t.NoGenerateArg)
 }
 
 func TestCommandLineEvaluatorProcess(t *testing.T) {
@@ -257,6 +258,181 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 				Name: "inject.error",
 				Val:  1,
 				Tags: []string{"reason:error_language_support_error"},
+			},
+		},
+		{
+			name: "success_prop_name",
+			processors: []LangProcessor{
+				TestLangProcessor{
+					IgnoreType:    IgnoreTypeNone,
+					MatchFlag:     true,
+					Location:      t.TempDir(),
+					NoGenerateArg: "disable",
+				},
+			},
+			err: nil,
+			pi: ProcessInfo{
+				FileName:          "java",
+				Libc:              "glibc",
+				Args:              strings.Split("java -Dmyparam=propval -jar Foo.jar xyz", " "),
+				Envs:              nil,
+				NewEnvs:           nil,
+				FindFile:          nil,
+				ServiceNameSource: "java_prop:myparam",
+			},
+			props: ConfigProps{
+				Env: "",
+				ServiceProps: ServiceProps{
+					ConfigKey: "propval",
+					DDName:    "propval",
+					Names:     nil,
+				},
+				Version:              "",
+				ServiceNameGenerated: false,
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "java",
+					Args:     strings.Split("java -Dmyparam=propval -jar Foo.jar xyz", " "),
+					Envs:     nil,
+				},
+				Found: true,
+				EnvsToUpdate: []EnvVar{
+					{Key: "DD_SERVICE", Value: "propval"},
+					{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
+					{Key: "DD_TAGS", Value: "_dd.injection.mode:"},
+					{Key: "enable", Value: "true"},
+					{Key: "DD_TELEMETRY_FORWARDER_PATH", Value: os.Args[0]},
+				},
+			},
+			ttc: TestTelemetryClient{
+				Ti: telemetry.TelemetryInfo{
+					Si: telemetry.ServiceInfo{
+						Service: "propval",
+					},
+					Ti: telemetry.TracerInfo{
+						Language: "test",
+					},
+				},
+				Name: "inject.success",
+				Val:  1,
+				Tags: nil,
+			},
+		},
+		{
+			name: "success_prop_name_no_strip",
+			processors: []LangProcessor{
+				TestLangProcessor{
+					IgnoreType:    IgnoreTypeNone,
+					MatchFlag:     true,
+					Location:      t.TempDir(),
+					NoGenerateArg: "disable",
+				},
+			},
+			err: nil,
+			pi: ProcessInfo{
+				FileName:          "java",
+				Libc:              "glibc",
+				Args:              strings.Split("java -Dmyparam=propval -jar Foo.jar xyz disable", " "),
+				Envs:              nil,
+				NewEnvs:           nil,
+				FindFile:          nil,
+				ServiceNameSource: "java_prop:myparam",
+			},
+			props: ConfigProps{
+				Env: "",
+				ServiceProps: ServiceProps{
+					ConfigKey: "propval",
+					DDName:    "propval",
+					Names:     nil,
+				},
+				Version:              "",
+				ServiceNameGenerated: false,
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "java",
+					Args:     strings.Split("java -Dmyparam=propval -jar Foo.jar xyz disable", " "),
+					Envs:     nil,
+				},
+				Found: true,
+				EnvsToUpdate: []EnvVar{
+					{Key: "DD_SERVICE", Value: "propval"},
+					{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
+					{Key: "DD_TAGS", Value: "_dd.injection.mode:"},
+					{Key: "enable", Value: "true"},
+					{Key: "DD_TELEMETRY_FORWARDER_PATH", Value: os.Args[0]},
+				},
+			},
+			ttc: TestTelemetryClient{
+				Ti: telemetry.TelemetryInfo{
+					Si: telemetry.ServiceInfo{
+						Service: "propval",
+					},
+					Ti: telemetry.TracerInfo{
+						Language: "test",
+					},
+				},
+				Name: "inject.success",
+				Val:  1,
+				Tags: nil,
+			},
+		},
+		{
+			name: "generated_name_strip",
+			processors: []LangProcessor{
+				TestLangProcessor{
+					IgnoreType:    IgnoreTypeNone,
+					MatchFlag:     true,
+					Location:      t.TempDir(),
+					NoGenerateArg: "disable",
+				},
+			},
+			err: nil,
+			pi: ProcessInfo{
+				FileName: "java",
+				Libc:     "glibc",
+				Args:     strings.Split("java -jar Foo.jar xyz disable", " "),
+				Envs:     nil,
+				NewEnvs:  nil,
+				FindFile: nil,
+			},
+			props: ConfigProps{
+				Env: "",
+				ServiceProps: ServiceProps{
+					ConfigKey: "Foo",
+					DDName:    "Foo",
+					Names:     nil,
+				},
+				Version:              "",
+				ServiceNameGenerated: true,
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "java",
+					Args:     strings.Split("java -jar Foo.jar xyz disable", " "),
+					Envs:     nil,
+				},
+				Found: true,
+				EnvsToUpdate: []EnvVar{
+					{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
+					{Key: "DD_TAGS", Value: "_dd.injection.mode:"},
+					{Key: "enable", Value: "true"},
+					{Key: "DD_TELEMETRY_FORWARDER_PATH", Value: os.Args[0]},
+				},
+			},
+			ttc: TestTelemetryClient{
+				Ti: telemetry.TelemetryInfo{
+					Si: telemetry.ServiceInfo{
+						Service: "Foo",
+					},
+					Ti: telemetry.TracerInfo{
+						Language: "test",
+					},
+				},
+				Name: "inject.success",
+				Val:  1,
+				Tags: nil,
 			},
 		},
 	}
