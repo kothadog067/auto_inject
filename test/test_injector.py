@@ -9,6 +9,7 @@ from .common import (
     oci_package_language,
     parse_docker_base_image,
 )
+from .test_python import ubuntu_python_image
 
 
 def arch():
@@ -169,6 +170,30 @@ def test_deny_list(base_image, command, build_base):
     logs = logs.decode()
     assert """not injecting; on deny list""" in _scrub_logs(logs)
 
+@pytest.mark.parametrize(
+    "library_dockerfile", [ubuntu_python_image("22.04")], ids=parse_docker_base_image
+)
+def test_shell_script_deny(build_library_image, library_dockerfile):
+    logs = build_library_image.run(
+        ["bash", "-c", """
+            echo '#!/bin/bash
+                python3 -c "import ddtrace"
+            ' > ./kafka-cluster.sh
+            chmod +x ./kafka-cluster.sh
+            ./kafka-cluster.sh || true
+        """],
+        env={
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+        },
+    )
+    logs: str = logs.decode()
+    assert '"reason":"shell script argument filename match"' in logs
+    assert logs.endswith("""[datadog_preload_hook] debug flag set, running injection
+[datadog_preload_hook] disabled flag set, not injecting
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+ModuleNotFoundError: No module named 'ddtrace'
+""")
 
 def test_no_process_binary(base_image, build_base):
     """

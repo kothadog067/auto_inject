@@ -5,8 +5,11 @@ import (
 	_ "embed"
 	"log"
 	"os"
+	"slices"
 	"strings"
 	"text/template"
+
+	"golang.org/x/exp/maps"
 )
 
 // deny lists
@@ -22,6 +25,9 @@ var (
 
 	//go:embed pattern_deny_list.txt
 	patternDenyList string
+
+	//go:embed shell_scripts_deny_list.txt
+	shellScriptsDenyList string
 )
 
 // deny template
@@ -37,10 +43,9 @@ func main() {
 		patterns      = filterUnique(lines(patternDenyList), nil)
 		fullPathNames = filterUnique(
 			append(lines(denyList), lines(extendedDenyList)...),
-			func(line string) bool {
-				return !strings.HasPrefix(line, "#")
-			},
+			filterComments,
 		)
+		shellScripts = filterUnique(lines(shellScriptsDenyList), filterComments)
 	)
 
 	var b bytes.Buffer
@@ -48,12 +53,13 @@ func main() {
 		"FullPathNames": fullPathNames,
 		"CmdNames":      cmdNames,
 		"Patterns":      patterns,
+		"ShellScripts":  shellScripts,
 	})
 	if err != nil {
 		log.Fatalln("while running template:", err)
 	}
 
-	err = os.WriteFile("../../deny.go", b.Bytes(), 0666)
+	err = os.WriteFile("../../deny_patterns.go", b.Bytes(), 0666)
 	if err != nil {
 		log.Println("while writing file:", err)
 	}
@@ -63,22 +69,20 @@ func lines(in string) []string {
 	return strings.Split(strings.TrimSpace(in), "\n")
 }
 
-func filterUnique(list []string, keep func(string) bool) []string {
-	idx := 0
-	seen := map[string]bool{}
+func filterComments(line string) bool {
+	return line != "" && !strings.HasPrefix(line, "#")
+}
 
+func filterUnique(list []string, keep func(string) bool) []string {
+	unique := map[string]any{}
 	for _, n := range list {
 		if keep != nil && !keep(n) {
 			continue
 		}
-
-		if !seen[n] {
-			seen[n] = true
-			list[idx] = n
-			idx++
-		}
+		unique[n] = nil
 	}
 
-	clear(list[idx:])
-	return list[:idx]
+	uniqueStrings := maps.Keys(unique)
+	slices.Sort(uniqueStrings)
+	return uniqueStrings
 }
