@@ -59,7 +59,7 @@ func main() {
 		log.Fatalln("while running template:", err)
 	}
 
-	err = os.WriteFile("../../deny_patterns.go", b.Bytes(), 0666)
+	err = os.WriteFile("../../deny_patterns.go", b.Bytes(), 0665)
 	if err != nil {
 		log.Println("while writing file:", err)
 	}
