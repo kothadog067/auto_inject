@@ -62,13 +62,22 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 
 	logger.Debug("arguments", zap.String("inFilename", process.cmd), zap.String("libc", string(process.libc)), zap.Strings("envs", security.FilterEnvs(process.envs)))
 	// check to see if the inFilename is on the deny list
-	if Deny(process.cmd, process.args) {
-		logger.Debug("not injecting; on deny list")
-		// write output file and exit
-		err := writeProcessOutput(processOutputWriter, nil, outputWritten)
+	denyInfo := Deny(process.cmd, process.args)
+	if denyInfo.Deny {
+		logger.Debug("not injecting; on deny list", zap.String("reason", string(denyInfo.Reason)))
+		injectedEnvVariables := []EnvVar{}
+		if denyInfo.BlockChildren {
+			injectedEnvVariables = append(injectedEnvVariables, EnvVar{
+				Key:   "DD_INSTRUMENT_SERVICE_WITH_APM",
+				Value: "false",
+			})
+		}
+
+		err := writeProcessOutput(processOutputWriter, injectedEnvVariables, outputWritten)
 		if err != nil {
 			return fmt.Errorf("error when writing file: %w", err)
 		}
+
 		return nil
 	}
 
