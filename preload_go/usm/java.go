@@ -36,12 +36,13 @@ func (jd javaDetector) detect(args []string) (ServiceMetadata, bool) {
 			if arg = trimColonRight(arg); isRuneLetterAt(arg, 0) {
 				// do JEE detection to see if we can extract additional service names from context roots.
 				additionalNames = jeeExtractor(jd).extractServiceNamesForJEEServer()
+				if len(additionalNames) > 0 {
+					return NewServiceMetadata("", additionalNames...), true
+				}
 				if strings.HasSuffix(arg, javaJarExtension) {
 					// try to see if the application is a spring boot archive and extract its application name
-					if len(additionalNames) == 0 {
-						if springAppName, ok := newSpringBootParser(jd.ctx).GetSpringBootAppName(a); ok {
-							return NewServiceMetadata(springAppName), true
-						}
+					if springAppName, ok := newSpringBootParser(jd.ctx).GetSpringBootAppName(a); ok {
+						return NewServiceMetadata(springAppName), true
 					}
 					return NewServiceMetadata(arg[:len(arg)-len(javaJarExtension)], additionalNames...), true
 				}

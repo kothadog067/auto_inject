@@ -224,7 +224,7 @@ func TestExtractServiceMetadata(t *testing.T) {
 				"org.jboss.as.standalone",
 				"-Djboss.home.dir=testdata/jboss",
 				"-Djboss.server.base.dir=testdata/jboss/standalone"},
-			expectedServiceTag:         "jboss-modules",
+			expectedServiceTag:         "",
 			expectedAdditionalServices: []string{"my-jboss-webapp", "some_context_root", "web3"},
 		},
 		{
@@ -254,7 +254,7 @@ func TestExtractServiceMetadata(t *testing.T) {
 				"-mp",
 				"testdata/jboss/modules",
 				"org.jboss.as.server"},
-			expectedServiceTag:         "jboss-modules",
+			expectedServiceTag:         "",
 			expectedAdditionalServices: []string{"web3", "web4"},
 		},
 		{
@@ -273,7 +273,7 @@ func TestExtractServiceMetadata(t *testing.T) {
 				"-Dweblogic.home=/u01/oracle/wlserver/server",
 				"weblogic.Server"},
 			envs:                       []string{"PWD=testdata/weblogic"},
-			expectedServiceTag:         "Server",
+			expectedServiceTag:         "",
 			expectedAdditionalServices: []string{"my_context", "sample4", "some_context_root"},
 		},
 		{
@@ -306,7 +306,7 @@ func TestExtractServiceMetadata(t *testing.T) {
 				"org.apache.catalina.startup.Bootstrap",
 				"start",
 			},
-			expectedServiceTag:         "catalina",
+			expectedServiceTag:         "",
 			expectedAdditionalServices: []string{"app2", "custom"},
 		},
 		{
@@ -483,7 +483,7 @@ func TestExtractServiceMetadata(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			meta, ok := ExtractServiceMetadata(zap.NewNop(), tt.cmdline, tt.envs)
-			if len(tt.expectedServiceTag) == 0 {
+			if len(tt.expectedServiceTag) == 0 && len(tt.expectedAdditionalServices) == 0 {
 				require.False(t, ok)
 			} else {
 				require.True(t, ok)
