@@ -1,0 +1,5 @@
+---
+fixes:
+  - |
+    Fixed a regression where the deny list logic was fed with an incorrect
+    glibc version detection. Musl detection is also improved.

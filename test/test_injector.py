@@ -248,6 +248,7 @@ def test_restrict_unknown_symbols(base_image, build_base):
         logs
         == """__errno_location
 close
+confstr
 dup2
 execv
 exit

@@ -301,14 +301,27 @@ static void spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t 
 
 #define PROCESS_PATH INSTALL_PATH "/inject/process"
 #define INJECT_PROCESS_CMD "inject"
+#define MUSL_LIBC "musl"
+
+#define BUF_LIBC_VERSION 32
+static const char *get_libc_version()
+{
+    static char buffer[BUF_LIBC_VERSION];
+    if (confstr(_CS_GNU_LIBC_VERSION, buffer, sizeof(buffer)) > 0)
+    { 
+        return buffer;
+    } 
+    return MUSL_LIBC;
+}
 
 static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out)
 {
 
     char *path = (char *)PROCESS_PATH;
-    char *args[3] = {
+    char *args[4] = {
         path,
         (char *)INJECT_PROCESS_CMD,
+        (char *)get_libc_version(),
         NULL,
     };
 
