@@ -246,10 +246,12 @@ def test_restrict_unknown_symbols(base_image, build_base):
     logs = logs.decode()
     assert (
         logs
-        == """__errno_location
+        == """__environ
+__errno_location
 close
 confstr
 dup2
+environ
 execv
 exit
 fork
@@ -258,14 +260,19 @@ fputc
 fputs
 fwrite
 getenv
+getpid
 memset
 open
 pipe
 read
+readlink
 setenv
+sprintf
 stderr
 strcmp
 strerror
+sysconf
+unsetenv
 waitpid
 """
     )
@@ -671,8 +678,16 @@ def _ignore_envs(e):
                 "CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
                 "CORECLR_PROFILER_PATH=/opt/datadog-packages/datadog-apm-library-dotnet/3.2.0/Datadog.Trace.ClrProfiler.Native.so",
                 "DD_DOTNET_TRACER_HOME=/opt/datadog-packages/datadog-apm-library-dotnet/3.2.0",
+                "LD_PRELOAD=/opt/datadog-packages/datadog-apm-library-dotnet/3.2.0/continuousprofiler/Datadog.Linux.ApiWrapper.x64.so",
                 "DD_INJECTION_ENABLED=tracer",
                 "DD_RUNTIME_METRICS_ENABLED=true",
+            ]
+            + [  # crash tracking variables
+                "COMPlus_DbgEnableMiniDump=1",
+                "COMPlus_DbgMiniDumpName=datadog_crashtracking",
+                "DOTNET_DbgEnableMiniDump=1",
+                "DOTNET_DbgMiniDumpName=datadog_crashtracking",
+                "DD_INTERNAL_CRASHTRACKING_PASSTHROUGH=0",
             ],
             "expected_apm_metrics": [
                 {
@@ -893,7 +908,7 @@ config_sources: LOCAL:/etc/datadog-agent/inject/tracer.yaml
 """,
             "tracer_cfg": """---
 additional_environment_variables:
-  - key: LD_PRELOAD  # this should be ignored
+  - key: SOME_PATH  # this should be ignored
     value: /path/to/something
   - key: DD_OTHER_VAL
     value: other
@@ -905,7 +920,7 @@ additional_environment_variables:
                 "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
                 'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog-packages/datadog-apm-library-java/1.35.0/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
                 "DD_OTHER_VAL=other",
-                "LD_PRELOAD=/path/to/something",  # TODO: this should be ignored
+                "SOME_PATH=/path/to/something",  # TODO: this should be ignored
             ],
         },
         {
@@ -1359,6 +1374,12 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
         "supported": true,
         "description": "From centOS 7",
         "min": "2.17.0"
+      },
+      {
+        "arch": "arm64",
+        "supported": true,
+        "description": "From centOS 7",
+        "min": "2.17.0"
       }
     ],
     "musl": [
@@ -1368,7 +1389,7 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
       },
       {
         "arch": "arm64",
-        "supported": false
+        "supported": true
       }
     ]
   },

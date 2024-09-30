@@ -192,10 +192,37 @@ func (d DotNet) InstallationLocation() string {
 	)
 }
 
-func dotNetCoreCLRProfilerPath(v string, installationLocation string, os string, libc string, arch string) (string, error) {
-	// .NET doesn't support musl arm64 currently
-	if libc == "musl" && arch == "arm64" {
-		return "", errors.New("unsupported .NET/libc architecture")
+type DotNetCoreEnvironmentInfo struct {
+	LibVersion           string
+	InstallationLocation string
+	OS                   string
+	Libc                 string
+	Arch                 string
+}
+
+func dotNetCoreIsSupportedEnvironment(env DotNetCoreEnvironmentInfo) (bool, error) {
+	if env.OS != "linux" {
+		return false, errors.New("unsupported .NET platform")
+	}
+
+	if env.Libc == "musl" {
+		if env.Arch == "x64" {
+			// linux-musl-x64
+			return true, nil
+		}
+	} else {
+		if env.Arch == "x64" || env.Arch == "arm64" {
+			// linux-x64, linux-arm64
+			return true, nil
+		}
+	}
+
+	return false, errors.New("unsupported .NET architecture")
+}
+
+func dotNetCoreCLRProfilerPath(env DotNetCoreEnvironmentInfo) (string, error) {
+	if supported, err := dotNetCoreIsSupportedEnvironment(env); !supported {
+		return "", err
 	}
 
 	// .NET added support for both C-runtimes in 2.56.0, but requires pointing
@@ -203,54 +230,100 @@ func dotNetCoreCLRProfilerPath(v string, installationLocation string, os string,
 	// In 3.0.0 we use universal binaries, so point to the root folder instead
 	userArchSpecificFolder := false
 
-	if v == "" {
+	if env.LibVersion == "" {
 		userArchSpecificFolder = false
-	} else if pv, err := version.NewVersion(v); err != nil {
-		return "", errors.New("invalid .NET version: " + v)
+	} else if pv, err := version.NewVersion(env.LibVersion); err != nil {
+		return "", errors.New("invalid .NET version: " + env.LibVersion)
 	} else if pv.GreaterThanOrEqual(version.Must(version.NewVersion("2.56.0"))) && pv.LessThan(version.Must(version.NewVersion("3.0.0"))) {
 		userArchSpecificFolder = true
 	}
 
 	if userArchSpecificFolder {
-		subDir := os
-		if libc == "musl" {
-			subDir += "-" + libc
+		subDir := env.OS
+		if env.Libc == "musl" {
+			subDir += "-" + env.Libc
 		}
-		subDir += "-" + arch
-		return filepath.Join(installationLocation, subDir, dotnetSO), nil
+		subDir += "-" + env.Arch
+		return filepath.Join(env.InstallationLocation, subDir, dotnetSO), nil
 	} else {
-		return filepath.Join(installationLocation, dotnetSO), nil
+		return filepath.Join(env.InstallationLocation, dotnetSO), nil
 	}
 }
 
+func dotNetCoreLdPreloadPath(env DotNetCoreEnvironmentInfo) string {
+	// This should already have been checked, but play it safe, as incorrectly
+	// returning a path on an unsupported platform will cause crashes
+	if supported, err := dotNetCoreIsSupportedEnvironment(env); !supported || err != nil {
+		return ""
+	}
+
+	// It is only safe to enable LD_PRELOAD when we _know_ the file exists
+	// and that it is supported on the arch/libc combination.
+	// 3.0.0 uses universal binaries for the LD_PRELOAD binary, so it is only
+	// safe to enable in 3.0.0+
+	if env.LibVersion == "" {
+		return ""
+	} else if pv, err := version.NewVersion(env.LibVersion); err != nil {
+		return ""
+	} else if pv.LessThan(version.Must(version.NewVersion("3.0.0"))) {
+		return ""
+	}
+
+	return filepath.Join(env.InstallationLocation, "continuousprofiler", "Datadog.Linux.ApiWrapper.x64.so")
+}
+
 func (d DotNet) LanguageSupport(pi ProcessInfo) ([]string, error) {
-	var libc, arch, os string
-	libc = "glibc"
+	libc := "glibc"
 	if pi.Libc.IsMusl() {
 		libc = "musl"
 	}
-	if runtime.GOARCH == "arm64" {
-		arch = "arm64"
-	} else if runtime.GOARCH == "amd64" {
+
+	// "Fix" for mapping GOARCH to .NET arch
+	arch := runtime.GOARCH
+	if runtime.GOARCH == "amd64" {
 		arch = "x64"
-	} else {
-		return nil, errors.New("unsupported .NET architecture")
 	}
-	if runtime.GOOS == "linux" {
-		os = "linux"
-	} else {
-		return nil, errors.New("unsupported .NET platform")
-	}
-	coreCLRProfilerPath, err := dotNetCoreCLRProfilerPath(d.Version(), d.InstallationLocation(), os, libc, arch)
+
+	envInfo := DotNetCoreEnvironmentInfo{
+		LibVersion:           d.Version(),
+		InstallationLocation: d.InstallationLocation(),
+		OS:                   runtime.GOOS,
+		Libc:                 libc,
+		Arch:                 arch}
+	coreCLRProfilerPath, err := dotNetCoreCLRProfilerPath(envInfo)
 	if err != nil {
 		return nil, err
 	}
-	return []string{
+
+	envVars := []string{
 		"DD_DOTNET_TRACER_HOME=" + d.InstallationLocation(),
 		"CORECLR_ENABLE_PROFILING=1",
 		"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
 		"CORECLR_PROFILER_PATH=" + coreCLRProfilerPath,
-	}, nil
+	}
+
+	ldPreloadPath := dotNetCoreLdPreloadPath(envInfo)
+
+	if ldPreloadPath == "" {
+		// Expected when LD_PRELOAD is not supported in this environment
+		return envVars, nil
+	}
+
+	merged, err := mergedEnvVars(pi.Envs, []envValMerge{
+		{
+			Name:   "LD_PRELOAD",
+			Val:    ldPreloadPath,
+			Sep:    " ",
+			MaxLen: 1024,
+			// We must prepend LD_PRELOAD to ensure that the wrapper is loaded first
+			Prepend: true,
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return append(envVars, merged...), nil
 }
 
 func (DotNet) LibraryConfigurationSupport() LibraryConfigurationSupport {
