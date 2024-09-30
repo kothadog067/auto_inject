@@ -133,7 +133,13 @@ func main() {
 	cmd := os.Args[1]
 	switch cmd {
 	case "inject":
-		err = preload_go.InjectFromParentProcess(cfg, logger, outputWritten)
+		if len(os.Args) < 3 {
+			logger.Error("inject should have at least 1 arg (libc_version); exiting")
+			exitCode = 1
+			return
+		}
+		libcVersion := os.Args[2]
+		err = preload_go.InjectFromParentProcess(cfg, logger, outputWritten, libcVersion)
 		if err != nil {
 			logger.Error("error injecting", zap.Error(err))
 			exitCode = 1
