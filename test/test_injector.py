@@ -1737,7 +1737,7 @@ def ubuntu_nodejs_image():
 FROM node:22.8.0-bookworm-slim
 RUN apt-get update && apt-get install -y curl
 {DATADOG_INSTALLER_UBUNTU}
-{oci_package_language("apm-library-js-package", "latest")}
+{oci_package_language("apm-library-js-package", "5.23.0")}
 """
 
 
@@ -1777,11 +1777,13 @@ def test_injector_info_file(
     unpacker.feed(output)
     inject_info = unpacker.unpack()
     guardrails_status = unpacker.unpack()
+    assert inject_info["TracerVersion"] == "5.23.0"
+    assert inject_info["LanguageName"] == "nodejs"
     assert set(inject_info["InjectedEnv"]) == set(
         [
             b"DD_LOGS_INJECTION=true",
             b"DD_TAGS=_dd.injection.mode:host",
-            b"NODE_OPTIONS=--require /opt/datadog-packages/datadog-apm-library-js/5.22.0/node_modules/dd-trace/init",
+            b"NODE_OPTIONS=--require /opt/datadog-packages/datadog-apm-library-js/5.23.0/node_modules/dd-trace/init",
             b"DD_RUNTIME_METRICS_ENABLED=true",
             b"DD_INJECTION_ENABLED=tracer",
             b"DD_TRACING_ENABLED=true",
