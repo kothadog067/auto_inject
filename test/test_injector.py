@@ -5,6 +5,8 @@ import re
 import pytest
 import msgpack
 
+from test.test_dotnet import dotnet_oci_profiling_enabled_image
+
 from .common import (
     DATADOG_INSTALLER_UBUNTU,
     oci_package_language,
@@ -171,18 +173,23 @@ def test_deny_list(base_image, command, build_base):
     logs = logs.decode()
     assert """not injecting; on deny list""" in _scrub_logs(logs)
 
+
 @pytest.mark.parametrize(
     "library_dockerfile", [ubuntu_python_image("22.04")], ids=parse_docker_base_image
 )
 def test_shell_script_deny(build_library_image, library_dockerfile):
     logs = build_library_image.run(
-        ["bash", "-c", """
+        [
+            "bash",
+            "-c",
+            """
             echo '#!/bin/bash
                 python3 -c "import ddtrace"
             ' > ./kafka-cluster.sh
             chmod +x ./kafka-cluster.sh
             ./kafka-cluster.sh || true
-        """],
+        """,
+        ],
         env={
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
         },
@@ -195,6 +202,7 @@ Traceback (most recent call last):
   File "<string>", line 1, in <module>
 ModuleNotFoundError: No module named 'ddtrace'
 """)
+
 
 def test_no_process_binary(base_image, build_base):
     """
@@ -1404,9 +1412,9 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
     for dep in loaded_json["native_deps"]["glibc"]:
         dep["supported"] = glibc_support
         if glibc_version:
-            dep["min"]=glibc_version
+            dep["min"] = glibc_version
         else:
-            dep["min"]=None
+            dep["min"] = None
 
     if deny:
         loaded_json["deny"].append(json.loads(deny))
@@ -1418,116 +1426,146 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
     [
         (ubuntu_requirements_image(requirements_json(glibc_support=False)), True),
         (ubuntu_requirements_image(requirements_json(glibc_version="2.45")), True),
-        (ubuntu_requirements_image(
-            requirements_json(
-                deny="""{
+        (
+            ubuntu_requirements_image(
+                requirements_json(
+                    deny="""{
       "id": "deny_rule",
       "os": null,
       "cmds": ["**/dotnet"],
       "args": [],
       "envars": null
     }"""
-            )
-        ), False),
-        (ubuntu_requirements_image(
-            requirements_json(
-                deny="""{
+                )
+            ),
+            False,
+        ),
+        (
+            ubuntu_requirements_image(
+                requirements_json(
+                    deny="""{
       "id": "deny_rule",
       "os": null,
       "cmds": ["/usr/bin/dotnet"],
       "args": [],
       "envars": null
     }"""
-            )
-        ), False),
-        (ubuntu_requirements_image(
-            requirements_json(
-                deny="""{
+                )
+            ),
+            False,
+        ),
+        (
+            ubuntu_requirements_image(
+                requirements_json(
+                    deny="""{
       "id": "deny_rule",
       "os": null,
       "cmds": [],
       "args": [{"args": ["app"],"position": null}],
       "envars": null
     }"""
-            )
-        ), False),
-        (ubuntu_requirements_image(
-            requirements_json(
-                deny="""{
+                )
+            ),
+            False,
+        ),
+        (
+            ubuntu_requirements_image(
+                requirements_json(
+                    deny="""{
       "id": "deny_rule",
       "os": null,
       "cmds": [],
       "args": [{"args": ["a?p"],"position": null}],
       "envars": null
     }"""
-            )
-        ), False),
-        (ubuntu_requirements_image(
-            requirements_json(
-                deny="""{
+                )
+            ),
+            False,
+        ),
+        (
+            ubuntu_requirements_image(
+                requirements_json(
+                    deny="""{
       "id": "deny_rule",
       "os": null,
       "cmds": [],
       "args": [{"args": ["app"],"position": 1}],
       "envars": null
     }"""
-            )
-        ), False),
-        (ubuntu_requirements_image(
-            requirements_json(
-                deny="""{
+                )
+            ),
+            False,
+        ),
+        (
+            ubuntu_requirements_image(
+                requirements_json(
+                    deny="""{
       "id": "deny_rule",
       "os": null,
       "cmds": [],
       "args": [{"args": ["app"],"position": -1}],
       "envars": null
     }"""
-            )
-        ), False),
-        (ubuntu_requirements_image(
-            requirements_json(
-                deny="""{
+                )
+            ),
+            False,
+        ),
+        (
+            ubuntu_requirements_image(
+                requirements_json(
+                    deny="""{
       "id": "deny_rule",
       "os": null,
       "cmds": [],
       "args": [],
       "envars": { "DUMMY_VAR": null }
     }"""
-            )
-        ), False),
-        (ubuntu_requirements_image(
-            requirements_json(
-                deny="""{
+                )
+            ),
+            False,
+        ),
+        (
+            ubuntu_requirements_image(
+                requirements_json(
+                    deny="""{
       "id": "deny_rule",
       "os": null,
       "cmds": [],
       "args": [],
       "envars": { "DUMMY_*": null }
     }"""
-            )
-        ), False),
-        (ubuntu_requirements_image(
-            requirements_json(
-                deny="""{
+                )
+            ),
+            False,
+        ),
+        (
+            ubuntu_requirements_image(
+                requirements_json(
+                    deny="""{
       "id": "deny_rule",
       "os": null,
       "cmds": [],
       "args": [],
       "envars": { "DUMMY_VAR": "1" }
     }"""
-            )
-        ), False),
-        (ubuntu_requirements_image(
-            requirements_json(
-                deny="""{
+                )
+            ),
+            False,
+        ),
+        (
+            ubuntu_requirements_image(
+                requirements_json(
+                    deny="""{
       "id": "deny_rule",
       "os": null,
       "cmds": [],
       "args": [],
       "envars": { "DUMMY_*": "1" }
     }"""
-            )
-        ), False),
+                )
+            ),
+            False,
+        ),
     ],
     ids=[
         "glibc_not_supported",
@@ -1545,10 +1583,7 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
     ],
 )
 def test_library_requirements_valid_json_skips_injection(
-    library_dockerfile,
-    is_host_deny,
-    build_library_image,
-    assert_apm_telemetry
+    library_dockerfile, is_host_deny, build_library_image, assert_apm_telemetry
 ):
     """
     When the requirements.json file is invalid
@@ -1572,10 +1607,10 @@ def test_library_requirements_valid_json_skips_injection(
 
     if is_host_deny:
         reason = "unsupported_host_architecture_combination"
-        rule ="glibc_version_not_supported"
+        rule = "glibc_version_not_supported"
     else:
         reason = "unsupported_command_env_argument"
-        rule ="deny_rule"
+        rule = "deny_rule"
 
     # Should not have injected
     assert_apm_telemetry(
@@ -1741,12 +1776,86 @@ RUN apt-get update && apt-get install -y curl
 """
 
 
+def assert_nodejs_injection_info(inject_info, guardrails_status):
+    assert inject_info["TracerVersion"] == "5.23.0"
+    assert inject_info["LanguageName"] == "nodejs"
+    assert set(inject_info["InjectedEnv"]) == set(
+        [
+            b"DD_LOGS_INJECTION=true",
+            b"DD_TAGS=_dd.injection.mode:host",
+            b"NODE_OPTIONS=--require /opt/datadog-packages/datadog-apm-library-js/5.23.0/node_modules/dd-trace/init",
+            b"DD_RUNTIME_METRICS_ENABLED=true",
+            b"DD_INJECTION_ENABLED=tracer",
+            b"DD_TRACING_ENABLED=true",
+            b"DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
+        ]
+    )
+
+    assert guardrails_status == {
+        "LanguageVersion": "22.8.0",
+        "RuntimeName": "nodejs",
+        "RuntimeVersion": "22.8.0",
+        "InjectionCompleted": True,
+        "InjectionStatus": "complete",
+        "Reason": "",
+    }
+
+
+def assert_dotnet_injection_info(inject_info, guardrails_status):
+    assert inject_info["TracerVersion"] == "3.3.1"
+    assert inject_info["LanguageName"] == "dotnet"
+    assert set(inject_info["InjectedEnv"]) == {
+        b"DD_DOTNET_TRACER_HOME=/opt/datadog-packages/datadog-apm-library-dotnet/3.3.1",
+        b"DD_TAGS=_dd.injection.mode:host",
+        b"DD_RUNTIME_METRICS_ENABLED=true",
+        b"DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
+        b"DD_INJECTION_ENABLED=tracer,service_name",
+        b"CORECLR_PROFILER_PATH=/opt/datadog-packages/datadog-apm-library-dotnet/3.3.1/Datadog.Trace.ClrProfiler.Native.so",
+        b"LD_PRELOAD=/opt/datadog-packages/datadog-apm-library-dotnet/3.3.1/continuousprofiler/Datadog.Linux.ApiWrapper.x64.so",
+        b"DD_SERVICE=App",
+        b"CORECLR_ENABLE_PROFILING=1",
+        b"DD_TRACE_ENABLED=true",
+        b"DD_LOGS_INJECTION=true",
+        b"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
+    }
+
+    assert guardrails_status == {
+        "LanguageVersion": "8.0.8",
+        "RuntimeName": ".NET Core",
+        "RuntimeVersion": "8.0.8",
+        "InjectionCompleted": True,
+        "InjectionStatus": "complete",
+        "Reason": "",
+    }
+
+
 @pytest.mark.parametrize(
-    "library_dockerfile", [ubuntu_nodejs_image()], ids=parse_docker_base_image
+    ("library_dockerfile", "command", "assert_fn"),
+    [
+        pytest.param(
+            ubuntu_nodejs_image(),
+            "node -e 'setTimeout(() => {}, 10000)'",
+            assert_nodejs_injection_info,
+            id="simple_injection",
+        ),
+        pytest.param(
+            dotnet_oci_profiling_enabled_image(
+                tracer_version="3.3.1",
+                customize_app_cmds="""
+RUN echo 'using System; using System.Threading; Thread.Sleep(10000);' > Program.cs
+""",
+            ),
+            "/out/App",
+            assert_dotnet_injection_info,
+            id="re_execution",
+        ),
+    ],
 )
 def test_injector_info_file(
     library_dockerfile,
     build_library_image,
+    command,
+    assert_fn,
 ):
     """
     Test that the information file we use for service discovery tracking and installer
@@ -1759,8 +1868,8 @@ def test_injector_info_file(
         [
             "bash",
             "-c",
-            """
-            DD_APM_INSTRUMENTATION_DEBUG=true node -e 'setTimeout(() => {}, 10000)' 2>out.log 1>out.log &
+            f"""
+            DD_APM_INSTRUMENTATION_DEBUG=true {command}  2>out.log 1>out.log &
             sleep_pid=$!
             sleep 1
             for f in $(ls -1 /proc/$sleep_pid/fd); do
@@ -1777,26 +1886,4 @@ def test_injector_info_file(
     unpacker.feed(output)
     inject_info = unpacker.unpack()
     guardrails_status = unpacker.unpack()
-    assert inject_info["TracerVersion"] == "5.23.0"
-    assert inject_info["LanguageName"] == "nodejs"
-    assert set(inject_info["InjectedEnv"]) == set(
-        [
-            b"DD_LOGS_INJECTION=true",
-            b"DD_TAGS=_dd.injection.mode:host",
-            b"NODE_OPTIONS=--require /opt/datadog-packages/datadog-apm-library-js/5.23.0/node_modules/dd-trace/init",
-            b"DD_RUNTIME_METRICS_ENABLED=true",
-            b"DD_INJECTION_ENABLED=tracer",
-            b"DD_TRACING_ENABLED=true",
-            b"DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
-        ]
-    )
-    assert inject_info["LanguageName"] == "nodejs"
-
-    assert guardrails_status == {
-        "LanguageVersion": "22.8.0",
-        "RuntimeName": "nodejs",
-        "RuntimeVersion": "22.8.0",
-        "InjectionCompleted": True,
-        "InjectionStatus": "complete",
-        "Reason": "",
-    }
+    assert_fn(inject_info, guardrails_status)

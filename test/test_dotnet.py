@@ -32,7 +32,7 @@ RUN dotnet build /App
 {oci_package_language("apm-library-dotnet-package", "latest")}
 """
 
-def oci_profiling_enabled_image(tracer_version = "latest", runtime_cmds = "", customize_app_cmds = ""):
+def dotnet_oci_profiling_enabled_image(tracer_version = "latest", runtime_cmds = "", customize_app_cmds = ""):
     return f"""
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build-env
 WORKDIR /App
@@ -44,12 +44,9 @@ FROM dd-inject-print-env AS print-env
 # ubuntu:22.04 based image
 FROM mcr.microsoft.com/dotnet/runtime:8.0-jammy
 RUN apt-get update && apt-get install -y curl
-{DATADOG_INSTALLER_UBUNTU}
 
-# Cheeky work-around since the installer requires systemctl
-COPY --from=print-env /src/print_env /usr/bin/systemctl
-RUN datadog-installer install oci://gcr.io/datadoghq/apm-inject-package:latest
-RUN datadog-installer install oci://gcr.io/datadoghq/apm-library-dotnet-package:{tracer_version}
+{DATADOG_INSTALLER_UBUNTU}
+{oci_package_language("apm-library-dotnet-package", tracer_version)}
 
 COPY --from=print-env /src/print_env /usr/bin/dotnet
 RUN mkdir -p /etc/datadog-agent/inject
@@ -91,7 +88,7 @@ def test_dotnet_oci_migration(build_library_image, library_dockerfile):
 
 
 @pytest.mark.parametrize(
-    "library_dockerfile", [oci_profiling_enabled_image("2")], ids=parse_docker_base_image
+    "library_dockerfile", [dotnet_oci_profiling_enabled_image("2")], ids=parse_docker_base_image
 )
 def test_dotnet_ld_preload_not_set_for_old_versions(build_library_image, library_dockerfile):
     logs = build_library_image.run(
@@ -112,7 +109,7 @@ def test_dotnet_ld_preload_not_set_for_old_versions(build_library_image, library
     assert b"LD_PRELOAD current value: <empty>" in logs
 
 @pytest.mark.parametrize(
-    "library_dockerfile", [oci_profiling_enabled_image("3")], ids=parse_docker_base_image
+    "library_dockerfile", [dotnet_oci_profiling_enabled_image("3")], ids=parse_docker_base_image
 )
 def test_dotnet_ld_preload_set_correctly_for_new_versions(build_library_image, library_dockerfile):
     logs = build_library_image.run(
@@ -129,7 +126,7 @@ def test_dotnet_ld_preload_set_correctly_for_new_versions(build_library_image, l
     assert b"LD_PRELOAD current value: <empty>" not in logs
 
 @pytest.mark.parametrize(
-    "library_dockerfile", [oci_profiling_enabled_image("3", runtime_cmds="ENV LD_PRELOAD=/some/ld/path")], ids=parse_docker_base_image
+    "library_dockerfile", [dotnet_oci_profiling_enabled_image("3", runtime_cmds="ENV LD_PRELOAD=/some/ld/path")], ids=parse_docker_base_image
 )
 def test_dotnet_ld_preload_prepends_values(build_library_image, library_dockerfile):
     logs = build_library_image.run(
@@ -152,7 +149,7 @@ def dotnet_echo_args():
     """
 
 @pytest.mark.parametrize(
-    "library_dockerfile", [oci_profiling_enabled_image("3", customize_app_cmds=dotnet_echo_args())], ids=parse_docker_base_image
+    "library_dockerfile", [dotnet_oci_profiling_enabled_image("3", customize_app_cmds=dotnet_echo_args())], ids=parse_docker_base_image
 )
 @pytest.mark.parametrize(
     "test", [

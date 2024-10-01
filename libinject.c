@@ -599,7 +599,7 @@ static void set_cloexec(ctx_t *ctx, int fd)
         ctx_set_errno(ctx);
         return;
     }
-    int ret = fcntl(fd, F_SETFD, flags | O_CLOEXEC);
+    int ret = fcntl(fd, F_SETFD, flags | FD_CLOEXEC);
     if (ret < 0)
     {
         ctx_set_errno(ctx);
@@ -615,7 +615,7 @@ static void unset_cloexec(ctx_t *ctx, int fd)
         ctx_set_errno(ctx);
         return;
     }
-    int ret = fcntl(fd, F_SETFD, flags & ~O_CLOEXEC);
+    int ret = fcntl(fd, F_SETFD, flags & (~FD_CLOEXEC));
     if (ret < 0)
     {
         ctx_set_errno(ctx);
@@ -769,6 +769,11 @@ static void __attribute__((constructor)) init_datadog(void)
     if (force_exec_env != NULL && strcmp(force_exec_env, pid) == 0)
     {
         on_reexec(&ctx);
+        if (ctx.is_error)
+        {
+            debug_println(&ctx, "error while do after re-exec cleanup");
+            debug_println(&ctx, "%s", ctx.error ? ctx.error : "error is missing");
+        }
         return;
     }
 
