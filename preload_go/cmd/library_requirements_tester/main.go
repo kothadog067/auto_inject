@@ -55,10 +55,6 @@ func readTester(path string) ([]DenyListTester, error) {
 		case "x64":
 			test.Host.Arch = "amd64"
 		}
-		switch test.Host.Os {
-		case "macos":
-			test.Host.Os = "darwin"
-		}
 	}
 
 	return tester, nil

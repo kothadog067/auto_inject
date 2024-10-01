@@ -11,5 +11,5 @@
   {"name": "arm64-glibc:2.25", "filepath":  "/app", "args": [], "envars":  [], "host": {"os": "linux", "arch": "arm64", "libc":  "glibc:2.25"}},
   {"name": "x64-musl", "filepath":  "/app", "args": [], "envars":  [], "host": {"os": "linux", "arch": "x64", "libc":  "musl:1.2.3"}},
   {"name": "win-x64", "filepath":  "/app", "args": [], "envars":  [], "host": {"os": "windows", "arch": "x64"}},
-  {"name": "macos", "filepath":  "/app", "args": [], "envars":  [], "host": {"os": "macos", "arch": "x64"}}
+  {"name": "macos", "filepath":  "/app", "args": [], "envars":  [], "host": {"os": "darwin", "arch": "x64"}}
 ]

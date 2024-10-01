@@ -19,7 +19,7 @@
             "$ref": "#/$defs/string1"
           },
           "os": {
-            "$ref": "#/$defs/string2"
+            "$ref": "#/$defs/os"
           },
           "cmds": {
             "$ref": "#/$defs/arrayOfString"
@@ -75,10 +75,12 @@
       ],
       "description": "An optional description of the rule. For JSON maintainer purposes only"
     },
-    "string2": {
-      "type": [
-        "string",
-        "null"
+    "os": {
+      "enum": [
+        "windows",
+        "linux",
+        "darwin",
+        null
       ],
       "description": "If specified, the deny object only applies on the specified os. null means it applies to all"
     },
@@ -152,10 +154,10 @@
             "$ref": "#/$defs/arch"
           },
           "description": {
-            "$ref": "#/$defs/string3"
+            "$ref": "#/$defs/string2"
           },
           "min": {
-            "$ref": "#/$defs/string4"
+            "$ref": "#/$defs/string3"
           }
         },
         "required": [
@@ -189,14 +191,14 @@
       ],
       "description": "The architecture for which this requirement/support applies. Must be one of x86, x64, arm, arm64, loong64, mips, mips64, mips64le, mipsle, ppc64, ppc64le, riscv64, s390x, sparc64"
     },
-    "string3": {
+    "string2": {
       "type": [
         "string",
         "null"
       ],
       "description": "An optional description of the requirement. For JSON maintainer purposes only"
     },
-    "string4": {
+    "string3": {
       "type": [
         "string",
         "null"
@@ -216,7 +218,7 @@
             "$ref": "#/$defs/arch"
           },
           "description": {
-            "$ref": "#/$defs/string3"
+            "$ref": "#/$defs/string2"
           }
         },
         "required": [
