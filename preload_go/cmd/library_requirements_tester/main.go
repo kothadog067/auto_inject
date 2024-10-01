@@ -22,6 +22,7 @@ var testBlock = flag.String("block", "", "Path to the test patterns that should 
 var testAllow = flag.String("allow", "", "Path to the test patterns that should not be blocked")
 
 type DenyListTester struct {
+	Name     string     `json:"name"`
 	FilePath string     `json:"filepath"`
 	Args     []string   `json:"args"`
 	Envars   []string   `json:"envars"`
@@ -53,10 +54,6 @@ func readTester(path string) ([]DenyListTester, error) {
 			test.Host.Arch = "386"
 		case "x64":
 			test.Host.Arch = "amd64"
-		}
-		switch test.Host.Os {
-		case "macos":
-			test.Host.Os = "darwin"
 		}
 	}
 
@@ -187,14 +184,19 @@ func main() {
 			Os:       osInfo,
 		}
 
-		hostSupported := libDeny.SupportedHost(osInfo)
+		hostSupported, hostErr := libDeny.SupportedHost(osInfo)
 		ignore, id := libDeny.IgnoreCommand(info)
+
+		testName := test.Name
+		if testName == "" {
+			testName = fmt.Sprint(test)
+		}
 
 		if hostSupported && !ignore {
 			blockFailCount += 1
-			Error("FAIL❌: hostSupported: true, ignore: false | %s\n", test)
+			Error("FAIL❌: hostSupported: true, ignore: false | %s\n", testName)
 		} else {
-			Info("PASS✔: hostSupported: %t, ignore: %t (id: %s) | %s\n", hostSupported, ignore, id, test)
+			Info("PASS✔: hostSupported: %t (rule: %s), ignore: %t (id: %s) | %s\n", hostSupported, hostErr, ignore, id, testName)
 		}
 	}
 
@@ -212,14 +214,19 @@ func main() {
 			Os:       osInfo,
 		}
 
-		hostSupported := libDeny.SupportedHost(osInfo)
+		hostSupported, hostErr := libDeny.SupportedHost(osInfo)
 		ignore, id := libDeny.IgnoreCommand(info)
 
+		testName := test.Name
+		if testName == "" {
+			testName = fmt.Sprint(test)
+		}
+
 		if hostSupported && !ignore {
-			Info("PASS✔: hostSupported: true, ignore: false | %s\n", test)
+			Info("PASS✔: hostSupported: true, ignore: false | %s\n", testName)
 		} else {
 			allowFailCount += 1
-			Error("FAIL❌: hostSupported: %t, ignore: %t (id: %s) | %s\n", hostSupported, ignore, id, test)
+			Error("FAIL❌: hostSupported: %t (rule: %s), ignore: %t (id: %s) | %s\n", hostSupported, hostErr, ignore, id, testName)
 		}
 	}
 

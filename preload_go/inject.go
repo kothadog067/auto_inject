@@ -1,14 +1,12 @@
 package preload_go
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -20,7 +18,7 @@ import (
 	"github.com/datadog/preload_go/security"
 )
 
-func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool) error {
+func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool, libcVersion string) error {
 	ppid := os.Getppid()
 	parentCmd, err := GetParentCmd(ppid)
 	if err != nil {
@@ -34,10 +32,6 @@ func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWrit
 	if err != nil {
 		return fmt.Errorf("failed to get parent envs: %w", err)
 	}
-	libc, err := GetLibcVersion(ppid)
-	if err != nil {
-		return fmt.Errorf("failed to get libc version: %w", err)
-	}
 	injectInfoFile, err := getParentInjectInfoFile(ppid)
 	if err != nil {
 		logger.Error("failed to get open parent inject info", zap.Error(err))
@@ -48,6 +42,7 @@ func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWrit
 		}
 	}()
 
+	libc := formatLibc(libcVersion)
 	return InjectCmd(Process{
 		libc:           libc,
 		cmd:            parentCmd,
@@ -55,6 +50,13 @@ func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWrit
 		envs:           parentEnvs,
 		injectInfoFile: injectInfoFile,
 	}, cfg, logger, outputWritten)
+}
+
+func formatLibc(libcVersion string) libraryrequirements.LibC {
+	if libcVersion == "musl" {
+		return libraryrequirements.LibC("musl:")
+	}
+	return libraryrequirements.LibC(strings.Replace(libcVersion, " ", ":", 1))
 }
 
 type Process struct {
@@ -74,13 +76,22 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 
 	logger.Debug("arguments", zap.String("inFilename", process.cmd), zap.String("libc", string(process.libc)), zap.Strings("envs", security.FilterEnvs(process.envs)))
 	// check to see if the inFilename is on the deny list
-	if Deny(process.cmd, process.args) {
-		logger.Debug("not injecting; on deny list")
-		// write output file and exit
-		err := writeProcessOutput(processOutputWriter, nil, outputWritten)
+	denyInfo := Deny(process.cmd, process.args)
+	if denyInfo.Deny {
+		logger.Debug("not injecting; on deny list", zap.String("reason", string(denyInfo.Reason)))
+		injectedEnvVariables := []EnvVar{}
+		if denyInfo.BlockChildren {
+			injectedEnvVariables = append(injectedEnvVariables, EnvVar{
+				Key:   "DD_INSTRUMENT_SERVICE_WITH_APM",
+				Value: "false",
+			})
+		}
+
+		err := writeProcessOutput(processOutputWriter, injectedEnvVariables, outputWritten)
 		if err != nil {
 			return fmt.Errorf("error when writing file: %w", err)
 		}
+
 		return nil
 	}
 
@@ -116,7 +127,7 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 			GenerateDDService: cfg.GenerateDDService,
 		},
 	}
-	updates, err := p.Parser(ctx, ProcessInfo{Libc: process.libc, FileName: process.cmd, Args: process.args, Envs: process.envs})
+	updates, err := p.Parser(ctx, ProcessInfo{Libc: process.libc, FileName: process.cmd, Args: process.args, Envs: process.envs, ServiceNameSource: cfg.ServiceNameSource})
 	defer func() {
 		if updates.SendTelemetry != nil {
 			updates.SendTelemetry()
@@ -187,35 +198,6 @@ func writeProcessOutput(w io.Writer, envs []EnvVar, outputWritten *atomic.Bool) 
 	}
 	outputWritten.Store(true)
 	return nil
-}
-
-func getLibcVersion(fs fs.FS, ppid int) (libraryrequirements.LibC, error) {
-	f, err := fs.Open(fmt.Sprintf("proc/%d/maps", ppid))
-	if err != nil {
-		return "", err
-	}
-	defer f.Close()
-	scanner := bufio.NewScanner(f)
-	for scanner.Scan() {
-		line := scanner.Text()
-		if strings.Contains(line, "libc.so.6") || strings.Contains(line, "/libc-2.") || strings.Contains(line, "linux-gnu/libc") {
-			// TODO: properly get the glibc version
-			// It's hard to do without performance consequences, but the version is written as a string inside the file.
-			// We could read it and cache the result on disk for subsequent runs.
-			// Hardcoding to 2.17 is a good enough solution for now, as it's the default libc of the oldest supported OS
-			// (CentOS 7) and as the only language depending on it, PHP, requires at least glibc 2.17.
-			return libraryrequirements.LibC("glibc:2.17"), nil
-		}
-	}
-	if err := scanner.Err(); err != nil {
-		return "", err
-	}
-	return libraryrequirements.LibC("musl:"), nil // Default to musl
-
-}
-
-func GetLibcVersion(ppid int) (libraryrequirements.LibC, error) {
-	return getLibcVersion(os.DirFS("/"), ppid)
 }
 
 func GetParentCmd(ppid int) (string, error) {

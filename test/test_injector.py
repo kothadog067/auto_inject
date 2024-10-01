@@ -10,6 +10,7 @@ from .common import (
     oci_package_language,
     parse_docker_base_image,
 )
+from .test_python import ubuntu_python_image
 
 
 def arch():
@@ -170,6 +171,30 @@ def test_deny_list(base_image, command, build_base):
     logs = logs.decode()
     assert """not injecting; on deny list""" in _scrub_logs(logs)
 
+@pytest.mark.parametrize(
+    "library_dockerfile", [ubuntu_python_image("22.04")], ids=parse_docker_base_image
+)
+def test_shell_script_deny(build_library_image, library_dockerfile):
+    logs = build_library_image.run(
+        ["bash", "-c", """
+            echo '#!/bin/bash
+                python3 -c "import ddtrace"
+            ' > ./kafka-cluster.sh
+            chmod +x ./kafka-cluster.sh
+            ./kafka-cluster.sh || true
+        """],
+        env={
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+        },
+    )
+    logs: str = logs.decode()
+    assert '"reason":"shell script argument filename match"' in logs
+    assert logs.endswith("""[datadog_preload_hook] debug flag set, running injection
+[datadog_preload_hook] disabled flag set, not injecting
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+ModuleNotFoundError: No module named 'ddtrace'
+""")
 
 def test_no_process_binary(base_image, build_base):
     """
@@ -222,26 +247,36 @@ def test_restrict_unknown_symbols(base_image, build_base):
     logs = logs.decode()
     assert (
         logs
-        == """__errno_location
+        == """__environ
+__errno_location
 close
+confstr
 dup2
+environ
 execv
 exit
+fcntl
 fork
 fprintf
 fputc
 fputs
 fwrite
 getenv
+getpid
 memset
 open
 pipe
 read
+readlink
 setenv
+sprintf
 stderr
 strcmp
 strerror
+strtoll
 syscall
+sysconf
+unsetenv
 waitpid
 """
     )
@@ -647,8 +682,16 @@ def _ignore_envs(e):
                 "CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
                 "CORECLR_PROFILER_PATH=/opt/datadog-packages/datadog-apm-library-dotnet/3.2.0/Datadog.Trace.ClrProfiler.Native.so",
                 "DD_DOTNET_TRACER_HOME=/opt/datadog-packages/datadog-apm-library-dotnet/3.2.0",
+                "LD_PRELOAD=/opt/datadog-packages/datadog-apm-library-dotnet/3.2.0/continuousprofiler/Datadog.Linux.ApiWrapper.x64.so",
                 "DD_INJECTION_ENABLED=tracer",
                 "DD_RUNTIME_METRICS_ENABLED=true",
+            ]
+            + [  # crash tracking variables
+                "COMPlus_DbgEnableMiniDump=1",
+                "COMPlus_DbgMiniDumpName=datadog_crashtracking",
+                "DOTNET_DbgEnableMiniDump=1",
+                "DOTNET_DbgMiniDumpName=datadog_crashtracking",
+                "DD_INTERNAL_CRASHTRACKING_PASSTHROUGH=0",
             ],
             "expected_apm_metrics": [
                 {
@@ -869,7 +912,7 @@ config_sources: LOCAL:/etc/datadog-agent/inject/tracer.yaml
 """,
             "tracer_cfg": """---
 additional_environment_variables:
-  - key: LD_PRELOAD  # this should be ignored
+  - key: SOME_PATH  # this should be ignored
     value: /path/to/something
   - key: DD_OTHER_VAL
     value: other
@@ -881,7 +924,7 @@ additional_environment_variables:
                 "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
                 'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog-packages/datadog-apm-library-java/1.35.0/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
                 "DD_OTHER_VAL=other",
-                "LD_PRELOAD=/path/to/something",  # TODO: this should be ignored
+                "SOME_PATH=/path/to/something",  # TODO: this should be ignored
             ],
         },
         {
@@ -1325,58 +1368,45 @@ def test_library_requirements_invalid_json(
         assert actual_envs == []
 
 
-def requirements_json(linux_support=True, glibc_version="2.17.0", deny=None):
+def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
     valid_json = """{
   "version": 1,
-  "host": {
-    "windows": {
-      "x64": { "supported": true },
-      "x86": { "supported": false },
-      "arm64": { "supported": false }
-    },
-    "macos": {
-      "x64": { "supported": false },
-      "arm64": { "supported": true }
-    },
-    "linux": {
-      "x64": {
+  "native_deps": {
+    "glibc": [
+      {
+        "arch": "x64",
         "supported": true,
-        "glibc": {
-          "supported": true,
-          "min": null
-        },
-        "musl": {
-          "supported": true,
-          "min": null
-        }
+        "description": "From centOS 7",
+        "min": "2.17.0"
       },
-      "arm64": {
+      {
+        "arch": "arm64",
         "supported": true,
-        "glibc": {
-          "supported": true,
-          "min": null
-        },
-        "musl": { "supported": false }
-      },
-      "x86": {
-        "supported": false,
-        "glibc": { "supported": false },
-        "musl": {"supported": false }
+        "description": "From centOS 7",
+        "min": "2.17.0"
       }
-    }
+    ],
+    "musl": [
+      {
+        "arch": "x64",
+        "supported": true
+      },
+      {
+        "arch": "arm64",
+        "supported": true
+      }
+    ]
   },
   "deny": []
 }
 """
     loaded_json = json.loads(valid_json)
-    loaded_json["host"]["linux"]["x64"]["supported"] = linux_support
-    loaded_json["host"]["linux"]["arm64"]["supported"] = linux_support
-    if glibc_version:
-        loaded_json["host"]["linux"]["x64"]["glibc"]["min"] = glibc_version
-        loaded_json["host"]["linux"]["arm64"]["glibc"]["min"] = glibc_version
-    else:
-        loaded_json["host"]["linux"]["x64"]["glibc"]["supported"] = False
-        loaded_json["host"]["linux"]["arm64"]["glibc"]["supported"] = False
+    for dep in loaded_json["native_deps"]["glibc"]:
+        dep["supported"] = glibc_support
+        if glibc_version:
+            dep["min"]=glibc_version
+        else:
+            dep["min"]=None
 
     if deny:
         loaded_json["deny"].append(json.loads(deny))
@@ -1384,13 +1414,11 @@ def requirements_json(linux_support=True, glibc_version="2.17.0", deny=None):
 
 
 @pytest.mark.parametrize(
-    "library_dockerfile",
+    "library_dockerfile, is_host_deny",
     [
-        # TODO: This test is disabled because we don't block on host type yet
-        # ubuntu_requirements_image(requirements_json(linux_support=False)),
-        # ubuntu_requirements_image(requirements_json(glibc_version="2.45")),
-        # ubuntu_requirements_image(requirements_json(glibc_version=None)),
-        ubuntu_requirements_image(
+        (ubuntu_requirements_image(requirements_json(glibc_support=False)), True),
+        (ubuntu_requirements_image(requirements_json(glibc_version="2.45")), True),
+        (ubuntu_requirements_image(
             requirements_json(
                 deny="""{
       "id": "deny_rule",
@@ -1400,8 +1428,8 @@ def requirements_json(linux_support=True, glibc_version="2.17.0", deny=None):
       "envars": null
     }"""
             )
-        ),
-        ubuntu_requirements_image(
+        ), False),
+        (ubuntu_requirements_image(
             requirements_json(
                 deny="""{
       "id": "deny_rule",
@@ -1411,8 +1439,8 @@ def requirements_json(linux_support=True, glibc_version="2.17.0", deny=None):
       "envars": null
     }"""
             )
-        ),
-        ubuntu_requirements_image(
+        ), False),
+        (ubuntu_requirements_image(
             requirements_json(
                 deny="""{
       "id": "deny_rule",
@@ -1422,8 +1450,8 @@ def requirements_json(linux_support=True, glibc_version="2.17.0", deny=None):
       "envars": null
     }"""
             )
-        ),
-        ubuntu_requirements_image(
+        ), False),
+        (ubuntu_requirements_image(
             requirements_json(
                 deny="""{
       "id": "deny_rule",
@@ -1433,8 +1461,8 @@ def requirements_json(linux_support=True, glibc_version="2.17.0", deny=None):
       "envars": null
     }"""
             )
-        ),
-        ubuntu_requirements_image(
+        ), False),
+        (ubuntu_requirements_image(
             requirements_json(
                 deny="""{
       "id": "deny_rule",
@@ -1444,8 +1472,8 @@ def requirements_json(linux_support=True, glibc_version="2.17.0", deny=None):
       "envars": null
     }"""
             )
-        ),
-        ubuntu_requirements_image(
+        ), False),
+        (ubuntu_requirements_image(
             requirements_json(
                 deny="""{
       "id": "deny_rule",
@@ -1455,8 +1483,8 @@ def requirements_json(linux_support=True, glibc_version="2.17.0", deny=None):
       "envars": null
     }"""
             )
-        ),
-        ubuntu_requirements_image(
+        ), False),
+        (ubuntu_requirements_image(
             requirements_json(
                 deny="""{
       "id": "deny_rule",
@@ -1466,8 +1494,8 @@ def requirements_json(linux_support=True, glibc_version="2.17.0", deny=None):
       "envars": { "DUMMY_VAR": null }
     }"""
             )
-        ),
-        ubuntu_requirements_image(
+        ), False),
+        (ubuntu_requirements_image(
             requirements_json(
                 deny="""{
       "id": "deny_rule",
@@ -1477,8 +1505,8 @@ def requirements_json(linux_support=True, glibc_version="2.17.0", deny=None):
       "envars": { "DUMMY_*": null }
     }"""
             )
-        ),
-        ubuntu_requirements_image(
+        ), False),
+        (ubuntu_requirements_image(
             requirements_json(
                 deny="""{
       "id": "deny_rule",
@@ -1488,8 +1516,8 @@ def requirements_json(linux_support=True, glibc_version="2.17.0", deny=None):
       "envars": { "DUMMY_VAR": "1" }
     }"""
             )
-        ),
-        ubuntu_requirements_image(
+        ), False),
+        (ubuntu_requirements_image(
             requirements_json(
                 deny="""{
       "id": "deny_rule",
@@ -1499,12 +1527,11 @@ def requirements_json(linux_support=True, glibc_version="2.17.0", deny=None):
       "envars": { "DUMMY_*": "1" }
     }"""
             )
-        ),
+        ), False),
     ],
     ids=[
-        # "linux_not_supported",
-        # "requires_higher_glibc_version",
-        # "glibc_not_supported",
+        "glibc_not_supported",
+        "requires_higher_glibc_version",
         "deny_filepath",
         "deny_exact_filepath",
         "deny_args_any",
@@ -1519,7 +1546,9 @@ def requirements_json(linux_support=True, glibc_version="2.17.0", deny=None):
 )
 def test_library_requirements_valid_json_skips_injection(
     library_dockerfile,
+    is_host_deny,
     build_library_image,
+    assert_apm_telemetry
 ):
     """
     When the requirements.json file is invalid
@@ -1541,12 +1570,36 @@ def test_library_requirements_valid_json_skips_injection(
     expected_envs = ["DUMMY_VAR=1"]
     assert actual_envs == expected_envs
 
+    if is_host_deny:
+        reason = "unsupported_host_architecture_combination"
+        rule ="glibc_version_not_supported"
+    else:
+        reason = "unsupported_command_env_argument"
+        rule ="deny_rule"
+
+    # Should not have injected
+    assert_apm_telemetry(
+        [
+            {
+                "name": "inject.skip",
+                "tags": [
+                    "language_name:dotnet",
+                    "injector_version:unknown",
+                    "platform:host",
+                    "reason:" + reason,
+                    "rule:" + rule,
+                ],
+            },
+        ]
+    )
+
 
 @pytest.mark.parametrize(
     "library_dockerfile",
     [
         ubuntu_requirements_image(requirements_json()),
         ubuntu_requirements_image(requirements_json(glibc_version="2.17")),
+        ubuntu_requirements_image(requirements_json(glibc_version="")),
         ubuntu_requirements_image(
             requirements_json(
                 deny="""{
@@ -1639,6 +1692,7 @@ def test_library_requirements_valid_json_skips_injection(
     ids=[
         "default_requirements",
         "satisfied_glibc_requirement",
+        "no_minimum_glibc_requirement",
         "deny_filepath_not_match",
         "deny_exact_filepath_not_match",
         "deny_args_any_not_match",
@@ -1657,7 +1711,7 @@ def test_library_requirements_valid_json_allows_injection(
         Then the program should be instrumented or ignored as normal
     """
     # Configure the test for the test agent
-    env = ["DD_APM_RECEIVER_SOCKET=/var/run/datadog/apm.socket", "DUMMY_VAR=1"]
+    env = ["DUMMY_VAR=1"]
     cmd = ["dotnet", "app"]
 
     # Run the command

@@ -10,6 +10,7 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <errno.h>
+#include <limits.h>
 
 /*
  # Datadog LD_PRELOAD hook:
@@ -54,6 +55,21 @@
 
 #define PROCESS_CMD_TIMEOUT_EXIT_CODE 52
 
+// 8Mib
+#define MAX_ENVP_STACK_DIFFERENCE 8388608
+
+#define DD_FORCE_EXECV_ENVAR "DD_INTERNAL_FORCE_EXECV"
+#define DD_INJECTION_INFO_FD "DD_INTERNAL_INJECTION_INFO_FD"
+#define PROC_FS_EXE "/proc/self/exe"
+
+#define BACKUP_ENVIRON(orig, bkp) \
+    {                             \
+        bkp = orig;               \
+    }
+
+extern char **environ;
+char **environ_bkp;
+
 typedef struct ctx_t
 {
     // debug flag
@@ -64,10 +80,105 @@ typedef struct ctx_t
     const char *error;
 } ctx_t;
 
+typedef struct args
+{
+    size_t argc;
+    char **argv;
+    char **envp;
+} args_t;
+
+args_t ctx_args = {0};
+
 void ctx_set_errno(ctx_t *ctx)
 {
     ctx->is_error = 1;
     ctx->error = strerror(errno);
+}
+
+// Checks that original envrion pointer points to the original envp array.
+//
+// This arrays is at the base of the stack, so we compare the current frame pointer with the value of
+// environ. If environ is at a higher adress than the frame pointer, within 8Mib (the default stack size)
+// we consider that it is very likely the original one.
+//
+// In practice, if the env variables are changed, a new env char is allocated, and the heap is placed
+// at a lower adress than the stacks.
+static int is_environ_original_envp(void)
+{
+    size_t fp = (size_t)__builtin_frame_address(0);
+    size_t environ_p = (size_t)environ_bkp;
+    // if environ points to a lower adress than the current stack frame or more than 8Mib before consider it
+    // no longer points to the original envp array
+    return environ_p > fp && environ_p - fp < MAX_ENVP_STACK_DIFFERENCE;
+}
+
+static void populate_args(ctx_t *ctx)
+{
+    /**
+     * According to the
+     *  - kernel source (https://elixir.bootlin.com/linux/v5.19.17/source/fs/binfmt_elf.c#L325)
+     *  - musl          (https://elixir.bootlin.com/musl/v1.2.5/source/src/env/__libc_start_main.c#L75)
+     *  - glibc         (https://elixir.bootlin.com/glibc/glibc-2.40.9000/source/sysdeps/x86_64/start.S#L46)
+     *
+     * argc, argv, and envp have the following layout:
+     *
+     *  ??                ????
+     *  sp                argc   // a small number (under ARG_MAX)
+     *  sp + 1            argv
+     *  sp + 1 + argc     NULL (0)
+     *  sp + 1 + argc + 1 envp
+     *
+     * We have a pointer to envp (extern char** envp) so all we're left to do is trace back:
+     *
+     */
+
+    // we want search_ptr to point to the latest char* in argv, it is guarenteed to have at least one ptr in argv to represent the executed file.
+    size_t **search_ptr = (size_t **)environ_bkp - 2;
+
+    ssize_t argc_max_res = sysconf(_SC_ARG_MAX);
+    // According to https://man7.org/linux/man-pages/man3/sysconf.3.html#RETURN_VALUE this happens in two cases
+    // Either there is an error, in which case ERRNO is non zero
+    // Or if the limit is indererminate, in which case ERRNO is unchanged
+    // In practice the second case shoulnd't happen because the specs requires that ARG_MAX is smaller than 1/4 of the stack size
+    if (argc_max_res == -1)
+    {
+        ctx_set_errno(ctx);
+        return;
+    }
+    size_t argc_max = argc_max_res;
+
+    size_t argv_count = 0;
+
+    /**
+     * We are tracing back `argv` (an array of `char*`) all the way back to `argc`.
+     * To ensure we don't accidentally trace too far, we limit it to known values:
+     * `(size_t)*(search_ptr)` should eventually point to `argc`,
+     * so we make sure that at any given point, the value we get after dereferencing the
+     * pointer is below the maximum argument count the system supports (`_SC_ARG_MAX`).
+     * We also ensure that the number of pointers in the array is less than the maximum supported argument count.
+     */
+    while ((size_t) * (search_ptr) > argc_max && argv_count < argc_max)
+    {
+        search_ptr--;
+        argv_count++;
+    }
+    ctx_args.argc = *((int *)search_ptr);
+    if ((size_t)argv_count != ctx_args.argc)
+    {
+        ctx->is_error = 1;
+        ctx->error = "Something bad happened while trying to parse argc & argv,\n \
+            argc doesn't agree with the difference between **environ and **search_ptr";
+        return;
+    }
+    ctx_args.argv = ((char **)search_ptr + 1);
+}
+
+static void debug_print_args(ctx_t *ctx)
+{
+    for (size_t i = 0; i < ctx_args.argc; i++)
+    {
+        debug_println(ctx, "argv[%lu]: '%s'\n", i, ctx_args.argv[i]);
+    }
 }
 
 // str should be null terminated
@@ -302,14 +413,29 @@ static void spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t 
 
 #define PROCESS_PATH INSTALL_PATH "/inject/process"
 #define INJECT_PROCESS_CMD "inject"
+#define MUSL_LIBC "musl"
+
+#define BUF_LIBC_VERSION 32
+static const char *get_libc_version(void)
+{
+#ifdef _CS_GNU_LIBC_VERSION
+    static char buffer[BUF_LIBC_VERSION];
+    if (confstr(_CS_GNU_LIBC_VERSION, buffer, sizeof(buffer)) > 0)
+    {
+        return buffer;
+    }
+#endif
+    return MUSL_LIBC;
+}
 
 static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out)
 {
 
     char *path = (char *)PROCESS_PATH;
-    char *args[3] = {
+    char *args[4] = {
         path,
         (char *)INJECT_PROCESS_CMD,
+        (char *)get_libc_version(),
         NULL,
     };
 
@@ -421,15 +547,21 @@ static u_int64_t read_null_terminated_str(ctx_t *ctx, buf_t buf, u_int64_t offse
 //
 // Encoder code in here:
 // https://github.com/DataDog/auto_inject/blob/c3c06774eb0ad2340565983429cad2407ecc3f1e/preload_go/inject.go#L134-L154
-static void parse_and_set_envs(ctx_t *ctx, buf_t buf)
+//
+// If the output is not correctly formatted, we will set the error flag and return.
+//
+// If a variable is found which requires re-exec to be performed, returns 1, otherwise returns 0
+static int parse_and_set_envs(ctx_t *ctx, buf_t buf)
 {
     u_int64_t offset = 0;
     u_int64_t array_len = 0;
+    int need_execv = 0;
+
     // Read the number of envs in the list
     offset = decode_u64(ctx, buf, offset, &array_len);
     if (ctx->is_error)
     {
-        return;
+        return 0;
     }
     for (u_int64_t i = 0; i < array_len; i++)
     {
@@ -438,18 +570,118 @@ static void parse_and_set_envs(ctx_t *ctx, buf_t buf)
         offset = read_null_terminated_str(ctx, buf, offset, &key_buf);
         if (ctx->is_error)
         {
-            return;
+            return 0;
         }
         offset = read_null_terminated_str(ctx, buf, offset, &value_buf);
         if (ctx->is_error)
         {
-            return;
+            return 0;
         }
 
         // This is valid because read_null_terminated_str ensures
         // that there is a null-terminator at the end of the key and value
         setenv(key_buf.data, value_buf.data, 1);
+        if (strcmp(key_buf.data, "LD_PRELOAD") == 0)
+        {
+            // We need to re-exec to set the LD_PRELOAD value
+            need_execv = 1;
+        }
     }
+
+    return need_execv;
+}
+
+static void set_cloexec(ctx_t *ctx, int fd)
+{
+    int flags = fcntl(fd, F_GETFD);
+    if (flags < 0)
+    {
+        ctx_set_errno(ctx);
+        return;
+    }
+    int ret = fcntl(fd, F_SETFD, flags | O_CLOEXEC);
+    if (ret < 0)
+    {
+        ctx_set_errno(ctx);
+        return;
+    }
+}
+
+static void unset_cloexec(ctx_t *ctx, int fd)
+{
+    int flags = fcntl(fd, F_GETFD);
+    if (flags < 0)
+    {
+        ctx_set_errno(ctx);
+        return;
+    }
+    int ret = fcntl(fd, F_SETFD, flags & ~O_CLOEXEC);
+    if (ret < 0)
+    {
+        ctx_set_errno(ctx);
+        return;
+    }
+}
+
+static void execv_self(ctx_t *ctx, char *pid, int injection_info_fd)
+{
+    debug_println(ctx, "re-exec required");
+
+    populate_args(ctx);
+    if (ctx->is_error)
+    {
+        debug_println(ctx, "failed populating args");
+        return;
+    }
+    debug_print_args(ctx);
+
+    char path[PATH_MAX];
+
+    // Read the executable path
+    ssize_t len = readlink(PROC_FS_EXE, path, sizeof(path) - 1);
+    if (len == -1)
+    {
+        ctx_set_errno(ctx);
+        debug_println(ctx, "could not read " PROC_FS_EXE);
+        return;
+    }
+    else if (len == 0)
+    {
+        ctx->is_error = 1;
+        ctx->error = "the path of the current executable is of length zero";
+        return;
+    }
+    path[len] = '\0';
+
+    if (injection_info_fd > 0)
+    {
+        // If we opened a memfd to store injection info, we need to keep it alive
+        // while we are re-executing. So we
+        // * strip the cloexec flag
+        // * sets it's value in an env variable
+        // * in the new process, with get the fd from the env
+        // * unset the env variable
+        // * sets the cloexec flag
+        unset_cloexec(ctx, injection_info_fd);
+        if (ctx->is_error)
+        {
+            debug_println(ctx, "failed stripping cloexec flag on injection injectio fd");
+        }
+
+        // 64 bits integer is at most 20 chars + null terminator
+        char injection_info_fd_str[21];
+        size_t injection_info_fd_len = sprintf(injection_info_fd_str, "%d", injection_info_fd);
+        injection_info_fd_str[injection_info_fd_len] = '\0';
+        setenv(DD_INJECTION_INFO_FD, injection_info_fd_str, 1);
+    }
+
+    setenv(DD_FORCE_EXECV_ENVAR, pid, 1);
+    // Run the rexec
+    execv(path, ctx_args.argv);
+
+    // If execv returns, there was an error
+    ctx->is_error = 1;
+    ctx->error = "returned from execv re-execution";
 }
 
 #define MFD_CLOEXEC 0x0001
@@ -465,7 +697,7 @@ static int datadog_memfd_create(const char *name, unsigned int flags)
 
 #else
 // Stub implementation
-static int datadog_memfd_create(const char *name, unsigned int flags)
+static int datadog_memfd_create(__attribute__((unused)) const char *name, __attribute__((unused)) unsigned int flags)
 {
     return -1;
 }
@@ -487,6 +719,29 @@ static int open_process_tracking_file(ctx_t *ctx)
     return service_discovery_fd;
 }
 
+static void on_reexec(ctx_t *ctx)
+{
+    debug_println(ctx, "re-execution of library, not re-injecting");
+    unsetenv(DD_FORCE_EXECV_ENVAR);
+
+    const char *injection_info_fd_str = getenv(DD_INJECTION_INFO_FD);
+    if (injection_info_fd_str != NULL)
+    {
+        long long parsed_injection_info_fd = strtoll(injection_info_fd_str, NULL, 10);
+        if (0 < parsed_injection_info_fd && parsed_injection_info_fd <= INT_MAX)
+        {
+            // If we succeeded in parsing something correct, set cloexec again on the file descriptor
+            int injection_info_fd = (int)parsed_injection_info_fd;
+            set_cloexec(ctx, injection_info_fd);
+            if (ctx->is_error)
+            {
+                debug_println(ctx, "failed to set cloexec flag on inject info fd");
+            }
+        }
+        unsetenv(DD_INJECTION_INFO_FD);
+    }
+}
+
 static void __attribute__((constructor)) init_datadog(void)
 {
     ctx_t ctx = {
@@ -495,15 +750,29 @@ static void __attribute__((constructor)) init_datadog(void)
         .error = NULL,
     };
 
+    BACKUP_ENVIRON(environ, environ_bkp);
+
     ctx.is_debug = is_debug();
     debug_println(&ctx, "debug flag set, running injection");
+
     if (!is_enabled())
     {
         debug_println(&ctx, "disabled flag set, not injecting");
         return;
     }
 
-    open_process_tracking_file(&ctx);
+    // If we have to re-execute with execv, then we set this variable
+    // to the pid of the current process. Check here to avoid recursion
+    char pid[8];
+    sprintf(pid, "%d", getpid());
+    const char *force_exec_env = getenv(DD_FORCE_EXECV_ENVAR);
+    if (force_exec_env != NULL && strcmp(force_exec_env, pid) == 0)
+    {
+        on_reexec(&ctx);
+        return;
+    }
+
+    int injection_info_fd = open_process_tracking_file(&ctx);
     if (ctx.is_error)
     {
         debug_println(&ctx, "error while opening process tracking file");
@@ -527,11 +796,30 @@ static void __attribute__((constructor)) init_datadog(void)
         return;
     }
 
-    parse_and_set_envs(&ctx, processing_out);
+    int need_execv = parse_and_set_envs(&ctx, processing_out);
+
     if (ctx.is_error)
     {
         debug_println(&ctx, "error while setting envs");
         debug_println(&ctx, "%s", ctx.error ? ctx.error : "error is missing");
         return;
+    }
+
+    if (need_execv)
+    {
+        if (is_environ_original_envp())
+        {
+            execv_self(&ctx, pid, injection_info_fd);
+            if (ctx.is_error)
+            {
+                debug_println(&ctx, "error while re-executing with execv");
+                debug_println(&ctx, "%s", ctx.error ? ctx.error : "error is missing");
+                return;
+            }
+        }
+        else
+        {
+            debug_println(&ctx, "we couldn't get the original envp pointer, so we skip re-exec ourself");
+        }
     }
 }

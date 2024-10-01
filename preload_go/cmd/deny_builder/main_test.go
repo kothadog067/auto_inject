@@ -17,11 +17,11 @@ func TestFilterUnique(t *testing.T) {
 		},
 		{
 			in:  []string{"foo", "bar"},
-			out: []string{"foo", "bar"},
+			out: []string{"bar", "foo"},
 		},
 		{
 			in:  []string{"foo", "bar", "foo"},
-			out: []string{"foo", "bar"},
+			out: []string{"bar", "foo"},
 		},
 		{
 			in:  []string{"foo", "bar", "foo"},
