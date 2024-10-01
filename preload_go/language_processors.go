@@ -1117,3 +1117,77 @@ func versionForInstallationLocation(i hasInstallationLocation, logger *zap.Logge
 
 	return string(data)
 }
+
+type NGINX struct {
+	logger *zap.Logger
+	ic     InjectConfig
+}
+
+func (p NGINX) Version() string {
+  return versionForInstallationLocation(p, p.logger)
+}
+
+func (NGINX) Name() string {
+	return "nginx"
+}
+
+func (p NGINX) Match(_ ConfigProps, pi ProcessInfo) bool {
+	baseName := filepath.Base(pi.FileName)
+	for _, s := range []string{"nginx"} {
+		if s == baseName {
+			return true
+		}
+	}
+	return strings.HasPrefix(baseName, "nginx")
+}
+
+func (NGINX) GenerateDDService([]string, []string) bool {
+	return false
+}
+
+func (NGINX) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreType {
+	return IgnoreUserArgs(args, ignoredArguments.PHP)
+}
+
+// InstallationLocation returns the location where the tracer library is installed on the host file system
+func (p NGINX) InstallationLocation() string {
+	return p.ic.findInstallationLocation(
+		p.logger,
+		"datadog-apm-library-php", "version",
+		"nginx",
+	)
+}
+
+func (p NGINX) LanguageSupport(pi ProcessInfo) ([]string, error) {
+	return mergedEnvVars(pi.Envs, []envValMerge{
+		{
+			Name: "NGINX_LIB",
+			Val:  "TBD",
+		},
+	})
+}
+
+func (NGINX) LibraryConfigurationSupport() LibraryConfigurationSupport {
+	return LibraryConfigurationSupport{
+		UseAdditionalEnvironmentVariables: true,
+		Fields: LibraryConfigurationSupportFields{
+			libraryConfigFieldTracingEnabled:                 supportedField("DD_TRACE_ENABLED"),
+			libraryConfigFieldTracingDebug:                   supportedField("DD_TRACE_DEBUG"),
+			libraryConfigFieldTracingLogLevel:                supportedField("DD_TRACE_LOG_LEVEL"),
+			libraryConfigFieldTracingSamplingRate:            supportedField("DD_TRACE_SAMPLE_RATE"),
+			libraryConfigFieldTracingRateLimit:               supportedField("DD_TRACE_RATE_LIMIT"),
+			libraryConfigFieldTracingTags:                    supportedField("DD_TAGS"),
+			libraryConfigFieldTracingPropagationStyleInject:  supportedField("DD_PROPAGATION_STYLE_INJECT"),
+			libraryConfigFieldTracingPropagationStyleExtract: supportedField("DD_PROPAGATION_STYLE_EXTRACT"),
+			libraryConfigFieldLogInjection:                   unsupportedField(),
+			libraryConfigFieldHealthMetrics:                  unsupportedField(),
+			libraryConfigFieldRuntimeMetrics:                 unsupportedField(),
+			libraryConfigFieldTracingServiceMapping:          unsupportedField(),
+			libraryConfigFieldTracingAgentTimeout:            unsupportedField(),
+			libraryConfigFieldTracingHeaderTags:              unsupportedField(),
+			libraryConfigFieldTracingPartialFlushMinSpans:    unsupportedField(),
+			libraryConfigFieldTracingMethods:                 unsupportedField(),
+		},
+	}
+}
+

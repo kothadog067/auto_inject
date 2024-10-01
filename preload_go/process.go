@@ -192,6 +192,7 @@ func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig) CommandLineEva
 			RubyScript{Ruby{logger, ic}},
 			DotNetBinary{DotNet{logger, ic}},
 			PHPScript{PHP{logger, ic}},
+      NGINX{logger, ic},
 		},
 		tc: tc,
 		IC: ic,

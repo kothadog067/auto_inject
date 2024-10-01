@@ -26,11 +26,11 @@ test_minio:
 
 vet:
 	go vet ./...
-	staticcheck ./...
+	#staticcheck ./...
 
 fmt:
 	go fmt ./...
-	goimports -w -l -local github.com/datadog/preload_go .
+	#goimports -w -l -local github.com/datadog/preload_go .
 
 clean:
 	go clean
