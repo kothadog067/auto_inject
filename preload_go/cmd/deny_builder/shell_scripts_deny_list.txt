@@ -3,6 +3,69 @@
 # if any arg passed to a shell script invocation has it's last path component
 # matching something in this file, injection of the script and all of it's children will be skipped
 
+# Apache ActiveMQ Artemis
+artemis
+
+# Apache HBase
+hbase
+
+# Apache Cassandra
+cassandra
+debug-cql
+nodetool
+sstableloader
+sstablescrub
+sstableupgrade
+sstableutil
+sstableverify
+
+# Apache Hadoop
+hadoop
+hdfs
+mapred
+rcc
+yarn33
+
+# Apache Hive
+hive
+
+# Apache Netbeans
+netbeans
+nbexec
+
+# Apache Solr
+solr
+
+# Apache ZooKeeper
+zkCleanup.sh
+zkCli.sh
+zkServer.sh
+zkSnapshotComparer.sh
+zkSnapShotToolkit.sh
+zkTxnLogToolkit.sh
+
+# ElasticSearch
+elasticsearch
+elasticsearch-certgen
+elasticsearch-certutil
+elasticsearch-cli
+elasticsearch-create-enrollment-token
+elasticsearch-croneval
+elasticsearch-geoip
+elasticsearch-keystore
+elasticsearch-migrate
+elasticsearch-node
+elasticsearch-plugin
+elasticsearch-reconfigure-node
+elasticsearch-reset-password
+elasticsearch-saml-metadata
+elasticsearch-setup-passwords
+elasticsearch-shard
+elasticsearch-sql-cli
+elasticsearch-syskeygen
+elasticsearch-translog
+elasticsearch-users
+
 # Kafka CLI scripts 
 # https://docs.confluent.io/kafka/operations-tools/kafka-tools.html
 
@@ -50,4 +113,3 @@ trogdor.sh
 kafka-run-class.sh
 
 # End of Kafka CLI scripts 
-
