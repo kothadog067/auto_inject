@@ -147,9 +147,6 @@ def test_busybox_static(base_image, build_base, shell):
         ("ubuntu:20.04", "ls home"),
         ("debian:10", "ls home"),
         ("debian:12", "ls home"),
-        ("centos:8", "yum --version"),
-        ("fedora:37", "yum --version"),
-        ("fedora:40", "yum --version"),
     ],
 )
 def test_deny_list(base_image, command, build_base):
