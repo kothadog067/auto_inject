@@ -97,6 +97,13 @@ pip install -r requirements.txt
 deactivate && source .venv/bin/activate
 ```
 
+### Formatting the tests
+
+```bash
+source .venv/bin/activate
+cd preload_go
+make fmt_python
+```
 
 ### Running the tests
 
@@ -109,9 +116,10 @@ pytest -vv -k test_java
 pytest -vv -k test_injection -k java_default_config-ubuntu
 ```
 
-## Release OCI
+## Releasing
 
-[Link to instructions](https://datadoghq.atlassian.net/wiki/spaces/FAU/pages/3803938937/Release+Promote+the+APM+Injector)
+[Link to instructions](https://datadoghq.atlassian.net/wiki/spaces/AO/pages/4059923178/Releasing+the+Injector)
+
 
 ## GitLab CI
 

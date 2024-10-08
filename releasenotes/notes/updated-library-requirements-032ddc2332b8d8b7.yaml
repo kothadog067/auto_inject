@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    Libraries can now specify libc requirements in the
+    requirements.json file packaged with the library.

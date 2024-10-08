@@ -2,7 +2,7 @@
 
 .PHONY: build generate vet test clean fmt
 
-build: build-go build-c build-rust 
+build: build-go build-c
 
 build-go: install generate test
 	./make.sh build_go
@@ -16,14 +16,6 @@ build-go-linux-arm64: install generate test
 build-c:
 	./make.sh build_c
 
-build-rust:
-	./make.sh build_rust
-	cp ../target/release/libdd_hook.so ./glibc-launcher.preload.so
-
-build-rust-musl:
-	RUSTFLAGS="-C target-feature=-crt-static" ./make.sh build_rust
-	cp ../target/release/libdd_hook.so ./musl-launcher.preload.so
-
 test: generate fmt vet
 	go test ./... -cover
 
@@ -34,6 +26,7 @@ test_minio:
 
 vet:
 	go vet ./...
+	staticcheck ./...
 
 fmt:
 	go fmt ./...
@@ -47,6 +40,11 @@ generate:
 
 install:
 	go install golang.org/x/tools/cmd/goimports@latest
+	go install honnef.co/go/tools/cmd/staticcheck@latest
 
 deny_list:
 	go run cmd/deny_builder/deny_list/main.go -file cmd/deny_builder/deny_list/deny.txt
+
+fmt_python:
+	ruff format ./..
+	ruff check ./..

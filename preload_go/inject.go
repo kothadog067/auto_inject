@@ -1,48 +1,92 @@
 package preload_go
 
 import (
+	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"strings"
+	"sync/atomic"
 
-	"github.com/vmihailenco/msgpack/v5"
 	"go.uber.org/zap"
 
+	"github.com/datadog/preload_go/libraryrequirements"
 	"github.com/datadog/preload_go/security"
 )
 
-func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.Logger) error {
-	ctx := context.Background()
-	if len(args) < 2 {
-		return fmt.Errorf("invalid number of args, at least 2 args (libc, filename) are required; got %d", len(args))
+func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool, libcVersion string) error {
+	ppid := os.Getppid()
+	parentCmd, err := GetParentCmd(ppid)
+	if err != nil {
+		return fmt.Errorf("failed to get parent cmd: %w", err)
 	}
-	libc := LibC(args[0])
-	inFilename := args[1]
-	var inArgs []string
-	if len(args) > 2 {
-		inArgs = args[2:]
+	parentArgs, err := GetParentArgs(ppid)
+	if err != nil {
+		return fmt.Errorf("failed to get parent args: %w", err)
 	}
-	processOutputWriter := os.Stdout
+	parentEnvs, err := GetParentEnvs(ppid)
+	if err != nil {
+		return fmt.Errorf("failed to get parent envs: %w", err)
+	}
+	libc := formatLibc(libcVersion)
+	return InjectCmd(Process{
+		libc: libc,
+		cmd:  parentCmd,
+		args: parentArgs,
+		envs: parentEnvs,
+	}, cfg, logger, outputWritten)
+}
 
-	logger.Debug("arguments", zap.String("inFilename", inFilename), zap.String("libc", string(libc)), zap.Strings("envs", security.FilterEnvs(inEnvp)))
+func formatLibc(libcVersion string) libraryrequirements.LibC {
+	if libcVersion == "musl" {
+		return libraryrequirements.LibC("musl:")
+	}
+	return libraryrequirements.LibC(strings.Replace(libcVersion, " ", ":", 1))
+}
+
+type Process struct {
+	libc libraryrequirements.LibC
+	cmd  string
+	args []string
+	envs []string
+}
+
+func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool) error {
+	ctx := context.Background()
+	processOutputWriter := os.Stdout
+	if process.cmd == "" {
+		return fmt.Errorf("invalid empty cmd")
+	}
+
+	logger.Debug("arguments", zap.String("inFilename", process.cmd), zap.String("libc", string(process.libc)), zap.Strings("envs", security.FilterEnvs(process.envs)))
 	// check to see if the inFilename is on the deny list
-	if Deny(inFilename, inArgs) {
-		logger.Debug("not injecting; on deny list")
-		// write output file and exit
-		err := writeProcessOutput(processOutputWriter, nil)
+	denyInfo := Deny(process.cmd, process.args)
+	if denyInfo.Deny {
+		logger.Debug("not injecting; on deny list", zap.String("reason", string(denyInfo.Reason)))
+		injectedEnvVariables := []EnvVar{}
+		if denyInfo.BlockChildren {
+			injectedEnvVariables = append(injectedEnvVariables, EnvVar{
+				Key:   "DD_INSTRUMENT_SERVICE_WITH_APM",
+				Value: "false",
+			})
+		}
+
+		err := writeProcessOutput(processOutputWriter, injectedEnvVariables, outputWritten)
 		if err != nil {
 			return fmt.Errorf("error when writing file: %w", err)
 		}
+
 		return nil
 	}
 
 	// check to see if the inFilename and args comply with the user deny list patterns
-	if UserIgnoredProcesses(logger, inFilename, cfg.IgnoredProcesses) {
+	if UserIgnoredProcesses(logger, process.cmd, cfg.IgnoredProcesses) {
 		logger.Debug("not injecting; on user deny list")
 		// write output file and exit
-		err := writeProcessOutput(processOutputWriter, nil)
+		err := writeProcessOutput(processOutputWriter, nil, outputWritten)
 		if err != nil {
 			return fmt.Errorf("error when writing file: %w", err)
 		}
@@ -70,7 +114,7 @@ func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.
 			GenerateDDService: cfg.GenerateDDService,
 		},
 	}
-	updates, err := p.Parser(ctx, ProcessInfo{Libc: libc, FileName: inFilename, Args: inArgs, Envs: inEnvp})
+	updates, err := p.Parser(ctx, ProcessInfo{Libc: process.libc, FileName: process.cmd, Args: process.args, Envs: process.envs, ServiceNameSource: cfg.ServiceNameSource})
 	defer func() {
 		if updates.SendTelemetry != nil {
 			updates.SendTelemetry()
@@ -83,7 +127,7 @@ func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.
 			logger.Error("error when parsing", zap.Error(err))
 		}
 		// write output file and exit
-		e := writeProcessOutput(processOutputWriter, nil)
+		e := writeProcessOutput(processOutputWriter, nil, outputWritten)
 		if e != nil {
 			logger.Error("error when writing file", zap.Error(e))
 		}
@@ -92,38 +136,87 @@ func InjectCmd(args []string, inEnvp []string, cfg InjectionConfig, logger *zap.
 	logger.Debug("results", zap.Strings("envs", security.FilterEnvs(EnvVarsToString(updates.EnvsToUpdate))))
 
 	// write output file
-	err = writeProcessOutput(processOutputWriter, updates.EnvsToUpdate)
+	err = writeProcessOutput(processOutputWriter, updates.EnvsToUpdate, outputWritten)
 	if err != nil {
 		return fmt.Errorf("error when writing result: %w", err)
 	}
 	return nil
 }
 
-type Env struct {
-	Key   []byte `msgpack:"k"`
-	Value []byte `msgpack:"v"`
-}
-
-type ProcessOutput struct {
-	Envs []Env `msgpack:"envs"`
-}
-
-func convertEnvVarsToProcessOutput(envVars []EnvVar) ProcessOutput {
-	envs := make([]Env, len(envVars))
-	for i, ev := range envVars {
-		envs[i] = Env{
-			Key:   []byte(ev.Key),
-			Value: []byte(ev.Value),
-		}
+func encodeEnvVars(envVars []EnvVar) []byte {
+	output := []byte{}
+	output = encodeLength(output, len(envVars))
+	for _, envVar := range envVars {
+		output = encodeString(output, envVar.Key)
+		output = encodeString(output, envVar.Value)
 	}
-	return ProcessOutput{Envs: envs}
+	return output
 }
 
-func writeProcessOutput(w io.Writer, envs []EnvVar) error {
-	output, err := msgpack.Marshal(convertEnvVarsToProcessOutput(envs))
+func encodeString(buf []byte, s string) []byte {
+	buf = encodeLength(buf, len(s)+1)
+	buf = append(buf, s...)
+	// zero terminate the string so we can pass it directly to setenv
+	buf = append(buf, 0)
+	return buf
+}
+
+func encodeLength(buf []byte, len int) []byte {
+	return binary.BigEndian.AppendUint64(buf, uint64(len))
+}
+
+func writeProcessOutput(w io.Writer, envs []EnvVar, outputWritten *atomic.Bool) error {
+	output := encodeEnvVars(envs)
+	_, err := w.Write(output)
 	if err != nil {
 		return err
 	}
-	_, err = w.Write(output)
-	return err
+	outputWritten.Store(true)
+	return nil
+}
+
+func GetParentCmd(ppid int) (string, error) {
+	return os.Readlink(fmt.Sprintf("/proc/%v/exe", ppid))
+}
+
+func GetParentArgs(ppid int) ([]string, error) {
+	parentArgFile, err := os.Open(fmt.Sprintf("/proc/%v/cmdline", os.Getppid()))
+	if err != nil {
+		return nil, err
+	}
+	defer parentArgFile.Close()
+	rawArgs, err := io.ReadAll(parentArgFile)
+	if err != nil {
+		return nil, err
+	}
+	return parseNullSeparatedBytes(rawArgs), nil
+}
+
+func GetParentEnvs(ppid int) ([]string, error) {
+	parentEnvFile, err := os.Open(fmt.Sprintf("/proc/%v/environ", ppid))
+	if err != nil {
+		return nil, err
+	}
+	defer parentEnvFile.Close()
+	rawEnvs, err := io.ReadAll(parentEnvFile)
+	if err != nil {
+		return nil, err
+	}
+	return parseNullSeparatedBytes(rawEnvs), nil
+}
+
+// parseZeroSeparatedBytes parses the format of how argv and envp are stored in /proc
+// The format is <arg0>\0 <arg1>\0
+func parseNullSeparatedBytes(b []byte) []string {
+	strs := []string{}
+	data := b
+	for {
+		item, rest, found := bytes.Cut(data, []byte{0})
+		if !found {
+			break
+		}
+		strs = append(strs, string(item))
+		data = rest
+	}
+	return strs
 }

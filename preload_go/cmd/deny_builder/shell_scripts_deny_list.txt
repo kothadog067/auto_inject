@@ -1,0 +1,115 @@
+# Shell script deny list
+# 
+# if any arg passed to a shell script invocation has it's last path component
+# matching something in this file, injection of the script and all of it's children will be skipped
+
+# Apache ActiveMQ Artemis
+artemis
+
+# Apache HBase
+hbase
+
+# Apache Cassandra
+cassandra
+debug-cql
+nodetool
+sstableloader
+sstablescrub
+sstableupgrade
+sstableutil
+sstableverify
+
+# Apache Hadoop
+hadoop
+hdfs
+mapred
+rcc
+yarn33
+
+# Apache Hive
+hive
+
+# Apache Netbeans
+netbeans
+nbexec
+
+# Apache Solr
+solr
+
+# Apache ZooKeeper
+zkCleanup.sh
+zkCli.sh
+zkServer.sh
+zkSnapshotComparer.sh
+zkSnapShotToolkit.sh
+zkTxnLogToolkit.sh
+
+# ElasticSearch
+elasticsearch
+elasticsearch-certgen
+elasticsearch-certutil
+elasticsearch-cli
+elasticsearch-create-enrollment-token
+elasticsearch-croneval
+elasticsearch-geoip
+elasticsearch-keystore
+elasticsearch-migrate
+elasticsearch-node
+elasticsearch-plugin
+elasticsearch-reconfigure-node
+elasticsearch-reset-password
+elasticsearch-saml-metadata
+elasticsearch-setup-passwords
+elasticsearch-shard
+elasticsearch-sql-cli
+elasticsearch-syskeygen
+elasticsearch-translog
+elasticsearch-users
+
+# Kafka CLI scripts 
+# https://docs.confluent.io/kafka/operations-tools/kafka-tools.html
+
+kafka-cluster.sh
+zookeeper-shell.sh
+kafka-broker-api-versions.sh
+kafka-metadata-quorum.sh
+kafka-metadata-shell.sh
+kafka-configs.sh
+zookeeper-security-migration.sh
+
+kafka-topics.sh
+kafka-get-offsets.sh
+kafka-leader-election.sh
+kafka-transactions.sh
+kafka-reassign-partitions.sh
+kafka-delete-records.sh
+kafka-log-dirs.sh
+kafka-replica-verification.sh
+kafka-mirror-maker.sh
+connect-mirror-maker.sh
+
+kafka-client-metrics.sh
+kafka-verifiable-consumer.sh
+kafka-verifiable-producer.sh
+kafka-console-consumer.sh
+kafka-producer-perf-test.sh
+
+kafka-consumer-groups.sh
+kafka-consumer-perf-test.sh
+
+connect-distributed.sh
+connect-standalone.sh
+connect-mirror-maker.sh
+
+kafka-streams-application-reset.sh
+
+kafka-acls.sh
+kafka-delegation-tokens.sh
+zookeeper-security-migration.sh
+
+kafka-e2e-latency.sh
+kafka-dump-log.sh
+trogdor.sh
+kafka-run-class.sh
+
+# End of Kafka CLI scripts 
