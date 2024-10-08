@@ -12,17 +12,25 @@ func TestEnablementRules(t *testing.T) {
 		name             string
 		rules            *EnablementRules
 		matchKeys        *MatchKeys
-		expectedDecision bool
+		expectedDecision EnablementDecision
 		expectedErr      string
 	}
 	var testCases []testCase = []testCase{
+		{
+			name: "invalid_version",
+			rules: &EnablementRules{
+				Version: "foo",
+			},
+			matchKeys:        &MatchKeys{},
+			expectedDecision: NoMatch, expectedErr: "invalid error version 'foo'",
+		},
 		{
 			name: "default_allow",
 			rules: &EnablementRules{
 				Version: "1",
 			},
 			matchKeys:        &MatchKeys{},
-			expectedDecision: true, expectedErr: "",
+			expectedDecision: MatchAllow, expectedErr: "",
 		},
 		{
 			name: "default_block",
@@ -31,7 +39,7 @@ func TestEnablementRules(t *testing.T) {
 				Default: "block",
 			},
 			matchKeys:        &MatchKeys{},
-			expectedDecision: false, expectedErr: "",
+			expectedDecision: MatchBlock, expectedErr: "",
 		},
 		{
 			name: "default_format_error",
@@ -40,7 +48,7 @@ func TestEnablementRules(t *testing.T) {
 				Default: "foo",
 			},
 			matchKeys:        &MatchKeys{},
-			expectedDecision: false, expectedErr: "invalid outcome value",
+			expectedDecision: NoMatch, expectedErr: "invalid outcome value",
 		},
 		{
 			name: "empty_conditions_match",
@@ -54,24 +62,10 @@ func TestEnablementRules(t *testing.T) {
 				Default: "block",
 			},
 			matchKeys:        &MatchKeys{},
-			expectedDecision: true, expectedErr: "",
+			expectedDecision: MatchAllow, expectedErr: "",
 		},
 		{
-			name: "error_outcome_in_rule",
-			rules: &EnablementRules{
-				Version: "1",
-				Rules: []Rule{
-					{
-						Outcome: "foo",
-					},
-				},
-				Default: "block",
-			},
-			matchKeys:        &MatchKeys{},
-			expectedDecision: false, expectedErr: "invalid outcome value",
-		},
-		{
-			name: "one_condition_match",
+			name: "one_rule_match",
 			rules: &EnablementRules{
 				Version: "1",
 				Rules: []Rule{
@@ -92,10 +86,10 @@ func TestEnablementRules(t *testing.T) {
 			matchKeys: &MatchKeys{
 				Executable: "/bin/python2.7",
 			},
-			expectedDecision: false, expectedErr: "",
+			expectedDecision: MatchBlock, expectedErr: "",
 		},
 		{
-			name: "one_condition_no_match",
+			name: "one_rule_no_match",
 			rules: &EnablementRules{
 				Version: "1",
 				Rules: []Rule{
@@ -116,13 +110,25 @@ func TestEnablementRules(t *testing.T) {
 			matchKeys: &MatchKeys{
 				Executable: "/bin/true",
 			},
-			expectedDecision: true, expectedErr: "",
+			expectedDecision: MatchAllow, expectedErr: "",
 		},
 		{
-			name: "two_condition_no_match",
+			name: "multiple_rules_match",
 			rules: &EnablementRules{
 				Version: "1",
 				Rules: []Rule{
+					{
+						Conditions: []Condition{
+							{
+								Property: "exe_path",
+								Operator: Operator{
+									Type:  "exact_match",
+									Value: "/bin/python2.7",
+								},
+							},
+						},
+						Outcome: "allow",
+					},
 					{
 						Conditions: []Condition{
 							{
@@ -132,11 +138,16 @@ func TestEnablementRules(t *testing.T) {
 									Value: "python",
 								},
 							},
+						},
+						Outcome: "allow",
+					},
+					{
+						Conditions: []Condition{
 							{
 								Property: "exe_path",
 								Operator: Operator{
 									Type:  "exact_match",
-									Value: "/bin/python2.7",
+									Value: "/bin/true",
 								},
 							},
 						},
@@ -145,10 +156,33 @@ func TestEnablementRules(t *testing.T) {
 				},
 			},
 			matchKeys: &MatchKeys{
-				Executable:       "/bin/python2.8",
-				DetectedLanguage: "python",
+				Executable: "/bin/true",
 			},
-			expectedDecision: true, expectedErr: "",
+			expectedDecision: MatchBlock, expectedErr: "",
+		},
+		{
+			name: "rule_match_error",
+			rules: &EnablementRules{
+				Version: "1",
+				Rules: []Rule{
+					{
+						Conditions: []Condition{
+							{
+								Property: "exe_path",
+								Operator: Operator{
+									Type:  "exact_match",
+									Value: "/bin/true",
+								},
+							},
+						},
+						Outcome: "foo",
+					},
+				},
+			},
+			matchKeys: &MatchKeys{
+				Executable: "/bin/true",
+			},
+			expectedDecision: NoMatch, expectedErr: "invalid outcome value",
 		},
 	}
 	for _, test := range testCases {
@@ -162,7 +196,6 @@ func TestEnablementRules(t *testing.T) {
 			}
 		})
 	}
-
 }
 
 func TestMatchRule(t *testing.T) {
@@ -170,12 +203,38 @@ func TestMatchRule(t *testing.T) {
 		name             string
 		rule             *Rule
 		matchKeys        *MatchKeys
-		expectedDecision bool
+		expectedDecision EnablementDecision
 		expectedErr      string
 	}
 	var testCases []testCase = []testCase{
 		{
-			name: "two_conds",
+			name: "empty_conditions_allow",
+			rule: &Rule{
+				Conditions: []Condition{},
+				Outcome:    "allow",
+			},
+			matchKeys:        &MatchKeys{},
+			expectedDecision: MatchAllow, expectedErr: "",
+		},
+		{
+			name: "empty_conditions_block",
+			rule: &Rule{
+				Conditions: []Condition{},
+				Outcome:    "block",
+			},
+			matchKeys:        &MatchKeys{},
+			expectedDecision: MatchBlock, expectedErr: "",
+		},
+		{
+			name: "error_outcome",
+			rule: &Rule{
+				Outcome: "foo",
+			},
+			matchKeys:        &MatchKeys{},
+			expectedDecision: NoMatch, expectedErr: "invalid outcome value",
+		},
+		{
+			name: "two_conditions",
 			rule: &Rule{
 				Conditions: []Condition{
 					{
@@ -199,10 +258,10 @@ func TestMatchRule(t *testing.T) {
 				Executable:       "/bin/python2.7",
 				DetectedLanguage: "python",
 			},
-			expectedDecision: true, expectedErr: "",
+			expectedDecision: MatchBlock, expectedErr: "",
 		},
 		{
-			name: "two_condition_negate_match",
+			name: "two_conditions_negate_match",
 			rule: &Rule{
 				Conditions: []Condition{
 					{
@@ -227,7 +286,34 @@ func TestMatchRule(t *testing.T) {
 				Executable:       "/bin/python2.7",
 				DetectedLanguage: "python",
 			},
-			expectedDecision: false, expectedErr: "",
+			expectedDecision: NoMatch, expectedErr: "",
+		},
+		{
+			name: "two_conditions_no_match",
+			rule: &Rule{
+				Conditions: []Condition{
+					{
+						Property: "detected_language",
+						Operator: Operator{
+							Type:  "exact_match",
+							Value: "python",
+						},
+					},
+					{
+						Property: "exe_path",
+						Operator: Operator{
+							Type:  "exact_match",
+							Value: "/bin/python2.7",
+						},
+					},
+				},
+				Outcome: "block",
+			},
+			matchKeys: &MatchKeys{
+				Executable:       "/bin/python2.8",
+				DetectedLanguage: "python",
+			},
+			expectedDecision: NoMatch, expectedErr: "",
 		},
 	}
 	for _, test := range testCases {
@@ -242,11 +328,249 @@ func TestMatchRule(t *testing.T) {
 		})
 
 	}
+}
 
+func TestMatchConditionKey(t *testing.T) {
+	type testCase struct {
+		name             string
+		condition        *Condition
+		matchKeys        *MatchKeys
+		expectedDecision bool
+		expectedErr      string
+	}
+	matchKey := &MatchKeys{
+		Executable:       "/bin/python3.12",
+		DetectedLanguage: "python",
+		Args: []string{
+			"python",
+			"app.py",
+			"--hello",
+		},
+		ArgCmdline: "app.py --hello",
+		Envs: []string{
+			"FOO=BAR",
+			"PATH=a:b:c",
+		},
+		Tags: map[string]string{
+			"env": "prod",
+		},
+	}
+	var testCases []testCase = []testCase{
+		{
+			name: "exe_path",
+			condition: &Condition{
+				Property: ExePath,
+				Operator: Operator{
+					Type:  ExactMatch,
+					Value: "/bin/python3.12",
+				},
+			},
+			matchKeys:        matchKey,
+			expectedDecision: true, expectedErr: "",
+		},
+		{
+			name: "exe_path_negate",
+			condition: &Condition{
+				Property: ExePath,
+				Negate:   true,
+				Operator: Operator{
+					Type:  ExactMatch,
+					Value: "/bin/python3.12",
+				},
+			},
+			matchKeys:        matchKey,
+			expectedDecision: false, expectedErr: "",
+		},
+		{
+			name: "exe_filename",
+			condition: &Condition{
+				Property: ExeFilename,
+				Operator: Operator{
+					Type:  ExactMatch,
+					Value: "python3.12",
+				},
+			},
+			matchKeys:        matchKey,
+			expectedDecision: true, expectedErr: "",
+		},
+		{
+			name: "env_variable",
+			condition: &Condition{
+				Property: EnvVariable,
+				Operator: Operator{
+					Type:  ExactMatch,
+					Value: "PATH=a:b:c",
+				},
+			},
+			matchKeys:        matchKey,
+			expectedDecision: true, expectedErr: "",
+		},
+		{
+			name: "arg",
+			condition: &Condition{
+				Property: Argument,
+				Operator: Operator{
+					Type:  ExactMatch,
+					Value: "app.py",
+				},
+			},
+			matchKeys:        matchKey,
+			expectedDecision: true, expectedErr: "",
+		},
+		{
+			name: "no_arg_match",
+			condition: &Condition{
+				Property: Argument,
+				Operator: Operator{
+					Type:  ExactMatch,
+					Value: "--versiob",
+				},
+			},
+			matchKeys:        matchKey,
+			expectedDecision: false, expectedErr: "",
+		},
+		{
+			name: "all_args",
+			condition: &Condition{
+				Property: Arguments,
+				Operator: Operator{
+					Type:  ExactMatch,
+					Value: "app.py --hello",
+				},
+			},
+			matchKeys:        matchKey,
+			expectedDecision: true, expectedErr: "",
+		},
+		{
+			name: "tag",
+			condition: &Condition{
+				Property: "tag:env",
+				Operator: Operator{
+					Type:  ExactMatch,
+					Value: "prod",
+				},
+			},
+			matchKeys:        matchKey,
+			expectedDecision: true, expectedErr: "",
+		},
+		{
+			name: "tag_not_found",
+			condition: &Condition{
+				Property: "tag:cluster",
+				Operator: Operator{
+					Type:  ExactMatch,
+					Value: "prod",
+				},
+			},
+			matchKeys:        matchKey,
+			expectedDecision: false, expectedErr: "",
+		},
+	}
+	for _, test := range testCases {
+		t.Run(test.name, func(t *testing.T) {
+			actualDecision, actualErr := matchCondition(test.condition, test.matchKeys)
+			assert.Equal(t, test.expectedDecision, actualDecision)
+			if test.expectedErr == "" {
+				assert.NoError(t, actualErr)
+			} else {
+				assert.ErrorContains(t, actualErr, test.expectedErr)
+			}
+		})
+	}
+}
+
+func TestMatchOperator(t *testing.T) {
+	type testCase struct {
+		name             string
+		operator         *Operator
+		value            string
+		expectedDecision bool
+		expectedErr      string
+	}
+	var testCases []testCase = []testCase{
+		{
+			name: "exact_match_simple",
+			operator: &Operator{
+				Type:  PrefixMatch,
+				Value: "foo",
+			}, value: "foo",
+			expectedDecision: true, expectedErr: "",
+		},
+		{
+			name: "exact_match_case_insensitive",
+			operator: &Operator{
+				Type:            ExactMatch,
+				Value:           "FoO",
+				CaseInsensitive: true,
+			}, value: "fOo",
+			expectedDecision: true, expectedErr: "",
+		},
+		{
+			name: "prefix_match_simple",
+			operator: &Operator{
+				Type:  PrefixMatch,
+				Value: "foo",
+			}, value: "foobar",
+			expectedDecision: true, expectedErr: "",
+		},
+		{
+			name: "prefix_match_case_insensitive",
+			operator: &Operator{
+				Type:            PrefixMatch,
+				Value:           "FoO",
+				CaseInsensitive: true,
+			}, value: "fOoBar",
+			expectedDecision: true, expectedErr: "",
+		},
+		{
+			name: "suffix_match_simple",
+			operator: &Operator{
+				Type:  SuffixMatch,
+				Value: "bar",
+			}, value: "foobar",
+			expectedDecision: true, expectedErr: "",
+		},
+		{
+			name: "suffix_match_case_insensitive",
+			operator: &Operator{
+				Type:            SuffixMatch,
+				Value:           "bAr",
+				CaseInsensitive: true,
+			}, value: "fOoBar",
+			expectedDecision: true, expectedErr: "",
+		},
+		{
+			name: "wildcard_match_simple",
+			operator: &Operator{
+				Type:  WildcardMatch,
+				Value: "*oba*",
+			}, value: "foobar",
+			expectedDecision: true, expectedErr: "",
+		},
+		{
+			name: "wildcard_match_case_insensitive",
+			operator: &Operator{
+				Type:            WildcardMatch,
+				Value:           "*ObA*",
+				CaseInsensitive: true,
+			}, value: "fOoBar",
+			expectedDecision: true, expectedErr: "",
+		},
+	}
+	for _, test := range testCases {
+		t.Run(test.name, func(t *testing.T) {
+			actualDecision, actualErr := matchOperator(test.operator, test.value)
+			assert.Equal(t, test.expectedDecision, actualDecision)
+			if test.expectedErr == "" {
+				assert.NoError(t, actualErr)
+			} else {
+				assert.ErrorContains(t, actualErr, test.expectedErr)
+			}
+		})
+	}
 }
 
 func TestWildcard(t *testing.T) {
-
 	type testCase struct {
 		inputNeedle   string
 		inputHaystack string

@@ -39,6 +39,7 @@ type MatchKeys struct {
 	ArgCmdline       string   // escaped merged args (without arg0)
 	Envs             []string
 	DetectedLanguage string
+	Tags             map[string]string
 }
 
 // Outcome values
@@ -83,44 +84,52 @@ func ReadRules(path string) (*EnablementRules, error) {
 	return rules, nil
 }
 
-func EnableInjection(rules *EnablementRules, matchKeys *MatchKeys) (bool, error) {
+func EnableInjection(rules *EnablementRules, matchKeys *MatchKeys) (EnablementDecision, error) {
 	if rules.Version != "1" {
-		return false, fmt.Errorf("invalid error version '%v'", rules.Version)
+		return NoMatch, fmt.Errorf("invalid error version '%v'", rules.Version)
 	}
 	for i := range rules.Rules {
 		rule := &rules.Rules[i]
 		match, err := matchRule(rule, matchKeys)
 		if err != nil {
-			return false, err
+			return NoMatch, err
 		}
-		if match {
-			return matchOutcome(rule.Outcome)
+		if match != NoMatch {
+			return match, nil
 		}
 	}
 	return matchOutcome(rules.Default)
 }
 
-func matchOutcome(outcome string) (bool, error) {
+type EnablementDecision uint8
+
+const (
+	NoMatch EnablementDecision = iota
+	MatchAllow
+	MatchBlock
+)
+
+func matchOutcome(outcome string) (EnablementDecision, error) {
 	switch outcome {
 	case "", Allow:
-		return true, nil
+		return MatchAllow, nil
 	case Block:
-		return false, nil
+		return MatchBlock, nil
 	}
-	return false, fmt.Errorf("invalid outcome value '%v'", outcome)
+	return NoMatch, fmt.Errorf("invalid outcome value '%v'", outcome)
 }
 
-func matchRule(rule *Rule, matchKeys *MatchKeys) (bool, error) {
+func matchRule(rule *Rule, matchKeys *MatchKeys) (EnablementDecision, error) {
 	for i := range rule.Conditions {
 		match, err := matchCondition(&rule.Conditions[i], matchKeys)
 		if err != nil {
-			return false, err
+			return NoMatch, err
 		}
 		if !match {
-			return false, nil
+			return NoMatch, nil
 		}
 	}
-	return true, nil
+	return matchOutcome(rule.Outcome)
 }
 
 func matchCondition(cond *Condition, matchKeys *MatchKeys) (match bool, err error) {
@@ -153,8 +162,11 @@ func matchCondition(cond *Condition, matchKeys *MatchKeys) (match bool, err erro
 	}
 
 	if key, found := strings.CutPrefix(cond.Property, TagPrefix); found {
-		findTag(key, "")
-		return false, nil
+		value, ok := matchKeys.Tags[key]
+		if !ok {
+			return false, nil
+		}
+		return matchOperator(&cond.Operator, value)
 	}
 
 	// If the property is unknown, we don't match but don't consider it an error
@@ -163,20 +175,6 @@ negate:
 		return false, err
 	}
 	return match != cond.Negate, nil
-}
-
-func findTag(tagKey string, tags string) (string, bool) {
-	rest := tags
-	for {
-		tag, rest, _ := strings.Cut(rest, ",")
-		if len(tag) >= len(tagKey)+1 && tag[:len(tagKey)] == tagKey && tag[len(tagKey)] == ':' {
-			return tag[len(tagKey)+1:], true
-		}
-		if rest == "" {
-			break
-		}
-	}
-	return "", false
 }
 
 func matchOperatorOneOf(op *Operator, values []string) (bool, error) {
@@ -223,7 +221,7 @@ func matchOperator(op *Operator, value string) (bool, error) {
 			search = strings.ToLower(search)
 			s = strings.ToLower(s)
 		}
-		return wildcardMatch(s, search), nil
+		return wildcardMatch(search, s), nil
 	}
 	return false, fmt.Errorf("invalid operator type '%v'", op.Type)
 }
