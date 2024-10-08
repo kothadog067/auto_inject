@@ -7,8 +7,10 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
+	"github.com/datadog/preload_go/libraryrequirements"
 	"github.com/datadog/preload_go/telemetry"
 
 	"go.uber.org/zap"
@@ -25,22 +27,61 @@ func (mle MissingLanguageError) Error() string {
 type IgnoreType int
 
 const (
-	IgnoreTypeNone                IgnoreType = iota
-	IgnoreTypeNotInstalled        IgnoreType = iota
-	IgnoreTypeUserProc            IgnoreType = iota
-	IgnoreTypeUserArg             IgnoreType = iota
-	IgnoreTypeBuiltin             IgnoreType = iota
-	IgnoreTypeBuiltinProc         IgnoreType = iota
-	IgnoreTypeAlreadyInstrumented IgnoreType = iota
+	IgnoreTypeNone IgnoreType = iota
+	IgnoreTypeNotInstalled
+	IgnoreTypeUserProc
+	IgnoreTypeUserArg
+	IgnoreTypeBuiltin
+	IgnoreTypeBuiltinProc
+	IgnoreTypeAlreadyInstrumented
+	IgnoreTypeNotService
+	IgnoreTypeBuiltinArg
+	IgnoreTypeLibraryRequirementsHost
+	IgnoreTypeLibraryRequirementsDeny
 )
+
+func (i IgnoreType) Reason() string {
+	return ignoreTypeReason[i]
+}
+
+func ToSnakeCase(s string) string {
+	return strings.ReplaceAll(strings.ToLower(s), " ", "_")
+}
 
 type IgnoreError struct {
 	Language string
 	Type     IgnoreType
+	Rule     string
 }
 
+var (
+	ignoreTypeReason = map[IgnoreType]string{
+		IgnoreTypeNone:                    "",
+		IgnoreTypeNotInstalled:            "Not installed",
+		IgnoreTypeUserProc:                "Process on user-specified ignore list",
+		IgnoreTypeUserArg:                 "Argument on user-specified ignore list",
+		IgnoreTypeBuiltinArg:              "Argument on builtin ignore list",
+		IgnoreTypeBuiltin:                 "Builtin function",
+		IgnoreTypeBuiltinProc:             "Builtin function",
+		IgnoreTypeAlreadyInstrumented:     "Service is already instrumented",
+		IgnoreTypeNotService:              "Not a service",
+		IgnoreTypeLibraryRequirementsHost: "Unsupported host architecture combination",
+		IgnoreTypeLibraryRequirementsDeny: "Unsupported command env argument",
+	}
+
+	ignoreTypeNoTelemetry = map[IgnoreType]bool{
+		IgnoreTypeBuiltin:     true,
+		IgnoreTypeBuiltinProc: true,
+		IgnoreTypeBuiltinArg:  true,
+	}
+)
+
 func (ie IgnoreError) Error() string {
-	return fmt.Sprintf("skipping due to ignore rules for language %s", ie.Language)
+	ignoreReason := ie.Type.Reason()
+	if ignoreReason != "" {
+		ignoreReason = ": " + ignoreReason
+	}
+	return fmt.Sprintf("skipping due to ignore rules for language %s%s", ie.Language, ignoreReason)
 }
 
 type LangProcessor interface {
@@ -58,7 +99,7 @@ type LangProcessor interface {
 	// InstallationLocation returns the location where the tracer library is installed on the host file system
 	InstallationLocation() string
 	Version() string
-	Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool
+	Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreType
 	GenerateDDService(args []string, envs []string) bool
 }
 
@@ -199,6 +240,30 @@ func (cle CommandLineEvaluator) FlushTelemetry(ctx context.Context) {
 	}
 }
 
+type EnvError struct {
+	Reason error
+}
+
+func (ee EnvError) Error() string {
+	return fmt.Sprintf("error building env for library support: %v", ee.Reason)
+}
+
+func (ee EnvError) Unwrap() error {
+	return ee.Reason
+}
+
+type LanguageSupportError struct {
+	Reason error
+}
+
+func (lse LanguageSupportError) Error() string {
+	return fmt.Sprintf("error generating language support: %v", lse.Reason)
+}
+
+func (lse LanguageSupportError) Unwrap() error {
+	return lse.Reason
+}
+
 func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, pi ProcessInfo, config LibraryConfig) (res ProcessInfoResult, err error) {
 	info := telemetry.TelemetryInfo{
 		Si: telemetry.ServiceInfo{
@@ -211,10 +276,24 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		if err != nil {
 			if e := (IgnoreError{}); errors.As(err, &e) {
 				// don't send telemetry for built-in ignored processes, for performance
+				if !ignoreTypeNoTelemetry[e.Type] {
+					var tags []string
+					if e.Rule == "" {
+						tags = []string{"reason:" + ToSnakeCase(e.Type.Reason())}
+					} else {
+						tags = []string{"reason:" + ToSnakeCase(e.Type.Reason()), "rule:" + ToSnakeCase(e.Rule)}
+					}
+					cle.tc.Incr(info, "inject.skip", 1, tags)
+				}
 			} else if e := (MissingLanguageError{}); errors.As(err, &e) {
 				cle.tc.Incr(info, "inject.skip", 1, []string{"reason:library_not_installed"})
+			} else if e := (EnvError{}); errors.As(err, &e) {
+				cle.tc.Incr(info, "inject.error", 1, []string{"reason:error_building_env"})
+			} else if e := (LanguageSupportError{}); errors.As(err, &e) {
+				// in this case, want more details
+				cle.tc.Incr(info, "inject.error", 1, []string{"reason:error_language_support_" + ToSnakeCase(e.Reason.Error())})
 			} else {
-				cle.tc.Incr(info, "inject.error", 1, []string{"reason:" + UnknownValue})
+				cle.tc.Incr(info, "inject.error", 1, []string{"reason:" + ToSnakeCase(e.Error())})
 			}
 		} else {
 			cle.tc.Incr(info, "inject.success", 1, nil)
@@ -228,9 +307,6 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 			}
 		}
 	}()
-	if err != nil {
-		return ProcessInfoResult{}, fmt.Errorf("error loading config: %w", err)
-	}
 
 	// Try to detect the language based on the command line, environment and config.
 	lp, ok := matchProcessor(cle.Processors, props, pi)
@@ -250,13 +326,32 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		return ProcessInfoResult{}, MissingLanguageError{Language: lp.Name()}
 	}
 
+	// Check if the process should be ignored based on libraryrequirements
+	requirements := libraryrequirements.ParseRequirementsForInstallationLocation(lp.InstallationLocation(), cle.Logger)
+	if requirements != nil {
+		requireArgs := libraryrequirements.RequirementArgs{
+			FileName: pi.FileName,
+			Args:     pi.Args,
+			Envs:     pi.Envs,
+			Os:       libraryrequirements.OsInfo{OS: runtime.GOOS, Arch: runtime.GOARCH, Libc: pi.Libc},
+		}
+
+		if supported, rule := requirements.SupportedHost(requireArgs.Os); !supported {
+			return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: IgnoreTypeLibraryRequirementsHost, Rule: rule}
+		}
+
+		if ignore, rule := requirements.IgnoreCommand(requireArgs); ignore {
+			return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: IgnoreTypeLibraryRequirementsDeny, Rule: rule}
+		}
+	}
+
 	// Check if the process should be ignored
 	ff := pi.FindFile
 	if ff == nil {
 		ff = findFile
 	}
-	if lp.Ignore(pi.Args, pi.Envs, cle.IC.IgnoredArguments, ff) {
-		return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: IgnoreTypeBuiltin}
+	if ignoreType := lp.Ignore(pi.Args, pi.Envs, cle.IC.IgnoredArguments, ff); ignoreType != IgnoreTypeNone {
+		return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: ignoreType}
 	}
 
 	// remove the generated service name if we shouldn't generate one
@@ -269,7 +364,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	cfgEnvs, err = config.Build(lp)
 	if err != nil {
 		cle.Logger.Debug("error building initial env", zap.Error(err))
-		return ProcessInfoResult{}, fmt.Errorf("error building env for library support: %w", err)
+		return ProcessInfoResult{}, EnvError{Reason: err}
 	}
 
 	// add any found DD_ENV, DD_SERVICE, DD_VERSION
@@ -288,7 +383,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 
 	lsEnvs, err := lp.LanguageSupport(pi)
 	if err != nil {
-		return ProcessInfoResult{}, err
+		return ProcessInfoResult{}, LanguageSupportError{Reason: err}
 	}
 
 	newEnvs := cle.buildOutEnvp(pi.Envs, cfgEnvs, lsEnvs)

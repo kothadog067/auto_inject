@@ -1,0 +1,4 @@
+---
+fixes:
+  - |
+    The apm-inject container runs as a non-root user.

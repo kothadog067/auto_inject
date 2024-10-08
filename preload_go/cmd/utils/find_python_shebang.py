@@ -26,7 +26,9 @@ def search_directory(directory):
 
 
 if __name__ == "__main__":
-    directories_to_search = sys.argv[1:] if len(sys.argv) > 1 else os.environ["PATH"].split(":")
+    directories_to_search = (
+        sys.argv[1:] if len(sys.argv) > 1 else os.environ["PATH"].split(":")
+    )
     for directory in directories_to_search:
         if os.path.isdir(directory):
             search_directory(directory)

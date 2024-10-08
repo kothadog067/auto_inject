@@ -1,0 +1,4 @@
+---
+fixes:
+  - |
+    Fix an build issue where an empty version was preventing injection from occuring in Kubernetes.

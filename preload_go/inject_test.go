@@ -5,10 +5,13 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/zap"
+
+	"github.com/datadog/preload_go/libraryrequirements"
 )
 
 /*
@@ -126,36 +129,42 @@ func Test_InjectCmdAgentURL(t *testing.T) {
 func Test_InjectCmd(t *testing.T) {
 	data := []struct {
 		name     string
-		args     []string
-		env      []string
+		process  Process
 		expected []string
 		err      error
 	}{
 		{
-			name: "wrong zero args",
-			args: []string{},
-			err:  fmt.Errorf("invalid number of args, at least 2 args (libc, filename) are required; got 0"),
+			name:    "empty command",
+			process: Process{},
+			err:     fmt.Errorf("invalid empty cmd"),
+		},
+
+		{
+			name: "ok path",
+			process: Process{
+				cmd:  "/bin/ls",
+				libc: libraryrequirements.LibC("musl:"),
+			},
+			err: nil,
 		},
 		{
-			name: "wrong one arg",
-			args: []string{"/bin/ls"},
-			err:  fmt.Errorf("invalid number of args, at least 2 args (libc, filename) are required; got 1"),
-		},
-		{
-			name: "ok libc path",
-			args: []string{"glibc:2.35", "/bin/ls"},
-			err:  nil,
-		},
-		{
-			name: "ok libc path args",
-			args: []string{"glibc:2.35", "/bin/ls", "-lah", "/tmp"},
-			err:  nil,
+			name: "ok path args",
+			process: Process{
+				cmd:  "/bin/ls",
+				args: []string{"ls", "-lah", "/tmp"},
+				libc: libraryrequirements.LibC("musl:"),
+			},
+			err: nil,
 		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			err := InjectCmd(d.args, d.env, InjectionConfig{}, zap.NewNop())
+			outputWritten := &atomic.Bool{}
+			err := InjectCmd(d.process, InjectionConfig{}, zap.NewNop(), outputWritten)
 			assert.Equal(t, d.err, err)
+			if d.err == nil {
+				assert.True(t, outputWritten.Load())
+			}
 		})
 	}
 
@@ -170,18 +179,18 @@ func Test_writeFile(t *testing.T) {
 		{
 			name:        "all_fields",
 			outEnvp:     []EnvVar{{Key: "x", Value: "y"}, {Key: "r", Value: "w"}},
-			expectedOut: "\x81\xa4envs\x92\x82\xa1k\xc4\x01x\xa1v\xc4\x01y\x82\xa1k\xc4\x01r\xa1v\xc4\x01w",
+			expectedOut: "\x00\x00\x00\x00\x00\x00\x00\x02\x00\x00\x00\x00\x00\x00\x00\x02x\x00\x00\x00\x00\x00\x00\x00\x00\x02y\x00\x00\x00\x00\x00\x00\x00\x00\x02r\x00\x00\x00\x00\x00\x00\x00\x00\x02w\x00",
 		},
 		{
 			name:        "no_env",
 			outEnvp:     nil,
-			expectedOut: "\x81\xa4envs\x90",
+			expectedOut: "\x00\x00\x00\x00\x00\x00\x00\x00",
 		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			r, w, _ := os.Pipe()
-			_ = writeProcessOutput(w, d.outEnvp)
+			_ = writeProcessOutput(w, d.outEnvp, &atomic.Bool{})
 			w.Close()
 
 			var buf bytes.Buffer
@@ -191,4 +200,20 @@ func Test_writeFile(t *testing.T) {
 			assert.Equal(t, d.expectedOut, actual)
 		})
 	}
+}
+
+func TestParseNullSeparatedBytes(t *testing.T) {
+	type testCase struct {
+		input    []byte
+		expected []string
+	}
+	testCases := []testCase{
+		{[]byte("a\x00b\x00c\x00"), []string{"a", "b", "c"}},
+		{[]byte("\000"), []string{""}},
+		{[]byte(""), []string{}},
+	}
+	for _, test := range testCases {
+		assert.Equal(t, test.expected, parseNullSeparatedBytes(test.input))
+	}
+
 }
