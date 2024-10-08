@@ -328,9 +328,6 @@ def test_arguments_envs(base_image, build_base):
 def alpine_image_gcc(alpine_version):
     return f"""
 FROM alpine:{alpine_version}
-
-# Currently the injector requires libgcc to be present on the system
-RUN apk add libgcc
 """
 
 
