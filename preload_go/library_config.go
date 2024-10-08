@@ -102,10 +102,15 @@ func (field libraryConfigField) String() string {
 
 }
 
+var (
+	ErrFieldInvalid          = errors.New("field invalid")
+	ErrDefaultFieldUnhandled = errors.New("default field unhandled")
+)
+
 func (field libraryConfigField) value(c LibraryConfig) (libraryConfigFieldValue, error) {
 	switch field {
 	case libraryConfigFieldInvalid:
-		return noopLibraryConfigValue, errors.New("field invalid")
+		return noopLibraryConfigValue, ErrFieldInvalid
 	case libraryConfigFieldTracingEnabled:
 		return scalarValue(c.Tracing), nil
 	case libraryConfigFieldLogInjection:
@@ -139,7 +144,7 @@ func (field libraryConfigField) value(c LibraryConfig) (libraryConfigFieldValue,
 	case libraryConfigFieldTracingPropagationStyleExtract:
 		return stringSliceValue(c.TracingPropagationStyleExtract, ","), nil
 	default:
-		return noopLibraryConfigValue, errors.New("default field unhandled")
+		return noopLibraryConfigValue, ErrDefaultFieldUnhandled
 	}
 }
 

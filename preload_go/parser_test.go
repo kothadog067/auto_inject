@@ -133,6 +133,97 @@ func TestUSM_FindEnvAndService(t *testing.T) {
 				ServiceNameGenerated: false,
 			},
 		},
+		{
+			name: "unpopulated_and_cli_no_generate",
+			u: USMConfigPropsFinder{
+				Logger:            logger,
+				GenerateDDService: false,
+			},
+			pi: ProcessInfo{
+				FileName: "/usr/bin/sudo",
+				Args:     []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
+			},
+			props: ConfigProps{
+				ServiceProps: ServiceProps{},
+				ProcessProps: ProcessProps{
+					Path: "/usr/bin/sudo",
+					Args: []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
+				},
+				ServiceNameGenerated: false,
+			},
+		},
+		{
+			name: "service_name_source_set_used",
+			u: USMConfigPropsFinder{
+				Logger:            logger,
+				GenerateDDService: false,
+			},
+			pi: ProcessInfo{
+				FileName:          "/usr/bin/sudo",
+				Args:              []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
+				Envs:              []string{"MY_NAME=asdf", "DD_VERSION=1.0"},
+				ServiceNameSource: "env:MY_NAME",
+			},
+			props: ConfigProps{
+				ServiceProps: ServiceProps{
+					DDName:    "asdf",
+					ConfigKey: "asdf",
+				},
+				Version: "1.0",
+				ProcessProps: ProcessProps{
+					Path: "/usr/bin/sudo",
+					Args: []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
+				},
+				ServiceNameGenerated: false,
+			},
+		},
+		{
+			name: "service_name_source_set_dd_service_used",
+			u: USMConfigPropsFinder{
+				Logger:            logger,
+				GenerateDDService: false,
+			},
+			pi: ProcessInfo{
+				FileName:          "/usr/bin/sudo",
+				Args:              []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
+				Envs:              []string{"DD_SERVICE=my_name", "MY_NAME=asdf", "DD_VERSION=1.0"},
+				ServiceNameSource: "env:MY_NAME",
+			},
+			props: ConfigProps{
+				ServiceProps: ServiceProps{
+					DDName:    "my_name",
+					ConfigKey: "my_name",
+				},
+				Version: "1.0",
+				ProcessProps: ProcessProps{
+					Path: "/usr/bin/sudo",
+					Args: []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
+				},
+				ServiceNameGenerated: false,
+			},
+		},
+		{
+			name: "service_name_source_set_not_used",
+			u: USMConfigPropsFinder{
+				Logger:            logger,
+				GenerateDDService: false,
+			},
+			pi: ProcessInfo{
+				FileName:          "/usr/bin/sudo",
+				Args:              []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
+				Envs:              []string{"NOT_MY_NAME=asdf", "DD_VERSION=1.0"},
+				ServiceNameSource: "env:MY_NAME",
+			},
+			props: ConfigProps{
+				ServiceProps: ServiceProps{},
+				Version:      "1.0",
+				ProcessProps: ProcessProps{
+					Path: "/usr/bin/sudo",
+					Args: []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
+				},
+				ServiceNameGenerated: false,
+			},
+		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
@@ -234,7 +325,7 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "skipping due to ignore rules for language jvm",
+			errMsg: "skipping due to ignore rules for language jvm: Service is already instrumented",
 		},
 		{
 			testName: "java_javaagent_JAVA_TOOL_OPTIONS_set",
@@ -254,7 +345,7 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "skipping due to ignore rules for language jvm",
+			errMsg: "skipping due to ignore rules for language jvm: Service is already instrumented",
 		},
 		{
 			testName: "java_javaagent__JAVA_OPTIONS_set",
@@ -274,7 +365,7 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "skipping due to ignore rules for language jvm",
+			errMsg: "skipping due to ignore rules for language jvm: Service is already instrumented",
 		},
 		{
 			testName: "java_javaagent_JDK_JAVA_OPTIONS_set",
@@ -294,7 +385,7 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "skipping due to ignore rules for language jvm",
+			errMsg: "skipping due to ignore rules for language jvm: Service is already instrumented",
 		},
 		{
 			testName: "java_javaagent_JAVA_OPTIONS_set",
@@ -314,7 +405,7 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "skipping due to ignore rules for language jvm",
+			errMsg: "skipping due to ignore rules for language jvm: Service is already instrumented",
 		},
 		{
 			testName: "java_javaagent_CATALINA_OPTS_set",
@@ -334,7 +425,7 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "skipping due to ignore rules for language jvm",
+			errMsg: "skipping due to ignore rules for language jvm: Service is already instrumented",
 		},
 		{
 			testName: "java_javaagent_JDPA_OPTS_set",
@@ -354,7 +445,7 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "skipping due to ignore rules for language jvm",
+			errMsg: "skipping due to ignore rules for language jvm: Service is already instrumented",
 		},
 		{
 			testName: "java_JAVA_TOOL_OPTIONS_set",
@@ -566,7 +657,7 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "skipping due to ignore rules for language jvm",
+			errMsg: "skipping due to ignore rules for language jvm: Argument on builtin ignore list",
 		},
 		{
 			testName: "dotnet",
@@ -631,7 +722,7 @@ func TestProcessor_Parser(t *testing.T) {
 				ProcessInfo: ProcessInfo{},
 				Found:       false,
 			},
-			errMsg: "skipping due to ignore rules for language dotnet",
+			errMsg: "skipping due to ignore rules for language dotnet: Service is already instrumented",
 		},
 	}
 	var failed bool
@@ -657,6 +748,7 @@ func TestProcessor_Parser(t *testing.T) {
 }
 
 //nolint:unused
+//lint:ignore U1000 keeping this function around for now
 func pirComparator(a ProcessInfoResult, b ProcessInfoResult) bool {
 	// take care of the easy stuff
 	if !reflect.DeepEqual(a.Args, b.Args) || a.FileName != b.FileName || a.Found != b.Found {
@@ -730,28 +822,64 @@ func TestProcessInfo_FileReader(t *testing.T) {
 	}
 }
 
-func TestLibCParsing(t *testing.T) {
-	libc := LibC("glibc:2.32")
-	assert.True(t, libc.IsGlibc())
-	assert.False(t, libc.IsMusl())
-	assert.Equal(t, "2.32", libc.Version())
-	assert.True(t, libc.AtLeastVersion("1"))
-	assert.True(t, libc.AtLeastVersion("2"))
-	assert.True(t, libc.AtLeastVersion("2.31"))
-	assert.True(t, libc.AtLeastVersion("2.32"))
-	assert.False(t, libc.AtLeastVersion("2.33"))
-	assert.False(t, libc.AtLeastVersion("3.0"))
-
-	libc = LibC("musl")
-	assert.False(t, libc.IsGlibc())
-	assert.True(t, libc.IsMusl())
-	assert.Equal(t, "", libc.Version())
-	assert.False(t, libc.AtLeastVersion("1"))
-
-	badLibC := LibC("glibc:2.32:extra")
-	assert.False(t, badLibC.AtLeastVersion("2.32"))
-	assert.False(t, badLibC.AtLeastVersion("1.0.0"))
-	badLibC = LibC("glibc:2.32:2.33")
-	assert.False(t, badLibC.AtLeastVersion("2.32"))
-	assert.False(t, badLibC.AtLeastVersion("1.0.0"))
+func TestServiceNameSourceParser_evaluate(t *testing.T) {
+	data := []struct {
+		name              string
+		args              []string
+		env               []string
+		serviceNameSource string
+		result            string
+	}{
+		{
+			name:              "nothing",
+			args:              []string{"java", "-jar", "Foo.jar"},
+			env:               []string{"X=1", "DD_SOMETHING=asdf"},
+			serviceNameSource: "",
+			result:            "",
+		},
+		{
+			name:              "env_no_match",
+			args:              []string{"java", "-jar", "Foo.jar"},
+			env:               []string{"X=1", "DD_SOMETHING=asdf"},
+			serviceNameSource: "env:MY_NAME",
+			result:            "",
+		},
+		{
+			name:              "env_match",
+			args:              []string{"java", "-jar", "Foo.jar"},
+			env:               []string{"X=1", "DD_SOMETHING=asdf", "MY_NAME=test"},
+			serviceNameSource: "env:MY_NAME",
+			result:            "test",
+		},
+		{
+			name:              "prop_no_match",
+			args:              []string{"java", "-jar", "Foo.jar"},
+			env:               []string{"X=1", "DD_SOMETHING=asdf"},
+			serviceNameSource: "java_prop:my.name",
+			result:            "",
+		},
+		{
+			name:              "prop_match",
+			args:              []string{"java", "-jar", "Foo.jar", "-Dmy.name=test"},
+			env:               []string{"X=1", "DD_SOMETHING=asdf", "MY_NAME=test2"},
+			serviceNameSource: "java_prop:my.name",
+			result:            "test",
+		},
+		{
+			name:              "invalid_prefix",
+			args:              []string{"java", "-jar", "Foo.jar", "-Dmy.name=test"},
+			env:               []string{"X=1", "DD_SOMETHING=asdf", "MY_NAME=test2"},
+			serviceNameSource: "invalid:my.name",
+			result:            "",
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			s := ServiceNameSourceParser{Args: d.args, Envs: d.env, ServiceNameSource: d.serviceNameSource}
+			result := s.evaluate()
+			if diff := cmp.Diff(d.result, result); diff != "" {
+				t.Error(diff)
+			}
+		})
+	}
 }

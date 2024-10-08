@@ -2,9 +2,9 @@ package docker
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/opencontainers/runtime-spec/specs-go"
@@ -12,103 +12,6 @@ import (
 
 	"github.com/datadog/preload_go"
 )
-
-var (
-	libgccLocations = []string{
-		"/lib/libgcc_s.so.1",
-		"/usr/lib/libgcc_s.so.1",
-	}
-	NoLibgccErr = errors.New("libgcc not found on system, not injecting preload library")
-)
-
-type DefaultConfigurator struct {
-	Cfg               preload_go.InjectionConfig
-	Logger            *zap.Logger
-	CLE               preload_go.CommandLineEvaluator
-	ConfigPropsFinder preload_go.ConfigPropsFinder
-}
-
-func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars []string, findFile preload_go.FileFinder) (ConfigUpdates, error) {
-	fileName := ""
-	if len(args) > 0 {
-		fileName = args[0]
-	}
-	pi := preload_go.ProcessInfo{
-		FileName: fileName,
-		Args:     args,
-		Envs:     envVars,
-		FindFile: findFile,
-	}
-	props, err := d.ConfigPropsFinder.FindEnvAndService(pi)
-	if err != nil {
-		return ConfigUpdates{}, err
-	}
-
-	pir, err := d.CLE.Process(ctx, props, pi, d.Cfg.LibraryConfig)
-	defer func() {
-		if pir.SendTelemetry != nil {
-			pir.SendTelemetry()
-		}
-	}()
-	if err != nil {
-		return ConfigUpdates{}, err
-	}
-
-	if !pir.Found {
-		return d.addInjectionToContainer(d.CLE.IC, props, args, envVars, findFile)
-	}
-
-	return d.addTracingToContainer(d.CLE.IC, props, envVars, pir)
-}
-
-func (d DefaultConfigurator) addTracingToContainer(ic preload_go.InjectConfig, props preload_go.ConfigProps, oldEnvs []string, pir preload_go.ProcessInfoResult) (ConfigUpdates, error) {
-	pirEnvs := make([]string, len(pir.EnvsToUpdate))
-	for i, e := range pir.EnvsToUpdate {
-		pirEnvs[i] = e.Key + "=" + e.Value
-	}
-
-	additionalEnvs := maybeAddVars(props, oldEnvs)
-
-	// the context that auto_inject_runc runs in means it doesn't see the local machine's
-	// env var, but it can read /etc/environment
-	etcEnvVarContent := d.readEtcEnv()
-	if etcEnvVarContent != "" {
-		additionalEnvs = append(additionalEnvs, maybeAddOtherProductVars(etcEnvVarContent, oldEnvs)...)
-	}
-
-	newEnvs := preload_go.UpdateEnvs(preload_go.UpdateEnvs(oldEnvs, additionalEnvs), pirEnvs)
-
-	// if we instrument, then we don't need to mount the preload library, just the tracing libraries!
-	updates := ConfigUpdates{
-		NewEnvs:          newEnvs,
-		AdditionalMounts: []specs.Mount{},
-	}
-
-	// add a mount for the old deb and rpm paths if it exists
-	if d.existsNoOpening(ic.DebRpmPackagePath) {
-		updates.AdditionalMounts = append(updates.AdditionalMounts, mkMount(ic.DebRpmPackagePath))
-	}
-
-	// add a mount for the installer libraries if they exist
-	if d.existsNoOpening(ic.InstallerPackagePath) {
-		updates.AdditionalMounts = append(updates.AdditionalMounts, mkMount(ic.InstallerPackagePath))
-	}
-	// add a mount & env var for the unix domain socket if it exists
-	// as it may be in a different location than the apmMount
-	if d.existsNoOpening(preload_go.UnixDomainSocketPath) {
-		updates.AdditionalMounts = append(updates.AdditionalMounts, unixDomainMount)
-	} else {
-		d.Logger.Debug("no unix domain socket at " + preload_go.UnixDomainSocketPath + " not mounting")
-	}
-	// add a mount & env var for the dsd socket if it exists
-	// (won't exist for agent container or for a misconfigured agent)
-	if d.existsNoOpening(preload_go.DogstatsDSocketPath) {
-		updates.AdditionalMounts = append(updates.AdditionalMounts, dsdMount)
-	} else {
-		d.Logger.Debug("no dsd socket at " + preload_go.DogstatsDSocketPath + " not mounting")
-	}
-	return updates, nil
-}
 
 var (
 	dsdMount = specs.Mount{
@@ -131,20 +34,30 @@ var (
 	}
 )
 
-// exists uses a preload_go.FileFinder instance to check if a file exists.
-// It returns true if the file exists, false otherwise. It also takes care
-// of closing the file if it is found.
-//
-// This function is intended as a temporary refactoring. A more extensive refactoring
-// should be applied to FileFinder so that we can use stat instead of opening a
-// file and closing it immediately.
-func exists(findFile preload_go.FileFinder, name string) bool {
-	f, _ := findFile(name)
-	if f != nil {
-		f.Close()
-		return true
+type DefaultConfigurator struct {
+	Cfg               preload_go.InjectionConfig
+	Logger            *zap.Logger
+	CLE               preload_go.CommandLineEvaluator
+	ConfigPropsFinder preload_go.ConfigPropsFinder
+}
+
+func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars []string, findFile preload_go.FileFinder) (ConfigUpdates, error) {
+	fileName := ""
+	if len(args) > 0 {
+		fileName = args[0]
 	}
-	return false
+	pi := preload_go.ProcessInfo{
+		FileName:          fileName,
+		Args:              args,
+		Envs:              envVars,
+		FindFile:          findFile,
+		ServiceNameSource: d.Cfg.ServiceNameSource,
+	}
+	props, err := d.ConfigPropsFinder.FindEnvAndService(pi)
+	if err != nil {
+		return ConfigUpdates{}, err
+	}
+	return d.addInjectionToContainer(d.CLE.IC, props, envVars)
 }
 
 // existsNoOpening uses os.Stat to check if a file exists.
@@ -168,15 +81,6 @@ func existsNoOpening(path string) (bool, error) {
 	return true, nil
 }
 
-func findLibGcc(findFile preload_go.FileFinder) bool {
-	for _, loc := range libgccLocations {
-		if exists(findFile, loc) {
-			return true
-		}
-	}
-	return false
-}
-
 func mkMount(path string) specs.Mount {
 	return specs.Mount{
 		Destination: path,
@@ -186,18 +90,16 @@ func mkMount(path string) specs.Mount {
 	}
 }
 
-func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectConfig, props preload_go.ConfigProps, args []string, envVars []string, findFile preload_go.FileFinder) (ConfigUpdates, error) {
-	// if we don't find a known process name, mount the preload library and the tracer libraries and hope for the best.
-	// alpine is special. It uses musl, which is a different libc implementation than other linux distros that use
-	// glibc.
-	// For musl*, use the LD_PRELOAD environment variable to inject the preload library.
-	// For glibc, use /etc/ld.so.preload.
-	// check if this is alpine or not
-	// * the preload library has a hard dependency on libgcc, we only inject if we detect it on the system.
-	isAlpine := exists(findFile, "/etc/alpine-release")
-
+func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectConfig, props preload_go.ConfigProps, envVars []string) (ConfigUpdates, error) {
 	injectMounts := []specs.Mount{}
 	additionalEnvs := []string{}
+
+	// As both musl and glibc can be present, the following injection is setup
+	// - musl*, use the LD_PRELOAD environment variable to inject the preload library.
+	// - glibc, use /etc/ld.so.preload, while LD_PRELOAD is enough to inject the first process and most childs, it's not guaranteed to be
+	//  inherited by all child processes.
+	injectMounts = append(injectMounts, ldSoPreloadMount)
+	additionalEnvs = append(additionalEnvs, prepareLDPreloadVar(envVars))
 
 	// TODO: these shouldn't be mounted here because they're mounted in addTracingToContainer
 	// add a mount for the old deb and rpm paths if it exists
@@ -224,10 +126,6 @@ func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectConfig,
 		d.Logger.Debug("no dsd socket at " + preload_go.DogstatsDSocketPath + " not mounting")
 	}
 
-	if !isAlpine {
-		injectMounts = append(injectMounts, ldSoPreloadMount)
-	}
-
 	if d.existsNoOpening(preload_go.LegacyLibraryConfigPath) {
 		injectMounts = append(injectMounts, mkMount(preload_go.LegacyLibraryConfigPath))
 	}
@@ -239,23 +137,6 @@ func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectConfig,
 		// if we're not generating the service name on the image, don't generate it via the injector in the container
 		fmt.Sprintf("DD_GENERATE_DD_SERVICE=%v", d.Cfg.GenerateDDService),
 	}...)
-	if isAlpine {
-		hasLibGcc := findLibGcc(findFile)
-		hasLibC := exists(findFile, "/usr/glibc-compat/lib/libc.so")
-
-		var preloadLib string
-		if hasLibC {
-			// alpine distros with glibc-compat installed should have LD_PRELOAD set to launcher.preload.so
-			// https://datadoghq.atlassian.net/browse/APMS-12035
-			preloadLib = "launcher.preload.so"
-		} else if hasLibGcc {
-			preloadLib = "launcher.preload.so"
-		} else {
-			return ConfigUpdates{}, NoLibgccErr
-		}
-		// TODO: this needs to be updated to support the installer directory
-		additionalEnvs = append(additionalEnvs, fmt.Sprintf("LD_PRELOAD=%s/%s", preload_go.BinaryInstallPath, preloadLib))
-	}
 
 	additionalEnvs = append(additionalEnvs, maybeAddVars(props, envVars)...)
 
@@ -269,8 +150,27 @@ func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectConfig,
 	// add on the envVars since they weren't already included
 	return ConfigUpdates{
 		AdditionalMounts: injectMounts,
-		NewEnvs:          append(envVars, additionalEnvs...),
+		NewEnvs:          additionalEnvs,
 	}, nil
+}
+
+func getLDPreloadVar(vars []string) (string, bool) {
+	for _, v := range vars {
+		_, ldPreloadValue, found := strings.Cut(v, "LD_PRELOAD=")
+		if found {
+			return ldPreloadValue, true
+		}
+	}
+	return "", false
+}
+
+func prepareLDPreloadVar(vars []string) string {
+	launcherPath := filepath.Join(preload_go.BinaryInstallPath, "launcher.preload.so")
+	ldPreloadVar, found := getLDPreloadVar(vars)
+	if !found {
+		return fmt.Sprintf("LD_PRELOAD=%s", launcherPath)
+	}
+	return fmt.Sprintf("LD_PRELOAD=%s", strings.Join([]string{ldPreloadVar, launcherPath}, ":"))
 }
 
 func maybeAddVars(props preload_go.ConfigProps, vars []string) []string {

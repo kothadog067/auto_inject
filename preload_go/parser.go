@@ -9,19 +9,21 @@ import (
 
 	"github.com/datadog/preload_go/usm"
 
-	"github.com/hashicorp/go-version"
+	"github.com/datadog/preload_go/libraryrequirements"
+
 	"go.uber.org/zap"
 )
 
 type FileFinder func(string) (io.ReadCloser, bool)
 
 type ProcessInfo struct {
-	FileName string
-	Libc     LibC
-	Args     []string
-	Envs     []string
-	NewEnvs  []EnvVar
-	FindFile FileFinder
+	FileName          string
+	Libc              libraryrequirements.LibC
+	Args              []string
+	Envs              []string
+	NewEnvs           []EnvVar
+	FindFile          FileFinder
+	ServiceNameSource string
 }
 
 func (pi ProcessInfo) FileExists(path string) bool {
@@ -134,6 +136,35 @@ type USMConfigPropsFinder struct {
 	GenerateDDService bool
 }
 
+type ServiceNameSourceParser struct {
+	Args              []string
+	Envs              []string
+	ServiceNameSource string
+}
+
+func (p ServiceNameSourceParser) evaluate() string {
+	source, prop, _ := strings.Cut(p.ServiceNameSource, ":")
+	switch source {
+	case "env":
+		for _, v := range p.Envs {
+			name, val, _ := strings.Cut(v, "=")
+			if name == prop {
+				return val
+			}
+		}
+	case "java_prop":
+		for _, v := range p.Args {
+			if strings.HasPrefix(v, "-D") {
+				name, val, _ := strings.Cut(v[2:], "=")
+				if name == prop {
+					return val
+				}
+			}
+		}
+	}
+	return ""
+}
+
 // FindEnvAndService
 // share this with USM functionality so the names match in service catalog
 func (u USMConfigPropsFinder) FindEnvAndService(pi ProcessInfo) (ConfigProps, error) {
@@ -160,6 +191,13 @@ func (u USMConfigPropsFinder) FindEnvAndService(pi ProcessInfo) (ConfigProps, er
 			props.Version = val
 		}
 	}
+	if props.ServiceProps.ConfigKey == "" && pi.ServiceNameSource != "" {
+		parser := ServiceNameSourceParser{Args: pi.Args, Envs: pi.Envs, ServiceNameSource: pi.ServiceNameSource}
+		if serviceName := parser.evaluate(); serviceName != "" {
+			props.ServiceProps.ConfigKey = serviceName
+			props.ServiceProps.DDName = serviceName
+		}
+	}
 	if props.ServiceProps.ConfigKey == "" && u.GenerateDDService {
 		u.Logger.Debug("using USM algorithm for service name")
 		if meta, ok := usm.ExtractServiceMetadata(u.Logger, pi.Args, pi.Envs); ok {
@@ -179,35 +217,4 @@ func (u USMConfigPropsFinder) FindEnvAndService(pi ProcessInfo) (ConfigProps, er
 
 type ConfigPropsFinder interface {
 	FindEnvAndService(pi ProcessInfo) (ConfigProps, error)
-}
-
-type LibC string
-
-func (l LibC) IsMusl() bool {
-	return strings.HasPrefix(string(l), "musl")
-}
-
-func (l LibC) IsGlibc() bool {
-	return strings.HasPrefix(string(l), "glibc")
-}
-
-func (l LibC) Version() string {
-	parts := strings.SplitN(string(l), ":", 2)
-	if len(parts) < 2 {
-		return ""
-	}
-	return parts[1]
-}
-
-func (l LibC) AtLeastVersion(min string) bool {
-	minVer, err := version.NewVersion(min)
-	if err != nil {
-		return false
-	}
-	curVer, err := version.NewVersion(l.Version())
-	if err != nil {
-		return false
-	}
-
-	return curVer.GreaterThanOrEqual(minVer)
 }

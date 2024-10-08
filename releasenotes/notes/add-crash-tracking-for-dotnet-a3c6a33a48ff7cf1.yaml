@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    Add ability to set LD_PRELOAD from the go binary by using execv
+    Set LD_PRELOAD for .NET v3 to enable crash tracking

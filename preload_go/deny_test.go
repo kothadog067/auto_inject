@@ -11,25 +11,45 @@ func TestDeny(t *testing.T) {
 		name   string
 		cmd    string
 		args   []string
-		result bool
+		result DenyInfo
 	}{
 		{
-			name:   "match_full_name",
-			cmd:    "/usr/bin/ls",
-			args:   []string{"ls", "-l"},
-			result: true,
+			name: "match_full_name",
+			cmd:  "/usr/bin/ls",
+			args: []string{"ls", "-l"},
+			result: DenyInfo{
+				Deny:          true,
+				BlockChildren: false,
+				Reason:        FullPathmatch,
+			},
 		},
 		{
-			name:   "match_cmd",
-			cmd:    "/usr/local/bin/jps",
-			args:   []string{"jps", "12345"},
-			result: true,
+			name: "match_cmd",
+			cmd:  "/usr/local/bin/jps",
+			args: []string{"jps", "12345"},
+			result: DenyInfo{
+				Deny:          true,
+				BlockChildren: false,
+				Reason:        FilenameMatch,
+			},
 		},
 		{
-			name:   "match_nothing",
-			cmd:    "/usr/local/bin/java",
-			args:   []string{"java", "-jar", "Foo.jar"},
-			result: false,
+			name: "match_nothing",
+			cmd:  "/usr/local/bin/java",
+			args: []string{"java", "-jar", "Foo.jar"},
+			result: DenyInfo{
+				Deny: false,
+			},
+		},
+		{
+			name: "match_shell_script",
+			cmd:  "/bin/bash",
+			args: []string{"/bin/bash", "-x", "-o", "pipefail", "~/bin/kafka-cluster.sh", "get"},
+			result: DenyInfo{
+				Deny:          true,
+				BlockChildren: true,
+				Reason:        ShellScriptMatch,
+			},
 		},
 	}
 	for _, d := range data {

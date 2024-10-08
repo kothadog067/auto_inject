@@ -1,0 +1,5 @@
+---
+other:
+  - |
+    Telemetry expanded to provide more information on why a process is ignored
+    or why errors happen in cases of failures.

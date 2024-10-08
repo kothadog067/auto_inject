@@ -21,7 +21,7 @@ import (
 	"github.com/valyala/fastjson"
 )
 
-func mergeEnvVar(env string, val string, sep string, maxlen int) (string, error) {
+func mergeEnvVar(env string, val string, sep string, maxlen int, prepend bool) (string, error) {
 	name, oldVal, _ := strings.Cut(env, "=")
 	if name == "" {
 		return env, nil
@@ -29,7 +29,13 @@ func mergeEnvVar(env string, val string, sep string, maxlen int) (string, error)
 	if maxlen > 0 && len(oldVal)+len(sep)+len(val) > maxlen {
 		return "", fmt.Errorf("env var %s is too long to merge", name)
 	}
-	newValue := fmt.Sprintf("%s%s%s", oldVal, sep, val)
+	var newValue string
+	if prepend {
+		newValue = fmt.Sprintf("%s%s%s", val, sep, oldVal)
+
+	} else {
+		newValue = fmt.Sprintf("%s%s%s", oldVal, sep, val)
+	}
 	return fmt.Sprintf("%s=%s", name, newValue), nil
 }
 
@@ -37,6 +43,8 @@ type envValMerge struct {
 	Name, Val, Sep string
 	// if true, replace the value entirely if it already exists, rather than merging
 	Replace bool
+	// if true, prepend the new value to the existing value, rather than appending
+	Prepend bool
 	MaxLen  int
 }
 
@@ -46,7 +54,7 @@ func mergedEnvVars(envs []string, toMerge []envValMerge) ([]string, error) {
 		found := false
 		for _, env := range envs {
 			if !v.Replace && strings.HasPrefix(env, v.Name+"=") {
-				m, err := mergeEnvVar(env, v.Val, v.Sep, v.MaxLen)
+				m, err := mergeEnvVar(env, v.Val, v.Sep, v.MaxLen, v.Prepend)
 				if err != nil {
 					return nil, err
 				}
@@ -85,10 +93,10 @@ func (DotNet) GenerateDDService([]string, []string) bool {
 
 const datadogDotNetInstrumented = "Datadog.Trace.ClrProfiler.Native"
 
-func (d DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
+func (d DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreType {
 	// if it's just the word `dotnet` by itself, don't instrument
 	if len(args) == 1 && args[0] == "dotnet" {
-		return true
+		return IgnoreTypeNotService
 	}
 
 	ignoreArgs := map[string]bool{
@@ -115,14 +123,14 @@ func (d DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArg
 		}
 	}
 	if foundFlags == 3 {
-		return true
+		return IgnoreTypeAlreadyInstrumented
 	}
 
 	if len(args) > 1 {
 
 		// Ignore only if the first arg match with the ignore list
 		if ignoreArgs[args[1]] {
-			return true
+			return IgnoreTypeNotService
 		}
 		// Check to see if there's a DLL on the command line that contain the string Datadog.Trace.ClrProfiler.Native
 		// If so, it's already instrumented with Datadog, ignore the process
@@ -132,7 +140,7 @@ func (d DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArg
 					defer f.Close()
 					offset, err := reader.Index(f, datadogDotNetInstrumented)
 					if offset != -1 && err == nil {
-						return true
+						return IgnoreTypeAlreadyInstrumented
 					}
 				}
 			}
@@ -146,7 +154,7 @@ func (d DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArg
 			defer f.Close()
 			offset, err := reader.Index(f, datadogDotNetInstrumented)
 			if offset != -1 && err == nil {
-				return true
+				return IgnoreTypeAlreadyInstrumented
 			}
 		}
 
@@ -157,7 +165,7 @@ func (d DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArg
 			defer f.Close()
 			offset, err := reader.Index(f, datadogDotNetInstrumented)
 			if offset != -1 && err == nil {
-				return true
+				return IgnoreTypeAlreadyInstrumented
 			}
 		}
 
@@ -167,7 +175,7 @@ func (d DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArg
 	// if so, it's already instrumented with Datadog, ignore the process
 	if f, ok := findFile("Datadog.Trace.dll"); ok {
 		f.Close()
-		return true
+		return IgnoreTypeAlreadyInstrumented
 	}
 
 	return IgnoreUserArgs(args, ignoredArguments.DotNet)
@@ -184,10 +192,37 @@ func (d DotNet) InstallationLocation() string {
 	)
 }
 
-func dotNetCoreCLRProfilerPath(v string, installationLocation string, os string, libc string, arch string) (string, error) {
-	// .NET doesn't support musl arm64 currently
-	if libc == "musl" && arch == "arm64" {
-		return "", errors.New("unsupported .NET/libc architecture")
+type DotNetCoreEnvironmentInfo struct {
+	LibVersion           string
+	InstallationLocation string
+	OS                   string
+	Libc                 string
+	Arch                 string
+}
+
+func dotNetCoreIsSupportedEnvironment(env DotNetCoreEnvironmentInfo) (bool, error) {
+	if env.OS != "linux" {
+		return false, errors.New("unsupported .NET platform")
+	}
+
+	if env.Libc == "musl" {
+		if env.Arch == "x64" {
+			// linux-musl-x64
+			return true, nil
+		}
+	} else {
+		if env.Arch == "x64" || env.Arch == "arm64" {
+			// linux-x64, linux-arm64
+			return true, nil
+		}
+	}
+
+	return false, errors.New("unsupported .NET architecture")
+}
+
+func dotNetCoreCLRProfilerPath(env DotNetCoreEnvironmentInfo) (string, error) {
+	if supported, err := dotNetCoreIsSupportedEnvironment(env); !supported {
+		return "", err
 	}
 
 	// .NET added support for both C-runtimes in 2.56.0, but requires pointing
@@ -195,54 +230,100 @@ func dotNetCoreCLRProfilerPath(v string, installationLocation string, os string,
 	// In 3.0.0 we use universal binaries, so point to the root folder instead
 	userArchSpecificFolder := false
 
-	if v == "" {
+	if env.LibVersion == "" {
 		userArchSpecificFolder = false
-	} else if pv, err := version.NewVersion(v); err != nil {
-		return "", errors.New("invalid .NET version: " + v)
+	} else if pv, err := version.NewVersion(env.LibVersion); err != nil {
+		return "", errors.New("invalid .NET version: " + env.LibVersion)
 	} else if pv.GreaterThanOrEqual(version.Must(version.NewVersion("2.56.0"))) && pv.LessThan(version.Must(version.NewVersion("3.0.0"))) {
 		userArchSpecificFolder = true
 	}
 
 	if userArchSpecificFolder {
-		subDir := os
-		if libc == "musl" {
-			subDir += "-" + libc
+		subDir := env.OS
+		if env.Libc == "musl" {
+			subDir += "-" + env.Libc
 		}
-		subDir += "-" + arch
-		return filepath.Join(installationLocation, subDir, dotnetSO), nil
+		subDir += "-" + env.Arch
+		return filepath.Join(env.InstallationLocation, subDir, dotnetSO), nil
 	} else {
-		return filepath.Join(installationLocation, dotnetSO), nil
+		return filepath.Join(env.InstallationLocation, dotnetSO), nil
 	}
 }
 
+func dotNetCoreLdPreloadPath(env DotNetCoreEnvironmentInfo) string {
+	// This should already have been checked, but play it safe, as incorrectly
+	// returning a path on an unsupported platform will cause crashes
+	if supported, err := dotNetCoreIsSupportedEnvironment(env); !supported || err != nil {
+		return ""
+	}
+
+	// It is only safe to enable LD_PRELOAD when we _know_ the file exists
+	// and that it is supported on the arch/libc combination.
+	// 3.0.0 uses universal binaries for the LD_PRELOAD binary, so it is only
+	// safe to enable in 3.0.0+
+	if env.LibVersion == "" {
+		return ""
+	} else if pv, err := version.NewVersion(env.LibVersion); err != nil {
+		return ""
+	} else if pv.LessThan(version.Must(version.NewVersion("3.0.0"))) {
+		return ""
+	}
+
+	return filepath.Join(env.InstallationLocation, "continuousprofiler", "Datadog.Linux.ApiWrapper.x64.so")
+}
+
 func (d DotNet) LanguageSupport(pi ProcessInfo) ([]string, error) {
-	var libc, arch, os string
-	libc = "glibc"
+	libc := "glibc"
 	if pi.Libc.IsMusl() {
 		libc = "musl"
 	}
-	if runtime.GOARCH == "arm64" {
-		arch = "arm64"
-	} else if runtime.GOARCH == "amd64" {
+
+	// "Fix" for mapping GOARCH to .NET arch
+	arch := runtime.GOARCH
+	if runtime.GOARCH == "amd64" {
 		arch = "x64"
-	} else {
-		return nil, errors.New("unsupported .NET architecture")
 	}
-	if runtime.GOOS == "linux" {
-		os = "linux"
-	} else {
-		return nil, errors.New("unsupported .NET platform")
-	}
-	coreCLRProfilerPath, err := dotNetCoreCLRProfilerPath(d.Version(), d.InstallationLocation(), os, libc, arch)
+
+	envInfo := DotNetCoreEnvironmentInfo{
+		LibVersion:           d.Version(),
+		InstallationLocation: d.InstallationLocation(),
+		OS:                   runtime.GOOS,
+		Libc:                 libc,
+		Arch:                 arch}
+	coreCLRProfilerPath, err := dotNetCoreCLRProfilerPath(envInfo)
 	if err != nil {
 		return nil, err
 	}
-	return []string{
+
+	envVars := []string{
 		"DD_DOTNET_TRACER_HOME=" + d.InstallationLocation(),
 		"CORECLR_ENABLE_PROFILING=1",
 		"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
 		"CORECLR_PROFILER_PATH=" + coreCLRProfilerPath,
-	}, nil
+	}
+
+	ldPreloadPath := dotNetCoreLdPreloadPath(envInfo)
+
+	if ldPreloadPath == "" {
+		// Expected when LD_PRELOAD is not supported in this environment
+		return envVars, nil
+	}
+
+	merged, err := mergedEnvVars(pi.Envs, []envValMerge{
+		{
+			Name:   "LD_PRELOAD",
+			Val:    ldPreloadPath,
+			Sep:    " ",
+			MaxLen: 1024,
+			// We must prepend LD_PRELOAD to ensure that the wrapper is loaded first
+			Prepend: true,
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return append(envVars, merged...), nil
 }
 
 func (DotNet) LibraryConfigurationSupport() LibraryConfigurationSupport {
@@ -271,10 +352,10 @@ func (DotNet) LibraryConfigurationSupport() LibraryConfigurationSupport {
 
 // IgnoreUserArgs is a common function to check if the command args match with the ignored args
 // Simple example, we can set the parameter "-Dparam=1", and if we find this parameter as the command args, we won't inject the library.
-func IgnoreUserArgs(args []string, ignoredUserArgs []string) bool {
+func IgnoreUserArgs(args []string, ignoredUserArgs []string) IgnoreType {
 
 	if len(ignoredUserArgs) == 0 {
-		return false
+		return IgnoreTypeNone
 	}
 
 	argMap := map[string]bool{}
@@ -283,11 +364,11 @@ func IgnoreUserArgs(args []string, ignoredUserArgs []string) bool {
 	}
 	for _, v := range ignoredUserArgs {
 		if argMap[v] {
-			return true
+			return IgnoreTypeUserArg
 		}
 	}
 
-	return false
+	return IgnoreTypeNone
 }
 
 func validVersion(str string) bool {
@@ -331,11 +412,11 @@ func (Python) GenerateDDService([]string, []string) bool {
 	return true
 }
 
-func (Python) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
+func (Python) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreType {
 	// check the command line for .py, see if it contains AnsiballZ
 	for _, v := range args {
 		if strings.HasSuffix(v, ".py") && strings.Contains(v, "AnsiballZ") {
-			return true
+			return IgnoreTypeNotService
 		}
 	}
 	return IgnoreUserArgs(args, ignoredArguments.Python)
@@ -413,10 +494,10 @@ func (Node) GenerateDDService([]string, []string) bool {
 	return true
 }
 
-func (n Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
+func (n Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreType {
 	// first check if we should ignore based on args
-	if IgnoreUserArgs(args, ignoredArguments.Node) {
-		return true
+	if ignoreReason := IgnoreUserArgs(args, ignoredArguments.Node); ignoreReason != IgnoreTypeNone {
+		return ignoreReason
 	}
 
 	// check package.json, see if it has dd-trace in it.
@@ -431,7 +512,7 @@ func (n Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArgum
 	if wd == "" {
 		// don't know the working directory, just quit
 		n.logger.Debug("unable to determine working directory, assuming injection should happen")
-		return false
+		return IgnoreTypeNone
 	}
 
 	// find package.json, see if already instrumented
@@ -457,14 +538,14 @@ func (n Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArgum
 		}
 		if offset != -1 {
 			_ = f.Close()
-			return true
+			return IgnoreTypeAlreadyInstrumented
 		}
 		// intentionally ignoring error here
 		_ = f.Close()
-		return false
+		return IgnoreTypeNone
 	}
 
-	return false
+	return IgnoreTypeNone
 }
 
 const nodeInitJS = "/node_modules/dd-trace/init.js"
@@ -566,16 +647,16 @@ func (Java) GenerateDDService(args []string, _ []string) bool {
 	return true
 }
 
-func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
+func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreType {
 	if isMaven(args) {
 		if len(args) < 2 {
-			return true
+			return IgnoreTypeNotService
 		}
 		switch args[1] {
 		case "spring-boot:run":
-			return false
+			return IgnoreTypeNone
 		}
-		return true
+		return IgnoreTypeNotService
 	}
 
 	ignoreArgs := map[string]bool{
@@ -587,11 +668,11 @@ func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 	//Check simple args on builtIn list.
 	for _, v := range args {
 		if ignoreArgs[v] {
-			return true
+			return IgnoreTypeBuiltinArg
 		}
 		// don't instrument if javaagent is already there on the command line
 		if strings.HasPrefix(v, "-javaagent:") && strings.Contains(v, datadogJavaAgent) {
-			return true
+			return IgnoreTypeAlreadyInstrumented
 		}
 	}
 	// also don't instrument if the javaagent is there in the environment variable JAVA_TOOL_OPTIONS and friends
@@ -610,7 +691,7 @@ func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 		name, val, _ := strings.Cut(v, "=")
 		if toolOptionEnvs[name] {
 			if strings.Contains(val, "-javaagent:") && strings.Contains(val, datadogJavaAgent) {
-				return true
+				return IgnoreTypeAlreadyInstrumented
 			}
 		}
 	}
@@ -804,7 +885,7 @@ func (Ruby) GenerateDDService([]string, []string) bool {
 	return true
 }
 
-func (Ruby) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
+func (Ruby) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreType {
 	return IgnoreUserArgs(args, ignoredArguments.Ruby)
 }
 
@@ -940,7 +1021,7 @@ func (PHP) GenerateDDService([]string, []string) bool {
 	return true
 }
 
-func (PHP) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) bool {
+func (PHP) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreType {
 	return IgnoreUserArgs(args, ignoredArguments.PHP)
 }
 

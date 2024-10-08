@@ -1,0 +1,4 @@
+---
+other:
+  - |
+    Ensure consistency of the OS and architecture between 'requirements' spec and tests

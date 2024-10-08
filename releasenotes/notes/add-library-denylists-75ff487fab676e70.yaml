@@ -1,0 +1,7 @@
+---
+features:
+  - |
+    Libraries can now include a requirements.json file
+    which allows versioned deny-listing for each language,
+    based on host characteristics (os/arch/libc version) or
+    command parameters (filepath/args/envars).
