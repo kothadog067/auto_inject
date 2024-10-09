@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/datadog/preload_go/enablement"
 	"github.com/datadog/preload_go/libraryrequirements"
 	"github.com/datadog/preload_go/telemetry"
 
@@ -264,6 +265,12 @@ func (lse LanguageSupportError) Unwrap() error {
 	return lse.Reason
 }
 
+type SsiDisabledError struct{}
+
+func (lse SsiDisabledError) Error() string {
+	return "SSI has been disabled from rules"
+}
+
 func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, pi ProcessInfo, config LibraryConfig) (res ProcessInfoResult, err error) {
 	info := telemetry.TelemetryInfo{
 		Si: telemetry.ServiceInfo{
@@ -324,6 +331,31 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 
 	if !IsInstalled(lp.InstallationLocation()) {
 		return ProcessInfoResult{}, MissingLanguageError{Language: lp.Name()}
+	}
+
+	rules, err := enablement.ReadRules("/etc/datadog-packages/apm-inject-package/ssi_rules.messagepack")
+	if err != nil {
+		cle.Logger.Error("reading ssi enablement rules", zap.Error(err))
+	} else {
+		argCmdline := ""
+		if len(pi.Args) > 0 {
+			// TODO escape shell args
+			argCmdline = strings.Join(pi.Args[1:], " ")
+		}
+		decision, err := enablement.EnableInjection(rules, &enablement.MatchKeys{
+			Executable:       pi.FileName,
+			Args:             pi.Args,
+			ArgCmdline:       argCmdline,
+			Envs:             pi.Envs,
+			DetectedLanguage: lp.Name(),
+			Tags:             enablement.BuildTags(pi.Envs),
+		})
+		if err != nil {
+			cle.Logger.Error("applying ssi enablement rules", zap.Error(err))
+		}
+		if decision == enablement.MatchBlock {
+			return ProcessInfoResult{}, SsiDisabledError{}
+		}
 	}
 
 	// Check if the process should be ignored based on libraryrequirements

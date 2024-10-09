@@ -156,6 +156,9 @@ func matchCondition(cond *Condition, matchKeys *MatchKeys) (match bool, err erro
 		match, err = matchOperatorOneOf(&cond.Operator, values)
 		goto negate
 	case Argument:
+		if len(matchKeys.Args) == 0 {
+			goto negate
+		}
 		values := matchKeys.Args[1:]
 		match, err = matchOperatorOneOf(&cond.Operator, values)
 		goto negate
@@ -256,6 +259,21 @@ func wildcardMatch(needle string, haystack string) bool {
 		}
 	}
 	return haystackIdx == len(haystack)
+}
+
+func BuildTags(envs []string) map[string]string {
+	m := map[string]string{}
+	for _, env := range envs {
+		if tags, found := strings.CutPrefix(env, "DD_TAGS"); found {
+			var tag string
+			for tags != "" {
+				tag, tags, _ = strings.Cut(tags, ",")
+				tagKey, tagValue, _ := strings.Cut(tag, ":")
+				m[tagKey] = tagValue
+			}
+		}
+	}
+	return m
 }
 
 func nextPat(needle string, needleIdx int) (string, int) {
