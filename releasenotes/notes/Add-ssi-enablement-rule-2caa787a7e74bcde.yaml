@@ -1,0 +1,6 @@
+---
+features:
+  - |
+    Add parsing and matching for a new rule set, to control injection.
+    Theses rules are not tied to either the injector or the library, but are meant to be downloaded by 
+    the installer, through Fleet Automation.
