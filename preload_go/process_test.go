@@ -294,3 +294,52 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 		})
 	}
 }
+
+func TestMergeTags(t *testing.T) {
+	testCases := []struct {
+		name     string
+		tagsA    string
+		tagsB    string
+		expected string
+	}{
+		{
+			name:     "concat tagsA, tagsB",
+			tagsA:    "a:1,tag2",
+			tagsB:    "b:3,c:4",
+			expected: "a:1,tag2,b:3,c:4",
+		},
+		{
+			name:     "tagsA is empty",
+			tagsA:    "",
+			tagsB:    "b:3,c:4",
+			expected: "b:3,c:4",
+		},
+		{
+			name:     "tagsB is empty",
+			tagsA:    "a:1,tag2",
+			tagsB:    "",
+			expected: "a:1,tag2",
+		},
+		{
+			name:     "tagsB has duplicate tags",
+			tagsA:    "tag1,tag2,tag3",
+			tagsB:    "tag3,tag1,tag4",
+			expected: "tag1,tag2,tag3,tag4",
+		},
+		{
+			name:     "tagsB is a subset of tagsA",
+			tagsA:    "tag1,tag2,tag3",
+			tagsB:    "tag2",
+			expected: "tag1,tag2,tag3",
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			result := mergeTags(tc.tagsA, tc.tagsB)
+			if result != tc.expected {
+				t.Errorf("expected: %s, got: %s", tc.expected, result)
+			}
+		})
+	}
+}

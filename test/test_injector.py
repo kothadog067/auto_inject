@@ -952,7 +952,7 @@ additional_environment_variables:
                 "DD_LOGS_INJECTION=false",
                 "DD_SERVICE=myjar",
                 "DD_SERVICE_MAPPING=service:service_name",
-                "DD_TAGS=,tag1:value1,tag2:value2,_dd.injection.mode:host",  # TODO: invalid tag string
+                "DD_TAGS=tag1:value1,tag2:value2,_dd.injection.mode:host",
                 "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
                 # "DD_TRACE_DEBUG=false",  # not supported in java
                 "DD_TRACE_ENABLED=true",

@@ -430,7 +430,7 @@ func EnvVarsToString(envVars []EnvVar) []string {
 func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, cfgEnvs []string, injectEnvs []string) []EnvVar {
 	m := map[string]string{}
 	initialEnvs := map[string]string{}
-	var tags string
+	var ddTags string
 	for _, v := range exitingEnvp {
 		key, value, _ := strings.Cut(v, "=")
 		if key == "DD_INJECTION_ENABLED" {
@@ -438,7 +438,7 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, cfgEnvs []str
 		}
 		// mark spans with a tag to indicate they were injected and how they were injected
 		if key == "DD_TAGS" {
-			tags = value
+			ddTags = value
 		}
 		m[key] = value
 		initialEnvs[key] = value
@@ -448,7 +448,7 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, cfgEnvs []str
 		key, value, _ := strings.Cut(v, "=")
 
 		if key == "DD_TAGS" {
-			tags = tags + "," + value
+			ddTags = mergeTags(ddTags, value)
 		}
 
 		// Respect existing configuration values
@@ -456,11 +456,8 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, cfgEnvs []str
 			m[key] = value
 		}
 	}
-	if tags != "" {
-		tags += ","
-	}
-	tags += fmt.Sprintf("_dd.injection.mode:%s", cle.IC.Platform)
-	m["DD_TAGS"] = tags
+	ddTags = mergeTags(ddTags, fmt.Sprintf("_dd.injection.mode:%s", cle.IC.Platform))
+	m["DD_TAGS"] = ddTags
 
 	for _, v := range injectEnvs {
 		key, value, _ := strings.Cut(v, "=")
@@ -480,6 +477,28 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, cfgEnvs []str
 	execName := os.Args[0]
 	updatedVars = append(updatedVars, EnvVar{Key: "DD_TELEMETRY_FORWARDER_PATH", Value: execName})
 	return updatedVars
+}
+
+func mergeTags(tagsA, tagsB string) string {
+	if tagsA == "" {
+		return tagsB
+	}
+	if tagsB == "" {
+		return tagsA
+	}
+
+	var sb strings.Builder
+	sb.Grow(len(tagsA) + len(tagsB) + 1)
+	sb.WriteString(tagsA)
+
+	for _, tag := range strings.Split(tagsB, ",") {
+		if strings.Contains(tagsA, tag) {
+			continue
+		}
+		sb.WriteString(",")
+		sb.WriteString(tag)
+	}
+	return sb.String()
 }
 
 func IsInstalled(path string) bool {
