@@ -337,6 +337,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	if err != nil {
 		cle.Logger.Error("reading ssi enablement rules", zap.Error(err))
 	} else {
+		cle.Logger.Info("read ssi enablement rules")
 		argCmdline := ""
 		if len(pi.Args) > 0 {
 			// TODO escape shell args
@@ -353,6 +354,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		if err != nil {
 			cle.Logger.Error("applying ssi enablement rules", zap.Error(err))
 		}
+		cle.Logger.Info("ssi enablement rules outcome", zap.String("decision", decision.String()))
 		if decision == enablement.MatchBlock {
 			return ProcessInfoResult{}, SsiDisabledError{}
 		}

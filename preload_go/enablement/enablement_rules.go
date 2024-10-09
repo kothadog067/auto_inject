@@ -109,6 +109,18 @@ const (
 	MatchBlock
 )
 
+func (d EnablementDecision) String() string {
+	switch d {
+	case NoMatch:
+		return "NoMatch"
+	case MatchAllow:
+		return "MatchAllow"
+	case MatchBlock:
+		return "MatchBlock"
+	}
+	return "UnrecognizedValue"
+}
+
 func matchOutcome(outcome string) (EnablementDecision, error) {
 	switch outcome {
 	case "", Allow:
