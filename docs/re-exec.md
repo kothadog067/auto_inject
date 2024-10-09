@@ -12,8 +12,9 @@ e.g.
 
 ### edgecases of re-exec 
 
-1. when we attempt to execute argv[0] might not be available for executions
+#### when we attempt to execute argv[0] might not be available for executions
   1. executable might have been removed inbetween when the application started executing and the point we try to re-eec
-  2. executable might've been called via fexecve(2) 
-  3. permissions required for the execution might-ve been dropped (e.g. what about `sudo /bin/somebin` ?) 
+  2. executable might've been called via fexecve(2)
+  3. permissions required for the execution might-ve been dropped (e.g. what about `sudo /bin/somebin` ?)
+  4. argv[0] can be made bogus / renamed  e.g. someone calls execve manually and sets different agrv[0] than the actual path
  
