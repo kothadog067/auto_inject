@@ -121,6 +121,34 @@ func (z *Condition) Msgsize() (s int) {
 }
 
 // MarshalMsg implements msgp.Marshaler
+func (z EnablementDecision) MarshalMsg(b []byte) (o []byte, err error) {
+	o = msgp.Require(b, z.Msgsize())
+	o = msgp.AppendUint8(o, uint8(z))
+	return
+}
+
+// UnmarshalMsg implements msgp.Unmarshaler
+func (z *EnablementDecision) UnmarshalMsg(bts []byte) (o []byte, err error) {
+	{
+		var zb0001 uint8
+		zb0001, bts, err = msgp.ReadUint8Bytes(bts)
+		if err != nil {
+			err = msgp.WrapError(err)
+			return
+		}
+		(*z) = EnablementDecision(zb0001)
+	}
+	o = bts
+	return
+}
+
+// Msgsize returns an upper bound estimate of the number of bytes occupied by the serialized message
+func (z EnablementDecision) Msgsize() (s int) {
+	s = msgp.Uint8Size
+	return
+}
+
+// MarshalMsg implements msgp.Marshaler
 func (z *EnablementRules) MarshalMsg(b []byte) (o []byte, err error) {
 	o = msgp.Require(b, z.Msgsize())
 	// map header, size 3
@@ -271,9 +299,9 @@ func (z *EnablementRules) Msgsize() (s int) {
 // MarshalMsg implements msgp.Marshaler
 func (z *MatchKeys) MarshalMsg(b []byte) (o []byte, err error) {
 	o = msgp.Require(b, z.Msgsize())
-	// map header, size 5
+	// map header, size 6
 	// string "Executable"
-	o = append(o, 0x85, 0xaa, 0x45, 0x78, 0x65, 0x63, 0x75, 0x74, 0x61, 0x62, 0x6c, 0x65)
+	o = append(o, 0x86, 0xaa, 0x45, 0x78, 0x65, 0x63, 0x75, 0x74, 0x61, 0x62, 0x6c, 0x65)
 	o = msgp.AppendString(o, z.Executable)
 	// string "Args"
 	o = append(o, 0xa4, 0x41, 0x72, 0x67, 0x73)
@@ -293,6 +321,13 @@ func (z *MatchKeys) MarshalMsg(b []byte) (o []byte, err error) {
 	// string "DetectedLanguage"
 	o = append(o, 0xb0, 0x44, 0x65, 0x74, 0x65, 0x63, 0x74, 0x65, 0x64, 0x4c, 0x61, 0x6e, 0x67, 0x75, 0x61, 0x67, 0x65)
 	o = msgp.AppendString(o, z.DetectedLanguage)
+	// string "Tags"
+	o = append(o, 0xa4, 0x54, 0x61, 0x67, 0x73)
+	o = msgp.AppendMapHeader(o, uint32(len(z.Tags)))
+	for za0003, za0004 := range z.Tags {
+		o = msgp.AppendString(o, za0003)
+		o = msgp.AppendString(o, za0004)
+	}
 	return
 }
 
@@ -370,6 +405,36 @@ func (z *MatchKeys) UnmarshalMsg(bts []byte) (o []byte, err error) {
 				err = msgp.WrapError(err, "DetectedLanguage")
 				return
 			}
+		case "Tags":
+			var zb0004 uint32
+			zb0004, bts, err = msgp.ReadMapHeaderBytes(bts)
+			if err != nil {
+				err = msgp.WrapError(err, "Tags")
+				return
+			}
+			if z.Tags == nil {
+				z.Tags = make(map[string]string, zb0004)
+			} else if len(z.Tags) > 0 {
+				for key := range z.Tags {
+					delete(z.Tags, key)
+				}
+			}
+			for zb0004 > 0 {
+				var za0003 string
+				var za0004 string
+				zb0004--
+				za0003, bts, err = msgp.ReadStringBytes(bts)
+				if err != nil {
+					err = msgp.WrapError(err, "Tags")
+					return
+				}
+				za0004, bts, err = msgp.ReadStringBytes(bts)
+				if err != nil {
+					err = msgp.WrapError(err, "Tags", za0003)
+					return
+				}
+				z.Tags[za0003] = za0004
+			}
 		default:
 			bts, err = msgp.Skip(bts)
 			if err != nil {
@@ -392,7 +457,13 @@ func (z *MatchKeys) Msgsize() (s int) {
 	for za0002 := range z.Envs {
 		s += msgp.StringPrefixSize + len(z.Envs[za0002])
 	}
-	s += 17 + msgp.StringPrefixSize + len(z.DetectedLanguage)
+	s += 17 + msgp.StringPrefixSize + len(z.DetectedLanguage) + 5 + msgp.MapHeaderSize
+	if z.Tags != nil {
+		for za0003, za0004 := range z.Tags {
+			_ = za0004
+			s += msgp.StringPrefixSize + len(za0003) + msgp.StringPrefixSize + len(za0004)
+		}
+	}
 	return
 }
 
