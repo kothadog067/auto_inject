@@ -137,8 +137,8 @@ def test_ssi_rules_enablement(build_library_image, library_dockerfile, test):
             "bash",
             "-c",
             f"""
-            mkdir -p /etc/datadog-packages/apm-inject-package
-            echo -ne '{serialized_rules_hex}' > /etc/datadog-packages/apm-inject-package/ssi_rules.messagepack
+            mkdir -p /etc/datadog-packages/datadog-apm-inject/stable
+            echo -ne '{serialized_rules_hex}' > /etc/datadog-packages/datadog-apm-inject/stable/injector.msgpack
             {test['invocation']}
         """,
         ],
