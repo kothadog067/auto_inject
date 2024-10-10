@@ -26,6 +26,7 @@ onboarding_tests_host_block_list:
 
 onboarding_tests_installer:
   extends: .base_job_onboarding
+  image: 486234852809.dkr.ecr.us-east-1.amazonaws.com/ci/test-infra-definitions/runner:6dd143866d67
   stage: shared-pipeline
   needs: [ oci-internal-test-ecr-publish ]
   rules:
