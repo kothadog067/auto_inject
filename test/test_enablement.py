@@ -147,6 +147,7 @@ def test_ssi_rules_enablement(build_library_image, library_dockerfile, test):
         },
     )
     logs: str = raw_logs.decode()
+    assert "ssi enablement rules outcome" in logs
     outcome = next(
         (line for line in logs.splitlines() if "ssi enablement rules outcome" in line)
     )
