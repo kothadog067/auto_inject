@@ -15,7 +15,7 @@ onboarding_tests_host_block_list:
       matrix:
         - TEST_LIBRARY: ["java","nodejs","python","dotnet","ruby","php"]
 
-onboarding_tests_installer_full:
+onboarding_tests_installer:
   rules:
     - if: $SKIP_SHARED_PIPELINE == "true"
       when: never
@@ -56,6 +56,17 @@ onboarding_tests_installer_full:
           ONBOARDING_FILTER_WEBLOG:
             - test-app-php
             - test-app-php-container-83
+
+onboarding_tests_installer_full:
+  rules:
+    - if: $SKIP_SHARED_PIPELINE == "true"
+      when: never
+    - when: on_success
+      allow_failure: false
+  variables:
+    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e # Exclude Ubuntu 18 machines (only used in the nightly build)
+    DD_INSTALLER_INJECTOR_VERSION: pipeline-${CI_PIPELINE_ID}
+    DD_INSTALLER_LIBRARY_VERSION: null
 
 onboarding_tests_not_supported:
   rules:
