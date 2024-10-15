@@ -333,7 +333,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		return ProcessInfoResult{}, MissingLanguageError{Language: lp.Name()}
 	}
 
-	rules, err := enablement.ReadRules("/etc/datadog-packages/datadog-apm-inject/stable/injector.msgpack")
+	rules, err := enablement.ReadRules(DatadogInstallerSSIConfigPath)
 	if err != nil {
 		cle.Logger.Error("reading ssi enablement rules", zap.Error(err))
 	} else {

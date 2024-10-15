@@ -22,9 +22,10 @@ var (
 )
 
 const (
-	DatadogInstallerBase   string = "/opt/datadog-packages"
-	UnixDomainSocketEnvVar string = "DD_APM_RECEIVER_SOCKET"
-	DogstatsDSocketEnvVar  string = "DD_DOGSTATSD_SOCKET"
+	DatadogInstallerBase          string = "/opt/datadog-packages"
+	DatadogInstallerSSIConfigPath string = "/etc/datadog-packages/datadog-apm-inject/stable/injector.msgpack"
+	UnixDomainSocketEnvVar        string = "DD_APM_RECEIVER_SOCKET"
+	DogstatsDSocketEnvVar         string = "DD_DOGSTATSD_SOCKET"
 )
 
 func init() {

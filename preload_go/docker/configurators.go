@@ -111,6 +111,12 @@ func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectConfig,
 	if d.existsNoOpening(ic.InstallerPackagePath) {
 		injectMounts = append(injectMounts, mkMount(ic.InstallerPackagePath))
 	}
+
+	// add a mount for the SSI remote config if it exists
+	if d.existsNoOpening(preload_go.DatadogInstallerSSIConfigPath) {
+		injectMounts = append(injectMounts, mkMount(preload_go.DatadogInstallerSSIConfigPath))
+	}
+
 	// add a mount & env var for the unix domain socket if it exists
 	// as it may be in a different location than the apmMount
 	if d.existsNoOpening(preload_go.UnixDomainSocketPath) {
@@ -129,6 +135,7 @@ func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectConfig,
 	if d.existsNoOpening(preload_go.LegacyLibraryConfigPath) {
 		injectMounts = append(injectMounts, mkMount(preload_go.LegacyLibraryConfigPath))
 	}
+
 	additionalEnvs = append(additionalEnvs, []string{
 		// make sure that the host injector labels this as docker, since it's in a container
 		fmt.Sprintf("DD_INJECT_SENDER_TYPE=%s", preload_go.PlatformDocker),
