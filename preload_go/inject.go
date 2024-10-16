@@ -123,6 +123,8 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 	if err != nil {
 		if e := (IgnoreError{}); errors.As(err, &e) {
 			logger.Debug("skipping", zap.Error(err))
+		} else if e := (SsiDisabledError{}); errors.As(err, &e) {
+			logger.Debug("skipping", zap.Error(err))
 		} else {
 			logger.Error("error when parsing", zap.Error(err))
 		}

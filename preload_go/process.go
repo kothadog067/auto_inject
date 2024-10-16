@@ -271,6 +271,18 @@ func (lse SsiDisabledError) Error() string {
 	return "SSI has been disabled from rules"
 }
 
+type SsiRulesExecError struct {
+	Reason error
+}
+
+func (sree SsiRulesExecError) Error() string {
+	return fmt.Sprintf("error executing SSI rules: %v", sree.Reason)
+}
+
+func (sree SsiRulesExecError) Unwrap() error {
+	return sree.Reason
+}
+
 func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, pi ProcessInfo, config LibraryConfig) (res ProcessInfoResult, err error) {
 	info := telemetry.TelemetryInfo{
 		Si: telemetry.ServiceInfo{
@@ -335,7 +347,11 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 
 	rules, err := enablement.ReadRules(DatadogInstallerSSIConfigPath)
 	if err != nil {
-		cle.Logger.Error("reading ssi enablement rules", zap.Error(err))
+		if errors.Is(err, os.ErrNotExist) {
+			cle.Logger.Debug("no ssi enablement rules found, continuing execution")
+		} else {
+			return ProcessInfoResult{}, SsiRulesExecError{Reason: err}
+		}
 	} else {
 		cle.Logger.Info("read ssi enablement rules")
 		argCmdline := ""
