@@ -1,3 +1,4 @@
+#define _GNU_SOURCE
 
 #include <dirent.h>
 #include <errno.h>
@@ -22,16 +23,16 @@ char *concat_path(char *dir, char *name) {
 }
 
 int copy_file(int src, int dst) {
-  int bytes_read = 0;
+  ssize_t bytes_read = 0;
   do {
     char buf[4096] = {0};
     bytes_read = read(src, buf, sizeof(buf));
-    int total_written = 0;
+    ssize_t total_written = 0;
     while (bytes_read != total_written) {
-      int written = write(dst, &buf[total_written], bytes_read);
+      ssize_t written = write(dst, &buf[total_written], bytes_read);
       total_written += written;
     }
-  } while (read > 0);
+  } while (bytes_read > 0);
   return 0;
 }
 
@@ -58,12 +59,12 @@ int copy_path(char *src, char *dst) {
   }
 
   if (S_ISREG(src_stat.st_mode)) {
-    int src_fd = open(src, O_RDONLY | O_DIRECT);
+    src_fd = open(src, O_RDONLY | O_DIRECT);
     if (src_fd < 0) {
       return -1;
     }
     int new_mode = src_stat.st_mode;
-    int dst_fd = open(dst, O_WRONLY | O_CREAT | O_EXCL | O_DIRECT, new_mode);
+    dst_fd = open(dst, O_WRONLY | O_CREAT | O_EXCL | O_DIRECT, new_mode);
     if (dst_fd == -1) {
       ret = unlink(dst);
       if (ret < 0) {
