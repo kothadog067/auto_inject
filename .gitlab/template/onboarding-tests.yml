@@ -44,13 +44,13 @@ onboarding_tests_installer:
             - test-app-java
             - test-app-java-container
             - test-app-java-container-jdk15
-            - test-app-java-alpine-libgcc
+            - test-app-java-alpine
             - test-app-java-buildpack
         - TEST_LIBRARY: [python]
           ONBOARDING_FILTER_WEBLOG:
             - test-app-python
             - test-app-python-container
-            - test-app-python-alpine-libgcc
+            - test-app-python-alpine
         - TEST_LIBRARY: [dotnet]
           ONBOARDING_FILTER_WEBLOG:
             - test-app-dotnet
@@ -59,7 +59,7 @@ onboarding_tests_installer:
           ONBOARDING_FILTER_WEBLOG:
             - test-app-nodejs
             - test-app-nodejs-container
-            - test-app-nodejs-alpine-libgcc
+            - test-app-nodejs-alpine
         - TEST_LIBRARY: [ruby]
           ONBOARDING_FILTER_WEBLOG:
             - test-app-ruby
