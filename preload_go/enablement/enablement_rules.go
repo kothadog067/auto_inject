@@ -217,9 +217,8 @@ func matchOperator(op *Operator, value string) (bool, error) {
 	case ExactMatch:
 		if op.CaseInsensitive {
 			return strings.EqualFold(value, op.Value), nil
-		} else {
-			return value == op.Value, nil
 		}
+		return value == op.Value, nil
 	case PrefixMatch:
 		search := op.Value
 		s := value
