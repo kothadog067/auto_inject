@@ -11,9 +11,10 @@ import (
 //go:generate go run github.com/tinylib/msgp -io=false |
 
 type EnablementRules struct {
-	Version string `json:"version" msg:"version"`
-	Rules   []Rule `json:"rules" msg:"rules"`
-	Default string `json:"default" msg:"default"`
+	Version  string   `json:"version" msg:"version"`
+	Rules    []Rule   `json:"rules" msg:"rules"`
+	Default  string   `json:"default" msg:"default"`
+	HostTags []string `json:"host_tags" msg:"host_tags"`
 }
 
 type Rule struct {
@@ -39,7 +40,7 @@ type MatchKeys struct {
 	ArgCmdline       string   // escaped merged args (without arg0)
 	Envs             []string
 	DetectedLanguage string
-	Tags             map[string]string
+	Tags             []string
 }
 
 // Outcome values
@@ -90,7 +91,7 @@ func EnableInjection(rules *EnablementRules, matchKeys *MatchKeys) (EnablementDe
 	}
 	for i := range rules.Rules {
 		rule := &rules.Rules[i]
-		match, err := matchRule(rule, matchKeys)
+		match, err := matchRule(rule, matchKeys, rules.HostTags)
 		if err != nil {
 			return NoMatch, err
 		}
@@ -131,9 +132,9 @@ func matchOutcome(outcome string) (EnablementDecision, error) {
 	return NoMatch, fmt.Errorf("invalid outcome value '%v'", outcome)
 }
 
-func matchRule(rule *Rule, matchKeys *MatchKeys) (EnablementDecision, error) {
+func matchRule(rule *Rule, matchKeys *MatchKeys, hostTags []string) (EnablementDecision, error) {
 	for i := range rule.Conditions {
-		match, err := matchCondition(&rule.Conditions[i], matchKeys)
+		match, err := matchCondition(&rule.Conditions[i], matchKeys, hostTags)
 		if err != nil {
 			return NoMatch, err
 		}
@@ -144,7 +145,7 @@ func matchRule(rule *Rule, matchKeys *MatchKeys) (EnablementDecision, error) {
 	return matchOutcome(rule.Outcome)
 }
 
-func matchCondition(cond *Condition, matchKeys *MatchKeys) (match bool, err error) {
+func matchCondition(cond *Condition, matchKeys *MatchKeys, hostTags []string) (match bool, err error) {
 	// TODO extract flags, app entrypoints for languages
 	switch cond.Property {
 	case ExeFilename:
@@ -177,11 +178,17 @@ func matchCondition(cond *Condition, matchKeys *MatchKeys) (match bool, err erro
 	}
 
 	if key, found := strings.CutPrefix(cond.Property, TagPrefix); found {
-		value, ok := matchKeys.Tags[key]
-		if !ok {
-			return false, nil
+		for _, tag := range append(hostTags, matchKeys.Tags...) {
+			tagKey, value, _ := strings.Cut(tag, ":") // tags can have no value, thus no colon
+			if tagKey == key {
+				match, err = matchOperator(&cond.Operator, value)
+				if err != nil || match {
+					// it's possible to have multiple tags with the same key:
+					// if we don't match on this one we may match the next
+					goto negate
+				}
+			}
 		}
-		return matchOperator(&cond.Operator, value)
 	}
 
 	// If the property is unknown, we don't match but don't consider it an error
@@ -273,15 +280,14 @@ func wildcardMatch(needle string, haystack string) bool {
 	return haystackIdx == len(haystack)
 }
 
-func BuildTags(envs []string) map[string]string {
-	m := map[string]string{}
+func BuildTags(envs []string) []string {
+	m := []string{}
 	for _, env := range envs {
 		if tags, found := strings.CutPrefix(env, "DD_TAGS"); found {
 			var tag string
 			for tags != "" {
 				tag, tags, _ = strings.Cut(tags, ",")
-				tagKey, tagValue, _ := strings.Cut(tag, ":")
-				m[tagKey] = tagValue
+				m = append(m, tag)
 			}
 		}
 	}

@@ -151,9 +151,9 @@ func (z EnablementDecision) Msgsize() (s int) {
 // MarshalMsg implements msgp.Marshaler
 func (z *EnablementRules) MarshalMsg(b []byte) (o []byte, err error) {
 	o = msgp.Require(b, z.Msgsize())
-	// map header, size 3
+	// map header, size 4
 	// string "version"
-	o = append(o, 0x83, 0xa7, 0x76, 0x65, 0x72, 0x73, 0x69, 0x6f, 0x6e)
+	o = append(o, 0x84, 0xa7, 0x76, 0x65, 0x72, 0x73, 0x69, 0x6f, 0x6e)
 	o = msgp.AppendString(o, z.Version)
 	// string "rules"
 	o = append(o, 0xa5, 0x72, 0x75, 0x6c, 0x65, 0x73)
@@ -177,6 +177,12 @@ func (z *EnablementRules) MarshalMsg(b []byte) (o []byte, err error) {
 	// string "default"
 	o = append(o, 0xa7, 0x64, 0x65, 0x66, 0x61, 0x75, 0x6c, 0x74)
 	o = msgp.AppendString(o, z.Default)
+	// string "host_tags"
+	o = append(o, 0xa9, 0x68, 0x6f, 0x73, 0x74, 0x5f, 0x74, 0x61, 0x67, 0x73)
+	o = msgp.AppendArrayHeader(o, uint32(len(z.HostTags)))
+	for za0003 := range z.HostTags {
+		o = msgp.AppendString(o, z.HostTags[za0003])
+	}
 	return
 }
 
@@ -271,6 +277,25 @@ func (z *EnablementRules) UnmarshalMsg(bts []byte) (o []byte, err error) {
 				err = msgp.WrapError(err, "Default")
 				return
 			}
+		case "host_tags":
+			var zb0005 uint32
+			zb0005, bts, err = msgp.ReadArrayHeaderBytes(bts)
+			if err != nil {
+				err = msgp.WrapError(err, "HostTags")
+				return
+			}
+			if cap(z.HostTags) >= int(zb0005) {
+				z.HostTags = (z.HostTags)[:zb0005]
+			} else {
+				z.HostTags = make([]string, zb0005)
+			}
+			for za0003 := range z.HostTags {
+				z.HostTags[za0003], bts, err = msgp.ReadStringBytes(bts)
+				if err != nil {
+					err = msgp.WrapError(err, "HostTags", za0003)
+					return
+				}
+			}
 		default:
 			bts, err = msgp.Skip(bts)
 			if err != nil {
@@ -292,7 +317,10 @@ func (z *EnablementRules) Msgsize() (s int) {
 			s += z.Rules[za0001].Conditions[za0002].Msgsize()
 		}
 	}
-	s += 8 + msgp.StringPrefixSize + len(z.Default)
+	s += 8 + msgp.StringPrefixSize + len(z.Default) + 10 + msgp.ArrayHeaderSize
+	for za0003 := range z.HostTags {
+		s += msgp.StringPrefixSize + len(z.HostTags[za0003])
+	}
 	return
 }
 
@@ -323,10 +351,9 @@ func (z *MatchKeys) MarshalMsg(b []byte) (o []byte, err error) {
 	o = msgp.AppendString(o, z.DetectedLanguage)
 	// string "Tags"
 	o = append(o, 0xa4, 0x54, 0x61, 0x67, 0x73)
-	o = msgp.AppendMapHeader(o, uint32(len(z.Tags)))
-	for za0003, za0004 := range z.Tags {
-		o = msgp.AppendString(o, za0003)
-		o = msgp.AppendString(o, za0004)
+	o = msgp.AppendArrayHeader(o, uint32(len(z.Tags)))
+	for za0003 := range z.Tags {
+		o = msgp.AppendString(o, z.Tags[za0003])
 	}
 	return
 }
@@ -407,33 +434,22 @@ func (z *MatchKeys) UnmarshalMsg(bts []byte) (o []byte, err error) {
 			}
 		case "Tags":
 			var zb0004 uint32
-			zb0004, bts, err = msgp.ReadMapHeaderBytes(bts)
+			zb0004, bts, err = msgp.ReadArrayHeaderBytes(bts)
 			if err != nil {
 				err = msgp.WrapError(err, "Tags")
 				return
 			}
-			if z.Tags == nil {
-				z.Tags = make(map[string]string, zb0004)
-			} else if len(z.Tags) > 0 {
-				for key := range z.Tags {
-					delete(z.Tags, key)
-				}
+			if cap(z.Tags) >= int(zb0004) {
+				z.Tags = (z.Tags)[:zb0004]
+			} else {
+				z.Tags = make([]string, zb0004)
 			}
-			for zb0004 > 0 {
-				var za0003 string
-				var za0004 string
-				zb0004--
-				za0003, bts, err = msgp.ReadStringBytes(bts)
-				if err != nil {
-					err = msgp.WrapError(err, "Tags")
-					return
-				}
-				za0004, bts, err = msgp.ReadStringBytes(bts)
+			for za0003 := range z.Tags {
+				z.Tags[za0003], bts, err = msgp.ReadStringBytes(bts)
 				if err != nil {
 					err = msgp.WrapError(err, "Tags", za0003)
 					return
 				}
-				z.Tags[za0003] = za0004
 			}
 		default:
 			bts, err = msgp.Skip(bts)
@@ -457,12 +473,9 @@ func (z *MatchKeys) Msgsize() (s int) {
 	for za0002 := range z.Envs {
 		s += msgp.StringPrefixSize + len(z.Envs[za0002])
 	}
-	s += 17 + msgp.StringPrefixSize + len(z.DetectedLanguage) + 5 + msgp.MapHeaderSize
-	if z.Tags != nil {
-		for za0003, za0004 := range z.Tags {
-			_ = za0004
-			s += msgp.StringPrefixSize + len(za0003) + msgp.StringPrefixSize + len(za0004)
-		}
+	s += 17 + msgp.StringPrefixSize + len(z.DetectedLanguage) + 5 + msgp.ArrayHeaderSize
+	for za0003 := range z.Tags {
+		s += msgp.StringPrefixSize + len(z.Tags[za0003])
 	}
 	return
 }

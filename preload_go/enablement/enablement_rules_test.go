@@ -318,7 +318,7 @@ func TestMatchRule(t *testing.T) {
 	}
 	for _, test := range testCases {
 		t.Run(test.name, func(t *testing.T) {
-			actualDecision, actualErr := matchRule(test.rule, test.matchKeys)
+			actualDecision, actualErr := matchRule(test.rule, test.matchKeys, []string{})
 			assert.Equal(t, test.expectedDecision, actualDecision)
 			if test.expectedErr == "" {
 				assert.NoError(t, actualErr)
@@ -351,8 +351,8 @@ func TestMatchConditionKey(t *testing.T) {
 			"FOO=BAR",
 			"PATH=a:b:c",
 		},
-		Tags: map[string]string{
-			"env": "prod",
+		Tags: []string{
+			"env:prod",
 		},
 	}
 	var testCases []testCase = []testCase{
@@ -468,7 +468,7 @@ func TestMatchConditionKey(t *testing.T) {
 	}
 	for _, test := range testCases {
 		t.Run(test.name, func(t *testing.T) {
-			actualDecision, actualErr := matchCondition(test.condition, test.matchKeys)
+			actualDecision, actualErr := matchCondition(test.condition, test.matchKeys, []string{})
 			assert.Equal(t, test.expectedDecision, actualDecision)
 			if test.expectedErr == "" {
 				assert.NoError(t, actualErr)
