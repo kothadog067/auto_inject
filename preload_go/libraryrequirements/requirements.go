@@ -451,3 +451,12 @@ func (d Requirements) IgnoreCommand(info RequirementArgs) (bool, string) {
 	// Didn't find anything to ignore
 	return false, ""
 }
+
+func (d Requirements) OverrideAndForceInjection(envars []string) bool {
+	for _, envar := range envars {
+		if envar == "DD_INJECT_FORCE=1" || envar == "DD_INJECT_FORCE=true" {
+			return true
+		}
+	}
+	return false
+}

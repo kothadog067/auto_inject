@@ -77,6 +77,7 @@ type ProcessInfoResult struct {
 	ProcessInfo
 	Found         bool
 	EnvsToUpdate  []EnvVar
+	TelemetryTags []string
 	SendTelemetry func()
 }
 

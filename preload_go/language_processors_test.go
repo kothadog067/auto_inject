@@ -1345,7 +1345,7 @@ func Test_NodejsLanguageSupport(t *testing.T) {
 				"NODE_OPTIONS=--max-old-space-size=4096",
 			},
 			out: []string{
-				fmt.Sprintf("NODE_OPTIONS=--max-old-space-size=4096 " + envVal),
+				"NODE_OPTIONS=--max-old-space-size=4096 " + envVal,
 			},
 		},
 	}
