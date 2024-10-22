@@ -46,3 +46,5 @@ ifpromisc
 emctl
 semodule
 crashtracker_exe
+
+gem
