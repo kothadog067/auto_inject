@@ -296,7 +296,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 				cle.tc.Incr(info, "inject.error", 1, []string{"reason:" + ToSnakeCase(e.Error())})
 			}
 		} else {
-			cle.tc.Incr(info, "inject.success", 1, nil)
+			cle.tc.Incr(info, "inject.success", 1, res.TelemetryTags)
 		}
 
 		if cle.IC.ImmediateTelemetry {
@@ -327,6 +327,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	}
 
 	// Check if the process should be ignored based on libraryrequirements
+	var successTags []string
 	requirements := libraryrequirements.ParseRequirementsForInstallationLocation(lp.InstallationLocation(), cle.Logger)
 	if requirements != nil {
 		requireArgs := libraryrequirements.RequirementArgs{
@@ -341,7 +342,16 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		}
 
 		if ignore, rule := requirements.IgnoreCommand(requireArgs); ignore {
-			return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: IgnoreTypeLibraryRequirementsDeny, Rule: rule}
+			if requirements.OverrideAndForceInjection(pi.Envs) {
+				// If the customer explicitly wants to force injection, ignore the fact it's on the deny list
+				// and add the following tags to the inject telemetry (assuming we get that far)
+				successTags = []string{
+					"injection_forced:true",
+					"reason:" + ToSnakeCase(IgnoreTypeLibraryRequirementsDeny.Reason()),
+					"rule:" + ToSnakeCase(rule)}
+			} else {
+				return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: IgnoreTypeLibraryRequirementsDeny, Rule: rule}
+			}
 		}
 	}
 
@@ -392,8 +402,9 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 			FileName: pi.FileName,
 			Args:     pi.Args,
 		},
-		Found:        true,
-		EnvsToUpdate: newEnvs,
+		Found:         true,
+		EnvsToUpdate:  newEnvs,
+		TelemetryTags: successTags,
 	}, nil
 }
 

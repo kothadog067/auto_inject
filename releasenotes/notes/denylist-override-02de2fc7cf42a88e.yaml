@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    Allow overriding the denylist in requirements.json and forcing
+    injection by setting the env var "DD_INJECT_FORCE=1"

@@ -1537,9 +1537,11 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
         "deny_env_glob_specific",
     ],
 )
+@pytest.mark.parametrize("override_skip", [True, False], ids=["override", "no_override"])
 def test_library_requirements_valid_json_skips_injection(
     library_dockerfile,
     is_host_deny,
+    override_skip,
     build_library_image,
     assert_apm_telemetry
 ):
@@ -1551,17 +1553,15 @@ def test_library_requirements_valid_json_skips_injection(
     env = ["DD_APM_RECEIVER_SOCKET=/var/run/datadog/apm.socket", "DUMMY_VAR=1"]
     cmd = ["dotnet", "app"]
 
+    if override_skip:
+        env.append("DD_INJECT_FORCE=1")
+
     print("Using library dockerfile:")
     print(library_dockerfile)
 
     # Run the command and capture the output
     logs = build_library_image.run(cmd, env=env).decode().strip()
-
-    # Should not have injected
-    # Sort the envs to make the diff more stable and easier to read
     actual_envs = sorted([e for e in logs.split("\n") if not _ignore_envs(e)])
-    expected_envs = ["DUMMY_VAR=1"]
-    assert actual_envs == expected_envs
 
     if is_host_deny:
         reason = "unsupported_host_architecture_combination"
@@ -1570,21 +1570,50 @@ def test_library_requirements_valid_json_skips_injection(
         reason = "unsupported_command_env_argument"
         rule ="deny_rule"
 
-    # Should not have injected
-    assert_apm_telemetry(
-        [
-            {
-                "name": "inject.skip",
-                "tags": [
-                    "language_name:dotnet",
-                    "injector_version:unknown",
-                    "platform:host",
-                    "reason:" + reason,
-                    "rule:" + rule,
-                ],
-            },
-        ]
-    )
+    if override_skip and not is_host_deny:
+        # Should have injected
+        assert_apm_telemetry(
+            [
+                {
+                    "name": "inject.success",
+                    "tags": [
+                        "language_name:dotnet",
+                        "injector_version:unknown",
+                        "platform:host",
+                        "injection_forced:true",
+                        "reason:" + reason,
+                        "rule:" + rule,
+                    ],
+                },
+            ]
+        )
+    else:
+        # Should not have injected
+        # Sort the envs to make the diff more stable and easier to read
+        expected_envs = ["DUMMY_VAR=1"]
+        if override_skip:
+            expected_envs.append("DD_INJECT_FORCE=1")
+
+        expected_envs = sorted(expected_envs)
+
+        assert actual_envs == expected_envs
+
+        assert_apm_telemetry(
+            [
+                {
+                    "name": "inject.skip",
+                    "tags": [
+                        "language_name:dotnet",
+                        "injector_version:unknown",
+                        "platform:host",
+                        "reason:" + reason,
+                        "rule:" + rule,
+                    ],
+                },
+            ]
+        )
+
+
 
 
 @pytest.mark.parametrize(
