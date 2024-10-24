@@ -436,7 +436,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		return ProcessInfoResult{}, LanguageSupportError{Reason: err}
 	}
 
-	newEnvs := cle.buildOutEnvp(pi.Envs, cfgEnvs, lsEnvs)
+	newEnvs := cle.buildOutEnvp(pi.Envs, cfgEnvs, lsEnvs, rules.HostTags)
 	return ProcessInfoResult{
 		ProcessInfo: ProcessInfo{
 			FileName: pi.FileName,
@@ -477,7 +477,7 @@ func EnvVarsToString(envVars []EnvVar) []string {
 	return result
 }
 
-func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, cfgEnvs []string, injectEnvs []string) []EnvVar {
+func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, cfgEnvs []string, injectEnvs []string, hostTags []string) []EnvVar {
 	m := map[string]string{}
 	initialEnvs := map[string]string{}
 	var ddTags string
@@ -508,6 +508,12 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, cfgEnvs []str
 	}
 	ddTags = mergeTags(ddTags, fmt.Sprintf("_dd.injection.mode:%s", cle.IC.Platform))
 	m["DD_TAGS"] = ddTags
+
+	var ddHostTags string
+	for _, tag := range hostTags {
+		ddHostTags = mergeTags(ddHostTags, tag)
+	}
+	m["DD_HOST_TAGS"] = ddHostTags
 
 	for _, v := range injectEnvs {
 		key, value, _ := strings.Cut(v, "=")
