@@ -436,7 +436,11 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		return ProcessInfoResult{}, LanguageSupportError{Reason: err}
 	}
 
-	newEnvs := cle.buildOutEnvp(pi.Envs, cfgEnvs, lsEnvs, rules.HostTags)
+	hostTags := []string{}
+	if rules != nil {
+		hostTags = rules.HostTags
+	}
+	newEnvs := cle.buildOutEnvp(pi.Envs, cfgEnvs, lsEnvs, hostTags)
 	return ProcessInfoResult{
 		ProcessInfo: ProcessInfo{
 			FileName: pi.FileName,
