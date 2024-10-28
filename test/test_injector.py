@@ -744,9 +744,8 @@ def _ignore_envs(e):
             + [
                 "DD_TRACE_ENABLED=true",
                 "RUBYOPT=-r/opt/datadog-packages/datadog-apm-library-ruby/2.3.0/auto_inject",
-                "DD_INJECTION_ENABLED=tracer,service_name",
+                "DD_INJECTION_ENABLED=tracer",
                 "DD_RUNTIME_METRICS_ENABLED=true",
-                "DD_SERVICE=app.rb",
             ],
             "expected_apm_metrics": [
                 {

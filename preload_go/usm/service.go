@@ -56,15 +56,8 @@ type simpleDetector struct {
 	ctx DetectionContext
 }
 
-type dotnetDetector struct {
-	ctx DetectionContext
-}
-
 func newSimpleDetector(ctx DetectionContext) detector {
 	return &simpleDetector{ctx: ctx}
-}
-func newDotnetDetector(ctx DetectionContext) detector {
-	return &dotnetDetector{ctx: ctx}
 }
 
 // DetectionContext allows to detect ServiceMetadata.
@@ -125,13 +118,8 @@ var binsWithContext = map[string]detectorCreatorFn{
 	"python2.7": newPythonDetector,
 	"python3":   newPythonDetector,
 	"python3.7": newPythonDetector,
-	"ruby2.3":   newRubyDetector,
-	"ruby":      newRubyDetector,
 	"java":      newJavaDetector,
 	"sudo":      newSimpleDetector,
-	"node":      newNodeDetector,
-	"dotnet":    newDotnetDetector,
-	"php":       newPhpDetector,
 	"gunicorn":  newGunicornDetector,
 }
 
@@ -190,18 +178,10 @@ func ExtractServiceMetadata(logger *zap.Logger, args []string, envs []string) (S
 		exe = parseExeStartWithSymbol(exe)
 	}
 
-	exe = normalizeExeName(exe)
-
 	if detectorProvider, ok := binsWithContext[exe]; ok {
 		return detectorProvider(dc).detect(cmd[1:])
 	}
-
-	// trim trailing file extensions
-	if i := strings.LastIndex(exe, "."); i > 0 {
-		exe = exe[:i]
-	}
-
-	return NewServiceMetadata(exe), true
+	return ServiceMetadata{}, false
 }
 
 func removeFilePath(s string) string {
@@ -236,32 +216,6 @@ func parseExeStartWithSymbol(exe string) string {
 		result = result[:len(result)-1]
 	}
 	return result
-}
-
-func validVersion(str string) bool {
-	if len(str) == 0 {
-		return true
-	}
-	parts := strings.Split(str, ".")
-	for _, v := range parts {
-		for _, c := range v {
-			if !unicode.IsNumber(c) {
-				return false
-			}
-		}
-	}
-	return true
-}
-
-func normalizeExeName(exe string) string {
-	// PHP Executable with version number - phpX.X
-	if strings.HasPrefix(exe, "php") {
-		suffix := exe[3:]
-		if validVersion(suffix) {
-			return "php"
-		}
-	}
-	return exe
 }
 
 // chooseServiceNameFromEnvs extracts the service name from usual tracer env variables (DD_SERVICE, DD_TAGS).
@@ -300,24 +254,6 @@ func (simpleDetector) detect(args []string) (ServiceMetadata, bool) {
 		prevArgIsFlag = hasFlagPrefix
 	}
 
-	return ServiceMetadata{}, false
-}
-
-func (dd dotnetDetector) detect(args []string) (ServiceMetadata, bool) {
-	for _, a := range args {
-		if strings.HasPrefix(a, "-") {
-			continue
-		}
-		// when running assembly's dll, the cli must be executed without command
-		// https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-run#description
-		if strings.HasSuffix(strings.ToLower(a), dllExtension) {
-			file := removeFilePath(a)
-			return NewServiceMetadata(file[:len(file)-len(dllExtension)]), true
-		}
-		// dotnet cli syntax is something like `dotnet <cmd> <args> <dll> <prog args>`
-		// if the first non arg (`-v, --something, ...) is not a dll file, exit early since nothing is matching a dll execute case
-		break
-	}
 	return ServiceMetadata{}, false
 }
 
