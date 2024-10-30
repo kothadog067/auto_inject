@@ -465,8 +465,7 @@ def _ignore_envs(e):
             + [
                 "DD_TRACE_ENABLED=true",
                 "DD_TRACE_HEALTH_METRICS_ENABLED=true",
-                "DD_INJECTION_ENABLED=tracer,service_name",
-                "DD_SERVICE=myjar",
+                "DD_INJECTION_ENABLED=tracer",
                 (
                     "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog-packages/datadog-apm-library-java/1.35.0/dd-java-agent.jar "
                     "-XX:+IgnoreUnrecognizedVMOptions "
@@ -818,7 +817,7 @@ def _ignore_envs(e):
                         "reason:error_language_support_env_var_java_tool_options_is_too_long_to_merge",
                     ],
                     "application": {
-                        "service_name": "myjar",
+                        "service_name": "unknown",
                         "env": "unknown",
                         "tracer_version": "1.35.0",
                         "language_name": "jvm",
@@ -852,8 +851,7 @@ config_sources: LOCAL:/etc/datadog-agent/inject/tracer.yaml
 tracing_enabled: false
 """,
             "expected_env": [
-                "DD_INJECTION_ENABLED=tracer,service_name",
-                "DD_SERVICE=myjar",
+                "DD_INJECTION_ENABLED=tracer",
                 "DD_TAGS=_dd.injection.mode:host",
                 "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
                 "DD_TRACE_ENABLED=false",
@@ -868,9 +866,8 @@ version: 1
 env: prod
 """,
             "expected_env": [
-                "DD_INJECTION_ENABLED=tracer,service_name",
+                "DD_INJECTION_ENABLED=tracer",
                 "DD_LOGS_INJECTION=true",
-                "DD_SERVICE=myjar",
                 "DD_TAGS=_dd.injection.mode:host",
                 "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
                 "DD_TRACE_ENABLED=true",
@@ -886,9 +883,8 @@ env: prod
 config_sources: LOCAL:/etc/datadog-agent/inject/does_not_exist.yaml
 """,
             "expected_env": [
-                "DD_INJECTION_ENABLED=tracer,service_name",
+                "DD_INJECTION_ENABLED=tracer",
                 "DD_LOGS_INJECTION=true",
-                "DD_SERVICE=myjar",
                 "DD_TAGS=_dd.injection.mode:host",
                 "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
                 "DD_TRACE_ENABLED=true",
@@ -910,8 +906,7 @@ additional_environment_variables:
     value: other
 """,
             "expected_env": [
-                "DD_INJECTION_ENABLED=tracer,service_name",
-                "DD_SERVICE=myjar",
+                "DD_INJECTION_ENABLED=tracer",
                 "DD_TAGS=_dd.injection.mode:host",
                 "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
                 'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog-packages/datadog-apm-library-java/1.35.0/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
@@ -936,9 +931,6 @@ tracing_tags: ["tag1:value1", "tag2:value2"]
 tracing_header_tags:
   - header: x-datadog-trace-id
     tag_name: trace_id
-tracing_service_mapping:
-  - from_key: service
-    to_name: service_name
 tracing_debug: false
 tracing_log_level: debug
 tracing_methods: ["path.to.Class.method", "path.to.Class.method2"]
@@ -947,10 +939,8 @@ additional_environment_variables:
     value: other
 """,
             "expected_env": [
-                "DD_INJECTION_ENABLED=tracer,service_name",
+                "DD_INJECTION_ENABLED=tracer",
                 "DD_LOGS_INJECTION=false",
-                "DD_SERVICE=myjar",
-                "DD_SERVICE_MAPPING=service:service_name",
                 "DD_TAGS=tag1:value1,tag2:value2,_dd.injection.mode:host",
                 "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
                 # "DD_TRACE_DEBUG=false",  # not supported in java
@@ -988,9 +978,8 @@ additional_environment_variables:
 fdaslfd:fdasfdas:fdsafda:
 """,
             "expected_env": [
-                "DD_INJECTION_ENABLED=tracer,service_name",
+                "DD_INJECTION_ENABLED=tracer",
                 "DD_LOGS_INJECTION=true",
-                "DD_SERVICE=myjar",
                 "DD_TAGS=_dd.injection.mode:host",
                 "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
                 "DD_TRACE_ENABLED=true",
@@ -1125,10 +1114,9 @@ def test_djm_config(library_dockerfile, build_library_image):
     # Sort the envs to make the diff more stable and easier to read
     actual_envs = sorted([e for e in logs.split("\n") if not _ignore_envs(e)])
     assert actual_envs == [
-        "DD_INJECTION_ENABLED=tracer,service_name",
+        "DD_INJECTION_ENABLED=tracer",
         "DD_INTEGRATIONS_ENABLED=false",
         "DD_INTEGRATION_SPARK_ENABLED=true",
-        "DD_SERVICE=myjar",
         "DD_TAGS=_dd.injection.mode:host",
         "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
         "DD_TRACE_AGENT_URL=http://localhost:8126",
