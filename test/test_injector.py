@@ -167,9 +167,9 @@ def test_deny_list(base_image, command, build_base):
     logs = _scrub_logs(logs.decode()).split("\n")
     denial_log_line_idxs = [i for i, line in enumerate(logs) if "not injecting; on deny list" in line]
     loglines_describing_denied_executions = [line for line in logs if "inFilename" in line]
+    assert len(loglines_describing_denied_executions) == 2, "log output shows two separate processes being denied"
     first_denial_description_idx = logs.index(loglines_describing_denied_executions[0])
     second_denial_description_idx = logs.index(loglines_describing_denied_executions[1])
-    assert len(loglines_describing_denied_executions) == 2, "log output shows two separate processes being denied"
     assert (
         first_denial_description_idx == denial_log_line_idxs[0] - 1
     ), "log output contains a 'deny' line immediately after the first line describing a process being injected"
