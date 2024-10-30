@@ -165,12 +165,7 @@ def test_deny_list(base_image, command, build_base):
         },
     )
     logs = _scrub_logs(logs.decode()).split("\n")
-    denial_log_line_idxs = []
-    most_recent_denial_line_index = -1
-    for line in logs:
-        if "not injecting; on deny list" in line:
-            most_recent_denial_line_index = logs.index(line, most_recent_denial_line_index + 1)
-            denial_log_line_idxs.append(most_recent_denial_line_index)
+    denial_log_line_idxs = [i for i, line in enumerate(logs) if "not injecting; on deny list" in line]
     loglines_describing_denied_executions = [line for line in logs if "inFilename" in line]
     first_denial_description_idx = logs.index(loglines_describing_denied_executions[0])
     second_denial_description_idx = logs.index(loglines_describing_denied_executions[1])
