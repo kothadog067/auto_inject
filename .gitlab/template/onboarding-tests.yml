@@ -73,7 +73,6 @@ onboarding_tests_not_supported_lang_version:
     - unset DD_INSTALLER_LIBRARY_VERSION
     - git clone https://git@github.com/DataDog/system-tests.git system-tests
     - cd system-tests
-    - #TODO remove this
     - git checkout robertomonteromiguel/onboarding_enable_ga_vms_v2
     - ./build.sh -i runner
     - timeout 3600s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws
