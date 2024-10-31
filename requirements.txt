@@ -22,6 +22,7 @@ pluggy==1.4.0
 protobuf==4.25.2
 psutil==5.9.8
 pytest==8.0.0
+pytest-json-report==1.5.0
 pytest-xdist==3.5.0
 requests==2.31.0
 six==1.16.0
