@@ -12,8 +12,6 @@ import (
 	"runtime"
 )
 
-//const TODO = "delete me. This is a placeholder to make things compile."
-
 // PyTestCase represents an individual test case. TestRun contains a slice of these.
 type PyTestCase struct {
 	NodeID   string   `json:"nodeid"`   // Not sure what this is. Appears to be a path and function name with parameters.
