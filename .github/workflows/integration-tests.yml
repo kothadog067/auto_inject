@@ -20,8 +20,8 @@ jobs:
         - uses: actions/setup-python@v5
           with:
             python-version: '3.12'
-          with:
-            fp_api_key: ${{ secrets.FP_API_KEY }}
+        - env:
+            FP_API_KEY: ${{ secrets.FP_API_KEY }}
         - run: pip install -r requirements.txt
         # Run the tests in parallel. n=4 CPU cores are used.
         - run: pytest -v -n 4 --json-report --json-report-file report.json
