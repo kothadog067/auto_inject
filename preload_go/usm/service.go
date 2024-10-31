@@ -15,14 +15,6 @@ import (
 
 type detectorCreatorFn func(ctx DetectionContext) detector
 
-const (
-	javaJarFlag      = "-jar"
-	javaJarExtension = ".jar"
-	dllExtension     = ".dll"
-	javaApachePrefix = "org.apache."
-	maxParseFileSize = 1024 * 1024
-)
-
 // ServiceMetadata holds information about a service.
 type ServiceMetadata struct {
 	Name            string
@@ -50,21 +42,6 @@ func (s ServiceMetadata) GetServiceKey() string {
 
 type detector interface {
 	detect(remainingArgs []string) (ServiceMetadata, bool)
-}
-
-type simpleDetector struct {
-	ctx DetectionContext
-}
-
-type dotnetDetector struct {
-	ctx DetectionContext
-}
-
-func newSimpleDetector(ctx DetectionContext) detector {
-	return &simpleDetector{ctx: ctx}
-}
-func newDotnetDetector(ctx DetectionContext) detector {
-	return &dotnetDetector{ctx: ctx}
 }
 
 // DetectionContext allows to detect ServiceMetadata.
@@ -110,28 +87,12 @@ func abs(p string, cwd string) string {
 	return path.Join(cwd, p)
 }
 
-// canSafelyParse determines if a file's size is less than the maximum allowed to prevent OOM when parsing.
-func canSafelyParse(file fs.File) (bool, error) {
-	fi, err := file.Stat()
-	if err != nil {
-		return false, err
-	}
-	return fi.Size() <= maxParseFileSize, nil
-}
-
 // List of binaries that usually have additional process context of what's running
 var binsWithContext = map[string]detectorCreatorFn{
 	"python":    newPythonDetector,
 	"python2.7": newPythonDetector,
 	"python3":   newPythonDetector,
 	"python3.7": newPythonDetector,
-	"ruby2.3":   newRubyDetector,
-	"ruby":      newRubyDetector,
-	"java":      newJavaDetector,
-	"sudo":      newSimpleDetector,
-	"node":      newNodeDetector,
-	"dotnet":    newDotnetDetector,
-	"php":       newPhpDetector,
 	"gunicorn":  newGunicornDetector,
 }
 
@@ -190,18 +151,10 @@ func ExtractServiceMetadata(logger *zap.Logger, args []string, envs []string) (S
 		exe = parseExeStartWithSymbol(exe)
 	}
 
-	exe = normalizeExeName(exe)
-
 	if detectorProvider, ok := binsWithContext[exe]; ok {
 		return detectorProvider(dc).detect(cmd[1:])
 	}
-
-	// trim trailing file extensions
-	if i := strings.LastIndex(exe, "."); i > 0 {
-		exe = exe[:i]
-	}
-
-	return NewServiceMetadata(exe), true
+	return ServiceMetadata{}, false
 }
 
 func removeFilePath(s string) string {
@@ -238,32 +191,6 @@ func parseExeStartWithSymbol(exe string) string {
 	return result
 }
 
-func validVersion(str string) bool {
-	if len(str) == 0 {
-		return true
-	}
-	parts := strings.Split(str, ".")
-	for _, v := range parts {
-		for _, c := range v {
-			if !unicode.IsNumber(c) {
-				return false
-			}
-		}
-	}
-	return true
-}
-
-func normalizeExeName(exe string) string {
-	// PHP Executable with version number - phpX.X
-	if strings.HasPrefix(exe, "php") {
-		suffix := exe[3:]
-		if validVersion(suffix) {
-			return "php"
-		}
-	}
-	return exe
-}
-
 // chooseServiceNameFromEnvs extracts the service name from usual tracer env variables (DD_SERVICE, DD_TAGS).
 // returns the service name, true if found, otherwise "", false
 func chooseServiceNameFromEnvs(envs []string) (string, bool) {
@@ -281,44 +208,6 @@ func chooseServiceNameFromEnvs(envs []string) (string, bool) {
 		}
 	}
 	return "", false
-}
-
-func (simpleDetector) detect(args []string) (ServiceMetadata, bool) {
-	// In most cases, the best context is the first non-argument / environment variable, if it exists
-	var prevArgIsFlag bool
-
-	for _, a := range args {
-		hasFlagPrefix, isEnvVariable := strings.HasPrefix(a, "-"), strings.ContainsRune(a, '=')
-		shouldSkipArg := prevArgIsFlag || hasFlagPrefix || isEnvVariable
-
-		if !shouldSkipArg {
-			if c := trimColonRight(removeFilePath(a)); isRuneLetterAt(c, 0) {
-				return NewServiceMetadata(c), true
-			}
-		}
-
-		prevArgIsFlag = hasFlagPrefix
-	}
-
-	return ServiceMetadata{}, false
-}
-
-func (dd dotnetDetector) detect(args []string) (ServiceMetadata, bool) {
-	for _, a := range args {
-		if strings.HasPrefix(a, "-") {
-			continue
-		}
-		// when running assembly's dll, the cli must be executed without command
-		// https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-run#description
-		if strings.HasSuffix(strings.ToLower(a), dllExtension) {
-			file := removeFilePath(a)
-			return NewServiceMetadata(file[:len(file)-len(dllExtension)]), true
-		}
-		// dotnet cli syntax is something like `dotnet <cmd> <args> <dll> <prog args>`
-		// if the first non arg (`-v, --something, ...) is not a dll file, exit early since nothing is matching a dll execute case
-		break
-	}
-	return ServiceMetadata{}, false
 }
 
 // RealFs implements real fs operations.

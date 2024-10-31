@@ -209,6 +209,14 @@ func dotNetCoreIsSupportedEnvironment(env DotNetCoreEnvironmentInfo) (bool, erro
 		if env.Arch == "x64" {
 			// linux-musl-x64
 			return true, nil
+		} else if env.Arch == "arm64" {
+			// linux-musl-arm64 is only supported in 3.2.0 and later
+			if env.LibVersion == "" {
+				return true, nil
+			} else if pv, err := version.NewVersion(env.LibVersion); err == nil &&
+				pv.GreaterThanOrEqual(version.Must(version.NewVersion("3.2.0"))) {
+				return true, nil
+			}
 		}
 	} else {
 		if env.Arch == "x64" || env.Arch == "arm64" {
@@ -401,10 +409,21 @@ func (Python) Name() string {
 
 func (p Python) Match(_ ConfigProps, pi ProcessInfo) bool {
 	baseName := filepath.Base(pi.FileName)
+	// I'm not proud of this fix!
+	version_ix := -1
 	if strings.HasPrefix(baseName, "python") {
-		suffix := baseName[6:]
+		version_ix = len("python")
+	}
+
+	if strings.HasPrefix(baseName, "platform-python") {
+		version_ix = len("platform-python")
+	}
+
+	if version_ix >= 0 {
+		suffix := baseName[version_ix:]
 		return validVersion(suffix)
 	}
+
 	return false
 }
 

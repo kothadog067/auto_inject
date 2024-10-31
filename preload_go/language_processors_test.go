@@ -1104,6 +1104,11 @@ func TestPython_Match(t *testing.T) {
 			result:   true,
 		},
 		{
+			name:     "platform-python full path with major/minor",
+			execName: "/usr/bin/platform-python3.11",
+			result:   true,
+		},
+		{
 			name:     "python postfix",
 			execName: "/usr/bin/something_python",
 			result:   false,
@@ -1345,7 +1350,7 @@ func Test_NodejsLanguageSupport(t *testing.T) {
 				"NODE_OPTIONS=--max-old-space-size=4096",
 			},
 			out: []string{
-				fmt.Sprintf("NODE_OPTIONS=--max-old-space-size=4096 " + envVal),
+				"NODE_OPTIONS=--max-old-space-size=4096 " + envVal,
 			},
 		},
 	}
@@ -1588,13 +1593,22 @@ func Test_DotnetCoreCLR(t *testing.T) {
 			res:     "/some/path/Datadog.Trace.ClrProfiler.Native.so",
 		},
 		{
-			name:    "post-3.0 musl arm64 (unsupported)",
-			version: "3.5.0",
+			name:    "post-3.0 (pre-3.2) musl arm64 (unsupported)",
+			version: "3.1.0",
 			il:      "/some/path",
 			os:      "linux",
 			libc:    "musl",
 			arch:    "arm64",
 			err:     fmt.Errorf("unsupported .NET architecture"),
+		},
+		{
+			name:    "post-3.2 musl arm64",
+			version: "3.5.0",
+			il:      "/some/path",
+			os:      "linux",
+			libc:    "musl",
+			arch:    "arm64",
+			res:     "/some/path/Datadog.Trace.ClrProfiler.Native.so",
 		},
 		{
 			name:    "Missing version (assume root folder)",
@@ -1658,13 +1672,22 @@ func Test_DotnetCoreLdPreload(t *testing.T) {
 			res:     "",
 		},
 		{
-			name:    "post-3.0.0 musl arm64 (unsupported)",
-			version: "3.2.0",
+			name:    "post-3.0 (pre-3.2) musl arm64 (unsupported)",
+			version: "3.1.0",
 			il:      "/some/path",
 			os:      "linux",
 			libc:    "musl",
 			arch:    "arm64",
 			res:     "",
+		},
+		{
+			name:    "post-3.2 musl arm64",
+			version: "3.5.0",
+			il:      "/some/path",
+			os:      "linux",
+			libc:    "musl",
+			arch:    "arm64",
+			res:     "/some/path/continuousprofiler/Datadog.Linux.ApiWrapper.x64.so",
 		},
 		{
 			name:    "pre-2.56.0 musl amd64 (unsupported)",

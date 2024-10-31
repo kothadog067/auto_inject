@@ -296,7 +296,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 				cle.tc.Incr(info, "inject.error", 1, []string{"reason:" + ToSnakeCase(e.Error())})
 			}
 		} else {
-			cle.tc.Incr(info, "inject.success", 1, nil)
+			cle.tc.Incr(info, "inject.success", 1, res.TelemetryTags)
 		}
 
 		if cle.IC.ImmediateTelemetry {
@@ -327,6 +327,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	}
 
 	// Check if the process should be ignored based on libraryrequirements
+	var successTags []string
 	requirements := libraryrequirements.ParseRequirementsForInstallationLocation(lp.InstallationLocation(), cle.Logger)
 	if requirements != nil {
 		requireArgs := libraryrequirements.RequirementArgs{
@@ -341,7 +342,16 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		}
 
 		if ignore, rule := requirements.IgnoreCommand(requireArgs); ignore {
-			return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: IgnoreTypeLibraryRequirementsDeny, Rule: rule}
+			if requirements.OverrideAndForceInjection(pi.Envs) {
+				// If the customer explicitly wants to force injection, ignore the fact it's on the deny list
+				// and add the following tags to the inject telemetry (assuming we get that far)
+				successTags = []string{
+					"injection_forced:true",
+					"reason:" + ToSnakeCase(IgnoreTypeLibraryRequirementsDeny.Reason()),
+					"rule:" + ToSnakeCase(rule)}
+			} else {
+				return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: IgnoreTypeLibraryRequirementsDeny, Rule: rule}
+			}
 		}
 	}
 
@@ -392,8 +402,9 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 			FileName: pi.FileName,
 			Args:     pi.Args,
 		},
-		Found:        true,
-		EnvsToUpdate: newEnvs,
+		Found:         true,
+		EnvsToUpdate:  newEnvs,
+		TelemetryTags: successTags,
 	}, nil
 }
 
@@ -430,7 +441,7 @@ func EnvVarsToString(envVars []EnvVar) []string {
 func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, cfgEnvs []string, injectEnvs []string) []EnvVar {
 	m := map[string]string{}
 	initialEnvs := map[string]string{}
-	var tags string
+	var ddTags string
 	for _, v := range exitingEnvp {
 		key, value, _ := strings.Cut(v, "=")
 		if key == "DD_INJECTION_ENABLED" {
@@ -438,7 +449,7 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, cfgEnvs []str
 		}
 		// mark spans with a tag to indicate they were injected and how they were injected
 		if key == "DD_TAGS" {
-			tags = value
+			ddTags = value
 		}
 		m[key] = value
 		initialEnvs[key] = value
@@ -448,7 +459,7 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, cfgEnvs []str
 		key, value, _ := strings.Cut(v, "=")
 
 		if key == "DD_TAGS" {
-			tags = tags + "," + value
+			ddTags = mergeTags(ddTags, value)
 		}
 
 		// Respect existing configuration values
@@ -456,11 +467,8 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, cfgEnvs []str
 			m[key] = value
 		}
 	}
-	if tags != "" {
-		tags += ","
-	}
-	tags += fmt.Sprintf("_dd.injection.mode:%s", cle.IC.Platform)
-	m["DD_TAGS"] = tags
+	ddTags = mergeTags(ddTags, fmt.Sprintf("_dd.injection.mode:%s", cle.IC.Platform))
+	m["DD_TAGS"] = ddTags
 
 	for _, v := range injectEnvs {
 		key, value, _ := strings.Cut(v, "=")
@@ -480,6 +488,28 @@ func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, cfgEnvs []str
 	execName := os.Args[0]
 	updatedVars = append(updatedVars, EnvVar{Key: "DD_TELEMETRY_FORWARDER_PATH", Value: execName})
 	return updatedVars
+}
+
+func mergeTags(tagsA, tagsB string) string {
+	if tagsA == "" {
+		return tagsB
+	}
+	if tagsB == "" {
+		return tagsA
+	}
+
+	var sb strings.Builder
+	sb.Grow(len(tagsA) + len(tagsB) + 1)
+	sb.WriteString(tagsA)
+
+	for _, tag := range strings.Split(tagsB, ",") {
+		if strings.Contains(tagsA, tag) {
+			continue
+		}
+		sb.WriteString(",")
+		sb.WriteString(tag)
+	}
+	return sb.String()
 }
 
 func IsInstalled(path string) bool {

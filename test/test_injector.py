@@ -347,9 +347,6 @@ def test_arguments_envs(base_image, build_base):
 def alpine_image_gcc(alpine_version):
     return f"""
 FROM alpine:{alpine_version}
-
-# Currently the injector requires libgcc to be present on the system
-RUN apk add libgcc
 """
 
 
@@ -483,8 +480,7 @@ def _ignore_envs(e):
             + [
                 "DD_TRACE_ENABLED=true",
                 "DD_TRACE_HEALTH_METRICS_ENABLED=true",
-                "DD_INJECTION_ENABLED=tracer,service_name",
-                "DD_SERVICE=myjar",
+                "DD_INJECTION_ENABLED=tracer",
                 (
                     "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog-packages/datadog-apm-library-java/1.35.0/dd-java-agent.jar "
                     "-XX:+IgnoreUnrecognizedVMOptions "
@@ -762,9 +758,8 @@ def _ignore_envs(e):
             + [
                 "DD_TRACE_ENABLED=true",
                 "RUBYOPT=-r/opt/datadog-packages/datadog-apm-library-ruby/2.3.0/auto_inject",
-                "DD_INJECTION_ENABLED=tracer,service_name",
+                "DD_INJECTION_ENABLED=tracer",
                 "DD_RUNTIME_METRICS_ENABLED=true",
-                "DD_SERVICE=app.rb",
             ],
             "expected_apm_metrics": [
                 {
@@ -838,7 +833,7 @@ def _ignore_envs(e):
                         "reason:error_language_support_env_var_java_tool_options_is_too_long_to_merge",
                     ],
                     "application": {
-                        "service_name": "myjar",
+                        "service_name": "unknown",
                         "env": "unknown",
                         "tracer_version": "1.35.0",
                         "language_name": "jvm",
@@ -872,8 +867,7 @@ config_sources: LOCAL:/etc/datadog-agent/inject/tracer.yaml
 tracing_enabled: false
 """,
             "expected_env": [
-                "DD_INJECTION_ENABLED=tracer,service_name",
-                "DD_SERVICE=myjar",
+                "DD_INJECTION_ENABLED=tracer",
                 "DD_TAGS=_dd.injection.mode:host",
                 "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
                 "DD_TRACE_ENABLED=false",
@@ -888,9 +882,8 @@ version: 1
 env: prod
 """,
             "expected_env": [
-                "DD_INJECTION_ENABLED=tracer,service_name",
+                "DD_INJECTION_ENABLED=tracer",
                 "DD_LOGS_INJECTION=true",
-                "DD_SERVICE=myjar",
                 "DD_TAGS=_dd.injection.mode:host",
                 "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
                 "DD_TRACE_ENABLED=true",
@@ -906,9 +899,8 @@ env: prod
 config_sources: LOCAL:/etc/datadog-agent/inject/does_not_exist.yaml
 """,
             "expected_env": [
-                "DD_INJECTION_ENABLED=tracer,service_name",
+                "DD_INJECTION_ENABLED=tracer",
                 "DD_LOGS_INJECTION=true",
-                "DD_SERVICE=myjar",
                 "DD_TAGS=_dd.injection.mode:host",
                 "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
                 "DD_TRACE_ENABLED=true",
@@ -930,8 +922,7 @@ additional_environment_variables:
     value: other
 """,
             "expected_env": [
-                "DD_INJECTION_ENABLED=tracer,service_name",
-                "DD_SERVICE=myjar",
+                "DD_INJECTION_ENABLED=tracer",
                 "DD_TAGS=_dd.injection.mode:host",
                 "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
                 'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog-packages/datadog-apm-library-java/1.35.0/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
@@ -956,9 +947,6 @@ tracing_tags: ["tag1:value1", "tag2:value2"]
 tracing_header_tags:
   - header: x-datadog-trace-id
     tag_name: trace_id
-tracing_service_mapping:
-  - from_key: service
-    to_name: service_name
 tracing_debug: false
 tracing_log_level: debug
 tracing_methods: ["path.to.Class.method", "path.to.Class.method2"]
@@ -967,11 +955,9 @@ additional_environment_variables:
     value: other
 """,
             "expected_env": [
-                "DD_INJECTION_ENABLED=tracer,service_name",
+                "DD_INJECTION_ENABLED=tracer",
                 "DD_LOGS_INJECTION=false",
-                "DD_SERVICE=myjar",
-                "DD_SERVICE_MAPPING=service:service_name",
-                "DD_TAGS=,tag1:value1,tag2:value2,_dd.injection.mode:host",  # TODO: invalid tag string
+                "DD_TAGS=tag1:value1,tag2:value2,_dd.injection.mode:host",
                 "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
                 # "DD_TRACE_DEBUG=false",  # not supported in java
                 "DD_TRACE_ENABLED=true",
@@ -1008,9 +994,8 @@ additional_environment_variables:
 fdaslfd:fdasfdas:fdsafda:
 """,
             "expected_env": [
-                "DD_INJECTION_ENABLED=tracer,service_name",
+                "DD_INJECTION_ENABLED=tracer",
                 "DD_LOGS_INJECTION=true",
-                "DD_SERVICE=myjar",
                 "DD_TAGS=_dd.injection.mode:host",
                 "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
                 "DD_TRACE_ENABLED=true",
@@ -1137,10 +1122,9 @@ def test_djm_config(library_dockerfile, build_library_image):
     # Sort the envs to make the diff more stable and easier to read
     actual_envs = sorted([e for e in logs.split("\n") if not _ignore_envs(e)])
     assert actual_envs == [
-        "DD_INJECTION_ENABLED=tracer,service_name",
+        "DD_INJECTION_ENABLED=tracer",
         "DD_INTEGRATIONS_ENABLED=false",
         "DD_INTEGRATION_SPARK_ENABLED=true",
-        "DD_SERVICE=myjar",
         "DD_TAGS=_dd.injection.mode:host",
         "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
         "DD_TRACE_AGENT_URL=http://localhost:8126",
@@ -1570,8 +1554,13 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
         "deny_env_glob_specific",
     ],
 )
+@pytest.mark.parametrize("override_skip", [True, False], ids=["override", "no_override"])
 def test_library_requirements_valid_json_skips_injection(
-    library_dockerfile, is_host_deny, build_library_image, assert_apm_telemetry
+    library_dockerfile,
+    is_host_deny,
+    override_skip,
+    build_library_image,
+    assert_apm_telemetry
 ):
     """
     When the requirements.json file is invalid
@@ -1581,17 +1570,15 @@ def test_library_requirements_valid_json_skips_injection(
     env = ["DD_APM_RECEIVER_SOCKET=/var/run/datadog/apm.socket", "DUMMY_VAR=1"]
     cmd = ["dotnet", "app"]
 
+    if override_skip:
+        env.append("DD_INJECT_FORCE=1")
+
     print("Using library dockerfile:")
     print(library_dockerfile)
 
     # Run the command and capture the output
     logs = build_library_image.run(cmd, env=env).decode().strip()
-
-    # Should not have injected
-    # Sort the envs to make the diff more stable and easier to read
     actual_envs = sorted([e for e in logs.split("\n") if not _ignore_envs(e)])
-    expected_envs = ["DUMMY_VAR=1"]
-    assert actual_envs == expected_envs
 
     if is_host_deny:
         reason = "unsupported_host_architecture_combination"
@@ -1600,21 +1587,50 @@ def test_library_requirements_valid_json_skips_injection(
         reason = "unsupported_command_env_argument"
         rule = "deny_rule"
 
-    # Should not have injected
-    assert_apm_telemetry(
-        [
-            {
-                "name": "inject.skip",
-                "tags": [
-                    "language_name:dotnet",
-                    "injector_version:unknown",
-                    "platform:host",
-                    "reason:" + reason,
-                    "rule:" + rule,
-                ],
-            },
-        ]
-    )
+    if override_skip and not is_host_deny:
+        # Should have injected
+        assert_apm_telemetry(
+            [
+                {
+                    "name": "inject.success",
+                    "tags": [
+                        "language_name:dotnet",
+                        "injector_version:unknown",
+                        "platform:host",
+                        "injection_forced:true",
+                        "reason:" + reason,
+                        "rule:" + rule,
+                    ],
+                },
+            ]
+        )
+    else:
+        # Should not have injected
+        # Sort the envs to make the diff more stable and easier to read
+        expected_envs = ["DUMMY_VAR=1"]
+        if override_skip:
+            expected_envs.append("DD_INJECT_FORCE=1")
+
+        expected_envs = sorted(expected_envs)
+
+        assert actual_envs == expected_envs
+
+        assert_apm_telemetry(
+            [
+                {
+                    "name": "inject.skip",
+                    "tags": [
+                        "language_name:dotnet",
+                        "injector_version:unknown",
+                        "platform:host",
+                        "reason:" + reason,
+                        "rule:" + rule,
+                    ],
+                },
+            ]
+        )
+
+
 
 
 @pytest.mark.parametrize(

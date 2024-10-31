@@ -69,52 +69,6 @@ func TestUSM_FindEnvAndService(t *testing.T) {
 			},
 		},
 		{
-			name: "populated_and_cli",
-			u: USMConfigPropsFinder{
-				Logger:            logger,
-				Env:               "prod",
-				GenerateDDService: true,
-			},
-			pi: ProcessInfo{
-				FileName: "/usr/bin/sudo",
-				Args:     []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
-				Envs:     []string{"DD_SERVICE=my_service", "DD_VERSION=1.0"},
-			},
-			props: ConfigProps{
-				Env: "prod",
-				ServiceProps: ServiceProps{
-					DDName:    "my_service",
-					ConfigKey: "my_service",
-				}, Version: "1.0",
-				ProcessProps: ProcessProps{
-					Path: "/usr/bin/sudo",
-					Args: []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
-				},
-			},
-		},
-		{
-			name: "unpopulated_and_cli",
-			u: USMConfigPropsFinder{
-				Logger:            logger,
-				GenerateDDService: true,
-			},
-			pi: ProcessInfo{
-				FileName: "/usr/bin/sudo",
-				Args:     []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
-			},
-			props: ConfigProps{
-				ServiceProps: ServiceProps{
-					DDName:    "myApp",
-					ConfigKey: "myApp",
-				},
-				ProcessProps: ProcessProps{
-					Path: "/usr/bin/sudo",
-					Args: []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
-				},
-				ServiceNameGenerated: true,
-			},
-		},
-		{
 			name: "unpopulated_and_cli_no_generate",
 			u: USMConfigPropsFinder{
 				Logger:            logger,

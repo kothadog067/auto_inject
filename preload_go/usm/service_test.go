@@ -6,10 +6,6 @@
 package usm
 
 import (
-	"archive/zip"
-	"errors"
-	"io/fs"
-	"path"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -17,12 +13,7 @@ import (
 	"go.uber.org/zap"
 )
 
-const (
-	springBootApp = "app/app.jar"
-)
-
 func TestExtractServiceMetadata(t *testing.T) {
-	springBootAppFullPath := createMockSpringBootApp(t)
 	tests := []struct {
 		name                       string
 		cmdline                    []string
@@ -40,27 +31,6 @@ func TestExtractServiceMetadata(t *testing.T) {
 			name:               "blank",
 			cmdline:            []string{""},
 			expectedServiceTag: "",
-		},
-		{
-			name: "single arg executable",
-			cmdline: []string{
-				"./my-server.sh",
-			},
-			expectedServiceTag: "my-server",
-		},
-		{
-			name: "single arg executable with special chars",
-			cmdline: []string{
-				"./-my-server.sh-",
-			},
-			expectedServiceTag: "my-server",
-		},
-		{
-			name: "sudo",
-			cmdline: []string{
-				"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar",
-			},
-			expectedServiceTag: "myApp",
 		},
 		{
 			name: "python flask argument",
@@ -93,42 +63,16 @@ func TestExtractServiceMetadata(t *testing.T) {
 			expectedServiceTag: "hello",
 		},
 		{
-			name: "ruby - td-agent",
-			cmdline: []string{
-				"ruby", "/usr/sbin/td-agent", "--log", "/var/log/td-agent/td-agent.log", "--daemon", "/var/run/td-agent/td-agent.pid",
-			},
-			expectedServiceTag: "td-agent",
-		},
-		{
-			name: "Ruby on Rails with a valid application.rb file",
-			cmdline: []string{
-				"ruby",
-				"bin/rails",
-				"server",
-			},
-			envs:               []string{"PWD=testdata/rails"},
-			expectedServiceTag: "my_http_rails_app_x",
-		},
-		{
-			name: "java using the -jar flag to define the service",
-			cmdline: []string{
-				"java", "-Xmx4000m", "-Xms4000m", "-XX:ReservedCodeCacheSize=256m", "-jar", "/opt/sheepdog/bin/myservice.jar",
-			},
-			expectedServiceTag: "myservice",
-		},
-		{
 			name: "java class name as service",
 			cmdline: []string{
 				"java", "-Xmx4000m", "-Xms4000m", "-XX:ReservedCodeCacheSize=256m", "com.datadog.example.HelloWorld",
 			},
-			expectedServiceTag: "HelloWorld",
 		},
 		{
 			name: "java kafka",
 			cmdline: []string{
 				"java", "-Xmx4000m", "-Xms4000m", "-XX:ReservedCodeCacheSize=256m", "kafka.Kafka",
 			},
-			expectedServiceTag: "Kafka",
 		},
 		{
 			name: "java parsing for org.apache projects with cassandra as the service",
@@ -138,67 +82,12 @@ func TestExtractServiceMetadata(t *testing.T) {
 				"-cp", "/etc/cassandra:/usr/share/cassandra/lib/HdrHistogram-2.1.9.jar:/usr/share/cassandra/lib/cassandra-driver-core-3.0.1-shaded.jar",
 				"org.apache.cassandra.service.CassandraDaemon",
 			},
-			expectedServiceTag: "cassandra",
 		},
 		{
 			name: "java space in java executable path",
 			cmdline: []string{
 				"/home/dd/my java dir/java", "com.dog.cat",
 			},
-			expectedServiceTag: "cat",
-		}, {
-			name: "node js with package.json not present",
-			cmdline: []string{
-				"/usr/bin/node",
-				"--require",
-				"/private/node-patches_legacy/register.js",
-				"--preserve-symlinks-main",
-				"--",
-				"/somewhere/index.js",
-			},
-			expectedServiceTag: "",
-		},
-		{
-			name: "node js with a broken package.json",
-			cmdline: []string{
-				"/usr/bin/node",
-				"./testdata/inner/index.js",
-			},
-			expectedServiceTag: "",
-		},
-		{
-			name: "node js with a valid package.json",
-			cmdline: []string{
-				"/usr/bin/node",
-				"--require",
-				"/private/node-patches_legacy/register.js",
-				"--preserve-symlinks-main",
-				"--",
-				"./testdata/index.js",
-			},
-			expectedServiceTag: "my-awesome-package",
-		},
-		{
-			name: "node js with a valid nested package.json and cwd",
-			cmdline: []string{
-				"/usr/bin/node",
-				"--require",
-				"/private/node-patches_legacy/register.js",
-				"--preserve-symlinks-main",
-				"--",
-				"index.js",
-			},
-			envs:               []string{"PWD=testdata/deep"}, // it's relative but it's ok for testing purposes
-			expectedServiceTag: "my-awesome-package",
-		},
-		{
-			name: "spring boot default options",
-			cmdline: []string{
-				"java",
-				"-jar",
-				springBootAppFullPath,
-			},
-			expectedServiceTag: "default-app",
 		},
 		{
 			name: "wildfly 18 standalone",
@@ -224,8 +113,6 @@ func TestExtractServiceMetadata(t *testing.T) {
 				"org.jboss.as.standalone",
 				"-Djboss.home.dir=testdata/jboss",
 				"-Djboss.server.base.dir=testdata/jboss/standalone"},
-			expectedServiceTag:         "jboss-modules",
-			expectedAdditionalServices: []string{"my-jboss-webapp", "some_context_root", "web3"},
 		},
 		{
 			name: "wildfly 18 domain",
@@ -254,8 +141,6 @@ func TestExtractServiceMetadata(t *testing.T) {
 				"-mp",
 				"testdata/jboss/modules",
 				"org.jboss.as.server"},
-			expectedServiceTag:         "jboss-modules",
-			expectedAdditionalServices: []string{"web3", "web4"},
 		},
 		{
 			name: "weblogic 12",
@@ -272,17 +157,13 @@ func TestExtractServiceMetadata(t *testing.T) {
 				"-Dwls.home=/u01/oracle/wlserver/server",
 				"-Dweblogic.home=/u01/oracle/wlserver/server",
 				"weblogic.Server"},
-			envs:                       []string{"PWD=testdata/weblogic"},
-			expectedServiceTag:         "Server",
-			expectedAdditionalServices: []string{"my_context", "sample4", "some_context_root"},
+			envs: []string{"PWD=testdata/weblogic"},
 		},
 		{
 			name: "java with dd_service as system property",
 			cmdline: []string{
 				"/usr/bin/java", "-Ddd.service=custom", "-jar", "app.jar",
 			},
-			expectedServiceTag: "custom",
-			fromDDService:      true,
 		},
 		{
 			name: "Tomcat 10.X",
@@ -306,80 +187,6 @@ func TestExtractServiceMetadata(t *testing.T) {
 				"org.apache.catalina.startup.Bootstrap",
 				"start",
 			},
-			expectedServiceTag:         "catalina",
-			expectedAdditionalServices: []string{"app2", "custom"},
-		},
-		{
-			name: "dotnet cmd with dll",
-			cmdline: []string{
-				"/usr/bin/dotnet", "./myservice.dll",
-			},
-			expectedServiceTag: "myservice",
-		},
-		{
-			name: "dotnet cmd with dll and options",
-			cmdline: []string{
-				"/usr/bin/dotnet", "-v", "--", "/app/lib/myservice.dll",
-			},
-			expectedServiceTag: "myservice",
-		},
-		{
-			name: "dotnet cmd with unrecognized options",
-			cmdline: []string{
-				"/usr/bin/dotnet", "run", "--project", "./projects/proj1/proj1.csproj",
-			},
-		},
-		{
-			name: "PHP Laravel",
-			cmdline: []string{
-				"php",
-				"artisan",
-				"serve",
-			},
-			expectedServiceTag: "laravel",
-		},
-		{
-			name: "Plain PHP with INI",
-			cmdline: []string{
-				"php",
-				"-ddatadog.service=foo",
-				"swoole-server.php",
-			},
-			expectedServiceTag: "foo",
-		},
-		{
-			name: "PHP with version number",
-			cmdline: []string{
-				"php8.3",
-				"artisan",
-				"migrate:fresh",
-			},
-			expectedServiceTag: "laravel",
-		},
-		{
-			name: "PHP with two-digit version number",
-			cmdline: []string{
-				"php8.10",
-				"artisan",
-				"migrate:fresh",
-			},
-			expectedServiceTag: "laravel",
-		},
-		{
-			name: "PHP-FPM shouldn't trigger php parsing",
-			cmdline: []string{
-				"php-fpm",
-				"artisan",
-			},
-			expectedServiceTag: "php-fpm",
-		},
-		{
-			name: "PHP-FPM with version number shouldn't trigger php parsing",
-			cmdline: []string{
-				"php8.1-fpm",
-				"artisan",
-			},
-			expectedServiceTag: "php8",
 		},
 		{
 			name:               "DD_SERVICE_set_manually",
@@ -493,71 +300,4 @@ func TestExtractServiceMetadata(t *testing.T) {
 			}
 		})
 	}
-}
-
-func writeFile(writer *zip.Writer, name string, content string) error {
-	w, err := writer.Create(name)
-	if err != nil {
-		return err
-	}
-	_, err = w.Write([]byte(content))
-	return err
-}
-
-type chainedFS struct {
-	chain []fs.FS
-}
-
-func (c chainedFS) Open(name string) (fs.File, error) {
-	var err error
-	for _, current := range c.chain {
-		var f fs.File
-		f, err = current.Open(name)
-		if err == nil {
-			return f, nil
-		}
-	}
-	return nil, err
-}
-
-func (c chainedFS) Sub(dir string) (fs.FS, error) {
-	for _, current := range c.chain {
-		if sub, ok := current.(fs.SubFS); ok {
-			return sub.Sub(dir)
-		}
-	}
-	return nil, errors.New("no suitable SubFS in the chain")
-}
-
-type shadowFS struct {
-	filesystem fs.FS
-	parent     fs.FS
-	globs      []string
-}
-
-func (s shadowFS) Open(name string) (fs.File, error) {
-	var fsys fs.FS
-	if s.parent != nil {
-		fsys = s.parent
-	} else {
-		fsys = s.filesystem
-	}
-	for _, current := range s.globs {
-		ok, err := path.Match(current, name)
-		if err != nil {
-			return nil, err
-		}
-		if ok {
-			return nil, fs.ErrNotExist
-		}
-	}
-	return fsys.Open(name)
-}
-
-func (s shadowFS) Sub(dir string) (fs.FS, error) {
-	fsys, err := fs.Sub(s.filesystem, dir)
-	if err != nil {
-		return nil, err
-	}
-	return shadowFS{filesystem: fsys, parent: s}, nil
 }
