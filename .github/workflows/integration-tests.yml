@@ -20,6 +20,18 @@ jobs:
         - uses: actions/setup-python@v5
           with:
             python-version: '3.12'
+          with:
+            fp_api_key: ${{ secrets.FP_API_KEY }}
         - run: pip install -r requirements.txt
         # Run the tests in parallel. n=4 CPU cores are used.
-        - run: pytest -v -n 4
+        - run: pytest -v -n 4 --json-report --json-report-file report.json
+        - run: |
+            cd pytest-report-transform
+            go build -o ../pytest-report-transform
+            cd ..
+            ## TODO: match OS to actual github runner and don't hardcode.
+            ./pytest-report-transform -env PR -os Ubuntu_22 -f report.json -o payload.json
+            curl -vv -X POST 'https://dd-feature-parity-dev.azurewebsites.net/import/sharedtests' \
+            -H'Content-Type: application/json; charset=utf-8' \
+            -H"FP_API_KEY: ${FP_API_KEY}" \
+            --data-binary @- <payload.json

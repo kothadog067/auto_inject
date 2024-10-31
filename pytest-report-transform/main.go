@@ -70,9 +70,9 @@ type DashTestCase struct {
 type DashTestRun struct {
 	RunURL             string               `json:"runUrl"`             // URL of the CI job this run represents, so it can be linked to from the dashboard.
 	RunDate            float64              `json:"runDate"`            // Same weird pytest date float.
-	Environment        string               `json:"environment"`        // Where is this run? Probably things like "local", "CI", etc.
+	Environment        string               `json:"environment"`        // The type of artifact being tested, e.g. "prod", "dev", "local"
 	TestSource         string               `json:"testSource"`         // Human-readable word describing the repo, e.g. "auto_inject"
-	Language           []string             `json:"language"`           // List of languages this test covers. One or more must be specified.
+	Languages          []string             `json:"languages"`          // List of languages this test covers. One or more must be specified.
 	Variant            string               `json:"variant"`            // String used to form the unique id for a test run. Sort of system_tests-specific, we'll probably just use "default" always.
 	Scenario           string               `json:"scenario"`           // Like Variant above, this helps form the unique id of the run, and is sort of system_tests-specific. We may use this if tests can run in multiple environments, e.g. container vs host-based. Otherwise "default" is fine.
 	TestedDependencies []DashRunDependency  `json:"testedDependencies"` // List of dependencies we used in this run.
@@ -87,7 +87,7 @@ const TestSource = "auto_inject"
 const Variant = "default"
 
 // Scenario is the hard-coded Scenario field in the outgoing payload. See DashTestRun.Scenario.
-const Scenario = "default"
+const Scenario = "single-step-injection"
 
 var infile = flag.String("f", "", "If provided, read the specified file as input. Otherwise, read stdin.")
 var outfile = flag.String("o", "", "If provided, write output to the specified file. Otherwise, write to stdout.")
@@ -150,7 +150,7 @@ func transformPyTestRun(r *PyTestRun, deps []DashRunDependency, cfg DashRunConfi
 		// tests or the pytest-json file into language-specific groups.
 		//
 		// "golang" is just a placeholder to get off and running with.
-		Language:           []string{"golang"},
+		Languages:          []string{"golang"},
 		Variant:            variant,
 		Scenario:           scenario,
 		TestedDependencies: deps,
@@ -162,8 +162,8 @@ func transformPyTestRun(r *PyTestRun, deps []DashRunDependency, cfg DashRunConfi
 			Path:        t.NodeID,
 			LineNumber:  t.LineNO,
 			Outcome:     t.Outcome,
-			Details:     "",  // TODO (link to Jira tickets)
-			Features:    nil, // TODO (can we use features for "requirements" instead of jira?
+			Details:     "",      // TODO (link to Jira tickets)
+			Features:    []int{}, // TODO (can we use features for "requirements" instead of jira?
 			Description: "empty",
 		}
 		dtr.Tests = append(dtr.Tests, dtc)
