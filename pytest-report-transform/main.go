@@ -88,7 +88,6 @@ const Variant = "default"
 const Scenario = "single-step-injection"
 
 var infile = flag.String("f", "", "If provided, read the specified file as input. Otherwise, read stdin.")
-var outfile = flag.String("o", "", "If provided, write output to the specified file. Otherwise, write to stdout.")
 var environment = flag.String("env", "unknown", "Specifies the environment field in the test run. Should be things like \"local\" or \"CI\".")
 var url = flag.String("url", "", "When running in CI, pass the url to the job for the run.")
 var operatingSystem = flag.String("os", "unknown", "The operating system under which the run was performed. e.g. \"Ubuntu_22\"")
@@ -107,15 +106,6 @@ func main() {
 		}
 		defer inf.Close()
 		in = inf
-	}
-	if *outfile != "" {
-		of, err := os.Open(*outfile)
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "Failed to open %v: %v", *outfile, err)
-			os.Exit(1)
-		}
-		defer of.Close()
-		out = of
 	}
 
 	// decode the pytest input
