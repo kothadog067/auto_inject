@@ -27,10 +27,10 @@ jobs:
             FP_API_KEY: ${{ secrets.FP_API_KEY }}
           run: |
             cd pytest-report-transform
-            go build -o ../pytest-report-transform
+            go build
             cd ..
             ## TODO: match OS to actual github runner and don't hardcode.
-            ./pytest-report-transform -env PR -os Ubuntu_22 -f report.json -o payload.json
+            ./pytest-report-transform/pytest-report-transform -env PR -os Ubuntu_22 -f report.json -o payload.json
             curl -vv -X POST 'https://dd-feature-parity-dev.azurewebsites.net/import/sharedtests' \
             -H'Content-Type: application/json; charset=utf-8' \
             -H"FP_API_KEY: ${FP_API_KEY}" \
