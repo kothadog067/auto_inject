@@ -5,14 +5,18 @@ onboarding_tests_installer:
   extends: .base_job_onboarding
   stage: shared-pipeline
   needs: [ oci-internal-test-ecr-publish ]
+  variables:
+    SCENARIO: INSTALLER_AUTO_INJECTION
+    DD_INSTALLER_INJECTOR_VERSION: pipeline-${CI_PIPELINE_ID}
+    USE_DEFAULT_VMS: "True"
   rules:
     - if: $SKIP_SHARED_PIPELINE == "true"
       when: never
     - when: on_success
       allow_failure: false
-  variables:
-    SCENARIO: INSTALLER_AUTO_INJECTION
-    DD_INSTALLER_INJECTOR_VERSION: pipeline-${CI_PIPELINE_ID}
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'
+      variables:
+        USE_DEFAULT_VMS: "All"  # For releases, run all vms
   parallel:
       matrix:
         - TEST_LIBRARY: [java]
@@ -50,20 +54,24 @@ onboarding_tests_installer:
     #TODO: remove this line when the branch is merged.
     - git checkout robertomonteromiguel/onboarding_enable_ga_vms_v2
     - ./build.sh -i runner
-    - timeout 3600s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws --vm-default-vms All
+    - timeout 3600s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws --vm-default-vms ${USE_DEFAULT_VMS}
 
 onboarding_tests_not_supported_lang_version:
   extends: .base_job_onboarding
   stage: shared-pipeline
   needs: [ oci-internal-test-ecr-publish ]
+  variables:
+    SCENARIO: INSTALLER_NOT_SUPPORTED_AUTO_INJECTION
+    DD_INSTALLER_INJECTOR_VERSION: pipeline-${CI_PIPELINE_ID}
+    USE_DEFAULT_VMS: "True"
   rules:
     - if: $SKIP_SHARED_PIPELINE == "true"
       when: never
     - when: on_success
       allow_failure: false
-  variables:
-    SCENARIO: INSTALLER_NOT_SUPPORTED_AUTO_INJECTION
-    DD_INSTALLER_INJECTOR_VERSION: pipeline-${CI_PIPELINE_ID}
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'
+      variables:
+        USE_DEFAULT_VMS: "All"  # For releases, run all vms
   parallel:
       matrix:
         - TEST_LIBRARY: [php]
@@ -76,7 +84,7 @@ onboarding_tests_not_supported_lang_version:
     - cd system-tests
     - git checkout robertomonteromiguel/onboarding_enable_ga_vms_v2
     - ./build.sh -i runner
-    - timeout 3600s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws --vm-default-vms All
+    - timeout 3600s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws --vm-default-vms ${USE_DEFAULT_VMS}
 
 onboarding_tests_lang_runtimes_matrix:
   extends: .base_job_onboarding
@@ -110,13 +118,17 @@ onboarding_tests_chaos:
   extends: .base_job_onboarding
   stage: shared-pipeline
   needs: [ oci-internal-test-ecr-publish ]
+  variables:
+    DD_INSTALLER_INJECTOR_VERSION: pipeline-${CI_PIPELINE_ID}
+    USE_DEFAULT_VMS: "True"
   rules:
     - if: $SKIP_SHARED_PIPELINE == "true"
       when: never
     - when: on_success
       allow_failure: false
-  variables:
-    DD_INSTALLER_INJECTOR_VERSION: pipeline-${CI_PIPELINE_ID}
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'
+      variables:
+        USE_DEFAULT_VMS: "All"  # For releases, run all vms
   parallel:
       matrix:
         - TEST_LIBRARY: [nodejs, java, python, dotnet, ruby, php]
@@ -127,7 +139,7 @@ onboarding_tests_chaos:
     - cd system-tests
     - git checkout robertomonteromiguel/onboarding_enable_ga_vms_v2
     - ./build.sh -i runner
-    - timeout 3600s ./run.sh $SCENARIO --vm-weblog test-app-${TEST_LIBRARY} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws --vm-default-vms All
+    - timeout 3600s ./run.sh $SCENARIO --vm-weblog test-app-${TEST_LIBRARY} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws --vm-default-vms ${USE_DEFAULT_VMS}
 
 # disable kubernetes inject tests because they don't make sense for this repo
 onboarding_tests_k8s_injection:
