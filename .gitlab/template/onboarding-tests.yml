@@ -50,7 +50,7 @@ onboarding_tests_installer:
     #TODO: remove this line when the branch is merged.
     - git checkout robertomonteromiguel/onboarding_enable_ga_vms_v2
     - ./build.sh -i runner
-    - timeout 3600s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws
+    - timeout 3600s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws --vm-default-vms All
 
 onboarding_tests_not_supported_lang_version:
   extends: .base_job_onboarding
@@ -76,7 +76,7 @@ onboarding_tests_not_supported_lang_version:
     - cd system-tests
     - git checkout robertomonteromiguel/onboarding_enable_ga_vms_v2
     - ./build.sh -i runner
-    - timeout 3600s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws
+    - timeout 3600s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws --vm-default-vms All
 
 onboarding_tests_lang_runtimes_matrix:
   extends: .base_job_onboarding
@@ -104,7 +104,7 @@ onboarding_tests_lang_runtimes_matrix:
     - cd system-tests
     - git checkout robertomonteromiguel/onboarding_enable_ga_vms_v2
     - ./build.sh -i runner
-    - timeout 3600s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws --vm-only-branch ubuntu24
+    - timeout 3600s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws --vm-only-branch ubuntu24 
 
 onboarding_tests_chaos:
   extends: .base_job_onboarding
@@ -127,7 +127,7 @@ onboarding_tests_chaos:
     - cd system-tests
     - git checkout robertomonteromiguel/onboarding_enable_ga_vms_v2
     - ./build.sh -i runner
-    - timeout 3600s ./run.sh $SCENARIO --vm-weblog test-app-${TEST_LIBRARY} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws
+    - timeout 3600s ./run.sh $SCENARIO --vm-weblog test-app-${TEST_LIBRARY} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws --vm-default-vms All
 
 # disable kubernetes inject tests because they don't make sense for this repo
 onboarding_tests_k8s_injection:
