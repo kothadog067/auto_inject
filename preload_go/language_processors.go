@@ -409,10 +409,21 @@ func (Python) Name() string {
 
 func (p Python) Match(_ ConfigProps, pi ProcessInfo) bool {
 	baseName := filepath.Base(pi.FileName)
+	// I'm not proud of this fix!
+	version_ix := -1
 	if strings.HasPrefix(baseName, "python") {
-		suffix := baseName[6:]
+		version_ix = len("python")
+	}
+
+	if strings.HasPrefix(baseName, "platform-python") {
+		version_ix = len("platform-python")
+	}
+
+	if version_ix >= 0 {
+		suffix := baseName[version_ix:]
 		return validVersion(suffix)
 	}
+
 	return false
 }
 

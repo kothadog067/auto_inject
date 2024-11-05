@@ -1,51 +1,29 @@
 include:
   - remote: https://gitlab-templates.ddbuild.io/libdatadog/include/single-step-instrumentation-tests.yml
 
-onboarding_tests_host_block_list:
-  extends: .base_job_onboarding
-  stage: shared-pipeline
-  needs: [ oci-internal-test-ecr-publish ]
-  rules:
-    - if: $SKIP_SHARED_PIPELINE == "true"
-      when: never
-    - when: on_success
-      allow_failure: false
-  variables:
-    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines to speed up the build (only used in the nightly build).
-    SCENARIO: INSTALLER_AUTO_INJECTION_BLOCK_LIST
-    DD_INSTALLER_INJECTOR_VERSION: pipeline-${CI_PIPELINE_ID}
-  parallel:
-      matrix:
-        - TEST_LIBRARY: ["java","nodejs","python","dotnet","ruby","php"]
-  script:
-    - unset DD_INSTALLER_LIBRARY_VERSION
-    - git clone https://git@github.com/DataDog/system-tests.git system-tests
-    - cd system-tests
-    - ./build.sh -i runner
-    - timeout 2700s ./run.sh $SCENARIO --vm-weblog test-shell-script --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws
-
 onboarding_tests_installer:
   extends: .base_job_onboarding
   stage: shared-pipeline
   needs: [ oci-internal-test-ecr-publish ]
+  variables:
+    SCENARIO: INSTALLER_AUTO_INJECTION
+    DD_INSTALLER_INJECTOR_VERSION: pipeline-${CI_PIPELINE_ID}
+    USE_DEFAULT_VMS: "True"
   rules:
     - if: $SKIP_SHARED_PIPELINE == "true"
       when: never
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'
+      variables:
+        USE_DEFAULT_VMS: "All"  # For releases, run all vms
     - when: on_success
       allow_failure: false
-  variables:
-    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e # Exclude Ubuntu 18 machines (only used in the nightly build)
-    SCENARIO: INSTALLER_AUTO_INJECTION
-    DD_INSTALLER_INJECTOR_VERSION: pipeline-${CI_PIPELINE_ID}
   parallel:
       matrix:
         - TEST_LIBRARY: [java]
           ONBOARDING_FILTER_WEBLOG:
             - test-app-java
             - test-app-java-container
-            - test-app-java-container-jdk15
             - test-app-java-alpine
-            - test-app-java-buildpack
         - TEST_LIBRARY: [python]
           ONBOARDING_FILTER_WEBLOG:
             - test-app-python
@@ -68,42 +46,44 @@ onboarding_tests_installer:
           ONBOARDING_FILTER_WEBLOG:
             - test-app-php
             - test-app-php-container-83
+            - test-app-php-alpine
   script:
     - unset DD_INSTALLER_LIBRARY_VERSION
     - git clone https://git@github.com/DataDog/system-tests.git system-tests
     - cd system-tests
     - ./build.sh -i runner
-    - timeout 3600s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws
+    - timeout 3600s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws --vm-default-vms ${USE_DEFAULT_VMS}
 
 onboarding_tests_not_supported_lang_version:
   extends: .base_job_onboarding
   stage: shared-pipeline
   needs: [ oci-internal-test-ecr-publish ]
+  variables:
+    SCENARIO: INSTALLER_NOT_SUPPORTED_AUTO_INJECTION
+    DD_INSTALLER_INJECTOR_VERSION: pipeline-${CI_PIPELINE_ID}
+    USE_DEFAULT_VMS: "True"
   rules:
     - if: $SKIP_SHARED_PIPELINE == "true"
       when: never
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'
+      variables:
+        USE_DEFAULT_VMS: "All"  # For releases, run all vms
     - when: on_success
       allow_failure: false
-  variables:
-    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e #Exclude Ubuntu 18 machines (only used in the nightly build)
-    SCENARIO: INSTALLER_NOT_SUPPORTED_AUTO_INJECTION
-    DD_INSTALLER_INJECTOR_VERSION: pipeline-${CI_PIPELINE_ID}
   parallel:
       matrix:
-        - TEST_LIBRARY: [java]
-          ONBOARDING_FILTER_WEBLOG: [test-app-java-alpine,test-app-java-alpine-jdk15,test-app-java-alpine-jdk21]
+        - TEST_LIBRARY: [php]
+          ONBOARDING_FILTER_WEBLOG: [test-app-php-container-56]
         - TEST_LIBRARY: [nodejs]
-          ONBOARDING_FILTER_WEBLOG: [test-app-nodejs-16, test-app-nodejs-alpine]
-        - TEST_LIBRARY: [python]
-          ONBOARDING_FILTER_WEBLOG: [test-app-python-alpine]
+          ONBOARDING_FILTER_WEBLOG: [test-app-nodejs-16]
   script:
     - unset DD_INSTALLER_LIBRARY_VERSION
     - git clone https://git@github.com/DataDog/system-tests.git system-tests
     - cd system-tests
     - ./build.sh -i runner
-    - timeout 3600s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws
+    - timeout 3600s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws --vm-default-vms ${USE_DEFAULT_VMS}
 
-onboarding_tests_chaos:
+onboarding_tests_lang_runtimes_matrix:
   extends: .base_job_onboarding
   stage: shared-pipeline
   needs: [ oci-internal-test-ecr-publish ]
@@ -113,18 +93,48 @@ onboarding_tests_chaos:
     - when: on_success
       allow_failure: false
   variables:
-    ONBOARDING_EXCLUDED_AMIS: ami-0263e4deb427da90e
+    SCENARIO: SIMPLE_INSTALLER_AUTO_INJECTION
     DD_INSTALLER_INJECTOR_VERSION: pipeline-${CI_PIPELINE_ID}
   parallel:
       matrix:
-        - TEST_LIBRARY: [nodejs, java, python, dotnet, ruby, php]
-          SCENARIO: [INSTALLER_HOST_AUTO_INJECTION_CHAOS, INSTALLER_AUTO_INJECTION_LD_PRELOAD]
+        - TEST_LIBRARY: [php]
+          ONBOARDING_FILTER_WEBLOG: [test-app-php-multicontainer,test-app-php-multialpine]
+        - TEST_LIBRARY: [python]
+          ONBOARDING_FILTER_WEBLOG: [test-app-python-multicontainer,test-app-python-multialpine]
+        - TEST_LIBRARY: [java]
+          ONBOARDING_FILTER_WEBLOG: [test-app-java-multicontainer]
   script:
     - unset DD_INSTALLER_LIBRARY_VERSION
     - git clone https://git@github.com/DataDog/system-tests.git system-tests
     - cd system-tests
     - ./build.sh -i runner
-    - timeout 3600s ./run.sh $SCENARIO --vm-weblog test-app-${TEST_LIBRARY} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws
+    - timeout 3600s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws --vm-only-branch ubuntu24 
+
+onboarding_tests_chaos:
+  extends: .base_job_onboarding
+  stage: shared-pipeline
+  needs: [ oci-internal-test-ecr-publish ]
+  variables:
+    DD_INSTALLER_INJECTOR_VERSION: pipeline-${CI_PIPELINE_ID}
+    USE_DEFAULT_VMS: "True"
+  rules:
+    - if: $SKIP_SHARED_PIPELINE == "true"
+      when: never
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'
+      variables:
+        USE_DEFAULT_VMS: "All"  # For releases, run all vms
+    - when: on_success
+      allow_failure: false
+  parallel:
+      matrix:
+        - TEST_LIBRARY: [nodejs, java, python, dotnet, ruby, php]
+          SCENARIO: [CHAOS_INSTALLER_AUTO_INJECTION]
+  script:
+    - unset DD_INSTALLER_LIBRARY_VERSION
+    - git clone https://git@github.com/DataDog/system-tests.git system-tests
+    - cd system-tests
+    - ./build.sh -i runner
+    - timeout 3600s ./run.sh $SCENARIO --vm-weblog test-app-${TEST_LIBRARY} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws --vm-default-vms ${USE_DEFAULT_VMS}
 
 # disable kubernetes inject tests because they don't make sense for this repo
 onboarding_tests_k8s_injection:

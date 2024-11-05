@@ -1104,6 +1104,11 @@ func TestPython_Match(t *testing.T) {
 			result:   true,
 		},
 		{
+			name:     "platform-python full path with major/minor",
+			execName: "/usr/bin/platform-python3.11",
+			result:   true,
+		},
+		{
 			name:     "python postfix",
 			execName: "/usr/bin/something_python",
 			result:   false,

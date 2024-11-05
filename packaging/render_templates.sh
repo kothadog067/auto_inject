@@ -1,16 +1,5 @@
 #!/bin/bash
 
 mkdir -p generated
-
-# Replace variables in templates
-templates=( ld.so.preload daemon.json )
-
-for template in "${templates[@]}"
-do
-  sed -e "s|BINARY_INSTALL_PATH_PLACEHOLDER|$BINARY_INSTALL_PATH|g" "$template.template" | \
-  sed -e "s|DOGSTATSD_SOCKET_PATH_PLACEHOLDER|$DOGSTATSD_SOCKET_PATH|g" | \
-  sed -e "s|UNIX_DOMAIN_SOCKET_PATH_DIR_PLACEHOLDER|$UNIX_DOMAIN_SOCKET_PATH_DIR|g" | \
-  sed -e "s|UNIX_DOMAIN_SOCKET_PATH_PLACEHOLDER|$UNIX_DOMAIN_SOCKET_PATH|g" > "generated/$template"
-
-  chmod +x "generated/$template"
-done
+sed -e "s|BINARY_INSTALL_PATH_PLACEHOLDER|$BINARY_INSTALL_PATH|g" "ld.so.preload.template" > "generated/ld.so.preload"
+chmod +x "generated/ld.so.preload"

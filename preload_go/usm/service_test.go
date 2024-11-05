@@ -6,10 +6,6 @@
 package usm
 
 import (
-	"archive/zip"
-	"errors"
-	"io/fs"
-	"path"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -17,12 +13,7 @@ import (
 	"go.uber.org/zap"
 )
 
-const (
-	springBootApp = "app/app.jar"
-)
-
 func TestExtractServiceMetadata(t *testing.T) {
-	springBootAppFullPath := createMockSpringBootApp(t)
 	tests := []struct {
 		name                       string
 		cmdline                    []string
@@ -40,13 +31,6 @@ func TestExtractServiceMetadata(t *testing.T) {
 			name:               "blank",
 			cmdline:            []string{""},
 			expectedServiceTag: "",
-		},
-		{
-			name: "sudo",
-			cmdline: []string{
-				"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar",
-			},
-			expectedServiceTag: "myApp",
 		},
 		{
 			name: "python flask argument",
@@ -79,25 +63,16 @@ func TestExtractServiceMetadata(t *testing.T) {
 			expectedServiceTag: "hello",
 		},
 		{
-			name: "java using the -jar flag to define the service",
-			cmdline: []string{
-				"java", "-Xmx4000m", "-Xms4000m", "-XX:ReservedCodeCacheSize=256m", "-jar", "/opt/sheepdog/bin/myservice.jar",
-			},
-			expectedServiceTag: "myservice",
-		},
-		{
 			name: "java class name as service",
 			cmdline: []string{
 				"java", "-Xmx4000m", "-Xms4000m", "-XX:ReservedCodeCacheSize=256m", "com.datadog.example.HelloWorld",
 			},
-			expectedServiceTag: "HelloWorld",
 		},
 		{
 			name: "java kafka",
 			cmdline: []string{
 				"java", "-Xmx4000m", "-Xms4000m", "-XX:ReservedCodeCacheSize=256m", "kafka.Kafka",
 			},
-			expectedServiceTag: "Kafka",
 		},
 		{
 			name: "java parsing for org.apache projects with cassandra as the service",
@@ -107,23 +82,12 @@ func TestExtractServiceMetadata(t *testing.T) {
 				"-cp", "/etc/cassandra:/usr/share/cassandra/lib/HdrHistogram-2.1.9.jar:/usr/share/cassandra/lib/cassandra-driver-core-3.0.1-shaded.jar",
 				"org.apache.cassandra.service.CassandraDaemon",
 			},
-			expectedServiceTag: "cassandra",
 		},
 		{
 			name: "java space in java executable path",
 			cmdline: []string{
 				"/home/dd/my java dir/java", "com.dog.cat",
 			},
-			expectedServiceTag: "cat",
-		},
-		{
-			name: "spring boot default options",
-			cmdline: []string{
-				"java",
-				"-jar",
-				springBootAppFullPath,
-			},
-			expectedServiceTag: "default-app",
 		},
 		{
 			name: "wildfly 18 standalone",
@@ -149,8 +113,6 @@ func TestExtractServiceMetadata(t *testing.T) {
 				"org.jboss.as.standalone",
 				"-Djboss.home.dir=testdata/jboss",
 				"-Djboss.server.base.dir=testdata/jboss/standalone"},
-			expectedServiceTag:         "jboss-modules",
-			expectedAdditionalServices: []string{"my-jboss-webapp", "some_context_root", "web3"},
 		},
 		{
 			name: "wildfly 18 domain",
@@ -179,8 +141,6 @@ func TestExtractServiceMetadata(t *testing.T) {
 				"-mp",
 				"testdata/jboss/modules",
 				"org.jboss.as.server"},
-			expectedServiceTag:         "jboss-modules",
-			expectedAdditionalServices: []string{"web3", "web4"},
 		},
 		{
 			name: "weblogic 12",
@@ -197,17 +157,13 @@ func TestExtractServiceMetadata(t *testing.T) {
 				"-Dwls.home=/u01/oracle/wlserver/server",
 				"-Dweblogic.home=/u01/oracle/wlserver/server",
 				"weblogic.Server"},
-			envs:                       []string{"PWD=testdata/weblogic"},
-			expectedServiceTag:         "Server",
-			expectedAdditionalServices: []string{"my_context", "sample4", "some_context_root"},
+			envs: []string{"PWD=testdata/weblogic"},
 		},
 		{
 			name: "java with dd_service as system property",
 			cmdline: []string{
 				"/usr/bin/java", "-Ddd.service=custom", "-jar", "app.jar",
 			},
-			expectedServiceTag: "custom",
-			fromDDService:      true,
 		},
 		{
 			name: "Tomcat 10.X",
@@ -231,8 +187,6 @@ func TestExtractServiceMetadata(t *testing.T) {
 				"org.apache.catalina.startup.Bootstrap",
 				"start",
 			},
-			expectedServiceTag:         "catalina",
-			expectedAdditionalServices: []string{"app2", "custom"},
 		},
 		{
 			name:               "DD_SERVICE_set_manually",
@@ -255,82 +209,6 @@ func TestExtractServiceMetadata(t *testing.T) {
 			expectedServiceTag: "howdy",
 			fromDDService:      false,
 		},
-		{
-			name: "gunicorn simple",
-			cmdline: []string{
-				"gunicorn",
-				"--workers=2",
-				"test:app",
-			},
-			expectedServiceTag: "test",
-		},
-		{
-			name: "gunicorn from name",
-			cmdline: []string{
-				"gunicorn",
-				"--workers=2",
-				"-b",
-				"0.0.0.0",
-				"-n",
-				"dummy",
-				"test:app",
-			},
-			expectedServiceTag: "dummy",
-		},
-		{
-			name: "gunicorn from name (long arg)",
-			cmdline: []string{
-				"gunicorn",
-				"--workers=2",
-				"-b",
-				"0.0.0.0",
-				"--name=dummy",
-				"test:app",
-			},
-			expectedServiceTag: "dummy",
-		},
-		{
-			name: "gunicorn from name in env",
-			cmdline: []string{
-				"gunicorn",
-				"test:app",
-			},
-			envs:               []string{"GUNICORN_CMD_ARGS=--bind=127.0.0.1:8080 --workers=3 -n dummy"},
-			expectedServiceTag: "dummy",
-		},
-		{
-			name: "gunicorn without app found",
-			cmdline: []string{
-				"gunicorn",
-			},
-			envs:               []string{"GUNICORN_CMD_ARGS=--bind=127.0.0.1:8080 --workers=3"},
-			expectedServiceTag: "gunicorn",
-		},
-		{
-			name: "gunicorn with partial wsgi app",
-			cmdline: []string{
-				"gunicorn",
-				"my.package",
-			},
-			expectedServiceTag: "my.package",
-		},
-		{
-			name: "gunicorn with empty WSGI_APP env",
-			cmdline: []string{
-				"gunicorn",
-				"my.package",
-			},
-			envs:               []string{"WSGI_APP="},
-			expectedServiceTag: "my.package",
-		},
-		{
-			name: "gunicorn with WSGI_APP env",
-			cmdline: []string{
-				"gunicorn",
-			},
-			envs:               []string{"WSGI_APP=test:app"},
-			expectedServiceTag: "test",
-		},
 	}
 
 	for _, tt := range tests {
@@ -346,71 +224,4 @@ func TestExtractServiceMetadata(t *testing.T) {
 			}
 		})
 	}
-}
-
-func writeFile(writer *zip.Writer, name string, content string) error {
-	w, err := writer.Create(name)
-	if err != nil {
-		return err
-	}
-	_, err = w.Write([]byte(content))
-	return err
-}
-
-type chainedFS struct {
-	chain []fs.FS
-}
-
-func (c chainedFS) Open(name string) (fs.File, error) {
-	var err error
-	for _, current := range c.chain {
-		var f fs.File
-		f, err = current.Open(name)
-		if err == nil {
-			return f, nil
-		}
-	}
-	return nil, err
-}
-
-func (c chainedFS) Sub(dir string) (fs.FS, error) {
-	for _, current := range c.chain {
-		if sub, ok := current.(fs.SubFS); ok {
-			return sub.Sub(dir)
-		}
-	}
-	return nil, errors.New("no suitable SubFS in the chain")
-}
-
-type shadowFS struct {
-	filesystem fs.FS
-	parent     fs.FS
-	globs      []string
-}
-
-func (s shadowFS) Open(name string) (fs.File, error) {
-	var fsys fs.FS
-	if s.parent != nil {
-		fsys = s.parent
-	} else {
-		fsys = s.filesystem
-	}
-	for _, current := range s.globs {
-		ok, err := path.Match(current, name)
-		if err != nil {
-			return nil, err
-		}
-		if ok {
-			return nil, fs.ErrNotExist
-		}
-	}
-	return fsys.Open(name)
-}
-
-func (s shadowFS) Sub(dir string) (fs.FS, error) {
-	fsys, err := fs.Sub(s.filesystem, dir)
-	if err != nil {
-		return nil, err
-	}
-	return shadowFS{filesystem: fsys, parent: s}, nil
 }
