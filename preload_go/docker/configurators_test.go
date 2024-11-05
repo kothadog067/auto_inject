@@ -27,7 +27,6 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 	cle := preload_go.NewCommandLineEvaluator(logger, ic)
 	//todo put in placeholder tracer locations for testing
 	dc := DefaultConfigurator{
-		ConfigPropsFinder: preload_go.USMConfigPropsFinder{Logger: logger, GenerateDDService: true},
 		Cfg: preload_go.InjectionConfig{
 			LogLevel:          "debug",
 			OutputPaths:       []string{"stderr"},
@@ -105,65 +104,6 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 	}
 }
 
-func Test_maybeAddVars(t *testing.T) {
-	data := []struct {
-		name    string
-		props   preload_go.ConfigProps
-		envVars []string
-		out     []string
-	}{
-		{
-			name: "add_all",
-			props: preload_go.ConfigProps{
-				Env: "dev",
-				ServiceProps: preload_go.ServiceProps{
-					DDName:    "dd-agent",
-					ConfigKey: "dd-agent",
-				},
-				Version: "7",
-			},
-			envVars: []string{"FOO=BAR"},
-			out: []string{
-				"DD_ENV=dev",
-				"DD_SERVICE=dd-agent",
-				"DD_VERSION=7",
-			},
-		},
-		{
-			name: "add_none",
-			props: preload_go.ConfigProps{
-				Env: "dev",
-				ServiceProps: preload_go.ServiceProps{
-					DDName:    "dd-agent",
-					ConfigKey: "dd-agent",
-				},
-				Version: "7",
-			},
-			envVars: []string{
-				"FOO=BAR",
-				"DD_ENV=prod",
-				"DD_SERVICE=my_service",
-				"DD_VERSION=1.0",
-			},
-			out: nil,
-		},
-		{
-			name:    "add_none_none_set",
-			props:   preload_go.ConfigProps{},
-			envVars: []string{"FOO=BAR"},
-			out:     nil,
-		},
-	}
-	for _, d := range data {
-		t.Run(d.name, func(t *testing.T) {
-			out := maybeAddVars(d.props, d.envVars)
-			if diff := cmp.Diff(out, d.out); diff != "" {
-				t.Error(diff)
-			}
-		})
-	}
-}
-
 func Test_maybeAddOtherProductVars(t *testing.T) {
 	data := []struct {
 		name       string
@@ -232,12 +172,10 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 		DebRpmPackagePath:  tmpDir,
 	}
 	dc := DefaultConfigurator{
-		Cfg:               preload_go.InjectionConfig{},
-		Logger:            zap.NewNop(),
-		CLE:               preload_go.CommandLineEvaluator{IC: ic},
-		ConfigPropsFinder: nil,
+		Cfg:    preload_go.InjectionConfig{},
+		Logger: zap.NewNop(),
+		CLE:    preload_go.CommandLineEvaluator{IC: ic},
 	}
-	props := preload_go.ConfigProps{}
 	commonEnvs := []string{"DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=false", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=", "DD_GENERATE_DD_SERVICE=false"}
 
 	expectedMounts := []specs.Mount{
@@ -263,7 +201,7 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			updates, err := dc.addInjectionToContainer(ic, props, d.inEnvs)
+			updates, err := dc.addInjectionToContainer(ic, d.inEnvs)
 			assert.NoError(t, err)
 			assert.ElementsMatch(t, d.expectedEnvs, updates.NewEnvs)
 			assert.ElementsMatch(t, expectedMounts, updates.AdditionalMounts)
