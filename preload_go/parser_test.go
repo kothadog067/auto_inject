@@ -232,11 +232,7 @@ func TestProcessor_Parser(t *testing.T) {
 		{
 			testName: "java",
 			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
-					Tracing:             MakePointer(true),
-					LogInjection:        MakePointer(true),
-					TracingSamplingRate: nil,
-				}, nil
+				return LibraryConfig{}, nil
 			},
 			pi: ProcessInfo{
 				FileName: "java",
@@ -264,11 +260,7 @@ func TestProcessor_Parser(t *testing.T) {
 		{
 			testName: "java_javaagent_set",
 			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
-					Tracing:             MakePointer(true),
-					LogInjection:        MakePointer(true),
-					TracingSamplingRate: nil,
-				}, nil
+				return LibraryConfig{}, nil
 			},
 			pi: ProcessInfo{
 				FileName: "java",
@@ -284,11 +276,7 @@ func TestProcessor_Parser(t *testing.T) {
 		{
 			testName: "java_javaagent_JAVA_TOOL_OPTIONS_set",
 			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
-					Tracing:             MakePointer(true),
-					LogInjection:        MakePointer(true),
-					TracingSamplingRate: nil,
-				}, nil
+				return LibraryConfig{}, nil
 			},
 			pi: ProcessInfo{
 				FileName: "java",
@@ -304,11 +292,7 @@ func TestProcessor_Parser(t *testing.T) {
 		{
 			testName: "java_javaagent__JAVA_OPTIONS_set",
 			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
-					Tracing:             MakePointer(true),
-					LogInjection:        MakePointer(true),
-					TracingSamplingRate: nil,
-				}, nil
+				return LibraryConfig{}, nil
 			},
 			pi: ProcessInfo{
 				FileName: "java",
@@ -324,11 +308,7 @@ func TestProcessor_Parser(t *testing.T) {
 		{
 			testName: "java_javaagent_JDK_JAVA_OPTIONS_set",
 			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
-					Tracing:             MakePointer(true),
-					LogInjection:        MakePointer(true),
-					TracingSamplingRate: nil,
-				}, nil
+				return LibraryConfig{}, nil
 			},
 			pi: ProcessInfo{
 				FileName: "java",
@@ -344,11 +324,7 @@ func TestProcessor_Parser(t *testing.T) {
 		{
 			testName: "java_javaagent_JAVA_OPTIONS_set",
 			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
-					Tracing:             MakePointer(true),
-					LogInjection:        MakePointer(true),
-					TracingSamplingRate: nil,
-				}, nil
+				return LibraryConfig{}, nil
 			},
 			pi: ProcessInfo{
 				FileName: "java",
@@ -364,11 +340,7 @@ func TestProcessor_Parser(t *testing.T) {
 		{
 			testName: "java_javaagent_CATALINA_OPTS_set",
 			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
-					Tracing:             MakePointer(true),
-					LogInjection:        MakePointer(true),
-					TracingSamplingRate: nil,
-				}, nil
+				return LibraryConfig{}, nil
 			},
 			pi: ProcessInfo{
 				FileName: "java",
@@ -384,11 +356,7 @@ func TestProcessor_Parser(t *testing.T) {
 		{
 			testName: "java_javaagent_JDPA_OPTS_set",
 			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
-					Tracing:             MakePointer(true),
-					LogInjection:        MakePointer(true),
-					TracingSamplingRate: nil,
-				}, nil
+				return LibraryConfig{}, nil
 			},
 			pi: ProcessInfo{
 				FileName: "java",
@@ -404,11 +372,7 @@ func TestProcessor_Parser(t *testing.T) {
 		{
 			testName: "java_JAVA_TOOL_OPTIONS_set",
 			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
-					Tracing:             MakePointer(true),
-					LogInjection:        MakePointer(true),
-					TracingSamplingRate: nil,
-				}, nil
+				return LibraryConfig{}, nil
 			},
 			pi: ProcessInfo{
 				FileName: "java",
@@ -436,13 +400,7 @@ func TestProcessor_Parser(t *testing.T) {
 		{
 			testName: "node",
 			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
-					Version:        1,
-					Tracing:        MakePointer(true),
-					LogInjection:   MakePointer(true),
-					HealthMetrics:  MakePointer(true),
-					RuntimeMetrics: MakePointer(true),
-				}, nil
+				return LibraryConfig{}, nil
 			},
 			pi: ProcessInfo{
 				FileName: "/usr/local/bin/node",
@@ -472,13 +430,7 @@ func TestProcessor_Parser(t *testing.T) {
 		{
 			testName: "node_node_options",
 			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
-					Version:        1,
-					Tracing:        MakePointer(true),
-					LogInjection:   MakePointer(true),
-					HealthMetrics:  MakePointer(true),
-					RuntimeMetrics: MakePointer(true),
-				}, nil
+				return LibraryConfig{}, nil
 			},
 			pi: ProcessInfo{
 				FileName: "/usr/local/bin/node",
@@ -507,13 +459,7 @@ func TestProcessor_Parser(t *testing.T) {
 		{
 			testName: "node with package.js",
 			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
-					Version:        1,
-					Tracing:        MakePointer(true),
-					LogInjection:   MakePointer(true),
-					HealthMetrics:  MakePointer(true),
-					RuntimeMetrics: MakePointer(true),
-				}, nil
+				return LibraryConfig{}, nil
 			},
 			pi: ProcessInfo{
 				FileName: "/usr/local/bin/node",
@@ -542,13 +488,7 @@ func TestProcessor_Parser(t *testing.T) {
 		{
 			testName: "docker_build_dotnet",
 			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
-					Version:        1,
-					Tracing:        MakePointer(true),
-					LogInjection:   MakePointer(true),
-					HealthMetrics:  MakePointer(true),
-					RuntimeMetrics: MakePointer(true),
-				}, nil
+				return LibraryConfig{}, nil
 			},
 			pi: ProcessInfo{
 				FileName: "/usr/bin/docker",
@@ -560,12 +500,7 @@ func TestProcessor_Parser(t *testing.T) {
 		{
 			testName: "java_ust_set",
 			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
-					Tracing:             MakePointer(true),
-					LogInjection:        MakePointer(true),
-					TracingSamplingRate: nil,
-					//ProfilingEnabled: true,
-				}, nil
+				return LibraryConfig{}, nil
 			},
 			pi: ProcessInfo{
 				FileName: "java",
@@ -596,11 +531,7 @@ func TestProcessor_Parser(t *testing.T) {
 		{
 			testName: "java_version",
 			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
-					Tracing:             MakePointer(true),
-					LogInjection:        MakePointer(true),
-					TracingSamplingRate: nil,
-				}, nil
+				return LibraryConfig{}, nil
 			},
 			pi: ProcessInfo{
 				FileName: "java",
@@ -616,12 +547,7 @@ func TestProcessor_Parser(t *testing.T) {
 		{
 			testName: "dotnet",
 			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
-					Tracing:             MakePointer(true),
-					LogInjection:        MakePointer(true),
-					TracingSamplingRate: nil,
-					//ProfilingEnabled: true,
-				}, nil
+				return LibraryConfig{}, nil
 			},
 			pi: ProcessInfo{
 				FileName: "dotnet",
@@ -653,12 +579,7 @@ func TestProcessor_Parser(t *testing.T) {
 		{
 			testName: "dotnet_already_instrumented",
 			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{
-					Tracing:             MakePointer(true),
-					LogInjection:        MakePointer(true),
-					TracingSamplingRate: nil,
-					//ProfilingEnabled: true,
-				}, nil
+				return LibraryConfig{}, nil
 			},
 			pi: ProcessInfo{
 				FileName: "dotnet",

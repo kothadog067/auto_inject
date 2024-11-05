@@ -114,7 +114,7 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 			GenerateDDService: cfg.GenerateDDService,
 		},
 	}
-	updates, err := p.Parser(ctx, ProcessInfo{Libc: process.libc, FileName: process.cmd, Args: process.args, Envs: process.envs, ServiceNameSource: cfg.ServiceNameSource})
+	updates, err := p.Parser(ctx, ProcessInfo{Libc: process.libc, FileName: process.cmd, Args: process.args, Envs: process.envs})
 	defer func() {
 		if updates.SendTelemetry != nil {
 			updates.SendTelemetry()

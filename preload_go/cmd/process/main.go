@@ -104,10 +104,6 @@ func main() {
 			cfg.GenerateDDService = generate
 		}
 	}
-	if val, ok := os.LookupEnv(serviceNameSource); ok {
-		cfg.ServiceNameSource = val
-	}
-
 	logger, err := preload_go.ConfigureLogger(cfg)
 	if err != nil {
 		// logger isn't set up yet, just kill the process
