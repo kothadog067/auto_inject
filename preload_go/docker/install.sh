@@ -1,5 +1,0 @@
-#!/bin/sh
-
-sudo cp auto_inject_runc /usr/bin
-sudo cp daemon.json /etc/docker
-sudo systemctl reload docker
