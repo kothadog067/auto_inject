@@ -93,7 +93,6 @@ var binsWithContext = map[string]detectorCreatorFn{
 	"python2.7": newPythonDetector,
 	"python3":   newPythonDetector,
 	"python3.7": newPythonDetector,
-	"gunicorn":  newGunicornDetector,
 }
 
 func checkForInjectionNaming(envs []string) bool {
