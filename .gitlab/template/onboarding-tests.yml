@@ -12,11 +12,11 @@ onboarding_tests_installer:
   rules:
     - if: $SKIP_SHARED_PIPELINE == "true"
       when: never
-    - when: on_success
-      allow_failure: false
     - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'
       variables:
         USE_DEFAULT_VMS: "All"  # For releases, run all vms
+    - when: on_success
+      allow_failure: false
   parallel:
       matrix:
         - TEST_LIBRARY: [java]
@@ -65,11 +65,11 @@ onboarding_tests_not_supported_lang_version:
   rules:
     - if: $SKIP_SHARED_PIPELINE == "true"
       when: never
-    - when: on_success
-      allow_failure: false
     - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'
       variables:
         USE_DEFAULT_VMS: "All"  # For releases, run all vms
+    - when: on_success
+      allow_failure: false
   parallel:
       matrix:
         - TEST_LIBRARY: [php]
@@ -120,11 +120,11 @@ onboarding_tests_chaos:
   rules:
     - if: $SKIP_SHARED_PIPELINE == "true"
       when: never
-    - when: on_success
-      allow_failure: false
     - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'
       variables:
         USE_DEFAULT_VMS: "All"  # For releases, run all vms
+    - when: on_success
+      allow_failure: false
   parallel:
       matrix:
         - TEST_LIBRARY: [nodejs, java, python, dotnet, ruby, php]
