@@ -185,11 +185,7 @@ func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig) CommandLineEva
 			DotNet{logger, ic},
 			Ruby{logger, ic},
 			PHP{logger, ic},
-			BuildPackJava{Java{logger, ic}},
-			PythonScript{Python{logger, ic}},
-			RubyScript{Ruby{logger, ic}},
 			DotNetBinary{DotNet{logger, ic}},
-			PHPScript{PHP{logger, ic}},
 		},
 		tc: tc,
 		IC: ic,
@@ -517,47 +513,3 @@ func IsInstalled(path string) bool {
 	}
 	return false
 }
-
-/*
-With ENTRYPOINT UNSET
-With CMD SET TO: CMD [ "nodemon","index.js" ]
-node        | Args passed in to DoNothing: []string{"docker-entrypoint.sh", "nodemon", "index.js"}
-
-With ENTRYPOINT UNSET
-With CMD SET TO: CMD nodemon index.js
-node        | Args passed in to DoNothing: []string{"docker-entrypoint.sh", "/bin/sh", "-c", "nodemon index.js"}
-
-With ENTRYPOINT SET TO: ENTRYPOINT ["/usr/bin/dumb-init", "--"]
-With CMD SET TO: CMD nodemon index.js
-node        | Args passed in to DoNothing: []string{"/usr/bin/dumb-init", "--", "/bin/sh", "-c", "nodemon index.js"}
-
-With ENTRYPOINT SET TO: ENTRYPOINT ["/usr/bin/dumb-init", "--"]
-With CMD SET TO: CMD [ "nodemon","index.js" ]
-node        | Args passed in to DoNothing: []string{"/usr/bin/dumb-init", "--", "nodemon", "index.js"}
-
-
-With docker-compose command set to:
-    command: /home/apache-tomcat-9.0.63/bin/catalina.sh run
-No CMD or ENTRYPOINT set
-
-tomcat      | Args passed in to DoNothing: []string{"/home/apache-tomcat-9.0.63/bin/catalina.sh", "run"}
-(fall back to preload lib in this case...)
-
-With docker run --init:
-Args passed in to DoNothing: []string{"/sbin/docker-init", "--", "docker-entrypoint.sh", "nodemon", "index.js"}
-
-*/
-
-// need cases for different structures of Args
-/*
-	cases for first param:
-	- dumb-init
-	- tini
-	- sh
-	- bash
-	- env
-	- java
-	- dotnet
-	- python/python3
-	- node/nodemon
-*/

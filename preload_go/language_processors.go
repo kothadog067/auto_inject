@@ -1,10 +1,8 @@
 package preload_go
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path"
 	"path/filepath"
@@ -17,8 +15,6 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go/reader"
-
-	"github.com/valyala/fastjson"
 )
 
 func mergeEnvVar(env string, val string, sep string, maxlen int, prepend bool) (string, error) {
@@ -715,72 +711,6 @@ func isMaven(args []string) bool {
 	return base == "mvn"
 }
 
-type BuildPackJava struct {
-	Java
-}
-
-func (BuildPackJava) Match(props ConfigProps, _ ProcessInfo) bool {
-	if buildPackInfo, ok := props.ContainerProps.Labels["io.buildpacks.build.metadata"]; ok {
-		//scan the json to see if it's java
-		val, err := fastjson.Parse(buildPackInfo)
-		if err != nil {
-			return false
-		}
-		procs := val.GetArray("processes")
-		for _, v := range procs {
-			cmd := v.GetStringBytes("command")
-			if string(cmd) == "java" {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// Names returns a slice of the names of the launching process
-func (BuildPackJava) Names() []string {
-	return []string{"buildpackjava"}
-}
-
-func (j BuildPackJava) LanguageSupport(_ ProcessInfo) ([]string, error) {
-	return []string{
-		// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the crash upload script
-		// having dd_ome_notifier.sh in path argument of -XX:OnOutOfMemory error will trigger generation of OOME notifier script
-		fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %%p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %%p\"", filepath.Join(j.InstallationLocation(), datadogJavaAgent)),
-	}, nil
-}
-
-type PythonScript struct {
-	Python
-}
-
-func (PythonScript) Match(_ ConfigProps, pi ProcessInfo) bool {
-	f, found := pi.FileReader()
-	if !found {
-		return false
-	}
-	defer f.Close()
-	return hasScript(f, "python")
-}
-
-func hasScript(r io.Reader, name string) bool {
-	buf := make([]byte, 512)
-	i, err := r.Read(buf)
-	buf = buf[:i]
-	if err != nil && !errors.Is(err, io.EOF) {
-		return false
-	}
-	if !bytes.HasPrefix(buf, []byte{'#', '!'}) {
-		return false
-	}
-	// clamp to first line
-	pos := bytes.IndexByte(buf, '\n')
-	if pos != -1 {
-		buf = buf[:pos]
-	}
-	return bytes.Contains(buf, []byte(name))
-}
-
 type Ruby struct {
 	logger *zap.Logger
 	ic     InjectConfig
@@ -861,19 +791,6 @@ func (r Ruby) LanguageSupport(pi ProcessInfo) ([]string, error) {
 			Sep:  " ",
 		},
 	})
-}
-
-type RubyScript struct {
-	Ruby
-}
-
-func (RubyScript) Match(_ ConfigProps, pi ProcessInfo) bool {
-	f, found := pi.FileReader()
-	if !found {
-		return false
-	}
-	defer f.Close()
-	return hasScript(f, "ruby")
 }
 
 type DotNetBinary struct {
@@ -962,19 +879,6 @@ func (p PHP) LanguageSupport(pi ProcessInfo) ([]string, error) {
 			Replace: true,
 		},
 	})
-}
-
-type PHPScript struct {
-	PHP
-}
-
-func (PHPScript) Match(_ ConfigProps, pi ProcessInfo) bool {
-	f, found := pi.FileReader()
-	if !found {
-		return false
-	}
-	defer f.Close()
-	return hasScript(f, "php")
 }
 
 type hasInstallationLocation interface {
