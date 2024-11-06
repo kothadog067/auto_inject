@@ -1,10 +1,13 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
-	_ "embed"
+	"embed"
+	"io/fs"
 	"log"
 	"os"
+	"path"
 	"slices"
 	"strings"
 	"text/template"
@@ -28,6 +31,9 @@ var (
 
 	//go:embed shell_scripts_deny_list.txt
 	shellScriptsDenyList string
+
+	//go:embed deny_list/distro_lists/deny_*.txt
+	distroDenyList embed.FS
 )
 
 // deny template
@@ -39,10 +45,11 @@ var (
 
 func main() {
 	var (
+		fsLines       = linesFromFs(distroDenyList)
 		cmdNames      = filterUnique(lines(cmdDenyList), nil)
 		patterns      = filterUnique(lines(patternDenyList), nil)
 		fullPathNames = filterUnique(
-			append(lines(denyList), lines(extendedDenyList)...),
+			append(append(lines(denyList), lines(extendedDenyList)...), fsLines...),
 			filterComments,
 		)
 		shellScripts = filterUnique(lines(shellScriptsDenyList), filterComments)
@@ -85,4 +92,58 @@ func filterUnique(list []string, keep func(string) bool) []string {
 	uniqueStrings := maps.Keys(unique)
 	slices.Sort(uniqueStrings)
 	return uniqueStrings
+}
+
+func linesFromFs(embedded embed.FS) []string {
+
+	readFile := func(name string) []string {
+		var lines []string
+
+		// Open each file
+		file, err := embedded.Open(name)
+		if err != nil {
+			log.Fatalln("while reading file", err)
+		}
+		defer func(file fs.File) {
+			_ = file.Close()
+		}(file)
+
+		// Read file line by line
+		scanner := bufio.NewScanner(file)
+		for scanner.Scan() {
+			lines = append(lines, strings.TrimSpace(scanner.Text()))
+		}
+
+		if err := scanner.Err(); err != nil {
+			log.Fatal("while reading line", err)
+		}
+		return lines
+	}
+
+	var readDir func(name string) []string
+	readDir = func(name string) []string {
+		var lines []string
+
+		entries, err := embedded.ReadDir(name)
+		if err != nil {
+			log.Fatalln("while reading directory", err)
+			return nil
+		}
+
+		for _, entry := range entries {
+			// Skip directories, we shouldn't have any
+			pathName := path.Join(name, entry.Name())
+			if entry.IsDir() {
+				dirResults := readDir(pathName)
+				lines = append(lines, dirResults...)
+			} else {
+				fileResults := readFile(pathName)
+				lines = append(lines, fileResults...)
+			}
+		}
+
+		return lines
+	}
+
+	return readDir(".")
 }
