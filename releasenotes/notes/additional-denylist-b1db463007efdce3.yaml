@@ -1,0 +1,6 @@
+---
+features:
+  - |
+    Update injector denylist to include all executables
+    available in default Ubuntu and Amazon Linux distros.
+    
