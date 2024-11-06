@@ -96,18 +96,17 @@ func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectConfig,
 		injectMounts = append(injectMounts, mkMount(ic.InstallerPackagePath))
 	}
 	// add a mount & env var for the unix domain socket if it exists
-	// as it may be in a different location than the apmMount
-	if d.existsNoOpening(preload_go.UnixDomainSocketPath) {
+	if d.existsNoOpening(unixDomainMount.Source) {
 		injectMounts = append(injectMounts, unixDomainMount)
 	} else {
-		d.Logger.Debug("no unix domain socket at " + preload_go.UnixDomainSocketPath + " not mounting")
+		d.Logger.Debug("no unix domain socket at " + unixDomainMount.Source + " not mounting")
 	}
 	// add a mount & env var for the dsd socket if it exists
 	// (won't exist for agent container or for a misconfigured agent)
-	if d.existsNoOpening(preload_go.DogstatsDSocketPath) {
+	if d.existsNoOpening(dsdMount.Source) {
 		injectMounts = append(injectMounts, dsdMount)
 	} else {
-		d.Logger.Debug("no dsd socket at " + preload_go.DogstatsDSocketPath + " not mounting")
+		d.Logger.Debug("no dsd socket at " + dsdMount.Source + " not mounting")
 	}
 
 	if d.existsNoOpening(preload_go.LegacyLibraryConfigPath) {
