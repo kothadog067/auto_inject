@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    Update the shell-based denylist to include the java applications
+    that we want to avoid injecting.
