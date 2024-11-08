@@ -1037,7 +1037,6 @@ def output_injection_image():
     COPY --from=print-env /src/fake_injector fake_injector
     """
 
-
 # id: name of the example file in fake-injector-files
 # output: is what was used to create the file
 @pytest.mark.parametrize(
