@@ -902,18 +902,12 @@ def test_injection(
     # Build the test command. If config files are specified write those out before running the test command.
     test_cmd = test["cmd"]
     tracer_cfg = test.get("tracer_cfg", None)
-    tracer_cfg_cmd = (
-        f"echo '{tracer_cfg}' > /etc/datadog-agent/inject/tracer.yaml"
-        if tracer_cfg
-        else None
-    )
+    tracer_cfg_cmd = f"echo '{tracer_cfg}' > /etc/datadog-agent/inject/tracer.yaml" if tracer_cfg else None
     if tracer_cfg_cmd is None:
         cmd = test_cmd.split(" ")
     else:
         # bash will be instrumented and may have metrics emitted
-        cmd = " && ".join(
-            c for c in [tracer_cfg_cmd, test_cmd] if c is not None
-        )
+        cmd = " && ".join(c for c in [tracer_cfg_cmd, test_cmd] if c is not None)
         cmd = ["bash", "-c", cmd]
 
     # Run the command and capture the output
@@ -1029,12 +1023,10 @@ def output_injection_image():
     COPY --from=print-env /src/fake_injector fake_injector
     """
 
-  
+
 # id: name of the example file in fake-injector-files
 # output: is what was used to create the file
-@pytest.mark.parametrize(
-    "library_dockerfile", [output_injection_image()], ids=["ubuntu"]
-)
+@pytest.mark.parametrize("library_dockerfile", [output_injection_image()], ids=["ubuntu"])
 @pytest.mark.parametrize(
     "test",
     [
@@ -1113,8 +1105,6 @@ def output_injection_image():
     ],
     ids=lambda t: t["id"],
 )
-
-
 def test_injection_output_parsing(build_print_env, library_dockerfile, test, build_library_image):
     stdout, stderr = build_library_image.run(
         [
@@ -1435,11 +1425,7 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
 )
 @pytest.mark.parametrize("override_skip", [True, False], ids=["override", "no_override"])
 def test_library_requirements_valid_json_skips_injection(
-    library_dockerfile,
-    is_host_deny,
-    override_skip,
-    build_library_image,
-    assert_apm_telemetry
+    library_dockerfile, is_host_deny, override_skip, build_library_image, assert_apm_telemetry
 ):
     """
     When the requirements.json file is invalid
@@ -1509,8 +1495,6 @@ def test_library_requirements_valid_json_skips_injection(
                 },
             ]
         )
-
-
 
 
 @pytest.mark.parametrize(
