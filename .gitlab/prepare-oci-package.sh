@@ -28,5 +28,3 @@ cp ../$ARCH/preload_go/auto_inject_runc sources/inject/auto_inject_runc
 cp ../$ARCH/preload_go/launcher.preload.so sources/inject/launcher.preload.so
 cp ../$ARCH/preload_go/process sources/inject/process
 cp generated/ld.so.preload sources/inject/ld.so.preload
-cp generated/daemon.json sources/
-cp daemon-cleanup.json sources/

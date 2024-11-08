@@ -91,14 +91,7 @@ type TestLangProcessor struct {
 	IgnoreType           IgnoreType
 	MatchFlag            bool
 	Location             string
-	Fields               map[libraryConfigField]libraryConfigFieldSupport
 	LanguageSupportError bool
-}
-
-func (t TestLangProcessor) LibraryConfigurationSupport() LibraryConfigurationSupport {
-	return LibraryConfigurationSupport{
-		Fields: t.Fields,
-	}
 }
 
 var (
@@ -200,37 +193,6 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 				Name: "inject.skip",
 				Val:  1,
 				Tags: []string{"reason:library_not_installed"},
-			},
-		},
-		{
-			name: "env_error",
-			processors: []LangProcessor{
-				TestLangProcessor{
-					IgnoreType: IgnoreTypeNone,
-					MatchFlag:  true,
-					Location:   t.TempDir(),
-					Fields: map[libraryConfigField]libraryConfigFieldSupport{
-						libraryConfigFieldInvalid: {
-							supported: true,
-							name:      "fred",
-						},
-					},
-				},
-			},
-			err: EnvError{Reason: ErrFieldInvalid},
-			pir: ProcessInfoResult{
-				Found:        false,
-				EnvsToUpdate: nil,
-			},
-			ttc: TestTelemetryClient{
-				Ti: telemetry.TelemetryInfo{
-					Ti: telemetry.TracerInfo{
-						Language: "test",
-					},
-				},
-				Name: "inject.error",
-				Val:  1,
-				Tags: []string{"reason:error_building_env"},
 			},
 		},
 		{

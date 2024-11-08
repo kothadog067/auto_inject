@@ -1,10 +1,8 @@
 package preload_go
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path"
 	"path/filepath"
@@ -17,8 +15,6 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go/reader"
-
-	"github.com/valyala/fastjson"
 )
 
 func mergeEnvVar(env string, val string, sep string, maxlen int, prepend bool) (string, error) {
@@ -334,30 +330,6 @@ func (d DotNet) LanguageSupport(pi ProcessInfo) ([]string, error) {
 	return append(envVars, merged...), nil
 }
 
-func (DotNet) LibraryConfigurationSupport() LibraryConfigurationSupport {
-	return LibraryConfigurationSupport{
-		UseAdditionalEnvironmentVariables: true,
-		Fields: LibraryConfigurationSupportFields{
-			libraryConfigFieldTracingEnabled:                 supportedField("DD_TRACE_ENABLED"),
-			libraryConfigFieldLogInjection:                   supportedField("DD_LOGS_INJECTION"),
-			libraryConfigFieldHealthMetrics:                  unsupportedField(),
-			libraryConfigFieldRuntimeMetrics:                 supportedField("DD_RUNTIME_METRICS_ENABLED"),
-			libraryConfigFieldTracingSamplingRate:            supportedField("DD_TRACE_SAMPLE_RATE"),
-			libraryConfigFieldTracingRateLimit:               supportedField("DD_TRACE_RATE_LIMIT"),
-			libraryConfigFieldTracingTags:                    supportedField("DD_TAGS"),
-			libraryConfigFieldTracingServiceMapping:          supportedField("DD_TRACE_SERVICE_MAPPING"),
-			libraryConfigFieldTracingAgentTimeout:            unsupportedField(),
-			libraryConfigFieldTracingHeaderTags:              supportedField("DD_TRACE_HEADER_TAGS"),
-			libraryConfigFieldTracingPartialFlushMinSpans:    supportedField("DD_TRACE_PARTIAL_FLUSH_MIN_SPANS"),
-			libraryConfigFieldTracingDebug:                   supportedField("DD_TRACE_DEBUG"),
-			libraryConfigFieldTracingLogLevel:                unsupportedField(),
-			libraryConfigFieldTracingMethods:                 supportedField("DD_TRACE_METHODS"),
-			libraryConfigFieldTracingPropagationStyleInject:  supportedField("DD_PROPAGATION_STYLE_INJECT"),
-			libraryConfigFieldTracingPropagationStyleExtract: supportedField("DD_PROPAGATION_STYLE_EXTRACT"),
-		},
-	}
-}
-
 // IgnoreUserArgs is a common function to check if the command args match with the ignored args
 // Simple example, we can set the parameter "-Dparam=1", and if we find this parameter as the command args, we won't inject the library.
 func IgnoreUserArgs(args []string, ignoredUserArgs []string) IgnoreType {
@@ -461,31 +433,6 @@ func (p Python) LanguageSupport(pi ProcessInfo) ([]string, error) {
 	})
 }
 
-func (Python) LibraryConfigurationSupport() LibraryConfigurationSupport {
-	return LibraryConfigurationSupport{
-		UseAdditionalEnvironmentVariables: true,
-		Fields: map[libraryConfigField]libraryConfigFieldSupport{
-			libraryConfigFieldTracingEnabled:                 supportedField("DD_TRACE_ENABLED"),
-			libraryConfigFieldLogInjection:                   supportedField("DD_LOGS_INJECTION"),
-			libraryConfigFieldRuntimeMetrics:                 supportedField("DD_RUNTIME_METRICS_ENABLED"), // beta
-			libraryConfigFieldTracingSamplingRate:            supportedField("DD_TRACE_SAMPLE_RATE"),
-			libraryConfigFieldTracingRateLimit:               supportedField("DD_TRACE_RATE_LIMIT"),
-			libraryConfigFieldTracingTags:                    supportedField("DD_TAGS"),
-			libraryConfigFieldTracingAgentTimeout:            supportedField("DD_TRACE_AGENT_TIMEOUT_SECONDS"),
-			libraryConfigFieldTracingServiceMapping:          supportedField("DD_SERVICE_MAPPING"),
-			libraryConfigFieldTracingHeaderTags:              supportedField("DD_TRACE_HEADER_TAGS"),
-			libraryConfigFieldTracingPartialFlushMinSpans:    supportedField("DD_TRACE_PARTIAL_FLUSH_MIN_SPANS"),
-			libraryConfigFieldTracingDebug:                   supportedField("DD_TRACE_DEBUG"),
-			libraryConfigFieldTracingPropagationStyleInject:  supportedField("DD_TRACE_PROPAGATION_STYLE_INJECT"),
-			libraryConfigFieldTracingPropagationStyleExtract: supportedField("DD_TRACE_PROPAGATION_STYLE_EXTRACT"),
-
-			libraryConfigFieldHealthMetrics:   unsupportedField(),
-			libraryConfigFieldTracingLogLevel: unsupportedField(),
-			libraryConfigFieldTracingMethods:  unsupportedField(),
-		},
-	}
-}
-
 type Node struct {
 	logger *zap.Logger
 	ic     InjectConfig
@@ -586,30 +533,6 @@ func (n Node) LanguageSupport(pi ProcessInfo) ([]string, error) {
 			Sep:  " ",
 		},
 	})
-}
-
-func (Node) LibraryConfigurationSupport() LibraryConfigurationSupport {
-	return LibraryConfigurationSupport{
-		UseAdditionalEnvironmentVariables: true,
-		Fields: map[libraryConfigField]libraryConfigFieldSupport{
-			libraryConfigFieldTracingEnabled:                 supportedField("DD_TRACING_ENABLED"),
-			libraryConfigFieldLogInjection:                   supportedField("DD_LOGS_INJECTION"),
-			libraryConfigFieldHealthMetrics:                  unsupportedField(),
-			libraryConfigFieldRuntimeMetrics:                 supportedField("DD_RUNTIME_METRICS_ENABLED"),
-			libraryConfigFieldTracingSamplingRate:            supportedField("DD_TRACE_SAMPLE_RATE"),
-			libraryConfigFieldTracingRateLimit:               supportedField("DD_TRACE_RATE_LIMIT"),
-			libraryConfigFieldTracingTags:                    supportedField("DD_TAGS"),
-			libraryConfigFieldTracingServiceMapping:          supportedField("DD_SERVICE_MAPPING"),
-			libraryConfigFieldTracingAgentTimeout:            unsupportedField(),
-			libraryConfigFieldTracingHeaderTags:              unsupportedField(),
-			libraryConfigFieldTracingPartialFlushMinSpans:    supportedField("DD_TRACE_PARTIAL_FLUSH_MIN_SPANS"),
-			libraryConfigFieldTracingDebug:                   supportedField("DD_TRACE_DEBUG"),
-			libraryConfigFieldTracingLogLevel:                supportedField("DD_TRACE_LOG_LEVEL"),
-			libraryConfigFieldTracingMethods:                 unsupportedField(),
-			libraryConfigFieldTracingPropagationStyleInject:  unsupportedField(),
-			libraryConfigFieldTracingPropagationStyleExtract: unsupportedField(),
-		},
-	}
 }
 
 type Java struct {
@@ -788,96 +711,6 @@ func isMaven(args []string) bool {
 	return base == "mvn"
 }
 
-func (Java) LibraryConfigurationSupport() LibraryConfigurationSupport {
-	return LibraryConfigurationSupport{
-		UseAdditionalEnvironmentVariables: true,
-		Fields: LibraryConfigurationSupportFields{
-			libraryConfigFieldTracingEnabled:                 supportedField("DD_TRACE_ENABLED"),
-			libraryConfigFieldLogInjection:                   supportedField("DD_LOGS_INJECTION"),
-			libraryConfigFieldHealthMetrics:                  supportedField("DD_TRACE_HEALTH_METRICS_ENABLED"),
-			libraryConfigFieldRuntimeMetrics:                 unsupportedField(),
-			libraryConfigFieldTracingSamplingRate:            supportedField("DD_TRACE_SAMPLE_RATE"),
-			libraryConfigFieldTracingRateLimit:               unsupportedField(),
-			libraryConfigFieldTracingTags:                    supportedField("DD_TAGS"),
-			libraryConfigFieldTracingServiceMapping:          supportedField("DD_SERVICE_MAPPING"),
-			libraryConfigFieldTracingAgentTimeout:            supportedField("DD_TRACE_AGENT_TIMEOUT"),
-			libraryConfigFieldTracingHeaderTags:              supportedField("DD_TRACE_HEADER_TAGS"),
-			libraryConfigFieldTracingPartialFlushMinSpans:    supportedField("DD_TRACE_PARTIAL_FLUSH_MIN_SPANS"),
-			libraryConfigFieldTracingDebug:                   unsupportedField(),
-			libraryConfigFieldTracingMethods:                 supportedField("DD_TRACE_METHODS"),
-			libraryConfigFieldTracingPropagationStyleInject:  unsupportedField(),
-			libraryConfigFieldTracingPropagationStyleExtract: unsupportedField(),
-			libraryConfigFieldTracingLogLevel:                unsupportedField(),
-		},
-	}
-}
-
-type BuildPackJava struct {
-	Java
-}
-
-func (BuildPackJava) Match(props ConfigProps, _ ProcessInfo) bool {
-	if buildPackInfo, ok := props.ContainerProps.Labels["io.buildpacks.build.metadata"]; ok {
-		//scan the json to see if it's java
-		val, err := fastjson.Parse(buildPackInfo)
-		if err != nil {
-			return false
-		}
-		procs := val.GetArray("processes")
-		for _, v := range procs {
-			cmd := v.GetStringBytes("command")
-			if string(cmd) == "java" {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// Names returns a slice of the names of the launching process
-func (BuildPackJava) Names() []string {
-	return []string{"buildpackjava"}
-}
-
-func (j BuildPackJava) LanguageSupport(_ ProcessInfo) ([]string, error) {
-	return []string{
-		// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the crash upload script
-		// having dd_ome_notifier.sh in path argument of -XX:OnOutOfMemory error will trigger generation of OOME notifier script
-		fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %%p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %%p\"", filepath.Join(j.InstallationLocation(), datadogJavaAgent)),
-	}, nil
-}
-
-type PythonScript struct {
-	Python
-}
-
-func (PythonScript) Match(_ ConfigProps, pi ProcessInfo) bool {
-	f, found := pi.FileReader()
-	if !found {
-		return false
-	}
-	defer f.Close()
-	return hasScript(f, "python")
-}
-
-func hasScript(r io.Reader, name string) bool {
-	buf := make([]byte, 512)
-	i, err := r.Read(buf)
-	buf = buf[:i]
-	if err != nil && !errors.Is(err, io.EOF) {
-		return false
-	}
-	if !bytes.HasPrefix(buf, []byte{'#', '!'}) {
-		return false
-	}
-	// clamp to first line
-	pos := bytes.IndexByte(buf, '\n')
-	if pos != -1 {
-		buf = buf[:pos]
-	}
-	return bytes.Contains(buf, []byte(name))
-}
-
 type Ruby struct {
 	logger *zap.Logger
 	ic     InjectConfig
@@ -958,43 +791,6 @@ func (r Ruby) LanguageSupport(pi ProcessInfo) ([]string, error) {
 			Sep:  " ",
 		},
 	})
-}
-
-func (Ruby) LibraryConfigurationSupport() LibraryConfigurationSupport {
-	return LibraryConfigurationSupport{
-		UseAdditionalEnvironmentVariables: true,
-		Fields: LibraryConfigurationSupportFields{
-			libraryConfigFieldTracingEnabled:                 supportedField("DD_TRACE_ENABLED"),
-			libraryConfigFieldLogInjection:                   supportedField("DD_LOGS_INJECTION"),
-			libraryConfigFieldRuntimeMetrics:                 supportedField("DD_RUNTIME_METRICS_ENABLED"), // beta
-			libraryConfigFieldTracingSamplingRate:            supportedField("DD_TRACE_SAMPLE_RATE"),
-			libraryConfigFieldTracingRateLimit:               supportedField("DD_TRACE_RATE_LIMIT"),
-			libraryConfigFieldTracingTags:                    supportedField("DD_TAGS"),
-			libraryConfigFieldTracingAgentTimeout:            supportedField("DD_TRACE_TIMEOUT_SECONDS"), // copied from PYTHON
-			libraryConfigFieldTracingServiceMapping:          supportedField("DD_SERVICE_MAPPING"),
-			libraryConfigFieldTracingHeaderTags:              supportedField("DD_TRACE_HEADER_TAGS"),
-			libraryConfigFieldTracingPartialFlushMinSpans:    supportedField("DD_TRACE_PARTIAL_FLUSH_MIN_SPANS"),
-			libraryConfigFieldTracingDebug:                   supportedField("DD_TRACE_DEBUG"),
-			libraryConfigFieldTracingPropagationStyleInject:  supportedField("DD_TRACE_PROPAGATION_STYLE_INJECT"),  // copied from PYTHON
-			libraryConfigFieldTracingPropagationStyleExtract: supportedField("DD_TRACE_PROPAGATION_STYLE_EXTRACT"), // copied from PYTHON
-			libraryConfigFieldHealthMetrics:                  unsupportedField(),
-			libraryConfigFieldTracingLogLevel:                unsupportedField(),
-			libraryConfigFieldTracingMethods:                 unsupportedField(),
-		},
-	}
-}
-
-type RubyScript struct {
-	Ruby
-}
-
-func (RubyScript) Match(_ ConfigProps, pi ProcessInfo) bool {
-	f, found := pi.FileReader()
-	if !found {
-		return false
-	}
-	defer f.Close()
-	return hasScript(f, "ruby")
 }
 
 type DotNetBinary struct {
@@ -1083,43 +879,6 @@ func (p PHP) LanguageSupport(pi ProcessInfo) ([]string, error) {
 			Replace: true,
 		},
 	})
-}
-
-func (PHP) LibraryConfigurationSupport() LibraryConfigurationSupport {
-	return LibraryConfigurationSupport{
-		UseAdditionalEnvironmentVariables: true,
-		Fields: LibraryConfigurationSupportFields{
-			libraryConfigFieldTracingEnabled:                 supportedField("DD_TRACE_ENABLED"),
-			libraryConfigFieldTracingDebug:                   supportedField("DD_TRACE_DEBUG"),
-			libraryConfigFieldTracingLogLevel:                supportedField("DD_TRACE_LOG_LEVEL"),
-			libraryConfigFieldTracingSamplingRate:            supportedField("DD_TRACE_SAMPLE_RATE"),
-			libraryConfigFieldLogInjection:                   supportedField("DD_LOGS_INJECTION"),
-			libraryConfigFieldTracingRateLimit:               supportedField("DD_TRACE_RATE_LIMIT"),
-			libraryConfigFieldTracingTags:                    supportedField("DD_TAGS"),
-			libraryConfigFieldTracingPropagationStyleInject:  supportedField("DD_PROPAGATION_STYLE_INJECT"),
-			libraryConfigFieldTracingPropagationStyleExtract: supportedField("DD_PROPAGATION_STYLE_EXTRACT"),
-			libraryConfigFieldHealthMetrics:                  unsupportedField(),
-			libraryConfigFieldRuntimeMetrics:                 unsupportedField(),
-			libraryConfigFieldTracingServiceMapping:          unsupportedField(),
-			libraryConfigFieldTracingAgentTimeout:            unsupportedField(),
-			libraryConfigFieldTracingHeaderTags:              unsupportedField(),
-			libraryConfigFieldTracingPartialFlushMinSpans:    unsupportedField(),
-			libraryConfigFieldTracingMethods:                 unsupportedField(),
-		},
-	}
-}
-
-type PHPScript struct {
-	PHP
-}
-
-func (PHPScript) Match(_ ConfigProps, pi ProcessInfo) bool {
-	f, found := pi.FileReader()
-	if !found {
-		return false
-	}
-	defer f.Close()
-	return hasScript(f, "php")
 }
 
 type hasInstallationLocation interface {

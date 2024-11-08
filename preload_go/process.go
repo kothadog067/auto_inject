@@ -85,8 +85,6 @@ func (ie IgnoreError) Error() string {
 }
 
 type LangProcessor interface {
-	hasLibraryConfigurationSupport
-
 	// LanguageSupport returns a slice of environment variables that are needed to enable language support
 	LanguageSupport(pi ProcessInfo) ([]string, error)
 
@@ -187,11 +185,7 @@ func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig) CommandLineEva
 			DotNet{logger, ic},
 			Ruby{logger, ic},
 			PHP{logger, ic},
-			BuildPackJava{Java{logger, ic}},
-			PythonScript{Python{logger, ic}},
-			RubyScript{Ruby{logger, ic}},
 			DotNetBinary{DotNet{logger, ic}},
-			PHPScript{PHP{logger, ic}},
 		},
 		tc: tc,
 		IC: ic,
@@ -371,12 +365,11 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	}
 
 	var cfgEnvs []string
-	cfgEnvs, err = config.Build(lp)
+	cfgEnvs, err = config.Build()
 	if err != nil {
 		cle.Logger.Debug("error building initial env", zap.Error(err))
 		return ProcessInfoResult{}, EnvError{Reason: err}
 	}
-
 	// add any found DD_ENV, DD_SERVICE, DD_VERSION
 	if props.ServiceProps.DDName != "" {
 		cfgEnvs = append(cfgEnvs, "DD_SERVICE="+props.ServiceProps.DDName)
@@ -520,47 +513,3 @@ func IsInstalled(path string) bool {
 	}
 	return false
 }
-
-/*
-With ENTRYPOINT UNSET
-With CMD SET TO: CMD [ "nodemon","index.js" ]
-node        | Args passed in to DoNothing: []string{"docker-entrypoint.sh", "nodemon", "index.js"}
-
-With ENTRYPOINT UNSET
-With CMD SET TO: CMD nodemon index.js
-node        | Args passed in to DoNothing: []string{"docker-entrypoint.sh", "/bin/sh", "-c", "nodemon index.js"}
-
-With ENTRYPOINT SET TO: ENTRYPOINT ["/usr/bin/dumb-init", "--"]
-With CMD SET TO: CMD nodemon index.js
-node        | Args passed in to DoNothing: []string{"/usr/bin/dumb-init", "--", "/bin/sh", "-c", "nodemon index.js"}
-
-With ENTRYPOINT SET TO: ENTRYPOINT ["/usr/bin/dumb-init", "--"]
-With CMD SET TO: CMD [ "nodemon","index.js" ]
-node        | Args passed in to DoNothing: []string{"/usr/bin/dumb-init", "--", "nodemon", "index.js"}
-
-
-With docker-compose command set to:
-    command: /home/apache-tomcat-9.0.63/bin/catalina.sh run
-No CMD or ENTRYPOINT set
-
-tomcat      | Args passed in to DoNothing: []string{"/home/apache-tomcat-9.0.63/bin/catalina.sh", "run"}
-(fall back to preload lib in this case...)
-
-With docker run --init:
-Args passed in to DoNothing: []string{"/sbin/docker-init", "--", "docker-entrypoint.sh", "nodemon", "index.js"}
-
-*/
-
-// need cases for different structures of Args
-/*
-	cases for first param:
-	- dumb-init
-	- tini
-	- sh
-	- bash
-	- env
-	- java
-	- dotnet
-	- python/python3
-	- node/nodemon
-*/

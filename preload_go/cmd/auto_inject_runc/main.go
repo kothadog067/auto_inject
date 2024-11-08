@@ -61,11 +61,10 @@ func main() {
 		InstallerPackagePath: preload_go.DatadogInstallerBase,
 		DebRpmPackagePath:    preload_go.DebRPMLibraryPath,
 	})
-
 	p := docker.Processor{
 		Logger:   logger,
 		Args:     os.Args,
-		Runtimes: cfg.DockerRuntimes,
+		Runtimes: []string{"docker-runc", "runc"},
 		Configurator: docker.DefaultConfigurator{
 			Cfg:    cfg,
 			Logger: logger,

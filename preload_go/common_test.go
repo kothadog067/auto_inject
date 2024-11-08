@@ -1,88 +1,11 @@
 package preload_go
 
 import (
-	"os"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 )
-
-func TestResolveSocketsPath(t *testing.T) {
-	expectedAPMDefault := "/var/run/datadog/apm.socket"
-	expectedDSDDefault := "/var/run/datadog/dsd.socket"
-	envFilePath = t.TempDir() + "/environment"
-
-	// Test with no environment variable set
-	apmPath, dsdPath := resolveSocketPaths()
-	if apmPath != expectedAPMDefault {
-		t.Errorf("Expected default APM path %s, got %s", expectedAPMDefault, apmPath)
-	}
-	if dsdPath != expectedDSDDefault {
-		t.Errorf("Expected default DSD path %s, got %s", expectedDSDDefault, dsdPath)
-	}
-
-	// Test with wrong value in file
-	err := os.WriteFile(envFilePath, []byte("DD_APM_RECEIVER_SOCKET=banana\nDD_DOGSTATSD_SOCKET=potato\n"), 0644)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	apmPath, dsdPath = resolveSocketPaths()
-	if apmPath != expectedAPMDefault {
-		t.Errorf("Expected default APM path %s, got %s", expectedAPMDefault, apmPath)
-	}
-	if dsdPath != expectedDSDDefault {
-		t.Errorf("Expected default DSD path %s, got %s", expectedDSDDefault, dsdPath)
-	}
-
-	// Test with environment variable set in env file
-	err = os.WriteFile(envFilePath, []byte("DD_APM_RECEIVER_SOCKET=/tmp/test/apm.socket\nDD_DOGSTATSD_SOCKET=/tmp/test/dsd.socket"), 0644)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	apmPath, dsdPath = resolveSocketPaths()
-	if apmPath != "/tmp/test/apm.socket" {
-		t.Errorf("Expected APM path /tmp/test/apm.socket, got %s", apmPath)
-	}
-	if dsdPath != "/tmp/test/dsd.socket" {
-		t.Errorf("Expected DSD path /tmp/test/dsd.socket, got %s", dsdPath)
-	}
-
-	// Test with environment variable set in env var (APM only)
-	os.Setenv("DD_APM_RECEIVER_SOCKET", "/tmp/test/env/apm.socket")
-	apmPath, dsdPath = resolveSocketPaths()
-	if apmPath != "/tmp/test/env/apm.socket" {
-		t.Errorf("Expected APM path /tmp/test/env/apm.socket, got %s", apmPath)
-	}
-	if dsdPath != "/tmp/test/dsd.socket" {
-		t.Errorf("Expected DSD path /tmp/test/dsd.socket, got %s", dsdPath)
-	}
-
-	// Test with environment variable set in env var (both)
-	os.Setenv("DD_APM_RECEIVER_SOCKET", "/tmp/test/env/apm.socket")
-	os.Setenv("DD_DOGSTATSD_SOCKET", "/tmp/test/env/dsd.socket")
-	apmPath, dsdPath = resolveSocketPaths()
-	if apmPath != "/tmp/test/env/apm.socket" {
-		t.Errorf("Expected APM path /tmp/test/env/apm.socket, got %s", apmPath)
-	}
-	if dsdPath != "/tmp/test/env/dsd.socket" {
-		t.Errorf("Expected DSD path /tmp/test/env/dsd.socket, got %s", dsdPath)
-	}
-
-	// Test with wrong env vars
-	os.Remove(envFilePath)
-	os.Setenv("DD_APM_RECEIVER_SOCKET", "banana")
-	os.Setenv("DD_DOGSTATSD_SOCKET", "potato")
-	apmPath, dsdPath = resolveSocketPaths()
-	if apmPath != expectedAPMDefault {
-		t.Errorf("Expected default APM path %s, got %s", expectedAPMDefault, apmPath)
-	}
-	if dsdPath != expectedDSDDefault {
-		t.Errorf("Expected default DSD path %s, got %s", expectedDSDDefault, dsdPath)
-	}
-}
 
 func Test_mergeEnvs(t *testing.T) {
 	tests := []struct {

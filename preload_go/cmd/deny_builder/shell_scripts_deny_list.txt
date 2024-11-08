@@ -6,8 +6,8 @@
 # Apache ActiveMQ Artemis
 artemis
 
-# Apache HBase
-hbase
+# Apache HBase - temporarily excluded pending validation it doesn't impact DJM
+# hbase
 
 # Apache Cassandra
 cassandra
@@ -19,15 +19,15 @@ sstableupgrade
 sstableutil
 sstableverify
 
-# Apache Hadoop
-hadoop
-hdfs
-mapred
-rcc
-yarn33
+# Apache Hadoop - temporarily excluded pending validation it doesn't impact DJM
+# hadoop
+# hdfs
+# mapred
+# rcc
+# yarn33
 
-# Apache Hive
-hive
+# Apache Hive - temporarily excluded pending validation it doesn't impact DJM
+# hive
 
 # Apache Netbeans
 netbeans

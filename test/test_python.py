@@ -24,14 +24,14 @@ RUN apt-get update && apt-get install -y curl python3
     "library_dockerfile", [ubuntu_python_image("22.04")], ids=parse_docker_base_image
 )
 def test_library_injected(build_library_image, library_dockerfile):
-    logs = build_library_image.run(
+    logs, _ = build_library_image.run(
         [
             "bash",
             "-c",
             "python3 -c 'import ddtrace'",
         ],
     )
-    assert logs == b""
+    assert logs == ""
 
 
 @pytest.mark.parametrize(
@@ -43,7 +43,7 @@ def test_library_injected(build_library_image, library_dockerfile):
     ids=parse_docker_base_image,
 )
 def test_library_traces(build_library_image, library_dockerfile, test_agent):
-    logs = build_library_image.run(
+    logs, _ = build_library_image.run(
         [
             "bash",
             "-c",
@@ -53,7 +53,7 @@ def test_library_traces(build_library_image, library_dockerfile, test_agent):
             "DD_APM_RECEIVER_SOCKET": "/var/run/datadog/apm.socket",
         },
     )
-    assert logs == b""
+    assert logs == ""
     span = test_agent.wait_for_num_traces(1)[0][0]
     assert span["name"] == "test"
 
@@ -81,12 +81,12 @@ RUN ln -s /usr/bin/python3 /usr/bin/python
     "exec", ["python", "python3", "python", "python3.10", "/usr/bin/python3"]
 )
 def test_diff_execs(build_library_image, library_dockerfile, exec, test_agent):
-    logs = build_library_image.run(
+    logs, _ = build_library_image.run(
         ["bash", "-c", f"{exec} -c 'import ddtrace; print(ddtrace)'"],
         env={
             "DD_APM_RECEIVER_SOCKET": "/var/run/datadog/apm.socket",
         },
     )
     telemetry_req = test_agent.wait_for_telemetry_event("generate-metrics")
-    assert b"<module 'ddtrace'" in logs
+    assert "<module 'ddtrace'" in logs
     assert telemetry_req["application"]["tracer_version"] == python_library_version()

@@ -7,7 +7,7 @@ import uuid
 
 import pytest
 
-from ddapm_test_agent.client import TestAgentClient
+from .client import TestAgentClient, TestAgentConnectionError
 from .docker import get_platform, docker_build, docker_run
 
 
@@ -48,26 +48,48 @@ def testagent_port(available_port):
 def _test_agent(docker_network, testagent_port, apm_socket_uds_dir):
     """
     Run a test agent for the duration of the test session.
+
+    The test agent listens on both a TCP port and a UDS socket so both can be tested.
+
+    A client is returned to interact with the test agent.
     """
-    c = docker_run(
+    docker_args = dict(
         image="ghcr.io/datadog/dd-apm-test-agent/ddapm-test-agent:v1.17.0",
         environment={
             "DD_APM_RECEIVER_SOCKET": "/var/run/datadog/apm.socket",
-            # Still use the network port to communicate with the test suite.
             "PORT": testagent_port,
         },
         volumes=[f"{apm_socket_uds_dir}:/var/run/datadog/"],
         ports={testagent_port: testagent_port},
         network=docker_network,
-        detach=True,
     )
-    agent = TestAgentClient(base_url=f"http://localhost:{testagent_port}")
+
+    c = docker_run(**docker_args, detach=True)
     try:
-        agent.wait_to_start()
-    except Exception:
-        raise AssertionError(c.logs(stdout=True, stderr=True).decode())
-    yield agent
-    c.kill()
+        agent = TestAgentClient(
+            base_url="", uds_path="", container_id=c.container_id, port=testagent_port
+        )
+        try:
+            # Wait for the agent to start
+            agent.wait_to_start(num_tries=10, delay=0.1)
+        except TestAgentConnectionError as e:
+            # If the container did start but the agent isn't working then get the logs and reraise.
+            if c.is_running():
+                raise Exception(
+                    f"test agent container started but agent not responsive:\n\n{e}"
+                ) from None
+
+            # If the container didn't start then likely there was a bad test agent config in which case
+            # we can try to run the container synchronously to get the logs.
+            stdout, stderr = docker_run(**docker_args, detach=False)
+            raise Exception(
+                f"test agent container failed to start, container stderr:\n\n{stderr.decode()}"
+            ) from None
+
+        yield agent
+    finally:
+        if c.is_running():
+            c.kill()
 
 
 @pytest.fixture(scope="session")
@@ -164,10 +186,17 @@ RUN echo "/opt/datadog/apm/inject/launcher.preload.so" >> /etc/ld.so.preload
                 self.image = i
 
             def run(self, *args, **kwargs):
-                out = self.image.run(*args, **kwargs)
-                if log_file and not kwargs.get("detach"):
-                    log_file.write(out)
-                return out
+                detach = kwargs.get("detach", False)
+                if not detach:
+                    out, err = self.image.run(*args, **kwargs)
+                    if log_file and not kwargs.get("detach"):
+                        log_file.write(out)
+                    if isinstance(out, bytes):
+                        out = out.decode()
+                    if isinstance(err, bytes):
+                        err = err.decode()
+                    return out, err
+                return self.image.run(*args, **kwargs)
 
         return _DockerImage(
             docker_build(
@@ -206,7 +235,7 @@ def base_inject_image(build_inject_image):
 
 @pytest.fixture(scope="session")
 def test_agent_ensure_uds(_test_agent, base_inject_image):
-    logs = base_inject_image.run(
+    out, _ = base_inject_image.run(
         [
             "bash",
             "-c",
@@ -214,7 +243,7 @@ def test_agent_ensure_uds(_test_agent, base_inject_image):
         ],
         detach=False,
     )
-    assert logs == b"apm.socket\n"
+    assert "apm.socket\n" in out
 
 
 @pytest.fixture(scope="function")
