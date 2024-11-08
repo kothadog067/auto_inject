@@ -6,12 +6,8 @@ from typing import Dict
 from typing import List
 from typing import Literal
 from typing import Optional
+from typing import Tuple
 from typing import Union
-
-import docker
-
-
-docker_client = docker.from_env()
 
 
 def get_platform() -> Union[Literal["amd64"], Literal["arm64"]]:
@@ -77,7 +73,97 @@ def docker_build(
     )
 
 
-docker_run = docker_client.containers.run
+class DockerContainer:
+    def __init__(self, container_id):
+        self.container_id = container_id
+
+    def kill(self):
+        subprocess.run(
+            [shutil.which("docker"), "kill", self.container_id], check=True, timeout=10
+        )
+
+    def wait(self, timeout=None):
+        subprocess.run(
+            [shutil.which("docker"), "wait", self.container_id],
+            check=True,
+            timeout=timeout,
+        )
+
+    def remove(self, force=False):
+        subprocess.run([shutil.which("docker"), "kill", self.container_id], check=True)
+
+    def is_running(self):
+        try:
+            result = subprocess.run(
+                ["docker", "inspect", "-f", "{{.State.Running}}", self.container_id],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                check=True,
+            )
+            return result.stdout.strip() == "true"
+        except subprocess.CalledProcessError as e:
+            print(f"Error checking container status: {e.stderr}")
+            return False
+
+    def logs(self, stdout=True, stderr=False) -> str:
+        assert stdout ^ stderr
+        p = subprocess.run(
+            [shutil.which("docker"), "logs", self.container_id],
+            capture_output=True,
+            check=True,
+            text=True,
+        )
+        if stdout:
+            return p.stdout
+        return p.stderr
+
+
+def docker_run(
+    image: str,
+    environment: Union[Dict[str, str], List[str]],
+    volumes: List[str],
+    ports: Dict[str, str],
+    network: str,
+    detach: bool,
+    platform: Optional[bool] = None,
+    command: Optional[List[str]] = None,
+) -> Union[Tuple[bytes, bytes], DockerContainer]:
+    if platform is None:
+        platform = docker_platform()
+    cmd = [
+        shutil.which("docker"),
+        "run",
+        "--rm",
+        f"--platform={platform}",
+    ]
+    if network:
+        cmd.extend(["--network", f"{network}"])
+    if detach:
+        cmd.append("--detach")
+    for volume in volumes:
+        cmd.extend(["--volume", f"{volume}"])
+    for host, container in ports.items():
+        cmd.extend(["--publish", f"{host}:{container}"])
+    if isinstance(environment, list):
+        for env in environment:
+            cmd.extend(["--env", env])
+    else:
+        for key, value in environment.items():
+            cmd.extend(["--env", f"{key}={value}"])
+    cmd.append(image)
+    if command:
+        cmd.extend(command)
+
+    p = subprocess.run(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        # text=True
+    )
+    if detach:
+        return DockerContainer(container_id=p.stdout.decode().strip())
+    return p.stdout, p.stderr
 
 
 @dataclasses.dataclass
@@ -92,7 +178,7 @@ class DockerImage:
         cmd: List[str] = [],
         env: Dict[str, str] = {},
         volumes: Optional[List[str]] = None,
-        ports: List[Dict[str, str]] = [],
+        ports: Dict[str, str] = {},
         network: Optional[str] = None,
         detach: Optional[bool] = None,
         platform: Optional[str] = "",
@@ -114,5 +200,4 @@ class DockerImage:
             ports=ports,
             network=network,
             detach=detach,
-            stderr=True,
         )

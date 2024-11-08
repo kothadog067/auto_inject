@@ -20,7 +20,7 @@ RUN dotnet build /App
 """
 
 
-def injetor_oci_dotnet_migration():
+def injector_oci_dotnet_migration():
     return f"""
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build-env
 WORKDIR /App
@@ -32,7 +32,10 @@ RUN dotnet build /App
 {oci_package_language("apm-library-dotnet-package", "latest")}
 """
 
-def oci_profiling_enabled_image(tracer_version = "latest", runtime_cmds = "", customize_app_cmds = ""):
+
+def oci_profiling_enabled_image(
+    tracer_version="latest", runtime_cmds="", customize_app_cmds=""
+):
     return f"""
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build-env
 WORKDIR /App
@@ -65,36 +68,38 @@ COPY --from=build-env /out /out
 @pytest.mark.parametrize(
     "library_dockerfile", [dotnet_image()], ids=parse_docker_base_image
 )
-def test_dotnet_injected(build_library_image, library_dockerfile):
-    logs = build_library_image.run(
+def test_dotnet_injected(build_print_env, build_library_image, library_dockerfile):
+    logs, _ = build_library_image.run(
         [
             "bash",
             "-c",
             "/App/bin/Debug/net8.0/App && cat /var/log/datadog/dotnet/*",
         ]
     )
-    assert b"Datadog.Trace.dll" in logs
+    assert "Datadog.Trace.dll" in logs
 
 
 @pytest.mark.parametrize(
-    "library_dockerfile", [injetor_oci_dotnet_migration()], ids=parse_docker_base_image
+    "library_dockerfile", [injector_oci_dotnet_migration()], ids=parse_docker_base_image
 )
-def test_dotnet_oci_migration(build_library_image, library_dockerfile):
-    logs = build_library_image.run(
+def test_dotnet_oci_migration(build_print_env, build_library_image, library_dockerfile):
+    logs, stderr = build_library_image.run(
         [
             "bash",
             "-c",
             "/App/bin/Debug/net8.0/App && cat /var/log/datadog/dotnet/*",
         ]
     )
-    assert b"Datadog.Trace.dll" in logs
+    assert "Datadog.Trace.dll" in logs
 
 
 @pytest.mark.parametrize(
-    "library_dockerfile", [oci_profiling_enabled_image("2")], ids=parse_docker_base_image
+    "library_dockerfile",
+    [oci_profiling_enabled_image("2")],
+    ids=parse_docker_base_image,
 )
-def test_dotnet_ld_preload_not_set_for_old_versions(build_library_image, library_dockerfile, platform):
-    logs = build_library_image.run(
+def test_dotnet_ld_preload_not_set_for_old_versions(build_print_env, build_library_image, library_dockerfile, platform):
+    logs, stderr = build_library_image.run(
         [
             "bash",
             "-c",
@@ -105,22 +110,24 @@ def test_dotnet_ld_preload_not_set_for_old_versions(build_library_image, library
     # Profiler doesn't work on arm64, so have to skip here
     # Asserting the error so that if/when this changes in .NET library, we can change the assertions
     if platform == "arm64":
-        assert b"Profiler is deactivated because it runs on an unsupported architecture" in logs
+        assert "Profiler is deactivated because it runs on an unsupported architecture" in logs
     else:
         # Enabling profiling will fail unless the LD_PRELOAD value is set,
         # and the wrapper library is loaded correctly. If the log is present,
         # it means the library is not loaded.
-        assert b"Profiling is disabled: It appears the wrapper library 'Datadog.Linux.ApiWrapper.x64.so' is not correctly loaded" in logs
-        assert b"Initializing the Profiler:" not in logs
+        assert "Profiling is disabled: It appears the wrapper library 'Datadog.Linux.ApiWrapper.x64.so' is not correctly loaded" in logs
+        assert "Initializing the Profiler:" not in logs
 
         ## Checking that we didn't set LD_PRELOAD at all (as opposed to it just not being loaded correctly)
-        assert b"LD_PRELOAD current value: <empty>" in logs
+        assert "LD_PRELOAD current value: <empty>" in logs
 
 @pytest.mark.parametrize(
-    "library_dockerfile", [oci_profiling_enabled_image("3")], ids=parse_docker_base_image
+    "library_dockerfile",
+    [oci_profiling_enabled_image("3")],
+    ids=parse_docker_base_image,
 )
-def test_dotnet_ld_preload_set_correctly_for_new_versions(build_library_image, library_dockerfile, platform):
-    logs = build_library_image.run(
+def test_dotnet_ld_preload_set_correctly_for_new_versions(build_print_env, build_library_image, library_dockerfile, platform):
+    logs, stderr = build_library_image.run(
         [
             "bash",
             "-c",
@@ -131,18 +138,18 @@ def test_dotnet_ld_preload_set_correctly_for_new_versions(build_library_image, l
     # Profiler doesn't work on arm64, so have to skip here
     # Asserting the error so that if/when this changes in .NET library, we can change the assertions
     if platform == "arm64":
-        assert b"Profiler is deactivated because it runs on an unsupported architecture" in logs
+        assert "Profiler is deactivated because it runs on an unsupported architecture" in logs
     else:
         # If profiling is enabled, we set and loaded ld_preload correctly
-        assert b"Profiling is disabled: It appears the wrapper library" not in logs
-        assert b"Initializing the Profiler:" in logs
-        assert b"LD_PRELOAD current value: <empty>" not in logs
+        assert "Profiling is disabled: It appears the wrapper library" not in logs
+        assert "Initializing the Profiler:" in logs
+        assert "LD_PRELOAD current value: <empty>" not in logs
 
 @pytest.mark.parametrize(
     "library_dockerfile", [oci_profiling_enabled_image("3.2", runtime_cmds="ENV LD_PRELOAD=/some/ld/path")], ids=parse_docker_base_image
 )
-def test_dotnet_ld_preload_prepends_values(build_library_image, library_dockerfile):
-    logs = build_library_image.run(
+def test_dotnet_ld_preload_prepends_values(build_print_env, build_library_image, library_dockerfile):
+    logs, stderr = build_library_image.run(
         [
             "bash",
             "-c",
@@ -151,18 +158,22 @@ def test_dotnet_ld_preload_prepends_values(build_library_image, library_dockerfi
     )
 
     # If we prepended to LD_PRELOAD correctly, we should still have the original LD_PRELOAD as a suffix
-    assert b"LD_PRELOAD=/opt/datadog-packages/datadog-apm-library-dotnet/3.2.0/continuousprofiler/Datadog.Linux.ApiWrapper.x64.so /some/ld/path\n" in logs
+    assert "LD_PRELOAD=/opt/datadog-packages/datadog-apm-library-dotnet/3.2.0/continuousprofiler/Datadog.Linux.ApiWrapper.x64.so /some/ld/path\n" in logs
 
 def dotnet_echo_args():
     return """
     RUN echo 'foreach (var arg in args) { System.Console.WriteLine(arg);}' > Program.cs
     """
 
+
 @pytest.mark.parametrize(
-    "library_dockerfile", [oci_profiling_enabled_image("3", customize_app_cmds=dotnet_echo_args())], ids=parse_docker_base_image
+    "library_dockerfile",
+    [oci_profiling_enabled_image("3", customize_app_cmds=dotnet_echo_args())],
+    ids=parse_docker_base_image,
 )
 @pytest.mark.parametrize(
-    "test", [
+    "test",
+    [
         "",
         "Hello World!",
         "arg1 arg2",
@@ -176,18 +187,21 @@ def dotnet_echo_args():
         "-151 -152 -153 -154 -155 -156 -157 -158 -159 -160 -161 -162 -163 -164 -165 -166 -167 -168 -169 -170 -171 -172 -173 -174 -175 -176 -177 -178 -179 -180 "
         "-181 -182 -183 -184 -185 -186 -187 -188 -189 -190 -191 -192 -193 -194 -195 -196 -197 -198 -199 -200 -201 -202 -203 -204 -205 -206 -207 -208 -209 -210 "
         "-211 -212 -213 -214 -215 -216 -217 -218 -219 -220 -221 -222 -223 -224 -225 -226 -227 -228 -229 -230 -231 -232 -233 -234 -235 -236 -237 -238 -239 -240 "
-        "-241 -242 -243 -244 -245 -246 -247 -248 -249 -250 -251 -252 -253 -254 -255 -256 -257 -258 -259 -260 -261 -262 -263 -264 -265 -266"
+        "-241 -242 -243 -244 -245 -246 -247 -248 -249 -250 -251 -252 -253 -254 -255 -256 -257 -258 -259 -260 -261 -262 -263 -264 -265 -266",
     ],
-ids = [
-    "empty",
-    "hello world",
-    "args",
-    "long opts",
-    "short opts",
-    "many args",
-])
-def test_dotnet_execv_includes_arguments(build_print_env, build_library_image, library_dockerfile, test):
-    logs = build_library_image.run(
+    ids=[
+        "empty",
+        "hello world",
+        "args",
+        "long opts",
+        "short opts",
+        "many args",
+    ],
+)
+def test_dotnet_execv_includes_arguments(
+    build_print_env, build_library_image, library_dockerfile, test
+):
+    logs, stderr = build_library_image.run(
         [
             "bash",
             "-c",
@@ -200,4 +214,4 @@ def test_dotnet_execv_includes_arguments(build_print_env, build_library_image, l
         expected = ""
     else:
         expected = test.replace(" ", "\n") + "\n"
-    assert expected.encode('utf-8') == logs
+    assert expected == logs

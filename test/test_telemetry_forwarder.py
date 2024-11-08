@@ -108,13 +108,9 @@ def test_injection(
     env += ["DD_APM_RECEIVER_SOCKET=/var/run/datadog/apm.socket"]
 
     # Run the command and capture the output
-    logs = (
-        build_library_image.run(
-            ["/opt/datadog/apm/inject/process", "library_entrypoint", test["stdin"]],
-            env=env,
-        )
-        .decode()
-        .strip()
+    logs, _ = build_library_image.run(
+        ["/opt/datadog/apm/inject/process", "library_entrypoint", test["stdin"]],
+        env=env,
     )
     assert logs == ""
 
