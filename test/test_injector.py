@@ -160,7 +160,7 @@ def test_deny_list(base_image, command, build_base):
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
         },
     )
-    logs = _scrub_logs(logs.decode()).split("\n")
+    logs = _scrub_logs(stderr.decode()).split("\n")
     denial_log_line_idxs = [i for i, line in enumerate(logs) if "not injecting; on deny list" in line]
     loglines_describing_denied_executions = [line for line in logs if "inFilename" in line]
     assert len(loglines_describing_denied_executions) == 2, "log output shows two separate processes being denied"
