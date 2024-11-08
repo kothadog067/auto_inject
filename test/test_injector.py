@@ -180,7 +180,9 @@ def test_deny_list(base_image, command, build_base):
     ), f"log output shows that the second denied process was {command}"
 
 
-@pytest.mark.parametrize("library_dockerfile", [ubuntu_python_image("22.04")], ids=parse_docker_base_image)
+@pytest.mark.parametrize(
+    "library_dockerfile", [ubuntu_python_image("22.04")], ids=parse_docker_base_image
+)
 def test_shell_script_deny(build_library_image, library_dockerfile):
     logs, stderr = build_library_image.run(
         [
@@ -340,7 +342,9 @@ FROM alpine:{alpine_version}
 """
 
 
-@pytest.mark.parametrize("library_dockerfile", [alpine_image_gcc("3.14")], ids=parse_docker_base_image)
+@pytest.mark.parametrize(
+    "library_dockerfile", [alpine_image_gcc("3.14")], ids=parse_docker_base_image
+)
 def test_musl_disabled(build_library_image, library_dockerfile):
     logs, stderr = build_library_image.run(
         [
@@ -365,7 +369,9 @@ RUN apt-get update && apt-get install -y python3 default-jre
 """
 
 
-@pytest.mark.parametrize("library_dockerfile", [ubuntu_no_library_installed()], ids=parse_docker_base_image)
+@pytest.mark.parametrize(
+    "library_dockerfile", [ubuntu_no_library_installed()], ids=parse_docker_base_image
+)
 @pytest.mark.parametrize(
     "test",
     [
@@ -902,12 +908,18 @@ def test_injection(
     # Build the test command. If config files are specified write those out before running the test command.
     test_cmd = test["cmd"]
     tracer_cfg = test.get("tracer_cfg", None)
-    tracer_cfg_cmd = f"echo '{tracer_cfg}' > /etc/datadog-agent/inject/tracer.yaml" if tracer_cfg else None
+    tracer_cfg_cmd = (
+        f"echo '{tracer_cfg}' > /etc/datadog-agent/inject/tracer.yaml"
+        if tracer_cfg
+        else None
+    )
     if tracer_cfg_cmd is None:
         cmd = test_cmd.split(" ")
     else:
         # bash will be instrumented and may have metrics emitted
-        cmd = " && ".join(c for c in [tracer_cfg_cmd, test_cmd] if c is not None)
+        cmd = " && ".join(
+            c for c in [tracer_cfg_cmd, test_cmd] if c is not None
+        )
         cmd = ["bash", "-c", cmd]
 
     # Run the command and capture the output
@@ -928,7 +940,9 @@ def test_injection(
     "service_name",
     ["abcd", "אבּגּדשׁשׂ", "日本語", "with a space"],
 )
-def test_utf8_handling(build_print_env, build_library_image, library_dockerfile, service_name):
+def test_utf8_handling(
+    build_print_env, build_library_image, library_dockerfile, service_name
+):
     """
     Test that non ascii values are correctly handled in service names
     """
@@ -1026,7 +1040,9 @@ def output_injection_image():
 
 # id: name of the example file in fake-injector-files
 # output: is what was used to create the file
-@pytest.mark.parametrize("library_dockerfile", [output_injection_image()], ids=["ubuntu"])
+@pytest.mark.parametrize(
+    "library_dockerfile", [output_injection_image()], ids=["ubuntu"]
+)
 @pytest.mark.parametrize(
     "test",
     [
@@ -1095,7 +1111,9 @@ def output_injection_image():
         },
         {
             "id": "file_over_64kb",
-            "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\2A\0" + (200_000).to_bytes(8, "big") + bytes(200_000 + 1),
+            "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\2A\0"
+            + (200_000).to_bytes(8, "big")
+            + bytes(200_000 + 1),
             "logs": """[datadog_preload_hook] done waiting!
 [datadog_preload_hook] inject process killed by signal 13
 [datadog_preload_hook] error while running inject process
@@ -1181,7 +1199,9 @@ RUN echo '{requirements_json}' > /opt/datadog-packages/datadog-apm-library-dotne
     ],
     ids=lambda test: test["name"],
 )
-def test_library_requirements_invalid_json(library_dockerfile, build_library_image, test, assert_apm_telemetry):
+def test_library_requirements_invalid_json(
+    library_dockerfile, build_library_image, test, assert_apm_telemetry
+):
     """
     When the requirements.json file is invalid
         Then the program should be instrumented or ignored as normal
@@ -1425,7 +1445,11 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
 )
 @pytest.mark.parametrize("override_skip", [True, False], ids=["override", "no_override"])
 def test_library_requirements_valid_json_skips_injection(
-    library_dockerfile, is_host_deny, override_skip, build_library_image, assert_apm_telemetry
+    library_dockerfile,
+    is_host_deny,
+    override_skip,
+    build_library_image,
+    assert_apm_telemetry
 ):
     """
     When the requirements.json file is invalid
@@ -1495,6 +1519,8 @@ def test_library_requirements_valid_json_skips_injection(
                 },
             ]
         )
+
+
 
 
 @pytest.mark.parametrize(
