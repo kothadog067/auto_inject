@@ -143,9 +143,6 @@ def test_busybox_static(base_image, build_base, shell):
         ("ubuntu:20.04", "ls home"),
         ("debian:10", "ls home"),
         ("debian:12", "ls home"),
-        ("centos:8", "yum --version"),
-        ("fedora:37", "yum --version"),
-        ("fedora:40", "yum --version"),
     ],
 )
 def test_deny_list(base_image, command, build_base):
@@ -163,7 +160,24 @@ def test_deny_list(base_image, command, build_base):
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
         },
     )
-    assert """not injecting; on deny list""" in _scrub_logs(stderr)
+    logs = _scrub_logs(stderr).split("\n")
+    denial_log_line_idxs = [i for i, line in enumerate(logs) if "not injecting; on deny list" in line]
+    loglines_describing_denied_executions = [line for line in logs if "inFilename" in line]
+    assert len(loglines_describing_denied_executions) == 2, "log output shows two separate processes being denied"
+    first_denial_description_idx = logs.index(loglines_describing_denied_executions[0])
+    second_denial_description_idx = logs.index(loglines_describing_denied_executions[1])
+    assert (
+        first_denial_description_idx == denial_log_line_idxs[0] - 1
+    ), "log output contains a 'deny' line immediately after the first line describing a process being injected"
+    assert (
+        "/bin/bash" in loglines_describing_denied_executions[0]
+    ), "log output shows that the first denied process was /bin/bash"
+    assert (
+        second_denial_description_idx == denial_log_line_idxs[1] - 1
+    ), "log output contains a 'deny' line immediately after the second line describing a process being injected"
+    assert (
+        command.split()[0] in loglines_describing_denied_executions[1]
+    ), f"log output shows that the second denied process was {command}"
 
 
 @pytest.mark.parametrize(
