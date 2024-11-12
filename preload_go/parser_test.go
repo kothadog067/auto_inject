@@ -494,7 +494,6 @@ func TestProcessor_Parser(t *testing.T) {
 				FileName: "/usr/bin/docker",
 				Args:     []string{"/usr/bin/docker", "docker", "compose", "up", "dotnet"},
 				Envs:     []string{},
-				FindFile: stubFindFile,
 			},
 		},
 		{
@@ -555,7 +554,6 @@ func TestProcessor_Parser(t *testing.T) {
 				Envs: []string{
 					"FOO=BAR",
 				},
-				FindFile: stubFindFile,
 			},
 			pir: ProcessInfoResult{
 				ProcessInfo: ProcessInfo{
@@ -591,7 +589,6 @@ func TestProcessor_Parser(t *testing.T) {
 					"CORECLR_PROFILER_PATH=/opt/datadog/Datadog.Trace.ClrProfiler.Native.so",
 					"DD_DOTNET_TRACER_HOME=/opt/datadog",
 				},
-				FindFile: stubFindFile,
 			},
 			pir: ProcessInfoResult{
 				ProcessInfo: ProcessInfo{},
@@ -639,62 +636,6 @@ func pirComparator(a ProcessInfoResult, b ProcessInfoResult) bool {
 		bm[v.Key] = v.Value
 	}
 	return reflect.DeepEqual(am, bm)
-}
-
-func TestProcessInfo_FileReader(t *testing.T) {
-	data := []struct {
-		name string
-		pi   ProcessInfo
-		ok   bool
-	}{
-		{
-			name: "basic",
-			pi: ProcessInfo{
-				FileName: "gunicorn",
-				Args:     nil,
-				Envs:     []string{"PATH=./testdata/match:./testdata/dev"},
-			},
-			ok: true,
-		},
-		{
-			name: "swap_path_basic",
-			pi: ProcessInfo{
-				FileName: "gunicorn",
-				Args:     nil,
-				Envs:     []string{"PATH=./testdata/dev:./testdata/match"},
-			},
-			ok: true,
-		},
-		{
-			name: "not_present",
-			pi: ProcessInfo{
-				FileName: "not_present",
-				Args:     nil,
-				Envs:     []string{"PATH=./testdata/dev:./testdata/match"},
-			},
-			ok: false,
-		},
-		{
-			name: "not_present_absolute",
-			pi: ProcessInfo{
-				FileName: "/not_present",
-				Args:     nil,
-				Envs:     []string{"PATH=./testdata/dev:./testdata/match"},
-			},
-			ok: false,
-		},
-	}
-	for _, d := range data {
-		t.Run(d.name, func(t *testing.T) {
-			f, ok := d.pi.FileReader()
-			if ok != d.ok {
-				t.Errorf("expected %v, got %v", d.ok, ok)
-			}
-			if f != nil {
-				f.Close()
-			}
-		})
-	}
 }
 
 func TestServiceNameSourceParser_evaluate(t *testing.T) {

@@ -121,7 +121,7 @@ func (t TestLangProcessor) Version() string {
 	return ""
 }
 
-func (t TestLangProcessor) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreType {
+func (t TestLangProcessor) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) IgnoreType {
 	return t.IgnoreType
 }
 

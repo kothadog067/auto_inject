@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"os"
 	"strings"
 
 	"github.com/datadog/preload_go/usm"
@@ -22,55 +21,7 @@ type ProcessInfo struct {
 	Args              []string
 	Envs              []string
 	NewEnvs           []EnvVar
-	FindFile          FileFinder
 	ServiceNameSource string
-}
-
-func (pi ProcessInfo) FileExists(path string) bool {
-	find := pi.FindFile
-	if find == nil {
-		find = findFile
-	}
-
-	r, found := find(path)
-	if !found {
-		return false
-	}
-
-	defer r.Close()
-
-	return found
-}
-
-func findFile(fileName string) (io.ReadCloser, bool) {
-	f, err := os.Open(fileName)
-	if err != nil {
-		return nil, false
-	}
-	return f, true
-}
-
-func (pi ProcessInfo) FileReader() (io.ReadCloser, bool) {
-	fileFinder := pi.FindFile
-	if fileFinder == nil {
-		fileFinder = findFile
-	}
-	// if it's an absolute path, use if
-	if strings.HasPrefix(pi.FileName, "/") {
-		return fileFinder(pi.FileName)
-	}
-	for _, env := range pi.Envs {
-		if key, val, _ := strings.Cut(env, "="); key == "PATH" {
-			paths := strings.Split(val, ":")
-			for _, path := range paths {
-				if r, found := fileFinder(path + string(os.PathSeparator) + pi.FileName); found {
-					return r, true
-				}
-			}
-		}
-	}
-	// well, just try it as a relative path, maybe it works
-	return fileFinder(pi.FileName)
 }
 
 type ProcessInfoResult struct {

@@ -89,7 +89,7 @@ func (DotNet) GenerateDDService([]string, []string) bool {
 
 const datadogDotNetInstrumented = "Datadog.Trace.ClrProfiler.Native"
 
-func (d DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreType {
+func (d DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) IgnoreType {
 	// if it's just the word `dotnet` by itself, don't instrument
 	if len(args) == 1 && args[0] == "dotnet" {
 		return IgnoreTypeNotService
@@ -132,7 +132,7 @@ func (d DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArg
 		// If so, it's already instrumented with Datadog, ignore the process
 		for _, v := range args[1:] {
 			if strings.HasSuffix(v, ".dll") {
-				if f, ok := findFile(v); ok {
+				if f, err := os.Open(v); err == nil {
 					defer f.Close()
 					offset, err := reader.Index(f, datadogDotNetInstrumented)
 					if offset != -1 && err == nil {
@@ -144,9 +144,16 @@ func (d DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArg
 	}
 
 	if len(args) >= 1 {
+		dir := filepath.Dir(args[0])
+		// does the application folder contain the file Datadog.Trace.dll (this should cover "classic" deployments)
+		// if so, it's already instrumented with Datadog, ignore the process
+		if _, err := os.Stat(filepath.Join(dir, "Datadog.Trace.dll")); err == nil {
+			return IgnoreTypeAlreadyInstrumented
+		}
+
 		// does the binary contain the string Datadog.Trace.ClrProfiler.Native (this should cover all single-file deployments)
 		// if so, it's already instrumented with Datadog, ignore the process
-		if f, ok := findFile(args[0]); ok {
+		if f, err := os.Open(args[0]); err == nil {
 			defer f.Close()
 			offset, err := reader.Index(f, datadogDotNetInstrumented)
 			if offset != -1 && err == nil {
@@ -157,7 +164,7 @@ func (d DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArg
 		// check if there's a .dll in the directory with the same name as the binary used to launch it
 		// if so, check if it has the Datadog.Trace.ClrProfiler.Native string
 		// if so, it's already instrumented with Datadog, ignore the process
-		if f, ok := findFile(args[0] + ".dll"); ok {
+		if f, err := os.Open(args[0] + ".dll"); err == nil {
 			defer f.Close()
 			offset, err := reader.Index(f, datadogDotNetInstrumented)
 			if offset != -1 && err == nil {
@@ -165,13 +172,6 @@ func (d DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArg
 			}
 		}
 
-	}
-
-	// does the application folder contain the file Datadog.Trace.dll (this should cover "classic" deployments)
-	// if so, it's already instrumented with Datadog, ignore the process
-	if f, ok := findFile("Datadog.Trace.dll"); ok {
-		f.Close()
-		return IgnoreTypeAlreadyInstrumented
 	}
 
 	return IgnoreUserArgs(args, ignoredArguments.DotNet)
@@ -403,7 +403,7 @@ func (Python) GenerateDDService([]string, []string) bool {
 	return true
 }
 
-func (Python) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreType {
+func (Python) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) IgnoreType {
 	// check the command line for .py, see if it contains AnsiballZ
 	for _, v := range args {
 		if strings.HasSuffix(v, ".py") && strings.Contains(v, "AnsiballZ") {
@@ -460,7 +460,7 @@ func (Node) GenerateDDService([]string, []string) bool {
 	return true
 }
 
-func (n Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreType {
+func (n Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) IgnoreType {
 	// first check if we should ignore based on args
 	if ignoreReason := IgnoreUserArgs(args, ignoredArguments.Node); ignoreReason != IgnoreTypeNone {
 		return ignoreReason
@@ -589,7 +589,7 @@ func (Java) GenerateDDService(args []string, _ []string) bool {
 	return true
 }
 
-func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreType {
+func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) IgnoreType {
 	if isMaven(args) {
 		if len(args) < 2 {
 			return IgnoreTypeNotService
@@ -737,7 +737,7 @@ func (Ruby) GenerateDDService([]string, []string) bool {
 	return true
 }
 
-func (Ruby) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreType {
+func (Ruby) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) IgnoreType {
 	return IgnoreUserArgs(args, ignoredArguments.Ruby)
 }
 
@@ -770,7 +770,7 @@ func (r Ruby) LanguageSupport(pi ProcessInfo) ([]string, error) {
 	rootDir := r.InstallationLocation()
 	for _, fileName := range possibleLocations {
 		path = filepath.Join(rootDir, fileName)
-		if pi.FileExists(path + ".rb") {
+		if _, err := os.Stat(path + ".rb"); err == nil {
 			found = true
 			break
 		}
@@ -798,8 +798,8 @@ type DotNetBinary struct {
 }
 
 func (DotNetBinary) Match(_ ConfigProps, pi ProcessInfo) bool {
-	f, found := pi.FileReader()
-	if !found {
+	f, err := os.Open(pi.FileName)
+	if err != nil {
 		return false
 	}
 	defer f.Close()
@@ -836,7 +836,7 @@ func (PHP) GenerateDDService([]string, []string) bool {
 	return true
 }
 
-func (PHP) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreType {
+func (PHP) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) IgnoreType {
 	return IgnoreUserArgs(args, ignoredArguments.PHP)
 }
 

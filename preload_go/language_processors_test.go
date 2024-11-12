@@ -2,7 +2,6 @@ package preload_go
 
 import (
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,6 +10,7 @@ import (
 	"github.com/datadog/preload_go/libraryrequirements"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"go.uber.org/zap"
 
@@ -35,16 +35,10 @@ func Test_LangPanics(t *testing.T) {
 				}
 			}()
 
-			_ = p.Ignore(nil, nil, IgnoredArguments{}, func(string) (io.ReadCloser, bool) {
-				return nil, false
-			})
+			_ = p.Ignore(nil, nil, IgnoredArguments{})
 
 		})
 	}
-}
-
-func stubFindFile(string) (io.ReadCloser, bool) {
-	return nil, false
 }
 
 func TestIgnoreJava(t *testing.T) {
@@ -87,7 +81,7 @@ func TestIgnoreJava(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Java: d.java_ignored_args}, stubFindFile)
+			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Java: d.java_ignored_args})
 			if diff := cmp.Diff(result, d.result); diff != "" {
 				t.Error(diff)
 			}
@@ -95,39 +89,30 @@ func TestIgnoreJava(t *testing.T) {
 	}
 }
 
-func dotNetTestFindFileBuilder(directory string) func(string) (io.ReadCloser, bool) {
-	return func(name string) (io.ReadCloser, bool) {
-		f, err := os.Open("testdata/dotnettest/" + directory + "/" + name)
-		if err != nil {
-			return nil, false
-		}
-		return f, true
-
-	}
-}
-
 func TestMatchDotNetBinary(t *testing.T) {
 	bpj := DotNetBinary{}
 	data := []struct {
-		name      string
-		file      string
-		directory string
-		result    bool
+		name        string
+		file        string
+		fileContent string
+		result      bool
 	}{
-		{name: "is_dot_net", file: "is_dot_net", directory: "binary_only", result: true},
-		{name: "is_not_dot_net", file: "is_not_dot_net", directory: "not_dot_net", result: false},
+		{name: "is_dot_net", file: "is_dot_net", fileContent: "aaaDOTNET_ROOTbbb", result: true},
+		{name: "is_not_dot_net", file: "is_not_dot_net", fileContent: "not_dotnet", result: false},
 	}
+	testDir := t.TempDir()
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
+			file := filepath.Join(testDir, d.file)
+			err := os.WriteFile(file, []byte(d.fileContent), 0644)
+			require.NoError(t, err)
+
 			result := bpj.Match(ConfigProps{}, ProcessInfo{
-				FileName: d.file,
+				FileName: file,
 				Args:     nil,
 				Envs:     nil,
-				FindFile: dotNetTestFindFileBuilder(d.directory),
 			})
-			if diff := cmp.Diff(result, d.result); diff != "" {
-				t.Error(diff)
-			}
+			assert.Equal(t, d.result, result)
 		})
 	}
 }
@@ -191,59 +176,51 @@ func TestIgnoreDotnet(t *testing.T) {
 		{
 			name:      "no_ignore_binary_dll",
 			cmd:       "is_dot_net",
-			args:      []string{"is_dot_net"},
+			args:      []string{"testdata/dotnettest/binary_dll/is_dot_net"},
 			directory: "binary_dll",
 			result:    IgnoreTypeNone,
 		},
 		{
-			name:      "ignore_binary_dll_instrumented",
-			cmd:       "is_dot_net",
-			args:      []string{"is_dot_net"},
-			directory: "binary_dll_instrumented",
-			result:    IgnoreTypeAlreadyInstrumented,
+			name:   "ignore_binary_dll_instrumented",
+			cmd:    "is_dot_net",
+			args:   []string{"testdata/dotnettest/binary_dll_instrumented/is_dot_net"},
+			result: IgnoreTypeAlreadyInstrumented,
 		},
 		{
-			name:      "ignore_binary_dll_instrumented_dd",
-			cmd:       "is_dot_net",
-			args:      []string{"is_dot_net"},
-			directory: "binary_dll_instrumented_dd",
-			result:    IgnoreTypeAlreadyInstrumented,
+			name:   "ignore_binary_dll_instrumented_dd",
+			cmd:    "is_dot_net",
+			args:   []string{"testdata/dotnettest/binary_dll_instrumented_dd/is_dot_net"},
+			result: IgnoreTypeAlreadyInstrumented,
 		},
 		{
-			name:      "no_ignore_binary_only",
-			cmd:       "is_dot_net",
-			args:      []string{"is_dot_net"},
-			directory: "binary_only",
-			result:    IgnoreTypeNone,
+			name:   "no_ignore_binary_only",
+			cmd:    "is_dot_net",
+			args:   []string{"testdata/dotnettest/binary_only/is_dot_net"},
+			result: IgnoreTypeNone,
 		},
 		{
-			name:      "ignore_binary_only_instrumented",
-			cmd:       "is_dot_net_instrumented",
-			args:      []string{"is_dot_net_instrumented"},
-			directory: "binary_only_instrumented",
-			result:    IgnoreTypeAlreadyInstrumented,
+			name:   "ignore_binary_only_instrumented",
+			cmd:    "is_dot_net_instrumented",
+			args:   []string{"testdata/dotnettest/binary_only_instrumented/is_dot_net_instrumented"},
+			result: IgnoreTypeAlreadyInstrumented,
 		},
 		{
-			name:      "no_ignore_dotnet_launcher",
-			cmd:       "dotnet",
-			args:      []string{"dotnet", "is_dot_net.dll"},
-			directory: "dotnet_launcher",
-			result:    IgnoreTypeNone,
+			name:   "no_ignore_dotnet_launcher",
+			cmd:    "dotnet",
+			args:   []string{"dotnet", "testdata/dotnettest/dotnet_launcher/is_dot_net.dll"},
+			result: IgnoreTypeNone,
 		},
 		{
-			name:      "ignore_dotnet_launcher_instrumented",
-			cmd:       "dotnet",
-			args:      []string{"dotnet", "is_dot_net.dll"},
-			directory: "dotnet_launcher_instrumented",
-			result:    IgnoreTypeAlreadyInstrumented,
+			name:   "ignore_dotnet_launcher_instrumented",
+			cmd:    "dotnet",
+			args:   []string{"dotnet", "testdata/dotnettest/dotnet_launcher_instrumented/is_dot_net.dll"},
+			result: IgnoreTypeAlreadyInstrumented,
 		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{DotNet: d.dotnetIgnoredArgs}, dotNetTestFindFileBuilder(d.directory))
-			if diff := cmp.Diff(result, d.result); diff != "" {
-				t.Error(diff)
-			}
+			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{DotNet: d.dotnetIgnoredArgs})
+			assert.Equal(t, d.result, result)
 		})
 	}
 }
@@ -307,7 +284,7 @@ func TestIgnorePython(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Python: d.python_ignored_args}, stubFindFile)
+			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Python: d.python_ignored_args})
 			if diff := cmp.Diff(result, d.result); diff != "" {
 				t.Error(diff)
 			}
@@ -354,7 +331,7 @@ func TestIgnoreNodejs(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Node: d.node_ignored_args}, stubFindFile)
+			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Node: d.node_ignored_args})
 			if diff := cmp.Diff(result, d.result); diff != "" {
 				t.Error(diff)
 			}
@@ -421,7 +398,7 @@ func TestIgnoreRuby(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Ruby: d.ruby_ignored_args}, stubFindFile)
+			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Ruby: d.ruby_ignored_args})
 			if diff := cmp.Diff(result, d.result); diff != "" {
 				t.Error(diff)
 			}
@@ -482,7 +459,7 @@ func TestIgnorePHP(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{PHP: d.php_ignored_args}, stubFindFile)
+			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{PHP: d.php_ignored_args})
 			if diff := cmp.Diff(result, d.result); diff != "" {
 				t.Error(diff)
 			}
@@ -534,7 +511,7 @@ func TestNodeIgnore(t *testing.T) {
 	n := Node{logger: zap.NewNop()}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := n.Ignore(nil, d.env, IgnoredArguments{}, stubFindFile)
+			result := n.Ignore(nil, d.env, IgnoredArguments{})
 			if d.result != result {
 				t.Errorf("expected %v, got %v", d.result, result)
 			}
@@ -1105,71 +1082,53 @@ func Test_NodejsLanguageSupport(t *testing.T) {
 }
 
 func Test_RubyLanguageSupport(t *testing.T) {
-	ic := InjectConfig{InstallerPackagePath: os.TempDir()}
+	installerBasePath := os.TempDir()
+	packageDir := filepath.Join(installerBasePath, "datadog-apm-library-ruby", "stable")
+	err := os.MkdirAll(packageDir, 0755)
+	assert.NoError(t, err)
+	err = os.WriteFile(filepath.Join(packageDir, "host_inject.rb"), []byte("aaaaaa"), 0644)
+	assert.NoError(t, err)
+	ic := InjectConfig{InstallerPackagePath: installerBasePath}
+
 	ruby := Ruby{logger: zap.NewNop(), ic: ic}
 	location := ruby.InstallationLocation()
+
 	data := []struct {
-		name           string
-		injectorAtPath string
-		err            bool
-		env            []string
-		out            []string
+		name             string
+		err              bool
+		withInjectorFile bool
+		env              []string
+		out              []string
 	}{
 		{
-			name:           "empty env",
-			env:            []string{},
-			injectorAtPath: "host_inject.rb",
+			name:             "empty env",
+			env:              []string{},
+			withInjectorFile: true,
 			out: []string{
 				fmt.Sprintf("RUBYOPT=-r%s/host_inject", location),
 			},
 		},
 		{
-			name:           "existing ruby opt",
-			env:            []string{"RUBYOPT=-W0"},
-			injectorAtPath: "host_inject.rb",
+			name:             "existing ruby opt",
+			env:              []string{"RUBYOPT=-W0"},
+			withInjectorFile: true,
 			out: []string{
 				fmt.Sprintf("RUBYOPT=-W0 -r%s/host_inject", location),
 			},
 		},
-		{
-			name: "non-existent path",
-			err:  true,
-		},
-		{
-			name:           "can find file in auto_inject",
-			injectorAtPath: "auto_inject.rb",
-			out: []string{
-				fmt.Sprintf("RUBYOPT=-r%s/auto_inject", location),
-			},
-		},
 	}
+
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			result, err := ruby.LanguageSupport(ProcessInfo{
 				Envs: d.env,
-				FindFile: func(path string) (io.ReadCloser, bool) {
-					if atPath := location + "/" + d.injectorAtPath; path == atPath {
-						return io.NopCloser(strings.NewReader("exists")), true
-					}
-
-					return nil, false
-				},
 			})
 			if d.err {
-				if err == nil {
-					t.Error("expected error")
-				}
+				assert.Error(t, err)
 				return
 			}
-
-			if err != nil {
-				t.Errorf("unexpected error: %v", err)
-				return
-			}
-
-			if diff := cmp.Diff(result, d.out); diff != "" {
-				t.Error(diff)
-			}
+			assert.NoError(t, err)
+			assert.Equal(t, d.out, result)
 		})
 	}
 }

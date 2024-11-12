@@ -97,7 +97,7 @@ type LangProcessor interface {
 	// InstallationLocation returns the location where the tracer library is installed on the host file system
 	InstallationLocation() string
 	Version() string
-	Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreType
+	Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) IgnoreType
 	GenerateDDService(args []string, envs []string) bool
 }
 
@@ -350,11 +350,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	}
 
 	// Check if the process should be ignored
-	ff := pi.FindFile
-	if ff == nil {
-		ff = findFile
-	}
-	if ignoreType := lp.Ignore(pi.Args, pi.Envs, cle.IC.IgnoredArguments, ff); ignoreType != IgnoreTypeNone {
+	if ignoreType := lp.Ignore(pi.Args, pi.Envs, cle.IC.IgnoredArguments); ignoreType != IgnoreTypeNone {
 		return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: ignoreType}
 	}
 
