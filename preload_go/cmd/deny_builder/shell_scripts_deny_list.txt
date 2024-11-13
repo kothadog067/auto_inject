@@ -6,9 +6,6 @@
 # Apache ActiveMQ Artemis
 artemis
 
-# Apache HBase - temporarily excluded pending validation it doesn't impact DJM
-# hbase
-
 # Apache Cassandra
 cassandra
 debug-cql
@@ -19,15 +16,20 @@ sstableupgrade
 sstableutil
 sstableverify
 
-# Apache Hadoop - temporarily excluded pending validation it doesn't impact DJM
-# hadoop
-# hdfs
-# mapred
-# rcc
-# yarn33
+# Apache Hadoop
+hadoop
+hdfs
+mapred
+rcc
+yarn
 
-# Apache Hive - temporarily excluded pending validation it doesn't impact DJM
-# hive
+# Apache HBase
+# All scripts end up calling the "hbase" one
+hbase
+
+# Apache Hive
+# All scripts end up calling the "hive" one
+hive
 
 # Apache Netbeans
 netbeans
