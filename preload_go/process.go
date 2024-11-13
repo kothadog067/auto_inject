@@ -98,7 +98,6 @@ type LangProcessor interface {
 	InstallationLocation() string
 	Version() string
 	Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) IgnoreType
-	GenerateDDService(args []string, envs []string) bool
 }
 
 type IgnoredArguments struct {
@@ -352,12 +351,6 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	// Check if the process should be ignored
 	if ignoreType := lp.Ignore(pi.Args, pi.Envs, cle.IC.IgnoredArguments); ignoreType != IgnoreTypeNone {
 		return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: ignoreType}
-	}
-
-	// remove the generated service name if we shouldn't generate one
-	if !lp.GenerateDDService(pi.Args, pi.Envs) {
-		props.ServiceProps.DDName = ""
-		props.ServiceNameGenerated = false
 	}
 
 	var cfgEnvs []string

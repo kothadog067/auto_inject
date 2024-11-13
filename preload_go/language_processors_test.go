@@ -733,60 +733,6 @@ func Test_mergedEnvVars(t *testing.T) {
 	}
 }
 
-func TestJava_GenerateDDService(t *testing.T) {
-	data := []struct {
-		name   string
-		args   []string
-		result bool
-	}{
-		{
-			name:   "simple",
-			args:   []string{"java", "-jar", "myapp.jar"},
-			result: true,
-		},
-		{
-			name:   "broken",
-			args:   []string{"java", "-jar"},
-			result: true,
-		},
-		{
-			name:   "jboss",
-			args:   []string{"java", "-jar", "/home/jon_bodner_datadoghq_com/wildfly-31.0.1.Final/jboss-modules.jar"},
-			result: false,
-		},
-		{
-			name:   "complete_jboss",
-			args:   []string{"java", "-D[Standalone]", "-Djdk.serialFilter=maxbytes=10485760;maxdepth=128;maxarray=100000;maxrefs=300000", "-Xms64m", "-Xmx512m", "-XX:MetaspaceSize=96M", "-XX:MaxMetaspaceSize=256m", "-Djava.net.preferIPv4Stack=true", "-Djboss.modules.system.pkgs=org.jboss.byteman", "-Djava.awt.headless=true", "--add-exports=java.desktop/sun.awt=ALL-UNNAMED", "--add-exports=java.naming/com.sun.jndi.ldap=ALL-UNNAMED", "--add-exports=java.naming/com.sun.jndi.url.ldap=ALL-UNNAMED", "--add-exports=java.naming/com.sun.jndi.url.ldaps=ALL-UNNAMED", "--add-exports=jdk.naming.dns/com.sun.jndi.dns=ALL-UNNAMED", "--add-opens=java.base/java.lang=ALL-UNNAMED", "--add-opens=java.base/java.lang.invoke=ALL-UNNAMED", "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED", "--add-opens=java.base/java.io=ALL-UNNAMED", "--add-opens=java.base/java.net=ALL-UNNAMED", "--add-opens=java.base/java.security=ALL-UNNAMED", "--add-opens=java.base/java.util=ALL-UNNAMED", "--add-opens=java.base/java.util.concurrent=ALL-UNNAMED", "--add-opens=java.management/javax.management=ALL-UNNAMED", "--add-opens=java.naming/javax.naming=ALL-UNNAMED", "-Djava.security.manager=allow", "-Dorg.jboss.boot.log.file=/home/jon_bodner_datadoghq_com/wildfly-31.0.1.Final/standalone/log/server.log", "-Dlogging.configuration=file:/home/jon_bodner_datadoghq_com/wildfly-31.0.1.Final/standalone/configuration/logging.properties", "-jar", "/home/jon_bodner_datadoghq_com/wildfly-31.0.1.Final/jboss-modules.jar", "-mp", "/home/jon_bodner_datadoghq_com/wildfly-31.0.1.Final/modules", "org.jboss.as.standalone", "-Djboss.home.dir=/home/jon_bodner_datadoghq_com/wildfly-31.0.1.Final", "-Djboss.server.base.dir=/home/jon_bodner_datadoghq_com/wildfly-31.0.1.Final/standalone"},
-			result: false,
-		},
-		{
-			name:   "complete_tomcat",
-			args:   []string{"/usr/bin/java", "-Djava.util.logging.config.file=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/conf/logging.properties", "-Djava.util.logging.manager=org.apache.juli.ClassLoaderLogManager", "-Djdk.tls.ephemeralDHKeySize=2048", "-Djava.protocol.handler.pkgs=org.apache.catalina.webresources", "-Dorg.apache.catalina.security.SecurityListener.UMASK=0027", "-Dignore.endorsed.dirs=", "-classpath", "/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/bin/bootstrap.jar:/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/bin/tomcat-juli.jar", "-Dcatalina.base=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63", "-Dcatalina.home=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63", "-Djava.io.tmpdir=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/temp", "org.apache.catalina.startup.Bootstrap", "start"},
-			result: false,
-		},
-		{
-			name:   "DD_SERVICE through system property",
-			args:   []string{"java", "-Ddd.service=my-service", "-jar", "myapp.jar"},
-			result: false,
-		},
-		{
-			name: "spawned websphere",
-			args: []string{
-				"/opt/IBM/WebSphere/AppServer/java/8.0/bin/java", "-Dosgi.install.area=/opt/IBM/WebSphere/AppServer", "-Dwas.status.socket=45195", "-Dosgi.configuration.area=/opt/IBM/WebSphere/AppServer/profiles/AppSrv01/servers/server1/configuration", "-Djava.awt.headless=true", "-Dosgi.framework.extensions=com.ibm.cds,com.ibm.ws.eclipse.adaptors", "-Xshareclasses:name=webspherev9_8.0_64_%g,nonFatal", "-Dcom.ibm.xtq.processor.overrideSecureProcessing=true", "-Xcheck:dump", "-Djava.security.properties=/opt/IBM/WebSphere/AppServer/properties/java.security", "-Djava.security.policy=/opt/IBM/WebSphere/AppServer/properties/java.policy", "-Dcom.ibm.CORBA.ORBPropertyFilePath=/opt/IBM/WebSphere/AppServer/properties", "-Xbootclasspath/p:/opt/IBM/WebSphere/AppServer/java/8.0/jre/lib/ibmorb.jar", "-classpath", "/opt/IBM/WebSphere/AppServer/profiles/AppSrv01/properties:/opt/IBM/WebSphere/AppServer/properties:/opt/IBM/WebSphere/AppServer/lib/startup.jar:/opt/IBM/WebSphere/AppServer/lib/bootstrap.jar:/opt/IBM/WebSphere/AppServer/lib/lmproxy.jar:/opt/IBM/WebSphere/AppServer/lib/urlprotocols.jar:/opt/IBM/WebSphere/AppServer/deploytool/itp/batchboot.jar:/opt/IBM/WebSphere/AppServer/deploytool/itp/batch2.jar:/opt/IBM/WebSphere/AppServer/java/8.0/lib/tools.jar", "-Dibm.websphere.internalClassAccessMode=allow", "-verbose:gc", "-Xverbosegclog:/opt/IBM/WebSphere/AppServer/profiles/AppSrv01/logs/server1/verbosegc.%seq.log,10,7000", "-Xms50m", "-Xmx1962m", "-Xcompressedrefs", "-Xscmaxaot12M", "-Xscmx90M", "-Dws.ext.dirs=/opt/IBM/WebSphere/AppServer/java/8.0/lib:/opt/IBM/WebSphere/AppServer/profiles/AppSrv01/classes:/opt/IBM/WebSphere/AppServer/classes:/opt/IBM/WebSphere/AppServer/lib:/opt/IBM/WebSphere/AppServer/installedChannels:/opt/IBM/WebSphere/AppServer/lib/ext:/opt/IBM/WebSphere/AppServer/web/help:/opt/IBM/WebSphere/AppServer/deploytool/itp/plugins/com.ibm.etools.ejbdeploy/runtime", "-Dderby.system.home=/opt/IBM/WebSphere/AppServer/derby", "-Dcom.ibm.itp.location=/opt/IBM/WebSphere/AppServer/bin", "-Djava.util.logging.configureByServer=true", "-Duser.install.root=/opt/IBM/WebSphere/AppServer/profiles/AppSrv01", "-Djava.ext.dirs=/opt/IBM/WebSphere/AppServer/tivoli/tam:/opt/IBM/WebSphere/AppServer/javaext:/opt/IBM/WebSphere/AppServer/java/8.0/jre/lib/ext", "-Djavax.management.builder.initial=com.ibm.ws.management.PlatformMBeanServerBuilder", "-Dpython.cachedir=/opt/IBM/WebSphere/AppServer/profiles/AppSrv01/temp/cachedir", "-Dwas.install.root=/opt/IBM/WebSphere/AppServer", "-Djava.util.logging.manager=com.ibm.ws.bootstrap.WsLogManager", "-Dserver.root=/opt/IBM/WebSphere/AppServer/profiles/AppSrv01", "-Dcom.ibm.security.jgss.debug=off", "-Dcom.ibm.security.krb5.Krb5Debug=off", "-Djava.util.prefs.userRoot=/home/was/", "-Xnoloa", "-Djava.library.path=/opt/IBM/WebSphere/AppServer/lib/native/linux/x86_64/:/opt/IBM/WebSphere/AppServer/java/8.0/jre/lib/amd64/compressedrefs:/opt/IBM/WebSphere/AppServer/java/8.0/jre/lib/amd64:/opt/IBM/WebSphere/AppServer/bin:/opt/IBM/WebSphere/AppServer/nulldllsdir:/usr/lib64:/usr/lib:", "-Djava.endorsed.dirs=/opt/IBM/WebSphere/AppServer/endorsed_apis:/opt/IBM/WebSphere/AppServer/java/8.0/jre/lib/endorsed", "-Djava.security.auth.login.config=/opt/IBM/WebSphere/AppServer/profiles/AppSrv01/properties/wsjaas.conf", "-Djava.security.policy=/opt/IBM/WebSphere/AppServer/profiles/AppSrv01/properties/server.policy", "com.ibm.wsspi.bootstrap.WSPreLauncher", "-nosplash", "-application", "com.ibm.ws.bootstrap.WSLauncher", "com.ibm.ws.runtime.WsServer", "/opt/IBM/WebSphere/AppServer/profiles/AppSrv01/config", "DefaultCell01", "DefaultNode01", "server1",
-			},
-			result: false,
-		},
-	}
-	for _, d := range data {
-		t.Run(d.name, func(t *testing.T) {
-			result := Java{}.GenerateDDService(d.args, nil)
-			if result != d.result {
-				t.Error("expected", d.result, "got", result)
-			}
-		})
-	}
-}
-
 func TestPython_Match(t *testing.T) {
 	data := []struct {
 		name     string

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -81,10 +80,6 @@ func (DotNet) Name() string {
 
 func (d DotNet) Match(_ ConfigProps, pi ProcessInfo) bool {
 	return filepath.Base(pi.FileName) == "dotnet"
-}
-
-func (DotNet) GenerateDDService([]string, []string) bool {
-	return true
 }
 
 const datadogDotNetInstrumented = "Datadog.Trace.ClrProfiler.Native"
@@ -399,10 +394,6 @@ func (p Python) Match(_ ConfigProps, pi ProcessInfo) bool {
 	return false
 }
 
-func (Python) GenerateDDService([]string, []string) bool {
-	return true
-}
-
 func (Python) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) IgnoreType {
 	// check the command line for .py, see if it contains AnsiballZ
 	for _, v := range args {
@@ -454,10 +445,6 @@ func (n Node) Match(_ ConfigProps, pi ProcessInfo) bool {
 		}
 	}
 	return false
-}
-
-func (Node) GenerateDDService([]string, []string) bool {
-	return true
 }
 
 func (n Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) IgnoreType {
@@ -556,37 +543,6 @@ func (j Java) Match(_ ConfigProps, pi ProcessInfo) bool {
 		}
 	}
 	return false
-}
-
-var applicationServerJars = map[string]bool{
-	"jboss-modules.jar": true,
-}
-
-var applicationServerClassNames = map[string]bool{
-	"org.apache.catalina.startup.Bootstrap": true,
-	"weblogic.Server":                       true,
-	"com.ibm.ws.bootstrap.WSLauncher":       true,
-	"org.jboss.as.standalone":               true,
-	"org.jboss.as.server":                   true,
-}
-
-func (Java) GenerateDDService(args []string, _ []string) bool {
-	// look for the -jar argument, see if what follows it ends in an application server jar
-	// or look for the class name of an application server
-	for i, v := range args {
-		if applicationServerClassNames[v] {
-			return false
-		}
-		if strings.HasPrefix(v, "-Ddd.service=") {
-			return false
-		}
-		if v == "-jar" && i+1 < len(args) {
-			if key := path.Base(args[i+1]); applicationServerJars[key] {
-				return false
-			}
-		}
-	}
-	return true
 }
 
 func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) IgnoreType {
@@ -733,10 +689,6 @@ func (r Ruby) Match(_ ConfigProps, pi ProcessInfo) bool {
 	return false
 }
 
-func (Ruby) GenerateDDService([]string, []string) bool {
-	return true
-}
-
 func (Ruby) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) IgnoreType {
 	return IgnoreUserArgs(args, ignoredArguments.Ruby)
 }
@@ -830,10 +782,6 @@ func (p PHP) Match(_ ConfigProps, pi ProcessInfo) bool {
 		}
 	}
 	return strings.HasPrefix(baseName, "php")
-}
-
-func (PHP) GenerateDDService([]string, []string) bool {
-	return true
 }
 
 func (PHP) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) IgnoreType {
