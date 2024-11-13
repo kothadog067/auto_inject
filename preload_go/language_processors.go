@@ -78,8 +78,8 @@ func (DotNet) Name() string {
 	return "dotnet"
 }
 
-func (d DotNet) Match(_ ConfigProps, pi ProcessInfo) bool {
-	return filepath.Base(pi.FileName) == "dotnet"
+func (d DotNet) Match(exeFile string) bool {
+	return filepath.Base(exeFile) == "dotnet"
 }
 
 const datadogDotNetInstrumented = "Datadog.Trace.ClrProfiler.Native"
@@ -374,8 +374,8 @@ func (Python) Name() string {
 	return "python"
 }
 
-func (p Python) Match(_ ConfigProps, pi ProcessInfo) bool {
-	baseName := filepath.Base(pi.FileName)
+func (p Python) Match(exeFile string) bool {
+	baseName := filepath.Base(exeFile)
 	// I'm not proud of this fix!
 	version_ix := -1
 	if strings.HasPrefix(baseName, "python") {
@@ -437,8 +437,8 @@ func (Node) Name() string {
 	return "nodejs"
 }
 
-func (n Node) Match(_ ConfigProps, pi ProcessInfo) bool {
-	name := filepath.Base(pi.FileName)
+func (n Node) Match(exeFile string) bool {
+	name := filepath.Base(exeFile)
 	for _, x := range []string{"node", "nodemon"} {
 		if name == x {
 			return true
@@ -535,14 +535,8 @@ func (Java) Name() string {
 	return "jvm"
 }
 
-func (j Java) Match(_ ConfigProps, pi ProcessInfo) bool {
-	name := filepath.Base(pi.FileName)
-	for _, x := range []string{"java", "mvn"} {
-		if name == x {
-			return true
-		}
-	}
-	return false
+func (j Java) Match(exeFile string) bool {
+	return filepath.Base(exeFile) == "java"
 }
 
 func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) IgnoreType {
@@ -680,8 +674,8 @@ func (Ruby) Name() string {
 	return "ruby"
 }
 
-func (r Ruby) Match(_ ConfigProps, pi ProcessInfo) bool {
-	baseName := filepath.Base(pi.FileName)
+func (r Ruby) Match(exeFile string) bool {
+	baseName := filepath.Base(exeFile)
 	if strings.HasPrefix(baseName, "ruby") {
 		suffix := baseName[4:]
 		return validVersion(suffix)
@@ -749,8 +743,8 @@ type DotNetBinary struct {
 	DotNet
 }
 
-func (DotNetBinary) Match(_ ConfigProps, pi ProcessInfo) bool {
-	f, err := os.Open(pi.FileName)
+func (DotNetBinary) Match(exeFile string) bool {
+	f, err := os.Open(exeFile)
 	if err != nil {
 		return false
 	}
@@ -774,8 +768,8 @@ func (PHP) Name() string {
 	return "php"
 }
 
-func (p PHP) Match(_ ConfigProps, pi ProcessInfo) bool {
-	baseName := filepath.Base(pi.FileName)
+func (p PHP) Match(exeFile string) bool {
+	baseName := filepath.Base(exeFile)
 	for _, s := range []string{"apache", "apache2", "httpd", "frankenphp"} {
 		if s == baseName {
 			return true
