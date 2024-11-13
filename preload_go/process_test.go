@@ -109,7 +109,7 @@ func (t TestLangProcessor) Name() string {
 	return "test"
 }
 
-func (t TestLangProcessor) Match(props ConfigProps, pi ProcessInfo) bool {
+func (t TestLangProcessor) Match(_ string) bool {
 	return t.MatchFlag
 }
 
@@ -226,8 +226,8 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 		t.Run(d.name, func(t *testing.T) {
 			tc := TestTelemetryClient{}
 			cle := CommandLineEvaluator{
-				Logger:     zap.NewNop(),
-				Processors: d.processors,
+				Logger:           zap.NewNop(),
+				LangInterpretors: d.processors,
 				IC: InjectConfig{
 					ImmediateTelemetry: true,
 				},
