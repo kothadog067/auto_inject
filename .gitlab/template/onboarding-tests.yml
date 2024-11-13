@@ -136,7 +136,7 @@ onboarding_tests_chaos:
     - ./build.sh -i runner
     - timeout 3000s ./run.sh $SCENARIO --vm-weblog test-app-${TEST_LIBRARY} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws --vm-default-vms ${USE_DEFAULT_VMS}
 
-# disable kubernetes inject tests because they don't make sense for this repo
+# disable kubernetes inject tests because they don't make sense for this repo.
 onboarding_tests_k8s_injection:
   rules:
     - when: never
