@@ -19,6 +19,8 @@ var (
 const (
 	DatadogInstallerBase string = "/opt/datadog-packages"
 	SocketDirectory      string = "/var/run/datadog"
+	UnixDomainSocketPath string = "/var/run/datadog/apm.socket"
+	DogstatsDSocketPath  string = "/var/run/datadog/dsd.socket"
 )
 
 // mergeMaps merges two maps, the values in the second map take precedence in case the same keys exist in both maps.
