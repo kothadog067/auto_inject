@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    Extend deny list to all shebangs in /bin, /sbin, /usr/bin, /usr/sbin and
+    binaries that don't match a supported language interpretor.

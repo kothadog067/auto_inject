@@ -1,9 +1,11 @@
 package preload_go
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
-	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/assert"
 )
 
 func TestDeny(t *testing.T) {
@@ -20,7 +22,8 @@ func TestDeny(t *testing.T) {
 			result: DenyInfo{
 				Deny:          true,
 				BlockChildren: false,
-				Reason:        FullPathmatch,
+				Reason:        SystemDirMatch,
+				Match:         "/usr/bin/ls",
 			},
 		},
 		{
@@ -31,6 +34,7 @@ func TestDeny(t *testing.T) {
 				Deny:          true,
 				BlockChildren: false,
 				Reason:        FilenameMatch,
+				Match:         "jps",
 			},
 		},
 		{
@@ -49,15 +53,147 @@ func TestDeny(t *testing.T) {
 				Deny:          true,
 				BlockChildren: true,
 				Reason:        ShellScriptMatch,
+				Match:         "kafka-cluster.sh",
 			},
 		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := Deny(d.cmd, d.args)
-			if diff := cmp.Diff(result, d.result); diff != "" {
-				t.Error(diff)
+			result := Deny(CommandLineEvaluator{}, d.cmd, d.args)
+			assert.Equal(t, d.result, result)
+		})
+	}
+}
+
+func TestDenyShebang(t *testing.T) {
+	testSystemDir := t.TempDir()
+	systemDirectories[testSystemDir] = struct{}{}
+	type file struct {
+		path    string
+		content string
+	}
+
+	data := []struct {
+		name   string
+		cmd    string
+		file   file
+		args   []string
+		result DenyInfo
+	}{
+		{
+			name: "simple_shebang",
+			cmd:  "/usr/bin/python",
+			args: []string{"/usr/bin/python", filepath.Join(testSystemDir, "pydoc")},
+			file: file{
+				content: "#!/usr/bin/python",
+				path:    filepath.Join(testSystemDir, "pydoc"),
+			},
+			result: DenyInfo{
+				Deny:          true,
+				BlockChildren: false,
+				Reason:        SheBangSystemDirMatch,
+				Match:         filepath.Join(testSystemDir, "pydoc"),
+			},
+		},
+		{
+			name: "env_shebang",
+			cmd:  "/usr/bin/node",
+			args: []string{"node", filepath.Join(testSystemDir, "babeljs-node")},
+			file: file{
+				content: "#!/usr/bin/env node",
+				path:    filepath.Join(testSystemDir, "babeljs-node"),
+			},
+			result: DenyInfo{
+				Deny:          true,
+				BlockChildren: false,
+				Reason:        SheBangSystemDirMatch,
+				Match:         filepath.Join(testSystemDir, "babeljs-node"),
+			},
+		},
+		{
+			name: "interpreter_args",
+			cmd:  "/usr/bin/node",
+			args: []string{"node", "--no-deprecation", "--expose-gc", filepath.Join(testSystemDir, "babeljs-node")},
+			file: file{
+				content: "#!/usr/bin/env node",
+				path:    filepath.Join(testSystemDir, "babeljs-node"),
+			},
+			result: DenyInfo{
+				Deny:          true,
+				BlockChildren: false,
+				Reason:        SheBangSystemDirMatch,
+				Match:         filepath.Join(testSystemDir, "babeljs-node"),
+			},
+		},
+		{
+			name: "extra_args",
+			cmd:  "/usr/bin/node",
+			args: []string{"node", filepath.Join(testSystemDir, "babeljs-node"), "aaaaaaaaaaaaaaa"},
+			file: file{
+				content: "#!/usr/bin/env node",
+				path:    filepath.Join(testSystemDir, "babeljs-node"),
+			},
+			result: DenyInfo{
+				Deny:          true,
+				BlockChildren: false,
+				Reason:        SheBangSystemDirMatch,
+				Match:         filepath.Join(testSystemDir, "babeljs-node"),
+			},
+		},
+		{
+			name: "unknown_arg",
+			cmd:  "/usr/bin/node",
+			args: []string{"node", "unknown-arg", filepath.Join(testSystemDir, "babeljs-node")},
+			file: file{
+				content: "#!/usr/bin/env node",
+				path:    filepath.Join(testSystemDir, "babeljs-node"),
+			},
+			result: DenyInfo{
+				Deny: false,
+			},
+		},
+		{
+			name: "other_dir",
+			cmd:  "/usr/bin/node",
+			args: []string{"node", filepath.Join(testSystemDir, "other_dir", "not_shebang")},
+			file: file{
+				content: "#!/usr/bin/env node",
+				path:    filepath.Join(testSystemDir, "other_dir", "babeljs-node"),
+			},
+			result: DenyInfo{
+				Deny: false,
+			},
+		},
+		{
+			name: "not_shebang",
+			cmd:  "/usr/bin/node",
+			args: []string{"node", filepath.Join(testSystemDir, "not_shebang")},
+			file: file{
+				content: "aaaa",
+				path:    filepath.Join(testSystemDir, "babeljs-node"),
+			},
+			result: DenyInfo{
+				Deny: false,
+			},
+		},
+		{
+			name: "no_file",
+			cmd:  "/usr/bin/node",
+			args: []string{"node", filepath.Join(testSystemDir, "no-file")},
+			result: DenyInfo{
+				Deny: false,
+			},
+		},
+	}
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			if d.file.path != "" {
+				assert.NoError(t, os.MkdirAll(filepath.Dir(d.file.path), 0755))
+				assert.NoError(t, os.WriteFile(d.file.path, []byte(d.file.content), 0755))
+
 			}
+			result := Deny(NewCommandLineEvaluator(nil, InjectConfig{}), d.cmd, d.args)
+			assert.Equal(t, d.result, result)
 		})
 	}
 }

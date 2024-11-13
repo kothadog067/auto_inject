@@ -60,12 +60,22 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 	if process.cmd == "" {
 		return fmt.Errorf("invalid empty cmd")
 	}
+	injectConfig := InjectConfig{
+		TelemetryURL:         agentURLFromEnv(logger),
+		ImmediateTelemetry:   false,
+		Platform:             PlatformFromEnv(),
+		IgnoredArguments:     cfg.IgnoredArguments,
+		InstallerPackagePath: DatadogInstallerBase,
+		DebRpmPackagePath:    DebRPMLibraryPath,
+	}
+
+	cle := NewCommandLineEvaluator(logger, injectConfig)
 
 	logger.Debug("arguments", zap.String("inFilename", process.cmd), zap.String("libc", string(process.libc)), zap.Strings("envs", security.FilterEnvs(process.envs)))
 	// check to see if the inFilename is on the deny list
-	denyInfo := Deny(process.cmd, process.args)
+	denyInfo := Deny(cle, process.cmd, process.args)
 	if denyInfo.Deny {
-		logger.Debug("not injecting; on deny list", zap.String("reason", string(denyInfo.Reason)))
+		logger.Debug("not injecting; on deny list", zap.String("reason", string(denyInfo.Reason)), zap.String("match", denyInfo.Match))
 		injectedEnvVariables := []EnvVar{}
 		if denyInfo.BlockChildren {
 			injectedEnvVariables = append(injectedEnvVariables, EnvVar{
@@ -92,17 +102,6 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 		}
 		return nil
 	}
-
-	injectConfig := InjectConfig{
-		TelemetryURL:         agentURLFromEnv(logger),
-		ImmediateTelemetry:   false,
-		Platform:             PlatformFromEnv(),
-		IgnoredArguments:     cfg.IgnoredArguments,
-		InstallerPackagePath: DatadogInstallerBase,
-		DebRpmPackagePath:    DebRPMLibraryPath,
-	}
-
-	cle := NewCommandLineEvaluator(logger, injectConfig)
 
 	p := Processor{
 		Logger: logger,
