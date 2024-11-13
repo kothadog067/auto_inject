@@ -14,16 +14,10 @@ import (
 )
 
 var (
-	dsdMount = specs.Mount{
-		Destination: "/var/run/datadog/dsd.socket",
+	agentSocketDirMount = specs.Mount{
+		Destination: preload_go.SocketDirectory,
 		Type:        "none",
-		Source:      preload_go.DogstatsDSocketPath,
-		Options:     []string{"bind"},
-	}
-	unixDomainMount = specs.Mount{
-		Destination: "/var/run/datadog/apm.socket",
-		Type:        "none",
-		Source:      preload_go.UnixDomainSocketPath,
+		Source:      preload_go.SocketDirectory,
 		Options:     []string{"bind"},
 	}
 	ldSoPreloadMount = specs.Mount{
@@ -90,23 +84,15 @@ func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectConfig,
 	if d.existsNoOpening(ic.DebRpmPackagePath) {
 		injectMounts = append(injectMounts, mkMount(ic.DebRpmPackagePath))
 	}
-
 	// add a mount for the installer libraries if they exist
 	if d.existsNoOpening(ic.InstallerPackagePath) {
 		injectMounts = append(injectMounts, mkMount(ic.InstallerPackagePath))
 	}
-	// add a mount & env var for the unix domain socket if it exists
-	if d.existsNoOpening(unixDomainMount.Source) {
-		injectMounts = append(injectMounts, unixDomainMount)
+	// add a mount for the unix domain socket directory if it exists
+	if d.existsNoOpening(agentSocketDirMount.Source) {
+		injectMounts = append(injectMounts, agentSocketDirMount)
 	} else {
-		d.Logger.Debug("no unix domain socket at " + unixDomainMount.Source + " not mounting")
-	}
-	// add a mount & env var for the dsd socket if it exists
-	// (won't exist for agent container or for a misconfigured agent)
-	if d.existsNoOpening(dsdMount.Source) {
-		injectMounts = append(injectMounts, dsdMount)
-	} else {
-		d.Logger.Debug("no dsd socket at " + dsdMount.Source + " not mounting")
+		d.Logger.Debug("no agent socket directory at " + agentSocketDirMount.Source + " not mounting")
 	}
 
 	if d.existsNoOpening(preload_go.LegacyLibraryConfigPath) {

@@ -18,6 +18,7 @@ var (
 
 const (
 	DatadogInstallerBase string = "/opt/datadog-packages"
+	SocketDirectory      string = "/var/run/datadog"
 	UnixDomainSocketPath string = "/var/run/datadog/apm.socket"
 	DogstatsDSocketPath  string = "/var/run/datadog/dsd.socket"
 )
