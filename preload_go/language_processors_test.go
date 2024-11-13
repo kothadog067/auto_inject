@@ -107,11 +107,7 @@ func TestMatchDotNetBinary(t *testing.T) {
 			err := os.WriteFile(file, []byte(d.fileContent), 0644)
 			require.NoError(t, err)
 
-			result := bpj.Match(ConfigProps{}, ProcessInfo{
-				FileName: file,
-				Args:     nil,
-				Envs:     nil,
-			})
+			result := bpj.Match(file)
 			assert.Equal(t, d.result, result)
 		})
 	}
@@ -779,11 +775,7 @@ func TestPython_Match(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := Python{}.Match(ConfigProps{}, ProcessInfo{
-				FileName: d.execName,
-				Args:     d.args,
-				Envs:     d.envs,
-			})
+			result := Python{}.Match(d.execName)
 			if result != d.result {
 				t.Error("expected", d.result, "got", result)
 			}
@@ -832,11 +824,7 @@ func TestRuby_Match(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := Ruby{}.Match(ConfigProps{}, ProcessInfo{
-				FileName: d.execName,
-				Args:     d.args,
-				Envs:     d.envs,
-			})
+			result := Ruby{}.Match(d.execName)
 			if result != d.result {
 				t.Error("expected", d.result, "got", result)
 			}
@@ -890,11 +878,7 @@ func TestPHP_Match(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := PHP{}.Match(ConfigProps{}, ProcessInfo{
-				FileName: d.execName,
-				Args:     d.args,
-				Envs:     d.envs,
-			})
+			result := PHP{}.Match(d.execName)
 			if result != d.result {
 				t.Error("expected", d.result, "got", result)
 			}

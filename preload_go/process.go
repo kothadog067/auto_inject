@@ -92,7 +92,7 @@ type LangProcessor interface {
 	Name() string
 
 	// Returns true if the process is a match for this language
-	Match(props ConfigProps, pi ProcessInfo) bool
+	Match(exeFile string) bool
 
 	// InstallationLocation returns the location where the tracer library is installed on the host file system
 	InstallationLocation() string
@@ -110,10 +110,11 @@ type IgnoredArguments struct {
 }
 
 type CommandLineEvaluator struct {
-	Logger     *zap.Logger
-	Processors []LangProcessor
-	IC         InjectConfig
-	tc         telemetry.Client
+	Logger           *zap.Logger
+	LangInterpretors []LangProcessor
+	BinaryMatcher    LangProcessor
+	IC               InjectConfig
+	tc               telemetry.Client
 }
 
 type InjectConfig struct {
@@ -177,25 +178,35 @@ func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig) CommandLineEva
 	tc := NewTelemetryClient(logger)
 	cle := CommandLineEvaluator{
 		Logger: logger,
-		Processors: []LangProcessor{
+		LangInterpretors: []LangProcessor{
 			Java{logger, ic},
 			Node{logger, ic},
 			Python{logger, ic},
 			DotNet{logger, ic},
 			Ruby{logger, ic},
 			PHP{logger, ic},
-			DotNetBinary{DotNet{logger, ic}},
 		},
-		tc: tc,
-		IC: ic,
+		BinaryMatcher: DotNetBinary{DotNet{logger, ic}},
+		tc:            tc,
+		IC:            ic,
 	}
 	return cle
 }
 
-func matchProcessor(processors []LangProcessor, props ConfigProps, pi ProcessInfo) (LangProcessor, bool) {
-	for _, p := range processors {
-		if p.Match(props, pi) {
-			return p, true
+func (cle CommandLineEvaluator) matchLanguage(exeFile string) (LangProcessor, bool) {
+	if lp, ok := cle.matchInterpretor(exeFile); ok {
+		return lp, true
+	}
+	if cle.BinaryMatcher.Match(exeFile) {
+		return cle.BinaryMatcher, true
+	}
+	return nil, false
+}
+
+func (cle CommandLineEvaluator) matchInterpretor(exeFile string) (LangProcessor, bool) {
+	for _, lp := range cle.LangInterpretors {
+		if lp.Match(exeFile) {
+			return lp, true
 		}
 	}
 	return nil, false
@@ -301,8 +312,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		}
 	}()
 
-	// Try to detect the language based on the command line, environment and config.
-	lp, ok := matchProcessor(cle.Processors, props, pi)
+	lp, ok := cle.matchLanguage(pi.FileName)
 	if !ok {
 		cle.Logger.Debug("cannot detect language")
 		return ProcessInfoResult{
