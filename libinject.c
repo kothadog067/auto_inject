@@ -65,6 +65,10 @@
         bkp = orig;               \
     }
 
+// Detection for PHP <= 5.4. This function has been removed in PHP 5.5
+// https://datadoghq.atlassian.net/browse/INPLAT-210
+int php_register_info_logo(char *logo_string, const char *mimetype, const unsigned char *data, int size) __attribute__((weak));
+
 extern char **environ;
 char **environ_bkp;
 
@@ -419,9 +423,9 @@ static const char *get_libc_version()
 {
     static char buffer[BUF_LIBC_VERSION];
     if (confstr(_CS_GNU_LIBC_VERSION, buffer, sizeof(buffer)) > 0)
-    { 
+    {
         return buffer;
-    } 
+    }
     return MUSL_LIBC;
 }
 
@@ -644,6 +648,11 @@ static void __attribute__((constructor)) init_datadog(void)
     if (!is_enabled())
     {
         debug_println(&ctx, "disabled flag set, not injecting");
+        return;
+    }
+
+    if (php_register_info_logo) {
+        debug_println(&ctx, "PHP <= 5.4 detected, not injecting");
         return;
     }
 
