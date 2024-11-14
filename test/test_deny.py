@@ -57,3 +57,40 @@ def test_deny_debian_shebang(build_library_image, library_dockerfile):
             if deny_reason in line:
                 deny_reasons.remove(deny_reason)
     assert len(deny_reasons) == 0, "Not all deny reasons found in stderr: {}".format(stderr)
+
+def alpine_dont_ignore():
+    return """
+FROM alpine:3.20
+RUN apk add py3-gunicorn py3-flask py3-django uvicorn py3-celery
+RUN apk add py3-scrapy --repository https://dl-cdn.alpinelinux.org/alpine/edge/testing/
+"""
+
+@pytest.mark.parametrize(
+    "library_dockerfile", [alpine_dont_ignore()], ids=parse_docker_base_image
+)
+def test_alpine_allowed_shebang(build_library_image, library_dockerfile):
+    _, stderr = build_library_image.run(
+        [
+            "ash",
+            "-c",
+            "export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; export DD_APM_INSTRUMENTATION_DEBUG=true; flask; gunicorn; uvicorn; django-admin; celery; scrapy",
+        ]
+    )
+    stderr.splitlines()
+    to_instrument = [
+        '/usr/bin/flask',
+        '/usr/bin/gunicorn',
+        '/usr/bin/uvicorn',
+        '/usr/bin/django-admin',
+        '/usr/bin/celery',
+        '/usr/bin/scrapy',
+        ]
+    split_stderr = stderr.splitlines()
+    for i, line in enumerate(split_stderr):
+        if "python processor matched" not in line:
+            continue
+        for path in to_instrument:
+            if path in split_stderr[i-1]:
+                to_instrument.remove(path)
+                break
+    assert len(to_instrument) == 0, "Not all instrumentations found in stderr: {}".format(stderr)

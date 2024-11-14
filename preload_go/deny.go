@@ -123,6 +123,9 @@ L:
 			return DenyInfo{}, false
 		}
 	}
+	if _, ok := sheBangAllowed[arg]; ok {
+		return DenyInfo{}, false
+	}
 	if !fileInSystemDir(arg) {
 		return DenyInfo{}, false
 	}
@@ -151,6 +154,17 @@ func hasShebangHeader(path string) bool {
 		return false
 	}
 	return buf[0] == '#' && buf[1] == '!'
+}
+
+var sheBangAllowed = map[string]struct{}{
+	// python packages can also be installed by apt/apk/yum/zypper
+	// without passing by pip, they end up in /usr/bin
+	"/usr/bin/gunicorn":     {},
+	"/usr/bin/flask":        {},
+	"/usr/bin/uvicorn":      {},
+	"/usr/bin/django-admin": {},
+	"/usr/bin/celery":       {},
+	"/usr/bin/scrapy":       {},
 }
 
 var systemDirectories = map[string]struct{}{
