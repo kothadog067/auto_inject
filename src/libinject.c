@@ -11,6 +11,11 @@
 #include <errno.h>
 #include <limits.h>
 
+#include <dd/debug.h>
+#include "errors.h"
+#include <dd/lang/languages.h>
+#include "lang-nodejs/nodejs.h"
+
 /*
  # Datadog LD_PRELOAD hook:
 
@@ -39,16 +44,6 @@
 
 */
 
-#define debug_println(ctx, ...)                         \
-    {                                                   \
-        if ((ctx)->is_debug)                            \
-        {                                               \
-            fprintf(stderr, "[datadog_preload_hook] "); \
-            fprintf(stderr, __VA_ARGS__);               \
-            fprintf(stderr, "\n");                      \
-        }                                               \
-    }
-
 // 64KiB
 #define PROCESSING_OUT_BUF_SIZE 65536
 
@@ -68,16 +63,6 @@
 extern char **environ;
 char **environ_bkp;
 
-typedef struct ctx_t
-{
-    // debug flag
-    int is_debug;
-    // error flag, not zero if we encountered an error
-    int is_error;
-    // A static string describing the error.
-    const char *error;
-} ctx_t;
-
 typedef struct args
 {
     size_t argc;
@@ -86,12 +71,6 @@ typedef struct args
 } args_t;
 
 args_t ctx_args = {0};
-
-void ctx_set_errno(ctx_t *ctx)
-{
-    ctx->is_error = 1;
-    ctx->error = strerror(errno);
-}
 
 // Checks that original envrion pointer points to the original envp array.
 //
@@ -415,7 +394,7 @@ static void spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t 
 #define MUSL_LIBC "musl"
 
 #define BUF_LIBC_VERSION 32
-static const char *get_libc_version()
+static const char *get_libc_version(void)
 {
     static char buffer[BUF_LIBC_VERSION];
     if (confstr(_CS_GNU_LIBC_VERSION, buffer, sizeof(buffer)) > 0)
@@ -645,6 +624,18 @@ static void __attribute__((constructor)) init_datadog(void)
     {
         debug_println(&ctx, "disabled flag set, not injecting");
         return;
+    }
+
+    // test for nodejs
+    if (node_operations.is_match() != MATCH_SUCCESS) {
+        debug_println(&ctx, "Could not detect nodejs by symbol dereferencing");
+    } else {
+        debug_println(&ctx, "found nodejs by symbol dereferencing");
+        error_codes result = node_operations.inject();
+        debug_println(&ctx, "result injection: %s\n", get_error_string(result));
+        if (result == SUCCESS) {
+            return;
+        }
     }
 
     // If we have to re-execute with execv, then we set this variable

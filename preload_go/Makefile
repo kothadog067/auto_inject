@@ -14,7 +14,8 @@ build-go-linux-arm64: install generate test
 	GOOS=linux GOARCH=arm64 ./make.sh build_go
 
 build-c:
-	./make.sh build_c
+	# ./make.sh build_c
+	cd ../src/ && OUT_DIR=$(PWD) make ; cd -
 
 test: generate fmt vet
 	go test ./... -cover
