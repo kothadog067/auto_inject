@@ -1,0 +1,4 @@
+---
+fixes:
+  - |
+    Fix release notes check to make sure their location is right.
