@@ -70,10 +70,12 @@ func HandleEntryPointTelemetry(logger *zap.Logger, tc *TelemetryClient, args []s
 			LanguageVersion: payload.Metadata.LanguageVersion,
 		},
 	}
-	for _, point := range payload.Points {
-		tags := append(rt, point.Tags...)
-		tc.Incr(ti, point.Name, 1, tags)
+
+	metrics := make([]telemetry.Metric, len(payload.Points))
+	for i, point := range payload.Points {
+		metrics[i] = telemetry.Metric{Name: point.Name, Val: 1, Tags: append(rt, point.Tags...)}
 	}
+	tc.IncrMultiple(ti, metrics)
 	err = tc.Flush(context.Background())
 	if err != nil {
 		logger.Error("error sending entrypoint telemetry", zap.Error(err))

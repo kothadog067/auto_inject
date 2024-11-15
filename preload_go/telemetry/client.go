@@ -32,8 +32,15 @@ type ClientConfig struct {
 	UnixDomainSocketPath string
 }
 
+type Metric struct {
+	Name string
+	Val  float64
+	Tags []string
+}
+
 type Client interface {
 	Incr(ti TelemetryInfo, name string, val float64, tags []string)
+	IncrMultiple(ti TelemetryInfo, metrics []Metric)
 	Flush(ctx context.Context) error
 }
 
@@ -44,8 +51,18 @@ type BufferedTelemetryClient struct {
 }
 
 func (c *BufferedTelemetryClient) Incr(ti TelemetryInfo, name string, val float64, tags []string) {
-	m := makeMetric(name, val, tags, true)
-	r := c.buildMetricRequest(m, ti)
+	metric := Metric{Name: name, Val: val, Tags: tags}
+	c.IncrMultiple(ti, []Metric{metric})
+}
+
+func (c *BufferedTelemetryClient) IncrMultiple(ti TelemetryInfo, metrics []Metric) {
+	ms := make([]metric, len(metrics))
+
+	for i, m := range metrics {
+		ms[i] = makeMetric(m.Name, m.Val, m.Tags, true)
+	}
+
+	r := c.buildMetricRequest(ms, ti)
 	c.reqs = append(c.reqs, r)
 }
 
@@ -132,21 +149,29 @@ func makeMetric(name string, value float64, tags []string, common bool) metric {
 // buildMetricRequest sends any outstanding telemetry messages and aggregated metrics to be
 // sent to the backend. Requests are sent in the background. Should be called
 // with c.mu locked
-func (c *BufferedTelemetryClient) buildMetricRequest(m metric, ti TelemetryInfo) *Request {
+func (c *BufferedTelemetryClient) buildMetricRequest(ms []metric, ti TelemetryInfo) *Request {
 	r := c.newRequest(ti)
 	payload := &Metrics{
 		Namespace:   "tracers",
 		LibLanguage: ti.Ti.Language,
 		LibVersion:  ti.Ti.TracerVersion,
 	}
-	s := Series{
-		Metric: m.name,
-		Type:   string(m.kind),
-		Common: m.common,
-		Tags:   m.tags,
+
+	allSeries := make([]Series, len(ms))
+
+	for i, m := range ms {
+		s := Series{
+			Metric: m.name,
+			Type:   string(m.kind),
+			Common: m.common,
+			Tags:   m.tags,
+		}
+
+		s.Points = [][2]float64{{m.ts, m.value}}
+		allSeries[i] = s
 	}
-	s.Points = [][2]float64{{m.ts, m.value}}
-	payload.Series = append(payload.Series, s)
+
+	payload.Series = allSeries
 	r.Payload = payload
 	return r
 }
