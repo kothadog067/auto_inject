@@ -1,0 +1,3 @@
+---
+features:
+  - Batch metrics sent view the telemetry_forwarder so they're sent in a single request
