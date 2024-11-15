@@ -1,5 +1,14 @@
 include:
   - remote: https://gitlab-templates.ddbuild.io/libdatadog/include/single-step-instrumentation-tests.yml
+  - local: .config.yml
+
+.checkout_system_tests: &checkout_system_tests
+    - unset DD_INSTALLER_LIBRARY_VERSION
+    - echo "Checking out system-tests:$SYSTEM_TESTS_BRANCH"
+    - git clone -b $SYSTEM_TESTS_BRANCH https://git@github.com/DataDog/system-tests.git system-tests
+    - cd system-tests
+    - if [ -n "$SYSTEM_TESTS_COMMIT" ]; then echo "Checking out commit: $SYSTEM_TESTS_COMMIT" && git checkout $SYSTEM_TESTS_COMMIT; fi
+    - ./build.sh -i runner
 
 onboarding_tests_installer:
   extends: .base_job_onboarding
@@ -48,10 +57,7 @@ onboarding_tests_installer:
             - test-app-php-container-83
             - test-app-php-alpine
   script:
-    - unset DD_INSTALLER_LIBRARY_VERSION
-    - git clone https://git@github.com/DataDog/system-tests.git system-tests
-    - cd system-tests
-    - ./build.sh -i runner
+    - *checkout_system_tests
     - timeout 3000s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws --vm-default-vms ${USE_DEFAULT_VMS}
 
 onboarding_tests_not_supported_lang_version:
@@ -77,10 +83,7 @@ onboarding_tests_not_supported_lang_version:
         - TEST_LIBRARY: [nodejs]
           ONBOARDING_FILTER_WEBLOG: [test-app-nodejs-16]
   script:
-    - unset DD_INSTALLER_LIBRARY_VERSION
-    - git clone https://git@github.com/DataDog/system-tests.git system-tests
-    - cd system-tests
-    - ./build.sh -i runner
+    - *checkout_system_tests
     - timeout 3000s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws --vm-default-vms ${USE_DEFAULT_VMS}
 
 onboarding_tests_lang_runtimes_matrix:
@@ -104,10 +107,7 @@ onboarding_tests_lang_runtimes_matrix:
         - TEST_LIBRARY: [java]
           ONBOARDING_FILTER_WEBLOG: [test-app-java-multicontainer]
   script:
-    - unset DD_INSTALLER_LIBRARY_VERSION
-    - git clone https://git@github.com/DataDog/system-tests.git system-tests
-    - cd system-tests
-    - ./build.sh -i runner
+    - *checkout_system_tests
     - timeout 3000s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws --vm-only-branch ubuntu24 
 
 onboarding_tests_chaos:
@@ -130,10 +130,7 @@ onboarding_tests_chaos:
         - TEST_LIBRARY: [nodejs, java, python, dotnet, ruby, php]
           SCENARIO: [CHAOS_INSTALLER_AUTO_INJECTION]
   script:
-    - unset DD_INSTALLER_LIBRARY_VERSION
-    - git clone https://git@github.com/DataDog/system-tests.git system-tests
-    - cd system-tests
-    - ./build.sh -i runner
+    - *checkout_system_tests
     - timeout 3000s ./run.sh $SCENARIO --vm-weblog test-app-${TEST_LIBRARY} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws --vm-default-vms ${USE_DEFAULT_VMS}
 
 # disable kubernetes inject tests because they don't make sense for this repo.
