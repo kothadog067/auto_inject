@@ -68,7 +68,7 @@ RUN apk add py3-scrapy --repository https://dl-cdn.alpinelinux.org/alpine/edge/t
 @pytest.mark.parametrize(
     "library_dockerfile", [alpine_dont_ignore()], ids=parse_docker_base_image
 )
-def test_alpine_allowed_shebang(build_library_image, library_dockerfile):
+def test_python_allowed_shebang(build_library_image, library_dockerfile):
     _, stderr = build_library_image.run(
         [
             "ash",
@@ -88,6 +88,46 @@ def test_alpine_allowed_shebang(build_library_image, library_dockerfile):
     split_stderr = stderr.splitlines()
     for i, line in enumerate(split_stderr):
         if "python processor matched" not in line:
+            continue
+        for path in to_instrument:
+            if path in split_stderr[i-1]:
+                to_instrument.remove(path)
+                break
+    assert len(to_instrument) == 0, "Not all instrumentations found in stderr: {}".format(stderr)
+
+
+def ubuntu_ruby_dont_ignore():
+    return """
+FROM ubuntu:24.10
+RUN apt-get update
+RUN apt-get install -y ruby-bundler puma unicorn rainbows thin ruby-sidekiq passenger
+"""
+@pytest.mark.parametrize(
+    "library_dockerfile", [ubuntu_ruby_dont_ignore()], ids=parse_docker_base_image
+)
+def test_ruby_allowed_shebang(build_library_image, library_dockerfile):
+    _, stderr = build_library_image.run(
+        [
+            "bash",
+            "-c",
+            "export DD_APM_INSTRUMENTATION_DEBUG=true; bundle --version; bundler --version; puma fail; unicorn fail; unicorn_rails fail; rainbows fail; thin fail; sidekiq fail; passenger fail",
+        ]
+    )
+    stderr.splitlines()
+    to_instrument = [
+        "/usr/bin/bundle",
+        "/usr/bin/bundler",
+        "/usr/bin/puma",
+        "/usr/bin/unicorn",
+        "/usr/bin/unicorn_rails",
+        "/usr/bin/rainbows",
+        "/usr/bin/thin",
+        "/usr/bin/sidekiq",
+        "/usr/bin/passenger",
+        ]
+    split_stderr = stderr.splitlines()
+    for i, line in enumerate(split_stderr):
+        if "ruby processor matched" not in line:
             continue
         for path in to_instrument:
             if path in split_stderr[i-1]:

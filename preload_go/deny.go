@@ -157,7 +157,7 @@ func hasShebangHeader(path string) bool {
 }
 
 var sheBangAllowed = map[string]struct{}{
-	// python packages can also be installed by apt/apk/yum/zypper
+	// some python packages can also be installed by apt/apk/yum/zypper
 	// without passing by pip, they end up in /usr/bin
 	"/usr/bin/gunicorn":     {},
 	"/usr/bin/flask":        {},
@@ -165,6 +165,18 @@ var sheBangAllowed = map[string]struct{}{
 	"/usr/bin/django-admin": {},
 	"/usr/bin/celery":       {},
 	"/usr/bin/scrapy":       {},
+	// some ruby packages can be installed by apt/apk/yum/zypper
+	// without passing by gem, they end up in /usr/bin
+	// allowing only the relevant ones
+	"/usr/bin/bundle":        {},
+	"/usr/bin/bundler":       {},
+	"/usr/bin/puma":          {},
+	"/usr/bin/unicorn":       {},
+	"/usr/bin/unicorn_rails": {},
+	"/usr/bin/rainbows":      {},
+	"/usr/bin/thin":          {},
+	"/usr/bin/sidekiq":       {},
+	"/usr/bin/passenger":     {},
 }
 
 var systemDirectories = map[string]struct{}{
