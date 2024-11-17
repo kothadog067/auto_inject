@@ -34,10 +34,16 @@ func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWrit
 		return fmt.Errorf("failed to get parent envs: %w", err)
 	}
 	libc := formatLibc(libcVersion)
+<<<<<<< HEAD
 	var cmdlineLanguage CmdlineLanguage
 	if version, err := version.NewVersion(languageVersion); err == nil {
 		cmdlineLanguage = CmdlineLanguage{Language: language, Version: version}
 	}
+=======
+	version := Version{}
+	version.StringToVersion(languageVersion)
+	cmdlineLanguage := CmdlineLanguage{Language: language, Version: version}
+>>>>>>> 39a97c7 (INPLAT-213: Modify the injector to detect node.js version correctly)
 
 	return InjectCmd(Process{
 		libc: libc,
