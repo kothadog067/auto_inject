@@ -345,7 +345,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		}
 
 		if ignore, rule := requirements.IgnoreCommand(requireArgs); ignore {
-			if requirements.OverrideAndForceInjection(pi.Envs) {
+			if overrideAndForceInjection(pi.Envs) {
 				// If the customer explicitly wants to force injection, ignore the fact it's on the deny list
 				// and add the following tags to the inject telemetry (assuming we get that far)
 				successTags = []string{
@@ -509,6 +509,15 @@ func IsInstalled(path string) bool {
 	// (or at least there is no error when stating it).
 	if _, err := os.Stat(path); err == nil {
 		return true
+	}
+	return false
+}
+
+func overrideAndForceInjection(envars []string) bool {
+	for _, envar := range envars {
+		if envar == "DD_INJECT_FORCE=1" || envar == "DD_INJECT_FORCE=true" {
+			return true
+		}
 	}
 	return false
 }

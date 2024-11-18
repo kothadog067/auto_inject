@@ -73,23 +73,8 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 
 	logger.Debug("arguments", zap.String("inFilename", process.cmd), zap.String("libc", string(process.libc)), zap.Strings("envs", security.FilterEnvs(process.envs)))
 	// check to see if the inFilename is on the deny list
-	denyInfo := Deny(cle, process.cmd, process.args)
-	if denyInfo.Deny {
-		logger.Debug("not injecting; on deny list", zap.String("reason", string(denyInfo.Reason)), zap.String("match", denyInfo.Match))
-		injectedEnvVariables := []EnvVar{}
-		if denyInfo.BlockChildren {
-			injectedEnvVariables = append(injectedEnvVariables, EnvVar{
-				Key:   "DD_INSTRUMENT_SERVICE_WITH_APM",
-				Value: "false",
-			})
-		}
-
-		err := writeProcessOutput(processOutputWriter, injectedEnvVariables, outputWritten)
-		if err != nil {
-			return fmt.Errorf("error when writing file: %w", err)
-		}
-
-		return nil
+	if denied, outputEnvs := processDenied(logger, cle, process); denied {
+		return writeProcessOutput(processOutputWriter, outputEnvs, outputWritten)
 	}
 
 	// check to see if the inFilename and args comply with the user deny list patterns
@@ -140,6 +125,25 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 		return fmt.Errorf("error when writing result: %w", err)
 	}
 	return nil
+}
+
+func processDenied(logger *zap.Logger, cle CommandLineEvaluator, process Process) (bool, []EnvVar) {
+	if overrideAndForceInjection(process.envs) {
+		return false, nil
+	}
+	denyInfo := Deny(cle, process.cmd, process.args)
+	if !denyInfo.Deny {
+		return false, nil
+	}
+	logger.Debug("not injecting; on deny list", zap.String("reason", string(denyInfo.Reason)), zap.String("match", denyInfo.Match))
+	var injectedEnvVariables []EnvVar
+	if denyInfo.BlockChildren {
+		injectedEnvVariables = append(injectedEnvVariables, EnvVar{
+			Key:   "DD_INSTRUMENT_SERVICE_WITH_APM",
+			Value: "false",
+		})
+	}
+	return true, injectedEnvVariables
 }
 
 func encodeEnvVars(envVars []EnvVar) []byte {
