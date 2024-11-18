@@ -3,6 +3,7 @@ package preload_go
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -67,7 +68,11 @@ func TestDeny(t *testing.T) {
 
 func TestDenyShebang(t *testing.T) {
 	testSystemDir := t.TempDir()
-	systemDirectories[testSystemDir] = struct{}{}
+	absSystemDir := testSystemDir
+	if runtime.GOOS == "darwin" {
+		absSystemDir = filepath.Join("/private", testSystemDir)
+	}
+	systemDirectories[absSystemDir] = struct{}{}
 	type file struct {
 		path    string
 		content string
@@ -92,7 +97,7 @@ func TestDenyShebang(t *testing.T) {
 				Deny:          true,
 				BlockChildren: false,
 				Reason:        SheBangSystemDirMatch,
-				Match:         filepath.Join(testSystemDir, "pydoc"),
+				Match:         filepath.Join(absSystemDir, "pydoc"),
 			},
 		},
 		{
@@ -107,7 +112,7 @@ func TestDenyShebang(t *testing.T) {
 				Deny:          true,
 				BlockChildren: false,
 				Reason:        SheBangSystemDirMatch,
-				Match:         filepath.Join(testSystemDir, "babeljs-node"),
+				Match:         filepath.Join(absSystemDir, "babeljs-node"),
 			},
 		},
 		{
@@ -122,7 +127,7 @@ func TestDenyShebang(t *testing.T) {
 				Deny:          true,
 				BlockChildren: false,
 				Reason:        SheBangSystemDirMatch,
-				Match:         filepath.Join(testSystemDir, "babeljs-node"),
+				Match:         filepath.Join(absSystemDir, "babeljs-node"),
 			},
 		},
 		{
@@ -137,7 +142,7 @@ func TestDenyShebang(t *testing.T) {
 				Deny:          true,
 				BlockChildren: false,
 				Reason:        SheBangSystemDirMatch,
-				Match:         filepath.Join(testSystemDir, "babeljs-node"),
+				Match:         filepath.Join(absSystemDir, "babeljs-node"),
 			},
 		},
 		{

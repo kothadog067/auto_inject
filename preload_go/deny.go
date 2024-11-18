@@ -89,11 +89,12 @@ func Deny(cle CommandLineEvaluator, executablePath string, args []string) DenyIn
 }
 
 func denySystemDir(cle CommandLineEvaluator, executablePath string, args []string) (DenyInfo, bool) {
-	if !fileInSystemDir(executablePath) {
-		return DenyInfo{}, false
-	}
 	if _, ok := cle.matchInterpretor(executablePath); ok {
 		return denyShebang(args)
+	}
+	// executablePath is already resolved
+	if !fileInSystemDir(executablePath) {
+		return DenyInfo{}, false
 	}
 	return DenyInfo{
 		Deny:          true,
@@ -126,10 +127,14 @@ L:
 	if _, ok := sheBangAllowed[arg]; ok {
 		return DenyInfo{}, false
 	}
-	if !fileInSystemDir(arg) {
+	absPath, err := resolveAbsPath(arg)
+	if err != nil {
 		return DenyInfo{}, false
 	}
-	if !hasShebangHeader(arg) {
+	if !fileInSystemDir(absPath) {
+		return DenyInfo{}, false
+	}
+	if !hasShebangHeader(absPath) {
 		return DenyInfo{}, false
 	}
 
@@ -137,7 +142,7 @@ L:
 		Deny:          true,
 		BlockChildren: false,
 		Reason:        SheBangSystemDirMatch,
-		Match:         arg,
+		Match:         absPath,
 	}, true
 }
 
@@ -154,6 +159,14 @@ func hasShebangHeader(path string) bool {
 		return false
 	}
 	return buf[0] == '#' && buf[1] == '!'
+}
+
+func resolveAbsPath(path string) (string, error) {
+	absPath, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	return filepath.EvalSymlinks(absPath)
 }
 
 var sheBangAllowed = map[string]struct{}{
