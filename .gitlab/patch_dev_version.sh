@@ -33,6 +33,6 @@ PRE=dev
 echo PRE="${PRE}"
 BUILD="b${git_branch_hash}.${CI}${MONOTONIC_ID}.g${git_short_sha}"
 echo BUILD="${BUILD}"
-export INJECT_VERSION=${LAST_TAG_VERSION}-$PRE.${BUILD}
+export INJECT_VERSION="0.23.0"
 echo "INJECT_VERSION calculated value: ${INJECT_VERSION}" 
 echo -n "$INJECT_VERSION" > version
