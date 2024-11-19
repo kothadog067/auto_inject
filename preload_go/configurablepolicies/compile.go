@@ -111,7 +111,7 @@ func yamlPoliciesToPb(yamlPolicies *YamlPolicies) (*pb.Policies, error) {
 	case "deny":
 		v1Policies.Fallback = pb.Fallback_Deny
 	default:
-		return nil, fmt.Errorf("invalid 'fallback' field, got '%v', expected one of 'defaul' 'deny' or ''", yamlPolicies.Fallback)
+		return nil, fmt.Errorf("invalid 'fallback' field, got '%v', expected one of 'default' 'deny' or ''", yamlPolicies.Fallback)
 	}
 	var err error
 	if v1Policies.Allow, err = yamlMatcherListToPb(yamlPolicies.Allow); err != nil {
