@@ -165,7 +165,7 @@ func matchProcessMatcherList(list []byte, properties *ProcessProperties) (bool, 
 type PropertyType int
 
 const (
-	UnknwonPropertyType PropertyType = iota
+	UnknownPropertyType PropertyType = iota
 	Command
 	Executable
 )
@@ -174,7 +174,7 @@ func matchProcess(processMatcherBytes []byte, properties *ProcessProperties) (ma
 	var (
 		match                = pb.Match_MatchUnknown
 		propertyMatcherBytes []byte
-		propertyType         PropertyType = UnknwonPropertyType
+		propertyType         PropertyType = UnknownPropertyType
 	)
 	buf := codec.Buffer{}
 	buf.Reset(processMatcherBytes)
@@ -270,11 +270,11 @@ func deserializeProperty(propertyUnionBytes []byte) (ty PropertyType, propertyBy
 	value := molecule.Value{}
 	fieldNum, err := molecule.Next(&buf, &value)
 	if err != nil {
-		return UnknwonPropertyType, nil, err
+		return UnknownPropertyType, nil, err
 	}
 	propertyBytes, err = value.AsBytesUnsafe()
 	if err != nil {
-		return UnknwonPropertyType, nil, err
+		return UnknownPropertyType, nil, err
 	}
 	switch fieldNum {
 	case 1:
@@ -282,5 +282,5 @@ func deserializeProperty(propertyUnionBytes []byte) (ty PropertyType, propertyBy
 	case 2:
 		return Command, propertyBytes, nil
 	}
-	return UnknwonPropertyType, nil, nil
+	return UnknownPropertyType, nil, nil
 }
