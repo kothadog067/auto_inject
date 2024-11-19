@@ -135,7 +135,15 @@ func main() {
 			return
 		}
 		libcVersion := os.Args[2]
-		err = preload_go.InjectFromParentProcess(cfg, logger, outputWritten, libcVersion)
+		var language, version string
+
+		// trying to find lang <lang> [version]
+		if len(os.Args) == 5 {
+			language = os.Args[3]
+			version = os.Args[4]
+		}
+
+		err = preload_go.InjectFromParentProcess(cfg, logger, outputWritten, libcVersion, language, version)
 		if err != nil {
 			logger.Error("error injecting", zap.Error(err))
 			exitCode = 1

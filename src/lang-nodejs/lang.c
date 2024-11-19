@@ -1,0 +1,64 @@
+// need to add copyright header!
+#include <stdio.h>
+#include <stdlib.h>
+#include <assert.h>
+
+#include "nodejs.h"
+#include "consts.h"
+
+
+typedef char node_api_basic_env[512];
+node_api_basic_env env;
+
+extern napi_status __attribute__((weak))
+napi_get_node_version(node_api_basic_env env,
+                      const napi_node_version **version);
+
+
+/**
+ * @brief Try to exploit the linker\loader to find a symbol that is
+ * 'unique[ish]' to nodejs
+ * https://nodejs.org/api/n-api.html#napi_get_node_version
+ * @return int true/false if the symbol was resolved by the linker/loader
+ */
+inline int nodejs_match() {
+  return napi_get_node_version ? 1 : 0;
+}
+
+/**
+ * @brief Get the specific nodejs version
+ * We are calling to `napi_get_node_version`, a function node exposes
+ * https://nodejs.org/api/n-api.html#napi_get_node_version
+ * @param node_version_out
+ * @return int
+ */
+inline int nodejs_get_version(semver_t *node_version_out) {
+  const napi_node_version *node_version;
+  if (!nodejs_match()) {
+    return 0;
+  }
+
+  napi_status result = napi_get_node_version(env, &node_version);
+  if (result != napi_ok) {
+    return 0;
+  }
+
+  node_version_out->major = node_version->major;
+  node_version_out->minor = node_version->minor;
+  node_version_out->patch = node_version->patch;
+  return 1;
+}
+
+int nodejs_get_version_string(char* out, size_t out_max_len) {
+  if (out_max_len < 1 || !out) {
+    return 0;
+  }
+  semver_t node_version;
+  if (nodejs_get_version(&node_version)) {
+    // generate string
+    snprintf(out, out_max_len, "%d.%d.%d", node_version.major, node_version.minor, node_version.patch);
+    return 1;
+  }
+
+  return 0;
+}

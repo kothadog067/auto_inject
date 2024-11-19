@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/go-version"
+
 	"github.com/datadog/preload_go/libraryrequirements"
 
 	"github.com/stretchr/testify/assert"
@@ -978,17 +980,42 @@ func Test_PythonLanguageSupport(t *testing.T) {
 func Test_NodejsLanguageSupport(t *testing.T) {
 	ic := InjectConfig{InstallerPackagePath: os.TempDir()}
 	n := Node{logger: zap.NewNop(), ic: ic}
-	envVal := fmt.Sprintf("--require %s", strings.TrimSuffix(filepath.Join(n.InstallationLocation(), nodeInitJS), ".js"))
+	envVal := fmt.Sprintf("--require %s", filepath.Join(n.InstallationLocation(), nodeInitJS))
 	data := []struct {
-		name string
-		env  []string
-		out  []string
+		name            string
+		cmdlineLanguage CmdlineLanguage
+		env             []string
+		out             []string
 	}{
 		{
 			name: "empty env",
 			env:  []string{},
 			out: []string{
 				fmt.Sprintf("NODE_OPTIONS=%s", envVal),
+			},
+		},
+		{
+			name:            "cmdline parser v20.6.0",
+			cmdlineLanguage: CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.6.0"))},
+			env:             []string{},
+			out: []string{
+				fmt.Sprintf("NODE_OPTIONS=--import %s", filepath.Join(n.InstallationLocation(), nodeInitializeMJS)),
+			},
+		},
+		{
+			name:            "cmdline parser v20.0.0",
+			cmdlineLanguage: CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.0.0"))},
+			env:             []string{},
+			out: []string{
+				fmt.Sprintf("NODE_OPTIONS=--loader %s", filepath.Join(n.InstallationLocation(), nodeInitializeMJS)),
+			},
+		},
+		{
+			name:            "cmdline parser v15.0.0",
+			cmdlineLanguage: CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("15.0.0"))},
+			env:             []string{},
+			out: []string{
+				fmt.Sprintf("NODE_OPTIONS=--require %s", filepath.Join(n.InstallationLocation(), nodeInitJS)),
 			},
 		},
 		{
@@ -1003,7 +1030,7 @@ func Test_NodejsLanguageSupport(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result, _ := n.LanguageSupport(ProcessInfo{Envs: d.env})
+			result, _ := n.LanguageSupport(ProcessInfo{Envs: d.env, CmdlineLanguage: d.cmdlineLanguage})
 			if diff := cmp.Diff(result, d.out); diff != "" {
 				t.Error(diff)
 			}

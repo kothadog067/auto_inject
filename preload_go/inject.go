@@ -13,11 +13,13 @@ import (
 
 	"go.uber.org/zap"
 
+	"github.com/hashicorp/go-version"
+
 	"github.com/datadog/preload_go/libraryrequirements"
 	"github.com/datadog/preload_go/security"
 )
 
-func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool, libcVersion string) error {
+func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool, libcVersion string, language string, languageVersion string) error {
 	ppid := os.Getppid()
 	parentCmd, err := GetParentCmd(ppid)
 	if err != nil {
@@ -32,12 +34,17 @@ func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWrit
 		return fmt.Errorf("failed to get parent envs: %w", err)
 	}
 	libc := formatLibc(libcVersion)
+	var cmdlineLanguage CmdlineLanguage
+	if version, err := version.NewVersion(languageVersion); err == nil {
+		cmdlineLanguage = CmdlineLanguage{Language: language, Version: version}
+	}
+
 	return InjectCmd(Process{
 		libc: libc,
 		cmd:  parentCmd,
 		args: parentArgs,
 		envs: parentEnvs,
-	}, cfg, logger, outputWritten)
+	}, cfg, logger, outputWritten, cmdlineLanguage)
 }
 
 func formatLibc(libcVersion string) libraryrequirements.LibC {
@@ -54,7 +61,7 @@ type Process struct {
 	envs []string
 }
 
-func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool) error {
+func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool, cmdlineLanguage CmdlineLanguage) error {
 	ctx := context.Background()
 	processOutputWriter := os.Stdout
 	if process.cmd == "" {
@@ -98,7 +105,7 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 			GenerateDDService: cfg.GenerateDDService,
 		},
 	}
-	updates, err := p.Parser(ctx, ProcessInfo{Libc: process.libc, FileName: process.cmd, Args: process.args, Envs: process.envs})
+	updates, err := p.Parser(ctx, ProcessInfo{Libc: process.libc, FileName: process.cmd, Args: process.args, Envs: process.envs, CmdlineLanguage: cmdlineLanguage})
 	defer func() {
 		if updates.SendTelemetry != nil {
 			updates.SendTelemetry()

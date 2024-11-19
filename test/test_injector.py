@@ -280,10 +280,12 @@ pipe
 read
 readlink
 setenv
+snprintf
 sprintf
 stderr
 strcmp
 strerror
+strncpy
 sysconf
 unsetenv
 waitpid
@@ -696,7 +698,7 @@ def _ignore_envs(e):
             "cmd": "node app.js",
             "expected_env": LIBRARY_DEFAULT_ENVS
             + [
-                "NODE_OPTIONS=--require /opt/datadog-packages/datadog-apm-library-js/5.22.0/node_modules/dd-trace/init",
+                "NODE_OPTIONS=--require /opt/datadog-packages/datadog-apm-library-js/5.22.0/node_modules/dd-trace/init.js",
                 "DD_INJECTION_ENABLED=tracer",
             ],
             "expected_apm_metrics": [
@@ -718,7 +720,7 @@ def _ignore_envs(e):
             ],
             "expected_env": LIBRARY_DEFAULT_ENVS
             + [
-                "NODE_OPTIONS=--require another/thing --require /opt/datadog-packages/datadog-apm-library-js/5.22.0/node_modules/dd-trace/init",
+                "NODE_OPTIONS=--require another/thing --require /opt/datadog-packages/datadog-apm-library-js/5.22.0/node_modules/dd-trace/init.js",
                 "DD_INJECTION_ENABLED=tracer",
             ],
         },

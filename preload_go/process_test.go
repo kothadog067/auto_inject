@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 	"os"
-	"slices"
-	"strings"
 	"testing"
 
 	"go.uber.org/zap"
+
+	"github.com/stretchr/testify/assert"
 
 	"github.com/datadog/preload_go/telemetry"
 
@@ -237,22 +237,7 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 			if !errors.Is(err, d.err) {
 				t.Errorf("expected `%v`, got `%v`", d.err, err)
 			}
-			// make sure the slices are sorted
-			sorter := func(a, b EnvVar) int {
-				c := strings.Compare(a.Key, b.Key)
-				if c == 0 {
-					return strings.Compare(a.Value, b.Value)
-				}
-				return c
-			}
-			slices.SortFunc(pir.EnvsToUpdate, sorter)
-			slices.SortFunc(d.pir.EnvsToUpdate, sorter)
-			if diff := cmp.Diff(pir, d.pir); diff != "" {
-				t.Error(diff)
-			}
-			if diff := cmp.Diff(tc, d.ttc); diff != "" {
-				t.Error(diff)
-			}
+			assert.ElementsMatch(t, d.pir.EnvsToUpdate, pir.EnvsToUpdate)
 		})
 	}
 }

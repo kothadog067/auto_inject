@@ -22,6 +22,7 @@ type ProcessInfo struct {
 	Envs              []string
 	NewEnvs           []EnvVar
 	ServiceNameSource string
+	CmdlineLanguage   CmdlineLanguage
 }
 
 type ProcessInfoResult struct {
