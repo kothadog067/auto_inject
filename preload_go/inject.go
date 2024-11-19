@@ -13,7 +13,7 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/datadog/preload_go/enablementrules"
+	"github.com/datadog/preload_go/configurablepolicies"
 	"github.com/datadog/preload_go/libraryrequirements"
 	"github.com/datadog/preload_go/security"
 )
@@ -65,12 +65,12 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 		return fmt.Errorf("invalid empty cmd")
 	}
 
-	decision := enablementrules.Default
-	enablementRules, err := enablementrules.ReadRules()
+	decision := configurablepolicies.Default
+	policies, err := configurablepolicies.ReadPolicies()
 	if err != nil {
 		logger.Error("failed to read enablement rules", zap.Error(err))
 	} else {
-		decision, err = enablementrules.MatchRules(enablementRules, &enablementrules.ProcessProperties{
+		decision, err = configurablepolicies.MatchPolicies(policies, &configurablepolicies.ProcessProperties{
 			Exe:  process.exe,
 			Args: process.args,
 		})
@@ -88,7 +88,7 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 	})
 
 	switch decision {
-	case enablementrules.Default:
+	case configurablepolicies.Default:
 		logger.Debug("arguments", zap.String("inFilename", process.exe), zap.String("libc", string(process.libc)), zap.Strings("envs", security.FilterEnvs(process.envs)))
 		// check to see if the inFilename is on the deny list
 		if denied, outputEnvs := processDenied(logger, cle, process); denied {
@@ -104,9 +104,9 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 			}
 			return nil
 		}
-	case enablementrules.Deny:
+	case configurablepolicies.Deny:
 		return writeProcessOutput(processOutputWriter, nil, outputWritten)
-	case enablementrules.Allow:
+	case configurablepolicies.Allow:
 		cle.IC.ShortcutDefaultDenyLists = true
 	}
 

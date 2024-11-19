@@ -1,4 +1,4 @@
-package enablementrules
+package configurablepolicies
 
 import (
 	"testing"
@@ -6,13 +6,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/datadog/preload_go/enablementrules/pb"
+	"github.com/datadog/preload_go/configurablepolicies/pb"
 )
 
 func TestMatch(t *testing.T) {
 	type testCase struct {
 		name             string
-		rules            *pb.Rules
+		policies         *pb.Policies
 		properties       *ProcessProperties
 		expectedDecision Decision
 		expectedErr      string
@@ -25,21 +25,21 @@ func TestMatch(t *testing.T) {
 
 	testCases := []testCase{
 		{
-			name:             "empty_rules",
-			rules:            &pb.Rules{},
+			name:             "empty_policies",
+			policies:         &pb.Policies{},
 			expectedDecision: Default,
 		},
 		{
-			name: "empty_rules_v1",
-			rules: &pb.Rules{
-				Version: &pb.Rules_V1Rules{V1Rules: &pb.V1Rules{}},
+			name: "empty_policies_v1",
+			policies: &pb.Policies{
+				Version: &pb.Policies_V1Policies{V1Policies: &pb.V1Policies{}},
 			},
 			expectedDecision: Default,
 		},
 		{
-			name: "rules_fallback_default",
-			rules: &pb.Rules{
-				Version: &pb.Rules_V1Rules{V1Rules: &pb.V1Rules{
+			name: "policies_fallback_default",
+			policies: &pb.Policies{
+				Version: &pb.Policies_V1Policies{V1Policies: &pb.V1Policies{
 					Fallback: pb.Fallback_Default,
 				},
 				},
@@ -47,15 +47,15 @@ func TestMatch(t *testing.T) {
 			expectedDecision: Default,
 		},
 		{
-			name: "empty_rules_deny",
-			rules: &pb.Rules{Version: &pb.Rules_V1Rules{V1Rules: &pb.V1Rules{
+			name: "empty_policies_deny",
+			policies: &pb.Policies{Version: &pb.Policies_V1Policies{V1Policies: &pb.V1Policies{
 				Fallback: pb.Fallback_Deny,
 			}}},
 			expectedDecision: Deny,
 		},
 		{
 			name: "allowlist_executable_exact_fallback_default",
-			rules: &pb.Rules{Version: &pb.Rules_V1Rules{V1Rules: &pb.V1Rules{
+			policies: &pb.Policies{Version: &pb.Policies_V1Policies{V1Policies: &pb.V1Policies{
 				Fallback: pb.Fallback_Default,
 				Allow: &pb.ProcessMatcherList{
 					Match: []*pb.ProcessMatcher{
@@ -73,8 +73,8 @@ func TestMatch(t *testing.T) {
 		},
 		{
 			name: "allowlist_executable_exact_fallback_deny",
-			rules: &pb.Rules{
-				Version: &pb.Rules_V1Rules{V1Rules: &pb.V1Rules{
+			policies: &pb.Policies{
+				Version: &pb.Policies_V1Policies{V1Policies: &pb.V1Policies{
 					Fallback: pb.Fallback_Deny,
 					Allow: &pb.ProcessMatcherList{
 						Match: []*pb.ProcessMatcher{
@@ -94,8 +94,8 @@ func TestMatch(t *testing.T) {
 		},
 		{
 			name: "denylist_executable_prefix",
-			rules: &pb.Rules{
-				Version: &pb.Rules_V1Rules{V1Rules: &pb.V1Rules{
+			policies: &pb.Policies{
+				Version: &pb.Policies_V1Policies{V1Policies: &pb.V1Policies{
 					Fallback: pb.Fallback_Default,
 					Deny: &pb.ProcessMatcherList{
 						Match: []*pb.ProcessMatcher{
@@ -114,8 +114,8 @@ func TestMatch(t *testing.T) {
 		},
 		{
 			name: "allowlist_matches_before_deny_list",
-			rules: &pb.Rules{
-				Version: &pb.Rules_V1Rules{V1Rules: &pb.V1Rules{
+			policies: &pb.Policies{
+				Version: &pb.Policies_V1Policies{V1Policies: &pb.V1Policies{
 					Fallback: pb.Fallback_Default,
 					Allow: &pb.ProcessMatcherList{
 						Match: []*pb.ProcessMatcher{
@@ -144,8 +144,8 @@ func TestMatch(t *testing.T) {
 		},
 		{
 			name: "deny_list_after_allow_list_fallthrough",
-			rules: &pb.Rules{
-				Version: &pb.Rules_V1Rules{V1Rules: &pb.V1Rules{
+			policies: &pb.Policies{
+				Version: &pb.Policies_V1Policies{V1Policies: &pb.V1Policies{
 					Fallback: pb.Fallback_Default,
 					Allow: &pb.ProcessMatcherList{
 						Match: []*pb.ProcessMatcher{
@@ -186,9 +186,9 @@ func TestMatch(t *testing.T) {
 	}
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			rulesBytes, err := proto.Marshal(testCase.rules)
+			policiesBytes, err := proto.Marshal(testCase.policies)
 			assert.NoError(t, err)
-			decision, err := MatchRules(ProtobufRules{rulesBytes}, testCase.properties)
+			decision, err := MatchPolicies(ProtobufPolicies{policiesBytes}, testCase.properties)
 			if testCase.expectedErr != "" {
 				assert.ErrorContains(t, err, testCase.expectedErr)
 			} else {

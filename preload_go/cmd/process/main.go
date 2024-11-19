@@ -12,7 +12,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go"
-	"github.com/datadog/preload_go/enablementrules"
+	"github.com/datadog/preload_go/configurablepolicies"
 )
 
 const (
@@ -154,7 +154,7 @@ func main() {
 			exitCode = 1
 		}
 	case Configure:
-		err = enablementrules.CompileRules()
+		err = configurablepolicies.CompilePolicies()
 		if err != nil {
 			logger.Error("error handling entrypoint telemetry", zap.Error(err))
 			exitCode = 1

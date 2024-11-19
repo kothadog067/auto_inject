@@ -1,4 +1,4 @@
-package enablementrules
+package configurablepolicies
 
 import (
 	"bytes"
@@ -10,12 +10,12 @@ import (
 	"github.com/richardartoul/molecule"
 	"github.com/richardartoul/molecule/src/codec"
 
-	"github.com/datadog/preload_go/enablementrules/pb"
+	"github.com/datadog/preload_go/configurablepolicies/pb"
 )
 
-//go:generate protoc --proto_path=./ --go_opt=Mrules.proto=./pb --go_out=./ ./rules.proto
+//go:generate protoc --proto_path=./ --go_opt=Mpolicies.proto=./pb --go_out=./ ./policies.proto
 
-const MaxRulesSize int64 = 2 * 1024 * 1024
+const MaxPoliciesSize int64 = 2 * 1024 * 1024
 
 type Decision int
 
@@ -30,40 +30,40 @@ type ProcessProperties struct {
 	Args []string
 }
 
-type ProtobufRules struct {
+type ProtobufPolicies struct {
 	bytes []byte
 }
 
-func ReadRules() (ProtobufRules, error) {
-	f, err := os.Open(CompiledRulesPath)
+func ReadPolicies() (ProtobufPolicies, error) {
+	f, err := os.Open(CompiledPoliciesPath)
 	if err == os.ErrNotExist {
-		return ProtobufRules{}, nil
+		return ProtobufPolicies{}, nil
 	} else if err != nil {
-		return ProtobufRules{}, err
+		return ProtobufPolicies{}, err
 	}
 	defer f.Close()
 
 	reader := io.LimitedReader{
 		R: f,
-		N: MaxRulesSize,
+		N: MaxPoliciesSize,
 	}
 	bytes, err := io.ReadAll(&reader)
 	if err != nil {
-		return ProtobufRules{}, err
+		return ProtobufPolicies{}, err
 	}
-	if int64(len(bytes)) == MaxRulesSize {
-		return ProtobufRules{}, fmt.Errorf("rules file is too big")
+	if int64(len(bytes)) == MaxPoliciesSize {
+		return ProtobufPolicies{}, fmt.Errorf("policies file is too big")
 	}
-	return ProtobufRules{bytes: bytes}, nil
+	return ProtobufPolicies{bytes: bytes}, nil
 }
 
-// MatchRules implements a zero copy/zero allocation matching of configurable deny or allow rules
-func MatchRules(rules ProtobufRules, properties *ProcessProperties) (Decision, error) {
-	if len(rules.bytes) == 0 {
+// MatchPolicies implements a zero copy/zero allocation matching of configurable deny or allow policies
+func MatchPolicies(policies ProtobufPolicies, properties *ProcessProperties) (Decision, error) {
+	if len(policies.bytes) == 0 {
 		return Default, nil
 	}
 	buffer := codec.Buffer{}
-	buffer.Reset(rules.bytes)
+	buffer.Reset(policies.bytes)
 
 	value := molecule.Value{}
 	fieldNum, err := molecule.Next(&buffer, &value)
@@ -77,15 +77,15 @@ func MatchRules(rules ProtobufRules, properties *ProcessProperties) (Decision, e
 	if err != nil {
 		return Default, err
 	}
-	return MatchRulesV1(b, properties)
+	return MatchPoliciesV1(b, properties)
 }
 
-func MatchRulesV1(rules []byte, properties *ProcessProperties) (Decision, error) {
+func MatchPoliciesV1(policies []byte, properties *ProcessProperties) (Decision, error) {
 	allow := []byte{}
 	deny := []byte{}
 	fallBack := pb.Fallback_Default
 	buf := codec.Buffer{}
-	buf.Reset(rules)
+	buf.Reset(policies)
 
 	err := molecule.MessageEach(&buf, func(fieldNum int32, value molecule.Value) (shouldContinue bool, err error) {
 		switch fieldNum {

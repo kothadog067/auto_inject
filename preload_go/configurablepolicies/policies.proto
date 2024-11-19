@@ -31,14 +31,14 @@ message ProcessMatcherList {
   repeated ProcessMatcher match = 1;
 }
 
-message V1Rules {
+message V1Policies {
   Fallback fallback = 1;
   ProcessMatcherList allow = 2;
   ProcessMatcherList deny = 3;
 }
 
-message Rules {
+message Policies {
   oneof version {
-    V1Rules v1_rules = 1;
+    V1Policies v1_policies = 1;
   }
 }

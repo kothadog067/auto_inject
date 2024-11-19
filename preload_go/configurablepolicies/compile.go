@@ -1,4 +1,4 @@
-package enablementrules
+package configurablepolicies
 
 import (
 	"fmt"
@@ -8,14 +8,14 @@ import (
 	"google.golang.org/protobuf/proto"
 	"gopkg.in/yaml.v3"
 
-	"github.com/datadog/preload_go/enablementrules/pb"
+	"github.com/datadog/preload_go/configurablepolicies/pb"
 )
 
-const RawRulesPath string = "/etc/datadog-agent/inject/rules.yaml"
-const CompiledRulesPath string = "/etc/datadog-agent/inject/rules.binpb"
-const TmpCompiledRulesPath string = "/etc/datadog-agent/inject/rules.binpb.tmp"
+const RawPoliciesPath string = "/etc/datadog-agent/inject/policies.yaml"
+const CompiledPoliciesPath string = "/etc/datadog-agent/inject/policies.binpb"
+const TmpCompiledPoliciesPath string = "/etc/datadog-agent/inject/policies.binpb.tmp"
 
-type YamlRules struct {
+type YamlPolicies struct {
 	Version  string           `yaml:"version"`
 	Fallback string           `yaml:"fallback"`
 	Deny     []ProcessMatcher `yaml:"deny"`
@@ -29,29 +29,29 @@ type ProcessMatcher struct {
 	CommandLine *[]string `yaml:"command_line"`
 }
 
-func CompileRules() error {
-	yamlBytes, err := readFile(RawRulesPath)
+func CompilePolicies() error {
+	yamlBytes, err := readFile(RawPoliciesPath)
 	if err != nil {
 		return err
 	}
 
-	pbBytes, err := compileRules(yamlBytes)
+	pbBytes, err := compilePolicies(yamlBytes)
 	if err != nil {
 		return err
 	}
-	return saveFileAtomically(pbBytes, TmpCompiledRulesPath, CompiledRulesPath)
+	return saveFileAtomically(pbBytes, TmpCompiledPoliciesPath, CompiledPoliciesPath)
 }
 
 func readFile(src string) ([]byte, error) {
 	rawFile, err := os.Open(src)
 	if err != nil {
-		return nil, fmt.Errorf("failed to open rules file at %v: %w", RawRulesPath, err)
+		return nil, fmt.Errorf("failed to open policies file at %v: %w", RawPoliciesPath, err)
 	}
 	defer rawFile.Close()
 
 	b, err := io.ReadAll(rawFile)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read rules file at %v: %w", RawRulesPath, err)
+		return nil, fmt.Errorf("failed to read policies file at %v: %w", RawPoliciesPath, err)
 	}
 	return b, nil
 }
@@ -59,68 +59,68 @@ func readFile(src string) ([]byte, error) {
 func saveFileAtomically(content []byte, tmpDst string, dst string) error {
 	tmpFile, err := os.OpenFile(tmpDst, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0644)
 	if err != nil {
-		return fmt.Errorf("failed to open temp rules file at %v: %w", tmpDst, err)
+		return fmt.Errorf("failed to open temp policies file at %v: %w", tmpDst, err)
 	}
 	defer tmpFile.Close()
 
 	if _, err = tmpFile.Write(content); err != nil {
-		return fmt.Errorf("failed to write temp rules file at %v: %w", tmpDst, err)
+		return fmt.Errorf("failed to write temp policies file at %v: %w", tmpDst, err)
 	}
 	if err = tmpFile.Close(); err != nil {
-		return fmt.Errorf("failed to close temp rules file at %v: %w", tmpDst, err)
+		return fmt.Errorf("failed to close temp policies file at %v: %w", tmpDst, err)
 	}
-	if err = os.Link(TmpCompiledRulesPath, CompiledRulesPath); err != nil {
-		return fmt.Errorf("failed to move temp rules file at %v to %v: %w", tmpDst, dst, err)
+	if err = os.Link(TmpCompiledPoliciesPath, CompiledPoliciesPath); err != nil {
+		return fmt.Errorf("failed to move temp policies file at %v to %v: %w", tmpDst, dst, err)
 	}
 	return nil
 }
 
-func compileRules(yamlBytes []byte) (pbBytes []byte, err error) {
-	if len(yamlBytes) >= int(MaxRulesSize) {
-		return nil, fmt.Errorf("invalid yaml rules file at %v: file too big, it should be under 2Mib", RawRulesPath)
+func compilePolicies(yamlBytes []byte) (pbBytes []byte, err error) {
+	if len(yamlBytes) >= int(MaxPoliciesSize) {
+		return nil, fmt.Errorf("invalid yaml policies file at %v: file too big, it should be under 2Mib", RawPoliciesPath)
 	}
-	yamlRules := YamlRules{}
-	if err = yaml.Unmarshal(yamlBytes, &yamlRules); err != nil {
-		return nil, fmt.Errorf("invalid yaml rules file at %v: %w", RawRulesPath, err)
+	yamlPolicies := YamlPolicies{}
+	if err = yaml.Unmarshal(yamlBytes, &yamlPolicies); err != nil {
+		return nil, fmt.Errorf("invalid yaml policies file at %v: %w", RawPoliciesPath, err)
 	}
-	pbRules, err := yamlRulesToPb(&yamlRules)
+	pbPolicies, err := yamlPoliciesToPb(&yamlPolicies)
 	if err != nil {
-		return nil, fmt.Errorf("invalid rules file at %v: %w", RawRulesPath, err)
+		return nil, fmt.Errorf("invalid policies file at %v: %w", RawPoliciesPath, err)
 	}
-	pbSize := proto.Size(pbRules)
-	if pbSize >= int(MaxRulesSize) {
-		return nil, fmt.Errorf("invalid rules file at %v: file too big", RawRulesPath)
+	pbSize := proto.Size(pbPolicies)
+	if pbSize >= int(MaxPoliciesSize) {
+		return nil, fmt.Errorf("invalid policies file at %v: file too big", RawPoliciesPath)
 	}
-	pbBytes, err = proto.Marshal(pbRules)
+	pbBytes, err = proto.Marshal(pbPolicies)
 	if err != nil {
 		return nil, fmt.Errorf("failed to serialize protobuf file: %w", err)
 	}
 	return pbBytes, nil
 }
 
-func yamlRulesToPb(yamlRules *YamlRules) (*pb.Rules, error) {
-	if yamlRules.Version != "1" {
-		return nil, fmt.Errorf("invalid 'version' field, got '%v', expected '1'", yamlRules.Version)
+func yamlPoliciesToPb(yamlPolicies *YamlPolicies) (*pb.Policies, error) {
+	if yamlPolicies.Version != "1" {
+		return nil, fmt.Errorf("invalid 'version' field, got '%v', expected '1'", yamlPolicies.Version)
 	}
-	v1Rules := &pb.V1Rules{}
+	v1Policies := &pb.V1Policies{}
 
-	switch yamlRules.Fallback {
+	switch yamlPolicies.Fallback {
 	case "", "default":
-		v1Rules.Fallback = pb.Fallback_Default
+		v1Policies.Fallback = pb.Fallback_Default
 	case "deny":
-		v1Rules.Fallback = pb.Fallback_Deny
+		v1Policies.Fallback = pb.Fallback_Deny
 	default:
-		return nil, fmt.Errorf("invalid 'fallback' field, got '%v', expected one of 'defaul' 'deny' or ''", yamlRules.Fallback)
+		return nil, fmt.Errorf("invalid 'fallback' field, got '%v', expected one of 'defaul' 'deny' or ''", yamlPolicies.Fallback)
 	}
 	var err error
-	if v1Rules.Allow, err = yamlMatcherListToPb(yamlRules.Allow); err != nil {
+	if v1Policies.Allow, err = yamlMatcherListToPb(yamlPolicies.Allow); err != nil {
 		return nil, fmt.Errorf("invalid 'allow' field: %w", err)
 
 	}
-	if v1Rules.Deny, err = yamlMatcherListToPb(yamlRules.Deny); err != nil {
+	if v1Policies.Deny, err = yamlMatcherListToPb(yamlPolicies.Deny); err != nil {
 		return nil, fmt.Errorf("invalid 'deny' field: %w", err)
 	}
-	return &pb.Rules{Version: &pb.Rules_V1Rules{V1Rules: v1Rules}}, nil
+	return &pb.Policies{Version: &pb.Policies_V1Policies{V1Policies: v1Policies}}, nil
 
 }
 
