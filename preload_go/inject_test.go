@@ -142,7 +142,7 @@ func Test_InjectCmd(t *testing.T) {
 		{
 			name: "ok path",
 			process: Process{
-				cmd:  "/bin/ls",
+				exe:  "/bin/ls",
 				libc: libraryrequirements.LibC("musl:"),
 			},
 			err: nil,
@@ -150,7 +150,7 @@ func Test_InjectCmd(t *testing.T) {
 		{
 			name: "ok path args",
 			process: Process{
-				cmd:  "/bin/ls",
+				exe:  "/bin/ls",
 				args: []string{"ls", "-lah", "/tmp"},
 				libc: libraryrequirements.LibC("musl:"),
 			},

@@ -1,0 +1,286 @@
+package enablementrules
+
+import (
+	"bytes"
+	"fmt"
+	"io"
+	"os"
+	"unsafe"
+
+	"github.com/richardartoul/molecule"
+	"github.com/richardartoul/molecule/src/codec"
+
+	"github.com/datadog/preload_go/enablementrules/pb"
+)
+
+//go:generate protoc --proto_path=./ --go_opt=Mrules.proto=./pb --go_out=./ ./rules.proto
+
+const MaxRulesSize int64 = 2 * 1024 * 1024
+
+type Decision int
+
+const (
+	Default Decision = iota
+	Allow
+	Deny
+)
+
+type ProcessProperties struct {
+	Exe  string
+	Args []string
+}
+
+type ProtobufRules struct {
+	bytes []byte
+}
+
+func ReadRules() (ProtobufRules, error) {
+	f, err := os.Open(CompiledRulesPath)
+	if err == os.ErrNotExist {
+		return ProtobufRules{}, nil
+	} else if err != nil {
+		return ProtobufRules{}, err
+	}
+	defer f.Close()
+
+	reader := io.LimitedReader{
+		R: f,
+		N: MaxRulesSize,
+	}
+	bytes, err := io.ReadAll(&reader)
+	if err != nil {
+		return ProtobufRules{}, err
+	}
+	if int64(len(bytes)) == MaxRulesSize {
+		return ProtobufRules{}, fmt.Errorf("rules file is too big")
+	}
+	return ProtobufRules{bytes: bytes}, nil
+}
+
+// MatchRules implements a zero copy/zero allocation matching of configurable deny or allow rules
+func MatchRules(rules ProtobufRules, properties *ProcessProperties) (Decision, error) {
+	if len(rules.bytes) == 0 {
+		return Default, nil
+	}
+	buffer := codec.Buffer{}
+	buffer.Reset(rules.bytes)
+
+	value := molecule.Value{}
+	fieldNum, err := molecule.Next(&buffer, &value)
+	if err != nil {
+		return Default, err
+	}
+	if fieldNum != 1 {
+		return Default, fmt.Errorf("unrecognized rule version")
+	}
+	b, err := value.AsBytesUnsafe()
+	if err != nil {
+		return Default, err
+	}
+	return MatchRulesV1(b, properties)
+}
+
+func MatchRulesV1(rules []byte, properties *ProcessProperties) (Decision, error) {
+	allow := []byte{}
+	deny := []byte{}
+	fallBack := pb.Fallback_Default
+	buf := codec.Buffer{}
+	buf.Reset(rules)
+
+	err := molecule.MessageEach(&buf, func(fieldNum int32, value molecule.Value) (shouldContinue bool, err error) {
+		switch fieldNum {
+		case 1:
+			fallbackv, err := value.AsInt32()
+			if err != nil {
+				return false, err
+			}
+			fallBack = pb.Fallback(fallbackv)
+		case 2:
+			allow, err = value.AsBytesUnsafe()
+			if err != nil {
+				return false, err
+			}
+		case 3:
+			deny, err = value.AsBytesUnsafe()
+			if err != nil {
+				return false, err
+			}
+		}
+		return true, nil
+	})
+	if err != nil {
+		return Default, err
+	}
+
+	matchAllow, err := matchProcessMatcherList(allow, properties)
+	if err != nil {
+		return Default, err
+	}
+	if matchAllow {
+		return Allow, nil
+	}
+	switch fallBack {
+	case pb.Fallback_Default:
+		matchDeny, err := matchProcessMatcherList(deny, properties)
+		if err != nil {
+			return Default, err
+		}
+		if matchDeny {
+			return Deny, nil
+		}
+	case pb.Fallback_Deny:
+		return Deny, nil
+	}
+	return Default, nil
+}
+
+func matchProcessMatcherList(list []byte, properties *ProcessProperties) (bool, error) {
+	if len(list) == 0 {
+		return false, nil
+	}
+	buf := codec.Buffer{}
+	buf.Reset(list)
+	var matches bool
+
+	err := molecule.MessageEach(&buf, func(fieldNum int32, value molecule.Value) (shouldContinue bool, err error) {
+		if fieldNum != 1 {
+			return false, fmt.Errorf("unrecognized field num in list")
+		}
+		entry, err := value.AsBytesUnsafe()
+		if err != nil {
+			return false, err
+		}
+		matches, err = matchProcess(entry, properties)
+		if err != nil {
+			return false, err
+		}
+		return !matches, nil
+	})
+	if err != nil {
+		return false, err
+	}
+	return matches, nil
+}
+
+type PropertyType int
+
+const (
+	UnknwonPropertyType PropertyType = iota
+	Command
+	Executable
+)
+
+func matchProcess(processMatcherBytes []byte, properties *ProcessProperties) (matches bool, err error) {
+	var (
+		match                = pb.Match_MatchUnknown
+		propertyMatcherBytes []byte
+		propertyType         PropertyType = UnknwonPropertyType
+	)
+	buf := codec.Buffer{}
+	buf.Reset(processMatcherBytes)
+	err = molecule.MessageEach(&buf, func(fieldNum int32, pbValue molecule.Value) (shouldContinue bool, err error) {
+		switch fieldNum {
+		case 1:
+			propertyUnion, err := pbValue.AsBytesUnsafe()
+			if err != nil {
+				return false, err
+			}
+			propertyType, propertyMatcherBytes, err = deserializeProperty(propertyUnion)
+			if err != nil {
+				return false, err
+			}
+		case 2:
+			matchPb, err := pbValue.AsInt32()
+			if err != nil {
+				return false, err
+			}
+			match = pb.Match(matchPb)
+		}
+		return true, nil
+	})
+	if err != nil {
+		return false, err
+	}
+	fmt.Println(match, processMatcherBytes, propertyType)
+	switch propertyType {
+	case Command:
+		return matchBytesList(properties.Args, propertyMatcherBytes, match)
+	case Executable:
+		return matchBytes(properties.Exe, propertyMatcherBytes, match), nil
+	}
+	return false, nil
+}
+
+func matchBytesList(propertyValues []string, propertyMatcherBytes []byte, match pb.Match) (bool, error) {
+	buf := codec.Buffer{}
+	buf.Reset(propertyMatcherBytes)
+
+	value := molecule.Value{}
+
+	var i int
+	var propertyValue string
+	for i, propertyValue = range propertyValues {
+		propertyValueBytes := unsafe.Slice(unsafe.StringData(propertyValue), len(propertyValue))
+		fieldNum, err := molecule.Next(&buf, &value)
+		if err != nil {
+			return false, err
+		}
+		if fieldNum != 1 {
+			return false, fmt.Errorf("unrecognized field in match bytes list")
+		}
+		propertyMatcherBytes, err := value.AsBytesUnsafe()
+		if err != nil {
+			return false, err
+		}
+		if buf.EOF() {
+			// this is the last entry in the matcher list
+			switch match {
+			case pb.Match_Exact:
+				if i != len(propertyValues)-1 {
+					// we match exactly, and this is no the last entry in the values list
+					return false, nil
+				}
+				return bytes.Equal(propertyValueBytes, propertyMatcherBytes), nil
+			case pb.Match_Prefix:
+				return bytes.HasPrefix(propertyValueBytes, propertyMatcherBytes), nil
+			}
+		}
+		if !bytes.Equal(propertyValueBytes, propertyMatcherBytes) {
+			return false, nil
+		}
+	}
+	return false, nil
+}
+
+func matchBytes(propertyValue string, propertyMatcherBytes []byte, match pb.Match) bool {
+	propertyValueBytes := unsafe.Slice(unsafe.StringData(propertyValue), len(propertyValue))
+	switch match {
+	case pb.Match_Exact:
+		return bytes.Equal(propertyValueBytes, propertyMatcherBytes)
+	case pb.Match_Prefix:
+		return bytes.HasPrefix(propertyValueBytes, propertyMatcherBytes)
+	}
+	return false
+}
+
+func deserializeProperty(propertyUnionBytes []byte) (ty PropertyType, propertyBytes []byte, err error) {
+	buf := codec.Buffer{}
+	buf.Reset(propertyUnionBytes)
+
+	value := molecule.Value{}
+	fieldNum, err := molecule.Next(&buf, &value)
+	if err != nil {
+		return UnknwonPropertyType, nil, err
+	}
+	propertyBytes, err = value.AsBytesUnsafe()
+	if err != nil {
+		return UnknwonPropertyType, nil, err
+	}
+	switch fieldNum {
+	case 1:
+		return Executable, propertyBytes, nil
+	case 2:
+		return Command, propertyBytes, nil
+	}
+	return UnknwonPropertyType, nil, nil
+}

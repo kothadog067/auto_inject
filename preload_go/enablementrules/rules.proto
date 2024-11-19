@@ -1,0 +1,44 @@
+syntax = "proto3";
+
+enum Fallback {
+  Default = 0;
+  Deny = 1;
+}
+
+enum Match {
+  MatchUnknown = 0;
+  Exact = 1;
+  Prefix = 2;
+}
+
+message BytesList {
+  repeated bytes entry = 1;
+}
+
+message Property {
+  oneof property {
+    bytes Executable = 1;
+    BytesList CommandLine = 2;
+  }
+}
+
+message ProcessMatcher {
+  Property property = 1;
+  Match match = 2;
+}
+
+message ProcessMatcherList {
+  repeated ProcessMatcher match = 1;
+}
+
+message V1Rules {
+  Fallback fallback = 1;
+  ProcessMatcherList allow = 2;
+  ProcessMatcherList deny = 3;
+}
+
+message Rules {
+  oneof version {
+    V1Rules v1_rules = 1;
+  }
+}
