@@ -30,11 +30,13 @@ type AdditionalEnvironmentVariable struct {
 }
 
 type InjectionConfig struct {
-	LibraryConfig     LibraryConfig `yaml:"-"`
-	LogLevel          string        `yaml:"log_level"`
-	OutputPaths       []string      `yaml:"output_paths"`
-	Env               string        `yaml:"env"`
-	GenerateDDService bool          `yaml:"generate_dd_service"`
+	LibraryConfig     LibraryConfig    `yaml:"-"`
+	LogLevel          string           `yaml:"log_level"`
+	OutputPaths       []string         `yaml:"output_paths"`
+	Env               string           `yaml:"env"`
+	GenerateDDService bool             `yaml:"generate_dd_service"`
+	IgnoredProcesses  []string         `yaml:"ignored_processes"`
+	IgnoredArguments  IgnoredArguments `yaml:"ignored_arguments"`
 }
 
 func getDefaultConfig() InjectionConfig {

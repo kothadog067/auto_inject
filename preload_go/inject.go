@@ -94,6 +94,16 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 		if denied, outputEnvs := processDenied(logger, cle, process); denied {
 			return writeProcessOutput(processOutputWriter, outputEnvs, outputWritten)
 		}
+		// check to see if the inFilename and args comply with the user deny list patterns
+		if UserIgnoredProcesses(logger, process.exe, cfg.IgnoredProcesses) {
+			logger.Debug("not injecting; on user deny list")
+			// write output file and exit
+			err := writeProcessOutput(processOutputWriter, nil, outputWritten)
+			if err != nil {
+				return fmt.Errorf("error when writing file: %w", err)
+			}
+			return nil
+		}
 	case enablementrules.Deny:
 		return writeProcessOutput(processOutputWriter, nil, outputWritten)
 	case enablementrules.Allow:
