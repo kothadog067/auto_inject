@@ -57,6 +57,7 @@ func readFile(src string) ([]byte, error) {
 }
 
 func saveFileAtomically(content []byte, tmpDst string, dst string) error {
+	defer os.Remove(tmpDst)
 	tmpFile, err := os.OpenFile(tmpDst, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0644)
 	if err != nil {
 		return fmt.Errorf("failed to open temp policies file at %v: %w", tmpDst, err)
@@ -69,7 +70,7 @@ func saveFileAtomically(content []byte, tmpDst string, dst string) error {
 	if err = tmpFile.Close(); err != nil {
 		return fmt.Errorf("failed to close temp policies file at %v: %w", tmpDst, err)
 	}
-	if err = os.Link(TmpCompiledPoliciesPath, CompiledPoliciesPath); err != nil {
+	if err = os.Rename(tmpDst, dst); err != nil {
 		return fmt.Errorf("failed to move temp policies file at %v to %v: %w", tmpDst, dst, err)
 	}
 	return nil
