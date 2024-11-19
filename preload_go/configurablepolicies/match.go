@@ -36,7 +36,7 @@ type ProtobufPolicies struct {
 
 func ReadPolicies() (ProtobufPolicies, error) {
 	f, err := os.Open(CompiledPoliciesPath)
-	if err == os.ErrNotExist {
+	if os.IsNotExist(err) {
 		return ProtobufPolicies{}, nil
 	} else if err != nil {
 		return ProtobufPolicies{}, err
