@@ -83,7 +83,6 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 		TelemetryURL:         agentURLFromEnv(logger),
 		ImmediateTelemetry:   false,
 		Platform:             PlatformFromEnv(),
-		IgnoredArguments:     cfg.IgnoredArguments,
 		InstallerPackagePath: DatadogInstallerBase,
 		DebRpmPackagePath:    DebRPMLibraryPath,
 	})
