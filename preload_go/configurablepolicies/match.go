@@ -201,7 +201,7 @@ func matchProcess(processMatcherBytes []byte, properties *ProcessProperties) (ma
 	if err != nil {
 		return false, err
 	}
-	fmt.Println(match, processMatcherBytes, propertyType)
+
 	switch propertyType {
 	case Command:
 		return matchBytesList(properties.Args, propertyMatcherBytes, match)
