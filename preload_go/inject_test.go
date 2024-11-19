@@ -155,11 +155,7 @@ func Test_InjectCmd(t *testing.T) {
 				args: []string{"ls", "-lah", "/tmp"},
 				libc: libraryrequirements.LibC("musl:"),
 			},
-<<<<<<< HEAD
 			cmdlineLanguage: CmdlineLanguage{Language: ""},
-=======
-			cmdlineLanguage: CmdlineLanguage{Language: "", Version: Version{}},
->>>>>>> 39a97c7 (INPLAT-213: Modify the injector to detect node.js version correctly)
 			err:             nil,
 		},
 	}
