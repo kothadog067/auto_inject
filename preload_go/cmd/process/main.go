@@ -156,7 +156,7 @@ func main() {
 	case Configure:
 		err = configurablepolicies.CompilePolicies()
 		if err != nil {
-			logger.Error("error handling entrypoint telemetry", zap.Error(err))
+			logger.Error("error validating and processing the injection configuration ", zap.Error(err))
 			exitCode = 1
 		}
 	default:
