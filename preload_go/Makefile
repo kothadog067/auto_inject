@@ -19,11 +19,6 @@ build-c:
 test: generate fmt vet
 	go test ./... -cover
 
-test_minio:
-	./tests/scripts/start-minio.sh
-	go test -tags minio
-	./tests/scripts/stop-minio.sh
-
 vet:
 	go vet ./...
 	staticcheck ./...
@@ -41,14 +36,13 @@ clean-c:
 clean: clean-go clean-c
 
 generate:
-	go generate ./cmd/process
+	go generate ./...
+	make fmt
 
 install:
 	go install golang.org/x/tools/cmd/goimports@latest
 	go install honnef.co/go/tools/cmd/staticcheck@latest
-
-deny_list:
-	go run cmd/deny_builder/deny_list/main.go -file cmd/deny_builder/deny_list/deny.txt
+	go install github.com/matryer/moq@latest
 
 fmt_python:
 	ruff format ./..
