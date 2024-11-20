@@ -69,6 +69,61 @@ func TestDeny(t *testing.T) {
 			},
 		},
 	}
+
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			result := Deny(CommandLineEvaluator{}, d.cmd, d.args)
+			assert.Equal(t, d.result, result)
+		})
+	}
+}
+
+func TestDenyPython(t *testing.T) {
+	deniedPythonVersions := []string{"2", "2.7", "3.0", "3.1", "3.2", "3.3", "3.4", "3.5", "3.6"}
+	allowedPythonVersions := []string{"3", "3.7", "3.8", "3.9", "3.10", "3.11", "3.12", "3.13", "3.14", "3.15"}
+
+	data := []struct {
+		name   string
+		cmd    string
+		args   []string
+		result DenyInfo
+	}{}
+
+	for _, version := range deniedPythonVersions {
+		data = append(data, struct {
+			name   string
+			cmd    string
+			args   []string
+			result DenyInfo
+		}{
+			name: "deny_python_" + version,
+			cmd:  "/usr/bin/python" + version,
+			args: []string{"python" + version, "-c", "print('Hello, World!')"},
+			result: DenyInfo{
+				Deny:          true,
+				BlockChildren: false,
+				Reason:        FilenameMatch,
+				Match:         "python" + version,
+			},
+		})
+	}
+
+	for _, version := range allowedPythonVersions {
+		data = append(data, struct {
+			name   string
+			cmd    string
+			args   []string
+			result DenyInfo
+		}{
+			name: "allow_python_" + version,
+			cmd:  "/usr/bin/python" + version,
+			args: []string{"python" + version, "-c", "print('Hello, World!')"},
+			result: DenyInfo{
+				Deny: false,
+			},
+		})
+	}
+
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			result := Deny(CommandLineEvaluator{}, d.cmd, d.args)
