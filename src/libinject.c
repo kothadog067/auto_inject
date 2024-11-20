@@ -11,6 +11,8 @@
 #include <errno.h>
 #include <limits.h>
 
+#include "lang-nodejs/nodejs.h"
+
 /*
  # Datadog LD_PRELOAD hook:
 
@@ -39,15 +41,23 @@
 
 */
 
-#define debug_println(ctx, ...)                         \
+#define debug_print_pre(ctx) {debug_print(ctx, "[datadog_preload_hook] ");}
+
+#define debug_print(ctx, ...)                           \
     {                                                   \
         if ((ctx)->is_debug)                            \
         {                                               \
-            fprintf(stderr, "[datadog_preload_hook] "); \
             fprintf(stderr, __VA_ARGS__);               \
-            fprintf(stderr, "\n");                      \
         }                                               \
     }
+
+#define debug_println(ctx, ...)                         \
+    {                                                   \
+        debug_print_pre(ctx)                               \
+        debug_print(ctx, __VA_ARGS__)                   \
+        debug_print(ctx, "\n")                          \
+    }
+    
 
 // 64KiB
 #define PROCESSING_OUT_BUF_SIZE 65536
@@ -411,7 +421,7 @@ static void spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t 
 }
 
 #ifndef INSTALL_PATH
-#error INSTALL_PATH is not set.
+#error "INSTALL_PATH is not set."
 #endif
 
 #define PROCESS_PATH INSTALL_PATH "/inject/process"
@@ -429,18 +439,41 @@ static const char *get_libc_version()
     return MUSL_LIBC;
 }
 
+static inline void print_cmdline(ctx_t *ctx, size_t argc, char **argv)
+{
+    debug_print_pre(ctx);
+    debug_print(ctx, "executing: '");
+    for (size_t i = 0 ; i < argc; i++) {
+        if (argv[i]) {
+            debug_print(ctx, "%s ", argv[i]);
+        }
+    }
+    debug_print(ctx, "'\n");
+}
+
 static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out)
 {
 
     char *path = (char *)PROCESS_PATH;
-    char *args[4] = {
+    char language[12] = "\0"; // (NULL) "lang=" 5 + 7 = max(strlen{"jvm","php,"nodejs","python","ruby",".net"})
+    char version[17] = "\0"; // (NULL) strlen(version=MM.mm.pp)
+    int res = nodejs_get_version_string((char *)&version, sizeof(version));
+    if (res) {
+        strncpy(language,"nodejs", sizeof(language));
+        language[sizeof(language) - 1] = '\0';
+        debug_println(ctx, "languange: nodejs v%s", version);
+    }
+
+    char *args[6] = {
         path,
         (char *)INJECT_PROCESS_CMD,
         (char *)get_libc_version(),
+        (char *)&language,
+        (char *)&version,
         NULL,
     };
-
-    int res = 0;
+  
+    res = 0;
     int pipes[2] = {0};
     res = pipe(pipes);
     if (res < 0)
@@ -449,7 +482,10 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out)
         return;
     }
 
-    debug_println(ctx, "executing %s", path);
+    if (ctx->is_debug) {
+        print_cmdline(ctx, sizeof(args)/sizeof(char *), args);
+    }
+
     pid_t child_pid = fork();
     if (child_pid < 0)
     {

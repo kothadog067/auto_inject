@@ -57,6 +57,17 @@ func TestDeny(t *testing.T) {
 				Match:         "kafka-cluster.sh",
 			},
 		},
+		{
+			name: "match_denied_dir",
+			cmd:  "/opt/datadog-agent/bin/agent/agent",
+			args: []string{"/opt/datadog-agent/bin/agent/agent", "status"},
+			result: DenyInfo{
+				Deny:          true,
+				BlockChildren: true,
+				Reason:        DeniedDirMatch,
+				Match:         "/opt/datadog-agent",
+			},
+		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {

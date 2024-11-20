@@ -139,10 +139,15 @@ RUN apt-get update && apt-get install -y gcc build-essential
 # Add only required files to improve caching
 ADD ./preload_go/Makefile /src/preload_go/
 ADD ./preload_go/make.sh /src/preload_go/
-ADD *.c /src
+ADD ./src /src/src
 
 WORKDIR /src/preload_go
 ENV INSTALL_PATH=/opt/datadog/apm
+RUN gcc --version
+RUN ls -al
+RUN ls -al /src/*
+
+RUN pwd
 RUN make build-c
 
 RUN cp ./launcher.preload.so /launcher.preload.so

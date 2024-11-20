@@ -502,6 +502,7 @@ func (n Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArgum
 }
 
 const nodeInitJS = "/node_modules/dd-trace/init.js"
+const nodeInitializeMJS = "/node_modules/dd-trace/initialize.mjs"
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
 func (n Node) InstallationLocation() string {
@@ -513,13 +514,43 @@ func (n Node) InstallationLocation() string {
 }
 
 func (n Node) LanguageSupport(pi ProcessInfo) ([]string, error) {
+
+	// according to INPLAT-136
+
+	if pi.CmdlineLanguage.Version != nil {
+
+		// v >= 20.6.0
+		if pi.CmdlineLanguage.Version.GreaterThanOrEqual(version.Must(version.NewVersion("20.6.0"))) {
+			return mergedEnvVars(pi.Envs, []envValMerge{
+				{
+					Name: "NODE_OPTIONS",
+					Val:  fmt.Sprintf("--import %s", filepath.Join(n.InstallationLocation(), nodeInitializeMJS)),
+					Sep:  " ",
+				},
+			})
+		}
+
+		// 20.6.0 > v >= 16.0.0
+		if pi.CmdlineLanguage.Version.LessThan(version.Must(version.NewVersion("20.6.0"))) && pi.CmdlineLanguage.Version.GreaterThanOrEqual(version.Must(version.NewVersion("16.0.0"))) {
+			return mergedEnvVars(pi.Envs, []envValMerge{
+				{
+					Name: "NODE_OPTIONS",
+					Val:  fmt.Sprintf("--loader %s", filepath.Join(n.InstallationLocation(), nodeInitializeMJS)),
+					Sep:  " ",
+				},
+			})
+		}
+	}
+
+	// v < 16.0.0 or no language cmdline args
 	return mergedEnvVars(pi.Envs, []envValMerge{
 		{
 			Name: "NODE_OPTIONS",
-			Val:  fmt.Sprintf("--require %s", strings.TrimSuffix(filepath.Join(n.InstallationLocation(), nodeInitJS), ".js")),
+			Val:  fmt.Sprintf("--require %s", filepath.Join(n.InstallationLocation(), nodeInitJS)),
 			Sep:  " ",
 		},
 	})
+
 }
 
 type Java struct {

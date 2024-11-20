@@ -1,3 +1,4 @@
+import platform
 import pytest
 
 from .common import parse_docker_base_image
@@ -33,6 +34,7 @@ def test_php54_is_not_injected(build_library_image, library_dockerfile):
 
 
 @pytest.mark.parametrize("library_dockerfile", [php55()], ids=parse_docker_base_image)
+@pytest.mark.skipif("x86_64" not  in platform.platform(), reason="the php55 image is amd64 only so this test fails on mac M1/2")
 def test_php_is_injected(build_library_image, library_dockerfile):
     _, stderr = build_library_image.run(
         [
