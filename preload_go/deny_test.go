@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"go.uber.org/zap"
 )
 
 func TestDeny(t *testing.T) {
@@ -124,9 +125,18 @@ func TestDenyPython(t *testing.T) {
 		})
 	}
 
+	logger := zap.NewNop()
+	debRpmTmpDir := t.TempDir()
+	ic := InjectConfig{
+		IgnoredArguments:   IgnoredArguments{},
+		Platform:           PlatformDocker,
+		ImmediateTelemetry: true,
+		DebRpmPackagePath:  debRpmTmpDir,
+	}
+
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := Deny(CommandLineEvaluator{}, d.cmd, d.args)
+			result := Deny(NewCommandLineEvaluator(logger, ic), d.cmd, d.args)
 			assert.Equal(t, d.result, result)
 		})
 	}
