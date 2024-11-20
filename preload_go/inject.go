@@ -34,7 +34,6 @@ func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWrit
 		return fmt.Errorf("failed to get parent envs: %w", err)
 	}
 	libc := formatLibc(libcVersion)
-
 	var cmdlineLanguage CmdlineLanguage
 	if version, err := version.NewVersion(languageVersion); err == nil {
 		cmdlineLanguage = CmdlineLanguage{Language: language, Version: version}

@@ -286,6 +286,7 @@ fork
 fprintf
 fputc
 fputs
+free
 fwrite
 getenv
 getpid
@@ -299,8 +300,11 @@ snprintf
 sprintf
 stderr
 strcmp
+strdup
 strerror
+strlen
 strncpy
+strtol
 sysconf
 unsetenv
 waitpid
