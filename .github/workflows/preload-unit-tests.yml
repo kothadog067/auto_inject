@@ -9,16 +9,16 @@ jobs:
         with:
           repository: 'DataDog/auto_inject'
       - name: install deps
-        run: cd preload_go && make install
+        run: |
+          echo $(go env GOPATH)/bin >> $GITHUB_PATH
+          cd preload_go && make install
       - name: fmt diff check
         run: |
-          cd preload_go
-          make fmt
+          cd preload_go && make fmt
           git diff --exit-code
       - name: generate diff check
         run: |
-          cd preload_go
-          make generate
+          cd preload_go && make generate
           git diff --exit-code
       - name: golangci-lint
         uses: golangci/golangci-lint-action@v6
