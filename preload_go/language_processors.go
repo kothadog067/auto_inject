@@ -451,8 +451,12 @@ func (n Node) Match(exeFile string) bool {
 			return true
 		}
 	}
-	if strings.HasPrefix("node-") return true
-	if strings.HasPrefix("ts-node-") return true
+	if strings.HasPrefix("node-") {
+		return true
+	}
+	if strings.HasPrefix("ts-node-") {
+		return true
+	}
 	return false
 }
 
