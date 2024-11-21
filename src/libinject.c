@@ -13,6 +13,7 @@
 
 #include "lang-nodejs/nodejs.h"
 #include "lang-python/python.h"
+#include "lang-jvm/jvm.h"
 
 /*
  # Datadog LD_PRELOAD hook:
@@ -82,7 +83,8 @@ int php_register_info_logo(char *logo_string, const char *mimetype, const unsign
 
 const language_operations* languages[] = {
     &python_operations,
-    &nodejs_operations
+    &nodejs_operations,
+    &jvm_operations,
 };
 
 
@@ -462,8 +464,8 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out)
 {
 
     char *path = (char *)PROCESS_PATH;
-    char language[12] = "\0"; // (NULL) "lang=" 5 + 7 = max(strlen{"jvm","php,"nodejs","python","ruby",".net"})
-    char version[17] = "\0"; // (NULL) strlen(version=MM.mm.pp)
+    char language[7] = "\0"; // (NULL) 7 = max(strlen{"jvm","php,"nodejs","python","ruby",".net"}) + 1
+    char version[11] = "\0"; // (NULL) 11 = strlen(MMM.mmm.ppp) + 1
     int res;
 
     for (size_t ix = 0; ix < sizeof(languages)/sizeof(languages[0]); ix++) {
@@ -474,9 +476,7 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out)
         debug_println(ctx, "Detected languge: %s", languages[ix]->codename);
         if (languages[ix]->get_version_string((char *)&version, sizeof(version))) {
             debug_println(ctx, "%s version: %s", languages[ix]->codename, version);
-            size_t codename_len = strlen(languages[ix]->codename);
-            strncpy(language,languages[ix]->codename, strlen(languages[ix]->codename));
-            language[sizeof(language) > codename_len ? codename_len : sizeof(language) - 1] = '\0';
+            strncpy_s(language, languages[ix]->codename, sizeof(language));
             break;
         }
     }

@@ -14,10 +14,7 @@ CFLAGS = -std=c99 -shared -fPIC -fvisibility=hidden -Werror -Wall -Wextra -funsi
     -Wwrite-strings -Wshadow -Wenum-compare -Wempty-body -Wparentheses -Wstrict-aliasing --pedantic-errors \
     -Wno-implicit-function-declaration -Wno-missing-braces -Wno-missing-field-initializers -I$(INCLUDE_PATH)
 
-SRC = 	libinject.c 		\
-		lang-nodejs/lang.c	\
-		lang-python/lang.c
-		# more translation units
+SRC = $(shell find ./ -type f -name '*.c')
 
 OBJ = $(SRC:%.c=%.o)
 
