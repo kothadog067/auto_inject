@@ -50,15 +50,18 @@ inline int nodejs_get_version(semver_t *node_version_out) {
 }
 
 int nodejs_get_version_string(char* out, size_t out_max_len) {
-  if (out_max_len < 1 || !out) {
+  semver_t node_version;
+
+  if (out_max_len < 1 || !out || !nodejs_get_version(&node_version)) {
     return 0;
   }
-  semver_t node_version;
-  if (nodejs_get_version(&node_version)) {
-    // generate string
-    snprintf(out, out_max_len, "%d.%d.%d", node_version.major, node_version.minor, node_version.patch);
-    return 1;
-  }
 
-  return 0;
+  return semver_to_string(out, out_max_len, &node_version);
 }
+
+language_operations const nodejs_operations = {
+  .codename = "nodejs",
+  .get_version_semver = nodejs_get_version,
+  .get_version_string = nodejs_get_version_string,
+  .is_match = nodejs_match
+};
