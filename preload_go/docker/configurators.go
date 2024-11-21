@@ -34,7 +34,7 @@ type DefaultConfigurator struct {
 	CLE    preload_go.CommandLineEvaluator
 }
 
-func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars []string, findFile preload_go.FileFinder) (ConfigUpdates, error) {
+func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars []string) (ConfigUpdates, error) {
 	return d.addInjectionToContainer(d.CLE.IC, envVars)
 }
 
@@ -103,8 +103,6 @@ func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectConfig,
 		fmt.Sprintf("DD_INJECT_SENDER_TYPE=%s", preload_go.PlatformDocker),
 		fmt.Sprintf("DD_APM_INSTRUMENTATION_DEBUG=%v", strings.EqualFold(d.Cfg.LogLevel, "debug")),
 		fmt.Sprintf("DD_APM_INSTRUMENTATION_OUTPUT_PATHS=%s", strings.Join(d.Cfg.OutputPaths, ",")),
-		// if we're not generating the service name on the image, don't generate it via the injector in the container
-		fmt.Sprintf("DD_GENERATE_DD_SERVICE=%v", d.Cfg.GenerateDDService),
 	}...)
 
 	// the context that auto_inject_runc runs in means it doesn't see the local machine's
