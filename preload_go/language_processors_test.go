@@ -946,9 +946,11 @@ func Test_PythonLanguageSupport(t *testing.T) {
 	p := Python{logger: zap.NewNop(), ic: ic}
 	pyPath := p.InstallationLocation()
 	data := []struct {
-		name string
-		env  []string
-		out  []string
+		name    string
+		env     []string
+		out     []string
+		err     error
+		version *version.Version
 	}{
 		{
 			name: "empty env",
@@ -956,6 +958,7 @@ func Test_PythonLanguageSupport(t *testing.T) {
 			out: []string{
 				fmt.Sprintf("PYTHONPATH=%s", pyPath),
 			},
+			version: version.Must(version.NewVersion("3.7.0")),
 		},
 		{
 			name: "existing python path",
@@ -965,14 +968,31 @@ func Test_PythonLanguageSupport(t *testing.T) {
 			out: []string{
 				fmt.Sprintf("PYTHONPATH=/some/path:%s", pyPath),
 			},
+			version: version.Must(version.NewVersion("3.7.0")),
+		},
+		{
+			name: "existing python path",
+			env: []string{
+				"PYTHONPATH=/some/path",
+			},
+			out:     nil,
+			err:     fmt.Errorf("python version 3.0.0 not supported, must be >= 3.7.0"),
+			version: version.Must(version.NewVersion("3.0.0")),
+		},
+		{
+			name: "existing python path",
+			env: []string{
+				"PYTHONPATH=/some/path",
+			},
+			out: nil,
+			err: fmt.Errorf("not python3"),
 		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result, _ := p.LanguageSupport(ProcessInfo{Envs: d.env})
-			if diff := cmp.Diff(result, d.out); diff != "" {
-				t.Error(diff)
-			}
+			result, err := p.LanguageSupport(ProcessInfo{Envs: d.env, CmdlineLanguage: CmdlineLanguage{Version: d.version}})
+			assert.Equal(t, result, d.out)
+			assert.Equal(t, err, d.err)
 		})
 	}
 }

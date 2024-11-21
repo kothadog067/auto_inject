@@ -415,6 +415,13 @@ func (p Python) InstallationLocation() string {
 
 // LanguageSupport sets up the environment to make the datadog python library available
 func (p Python) LanguageSupport(pi ProcessInfo) ([]string, error) {
+	if pi.CmdlineLanguage.Version == nil {
+		return nil, errors.New("not python3")
+	}
+	if pi.CmdlineLanguage.Version.LessThan(version.Must(version.NewVersion("3.7.0"))) {
+		return nil, fmt.Errorf("python version %s not supported, must be >= 3.7.0", pi.CmdlineLanguage.Version)
+	}
+
 	return mergedEnvVars(pi.Envs, []envValMerge{
 		{
 			Name: "PYTHONPATH",
