@@ -10,6 +10,8 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/hashicorp/go-version"
+
 	"github.com/datadog/preload_go/libraryrequirements"
 	"github.com/datadog/preload_go/telemetry"
 
@@ -52,6 +54,11 @@ type IgnoreError struct {
 	Language string
 	Type     IgnoreType
 	Rule     string
+}
+
+type CmdlineLanguage struct {
+	Language string
+	Version  *version.Version
 }
 
 var (

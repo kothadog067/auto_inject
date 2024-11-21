@@ -17,6 +17,7 @@ const (
 	ShellScriptMatch      DenyReason = "shell script argument filename match"
 	SystemDirMatch        DenyReason = "executable in system dir"
 	SheBangSystemDirMatch DenyReason = "shebang in system dir"
+	DeniedDirMatch        DenyReason = "executable in denied dir"
 )
 
 type DenyInfo struct {
@@ -51,6 +52,10 @@ func Deny(cle CommandLineEvaluator, executablePath string, args []string) DenyIn
 	}
 
 	if denyInfo, ok := denySystemDir(cle, executablePath, args); ok {
+		return denyInfo
+	}
+
+	if denyInfo, ok := denyParentDir(cle, executablePath); ok {
 		return denyInfo
 	}
 
@@ -203,4 +208,25 @@ func fileInSystemDir(path string) bool {
 	dir := filepath.Dir(path)
 	_, ok := systemDirectories[dir]
 	return ok
+}
+
+var forbiddenDirs = []string{
+	"/opt/datadog-agent",
+	"/opt/datadog-packages",
+	"/etc/datadog-agent",
+}
+
+func denyParentDir(cle CommandLineEvaluator, executablePath string) (DenyInfo, bool) {
+	dir := filepath.Dir(executablePath)
+	for _, forbiddenDir := range forbiddenDirs {
+		if strings.HasPrefix(dir, forbiddenDir) {
+			return DenyInfo{
+				Deny:          true,
+				BlockChildren: true,
+				Reason:        DeniedDirMatch,
+				Match:         forbiddenDir,
+			}, true
+		}
+	}
+	return DenyInfo{}, false
 }

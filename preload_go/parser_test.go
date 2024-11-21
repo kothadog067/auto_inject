@@ -417,7 +417,7 @@ func TestProcessor_Parser(t *testing.T) {
 				},
 				Found: true,
 				EnvsToUpdate: []EnvVar{
-					{Key: "NODE_OPTIONS", Value: "--require " + DebRPMLibraryPath + "/nodejs/node_modules/dd-trace/init"},
+					{Key: "NODE_OPTIONS", Value: "--require " + DebRPMLibraryPath + "/nodejs/node_modules/dd-trace/init.js"},
 					{Key: "DD_SERVICE", Value: "bank-login-app"},
 					{Key: "DD_LOGS_INJECTION", Value: "true"},
 					{Key: "DD_TRACING_ENABLED", Value: "true"},
@@ -444,7 +444,7 @@ func TestProcessor_Parser(t *testing.T) {
 						"/usr/local/bin/node", "--require", "@something/customer-boot/bootstrap", "server.js",
 					},
 					NewEnvs: []EnvVar{
-						{Key: "NODE_OPTIONS", Value: "--require another/thing --require " + DebRPMLibraryPath + "/nodejs/node_modules/dd-trace/init"},
+						{Key: "NODE_OPTIONS", Value: "--require another/thing --require " + DebRPMLibraryPath + "/nodejs/node_modules/dd-trace/init.js"},
 						{Key: "DD_SERVICE", Value: "bank-login-app"},
 						{Key: "DD_LOGS_INJECTION", Value: "true"},
 						{Key: "DD_TRACING_ENABLED", Value: "true"},
@@ -473,7 +473,7 @@ func TestProcessor_Parser(t *testing.T) {
 						"/usr/local/bin/node", "usm/testdata/index.js",
 					},
 					NewEnvs: []EnvVar{
-						{Key: "NODE_OPTIONS", Value: "--require another/thing --require " + DebRPMLibraryPath + "/nodejs/node_modules/dd-trace/init"},
+						{Key: "NODE_OPTIONS", Value: "--require another/thing --require " + DebRPMLibraryPath + "/nodejs/node_modules/dd-trace/init.js"},
 						{Key: "DD_LOGS_INJECTION", Value: "true"},
 						{Key: "DD_TRACING_ENABLED", Value: "true"},
 						{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},

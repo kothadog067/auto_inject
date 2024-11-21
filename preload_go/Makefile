@@ -14,7 +14,7 @@ build-go-linux-arm64: install generate test
 	GOOS=linux GOARCH=arm64 ./make.sh build_go
 
 build-c:
-	./make.sh build_c
+	cd ../src/ && OUT_DIR=$(PWD) make ; cd -
 
 test: generate fmt vet
 	go test ./... -cover
@@ -32,8 +32,13 @@ fmt:
 	go fmt ./...
 	goimports -w -l -local github.com/datadog/preload_go .
 
-clean:
+clean-go:
 	go clean
+
+clean-c:
+	cd ../src/ && OUT_DIR=$(PWD) make clean ; cd -
+
+clean: clean-go clean-c
 
 generate:
 	go generate ./cmd/process
