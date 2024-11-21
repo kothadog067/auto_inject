@@ -446,11 +446,13 @@ func (Node) Name() string {
 
 func (n Node) Match(exeFile string) bool {
 	name := filepath.Base(exeFile)
-	for _, x := range []string{"node", "nodemon"} {
+	for _, x := range []string{"node", "nodejs", "nodemon", "ts-node"} {
 		if name == x {
 			return true
 		}
 	}
+	if strings.HasPrefix("node-") return true
+	if strings.HasPrefix("ts-node-") return true
 	return false
 }
 
