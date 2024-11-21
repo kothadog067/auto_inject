@@ -2,7 +2,6 @@ package docker
 
 import (
 	"context"
-	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -28,19 +27,16 @@ func TestDefaultConfigurator_Config(t *testing.T) {
 	//todo put in placeholder tracer locations for testing
 	dc := DefaultConfigurator{
 		Cfg: preload_go.InjectionConfig{
-			LogLevel:          "debug",
-			OutputPaths:       []string{"stderr"},
-			GenerateDDService: true,
+			LogLevel:    "debug",
+			OutputPaths: []string{"stderr"},
 		}, Logger: logger, CLE: cle}
 	cmdLine := []string{"/usr/local/bin/java.sh", "-jar", "./app.jar", "--port=80"}
-	cu, err := dc.Config(context.Background(), cmdLine, nil, func(fileName string) (io.ReadCloser, bool) {
-		return nil, false
-	})
+	cu, err := dc.Config(context.Background(), cmdLine, nil)
 	if err != nil {
 		t.Error("expected no error, got", err)
 	}
 
-	envs := []string{"LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so", "DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=true", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=stderr", "DD_GENERATE_DD_SERVICE=true"}
+	envs := []string{"LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so", "DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=true", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=stderr"}
 
 	mounts := []specs.Mount{{Destination: "/etc/ld.so.preload", Type: "none", Source: preload_go.BinaryInstallPath + "/ld.so.preload", Options: []string{"bind", "ro"}}}
 
@@ -176,7 +172,7 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 		Logger: zap.NewNop(),
 		CLE:    preload_go.CommandLineEvaluator{IC: ic},
 	}
-	commonEnvs := []string{"DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=false", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=", "DD_GENERATE_DD_SERVICE=false"}
+	commonEnvs := []string{"DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=false", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS="}
 
 	expectedMounts := []specs.Mount{
 		{Destination: "/etc/ld.so.preload", Type: "none", Source: "/opt/datadog/apm/inject/ld.so.preload", Options: []string{"bind", "ro"}},

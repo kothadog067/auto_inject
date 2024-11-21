@@ -26,16 +26,15 @@ func TestUSM_FindEnvAndService(t *testing.T) {
 	}{
 		{
 			name:  "empty",
-			u:     USMConfigPropsFinder{Logger: logger, GenerateDDService: true},
+			u:     USMConfigPropsFinder{Logger: logger},
 			pi:    ProcessInfo{},
 			props: ConfigProps{},
 		},
 		{
 			name: "populated",
 			u: USMConfigPropsFinder{
-				Logger:            logger,
-				Env:               "prod",
-				GenerateDDService: true,
+				Logger: logger,
+				Env:    "prod",
 			},
 			pi: ProcessInfo{
 				Envs: []string{"DD_SERVICE=my_service", "DD_VERSION=1.0"},
@@ -52,9 +51,8 @@ func TestUSM_FindEnvAndService(t *testing.T) {
 		{
 			name: "populated_env_both",
 			u: USMConfigPropsFinder{
-				Logger:            logger,
-				Env:               "prod",
-				GenerateDDService: true,
+				Logger: logger,
+				Env:    "prod",
 			},
 			pi: ProcessInfo{
 				Envs: []string{"DD_ENV=dev", "DD_SERVICE=my_service", "DD_VERSION=1.0"},
@@ -71,8 +69,7 @@ func TestUSM_FindEnvAndService(t *testing.T) {
 		{
 			name: "unpopulated_and_cli_no_generate",
 			u: USMConfigPropsFinder{
-				Logger:            logger,
-				GenerateDDService: false,
+				Logger: logger,
 			},
 			pi: ProcessInfo{
 				FileName: "/usr/bin/sudo",
@@ -84,14 +81,12 @@ func TestUSM_FindEnvAndService(t *testing.T) {
 					Path: "/usr/bin/sudo",
 					Args: []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
 				},
-				ServiceNameGenerated: false,
 			},
 		},
 		{
 			name: "unpopulated_and_cli_no_generate",
 			u: USMConfigPropsFinder{
-				Logger:            logger,
-				GenerateDDService: false,
+				Logger: logger,
 			},
 			pi: ProcessInfo{
 				FileName: "/usr/bin/sudo",
@@ -103,14 +98,12 @@ func TestUSM_FindEnvAndService(t *testing.T) {
 					Path: "/usr/bin/sudo",
 					Args: []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
 				},
-				ServiceNameGenerated: false,
 			},
 		},
 		{
 			name: "service_name_source_set_used",
 			u: USMConfigPropsFinder{
-				Logger:            logger,
-				GenerateDDService: false,
+				Logger: logger,
 			},
 			pi: ProcessInfo{
 				FileName:          "/usr/bin/sudo",
@@ -128,14 +121,12 @@ func TestUSM_FindEnvAndService(t *testing.T) {
 					Path: "/usr/bin/sudo",
 					Args: []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
 				},
-				ServiceNameGenerated: false,
 			},
 		},
 		{
 			name: "service_name_source_set_dd_service_used",
 			u: USMConfigPropsFinder{
-				Logger:            logger,
-				GenerateDDService: false,
+				Logger: logger,
 			},
 			pi: ProcessInfo{
 				FileName:          "/usr/bin/sudo",
@@ -153,14 +144,12 @@ func TestUSM_FindEnvAndService(t *testing.T) {
 					Path: "/usr/bin/sudo",
 					Args: []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
 				},
-				ServiceNameGenerated: false,
 			},
 		},
 		{
 			name: "service_name_source_set_not_used",
 			u: USMConfigPropsFinder{
-				Logger:            logger,
-				GenerateDDService: false,
+				Logger: logger,
 			},
 			pi: ProcessInfo{
 				FileName:          "/usr/bin/sudo",
@@ -175,7 +164,6 @@ func TestUSM_FindEnvAndService(t *testing.T) {
 					Path: "/usr/bin/sudo",
 					Args: []string{"sudo", "-E", "-u", "dog", "/usr/local/bin/myApp", "-items=0,1,2,3", "-foo=bar"},
 				},
-				ServiceNameGenerated: false,
 			},
 		},
 	}
@@ -210,8 +198,7 @@ func TestProcessor_Parser(t *testing.T) {
 	cle := NewCommandLineEvaluator(logger, ic)
 	p := Processor{Logger: logger, CLE: cle,
 		ConfigPropsFinder: USMConfigPropsFinder{
-			Logger:            logger,
-			GenerateDDService: true,
+			Logger: logger,
 		},
 	}
 	data := []struct {

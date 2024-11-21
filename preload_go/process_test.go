@@ -125,10 +125,6 @@ func (t TestLangProcessor) Ignore(args []string, envs []string, ignoredArguments
 	return t.IgnoreType
 }
 
-func (t TestLangProcessor) GenerateDDService(args []string, envs []string) bool {
-	return true
-}
-
 func TestCommandLineEvaluatorProcess(t *testing.T) {
 	data := []struct {
 		name       string

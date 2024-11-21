@@ -100,9 +100,8 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 		Config: cfg.LibraryConfig,
 		CLE:    cle,
 		ConfigPropsFinder: USMConfigPropsFinder{
-			Logger:            logger,
-			Env:               cfg.Env,
-			GenerateDDService: cfg.GenerateDDService,
+			Logger: logger,
+			Env:    cfg.Env,
 		},
 	}
 	updates, err := p.Parser(ctx, ProcessInfo{Libc: process.libc, FileName: process.cmd, Args: process.args, Envs: process.envs, CmdlineLanguage: cmdlineLanguage})

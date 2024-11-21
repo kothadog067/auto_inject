@@ -957,24 +957,23 @@ def test_injection(
 
 @pytest.mark.parametrize("library_dockerfile", [ubuntu_config_image()], ids=["ubuntu"])
 @pytest.mark.parametrize(
-    "service_name",
+    "test_env",
     ["abcd", "אבּגּדשׁשׂ", "日本語", "with a space"],
 )
 def test_utf8_handling(
-    build_print_env, build_library_image, library_dockerfile, service_name
+    build_print_env, build_library_image, library_dockerfile, test_env
 ):
     """
-    Test that non ascii values are correctly handled in service names
+    Test that non ascii values are correctly handled
     """
     logs, _ = build_library_image.run(
         [
             "/bin/bash",
             "-c",
             f"""
-            mkdir '{service_name}'
-            touch '{service_name}'/__init__.py
-
-            python '{service_name}'
+            mkdir -p /etc/datadog-agent/inject
+            echo "additional_environment_variables:\n  - key: DD_TEST\n    value: {test_env}" > /etc/datadog-agent/inject/tracer.yaml
+            python -c ''
             """,
         ],
         env={
@@ -982,9 +981,9 @@ def test_utf8_handling(
         },
     )
     logs = _scrub_logs(logs.strip()).split("\n")
-    dd_service = [env for env in logs if env.startswith("DD_SERVICE=")]
-    assert len(dd_service) == 1
-    assert dd_service[0] == f"DD_SERVICE={service_name}"
+    res_envs = [env for env in logs if env.startswith("DD_TEST=")]
+    assert len(res_envs) == 1, f"Expected to find exactly one DD_TEST env, debug logs: {logs}"
+    assert res_envs[0] == f"DD_TEST={test_env}"
 
 
 def ubuntu_djm_config():
