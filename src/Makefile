@@ -16,6 +16,7 @@ CFLAGS = -std=c99 -shared -fPIC -fvisibility=hidden -Werror -Wall -Wextra -funsi
 
 SRC = 	libinject.c 		\
 		lang-nodejs/lang.c	\
+		lang-dotnet/lang.c	\
 		lang-python/lang.c
 		# more translation units
 

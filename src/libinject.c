@@ -12,6 +12,7 @@
 #include <limits.h>
 
 #include "lang-nodejs/nodejs.h"
+#include "lang-dotnet/dotnet.h"
 #include "lang-python/python.h"
 
 /*
@@ -82,7 +83,8 @@ int php_register_info_logo(char *logo_string, const char *mimetype, const unsign
 
 const language_operations* languages[] = {
     &python_operations,
-    &nodejs_operations
+    &nodejs_operations,
+    &dotnet_operations  // slowest - let's keep it last :)
 };
 
 
@@ -472,7 +474,7 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out)
         }
 
         debug_println(ctx, "Detected languge: %s", languages[ix]->codename);
-        if (languages[ix]->get_version_string((char *)&version, sizeof(version))) {
+        if (languages[ix]->get_version_string && languages[ix]->get_version_string((char *)&version, sizeof(version))) {
             debug_println(ctx, "%s version: %s", languages[ix]->codename, version);
             size_t codename_len = strlen(languages[ix]->codename);
             strncpy(language,languages[ix]->codename, strlen(languages[ix]->codename));
