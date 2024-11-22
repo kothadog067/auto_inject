@@ -465,7 +465,7 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out)
 
     char *path = (char *)PROCESS_PATH;
     char language[7] = "\0"; // (NULL) 7 = max(strlen{"jvm","php,"nodejs","python","ruby",".net"}) + 1
-    char version[11] = "\0"; // (NULL) 11 = strlen(MMM.mmm.ppp) + 1
+    char version[12] = "\0"; // (NULL) 12 = strlen(MMM.mmm.ppp) + 1
     int res;
 
     for (size_t ix = 0; ix < sizeof(languages)/sizeof(languages[0]); ix++) {
