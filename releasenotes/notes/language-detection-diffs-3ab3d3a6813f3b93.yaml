@@ -1,0 +1,5 @@
+---
+other:
+  - |
+    Added the ability to distinguish between different language detection
+    mechanisms propagated from the process-agent via the cluster-agent.
