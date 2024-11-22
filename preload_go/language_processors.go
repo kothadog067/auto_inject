@@ -554,7 +554,7 @@ func (Java) Name() string {
 }
 
 func (j Java) Match(exeFile string) bool {
-	return filepath.Base(exeFile) == "java"
+	return true
 }
 
 func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) IgnoreType {
