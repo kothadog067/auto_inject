@@ -448,9 +448,7 @@ RUN apt-get update && apt-get install -y curl
 
 COPY --from=print-env /src/print_env /usr/bin/java
 COPY --from=print-env /src/print_env /usr/bin/mvn
-COPY --from=print-env /src/print_env /usr/bin/python
 COPY --from=print-env /src/print_env /usr/bin/dotnet
-COPY --from=print-env /src/print_env /usr/bin/node
 COPY --from=print-env /src/print_env /usr/bin/ruby
 COPY --from=print-env /src/print_env /usr/bin/php
 COPY --from=print-env /src/print_env /usr/bin/ls
@@ -575,109 +573,6 @@ def _ignore_envs(e):
             ],
         },
         {
-            "name": "python_default_config",
-            "cmd": "python app.py",
-            "input_env": ["DD_ENV=dev", "DD_VERSION=1.0"],
-            "expected_env": LIBRARY_DEFAULT_ENVS
-            + [
-                "DD_ENV=dev",
-                "DD_VERSION=1.0",
-                "DD_INJECTION_ENABLED=tracer",
-                "PYTHONPATH=/opt/datadog-packages/datadog-apm-library-python/2.12.2",
-            ],
-            "expected_apm_metrics": [
-                {
-                    "name": "inject.success",
-                    "tags": [
-                        "language_name:python",
-                        "injector_version:unknown",
-                        "platform:host",
-                    ],
-                    "application": {
-                        "service_name": "unknown",
-                        "env": "dev",
-                        "service_version": "1.0",
-                        "tracer_version": "2.12.2",
-                        "language_name": "python",
-                        "language_version": "unknown",
-                    },
-                    "host": DictIncludes({
-                        "hostname": AnyStr(),
-                        "os": "Ubuntu",
-                        "architecture": OneOf("amd64", "arm64"),
-                        "os_version": RegexMatches(r"22.04.* LTS \(Jammy Jellyfish\)"),
-                    }),
-                },
-            ],
-        },
-        {
-            "name": "python_existing_pythonpath",
-            "cmd": "python app.py",
-            "input_env": ["PYTHONPATH=/usr/lib/python3.8"],
-            "expected_env": LIBRARY_DEFAULT_ENVS
-            + [
-                "DD_INJECTION_ENABLED=tracer",
-                "PYTHONPATH=/usr/lib/python3.8:/opt/datadog-packages/datadog-apm-library-python/2.12.2",
-            ],
-            "expected_apm_metrics": [
-                {
-                    "name": "inject.success",
-                    "tags": [
-                        "language_name:python",
-                        "injector_version:unknown",
-                        "platform:host",
-                    ],
-                },
-            ],
-        },
-        {
-            "name": "python_existing_pythonpath_trace_config",
-            "cmd": "python app.py",
-            "input_env": [
-                "PYTHONPATH=/usr/lib/python3.8",
-                "DD_TAGS=host:a",
-                "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
-            ],
-            "expected_env": [
-                "DD_INJECTION_ENABLED=tracer",
-                "PYTHONPATH=/usr/lib/python3.8:/opt/datadog-packages/datadog-apm-library-python/2.12.2",
-                "DD_TAGS=host:a,_dd.injection.mode:host",
-                "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
-            ],
-            "expected_apm_metrics": [
-                {
-                    "name": "inject.success",
-                    "tags": [
-                        "language_name:python",
-                        "injector_version:unknown",
-                        "platform:host",
-                    ],
-                },
-            ],
-        },
-        {
-            "name": "python_docker_metrics",
-            "cmd": "python app.py",
-            "input_env": ["DD_INJECT_SENDER_TYPE=docker"],
-            "expected_env": [
-                "DD_INJECT_SENDER_TYPE=docker",
-                "DD_INJECTION_ENABLED=tracer",
-                "PYTHONPATH=/opt/datadog-packages/datadog-apm-library-python/2.12.2",
-                "DD_TAGS=_dd.injection.mode:docker",
-                "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
-            ],
-            "expected_apm_metrics": [
-                {
-                    "name": "inject.success",
-                    "tags": [
-                        "language_name:python",
-                        "injector_version:unknown",
-                        "platform:docker",
-                    ],
-                },
-            ],
-        },
-        {
             "name": "dotnet_default_config",
             "cmd": "dotnet app",
             "expected_env": LIBRARY_DEFAULT_ENVS
@@ -711,37 +606,6 @@ def _ignore_envs(e):
             "name": "dotnet_not_instrumented",
             "cmd": "dotnet",
             "expected_env": [],
-        },
-        {
-            "name": "nodejs_default_config",
-            "cmd": "node app.js",
-            "expected_env": LIBRARY_DEFAULT_ENVS
-            + [
-                "NODE_OPTIONS=--require /opt/datadog-packages/datadog-apm-library-js/5.22.0/node_modules/dd-trace/init.js",
-                "DD_INJECTION_ENABLED=tracer",
-            ],
-            "expected_apm_metrics": [
-                {
-                    "name": "inject.success",
-                    "tags": [
-                        "language_name:nodejs",
-                        "injector_version:unknown",
-                        "platform:host",
-                    ],
-                },
-            ],
-        },
-        {
-            "name": "nodejs_with_node_options",
-            "cmd": "node app.js",
-            "input_env": [
-                "NODE_OPTIONS=--require another/thing",
-            ],
-            "expected_env": LIBRARY_DEFAULT_ENVS
-            + [
-                "NODE_OPTIONS=--require another/thing --require /opt/datadog-packages/datadog-apm-library-js/5.22.0/node_modules/dd-trace/init.js",
-                "DD_INJECTION_ENABLED=tracer",
-            ],
         },
         {
             "name": "ruby_default_config",
@@ -971,7 +835,7 @@ def test_utf8_handling(
             f"""
             mkdir -p /etc/datadog-agent/inject
             echo "additional_environment_variables:\n  - key: DD_TEST\n    value: {test_env}" > /etc/datadog-agent/inject/tracer.yaml
-            python -c ''
+            ruby -c ''
             """,
         ],
         env={

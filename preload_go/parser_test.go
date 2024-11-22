@@ -180,12 +180,12 @@ func TestUSM_FindEnvAndService(t *testing.T) {
 	}
 }
 
-func TestProcessor_Parser(t *testing.T) {
+func TestProcessor_ParserNode(t *testing.T) {
 	logger := zap.NewNop()
 	tempDir := t.TempDir()
 	// set up placeholder installation locations for testing
 	// put in placeholder install locations
-	for _, lang := range []string{"java", "python", "ruby", "nodejs", "dotnet"} {
+	for _, lang := range []string{"nodejs"} {
 		_ = os.MkdirAll(filepath.Join(tempDir, lang), 0755)
 	}
 	ic := InjectConfig{
@@ -195,7 +195,149 @@ func TestProcessor_Parser(t *testing.T) {
 		InstallerPackagePath: tempDir,
 		DebRpmPackagePath:    tempDir,
 	}
-	cle := NewCommandLineEvaluator(logger, ic)
+	cle := NewCommandLineEvaluator(logger, ic, CmdlineLanguage{Language: "nodejs"})
+	p := Processor{Logger: logger, CLE: cle,
+		ConfigPropsFinder: USMConfigPropsFinder{
+			Logger: logger,
+		},
+	}
+	data := []struct {
+		testName string
+		f        func(props ConfigProps) (LibraryConfig, error)
+		pi       ProcessInfo
+		pir      ProcessInfoResult
+		errMsg   string
+	}{
+		{
+			testName: "node",
+			f: func(props ConfigProps) (LibraryConfig, error) {
+				return LibraryConfig{}, nil
+			},
+			pi: ProcessInfo{
+				FileName:        "/usr/local/bin/node",
+				Args:            []string{"/usr/local/bin/node", "--require", "@something/customer-boot/bootstrap", "server.js"},
+				Envs:            []string{"DD_SERVICE=bank-login-app"},
+				CmdlineLanguage: CmdlineLanguage{Language: "nodejs"},
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "/usr/local/bin/node",
+					Args: []string{
+						"/usr/local/bin/node", "--require", "@something/customer-boot/bootstrap", "server.js",
+					},
+					Envs: []string{},
+				},
+				Found: true,
+				EnvsToUpdate: []EnvVar{
+					{Key: "NODE_OPTIONS", Value: "--require " + DebRPMLibraryPath + "/nodejs/node_modules/dd-trace/init.js"},
+					{Key: "DD_SERVICE", Value: "bank-login-app"},
+					{Key: "DD_LOGS_INJECTION", Value: "true"},
+					{Key: "DD_TRACING_ENABLED", Value: "true"},
+					{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+					{Key: "DD_RUNTIME_METRICS_ENABLED", Value: "true"},
+					{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
+				},
+			},
+		},
+		{
+			testName: "node_node_options",
+			f: func(props ConfigProps) (LibraryConfig, error) {
+				return LibraryConfig{}, nil
+			},
+			pi: ProcessInfo{
+				FileName:        "/usr/local/bin/node",
+				Args:            []string{"/usr/local/bin/node", "--require", "@something/customer-boot/bootstrap", "server.js"},
+				Envs:            []string{"DD_SERVICE=bank-login-app", "NODE_OPTIONS=--require another/thing"},
+				CmdlineLanguage: CmdlineLanguage{Language: "nodejs"},
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "/usr/local/bin/node",
+					Args: []string{
+						"/usr/local/bin/node", "--require", "@something/customer-boot/bootstrap", "server.js",
+					},
+					NewEnvs: []EnvVar{
+						{Key: "NODE_OPTIONS", Value: "--require another/thing --require " + DebRPMLibraryPath + "/nodejs/node_modules/dd-trace/init.js"},
+						{Key: "DD_SERVICE", Value: "bank-login-app"},
+						{Key: "DD_LOGS_INJECTION", Value: "true"},
+						{Key: "DD_TRACING_ENABLED", Value: "true"},
+						{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+						{Key: "DD_RUNTIME_METRICS_ENABLED", Value: "true"},
+						{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
+					},
+				},
+				Found: true,
+			},
+		},
+		{
+			testName: "node with package.js",
+			f: func(props ConfigProps) (LibraryConfig, error) {
+				return LibraryConfig{}, nil
+			},
+			pi: ProcessInfo{
+				FileName:        "/usr/local/bin/node",
+				Args:            []string{"/usr/local/bin/node", "usm/testdata/index.js"},
+				Envs:            []string{"NODE_OPTIONS=--require another/thing"},
+				CmdlineLanguage: CmdlineLanguage{Language: "nodejs"},
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "/usr/local/bin/node",
+					Args: []string{
+						"/usr/local/bin/node", "usm/testdata/index.js",
+					},
+					NewEnvs: []EnvVar{
+						{Key: "NODE_OPTIONS", Value: "--require another/thing --require " + DebRPMLibraryPath + "/nodejs/node_modules/dd-trace/init.js"},
+						{Key: "DD_LOGS_INJECTION", Value: "true"},
+						{Key: "DD_TRACING_ENABLED", Value: "true"},
+						{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+						{Key: "DD_RUNTIME_METRICS_ENABLED", Value: "true"},
+						{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
+						{Key: "DD_SERVICE", Value: "my-awesome-package"},
+					},
+				},
+				Found: true,
+			},
+		},
+	}
+	var failed bool
+	for _, d := range data {
+		if failed {
+			break
+		}
+		if d.testName == "dotnet" && runtime.GOOS != "linux" {
+			t.Skip("skipping .NET test on non-linux platform; TODO we should test the error")
+			continue
+		}
+		t.Run(d.testName, func(t *testing.T) {
+			result, err := p.Parser(context.Background(), d.pi)
+			if len(d.errMsg) > 0 {
+				require.NotNil(t, err)
+				assert.Equal(t, d.errMsg, err.Error())
+			} else {
+				assert.Nil(t, err)
+			}
+			failed = !assert.ElementsMatch(t, d.pir.Envs, result.Envs)
+		})
+	}
+}
+
+func TestProcessor_Parser(t *testing.T) {
+	logger := zap.NewNop()
+	tempDir := t.TempDir()
+	// set up placeholder installation locations for testing
+	// put in placeholder install locations
+	for _, lang := range []string{"java", "python", "ruby", "dotnet"} {
+		_ = os.MkdirAll(filepath.Join(tempDir, lang), 0755)
+	}
+	ic := InjectConfig{
+		ImmediateTelemetry:   true,
+		Platform:             PlatformDocker,
+		IgnoredArguments:     IgnoredArguments{},
+		InstallerPackagePath: tempDir,
+		DebRpmPackagePath:    tempDir,
+	}
+	cle := NewCommandLineEvaluator(logger, ic, CmdlineLanguage{})
 	p := Processor{Logger: logger, CLE: cle,
 		ConfigPropsFinder: USMConfigPropsFinder{
 			Logger: logger,
@@ -379,94 +521,6 @@ func TestProcessor_Parser(t *testing.T) {
 						{Key: "DD_TRACE_ENABLED", Value: "true"},
 						{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
 						{Key: "DD_INJECTION_ENABLED", Value: "tracer,service_name"},
-					},
-				},
-				Found: true,
-			},
-		},
-		{
-			testName: "node",
-			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{}, nil
-			},
-			pi: ProcessInfo{
-				FileName: "/usr/local/bin/node",
-				Args:     []string{"/usr/local/bin/node", "--require", "@something/customer-boot/bootstrap", "server.js"},
-				Envs:     []string{"DD_SERVICE=bank-login-app"},
-			},
-			pir: ProcessInfoResult{
-				ProcessInfo: ProcessInfo{
-					FileName: "/usr/local/bin/node",
-					Args: []string{
-						"/usr/local/bin/node", "--require", "@something/customer-boot/bootstrap", "server.js",
-					},
-					Envs: []string{},
-				},
-				Found: true,
-				EnvsToUpdate: []EnvVar{
-					{Key: "NODE_OPTIONS", Value: "--require " + DebRPMLibraryPath + "/nodejs/node_modules/dd-trace/init.js"},
-					{Key: "DD_SERVICE", Value: "bank-login-app"},
-					{Key: "DD_LOGS_INJECTION", Value: "true"},
-					{Key: "DD_TRACING_ENABLED", Value: "true"},
-					{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
-					{Key: "DD_RUNTIME_METRICS_ENABLED", Value: "true"},
-					{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
-				},
-			},
-		},
-		{
-			testName: "node_node_options",
-			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{}, nil
-			},
-			pi: ProcessInfo{
-				FileName: "/usr/local/bin/node",
-				Args:     []string{"/usr/local/bin/node", "--require", "@something/customer-boot/bootstrap", "server.js"},
-				Envs:     []string{"DD_SERVICE=bank-login-app", "NODE_OPTIONS=--require another/thing"},
-			},
-			pir: ProcessInfoResult{
-				ProcessInfo: ProcessInfo{
-					FileName: "/usr/local/bin/node",
-					Args: []string{
-						"/usr/local/bin/node", "--require", "@something/customer-boot/bootstrap", "server.js",
-					},
-					NewEnvs: []EnvVar{
-						{Key: "NODE_OPTIONS", Value: "--require another/thing --require " + DebRPMLibraryPath + "/nodejs/node_modules/dd-trace/init.js"},
-						{Key: "DD_SERVICE", Value: "bank-login-app"},
-						{Key: "DD_LOGS_INJECTION", Value: "true"},
-						{Key: "DD_TRACING_ENABLED", Value: "true"},
-						{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
-						{Key: "DD_RUNTIME_METRICS_ENABLED", Value: "true"},
-						{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
-					},
-				},
-				Found: true,
-			},
-		},
-		{
-			testName: "node with package.js",
-			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{}, nil
-			},
-			pi: ProcessInfo{
-				FileName: "/usr/local/bin/node",
-				Args:     []string{"/usr/local/bin/node", "usm/testdata/index.js"},
-				Envs:     []string{"NODE_OPTIONS=--require another/thing"},
-			},
-			pir: ProcessInfoResult{
-				ProcessInfo: ProcessInfo{
-					FileName: "/usr/local/bin/node",
-					Args: []string{
-						"/usr/local/bin/node", "usm/testdata/index.js",
-					},
-					NewEnvs: []EnvVar{
-						{Key: "NODE_OPTIONS", Value: "--require another/thing --require " + DebRPMLibraryPath + "/nodejs/node_modules/dd-trace/init.js"},
-						{Key: "DD_LOGS_INJECTION", Value: "true"},
-						{Key: "DD_TRACING_ENABLED", Value: "true"},
-						{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
-						{Key: "DD_RUNTIME_METRICS_ENABLED", Value: "true"},
-						{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
-						{Key: "DD_SERVICE", Value: "my-awesome-package"},
 					},
 				},
 				Found: true,

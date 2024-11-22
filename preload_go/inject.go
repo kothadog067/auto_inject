@@ -76,7 +76,7 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 		DebRpmPackagePath:    DebRPMLibraryPath,
 	}
 
-	cle := NewCommandLineEvaluator(logger, injectConfig)
+	cle := NewCommandLineEvaluator(logger, injectConfig, cmdlineLanguage)
 
 	logger.Debug("arguments", zap.String("inFilename", process.cmd), zap.String("libc", string(process.libc)), zap.Strings("envs", security.FilterEnvs(process.envs)))
 	// check to see if the inFilename is on the deny list
