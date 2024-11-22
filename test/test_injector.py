@@ -302,8 +302,6 @@ stderr
 strcmp
 strdup
 strerror
-strlen
-strncpy
 strtol
 sysconf
 unsetenv
