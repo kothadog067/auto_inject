@@ -450,9 +450,7 @@ RUN apt-get update && apt-get install -y curl
 
 COPY --from=print-env /src/print_env /usr/bin/java
 COPY --from=print-env /src/print_env /usr/bin/mvn
-COPY --from=print-env /src/print_env /usr/bin/python
 COPY --from=print-env /src/print_env /usr/bin/dotnet
-COPY --from=print-env /src/print_env /usr/bin/node
 COPY --from=print-env /src/print_env /usr/bin/ruby
 COPY --from=print-env /src/print_env /usr/bin/php
 COPY --from=print-env /src/print_env /usr/bin/ls
@@ -610,37 +608,6 @@ def _ignore_envs(e):
             "name": "dotnet_not_instrumented",
             "cmd": "dotnet",
             "expected_env": [],
-        },
-        {
-            "name": "nodejs_default_config",
-            "cmd": "node app.js",
-            "expected_env": LIBRARY_DEFAULT_ENVS
-            + [
-                "NODE_OPTIONS=--require /opt/datadog-packages/datadog-apm-library-js/5.22.0/node_modules/dd-trace/init.js",
-                "DD_INJECTION_ENABLED=tracer",
-            ],
-            "expected_apm_metrics": [
-                {
-                    "name": "inject.success",
-                    "tags": [
-                        "language_name:nodejs",
-                        "injector_version:unknown",
-                        "platform:host",
-                    ],
-                },
-            ],
-        },
-        {
-            "name": "nodejs_with_node_options",
-            "cmd": "node app.js",
-            "input_env": [
-                "NODE_OPTIONS=--require another/thing",
-            ],
-            "expected_env": LIBRARY_DEFAULT_ENVS
-            + [
-                "NODE_OPTIONS=--require another/thing --require /opt/datadog-packages/datadog-apm-library-js/5.22.0/node_modules/dd-trace/init.js",
-                "DD_INJECTION_ENABLED=tracer",
-            ],
         },
         {
             "name": "ruby_default_config",

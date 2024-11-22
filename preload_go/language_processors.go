@@ -374,24 +374,9 @@ func (Python) Name() string {
 	return "python"
 }
 
-func (p Python) Match(exeFile string) bool {
-	baseName := filepath.Base(exeFile)
-	// I'm not proud of this fix!
-	version_ix := -1
-	if strings.HasPrefix(baseName, "python") {
-		version_ix = len("python")
-	}
-
-	if strings.HasPrefix(baseName, "platform-python") {
-		version_ix = len("platform-python")
-	}
-
-	if version_ix >= 0 {
-		suffix := baseName[version_ix:]
-		return validVersion(suffix)
-	}
-
-	return false
+func (p Python) Match(_ string) bool {
+	// match done in C
+	return true
 }
 
 func (Python) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) IgnoreType {
@@ -444,14 +429,9 @@ func (Node) Name() string {
 	return "nodejs"
 }
 
-func (n Node) Match(exeFile string) bool {
-	name := filepath.Base(exeFile)
-	for _, x := range []string{"node", "nodemon"} {
-		if name == x {
-			return true
-		}
-	}
-	return false
+func (n Node) Match(_ string) bool {
+	// match done in C
+	return true
 }
 
 func (n Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) IgnoreType {

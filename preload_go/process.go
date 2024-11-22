@@ -181,21 +181,29 @@ func (ic InjectConfig) TelemetryClientConfig(logger *zap.Logger) telemetry.Clien
 	}
 }
 
-func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig) CommandLineEvaluator {
+func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig, cl CmdlineLanguage) CommandLineEvaluator {
 	tc := NewTelemetryClient(logger)
-	cle := CommandLineEvaluator{
-		Logger: logger,
-		LangInterpretors: []LangProcessor{
+	var interpretors []LangProcessor
+	switch cl.Language {
+	case "python":
+		interpretors = []LangProcessor{Python{logger, ic}}
+	case "nodejs":
+		interpretors = []LangProcessor{Node{logger, ic}}
+	default:
+		interpretors = []LangProcessor{
 			Java{logger, ic},
-			Node{logger, ic},
-			Python{logger, ic},
-			DotNet{logger, ic},
 			Ruby{logger, ic},
 			PHP{logger, ic},
-		},
-		BinaryMatcher: DotNetBinary{DotNet{logger, ic}},
-		tc:            tc,
-		IC:            ic,
+			DotNet{logger, ic},
+		}
+	}
+
+	cle := CommandLineEvaluator{
+		Logger:           logger,
+		LangInterpretors: interpretors,
+		BinaryMatcher:    DotNetBinary{DotNet{logger, ic}},
+		tc:               tc,
+		IC:               ic,
 	}
 	return cle
 }
