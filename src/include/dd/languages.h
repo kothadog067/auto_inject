@@ -14,13 +14,17 @@
 // This function aways terminates dst with a null char.
 // Copies src to dst. If the end of src is reached before n chars, stops copying
 static inline void strncpy_s(char *dst, const char *src, size_t n) {
-  size_t i = 0;
-  while (i < n && src[i]) {
-    dst[i] = src[i];
-    i++;
-  }
-  if (i != 0 && i == n) {
-    dst[n - 1] = '\0';
+  if (n > 0) {
+    size_t i = 0;
+    while (i < n && src[i]) {
+      dst[i] = src[i];
+      i++;
+    }
+    if (i == n) {
+      dst[n - 1] = '\0';
+    } else {
+      dst[i] = '\0';
+    }
   }
 }
 
