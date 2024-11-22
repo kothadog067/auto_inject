@@ -31,11 +31,10 @@ var (
 type DefaultConfigurator struct {
 	Cfg    preload_go.InjectionConfig
 	Logger *zap.Logger
-	CLE    preload_go.CommandLineEvaluator
 }
 
 func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars []string) (ConfigUpdates, error) {
-	return d.addInjectionToContainer(d.CLE.IC, envVars)
+	return d.addInjectionToContainer(envVars)
 }
 
 // existsNoOpening uses os.Stat to check if a file exists.
@@ -68,7 +67,7 @@ func mkMount(path string) specs.Mount {
 	}
 }
 
-func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectConfig, envVars []string) (ConfigUpdates, error) {
+func (d DefaultConfigurator) addInjectionToContainer(envVars []string) (ConfigUpdates, error) {
 	injectMounts := []specs.Mount{}
 	additionalEnvs := []string{}
 
@@ -81,12 +80,12 @@ func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectConfig,
 
 	// TODO: these shouldn't be mounted here because they're mounted in addTracingToContainer
 	// add a mount for the old deb and rpm paths if it exists
-	if d.existsNoOpening(ic.DebRpmPackagePath) {
-		injectMounts = append(injectMounts, mkMount(ic.DebRpmPackagePath))
+	if d.existsNoOpening(preload_go.DebRPMLibraryPath) {
+		injectMounts = append(injectMounts, mkMount(preload_go.DebRPMLibraryPath))
 	}
 	// add a mount for the installer libraries if they exist
-	if d.existsNoOpening(ic.InstallerPackagePath) {
-		injectMounts = append(injectMounts, mkMount(ic.InstallerPackagePath))
+	if d.existsNoOpening(preload_go.DatadogInstallerBase) {
+		injectMounts = append(injectMounts, mkMount(preload_go.DatadogInstallerBase))
 	}
 	// add a mount for the unix domain socket directory if it exists
 	if d.existsNoOpening(agentSocketDirMount.Source) {

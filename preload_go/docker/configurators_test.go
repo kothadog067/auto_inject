@@ -16,20 +16,12 @@ import (
 
 func TestDefaultConfigurator_Config(t *testing.T) {
 	logger := zap.NewNop()
-	ic := preload_go.InjectConfig{
-		IgnoredArguments:     preload_go.IgnoredArguments{},
-		InstallerPackagePath: preload_go.DatadogInstallerBase,
-		DebRpmPackagePath:    preload_go.DebRPMBasePath,
-		ImmediateTelemetry:   true,
-		Platform:             preload_go.PlatformDocker,
-	}
-	cle := preload_go.NewCommandLineEvaluator(logger, ic)
 	//todo put in placeholder tracer locations for testing
 	dc := DefaultConfigurator{
 		Cfg: preload_go.InjectionConfig{
 			LogLevel:    "debug",
 			OutputPaths: []string{"stderr"},
-		}, Logger: logger, CLE: cle}
+		}, Logger: logger}
 	cmdLine := []string{"/usr/local/bin/java.sh", "-jar", "./app.jar", "--port=80"}
 	cu, err := dc.Config(context.Background(), cmdLine, nil)
 	if err != nil {
@@ -157,20 +149,14 @@ DD_APPSEC_SCA_ENABLED=true`,
 
 func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 	tmpDir := t.TempDir()
+	preload_go.DebRPMLibraryPath = tmpDir
 	// create directories for the libraries
 	for _, lang := range []string{"java", "python", "ruby", "nodejs", "dotnet"} {
 		_ = os.MkdirAll(filepath.Join(tmpDir, lang), 0755)
 	}
-	ic := preload_go.InjectConfig{
-		ImmediateTelemetry: true,
-		Platform:           preload_go.PlatformDocker,
-		IgnoredArguments:   preload_go.IgnoredArguments{},
-		DebRpmPackagePath:  tmpDir,
-	}
 	dc := DefaultConfigurator{
 		Cfg:    preload_go.InjectionConfig{},
 		Logger: zap.NewNop(),
-		CLE:    preload_go.CommandLineEvaluator{IC: ic},
 	}
 	commonEnvs := []string{"DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=false", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS="}
 
@@ -197,7 +183,7 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			updates, err := dc.addInjectionToContainer(ic, d.inEnvs)
+			updates, err := dc.addInjectionToContainer(d.inEnvs)
 			assert.NoError(t, err)
 			assert.ElementsMatch(t, d.expectedEnvs, updates.NewEnvs)
 			assert.ElementsMatch(t, expectedMounts, updates.AdditionalMounts)
