@@ -45,7 +45,6 @@ int sections_cb(struct dl_phdr_info *info, __attribute__((unused)) size_t size, 
     }
   
     *((int *)data) = find_signature_in_buffer((void *)(info->dlpi_addr + info->dlpi_phdr[i].p_vaddr), info->dlpi_phdr[i].p_memsz);
-    // *(int *)data = res;
     if (*((int *)data) == 1) {
       return DL_ITERATE_PHDR_STOP;
     }
