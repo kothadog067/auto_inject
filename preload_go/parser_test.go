@@ -359,6 +359,123 @@ func TestProcessor_Parser(t *testing.T) {
 			pir: ProcessInfoResult{ProcessInfo: ProcessInfo{FileName: "tfunc", Args: []string{"a", "b"}, Envs: []string{"x=y"}}, Found: false},
 		},
 		{
+			testName: "docker_build_dotnet",
+			f: func(props ConfigProps) (LibraryConfig, error) {
+				return LibraryConfig{}, nil
+			},
+			pi: ProcessInfo{
+				FileName: "/usr/bin/docker",
+				Args:     []string{"/usr/bin/docker", "docker", "compose", "up", "dotnet"},
+				Envs:     []string{},
+			},
+		},
+		{
+			testName: "dotnet",
+			f: func(props ConfigProps) (LibraryConfig, error) {
+				return LibraryConfig{}, nil
+			},
+			pi: ProcessInfo{
+				FileName: "dotnet",
+				Args:     []string{"dotnet", "myproc.dll"},
+				Envs: []string{
+					"FOO=BAR",
+				},
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{
+					FileName: "dotnet",
+					Args:     []string{"dotnet", "myproc.dll"},
+				},
+				Found: true,
+				EnvsToUpdate: []EnvVar{
+					{Key: "DD_SERVICE", Value: "myproc"},
+					{Key: "DD_LOGS_INJECTION", Value: "true"},
+					{Key: "DD_TRACE_ENABLED", Value: "true"},
+					{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+					{Key: "DD_DOTNET_TRACER_HOME", Value: DebRPMLibraryPath + "/dotnet"},
+					{Key: "CORECLR_ENABLE_PROFILING", Value: "1"},
+					{Key: "CORECLR_PROFILER", Value: "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}"},
+					{Key: "CORECLR_PROFILER_PATH", Value: DebRPMLibraryPath + "/dotnet/Datadog.Trace.ClrProfiler.Native.so"},
+					{Key: "DD_INJECTION_ENABLED", Value: "tracer,service_name"},
+				},
+			},
+		},
+		{
+			testName: "dotnet_already_instrumented",
+			f: func(props ConfigProps) (LibraryConfig, error) {
+				return LibraryConfig{}, nil
+			},
+			pi: ProcessInfo{
+				FileName: "dotnet",
+				Args:     []string{"dotnet", "myproc.dll"},
+				Envs: []string{
+					"FOO=BAR",
+					"CORECLR_ENABLE_PROFILING=1",
+					"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
+					"CORECLR_PROFILER_PATH=/opt/datadog/Datadog.Trace.ClrProfiler.Native.so",
+					"DD_DOTNET_TRACER_HOME=/opt/datadog",
+				},
+			},
+			pir: ProcessInfoResult{
+				ProcessInfo: ProcessInfo{},
+				Found:       false,
+			},
+			errMsg: "skipping due to ignore rules for language dotnet: Service is already instrumented",
+		},
+	}
+	var failed bool
+	for _, d := range data {
+		if failed {
+			break
+		}
+		if d.testName == "dotnet" && runtime.GOOS != "linux" {
+			t.Skip("skipping .NET test on non-linux platform; TODO we should test the error")
+			continue
+		}
+		t.Run(d.testName, func(t *testing.T) {
+			result, err := p.Parser(context.Background(), d.pi)
+			if len(d.errMsg) > 0 {
+				assert.Error(t, err)
+				assert.Equal(t, d.errMsg, err.Error())
+			} else {
+				assert.Nil(t, err)
+			}
+			failed = !assert.ElementsMatch(t, d.pir.Envs, result.Envs)
+		})
+	}
+}
+
+func TestProcessor_ParserJava(t *testing.T) {
+	logger := zap.NewNop()
+	tempDir := t.TempDir()
+	// set up placeholder installation locations for testing
+	// put in placeholder install locations
+	for _, lang := range []string{"java"} {
+		_ = os.MkdirAll(filepath.Join(tempDir, lang), 0755)
+	}
+	ic := InjectConfig{
+		ImmediateTelemetry:   true,
+		Platform:             PlatformDocker,
+		IgnoredArguments:     IgnoredArguments{},
+		InstallerPackagePath: tempDir,
+		DebRpmPackagePath:    tempDir,
+	}
+	cle := NewCommandLineEvaluator(logger, ic, CmdlineLanguage{
+		Language: "jvm",
+	})
+	p := Processor{Logger: logger, CLE: cle,
+		ConfigPropsFinder: USMConfigPropsFinder{
+			Logger: logger,
+		},
+	}
+	data := []struct {
+		testName string
+		f        func(props ConfigProps) (LibraryConfig, error)
+		pi       ProcessInfo
+		pir      ProcessInfoResult
+		errMsg   string
+	}{
+		{
 			testName: "java",
 			f: func(props ConfigProps) (LibraryConfig, error) {
 				return LibraryConfig{}, nil
@@ -527,17 +644,6 @@ func TestProcessor_Parser(t *testing.T) {
 			},
 		},
 		{
-			testName: "docker_build_dotnet",
-			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{}, nil
-			},
-			pi: ProcessInfo{
-				FileName: "/usr/bin/docker",
-				Args:     []string{"/usr/bin/docker", "docker", "compose", "up", "dotnet"},
-				Envs:     []string{},
-			},
-		},
-		{
 			testName: "java_ust_set",
 			f: func(props ConfigProps) (LibraryConfig, error) {
 				return LibraryConfig{}, nil
@@ -584,59 +690,6 @@ func TestProcessor_Parser(t *testing.T) {
 			},
 			errMsg: "skipping due to ignore rules for language jvm: Argument on builtin ignore list",
 		},
-		{
-			testName: "dotnet",
-			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{}, nil
-			},
-			pi: ProcessInfo{
-				FileName: "dotnet",
-				Args:     []string{"dotnet", "myproc.dll"},
-				Envs: []string{
-					"FOO=BAR",
-				},
-			},
-			pir: ProcessInfoResult{
-				ProcessInfo: ProcessInfo{
-					FileName: "dotnet",
-					Args:     []string{"dotnet", "myproc.dll"},
-				},
-				Found: true,
-				EnvsToUpdate: []EnvVar{
-					{Key: "DD_SERVICE", Value: "myproc"},
-					{Key: "DD_LOGS_INJECTION", Value: "true"},
-					{Key: "DD_TRACE_ENABLED", Value: "true"},
-					{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
-					{Key: "DD_DOTNET_TRACER_HOME", Value: DebRPMLibraryPath + "/dotnet"},
-					{Key: "CORECLR_ENABLE_PROFILING", Value: "1"},
-					{Key: "CORECLR_PROFILER", Value: "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}"},
-					{Key: "CORECLR_PROFILER_PATH", Value: DebRPMLibraryPath + "/dotnet/Datadog.Trace.ClrProfiler.Native.so"},
-					{Key: "DD_INJECTION_ENABLED", Value: "tracer,service_name"},
-				},
-			},
-		},
-		{
-			testName: "dotnet_already_instrumented",
-			f: func(props ConfigProps) (LibraryConfig, error) {
-				return LibraryConfig{}, nil
-			},
-			pi: ProcessInfo{
-				FileName: "dotnet",
-				Args:     []string{"dotnet", "myproc.dll"},
-				Envs: []string{
-					"FOO=BAR",
-					"CORECLR_ENABLE_PROFILING=1",
-					"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
-					"CORECLR_PROFILER_PATH=/opt/datadog/Datadog.Trace.ClrProfiler.Native.so",
-					"DD_DOTNET_TRACER_HOME=/opt/datadog",
-				},
-			},
-			pir: ProcessInfoResult{
-				ProcessInfo: ProcessInfo{},
-				Found:       false,
-			},
-			errMsg: "skipping due to ignore rules for language dotnet: Service is already instrumented",
-		},
 	}
 	var failed bool
 	for _, d := range data {
@@ -650,7 +703,7 @@ func TestProcessor_Parser(t *testing.T) {
 		t.Run(d.testName, func(t *testing.T) {
 			result, err := p.Parser(context.Background(), d.pi)
 			if len(d.errMsg) > 0 {
-				require.NotNil(t, err)
+				assert.Error(t, err)
 				assert.Equal(t, d.errMsg, err.Error())
 			} else {
 				assert.Nil(t, err)
