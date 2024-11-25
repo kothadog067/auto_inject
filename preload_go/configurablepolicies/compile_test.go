@@ -26,11 +26,12 @@ func TestCompileRules(t *testing.T) {
 			name:  "version_empty",
 			input: `version: 1`,
 			expectedPb: &pb.Policies{
-				Version: &pb.Policies_V1Policies{
+				Version: pb.Version_VersionV1,
+				Policies: &pb.Policies_V1Policies{
 					V1Policies: &pb.V1Policies{
-						Fallback: pb.Fallback_Default,
-						Allow:    &pb.ProcessMatcherList{},
-						Deny:     &pb.ProcessMatcherList{},
+						InstrumentDefaultSupportedProcesses: true,
+						Instrument:                          &pb.ProcessMatcherList{},
+						Deny:                                &pb.ProcessMatcherList{},
 					},
 				},
 			},
@@ -39,19 +40,20 @@ func TestCompileRules(t *testing.T) {
 			name: "rules",
 			input: `
 version: 1
-fallback: deny
+instrument_default_supported_processes: false
 deny:
 - match: exact
   executable: /bin/true
-allow:
+instrument:
 - match: prefix
   command_line: ["java", "-jar", "myjar.jar"]
 `,
 			expectedPb: &pb.Policies{
-				Version: &pb.Policies_V1Policies{
+				Version: pb.Version_VersionV1,
+				Policies: &pb.Policies_V1Policies{
 					V1Policies: &pb.V1Policies{
-						Fallback: pb.Fallback_Deny,
-						Allow: &pb.ProcessMatcherList{Match: []*pb.ProcessMatcher{
+						InstrumentDefaultSupportedProcesses: false,
+						Instrument: &pb.ProcessMatcherList{Match: []*pb.ProcessMatcher{
 							{Match: pb.Match_Prefix, Property: &pb.Property{Property: &pb.Property_CommandLine{
 								CommandLine: &pb.BytesList{Entry: [][]byte{[]byte("java"), []byte("-jar"), []byte("myjar.jar")}},
 							}}},

@@ -62,39 +62,52 @@ func MatchPolicies(policies ProtobufPolicies, properties *ProcessProperties) (De
 	if len(policies.bytes) == 0 {
 		return Default, nil
 	}
-	buffer := codec.Buffer{}
-	buffer.Reset(policies.bytes)
+	buf := codec.Buffer{}
+	buf.Reset(policies.bytes)
 
-	value := molecule.Value{}
-	fieldNum, err := molecule.Next(&buffer, &value)
+	version := pb.Version_UnknownVersion
+	v1Policies := []byte{}
+
+	err := molecule.MessageEach(&buf, func(fieldNum int32, value molecule.Value) (shouldContinue bool, err error) {
+		switch fieldNum {
+		case 1:
+			versionValue, err := value.AsInt32()
+			if err != nil {
+				return false, err
+			}
+			version = pb.Version(versionValue)
+		case 2:
+			v1Policies, err = value.AsBytesUnsafe()
+			if err != nil {
+				return false, err
+			}
+		}
+		return true, nil
+	})
 	if err != nil {
-		return Default, err
+		return Deny, err
 	}
-	if fieldNum != 1 {
-		return Default, fmt.Errorf("unrecognized rule version")
+	if version != pb.Version_VersionV1 {
+		return Deny, fmt.Errorf("unrecognized policies version")
 	}
-	b, err := value.AsBytesUnsafe()
-	if err != nil {
-		return Default, err
-	}
-	return MatchPoliciesV1(b, properties)
+
+	return MatchPoliciesV1(v1Policies, properties)
 }
 
 func MatchPoliciesV1(policies []byte, properties *ProcessProperties) (Decision, error) {
 	allow := []byte{}
 	deny := []byte{}
-	fallBack := pb.Fallback_Default
+	instrumentDefaultSupportedProcesses := false
 	buf := codec.Buffer{}
 	buf.Reset(policies)
 
 	err := molecule.MessageEach(&buf, func(fieldNum int32, value molecule.Value) (shouldContinue bool, err error) {
 		switch fieldNum {
 		case 1:
-			fallbackv, err := value.AsInt32()
+			instrumentDefaultSupportedProcesses, err = value.AsBool()
 			if err != nil {
 				return false, err
 			}
-			fallBack = pb.Fallback(fallbackv)
 		case 2:
 			allow, err = value.AsBytesUnsafe()
 			if err != nil {
@@ -119,8 +132,7 @@ func MatchPoliciesV1(policies []byte, properties *ProcessProperties) (Decision, 
 	if matchAllow {
 		return Allow, nil
 	}
-	switch fallBack {
-	case pb.Fallback_Default:
+	if instrumentDefaultSupportedProcesses {
 		matchDeny, err := matchProcessMatcherList(deny, properties)
 		if err != nil {
 			return Default, err
@@ -128,7 +140,7 @@ func MatchPoliciesV1(policies []byte, properties *ProcessProperties) (Decision, 
 		if matchDeny {
 			return Deny, nil
 		}
-	case pb.Fallback_Deny:
+	} else {
 		return Deny, nil
 	}
 	return Default, nil

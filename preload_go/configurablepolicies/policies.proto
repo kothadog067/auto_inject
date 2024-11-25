@@ -1,10 +1,5 @@
 syntax = "proto3";
 
-enum Fallback {
-  Default = 0;
-  Deny = 1;
-}
-
 enum Match {
   MatchUnknown = 0;
   Exact = 1;
@@ -32,13 +27,19 @@ message ProcessMatcherList {
 }
 
 message V1Policies {
-  Fallback fallback = 1;
-  ProcessMatcherList allow = 2;
+  bool instrument_default_supported_processes = 1;
+  ProcessMatcherList instrument = 2;
   ProcessMatcherList deny = 3;
 }
 
+enum Version {
+  UnknownVersion = 0;
+  VersionV1 = 1;
+}
+
 message Policies {
-  oneof version {
-    V1Policies v1_policies = 1;
+  Version version = 1;
+  oneof policies {
+    V1Policies v1_policies = 2;
   }
 }

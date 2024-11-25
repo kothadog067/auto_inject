@@ -16,10 +16,10 @@ const CompiledPoliciesPath string = "/etc/datadog-agent/inject/policies.binpb"
 const TmpCompiledPoliciesPath string = "/etc/datadog-agent/inject/policies.binpb.tmp"
 
 type YamlPolicies struct {
-	Version  string           `yaml:"version"`
-	Fallback string           `yaml:"fallback"`
-	Deny     []ProcessMatcher `yaml:"deny"`
-	Allow    []ProcessMatcher `yaml:"allow"`
+	Version                             string           `yaml:"version"`
+	InstrumentDefaultSupportedProcesses *bool            `yaml:"instrument_default_supported_processes"`
+	Deny                                []ProcessMatcher `yaml:"deny"`
+	Instrument                          []ProcessMatcher `yaml:"instrument"`
 }
 
 type ProcessMatcher struct {
@@ -104,24 +104,21 @@ func yamlPoliciesToPb(yamlPolicies *YamlPolicies) (*pb.Policies, error) {
 		return nil, fmt.Errorf("invalid 'version' field, got '%v', expected '1'", yamlPolicies.Version)
 	}
 	v1Policies := &pb.V1Policies{}
-
-	switch yamlPolicies.Fallback {
-	case "", "default":
-		v1Policies.Fallback = pb.Fallback_Default
-	case "deny":
-		v1Policies.Fallback = pb.Fallback_Deny
-	default:
-		return nil, fmt.Errorf("invalid 'fallback' field, got '%v', expected one of 'default' 'deny' or ''", yamlPolicies.Fallback)
+	if yamlPolicies.InstrumentDefaultSupportedProcesses == nil || *yamlPolicies.InstrumentDefaultSupportedProcesses {
+		v1Policies.InstrumentDefaultSupportedProcesses = true
+	} else {
+		v1Policies.InstrumentDefaultSupportedProcesses = false
 	}
+
 	var err error
-	if v1Policies.Allow, err = yamlMatcherListToPb(yamlPolicies.Allow); err != nil {
+	if v1Policies.Instrument, err = yamlMatcherListToPb(yamlPolicies.Instrument); err != nil {
 		return nil, fmt.Errorf("invalid 'allow' field: %w", err)
 
 	}
 	if v1Policies.Deny, err = yamlMatcherListToPb(yamlPolicies.Deny); err != nil {
 		return nil, fmt.Errorf("invalid 'deny' field: %w", err)
 	}
-	return &pb.Policies{Version: &pb.Policies_V1Policies{V1Policies: v1Policies}}, nil
+	return &pb.Policies{Policies: &pb.Policies_V1Policies{V1Policies: v1Policies}, Version: pb.Version_VersionV1}, nil
 
 }
 

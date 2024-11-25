@@ -32,51 +32,55 @@ func TestMatch(t *testing.T) {
 		{
 			name: "empty_policies_v1",
 			policies: &pb.Policies{
-				Version: &pb.Policies_V1Policies{V1Policies: &pb.V1Policies{}},
+				Version:  pb.Version_VersionV1,
+				Policies: &pb.Policies_V1Policies{V1Policies: &pb.V1Policies{}},
 			},
-			expectedDecision: Default,
+			expectedDecision: Deny,
 		},
 		{
 			name: "policies_fallback_default",
 			policies: &pb.Policies{
-				Version: &pb.Policies_V1Policies{V1Policies: &pb.V1Policies{
-					Fallback: pb.Fallback_Default,
-				},
-				},
+				Version: pb.Version_VersionV1,
+				Policies: &pb.Policies_V1Policies{V1Policies: &pb.V1Policies{
+					InstrumentDefaultSupportedProcesses: true,
+				}},
 			},
 			expectedDecision: Default,
 		},
 		{
 			name: "empty_policies_deny",
-			policies: &pb.Policies{Version: &pb.Policies_V1Policies{V1Policies: &pb.V1Policies{
-				Fallback: pb.Fallback_Deny,
-			}}},
+			policies: &pb.Policies{Version: pb.Version_VersionV1,
+				Policies: &pb.Policies_V1Policies{V1Policies: &pb.V1Policies{
+					InstrumentDefaultSupportedProcesses: false,
+				}}},
 			expectedDecision: Deny,
 		},
 		{
 			name: "allowlist_executable_exact_fallback_default",
-			policies: &pb.Policies{Version: &pb.Policies_V1Policies{V1Policies: &pb.V1Policies{
-				Fallback: pb.Fallback_Default,
-				Allow: &pb.ProcessMatcherList{
-					Match: []*pb.ProcessMatcher{
-						{
-							Match: pb.Match_Exact,
-							Property: &pb.Property{Property: &pb.Property_Executable{
-								Executable: []byte("/usr/bin/python3.10"),
-							}},
+			policies: &pb.Policies{Version: pb.Version_VersionV1,
+				Policies: &pb.Policies_V1Policies{V1Policies: &pb.V1Policies{
+					InstrumentDefaultSupportedProcesses: true,
+					Instrument: &pb.ProcessMatcherList{
+						Match: []*pb.ProcessMatcher{
+							{
+								Match: pb.Match_Exact,
+								Property: &pb.Property{Property: &pb.Property_Executable{
+									Executable: []byte("/usr/bin/python3.10"),
+								}},
+							},
 						},
 					},
-				},
-			}}},
+				}}},
 			properties:       processProperties,
 			expectedDecision: Allow,
 		},
 		{
 			name: "allowlist_executable_exact_fallback_deny",
 			policies: &pb.Policies{
-				Version: &pb.Policies_V1Policies{V1Policies: &pb.V1Policies{
-					Fallback: pb.Fallback_Deny,
-					Allow: &pb.ProcessMatcherList{
+				Version: pb.Version_VersionV1,
+				Policies: &pb.Policies_V1Policies{V1Policies: &pb.V1Policies{
+					InstrumentDefaultSupportedProcesses: false,
+					Instrument: &pb.ProcessMatcherList{
 						Match: []*pb.ProcessMatcher{
 							{
 								Match: pb.Match_Exact,
@@ -95,8 +99,9 @@ func TestMatch(t *testing.T) {
 		{
 			name: "denylist_executable_prefix",
 			policies: &pb.Policies{
-				Version: &pb.Policies_V1Policies{V1Policies: &pb.V1Policies{
-					Fallback: pb.Fallback_Default,
+				Version: pb.Version_VersionV1,
+				Policies: &pb.Policies_V1Policies{V1Policies: &pb.V1Policies{
+					InstrumentDefaultSupportedProcesses: true,
 					Deny: &pb.ProcessMatcherList{
 						Match: []*pb.ProcessMatcher{
 							{
@@ -115,9 +120,10 @@ func TestMatch(t *testing.T) {
 		{
 			name: "allowlist_matches_before_deny_list",
 			policies: &pb.Policies{
-				Version: &pb.Policies_V1Policies{V1Policies: &pb.V1Policies{
-					Fallback: pb.Fallback_Default,
-					Allow: &pb.ProcessMatcherList{
+				Version: pb.Version_VersionV1,
+				Policies: &pb.Policies_V1Policies{V1Policies: &pb.V1Policies{
+					InstrumentDefaultSupportedProcesses: true,
+					Instrument: &pb.ProcessMatcherList{
 						Match: []*pb.ProcessMatcher{
 							{
 								Match: pb.Match_Exact,
@@ -145,9 +151,10 @@ func TestMatch(t *testing.T) {
 		{
 			name: "deny_list_after_allow_list_fallthrough",
 			policies: &pb.Policies{
-				Version: &pb.Policies_V1Policies{V1Policies: &pb.V1Policies{
-					Fallback: pb.Fallback_Default,
-					Allow: &pb.ProcessMatcherList{
+				Version: pb.Version_VersionV1,
+				Policies: &pb.Policies_V1Policies{V1Policies: &pb.V1Policies{
+					InstrumentDefaultSupportedProcesses: true,
+					Instrument: &pb.ProcessMatcherList{
 						Match: []*pb.ProcessMatcher{
 							{
 								Match: pb.Match_Exact,
