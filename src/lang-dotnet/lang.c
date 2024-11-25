@@ -33,16 +33,20 @@ static int find_signature_in_buffer(void *buffer, size_t buffer_len) {
   return dotnet_signature == NULL ? 0 : 1;
 }
 
-int sections_cb(struct dl_phdr_info *info, __attribute__((unused)) size_t size, __attribute__((unused)) void *data) { 
+int sections_cb(struct dl_phdr_info *info, __attribute__((unused)) size_t size, __attribute__((unused)) void *data) {
    // make sure we only process the data section of the executed binary (it's name would be empty)
   if (info->dlpi_name[0] != '\0') return DL_ITERATE_PHDR_CONTINUE;
 
   for (size_t i = 0; i < info->dlpi_phnum; i++) {
       // find the a data section (Writable, Readable, NOT eXectuable, and PT_LOAD)
-    if ( ((uintmax_t) info->dlpi_phdr[i].p_flags & (PF_R | PF_W)) != (PF_R | PF_W) || info->dlpi_phdr[i].p_type != PT_LOAD) {
-      continue;
+    if ( ((uintmax_t) info->dlpi_phdr[i].p_flags & (PF_R | PF_W)) != (PF_R | PF_W)) {
+        continue;
     }
-  
+
+    if (info->dlpi_phdr[i].p_type != PT_LOAD) {
+        continue;
+    }
+
     *((int *)data) = find_signature_in_buffer((void *)(info->dlpi_addr + info->dlpi_phdr[i].p_vaddr), info->dlpi_phdr[i].p_memsz);
     if (*((int *)data) == 1) {
       return DL_ITERATE_PHDR_STOP;
