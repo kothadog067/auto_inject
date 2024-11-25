@@ -189,11 +189,13 @@ func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig, cl CmdlineLang
 		interpretors = []LangProcessor{Python{logger, ic}}
 	case "nodejs":
 		interpretors = []LangProcessor{Node{logger, ic}}
+	case "php":
+		interpretors = []LangProcessor{PHP{logger, ic}}
 	default:
 		interpretors = []LangProcessor{
 			Java{logger, ic},
 			Ruby{logger, ic},
-			PHP{logger, ic},
+			PHP{logger, ic}, // PHP Match() function covers case that are not detected in the preload library
 			DotNet{logger, ic},
 		}
 	}
@@ -327,13 +329,20 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		}
 	}()
 
-	lp, ok := cle.matchLanguage(pi.FileName)
-	if !ok {
-		cle.Logger.Debug("cannot detect language")
-		return ProcessInfoResult{
-			ProcessInfo: pi,
-			Found:       false,
-		}, nil
+	var lp LangProcessor
+	if pi.CmdlineLanguage.Language != "" && len(cle.LangInterpretors) == 1 {
+		cle.Logger.Debug("Language already known, skipping detection")
+		lp = cle.LangInterpretors[0]
+	} else {
+		detected, ok := cle.matchLanguage(pi.FileName)
+		if !ok {
+			cle.Logger.Debug("cannot detect language")
+			return ProcessInfoResult{
+				ProcessInfo: pi,
+				Found:       false,
+			}, nil
+		}
+		lp = detected
 	}
 
 	cle.Logger.Debug(fmt.Sprintf("%v processor matched", lp.Name()))
