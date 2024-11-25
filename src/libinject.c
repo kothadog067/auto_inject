@@ -487,8 +487,8 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out)
         path,
         (char *)INJECT_PROCESS_CMD,
         (char *)get_libc_version(),
-        (char *)&language,
-        (char *)&version,
+        (char *)language,
+        (char *)version,
         NULL,
     };
   
