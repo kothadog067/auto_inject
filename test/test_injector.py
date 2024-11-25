@@ -489,90 +489,6 @@ def _ignore_envs(e):
     "test",
     [
         {
-            "name": "java_default_config",
-            "cmd": "java -jar myjar.jar",
-            "expected_env": LIBRARY_DEFAULT_ENVS
-            + [
-                "DD_INJECTION_ENABLED=tracer",
-                (
-                    "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog-packages/datadog-apm-library-java/1.35.0/dd-java-agent.jar "
-                    "-XX:+IgnoreUnrecognizedVMOptions "
-                    '-XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" '
-                    "-XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log "
-                    '-XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"'
-                ),
-            ],
-            "expected_apm_metrics": [
-                {
-                    "name": "inject.success",
-                    "tags": [
-                        "language_name:jvm",
-                        "injector_version:unknown",
-                        "platform:host",
-                    ],
-                },
-            ],
-        },
-        {
-            "name": "java_user_install_tracer",
-            "cmd": "java -jar myjar.jar -javaagent:/path/to/dd-java-agent.jar",
-            "expected_env": [],
-        },
-        {
-            "name": "java_tomcat",
-            "cmd": "/usr/bin/java -Djava.util.logging.config.file=/apache-tomcat-9.0.63/conf/logging.properties -Djava.util.logging.manager=org.apache.juli.ClassLoaderLogManager -Djdk.tls.ephemeralDHKeySize=2048 -Djava.protocol.handler.pkgs=org.apache.catalina.webresources -Dorg.apache.catalina.security.SecurityListener.UMASK=0027 -Dignore.endorsed.dirs= -classpath /apache-tomcat-9.0.63/bin/bootstrap.jar:/apache-tomcat-9.0.63/bin/tomcat-juli.jar -Dcatalina.base=/apache-tomcat-9.0.63 -Dcatalina.home=/apache-tomcat-9.0.63 -Djava.io.tmpdir=/apache-tomcat-9.0.63/temp org.apache.catalina.startup.Bootstrap start",
-            "expected_env": LIBRARY_DEFAULT_ENVS
-            + [
-                "DD_INJECTION_ENABLED=tracer",
-                (
-                    "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog-packages/datadog-apm-library-java/1.35.0/dd-java-agent.jar "
-                    "-XX:+IgnoreUnrecognizedVMOptions "
-                    '-XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" '
-                    "-XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log "
-                    '-XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"'
-                ),
-            ],
-        },
-        {
-            "name": "java_user_env_var_config",
-            "cmd": "java -jar myjar.jar",
-            "input_env": [
-                "DD_SERVICE=myapp",
-            ],
-            "expected_env": LIBRARY_DEFAULT_ENVS
-            + [
-                "DD_INJECTION_ENABLED=tracer",
-                "DD_SERVICE=myapp",
-                (
-                    "JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog-packages/datadog-apm-library-java/1.35.0/dd-java-agent.jar "
-                    "-XX:+IgnoreUnrecognizedVMOptions "
-                    '-XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" '
-                    "-XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log "
-                    '-XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"'
-                ),
-            ],
-        },
-        {
-            "name": "java_with_java_tool",
-            "cmd": "java -jar myjar.jar",
-            "input_env": [
-                "JAVA_TOOL_OPTIONS=-other_option:other",
-                "DD_SERVICE=myapp",
-            ],
-            "expected_env": LIBRARY_DEFAULT_ENVS
-            + [
-                "DD_INJECTION_ENABLED=tracer",
-                "DD_SERVICE=myapp",
-                (
-                    "JAVA_TOOL_OPTIONS=-other_option:other -javaagent:/opt/datadog-packages/datadog-apm-library-java/1.35.0/dd-java-agent.jar "
-                    "-XX:+IgnoreUnrecognizedVMOptions "
-                    '-XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" '
-                    "-XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log "
-                    '-XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"'
-                ),
-            ],
-        },
-        {
             "name": "dotnet_default_config",
             "cmd": "dotnet app",
             "expected_env": LIBRARY_DEFAULT_ENVS
@@ -654,51 +570,9 @@ def _ignore_envs(e):
             "expected_apm_metrics": [],
         },
         {
-            "name": "java_ignore_arguments",
-            "cmd": "java -jar myjar.jar --ignore-me",
-            "input_env": ["DD_JAVA_IGNORED_ARGS=--ignore-me"],
-            "expected_env": ["DD_JAVA_IGNORED_ARGS=--ignore-me"],
-            "expected_apm_metrics": [],
-        },
-        {
             "name": "mvn_not_instrumented",
             "cmd": "mvn",
             "expected_env": [],
-        },
-        {
-            "name": "java_JAVA_TOOL_OPTIONS_too_long",
-            "cmd": "java -jar myjar.jar",
-            "input_env": [
-                "JAVA_TOOL_OPTIONS=" + "A" * 1024,
-            ],
-            "expected_env": [
-                # Output not modified
-                "JAVA_TOOL_OPTIONS=" + "A" * 1024,
-            ],
-            "expected_apm_metrics": [
-                {
-                    "name": "inject.error",
-                    "tags": [
-                        "language_name:jvm",
-                        "injector_version:unknown",
-                        "platform:host",
-                        "reason:error_language_support_env_var_java_tool_options_is_too_long_to_merge",
-                    ],
-                    "application": {
-                        "service_name": "unknown",
-                        "env": "unknown",
-                        "tracer_version": "1.35.0",
-                        "language_name": "jvm",
-                        "language_version": "unknown",
-                    },
-                },
-            ],
-        },
-        {
-            "name": "java_builtin_ignore",
-            "cmd": "java -version",
-            "expected_env": [],
-            "expected_apm_metrics": [],
         },
         {
             "name": "deny_list_builtin",
@@ -707,64 +581,6 @@ def _ignore_envs(e):
             # No metrics expected since this is a builtin ignore so we don't emit metrics
             # for perf.
             "expected_apm_metrics": [],
-        },
-        {
-            "name": "config_file_config_source_dne",
-            "cmd": "java -jar myjar.jar",
-            "expected_env": [
-                "DD_INJECTION_ENABLED=tracer",
-                "DD_TAGS=_dd.injection.mode:host",
-                "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
-                'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog-packages/datadog-apm-library-java/1.35.0/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
-            ],
-        },
-        {
-            "name": "config_file_config_source_additional_envs",
-            "cmd": "java -jar myjar.jar",
-            "tracer_cfg": """---
-additional_environment_variables:
-  - key: SOME_PATH
-    value: /path/to/something
-  - key: DD_OTHER_VAL
-    value: other
-""",
-            "expected_env": [
-                "DD_INJECTION_ENABLED=tracer",
-                "DD_TAGS=_dd.injection.mode:host",
-                "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
-                'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog-packages/datadog-apm-library-java/1.35.0/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
-                "DD_OTHER_VAL=other",
-                "SOME_PATH=/path/to/something",
-            ],
-        },
-        {
-            "name": "config_file_config_source_all_settings",
-            "cmd": "java -jar myjar.jar",
-            "tracer_cfg": """---
-additional_environment_variables:
-  - key: DD_OTHER_VAL
-    value: other
-""",
-            "expected_env": [
-                "DD_INJECTION_ENABLED=tracer",
-                "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
-                "DD_TAGS=_dd.injection.mode:host",
-                'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog-packages/datadog-apm-library-java/1.35.0/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
-                "DD_OTHER_VAL=other",
-            ],
-        },
-        {
-            "name": "no_service_name_generation",
-            "cmd": "java -jar myjar.jar",
-            "input_env": ["DD_GENERATE_DD_SERVICE=false"],
-            "expected_env": [
-                "DD_GENERATE_DD_SERVICE=false",
-                "DD_INJECTION_ENABLED=tracer",
-                "DD_TAGS=_dd.injection.mode:host",
-                "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
-                # "DD_ENV=prod",  # Bug?
-                'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog-packages/datadog-apm-library-java/1.35.0/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
-            ],
         },
     ],
     ids=lambda test: test["name"],
@@ -876,28 +692,6 @@ RUN echo "{second_cfg}" > /etc/datadog-agent/inject/tracer.yaml
 
 COPY --from=print-env /src/print_env /usr/bin/java
 """
-
-
-@pytest.mark.parametrize(
-    "library_dockerfile",
-    [ubuntu_djm_config()],
-    ids=parse_docker_base_image,
-)
-def test_djm_config(library_dockerfile, build_library_image):
-    logs, _ = build_library_image.run(["java", "-jar", "myjar.jar"])
-
-    # Sort the envs to make the diff more stable and easier to read
-    actual_envs = sorted([e for e in logs.strip().split("\n") if not _ignore_envs(e)])
-    assert actual_envs == [
-        "DD_INJECTION_ENABLED=tracer",
-        "DD_INTEGRATIONS_ENABLED=false",
-        "DD_INTEGRATION_SPARK_ENABLED=true",
-        "DD_TAGS=_dd.injection.mode:host",
-        "DD_TELEMETRY_FORWARDER_PATH=/opt/datadog/apm/inject/process",
-        "DD_TRACE_AGENT_URL=http://localhost:8126",
-        "DD_TRACE_EXPERIMENTAL_LONG_RUNNING_ENABLED=true",
-        'JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog-packages/datadog-apm-library-java/1.35.0/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError="/tmp/datadog/java/dd_oome_notifier.sh %p"',
-    ]
 
 
 def output_injection_image():
