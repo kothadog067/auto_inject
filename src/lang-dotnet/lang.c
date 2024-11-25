@@ -15,7 +15,6 @@
 #define DL_ITERATE_PHDR_STOP 1
 #define DL_ITERATE_PHDR_CONTINUE 0
 
-#define MASK_FLAGS(value, flags) do {value & flags == flags} while(0)
 
 
 typedef struct dotnet_signature {
