@@ -460,12 +460,14 @@ static inline void print_cmdline(ctx_t *ctx, size_t argc, char **argv)
     debug_print(ctx, "'\n");
 }
 
+#define VERSION_STRING_PATTERN "MMM.mmm.ppp"
+
 static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out)
 {
 
     char *path = (char *)PROCESS_PATH;
-    char language[7] = "\0"; // (NULL) 7 = max(strlen{"jvm","php,"nodejs","python","ruby",".net"}) + 1
-    char version[12] = "\0"; // (NULL) 12 = strlen(MMM.mmm.ppp) + 1
+    const char *language = ""; // Static language string
+    char version[sizeof(VERSION_STRING_PATTERN)] = {0};
     int res;
 
     for (size_t ix = 0; ix < sizeof(languages)/sizeof(languages[0]); ix++) {
@@ -476,7 +478,7 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out)
         debug_println(ctx, "Detected languge: %s", languages[ix]->codename);
         if (languages[ix]->get_version_string((char *)&version, sizeof(version))) {
             debug_println(ctx, "%s version: %s", languages[ix]->codename, version);
-            strncpy_s(language, languages[ix]->codename, sizeof(language));
+            language = languages[ix]->codename;
             break;
         }
     }
