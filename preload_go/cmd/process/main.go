@@ -41,7 +41,7 @@ type SubCommand string
 const (
 	Inject            SubCommand = "inject"
 	LibraryEntrypoint SubCommand = "library_entrypoint"
-	Configure         SubCommand = "configure"
+	ApplyConfig       SubCommand = "apply-config"
 )
 
 //go:generate go run ../deny_builder
@@ -51,6 +51,18 @@ func main() {
 		exitCode int
 		logger   *zap.Logger
 	)
+	defer func() { os.Exit(exitCode) }() // runs last
+	defer func() {
+		if err := recover(); err != nil {
+			exitCode = 1
+			if logger != nil {
+				logger.Debug("panic", zap.Any("err", err))
+			} else {
+				fmt.Fprintf(os.Stderr, "panic: %+v", err)
+			}
+		}
+	}()
+
 	if len(os.Args) < 2 {
 		logger.Error("should have at least 1 arg (subcommand); exiting")
 		exitCode = 1
@@ -63,18 +75,6 @@ func main() {
 	case Inject, LibraryEntrypoint:
 		setupExitTimeout(outputWritten, processMaxRunTime)
 	}
-
-	defer os.Exit(exitCode) // runs last
-	defer func() {
-		if err := recover(); err != nil {
-			exitCode = 1
-			if logger != nil {
-				logger.Debug("panic", zap.Any("err", err))
-			} else {
-				fmt.Fprintf(os.Stderr, "panic: %+v", err)
-			}
-		}
-	}()
 
 	cfg := preload_go.GetConfig("/etc/datadog-agent/inject/host_config.yaml")
 
@@ -161,10 +161,10 @@ func main() {
 			logger.Error("error handling entrypoint telemetry", zap.Error(err))
 			exitCode = 1
 		}
-	case Configure:
+	case ApplyConfig:
 		err = configurablepolicies.CompilePolicies()
 		if err != nil {
-			logger.Error("error validating and processing the injection configuration ", zap.Error(err))
+			fmt.Fprintf(os.Stderr, "error validating and applying the injection configuration: %v", err)
 			exitCode = 1
 		}
 	default:
