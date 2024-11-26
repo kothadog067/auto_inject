@@ -1,6 +1,7 @@
 package configurablepolicies
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"os"
@@ -81,8 +82,10 @@ func compilePolicies(yamlBytes []byte) (pbBytes []byte, err error) {
 		return nil, fmt.Errorf("invalid yaml policies file at %v: file too big, it should be under 2Mib", RawPoliciesPath)
 	}
 	yamlPolicies := YamlPolicies{}
-	if err = yaml.Unmarshal(yamlBytes, &yamlPolicies); err != nil {
-		return nil, fmt.Errorf("invalid yaml policies file at %v: %w", RawPoliciesPath, err)
+	dec := yaml.NewDecoder(bytes.NewReader(yamlBytes))
+	dec.KnownFields(true)
+	if err = dec.Decode(&yamlPolicies); err != nil && err != io.EOF {
+		return nil, fmt.Errorf("couldn't deserialize invalid yaml policies file at %v: %w", RawPoliciesPath, err)
 	}
 	pbPolicies, err := yamlPoliciesToPb(&yamlPolicies)
 	if err != nil {

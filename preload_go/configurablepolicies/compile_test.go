@@ -23,6 +23,11 @@ func TestCompileRules(t *testing.T) {
 			expectedErr: "invalid 'version' field, got '', expected '1'",
 		},
 		{
+			name:        "invalid_key",
+			input:       `verison: 1`,
+			expectedErr: "couldn't deserialize invalid yaml policies file at /etc/datadog-agent/inject/policies.yaml: yaml: unmarshal errors:\n  line 1: field verison not found",
+		},
+		{
 			name:  "version_empty",
 			input: `version: 1`,
 			expectedPb: &pb.Policies{
