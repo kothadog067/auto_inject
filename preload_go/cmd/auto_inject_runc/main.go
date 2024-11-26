@@ -54,13 +54,6 @@ func main() {
 
 	cfg.LibraryConfig = preload_go.GetLegacyLibraryConfig(logger)
 
-	cle := preload_go.NewCommandLineEvaluator(logger, preload_go.InjectConfig{
-		ImmediateTelemetry:   false,
-		Platform:             preload_go.PlatformDocker,
-		IgnoredArguments:     preload_go.IgnoredArguments{},
-		InstallerPackagePath: preload_go.DatadogInstallerBase,
-		DebRpmPackagePath:    preload_go.DebRPMLibraryPath,
-	})
 	p := docker.Processor{
 		Logger:   logger,
 		Args:     os.Args,
@@ -68,7 +61,6 @@ func main() {
 		Configurator: docker.DefaultConfigurator{
 			Cfg:    cfg,
 			Logger: logger,
-			CLE:    cle,
 		},
 	}
 

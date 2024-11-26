@@ -94,7 +94,7 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 		IgnoredArguments:     cfg.IgnoredArguments,
 		InstallerPackagePath: DatadogInstallerBase,
 		DebRpmPackagePath:    DebRPMLibraryPath,
-	})
+	}, cmdlineLanguage)
 
 	switch decision {
 	case configurablepolicies.Default:
@@ -124,9 +124,8 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 		Config: cfg.LibraryConfig,
 		CLE:    cle,
 		ConfigPropsFinder: USMConfigPropsFinder{
-			Logger:            logger,
-			Env:               cfg.Env,
-			GenerateDDService: cfg.GenerateDDService,
+			Logger: logger,
+			Env:    cfg.Env,
 		},
 	}
 	updates, err := p.Parser(ctx, ProcessInfo{Libc: process.libc, FileName: process.exe, Args: process.args, Envs: process.envs, CmdlineLanguage: cmdlineLanguage})

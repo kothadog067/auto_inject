@@ -17,12 +17,7 @@ import (
 
 func TestProcessor_Process(t *testing.T) {
 	debRpmTmpDir := t.TempDir()
-	ic := preload_go.InjectConfig{
-		IgnoredArguments:   preload_go.IgnoredArguments{},
-		Platform:           preload_go.PlatformDocker,
-		ImmediateTelemetry: true,
-		DebRpmPackagePath:  debRpmTmpDir,
-	}
+	preload_go.DebRPMLibraryPath = debRpmTmpDir
 	// create directories for the libraries
 	for _, lang := range []string{"java", "python", "ruby", "nodejs", "dotnet"} {
 		_ = os.MkdirAll(filepath.Join(debRpmTmpDir, lang), 0755)
@@ -36,7 +31,6 @@ func TestProcessor_Process(t *testing.T) {
 		Configurator: DefaultConfigurator{
 			Cfg:    cfg,
 			Logger: logger,
-			CLE:    preload_go.NewCommandLineEvaluator(logger, ic),
 		},
 	}
 	data := []struct {
@@ -73,7 +67,6 @@ func TestProcessor_Process(t *testing.T) {
 						"DD_INJECT_SENDER_TYPE=docker",
 						"DD_APM_INSTRUMENTATION_DEBUG=false",
 						"DD_APM_INSTRUMENTATION_OUTPUT_PATHS=stderr",
-						"DD_GENERATE_DD_SERVICE=true",
 					},
 					Args: []string{"java", "-jar", "Foo.jar"},
 				},
@@ -133,7 +126,6 @@ func TestProcessor_Process(t *testing.T) {
 						"DD_APM_INSTRUMENTATION_DEBUG=false",
 						"DD_INJECT_SENDER_TYPE=docker",
 						"DD_APM_INSTRUMENTATION_OUTPUT_PATHS=stderr",
-						"DD_GENERATE_DD_SERVICE=true",
 					},
 					Args: []string{"bloop", "do_thing"},
 				},

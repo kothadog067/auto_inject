@@ -174,16 +174,7 @@ func (p Processor) Process(ctx context.Context, spec specs.Spec) (specs.Spec, er
 		}
 	}
 
-	findFile := func(name string) (io.ReadCloser, bool) {
-		fileName := spec.Root.Path + "/" + name
-		f, err := os.Open(fileName)
-		if err != nil {
-			return nil, false
-		}
-		return f, true
-	}
-
-	configUpdate, err := p.Configurator.Config(ctx, spec.Process.Args, spec.Process.Env, findFile)
+	configUpdate, err := p.Configurator.Config(ctx, spec.Process.Args, spec.Process.Env)
 	if err != nil {
 		return spec, errors.Wrap(err, "error in Process -- detectLanguageAndInstrument")
 	}
@@ -275,12 +266,11 @@ func (p Processor) RunRealRuntime(realRuntime string) error {
 }
 
 type ConfigPropsFinder struct {
-	Logger            *zap.Logger
-	ContainerID       string
-	Host              string
-	Env               string
-	ContainerLoader   ContainerLoader
-	GenerateDDService bool
+	Logger          *zap.Logger
+	ContainerID     string
+	Host            string
+	Env             string
+	ContainerLoader ContainerLoader
 }
 
 type ContainerLoader func(ctx context.Context, containerID string, host string) ([]types.Container, error)

@@ -90,11 +90,12 @@ func TestDenyShebang(t *testing.T) {
 	}
 
 	data := []struct {
-		name   string
-		cmd    string
-		file   file
-		args   []string
-		result DenyInfo
+		name        string
+		cmd         string
+		file        file
+		args        []string
+		result      DenyInfo
+		cmdlinelang CmdlineLanguage
 	}{
 		{
 			name: "simple_shebang",
@@ -110,6 +111,7 @@ func TestDenyShebang(t *testing.T) {
 				Reason:        SheBangSystemDirMatch,
 				Match:         filepath.Join(absSystemDir, "pydoc"),
 			},
+			cmdlinelang: CmdlineLanguage{Language: "python"},
 		},
 		{
 			name: "env_shebang",
@@ -125,6 +127,7 @@ func TestDenyShebang(t *testing.T) {
 				Reason:        SheBangSystemDirMatch,
 				Match:         filepath.Join(absSystemDir, "babeljs-node"),
 			},
+			cmdlinelang: CmdlineLanguage{Language: "nodejs"},
 		},
 		{
 			name: "interpreter_args",
@@ -140,6 +143,7 @@ func TestDenyShebang(t *testing.T) {
 				Reason:        SheBangSystemDirMatch,
 				Match:         filepath.Join(absSystemDir, "babeljs-node"),
 			},
+			cmdlinelang: CmdlineLanguage{Language: "nodejs"},
 		},
 		{
 			name: "extra_args",
@@ -155,6 +159,7 @@ func TestDenyShebang(t *testing.T) {
 				Reason:        SheBangSystemDirMatch,
 				Match:         filepath.Join(absSystemDir, "babeljs-node"),
 			},
+			cmdlinelang: CmdlineLanguage{Language: "nodejs"},
 		},
 		{
 			name: "unknown_arg",
@@ -167,6 +172,7 @@ func TestDenyShebang(t *testing.T) {
 			result: DenyInfo{
 				Deny: false,
 			},
+			cmdlinelang: CmdlineLanguage{Language: "nodejs"},
 		},
 		{
 			name: "other_dir",
@@ -179,6 +185,7 @@ func TestDenyShebang(t *testing.T) {
 			result: DenyInfo{
 				Deny: false,
 			},
+			cmdlinelang: CmdlineLanguage{Language: "nodejs"},
 		},
 		{
 			name: "not_shebang",
@@ -191,6 +198,7 @@ func TestDenyShebang(t *testing.T) {
 			result: DenyInfo{
 				Deny: false,
 			},
+			cmdlinelang: CmdlineLanguage{Language: "nodejs"},
 		},
 		{
 			name: "no_file",
@@ -199,6 +207,7 @@ func TestDenyShebang(t *testing.T) {
 			result: DenyInfo{
 				Deny: false,
 			},
+			cmdlinelang: CmdlineLanguage{Language: "nodejs"},
 		},
 	}
 	for _, d := range data {
@@ -208,7 +217,7 @@ func TestDenyShebang(t *testing.T) {
 				assert.NoError(t, os.WriteFile(d.file.path, []byte(d.file.content), 0755))
 
 			}
-			result := Deny(NewCommandLineEvaluator(nil, InjectConfig{}), d.cmd, d.args)
+			result := Deny(NewCommandLineEvaluator(nil, InjectConfig{}, d.cmdlinelang), d.cmd, d.args)
 			assert.Equal(t, d.result, result)
 		})
 	}

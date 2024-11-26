@@ -12,6 +12,8 @@
 #include <limits.h>
 
 #include "lang-nodejs/nodejs.h"
+#include "lang-python/python.h"
+#include "lang-php/php.h"
 
 /*
  # Datadog LD_PRELOAD hook:
@@ -57,7 +59,7 @@
         debug_print(ctx, __VA_ARGS__)                   \
         debug_print(ctx, "\n")                          \
     }
-    
+
 
 // 64KiB
 #define PROCESSING_OUT_BUF_SIZE 65536
@@ -75,9 +77,12 @@
         bkp = orig;               \
     }
 
-// Detection for PHP <= 5.4. This function has been removed in PHP 5.5
-// https://datadoghq.atlassian.net/browse/INPLAT-210
-int php_register_info_logo(char *logo_string, const char *mimetype, const unsigned char *data, int size) __attribute__((weak));
+const language_operations* languages[] = {
+    &python_operations,
+    &nodejs_operations,
+    &php_operations
+};
+
 
 extern char **environ;
 char **environ_bkp;
@@ -457,11 +462,21 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out)
     char *path = (char *)PROCESS_PATH;
     char language[12] = "\0"; // (NULL) "lang=" 5 + 7 = max(strlen{"jvm","php,"nodejs","python","ruby",".net"})
     char version[17] = "\0"; // (NULL) strlen(version=MM.mm.pp)
-    int res = nodejs_get_version_string((char *)&version, sizeof(version));
-    if (res) {
-        strncpy(language,"nodejs", sizeof(language));
-        language[sizeof(language) - 1] = '\0';
-        debug_println(ctx, "languange: nodejs v%s", version);
+    int res;
+
+    for (size_t ix = 0; ix < sizeof(languages)/sizeof(languages[0]); ix++) {
+        if (!languages[ix]->is_match()) {
+            continue;
+        }
+
+        debug_println(ctx, "Detected languge: %s", languages[ix]->codename);
+        if (languages[ix]->get_version_string((char *)&version, sizeof(version))) {
+            debug_println(ctx, "%s version: %s", languages[ix]->codename, version);
+            size_t codename_len = strlen(languages[ix]->codename);
+            strncpy(language,languages[ix]->codename, strlen(languages[ix]->codename));
+            language[sizeof(language) > codename_len ? codename_len : sizeof(language) - 1] = '\0';
+            break;
+        }
     }
 
     char *args[6] = {
@@ -472,7 +487,7 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out)
         (char *)&version,
         NULL,
     };
-  
+
     res = 0;
     int pipes[2] = {0};
     res = pipe(pipes);
@@ -684,11 +699,6 @@ static void __attribute__((constructor)) init_datadog(void)
     if (!is_enabled())
     {
         debug_println(&ctx, "disabled flag set, not injecting");
-        return;
-    }
-
-    if (php_register_info_logo) {
-        debug_println(&ctx, "PHP <= 5.4 detected, not injecting");
         return;
     }
 

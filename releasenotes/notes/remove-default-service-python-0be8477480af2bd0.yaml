@@ -1,0 +1,5 @@
+---
+fixes:
+  - |
+    Default service naming for Python is no longer handled by the injector. Default naming is now managed by the tracing library.
+    In some edge case the resulting default service names may change.

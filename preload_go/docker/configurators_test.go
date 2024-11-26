@@ -2,7 +2,6 @@ package docker
 
 import (
 	"context"
-	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -17,30 +16,19 @@ import (
 
 func TestDefaultConfigurator_Config(t *testing.T) {
 	logger := zap.NewNop()
-	ic := preload_go.InjectConfig{
-		IgnoredArguments:     preload_go.IgnoredArguments{},
-		InstallerPackagePath: preload_go.DatadogInstallerBase,
-		DebRpmPackagePath:    preload_go.DebRPMBasePath,
-		ImmediateTelemetry:   true,
-		Platform:             preload_go.PlatformDocker,
-	}
-	cle := preload_go.NewCommandLineEvaluator(logger, ic)
 	//todo put in placeholder tracer locations for testing
 	dc := DefaultConfigurator{
 		Cfg: preload_go.InjectionConfig{
-			LogLevel:          "debug",
-			OutputPaths:       []string{"stderr"},
-			GenerateDDService: true,
-		}, Logger: logger, CLE: cle}
+			LogLevel:    "debug",
+			OutputPaths: []string{"stderr"},
+		}, Logger: logger}
 	cmdLine := []string{"/usr/local/bin/java.sh", "-jar", "./app.jar", "--port=80"}
-	cu, err := dc.Config(context.Background(), cmdLine, nil, func(fileName string) (io.ReadCloser, bool) {
-		return nil, false
-	})
+	cu, err := dc.Config(context.Background(), cmdLine, nil)
 	if err != nil {
 		t.Error("expected no error, got", err)
 	}
 
-	envs := []string{"LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so", "DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=true", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=stderr", "DD_GENERATE_DD_SERVICE=true"}
+	envs := []string{"LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so", "DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=true", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=stderr"}
 
 	mounts := []specs.Mount{{Destination: "/etc/ld.so.preload", Type: "none", Source: preload_go.BinaryInstallPath + "/ld.so.preload", Options: []string{"bind", "ro"}}}
 
@@ -161,22 +149,16 @@ DD_APPSEC_SCA_ENABLED=true`,
 
 func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 	tmpDir := t.TempDir()
+	preload_go.DebRPMLibraryPath = tmpDir
 	// create directories for the libraries
 	for _, lang := range []string{"java", "python", "ruby", "nodejs", "dotnet"} {
 		_ = os.MkdirAll(filepath.Join(tmpDir, lang), 0755)
 	}
-	ic := preload_go.InjectConfig{
-		ImmediateTelemetry: true,
-		Platform:           preload_go.PlatformDocker,
-		IgnoredArguments:   preload_go.IgnoredArguments{},
-		DebRpmPackagePath:  tmpDir,
-	}
 	dc := DefaultConfigurator{
 		Cfg:    preload_go.InjectionConfig{},
 		Logger: zap.NewNop(),
-		CLE:    preload_go.CommandLineEvaluator{IC: ic},
 	}
-	commonEnvs := []string{"DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=false", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS=", "DD_GENERATE_DD_SERVICE=false"}
+	commonEnvs := []string{"DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=false", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS="}
 
 	expectedMounts := []specs.Mount{
 		{Destination: "/etc/ld.so.preload", Type: "none", Source: "/opt/datadog/apm/inject/ld.so.preload", Options: []string{"bind", "ro"}},
@@ -201,7 +183,7 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			updates, err := dc.addInjectionToContainer(ic, d.inEnvs)
+			updates, err := dc.addInjectionToContainer(d.inEnvs)
 			assert.NoError(t, err)
 			assert.ElementsMatch(t, d.expectedEnvs, updates.NewEnvs)
 			assert.ElementsMatch(t, expectedMounts, updates.AdditionalMounts)

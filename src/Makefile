@@ -15,7 +15,9 @@ CFLAGS = -std=c99 -shared -fPIC -fvisibility=hidden -Werror -Wall -Wextra -funsi
     -Wno-implicit-function-declaration -Wno-missing-braces -Wno-missing-field-initializers -I$(INCLUDE_PATH)
 
 SRC = 	libinject.c 		\
-		lang-nodejs/lang.c
+		lang-nodejs/lang.c	\
+		lang-python/lang.c  \
+		lang-php/lang.c
 		# more translation units
 
 OBJ = $(SRC:%.c=%.o)

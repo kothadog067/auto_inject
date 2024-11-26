@@ -13,7 +13,8 @@ import (
 	"github.com/datadog/preload_go/configurablepolicies/pb"
 )
 
-//go:generate protoc --proto_path=./ --go_opt=Mpolicies.proto=./pb --go_out=./ ./policies.proto
+// TODO: add protoc to toolchain builds
+// \go:generate protoc --proto_path=./ --go_opt=Mpolicies.proto=./pb --go_out=./ ./policies.proto
 
 const MaxPoliciesSize int64 = 2 * 1024 * 1024
 

@@ -6,8 +6,6 @@ import (
 	"io"
 	"strings"
 
-	"github.com/datadog/preload_go/usm"
-
 	"github.com/datadog/preload_go/libraryrequirements"
 
 	"go.uber.org/zap"
@@ -67,7 +65,7 @@ type Processor struct {
 	Config            LibraryConfig
 	Logger            *zap.Logger
 	CLE               CommandLineEvaluator
-	ConfigPropsFinder ConfigPropsFinder
+	ConfigPropsFinder USMConfigPropsFinder
 }
 
 // Parser finds the configuration for the launched Process. It takes in a ProcessInfo that contains the
@@ -84,9 +82,8 @@ func (p Processor) Parser(ctx context.Context, pi ProcessInfo) (ProcessInfoResul
 }
 
 type USMConfigPropsFinder struct {
-	Logger            *zap.Logger
-	Env               string
-	GenerateDDService bool
+	Logger *zap.Logger
+	Env    string
 }
 
 type ServiceNameSourceParser struct {
@@ -151,23 +148,6 @@ func (u USMConfigPropsFinder) FindEnvAndService(pi ProcessInfo) (ConfigProps, er
 			props.ServiceProps.DDName = serviceName
 		}
 	}
-	if props.ServiceProps.ConfigKey == "" && u.GenerateDDService {
-		u.Logger.Debug("using USM algorithm for service name")
-		if meta, ok := usm.ExtractServiceMetadata(u.Logger, pi.Args, pi.Envs); ok {
-			props.ServiceProps.DDName = meta.Name
-			props.ServiceProps.ConfigKey = meta.GetServiceKey()
-			props.ServiceProps.Names = meta.AdditionalNames
-			if len(props.ServiceProps.DDName) > 0 && len(props.ServiceProps.Names) == 0 {
-				// can only infer a service name if we are not in multiservice case
-				props.ServiceNameGenerated = true
-			}
-		}
-		u.Logger.Debug("usm name", zap.String("service_name", props.ServiceProps.DDName), zap.Strings("additional_services", props.ServiceProps.Names))
-	}
 	u.Logger.Debug("props values", zap.Any("props", props))
 	return props, nil
-}
-
-type ConfigPropsFinder interface {
-	FindEnvAndService(pi ProcessInfo) (ConfigProps, error)
 }

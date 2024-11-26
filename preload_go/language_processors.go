@@ -374,24 +374,9 @@ func (Python) Name() string {
 	return "python"
 }
 
-func (p Python) Match(exeFile string) bool {
-	baseName := filepath.Base(exeFile)
-	// I'm not proud of this fix!
-	version_ix := -1
-	if strings.HasPrefix(baseName, "python") {
-		version_ix = len("python")
-	}
-
-	if strings.HasPrefix(baseName, "platform-python") {
-		version_ix = len("platform-python")
-	}
-
-	if version_ix >= 0 {
-		suffix := baseName[version_ix:]
-		return validVersion(suffix)
-	}
-
-	return false
+func (p Python) Match(_ string) bool {
+	// match done in C
+	return true
 }
 
 func (Python) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) IgnoreType {
@@ -415,6 +400,13 @@ func (p Python) InstallationLocation() string {
 
 // LanguageSupport sets up the environment to make the datadog python library available
 func (p Python) LanguageSupport(pi ProcessInfo) ([]string, error) {
+	if pi.CmdlineLanguage.Version == nil {
+		return nil, errors.New("not python3")
+	}
+	if pi.CmdlineLanguage.Version.LessThan(version.Must(version.NewVersion("3.7.0"))) {
+		return nil, fmt.Errorf("python version %s not supported, must be >= 3.7.0", pi.CmdlineLanguage.Version)
+	}
+
 	return mergedEnvVars(pi.Envs, []envValMerge{
 		{
 			Name: "PYTHONPATH",
@@ -437,14 +429,9 @@ func (Node) Name() string {
 	return "nodejs"
 }
 
-func (n Node) Match(exeFile string) bool {
-	name := filepath.Base(exeFile)
-	for _, x := range []string{"node", "nodemon"} {
-		if name == x {
-			return true
-		}
-	}
-	return false
+func (n Node) Match(_ string) bool {
+	// match done in C
+	return true
 }
 
 func (n Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) IgnoreType {
@@ -823,6 +810,12 @@ func (p PHP) InstallationLocation() string {
 }
 
 func (p PHP) LanguageSupport(pi ProcessInfo) ([]string, error) {
+	if pi.CmdlineLanguage.Version != nil {
+		if pi.CmdlineLanguage.Version.LessThan(version.Must(version.NewVersion("7.0.0"))) {
+			return nil, errors.New("PHP 5 is not supported")
+		}
+	}
+
 	pkgRoot := p.InstallationLocation()
 	iniScanDirSeparator := ":"
 	iniScanDirPath := pkgRoot
