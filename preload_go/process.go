@@ -339,22 +339,23 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 
 	// Check if the process should be ignored based on libraryrequirements
 	var successTags []string
+	requirements := libraryrequirements.ParseRequirementsForInstallationLocation(lp.InstallationLocation(), cle.Logger)
+	requireArgs := libraryrequirements.RequirementArgs{
+		FileName: pi.FileName,
+		Args:     pi.Args,
+		Envs:     pi.Envs,
+		Os:       libraryrequirements.OsInfo{OS: runtime.GOOS, Arch: runtime.GOARCH, Libc: pi.Libc},
+	}
+	if requirements != nil {
+		if supported, rule := requirements.SupportedHost(requireArgs.Os); !supported {
+			return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: IgnoreTypeLibraryRequirementsHost, Rule: rule}
+		}
+	}
+
 	if cle.IC.ShortcutDefaultDenyLists {
-		successTags = []string{"injection_forced:true", "reason:user_allowlist"}
+		successTags = []string{"injection_forced:true", "reason:configurable_policies"}
 	} else {
-		requirements := libraryrequirements.ParseRequirementsForInstallationLocation(lp.InstallationLocation(), cle.Logger)
 		if requirements != nil {
-			requireArgs := libraryrequirements.RequirementArgs{
-				FileName: pi.FileName,
-				Args:     pi.Args,
-				Envs:     pi.Envs,
-				Os:       libraryrequirements.OsInfo{OS: runtime.GOOS, Arch: runtime.GOARCH, Libc: pi.Libc},
-			}
-
-			if supported, rule := requirements.SupportedHost(requireArgs.Os); !supported {
-				return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: IgnoreTypeLibraryRequirementsHost, Rule: rule}
-			}
-
 			if ignore, rule := requirements.IgnoreCommand(requireArgs); ignore {
 				if overrideAndForceInjection(pi.Envs) {
 					// If the customer explicitly wants to force injection, ignore the fact it's on the deny list
