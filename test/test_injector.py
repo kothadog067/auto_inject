@@ -1332,3 +1332,75 @@ def test_library_requirements_valid_json_allows_injection(
             },
         ]
     )
+
+
+@pytest.mark.parametrize(
+    "library_dockerfile", [ubuntu_python_image("22.04")], ids=parse_docker_base_image
+)
+@pytest.mark.parametrize(
+    "test",
+    [
+        {"name": "none", "policies": None, "injection": True},
+        {"name": "empty", "policies": "version: 1", "injection": True},
+        {
+            "name": "default_deny",
+            "policies": """
+version: 1
+instrument_default_supported_processes: false
+""",
+            "injection": False,
+        },
+        {
+            "name": "default_deny_inject",
+            "policies": """
+version: 1
+instrument_default_supported_processes: false
+instrument:
+- command_line: ["python3", "-c"]
+  match: prefix
+""",
+            "injection": True,
+        },
+    ],
+    ids=lambda test: test["name"],
+)
+def test_configurable_policies(
+    build_library_image,
+    library_dockerfile,
+    test,
+):
+    logs: str
+    stderr: str
+
+    cmd = (
+        """
+mkdir -p /etc/datadog-agent/inject
+"""
+        + (
+            f"echo '{test['policies']}' > /etc/datadog-agent/inject/policies.yaml\n"
+            "/opt/datadog/apm/inject/process apply-config\n"
+            if test["policies"] is not None
+            else ""
+        )
+        + "python3 -c 'import ddtrace; print(ddtrace)'"
+    )
+
+    logs, stderr = build_library_image.run(
+        [
+            "bash",
+            "-e",
+            "-c",
+            cmd,
+        ],
+        env={
+            # "DD_APM_INSTRUMENTATION_DEBUG": "true",
+        },
+    )
+    print(cmd, logs, stderr, sep="\n")
+    if test["injection"]:
+        assert logs.startswith("<module 'ddtrace' from")
+    else:
+        assert stderr.endswith("""Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+ModuleNotFoundError: No module named 'ddtrace'
+""")

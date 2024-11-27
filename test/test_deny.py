@@ -9,7 +9,7 @@ def matched(language, paths, stderr):
         if lang_matched not in line:
             continue
         for path in paths:
-            if path in split_stderr[i-1]:
+            if path in split_stderr[i-2] + split_stderr[i-1]: # Path is expected to be in the preceding 1-2 lines
                 paths.remove(path)
                 break
     assert len(paths) == 0, "Not all instrumentations found in stderr: {}".format(stderr)

@@ -810,6 +810,12 @@ func (p PHP) InstallationLocation() string {
 }
 
 func (p PHP) LanguageSupport(pi ProcessInfo) ([]string, error) {
+	if pi.CmdlineLanguage.Version != nil {
+		if pi.CmdlineLanguage.Version.LessThan(version.Must(version.NewVersion("7.0.0"))) {
+			return nil, errors.New("PHP 5 is not supported")
+		}
+	}
+
 	pkgRoot := p.InstallationLocation()
 	iniScanDirSeparator := ":"
 	iniScanDirPath := pkgRoot

@@ -125,12 +125,13 @@ type CommandLineEvaluator struct {
 }
 
 type InjectConfig struct {
-	IgnoredArguments     IgnoredArguments
-	InstallerPackagePath string
-	DebRpmPackagePath    string
-	ImmediateTelemetry   bool
-	TelemetryURL         *url.URL
-	Platform             Platform
+	IgnoredArguments         IgnoredArguments
+	InstallerPackagePath     string
+	DebRpmPackagePath        string
+	ImmediateTelemetry       bool
+	TelemetryURL             *url.URL
+	Platform                 Platform
+	ShortcutDefaultDenyLists bool
 }
 
 func (ic InjectConfig) findInstallationLocation(logger *zap.Logger,
@@ -191,10 +192,12 @@ func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig, cl CmdlineLang
 		interpretors = []LangProcessor{Node{logger, ic}}
 	case "jvm":
 		interpretors = []LangProcessor{Java{logger, ic}}
+	case "php":
+		interpretors = []LangProcessor{PHP{logger, ic}}
 	default:
 		interpretors = []LangProcessor{
 			Ruby{logger, ic},
-			PHP{logger, ic},
+			PHP{logger, ic}, // PHP Match() function covers case that are not detected in the preload library
 			DotNet{logger, ic},
 		}
 	}
@@ -328,13 +331,20 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		}
 	}()
 
-	lp, ok := cle.matchLanguage(pi.FileName)
-	if !ok {
-		cle.Logger.Debug("cannot detect language")
-		return ProcessInfoResult{
-			ProcessInfo: pi,
-			Found:       false,
-		}, nil
+	var lp LangProcessor
+	if pi.CmdlineLanguage.Language != "" && len(cle.LangInterpretors) == 1 {
+		cle.Logger.Debug("Language already known, skipping detection")
+		lp = cle.LangInterpretors[0]
+	} else {
+		detected, ok := cle.matchLanguage(pi.FileName)
+		if !ok {
+			cle.Logger.Debug("cannot detect language")
+			return ProcessInfoResult{
+				ProcessInfo: pi,
+				Found:       false,
+			}, nil
+		}
+		lp = detected
 	}
 
 	cle.Logger.Debug(fmt.Sprintf("%v processor matched", lp.Name()))
@@ -348,28 +358,33 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	// Check if the process should be ignored based on libraryrequirements
 	var successTags []string
 	requirements := libraryrequirements.ParseRequirementsForInstallationLocation(lp.InstallationLocation(), cle.Logger)
+	requireArgs := libraryrequirements.RequirementArgs{
+		FileName: pi.FileName,
+		Args:     pi.Args,
+		Envs:     pi.Envs,
+		Os:       libraryrequirements.OsInfo{OS: runtime.GOOS, Arch: runtime.GOARCH, Libc: pi.Libc},
+	}
 	if requirements != nil {
-		requireArgs := libraryrequirements.RequirementArgs{
-			FileName: pi.FileName,
-			Args:     pi.Args,
-			Envs:     pi.Envs,
-			Os:       libraryrequirements.OsInfo{OS: runtime.GOOS, Arch: runtime.GOARCH, Libc: pi.Libc},
-		}
-
 		if supported, rule := requirements.SupportedHost(requireArgs.Os); !supported {
 			return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: IgnoreTypeLibraryRequirementsHost, Rule: rule}
 		}
+	}
 
-		if ignore, rule := requirements.IgnoreCommand(requireArgs); ignore {
-			if overrideAndForceInjection(pi.Envs) {
-				// If the customer explicitly wants to force injection, ignore the fact it's on the deny list
-				// and add the following tags to the inject telemetry (assuming we get that far)
-				successTags = []string{
-					"injection_forced:true",
-					"reason:" + ToSnakeCase(IgnoreTypeLibraryRequirementsDeny.Reason()),
-					"rule:" + ToSnakeCase(rule)}
-			} else {
-				return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: IgnoreTypeLibraryRequirementsDeny, Rule: rule}
+	if cle.IC.ShortcutDefaultDenyLists {
+		successTags = []string{"injection_forced:true", "reason:configurable_policies"}
+	} else {
+		if requirements != nil {
+			if ignore, rule := requirements.IgnoreCommand(requireArgs); ignore {
+				if overrideAndForceInjection(pi.Envs) {
+					// If the customer explicitly wants to force injection, ignore the fact it's on the deny list
+					// and add the following tags to the inject telemetry (assuming we get that far)
+					successTags = []string{
+						"injection_forced:true",
+						"reason:" + ToSnakeCase(IgnoreTypeLibraryRequirementsDeny.Reason()),
+						"rule:" + ToSnakeCase(rule)}
+				} else {
+					return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: IgnoreTypeLibraryRequirementsDeny, Rule: rule}
+				}
 			}
 		}
 	}
