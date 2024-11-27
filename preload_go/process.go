@@ -18,6 +18,22 @@ import (
 	"go.uber.org/zap"
 )
 
+type ProcessInfo struct {
+	FileName        string
+	Libc            libraryrequirements.LibC
+	Args            []string
+	Envs            []string
+	CmdlineLanguage CmdlineLanguage
+}
+
+type ProcessInfoResult struct {
+	ProcessInfo
+	Found         bool
+	EnvsToUpdate  []EnvVar
+	TelemetryTags []string
+	SendTelemetry func()
+}
+
 type MissingLanguageError struct {
 	Language string
 }
@@ -287,14 +303,8 @@ func (lse LanguageSupportError) Unwrap() error {
 	return lse.Reason
 }
 
-func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, pi ProcessInfo, config LibraryConfig) (res ProcessInfoResult, err error) {
-	info := telemetry.TelemetryInfo{
-		Si: telemetry.ServiceInfo{
-			Service: props.ServiceProps.ConfigKey,
-			Env:     props.Env,
-			Version: props.Version,
-		},
-	}
+func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, config LibraryConfig) (res ProcessInfoResult, err error) {
+	var info telemetry.TelemetryInfo
 	defer func() {
 		if err != nil {
 			if e := (IgnoreError{}); errors.As(err, &e) {
@@ -400,19 +410,9 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		cle.Logger.Debug("error building initial env", zap.Error(err))
 		return ProcessInfoResult{}, EnvError{Reason: err}
 	}
-	// add any found DD_ENV, DD_SERVICE, DD_VERSION
-	if props.ServiceProps.DDName != "" {
-		cfgEnvs = append(cfgEnvs, "DD_SERVICE="+props.ServiceProps.DDName)
-	}
-	if props.Env != "" {
-		cfgEnvs = append(cfgEnvs, "DD_ENV="+props.Env)
-	}
-	if props.Version != "" {
-		cfgEnvs = append(cfgEnvs, "DD_VERSION="+props.Version)
-	}
 
 	// add the DD_INJECTION_ENABLED env var
-	cfgEnvs = append(cfgEnvs, BuildDDInjectionEnabled(props))
+	cfgEnvs = append(cfgEnvs, "DD_INJECTION_ENABLED=tracer")
 
 	lsEnvs, err := lp.LanguageSupport(pi)
 	if err != nil {
@@ -429,21 +429,6 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		EnvsToUpdate:  newEnvs,
 		TelemetryTags: successTags,
 	}, nil
-}
-
-func BuildDDInjectionEnabled(props ConfigProps) string {
-	// possible things that can be specified here
-	// service_name
-	// tracer
-	// profiler (future, not implemented)
-	// asm (future, not implemented)
-	injected := make([]string, 0, 4)
-	// can't get this far without injecting the tracer
-	injected = append(injected, "tracer")
-	if props.ServiceNameGenerated {
-		injected = append(injected, "service_name")
-	}
-	return "DD_INJECTION_ENABLED=" + strings.Join(injected, ",")
 }
 
 // EnvVar is a key value pair for an environment variable

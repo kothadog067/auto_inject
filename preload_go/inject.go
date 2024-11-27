@@ -90,18 +90,24 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 		}
 	}
 
-	cle := NewCommandLineEvaluator(logger, InjectConfig{
+	injectConfig := InjectConfig{
 		TelemetryURL:         agentURLFromEnv(logger),
 		ImmediateTelemetry:   false,
 		Platform:             PlatformFromEnv(),
 		IgnoredArguments:     cfg.IgnoredArguments,
 		InstallerPackagePath: DatadogInstallerBase,
 		DebRpmPackagePath:    DebRPMLibraryPath,
-	}, cmdlineLanguage)
+	}
+	cle := NewCommandLineEvaluator(logger, injectConfig, cmdlineLanguage)
 
 	switch decision {
 	case configurablepolicies.Default:
-		logger.Debug("arguments", zap.String("inFilename", process.exe), zap.String("libc", string(process.libc)), zap.Strings("envs", security.FilterEnvs(process.envs)))
+		logger.Debug("arguments",
+			zap.String("inFilename", process.exe),
+			zap.String("libc", string(process.libc)),
+			zap.Strings("args", process.args),
+			zap.Strings("envs", security.FilterEnvs(process.envs)),
+		)
 		// check to see if the inFilename is on the deny list
 		if denied, outputEnvs := processDenied(logger, cle, process); denied {
 			return writeProcessOutput(processOutputWriter, outputEnvs, outputWritten)
@@ -122,16 +128,15 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 		cle.IC.ShortcutDefaultDenyLists = true
 	}
 
-	p := Processor{
-		Logger: logger,
-		Config: cfg.LibraryConfig,
-		CLE:    cle,
-		ConfigPropsFinder: USMConfigPropsFinder{
-			Logger: logger,
-			Env:    cfg.Env,
-		},
+	pi := ProcessInfo{
+		Libc:            process.libc,
+		FileName:        process.exe,
+		Args:            process.args,
+		Envs:            process.envs,
+		CmdlineLanguage: cmdlineLanguage,
 	}
-	updates, err := p.Parser(ctx, ProcessInfo{Libc: process.libc, FileName: process.exe, Args: process.args, Envs: process.envs, CmdlineLanguage: cmdlineLanguage})
+	updates, err := cle.Process(ctx, pi, cfg.LibraryConfig)
+
 	defer func() {
 		if updates.SendTelemetry != nil {
 			updates.SendTelemetry()
