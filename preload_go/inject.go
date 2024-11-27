@@ -37,8 +37,11 @@ func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWrit
 	}
 	libc := formatLibc(libcVersion)
 	var cmdlineLanguage CmdlineLanguage
-	if version, err := version.NewVersion(languageVersion); err == nil {
+	version, err := version.NewVersion(languageVersion)
+	if err == nil {
 		cmdlineLanguage = CmdlineLanguage{Language: language, Version: version}
+	} else if language == "jvm" {
+		cmdlineLanguage = CmdlineLanguage{Language: language}
 	}
 
 	return InjectCmd(Process{

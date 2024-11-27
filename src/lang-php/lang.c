@@ -25,11 +25,11 @@ int php_match() {
 
 int php_get_version_string(char* out, size_t out_max_len) {
   if (&zend_ce_stringable) {
-    strncpy(out, "8", out_max_len);
+    strncpy_s(out, "8", out_max_len);
   } else if (zend_get_call_trampoline_func) {
-    strncpy(out, "7", out_max_len);
+    strncpy_s(out, "7", out_max_len);
   } else {
-    strncpy(out, "5", out_max_len);
+    strncpy_s(out, "5", out_max_len);
   }
 
   return 1;

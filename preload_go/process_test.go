@@ -375,23 +375,24 @@ func TestProcessor_Node(t *testing.T) {
 	}
 }
 
-func TestProcessor(t *testing.T) {
+func TestProcessor_Java(t *testing.T) {
 	logger := zap.NewNop()
 	tempDir := t.TempDir()
 	resolvedTempDir, err := filepath.EvalSymlinks(tempDir)
 	require.NoError(t, err)
 	javaPath := filepath.Join(resolvedTempDir, "datadog-apm-library-java", "experiment", "dd-java-agent.jar")
-	dotnetPath := filepath.Join(resolvedTempDir, "datadog-apm-library-dotnet", "experiment", "Datadog.Trace.ClrProfiler.Native.so")
-	dotnetHome := filepath.Join(resolvedTempDir, "datadog-apm-library-dotnet", "experiment")
 	require.NoError(t, os.MkdirAll(javaPath, 0755))
-	require.NoError(t, os.MkdirAll(dotnetPath, 0755))
+
 	ic := InjectConfig{
 		ImmediateTelemetry:   true,
 		Platform:             PlatformDocker,
 		IgnoredArguments:     IgnoredArguments{},
-		InstallerPackagePath: resolvedTempDir,
+		InstallerPackagePath: tempDir,
+		DebRpmPackagePath:    tempDir,
 	}
-	cle := NewCommandLineEvaluator(logger, ic, CmdlineLanguage{})
+	cle := NewCommandLineEvaluator(logger, ic, CmdlineLanguage{
+		Language: "jvm",
+	})
 	data := []struct {
 		testName   string
 		pi         ProcessInfo
@@ -512,6 +513,52 @@ func TestProcessor(t *testing.T) {
 			},
 			errMsg: "skipping due to ignore rules for language jvm: Argument on builtin ignore list",
 		},
+	}
+	var failed bool
+	for _, d := range data {
+		if failed {
+			break
+		}
+		if d.testName == "dotnet" && runtime.GOOS != "linux" {
+			t.Skip("skipping .NET test on non-linux platform; TODO we should test the error")
+			continue
+		}
+		t.Run(d.testName, func(t *testing.T) {
+			result, err := cle.Process(context.Background(), d.pi, LibraryConfig{})
+			if len(d.errMsg) > 0 {
+				require.NotNil(t, err)
+				assert.Equal(t, d.errMsg, err.Error())
+			} else {
+				require.NoError(t, err)
+			}
+			failed = !assert.ElementsMatch(t, d.resultEnvs, result.EnvsToUpdate)
+		})
+	}
+}
+
+func TestProcessor(t *testing.T) {
+	logger := zap.NewNop()
+	tempDir := t.TempDir()
+	resolvedTempDir, err := filepath.EvalSymlinks(tempDir)
+	require.NoError(t, err)
+	javaPath := filepath.Join(resolvedTempDir, "datadog-apm-library-java", "experiment", "dd-java-agent.jar")
+	dotnetPath := filepath.Join(resolvedTempDir, "datadog-apm-library-dotnet", "experiment", "Datadog.Trace.ClrProfiler.Native.so")
+	dotnetHome := filepath.Join(resolvedTempDir, "datadog-apm-library-dotnet", "experiment")
+	require.NoError(t, os.MkdirAll(javaPath, 0755))
+	require.NoError(t, os.MkdirAll(dotnetPath, 0755))
+	ic := InjectConfig{
+		ImmediateTelemetry:   true,
+		Platform:             PlatformDocker,
+		IgnoredArguments:     IgnoredArguments{},
+		InstallerPackagePath: resolvedTempDir,
+	}
+	cle := NewCommandLineEvaluator(logger, ic, CmdlineLanguage{})
+	data := []struct {
+		testName   string
+		pi         ProcessInfo
+		resultEnvs []EnvVar
+		errMsg     string
+	}{
 		{
 			testName: "dotnet",
 			pi: ProcessInfo{

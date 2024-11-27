@@ -1,16 +1,32 @@
 #pragma once
 
 #include <errno.h>
+#include <stddef.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include <dd/version.h>
 
 #define EXTERN_WEAK extern __attribute__((weak))
+#define UNUSED __attribute__((unused))
 
-#define STRNCPY_TERM(dst, src, n)                                              \
-  do {                                                                         \
-    strncpy(dst, src, n);                                                      \
-    dst[n - 1] = '\0';                                                         \
-  } while (0)
+// Implements a shim for strncpy_s which is C11
+// This function aways terminates dst with a null char.
+// Copies src to dst. If the end of src is reached before n chars, stops copying
+static inline void strncpy_s(char *dst, const char *src, size_t n) {
+  if (n > 0) {
+    size_t i = 0;
+    while (i < n && src[i]) {
+      dst[i] = src[i];
+      i++;
+    }
+    if (i == n) {
+      dst[n - 1] = '\0';
+    } else {
+      dst[i] = '\0';
+    }
+  }
+}
 
 #define SEMVER_NUM_BASE 10
 
@@ -49,10 +65,9 @@ static inline int semver_to_string(char *out, size_t out_max_len,
 }
 
 typedef struct language_operations {
-  int (*inject)(void);
   int (*is_match)(void);
   int (*get_version_semver)(semver_t *);
   int (*get_version_string)(char *, size_t);
-  const char *name;
-  const char *codename; // jvm, php, nodejs, .net, python
+  const char *codename; // Static string containing the language name: "jvm",
+                        // "php", "nodejs", "dotnet", "python"
 } language_operations;

@@ -206,11 +206,12 @@ func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig, cl CmdlineLang
 		interpretors = []LangProcessor{Python{logger, ic}}
 	case "nodejs":
 		interpretors = []LangProcessor{Node{logger, ic}}
+	case "jvm":
+		interpretors = []LangProcessor{Java{logger, ic}}
 	case "php":
 		interpretors = []LangProcessor{PHP{logger, ic}}
 	default:
 		interpretors = []LangProcessor{
-			Java{logger, ic},
 			Ruby{logger, ic},
 			PHP{logger, ic}, // PHP Match() function covers case that are not detected in the preload library
 			DotNet{logger, ic},
