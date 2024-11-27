@@ -11,6 +11,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go"
+	"github.com/datadog/preload_go/configurablepolicies"
 )
 
 const (
@@ -23,7 +24,6 @@ const (
 	rubyIgnoredArgs   = "DD_RUBY_IGNORED_ARGS"
 	pythonIgnoredArgs = "DD_PYTHON_IGNORED_ARGS"
 	phpIgnoredArgs    = "DD_PHP_IGNORED_ARGS"
-	serviceNameSource = "DD_SERVICE_NAME_SOURCE"
 )
 
 const processMaxRunTime = time.Second * 1
@@ -33,6 +33,14 @@ const processMaxRunTime = time.Second * 1
 // of the range are taken.
 const cmdTimeoutExitCode = 52
 
+type SubCommand string
+
+const (
+	Inject            SubCommand = "inject"
+	LibraryEntrypoint SubCommand = "library_entrypoint"
+	ApplyConfig       SubCommand = "apply-config"
+)
+
 //go:generate go run ../deny_builder
 
 func main() {
@@ -40,19 +48,7 @@ func main() {
 		exitCode int
 		logger   *zap.Logger
 	)
-
-	outputWritten := &atomic.Bool{}
-	go func() {
-		// Inconditionnaly exit after running in order to not block new processes from spawning
-		time.Sleep(processMaxRunTime)
-		if outputWritten.Load() {
-			os.Exit(cmdTimeoutExitCode)
-		} else {
-			os.Exit(1)
-		}
-	}()
-
-	defer os.Exit(exitCode) // runs last
+	defer func() { os.Exit(exitCode) }() // runs last
 	defer func() {
 		if err := recover(); err != nil {
 			exitCode = 1
@@ -63,6 +59,19 @@ func main() {
 			}
 		}
 	}()
+
+	if len(os.Args) < 2 {
+		logger.Error("should have at least 1 arg (subcommand); exiting")
+		exitCode = 1
+		return
+	}
+	cmd := SubCommand(os.Args[1])
+
+	outputWritten := &atomic.Bool{}
+	switch cmd {
+	case Inject, LibraryEntrypoint:
+		setupExitTimeout(outputWritten, processMaxRunTime)
+	}
 
 	cfg := preload_go.GetConfig("/etc/datadog-agent/inject/host_config.yaml")
 
@@ -114,14 +123,8 @@ func main() {
 	// load the legacy library configuration, if used
 	cfg.LibraryConfig = preload_go.GetLegacyLibraryConfig(logger)
 
-	if len(os.Args) < 2 {
-		logger.Error("should have at least 1 arg (subcommand); exiting")
-		exitCode = 1
-		return
-	}
-	cmd := os.Args[1]
 	switch cmd {
-	case "inject":
+	case Inject:
 		if len(os.Args) < 3 {
 			logger.Error("inject should have at least 1 arg (libc_version); exiting")
 			exitCode = 1
@@ -141,7 +144,7 @@ func main() {
 			logger.Error("error injecting", zap.Error(err))
 			exitCode = 1
 		}
-	case "library_entrypoint":
+	case LibraryEntrypoint:
 		// If the executable name is library_entrypoint_forwarder then our job is to forward the given telemetry encoded in
 		// json and passed via arg[2] or stdin.
 		tc := preload_go.NewTelemetryClient(logger)
@@ -150,7 +153,25 @@ func main() {
 			logger.Error("error handling entrypoint telemetry", zap.Error(err))
 			exitCode = 1
 		}
+	case ApplyConfig:
+		err = configurablepolicies.CompilePolicies()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "error validating and applying the injection configuration: %v", err)
+			exitCode = 1
+		}
 	default:
-		logger.Error("unknown subcommand", zap.String("cmd", cmd))
+		logger.Error("unknown subcommand", zap.String("cmd", string(cmd)))
 	}
+}
+
+func setupExitTimeout(outputWritten *atomic.Bool, timeout time.Duration) {
+	go func() {
+		// Inconditionnaly exit after running in order to not block new processes from spawning
+		time.Sleep(timeout)
+		if outputWritten.Load() {
+			os.Exit(cmdTimeoutExitCode)
+		} else {
+			os.Exit(1)
+		}
+	}()
 }

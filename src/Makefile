@@ -15,14 +15,12 @@ CFLAGS = -std=c99 -fPIC -fvisibility=hidden -Werror -Wall -Wextra -funsigned-cha
     -Wno-implicit-function-declaration -Wno-missing-braces -Wno-missing-field-initializers \
 	-I$(INCLUDE_PATH)
 
-LIB_ENTRYPOINT := libinject.c
-
-LIB_SRC = lang-nodejs/lang.c \
-	lang-python/lang.c
-	# more translation units
-
+TESTS_SRC = $(wildcard ./tests/*.c)
 TEST_BIN = ./tests/test_bin
-TESTS_SRC := $(wildcard tests/*.c)
+
+LIB_ENTRYPOINT = ./libinject.c
+LIB_SRC = $(filter-out  $(TESTS_SRC) $(LIB_ENTRYPOINT),$(shell find . -type f -name '*.c'))
+
 
 .PHONY: diagnostics all build test
 
@@ -33,7 +31,7 @@ $(TEST_BIN): $(TESTS_SRC) $(LIB_SRC)
 	@gcc -o $@ $^ $(CFLAGS) $(C_BUILD_OPTIONS)
 
 test: $(TEST_BIN)
-	@echo -n "Running tests"
+	@echo "Running tests"
 	@./$< 
 
 diagnostics:

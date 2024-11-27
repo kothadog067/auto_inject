@@ -15,6 +15,8 @@ import (
 
 	"github.com/hashicorp/go-version"
 
+	"github.com/datadog/preload_go/configurablepolicies"
+
 	"github.com/datadog/preload_go/libraryrequirements"
 	"github.com/datadog/preload_go/security"
 )
@@ -35,13 +37,16 @@ func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWrit
 	}
 	libc := formatLibc(libcVersion)
 	var cmdlineLanguage CmdlineLanguage
-	if version, err := version.NewVersion(languageVersion); err == nil {
+	version, err := version.NewVersion(languageVersion)
+	if err == nil {
 		cmdlineLanguage = CmdlineLanguage{Language: language, Version: version}
+	} else if language == "jvm" {
+		cmdlineLanguage = CmdlineLanguage{Language: language}
 	}
 
 	return InjectCmd(Process{
 		libc: libc,
-		cmd:  parentCmd,
+		exe:  parentCmd,
 		args: parentArgs,
 		envs: parentEnvs,
 	}, cfg, logger, outputWritten, cmdlineLanguage)
@@ -56,17 +61,35 @@ func formatLibc(libcVersion string) libraryrequirements.LibC {
 
 type Process struct {
 	libc libraryrequirements.LibC
-	cmd  string
+	// Executable absolute path
+	exe string
+	// Argv array
 	args []string
+	// Envp array
 	envs []string
 }
 
 func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool, cmdlineLanguage CmdlineLanguage) error {
 	ctx := context.Background()
 	processOutputWriter := os.Stdout
-	if process.cmd == "" {
+	if process.exe == "" {
 		return fmt.Errorf("invalid empty cmd")
 	}
+
+	decision := configurablepolicies.Default
+	policies, err := configurablepolicies.ReadPolicies()
+	if err != nil {
+		logger.Error("failed to read enablement rules", zap.Error(err))
+	} else {
+		decision, err = configurablepolicies.MatchPolicies(policies, &configurablepolicies.ProcessProperties{
+			Exe:  process.exe,
+			Args: process.args,
+		})
+		if err != nil {
+			logger.Error("failed to enablement match rules", zap.Error(err))
+		}
+	}
+
 	injectConfig := InjectConfig{
 		TelemetryURL:         agentURLFromEnv(logger),
 		ImmediateTelemetry:   false,
@@ -75,36 +98,45 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 		InstallerPackagePath: DatadogInstallerBase,
 		DebRpmPackagePath:    DebRPMLibraryPath,
 	}
+	cle := NewCommandLineEvaluator(logger, injectConfig, cmdlineLanguage)
 
-	cle := NewCommandLineEvaluator(logger, injectConfig)
-
-	logger.Debug("arguments", zap.String("inFilename", process.cmd), zap.String("libc", string(process.libc)), zap.Strings("envs", security.FilterEnvs(process.envs)))
-	// check to see if the inFilename is on the deny list
-	if denied, outputEnvs := processDenied(logger, cle, process); denied {
-		return writeProcessOutput(processOutputWriter, outputEnvs, outputWritten)
-	}
-
-	// check to see if the inFilename and args comply with the user deny list patterns
-	if UserIgnoredProcesses(logger, process.cmd, cfg.IgnoredProcesses) {
-		logger.Debug("not injecting; on user deny list")
-		// write output file and exit
-		err := writeProcessOutput(processOutputWriter, nil, outputWritten)
-		if err != nil {
-			return fmt.Errorf("error when writing file: %w", err)
+	switch decision {
+	case configurablepolicies.Default:
+		logger.Debug("arguments",
+			zap.String("inFilename", process.exe),
+			zap.String("libc", string(process.libc)),
+			zap.Strings("args", process.args),
+			zap.Strings("envs", security.FilterEnvs(process.envs)),
+		)
+		// check to see if the inFilename is on the deny list
+		if denied, outputEnvs := processDenied(logger, cle, process); denied {
+			return writeProcessOutput(processOutputWriter, outputEnvs, outputWritten)
 		}
-		return nil
+		// check to see if the inFilename and args comply with the user deny list patterns
+		if UserIgnoredProcesses(logger, process.exe, cfg.IgnoredProcesses) {
+			logger.Debug("not injecting; on user deny list")
+			// write output file and exit
+			err := writeProcessOutput(processOutputWriter, nil, outputWritten)
+			if err != nil {
+				return fmt.Errorf("error when writing file: %w", err)
+			}
+			return nil
+		}
+	case configurablepolicies.Deny:
+		return writeProcessOutput(processOutputWriter, nil, outputWritten)
+	case configurablepolicies.Allow:
+		cle.IC.ShortcutDefaultDenyLists = true
 	}
 
-	p := Processor{
-		Logger: logger,
-		Config: cfg.LibraryConfig,
-		CLE:    cle,
-		ConfigPropsFinder: USMConfigPropsFinder{
-			Logger: logger,
-			Env:    cfg.Env,
-		},
+	pi := ProcessInfo{
+		Libc:            process.libc,
+		FileName:        process.exe,
+		Args:            process.args,
+		Envs:            process.envs,
+		CmdlineLanguage: cmdlineLanguage,
 	}
-	updates, err := p.Parser(ctx, ProcessInfo{Libc: process.libc, FileName: process.cmd, Args: process.args, Envs: process.envs, CmdlineLanguage: cmdlineLanguage})
+	updates, err := cle.Process(ctx, pi, cfg.LibraryConfig)
+
 	defer func() {
 		if updates.SendTelemetry != nil {
 			updates.SendTelemetry()
@@ -137,7 +169,7 @@ func processDenied(logger *zap.Logger, cle CommandLineEvaluator, process Process
 	if overrideAndForceInjection(process.envs) {
 		return false, nil
 	}
-	denyInfo := Deny(cle, process.cmd, process.args)
+	denyInfo := Deny(cle, process.exe, process.args)
 	if !denyInfo.Deny {
 		return false, nil
 	}

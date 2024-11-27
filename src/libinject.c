@@ -14,6 +14,8 @@
 #include "dd/inject.h"
 #include "lang-nodejs/nodejs.h"
 #include "lang-python/python.h"
+#include "lang-jvm/jvm.h"
+#include "lang-php/php.h"
 
 /*
  # Datadog LD_PRELOAD hook:
@@ -59,7 +61,7 @@
         debug_print(ctx, __VA_ARGS__)                   \
         debug_print(ctx, "\n")                          \
     }
-    
+
 
 // 64KiB
 #define PROCESSING_OUT_BUF_SIZE 65536
@@ -77,13 +79,11 @@
         bkp = orig;               \
     }
 
-// Detection for PHP <= 5.4. This function has been removed in PHP 5.5
-// https://datadoghq.atlassian.net/browse/INPLAT-210
-int php_register_info_logo(char *logo_string, const char *mimetype, const unsigned char *data, int size) __attribute__((weak));
-
 const language_operations* languages[] = {
     &python_operations,
-    &nodejs_operations
+    &nodejs_operations,
+    &jvm_operations,
+    &php_operations
 };
 
 
@@ -437,7 +437,7 @@ static void spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t 
 #define MUSL_LIBC "musl"
 
 #define BUF_LIBC_VERSION 32
-static const char *get_libc_version()
+static const char *get_libc_version(void)
 {
     static char buffer[BUF_LIBC_VERSION];
     if (confstr(_CS_GNU_LIBC_VERSION, buffer, sizeof(buffer)) > 0)
@@ -459,12 +459,14 @@ static inline void print_cmdline(ctx_t *ctx, size_t argc, char **argv)
     debug_print(ctx, "'\n");
 }
 
+#define VERSION_STRING_PATTERN "MMM.mmm.ppp"
+
 static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out)
 {
 
     char *path = (char *)PROCESS_PATH;
-    char language[12] = "\0"; // (NULL) "lang=" 5 + 7 = max(strlen{"jvm","php,"nodejs","python","ruby",".net"})
-    char version[17] = "\0"; // (NULL) strlen(version=MM.mm.pp)
+    const char *language = ""; // Static language string
+    char version[sizeof(VERSION_STRING_PATTERN)] = {0};
     int res;
 
     for (size_t ix = 0; ix < ARRAY_LENGTH(languages); ix++) {
@@ -475,9 +477,7 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out)
         debug_println(ctx, "Detected languge: %s", languages[ix]->codename);
         if (languages[ix]->get_version_string((char *)&version, sizeof(version))) {
             debug_println(ctx, "%s version: %s", languages[ix]->codename, version);
-            size_t codename_len = strlen(languages[ix]->codename);
-            strncpy(language,languages[ix]->codename, strlen(languages[ix]->codename));
-            language[sizeof(language) > codename_len ? codename_len : sizeof(language) - 1] = '\0';
+            language = languages[ix]->codename;
             break;
         }
     }
@@ -486,11 +486,11 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out)
         path,
         (char *)INJECT_PROCESS_CMD,
         (char *)get_libc_version(),
-        (char *)&language,
-        (char *)&version,
+        (char *)language,
+        (char *)version,
         NULL,
     };
-  
+
     res = 0;
     int pipes[2] = {0};
     res = pipe(pipes);
@@ -702,11 +702,6 @@ static void __attribute__((constructor)) init_datadog(void)
     if (!is_enabled())
     {
         debug_println(&ctx, "disabled flag set, not injecting");
-        return;
-    }
-
-    if (php_register_info_logo) {
-        debug_println(&ctx, "PHP <= 5.4 detected, not injecting");
         return;
     }
 

@@ -1,7 +1,7 @@
 import re
 
 DATADOG_INSTALLER_UBUNTU = """
-RUN apt-get install -y curl
+RUN command -v apt-get >/dev/null 2>&1 && apt-get install -y curl || yum install -y curl
 RUN DD_INSTALLER=true DD_NO_AGENT_INSTALL=true bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script_agent7.sh)"
 """
 

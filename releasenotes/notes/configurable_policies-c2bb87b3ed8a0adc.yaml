@@ -1,0 +1,15 @@
+---
+features:
+  - |
+    Add a new configurable policies file.
+    These policies allow multiple things:
+    * Deny all injections but some defined in an allowlist
+    * Shortcut the default deny list we ship in the injector
+    * Add processes to the default deny list we ship in the injector
+  
+    This policies file writtem by customers is located in /etc/datadog-agent/inject/policies.yaml
+  
+    After being written, customers will need to invoke `/opt/datadog-packages/datadog-apm-inject/stable/inject/process configure``
+    to create a matching protobuf file.
+    At injection time, the injector will parse the protobuf and match the process the policies and decide wether
+    to inject or not.
