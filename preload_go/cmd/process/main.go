@@ -24,7 +24,6 @@ const (
 	rubyIgnoredArgs   = "DD_RUBY_IGNORED_ARGS"
 	pythonIgnoredArgs = "DD_PYTHON_IGNORED_ARGS"
 	phpIgnoredArgs    = "DD_PHP_IGNORED_ARGS"
-	serviceNameSource = "DD_SERVICE_NAME_SOURCE"
 )
 
 const processMaxRunTime = time.Second * 1
