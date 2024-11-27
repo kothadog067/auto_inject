@@ -9,55 +9,52 @@ C_BUILD_OPTIONS := $(if $(C_BUILD_OPTIONS), $(C_BUILD_OPTIONS) , "-DINSTALL_PATH
 
 INCLUDE_PATH := $(PWD)/include/
 
-CFLAGS = -std=c99 -shared -fPIC -fvisibility=hidden -Werror -Wall -Wextra -funsigned-char -fwrapv -fno-stack-protector -Wconversion \
+CFLAGS = -std=c99 -fPIC -fvisibility=hidden -Werror -Wall -Wextra -funsigned-char -fwrapv -fno-stack-protector -Wconversion \
 	-Wcast-align -Wno-sign-conversion -Wmissing-format-attribute -Wpointer-arith -Wformat-nonliteral -Winit-self \
     -Wwrite-strings -Wshadow -Wenum-compare -Wempty-body -Wparentheses -Wstrict-aliasing --pedantic-errors \
-    -Wno-implicit-function-declaration -Wno-missing-braces -Wno-missing-field-initializers -I$(INCLUDE_PATH)
+    -Wno-implicit-function-declaration -Wno-missing-braces -Wno-missing-field-initializers \
+	-I$(INCLUDE_PATH)
 
-SRC = 	libinject.c 		\
-		lang-nodejs/lang.c	\
-		lang-python/lang.c
-		# more translation units
+LIB_ENTRYPOINT := libinject.c
 
-OBJ = $(SRC:%.c=%.o)
+LIB_SRC = lang-nodejs/lang.c \
+	lang-python/lang.c
+	# more translation units
 
-.PHONY: diagnostics all build
+TEST_BIN = ./tests/test_bin
+TESTS_SRC := $(wildcard tests/*.c)
 
-all: diagnostics build clean-objs test
+.PHONY: diagnostics all build test
 
-%.o : %.c
-	@echo -n "[i] compiling $@: "
-	@mkdir -p $(@D)
-	@gcc -c $(C_BUILD_OPTIONS) $(CFLAGS) $< -o $@
-	@echo ${GREEN}DONE$(NC)
+all: diagnostics test build
 
-test:
-	@echo "\n[i] Unit Tests are not yet implemented for C... See INPLAT-214!"
+$(TEST_BIN): $(TESTS_SRC) $(LIB_SRC)
+	@echo "[i] compiling tests into $@"
+	@gcc -o $@ $^ $(CFLAGS) $(C_BUILD_OPTIONS)
+
+test: $(TEST_BIN)
+	@echo -n "Running tests"
+	@./$< 
 
 diagnostics:
 	@echo "[i] INJECT_VERSION: $(INJECT_VERSION)"
 	@echo "[i] INSTALL_PATH: $(INSTALL_PATH)"
 	@echo "[i] C_BUILD_OPTIONS: $(C_BUILD_OPTIONS)"
 
-build: $(OBJ)
+build: $(LIB_SRC) $(LIB_ENTRYPOINT)
 	@echo ""
-	@echo -n "[i] linking into $(SO_FILENAME): "
-	@gcc -o $(SO_FILENAME) $^ $(CFLAGS) $(C_BUILD_OPTIONS)
+	@echo -n "[i] compiling into $(SO_FILENAME): "
+	@gcc -shared -o $(SO_FILENAME) $^ $(CFLAGS) $(C_BUILD_OPTIONS)
 	@echo ${GREEN}DONE$(NC)
-	
 ifneq ($(OUT_DIR),)
 	@mkdir -p $(OUT_DIR)
 	@mv ./$(SO_FILENAME) $(OUT_DIR)/
 	@echo $(GREEN)[i] Overriding output directory to: $(OUT_DIR)/$(SO_FILENAME)$(NC)
 endif
 
-clean-objs:
-	@echo ""
-	@rm -f $(OBJ)
-	@echo [i] cleaned object files
-
-clean: clean-objs
+clean:
 	@rm -rf ./$(SO_FILENAME)
+	@rm -rf $(TEST_BIN)
 	@echo [i] done cleaning
 
 install:
