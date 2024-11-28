@@ -3,7 +3,6 @@ package docker
 import (
 	"context"
 	"os"
-	"path/filepath"
 	"slices"
 	"testing"
 
@@ -16,12 +15,8 @@ import (
 )
 
 func TestProcessor_Process(t *testing.T) {
-	debRpmTmpDir := t.TempDir()
-	preload_go.DebRPMLibraryPath = debRpmTmpDir
-	// create directories for the libraries
-	for _, lang := range []string{"java", "python", "ruby", "nodejs", "dotnet"} {
-		_ = os.MkdirAll(filepath.Join(debRpmTmpDir, lang), 0755)
-	}
+	tmpDir := t.TempDir()
+	preload_go.DatadogInstallerBase = tmpDir
 
 	cfg := preload_go.GetConfig("")
 	logger := zap.NewNop()
@@ -81,9 +76,9 @@ func TestProcessor_Process(t *testing.T) {
 						Options:     []string{"bind", "ro"},
 					},
 					{
-						Destination: debRpmTmpDir,
+						Destination: tmpDir,
 						Type:        "none",
-						Source:      debRpmTmpDir,
+						Source:      tmpDir,
 						Options:     []string{"bind", "ro"},
 					},
 					{
@@ -146,9 +141,9 @@ func TestProcessor_Process(t *testing.T) {
 						Options:     []string{"bind", "ro"},
 					},
 					{
-						Destination: debRpmTmpDir,
+						Destination: tmpDir,
 						Type:        "none",
-						Source:      debRpmTmpDir,
+						Source:      tmpDir,
 						Options:     []string{"bind", "ro"},
 					},
 				},

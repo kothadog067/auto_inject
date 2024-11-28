@@ -63,22 +63,13 @@ func (p Processor) Run() error {
 		return err
 	}
 
-	spec, err = p.Process(ctx, spec)
-	if mle := (preload_go.MissingLanguageError{}); errors.As(err, &mle) {
-		p.Logger.Debug("skipping", zap.Error(mle))
-		return p.RunRealRuntime(realRuntime)
-	}
-
-	if ie := (preload_go.IgnoreError{}); errors.As(err, &ie) {
-		p.Logger.Debug("skipping", zap.Error(ie))
-		return p.RunRealRuntime(realRuntime)
-	}
-
+	mutatedSpec, err := p.Process(ctx, spec)
 	if err != nil {
+		p.Logger.Error("error processing OCI specification", zap.Error(err))
 		return err
 	}
 
-	err = p.SaveConfig(configPath, spec)
+	err = p.SaveConfig(configPath, mutatedSpec)
 	if err != nil {
 		return err
 	}
