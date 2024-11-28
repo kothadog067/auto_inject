@@ -10,7 +10,7 @@
 typedef char node_api_basic_env[512];
 node_api_basic_env env;
 
-extern napi_status __attribute__((weak))
+EXTERN_WEAK napi_status
 napi_get_node_version(node_api_basic_env env,
                       const napi_node_version **version);
 
@@ -21,7 +21,7 @@ napi_get_node_version(node_api_basic_env env,
  * https://nodejs.org/api/n-api.html#napi_get_node_version
  * @return int true/false if the symbol was resolved by the linker/loader
  */
-inline int nodejs_match() {
+int nodejs_match(void) {
   return napi_get_node_version ? 1 : 0;
 }
 
@@ -32,7 +32,7 @@ inline int nodejs_match() {
  * @param node_version_out
  * @return int
  */
-inline int nodejs_get_version(semver_t *node_version_out) {
+int nodejs_get_version(semver_t *node_version_out) {
   const napi_node_version *node_version;
   if (!nodejs_match()) {
     return 0;

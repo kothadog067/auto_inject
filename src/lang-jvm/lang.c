@@ -3,7 +3,7 @@
 // This should be available in all OpenJDK/OracleJDK derived jvms
 EXTERN_WEAK int JLI_Launch(void);
 
-int jvm_match() { return JLI_Launch ? 1 : 0; }
+int jvm_match(void) { return JLI_Launch ? 1 : 0; }
 
 int jvm_get_version(UNUSED semver_t *jvm_version_out) { return jvm_match(); }
 
