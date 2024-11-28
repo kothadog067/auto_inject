@@ -87,11 +87,14 @@ To run the tests, you can run `make test` in `./src`.
 This will produce a test binary (under `src/tests/test_bin`) that will be run.
 
 ```
-# lists tests
-./src/tests/test_bin --list-tests
+# Run all tests
+make test
 
-# run a subset of tests
-./src/tests/test_bin --filter=version.*
+# run a subset of tests starting with version.
+make test FILTER='version.*'
+
+# list all tests
+make list-tests
 ```
 
 ## Integration tests

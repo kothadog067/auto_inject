@@ -22,7 +22,7 @@ LIB_ENTRYPOINT = ./libinject.c
 LIB_SRC = $(filter-out  $(TESTS_SRC) $(LIB_ENTRYPOINT),$(shell find . -type f -name '*.c'))
 
 
-.PHONY: diagnostics all build test
+.PHONY: diagnostics all build test list-tests
 
 all: diagnostics test build
 
@@ -32,7 +32,15 @@ $(TEST_BIN): $(TESTS_SRC) $(LIB_SRC)
 
 test: $(TEST_BIN)
 	@echo "Running tests"
-	@./$< 
+ifneq ($(TEST_FILTER),)
+	@./$< --filter=$(TEST_FILTER)
+else
+	@./$<
+endif
+
+list-tests: $(TEST_BIN)
+	@echo "Running tests"
+	@./$< --list-tests
 
 diagnostics:
 	@echo "[i] INJECT_VERSION: $(INJECT_VERSION)"
