@@ -39,7 +39,7 @@ else
 endif
 
 list-tests: $(TEST_BIN)
-	@echo "Running tests"
+	@echo "Listing tests"
 	@./$< --list-tests
 
 diagnostics:
