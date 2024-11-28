@@ -725,10 +725,7 @@ utest_type_printer(long long unsigned int i) {
 #elif !defined(__clang__) && defined(__GNUC__)
 static UTEST_INLINE char *
 utest_strncpy_gcc(char *const dst, const char *const src, const size_t size) {
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wstringop-overflow"
   return strncpy(dst, src, size);
-#pragma GCC diagnostic pop
 }
 
 #define UTEST_STRNCPY(x, y, size) utest_strncpy_gcc(x, y, size)

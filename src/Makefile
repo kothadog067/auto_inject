@@ -9,9 +9,9 @@ C_BUILD_OPTIONS := $(if $(C_BUILD_OPTIONS), $(C_BUILD_OPTIONS) , "-DINSTALL_PATH
 
 INCLUDE_PATH := $(PWD)/include/
 
-CFLAGS = -std=c99 -fPIC -fvisibility=hidden -Werror -Wall -Wextra -funsigned-char -fwrapv -fno-stack-protector -Wconversion \
+CFLAGS = -std=c99 -fPIC -fvisibility=hidden -pedantic-errors -Werror -Wall -Wextra -funsigned-char -fwrapv -fno-stack-protector -Wconversion \
 	-Wcast-align -Wno-sign-conversion -Wmissing-format-attribute -Wpointer-arith -Wformat-nonliteral -Winit-self \
-    -Wwrite-strings -Wshadow -Wenum-compare -Wempty-body -Wparentheses -Wstrict-aliasing --pedantic-errors \
+    -Wwrite-strings -Wshadow -Wenum-compare -Wempty-body -Wparentheses -Wstrict-aliasing  \
     -Wno-implicit-function-declaration -Wno-missing-braces -Wno-missing-field-initializers \
 	-I$(INCLUDE_PATH)
 
