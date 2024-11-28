@@ -16,53 +16,47 @@ import (
 	"github.com/datadog/preload_go/reader"
 )
 
-func mergeEnvVar(env string, val string, sep string, maxlen int, prepend bool) (string, error) {
-	name, oldVal, _ := strings.Cut(env, "=")
-	if name == "" {
-		return env, nil
+func mergeEnvVar(key, valA, valB string, sep string, maxlen int, prepend bool) (string, error) {
+	if maxlen > 0 && len(valA)+len(sep)+len(valB) > maxlen {
+		return "", fmt.Errorf("env var %s is too long to merge", key)
 	}
-	if maxlen > 0 && len(oldVal)+len(sep)+len(val) > maxlen {
-		return "", fmt.Errorf("env var %s is too long to merge", name)
-	}
-	var newValue string
 	if prepend {
-		newValue = fmt.Sprintf("%s%s%s", val, sep, oldVal)
-
-	} else {
-		newValue = fmt.Sprintf("%s%s%s", oldVal, sep, val)
+		return strings.Join([]string{valB, valA}, sep), nil
 	}
-	return fmt.Sprintf("%s=%s", name, newValue), nil
+	return strings.Join([]string{valA, valB}, sep), nil
 }
 
 type envValMerge struct {
 	Name, Val, Sep string
 	// if true, replace the value entirely if it already exists, rather than merging
-	Replace bool
-	// if true, prepend the new value to the existing value, rather than appending
 	Prepend bool
 	MaxLen  int
 }
 
-func mergedEnvVars(envs []string, toMerge []envValMerge) ([]string, error) {
-	mergedEnvs := make([]string, 0, len(toMerge))
+func mergedEnvVars(envs []string, toMerge []envValMerge) ([]EnvVar, error) {
+	mergedEnvs := make([]EnvVar, 0, len(toMerge))
 	for _, v := range toMerge {
-		found := false
-		for _, env := range envs {
-			if !v.Replace && strings.HasPrefix(env, v.Name+"=") {
-				m, err := mergeEnvVar(env, v.Val, v.Sep, v.MaxLen, v.Prepend)
-				if err != nil {
-					return nil, err
-				}
-				mergedEnvs = append(mergedEnvs, m)
-				found = true
-				// We don't break here because there can be multiple env vars with the same name in the env
-			}
+		prevVal, ok := getEnvVar(v.Name, envs)
+		if !ok {
+			mergedEnvs = append(mergedEnvs, EnvVar{Key: v.Name, Value: v.Val})
+			continue
 		}
-		if !found {
-			mergedEnvs = append(mergedEnvs, fmt.Sprintf("%s=%s", v.Name, v.Val))
+		mergedVal, err := mergeEnvVar(v.Name, prevVal, v.Val, v.Sep, v.MaxLen, v.Prepend)
+		if err != nil {
+			return nil, err
 		}
+		mergedEnvs = append(mergedEnvs, EnvVar{Key: v.Name, Value: mergedVal})
 	}
 	return mergedEnvs, nil
+}
+
+func getEnvVar(key string, envs []string) (string, bool) {
+	for _, v := range envs {
+		if strings.HasPrefix(v, key+"=") {
+			return strings.TrimPrefix(v, key+"="), true
+		}
+	}
+	return "", false
 }
 
 type DotNet struct {
@@ -271,7 +265,7 @@ func dotNetCoreLdPreloadPath(env DotNetCoreEnvironmentInfo) string {
 	return filepath.Join(env.InstallationLocation, "continuousprofiler", "Datadog.Linux.ApiWrapper.x64.so")
 }
 
-func (d DotNet) LanguageSupport(pi ProcessInfo) ([]string, error) {
+func (d DotNet) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 	libc := "glibc"
 	if pi.Libc.IsMusl() {
 		libc = "musl"
@@ -294,11 +288,11 @@ func (d DotNet) LanguageSupport(pi ProcessInfo) ([]string, error) {
 		return nil, err
 	}
 
-	envVars := []string{
-		"DD_DOTNET_TRACER_HOME=" + d.InstallationLocation(),
-		"CORECLR_ENABLE_PROFILING=1",
-		"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
-		"CORECLR_PROFILER_PATH=" + coreCLRProfilerPath,
+	envVars := []EnvVar{
+		{Key: "DD_DOTNET_TRACER_HOME", Value: d.InstallationLocation()},
+		{Key: "CORECLR_ENABLE_PROFILING", Value: "1"},
+		{Key: "CORECLR_PROFILER", Value: "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}"},
+		{Key: "CORECLR_PROFILER_PATH", Value: coreCLRProfilerPath},
 	}
 
 	ldPreloadPath := dotNetCoreLdPreloadPath(envInfo)
@@ -399,7 +393,7 @@ func (p Python) InstallationLocation() string {
 }
 
 // LanguageSupport sets up the environment to make the datadog python library available
-func (p Python) LanguageSupport(pi ProcessInfo) ([]string, error) {
+func (p Python) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 	if pi.CmdlineLanguage.Version == nil {
 		return nil, errors.New("not python3")
 	}
@@ -500,7 +494,7 @@ func (n Node) InstallationLocation() string {
 	)
 }
 
-func (n Node) LanguageSupport(pi ProcessInfo) ([]string, error) {
+func (n Node) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 
 	// according to INPLAT-136
 
@@ -558,17 +552,6 @@ func (j Java) Match(exeFile string) bool {
 }
 
 func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) IgnoreType {
-	if isMaven(args) {
-		if len(args) < 2 {
-			return IgnoreTypeNotService
-		}
-		switch args[1] {
-		case "spring-boot:run":
-			return IgnoreTypeNone
-		}
-		return IgnoreTypeNotService
-	}
-
 	ignoreArgs := map[string]bool{
 		"-version":     true,
 		"-Xshare:dump": true,
@@ -658,7 +641,7 @@ func (j Java) InstallationLocation() string {
 	)
 }
 
-func (j Java) LanguageSupport(pi ProcessInfo) ([]string, error) {
+func (j Java) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 	return mergedEnvVars(pi.Envs, []envValMerge{
 		{
 			Name: "JAVA_TOOL_OPTIONS",
@@ -669,14 +652,6 @@ func (j Java) LanguageSupport(pi ProcessInfo) ([]string, error) {
 			MaxLen: 1024,
 		},
 	})
-}
-
-func isMaven(args []string) bool {
-	if len(args) < 1 {
-		return false
-	}
-	base := filepath.Base(args[0])
-	return base == "mvn"
 }
 
 type Ruby struct {
@@ -715,7 +690,7 @@ func (r Ruby) InstallationLocation() string {
 }
 
 // LanguageSupport sets up the environment to make the datadog ruby library available
-func (r Ruby) LanguageSupport(pi ProcessInfo) ([]string, error) {
+func (r Ruby) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 	/*
 		GEM_PATH isn't set here. Instead, it's set in the host_inject.rb file. The following lines should be present:
 			Gem.paths = {
@@ -809,7 +784,7 @@ func (p PHP) InstallationLocation() string {
 	)
 }
 
-func (p PHP) LanguageSupport(pi ProcessInfo) ([]string, error) {
+func (p PHP) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 	if pi.CmdlineLanguage.Version != nil {
 		if pi.CmdlineLanguage.Version.LessThan(version.Must(version.NewVersion("7.0.0"))) {
 			return nil, errors.New("PHP 5 is not supported")
@@ -834,17 +809,17 @@ func (p PHP) LanguageSupport(pi ProcessInfo) ([]string, error) {
 
 	iniScanDirPath += "/loader"
 
-	return mergedEnvVars(pi.Envs, []envValMerge{
+	mergedVars, err := mergedEnvVars(pi.Envs, []envValMerge{
 		{
 			Name: "PHP_INI_SCAN_DIR",
 			Val:  iniScanDirSeparator + iniScanDirPath,
 		},
-		{
-			Name:    "DD_LOADER_PACKAGE_PATH",
-			Val:     pkgRoot,
-			Replace: true,
-		},
 	})
+	if err != nil {
+		return nil, err
+	}
+
+	return append(mergedVars, EnvVar{Key: "DD_LOADER_PACKAGE_PATH", Value: pkgRoot}), nil
 }
 
 type hasInstallationLocation interface {

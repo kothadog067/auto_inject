@@ -122,11 +122,10 @@ func ConfigureLogger(cfg InjectionConfig) (*zap.Logger, error) {
 	return logCfg.Build()
 }
 
-func (c LibraryConfig) Build() ([]string, error) {
-	var out []string
+func (c LibraryConfig) Envs() []EnvVar {
+	out := make([]EnvVar, 0, len(c.AdditionalEnvironmentVariables))
 	for _, v := range c.AdditionalEnvironmentVariables {
-		out = append(out, fmt.Sprintf("%s=%s", v.Key, v.Value))
+		out = append(out, EnvVar(v))
 	}
-
-	return out, nil
+	return out
 }

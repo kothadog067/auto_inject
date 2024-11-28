@@ -27,7 +27,6 @@ type ProcessInfo struct {
 }
 
 type ProcessInfoResult struct {
-	ProcessInfo
 	Found         bool
 	EnvsToUpdate  []EnvVar
 	TelemetryTags []string
@@ -109,7 +108,7 @@ func (ie IgnoreError) Error() string {
 
 type LangProcessor interface {
 	// LanguageSupport returns a slice of environment variables that are needed to enable language support
-	LanguageSupport(pi ProcessInfo) ([]string, error)
+	LanguageSupport(pi ProcessInfo) ([]EnvVar, error)
 
 	// Name returns the name of the processor used for telemetry, identification, etc.
 	Name() string
@@ -247,48 +246,10 @@ func (cle CommandLineEvaluator) matchInterpretor(exeFile string) (LangProcessor,
 	return nil, false
 }
 
-func UpdateEnvs(oldEnvs []string, newEnvs []string) []string {
-	retEnv := make([]string, len(oldEnvs))
-
-	// Keep track of the new envs that were updated in-place so that they aren't added again.
-	newEnvsAdded := make(map[string]bool, len(newEnvs))
-
-	for i, oldEnv := range oldEnvs {
-		retEnv[i] = oldEnv
-		for _, newEnv := range newEnvs {
-			newEnvName := strings.Split(newEnv, "=")[0]
-			if strings.HasPrefix(oldEnv, newEnvName) {
-				retEnv[i] = newEnv
-				newEnvsAdded[newEnvName] = true
-			}
-		}
-	}
-
-	// Add the new vars that haven't been seen yet.
-	for _, newEnv := range newEnvs {
-		if _, ok := newEnvsAdded[strings.Split(newEnv, "=")[0]]; !ok {
-			retEnv = append(retEnv, newEnv)
-		}
-	}
-	return retEnv
-}
-
 func (cle CommandLineEvaluator) FlushTelemetry(ctx context.Context) {
 	if err := cle.tc.Flush(ctx); err != nil {
 		cle.Logger.Error("error flushing telemetry", zap.Error(err))
 	}
-}
-
-type EnvError struct {
-	Reason error
-}
-
-func (ee EnvError) Error() string {
-	return fmt.Sprintf("error building env for library support: %v", ee.Reason)
-}
-
-func (ee EnvError) Unwrap() error {
-	return ee.Reason
 }
 
 type LanguageSupportError struct {
@@ -320,8 +281,6 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 				}
 			} else if e := (MissingLanguageError{}); errors.As(err, &e) {
 				cle.tc.Incr(info, "inject.skip", 1, []string{"reason:library_not_installed"})
-			} else if e := (EnvError{}); errors.As(err, &e) {
-				cle.tc.Incr(info, "inject.error", 1, []string{"reason:error_building_env"})
 			} else if e := (LanguageSupportError{}); errors.As(err, &e) {
 				// in this case, want more details
 				cle.tc.Incr(info, "inject.error", 1, []string{"reason:error_language_support_" + ToSnakeCase(e.Reason.Error())})
@@ -349,10 +308,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 		detected, ok := cle.matchLanguage(pi.FileName)
 		if !ok {
 			cle.Logger.Debug("cannot detect language")
-			return ProcessInfoResult{
-				ProcessInfo: pi,
-				Found:       false,
-			}, nil
+			return ProcessInfoResult{}, nil
 		}
 		lp = detected
 	}
@@ -404,29 +360,14 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 		return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: ignoreType}
 	}
 
-	var cfgEnvs []string
-	cfgEnvs, err = config.Build()
-	if err != nil {
-		cle.Logger.Debug("error building initial env", zap.Error(err))
-		return ProcessInfoResult{}, EnvError{Reason: err}
-	}
-
-	// add the DD_INJECTION_ENABLED env var
-	cfgEnvs = append(cfgEnvs, "DD_INJECTION_ENABLED=tracer")
-
-	lsEnvs, err := lp.LanguageSupport(pi)
+	cfgNewEnvs := config.Envs()
+	runtimeEnvs, err := lp.LanguageSupport(pi)
 	if err != nil {
 		return ProcessInfoResult{}, LanguageSupportError{Reason: err}
 	}
-
-	newEnvs := cle.buildOutEnvp(pi.Envs, cfgEnvs, lsEnvs)
 	return ProcessInfoResult{
-		ProcessInfo: ProcessInfo{
-			FileName: pi.FileName,
-			Args:     pi.Args,
-		},
 		Found:         true,
-		EnvsToUpdate:  newEnvs,
+		EnvsToUpdate:  cle.buildOutEnvp(pi.Envs, cfgNewEnvs, runtimeEnvs),
 		TelemetryTags: successTags,
 	}, nil
 }
@@ -446,56 +387,30 @@ func EnvVarsToString(envVars []EnvVar) []string {
 	return result
 }
 
-func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, cfgEnvs []string, injectEnvs []string) []EnvVar {
-	m := map[string]string{}
-	initialEnvs := map[string]string{}
-	var ddTags string
-	for _, v := range exitingEnvp {
-		key, value, _ := strings.Cut(v, "=")
-		if key == "DD_INJECTION_ENABLED" {
+func (cle CommandLineEvaluator) buildOutEnvp(processEnvs []string, cfgEnvs []EnvVar, runtimeInjectEnvs []EnvVar) []EnvVar {
+	outEnvp := make([]EnvVar, 0, len(processEnvs)+len(cfgEnvs)+len(runtimeInjectEnvs)+3)
+	outEnvp = append(outEnvp, runtimeInjectEnvs...)
+	outEnvp = append(outEnvp, EnvVar{Key: "DD_INJECTION_ENABLED", Value: "tracer"})
+	outEnvp = append(outEnvp, EnvVar{Key: "DD_TELEMETRY_FORWARDER_PATH", Value: os.Args[0]})
+	ddTags := EnvVar{Key: "DD_TAGS", Value: fmt.Sprintf("_dd.injection.mode:%s", cle.IC.Platform)}
+	for _, v := range processEnvs {
+		if !strings.HasPrefix(v, "DD_TAGS=") {
 			continue
 		}
-		// mark spans with a tag to indicate they were injected and how they were injected
-		if key == "DD_TAGS" {
-			ddTags = value
-		}
-		m[key] = value
-		initialEnvs[key] = value
+		ddTags.Value = mergeTags(ddTags.Value, v[len("DD_TAGS="):])
+		break
 	}
 
-	for _, v := range cfgEnvs {
-		key, value, _ := strings.Cut(v, "=")
-
-		if key == "DD_TAGS" {
-			ddTags = mergeTags(ddTags, value)
+	for _, cfgEnv := range cfgEnvs {
+		if cfgEnv.Key == "DD_TAGS" {
+			ddTags.Value = mergeTags(ddTags.Value, cfgEnv.Value)
+			continue
 		}
-
-		// Respect existing configuration values
-		if _, ok := m[key]; !ok {
-			m[key] = value
-		}
-	}
-	ddTags = mergeTags(ddTags, fmt.Sprintf("_dd.injection.mode:%s", cle.IC.Platform))
-	m["DD_TAGS"] = ddTags
-
-	for _, v := range injectEnvs {
-		key, value, _ := strings.Cut(v, "=")
-		m[key] = value
+		outEnvp = append(outEnvp, cfgEnv)
 	}
 
-	updatedVars := make([]EnvVar, 0, len(m))
-	for k, v := range m {
-		if v != initialEnvs[k] {
-			updatedVars = append(updatedVars, EnvVar{Key: k, Value: v})
-		}
-	}
-
-	// add the forwarder path to the environment to tell the library where to find us
-	// this is used for the library to reuse this process to submit telemetry before
-	// the library is fully initialized.
-	execName := os.Args[0]
-	updatedVars = append(updatedVars, EnvVar{Key: "DD_TELEMETRY_FORWARDER_PATH", Value: execName})
-	return updatedVars
+	outEnvp = append(outEnvp, ddTags)
+	return outEnvp
 }
 
 func mergeTags(tagsA, tagsB string) string {
@@ -505,7 +420,6 @@ func mergeTags(tagsA, tagsB string) string {
 	if tagsB == "" {
 		return tagsA
 	}
-
 	var sb strings.Builder
 	sb.Grow(len(tagsA) + len(tagsB) + 1)
 	sb.WriteString(tagsA)

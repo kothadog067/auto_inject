@@ -522,14 +522,13 @@ func Test_mergedEnvVars(t *testing.T) {
 		name    string
 		envs    []string
 		toMerge []envValMerge
-		result  []string
+		result  []EnvVar
 		err     error
 	}{
 		{
 			name:    "empty",
 			envs:    []string{},
 			toMerge: []envValMerge{},
-			result:  []string{},
 		},
 		{
 			name: "single merge",
@@ -541,7 +540,7 @@ func Test_mergedEnvVars(t *testing.T) {
 					Sep:  ":",
 				},
 			},
-			result: []string{"FOO=BAR:BAZ"},
+			result: []EnvVar{EnvVar{Key: "FOO", Value: "BAR:BAZ"}},
 		},
 		{
 			name: "double merge",
@@ -558,43 +557,7 @@ func Test_mergedEnvVars(t *testing.T) {
 					Sep:  ",",
 				},
 			},
-			result: []string{"FOO=BAR:BAZ", "OTHER=VAL,VAL2"},
-		},
-		{
-			name: "repeat value",
-			envs: []string{"FOO=BAR", "FOO=BAZ"},
-			toMerge: []envValMerge{
-				{
-					Name: "FOO",
-					Val:  "ZAP",
-					Sep:  ":",
-				},
-			},
-			result: []string{"FOO=BAR:ZAP", "FOO=BAZ:ZAP"},
-		},
-		{
-			name: "replace value",
-			envs: []string{"FOO=BAR"},
-			toMerge: []envValMerge{
-				{
-					Name:    "FOO",
-					Val:     "ZAP",
-					Replace: true,
-				},
-			},
-			result: []string{"FOO=ZAP"},
-		},
-		{
-			name: "replace value multi",
-			envs: []string{"FOO=BAR", "FOO=BAZ"},
-			toMerge: []envValMerge{
-				{
-					Name:    "FOO",
-					Val:     "ZAP",
-					Replace: true,
-				},
-			},
-			result: []string{"FOO=ZAP"},
+			result: []EnvVar{EnvVar{Key: "FOO", Value: "BAR:BAZ"}, EnvVar{Key: "OTHER", Value: "VAL,VAL2"}},
 		},
 		{
 			name: "val too long",
@@ -619,7 +582,7 @@ func Test_mergedEnvVars(t *testing.T) {
 					Prepend: true,
 				},
 			},
-			result: []string{"FOO=BAZ:BAR"},
+			result: []EnvVar{EnvVar{Key: "FOO", Value: "BAZ:BAR"}},
 		},
 		{
 			name: "double merge prepend",
@@ -638,7 +601,7 @@ func Test_mergedEnvVars(t *testing.T) {
 					Prepend: true,
 				},
 			},
-			result: []string{"FOO=BAZ:BAR", "OTHER=VAL2,VAL"},
+			result: []EnvVar{EnvVar{Key: "FOO", Value: "BAZ:BAR"}, EnvVar{Key: "OTHER", Value: "VAL2,VAL"}},
 		},
 		{
 			name: "double merge mixed prepend",
@@ -657,46 +620,7 @@ func Test_mergedEnvVars(t *testing.T) {
 					Prepend: false,
 				},
 			},
-			result: []string{"FOO=BAZ:BAR", "OTHER=VAL,VAL2"},
-		},
-		{
-			name: "repeat value prepend",
-			envs: []string{"FOO=BAR", "FOO=BAZ"},
-			toMerge: []envValMerge{
-				{
-					Name:    "FOO",
-					Val:     "ZAP",
-					Sep:     ":",
-					Prepend: true,
-				},
-			},
-			result: []string{"FOO=ZAP:BAR", "FOO=ZAP:BAZ"},
-		},
-		{
-			name: "replace value prepend",
-			envs: []string{"FOO=BAR"},
-			toMerge: []envValMerge{
-				{
-					Name:    "FOO",
-					Val:     "ZAP",
-					Replace: true,
-					Prepend: true,
-				},
-			},
-			result: []string{"FOO=ZAP"},
-		},
-		{
-			name: "replace value multi prepend",
-			envs: []string{"FOO=BAR", "FOO=BAZ"},
-			toMerge: []envValMerge{
-				{
-					Name:    "FOO",
-					Val:     "ZAP",
-					Replace: true,
-					Prepend: true,
-				},
-			},
-			result: []string{"FOO=ZAP"},
+			result: []EnvVar{EnvVar{Key: "FOO", Value: "BAZ:BAR"}, EnvVar{Key: "OTHER", Value: "VAL,VAL2"}},
 		},
 		{
 			name: "val too long prepend",
@@ -715,17 +639,13 @@ func Test_mergedEnvVars(t *testing.T) {
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			result, err := mergedEnvVars(d.envs, d.toMerge)
-			if err != nil {
-				if d.err == nil {
-					t.Errorf("unexpected error: %v", err)
-				}
-				if d.err.Error() != err.Error() {
-					t.Errorf("expected error %v, got %v", d.err, err)
-				}
+			if d.err != nil {
+				assert.Error(t, err)
+				assert.Equal(t, d.err.Error(), err.Error())
+				return
 			}
-			if diff := cmp.Diff(result, d.result); diff != "" {
-				t.Error(diff)
-			}
+			assert.NoError(t, err)
+			assert.ElementsMatch(t, d.result, result)
 		})
 
 	}
@@ -841,24 +761,20 @@ func Test_JavaLanguageSupport(t *testing.T) {
 	data := []struct {
 		name string
 		env  []string
-		out  []string
+		out  []EnvVar
 		err  error
 	}{
 		{
 			name: "empty env",
 			env:  []string{},
-			out: []string{
-				fmt.Sprintf("JAVA_TOOL_OPTIONS=%s", agentOpt),
-			},
+			out:  []EnvVar{EnvVar{Key: "JAVA_TOOL_OPTIONS", Value: agentOpt}},
 		},
 		{
 			name: "existing java tool options",
 			env: []string{
 				"JAVA_TOOL_OPTIONS=-agentlib:hprof",
 			},
-			out: []string{
-				fmt.Sprintf("JAVA_TOOL_OPTIONS=-agentlib:hprof %s", agentOpt),
-			},
+			out: []EnvVar{EnvVar{Key: "JAVA_TOOL_OPTIONS", Value: "-agentlib:hprof " + agentOpt}},
 		},
 		{
 			name: "existing java tool options too long",
@@ -872,17 +788,12 @@ func Test_JavaLanguageSupport(t *testing.T) {
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			result, err := j.LanguageSupport(ProcessInfo{Envs: d.env})
-			if err != nil {
-				if d.err == nil {
-					t.Errorf("unexpected error: %v", err)
-				}
-				if d.err.Error() != err.Error() {
-					t.Errorf("expected error %v, got %v", d.err, err)
-				}
+			if d.err != nil {
+				assert.Error(t, err)
+				assert.Equal(t, d.err.Error(), err.Error())
+				return
 			}
-			if diff := cmp.Diff(result, d.out); diff != "" {
-				t.Error(diff)
-			}
+			assert.ElementsMatch(t, d.out, result)
 		})
 	}
 }
@@ -894,16 +805,14 @@ func Test_PythonLanguageSupport(t *testing.T) {
 	data := []struct {
 		name    string
 		env     []string
-		out     []string
+		out     []EnvVar
 		err     error
 		version *version.Version
 	}{
 		{
-			name: "empty env",
-			env:  []string{},
-			out: []string{
-				fmt.Sprintf("PYTHONPATH=%s", pyPath),
-			},
+			name:    "empty env",
+			env:     []string{},
+			out:     []EnvVar{EnvVar{Key: "PYTHONPATH", Value: pyPath}},
 			version: version.Must(version.NewVersion("3.7.0")),
 		},
 		{
@@ -911,9 +820,7 @@ func Test_PythonLanguageSupport(t *testing.T) {
 			env: []string{
 				"PYTHONPATH=/some/path",
 			},
-			out: []string{
-				fmt.Sprintf("PYTHONPATH=/some/path:%s", pyPath),
-			},
+			out:     []EnvVar{EnvVar{Key: "PYTHONPATH", Value: "/some/path:" + pyPath}},
 			version: version.Must(version.NewVersion("3.7.0")),
 		},
 		{
@@ -951,47 +858,37 @@ func Test_NodejsLanguageSupport(t *testing.T) {
 		name            string
 		cmdlineLanguage CmdlineLanguage
 		env             []string
-		out             []string
+		out             []EnvVar
 	}{
 		{
 			name: "empty env",
 			env:  []string{},
-			out: []string{
-				fmt.Sprintf("NODE_OPTIONS=%s", envVal),
-			},
+			out:  []EnvVar{EnvVar{Key: "NODE_OPTIONS", Value: envVal}},
 		},
 		{
 			name:            "cmdline parser v20.6.0",
 			cmdlineLanguage: CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.6.0"))},
 			env:             []string{},
-			out: []string{
-				fmt.Sprintf("NODE_OPTIONS=--import %s", filepath.Join(n.InstallationLocation(), nodeInitializeMJS)),
-			},
+			out:             []EnvVar{EnvVar{Key: "NODE_OPTIONS", Value: fmt.Sprintf("--import %s", filepath.Join(n.InstallationLocation(), nodeInitializeMJS))}},
 		},
 		{
 			name:            "cmdline parser v20.0.0",
 			cmdlineLanguage: CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.0.0"))},
 			env:             []string{},
-			out: []string{
-				fmt.Sprintf("NODE_OPTIONS=--loader %s", filepath.Join(n.InstallationLocation(), nodeInitializeMJS)),
-			},
+			out:             []EnvVar{EnvVar{Key: "NODE_OPTIONS", Value: fmt.Sprintf("--loader %s", filepath.Join(n.InstallationLocation(), nodeInitializeMJS))}},
 		},
 		{
 			name:            "cmdline parser v15.0.0",
 			cmdlineLanguage: CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("15.0.0"))},
 			env:             []string{},
-			out: []string{
-				fmt.Sprintf("NODE_OPTIONS=--require %s", filepath.Join(n.InstallationLocation(), nodeInitJS)),
-			},
+			out:             []EnvVar{EnvVar{Key: "NODE_OPTIONS", Value: fmt.Sprintf("--require %s", filepath.Join(n.InstallationLocation(), nodeInitJS))}},
 		},
 		{
 			name: "existing ruby opt",
 			env: []string{
 				"NODE_OPTIONS=--max-old-space-size=4096",
 			},
-			out: []string{
-				"NODE_OPTIONS=--max-old-space-size=4096 " + envVal,
-			},
+			out: []EnvVar{EnvVar{Key: "NODE_OPTIONS", Value: "--max-old-space-size=4096 " + envVal}},
 		},
 	}
 	for _, d := range data {
@@ -1021,23 +918,19 @@ func Test_RubyLanguageSupport(t *testing.T) {
 		err              bool
 		withInjectorFile bool
 		env              []string
-		out              []string
+		out              []EnvVar
 	}{
 		{
 			name:             "empty env",
 			env:              []string{},
 			withInjectorFile: true,
-			out: []string{
-				fmt.Sprintf("RUBYOPT=-r%s/host_inject", location),
-			},
+			out:              []EnvVar{EnvVar{Key: "RUBYOPT", Value: fmt.Sprintf("-r%s/host_inject", location)}},
 		},
 		{
 			name:             "existing ruby opt",
 			env:              []string{"RUBYOPT=-W0"},
 			withInjectorFile: true,
-			out: []string{
-				fmt.Sprintf("RUBYOPT=-W0 -r%s/host_inject", location),
-			},
+			out:              []EnvVar{EnvVar{Key: "RUBYOPT", Value: "-W0 -r" + filepath.Join(location, "host_inject")}},
 		},
 	}
 
