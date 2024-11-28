@@ -11,6 +11,7 @@
 #include <errno.h>
 #include <limits.h>
 
+#include "dd/inject.h"
 #include "lang-nodejs/nodejs.h"
 #include "lang-python/python.h"
 #include "lang-jvm/jvm.h"
@@ -468,7 +469,7 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out)
     char version[sizeof(VERSION_STRING_PATTERN)] = {0};
     int res;
 
-    for (size_t ix = 0; ix < sizeof(languages)/sizeof(languages[0]); ix++) {
+    for (size_t ix = 0; ix < ARRAY_LENGTH(languages); ix++) {
         if (!languages[ix]->is_match()) {
             continue;
         }
@@ -500,7 +501,7 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out)
     }
 
     if (ctx->is_debug) {
-        print_cmdline(ctx, sizeof(args)/sizeof(char *), args);
+        print_cmdline(ctx, ARRAY_LENGTH(args), args);
     }
 
     pid_t child_pid = fork();
