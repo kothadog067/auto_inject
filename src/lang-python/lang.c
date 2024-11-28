@@ -34,13 +34,13 @@ EXTERN_WEAK const unsigned long Py_Version;
 
 // Stable API
 // "3.0a5+ (py3k:63103M, May 12 2008, 00:53:55) \n[GCC 4.2.3]"
-EXTERN_WEAK const char *Py_GetVersion();
+EXTERN_WEAK const char *Py_GetVersion(void);
 
 /**
  * @brief Try to exploit the linker\loader to find a symbol that is
  * 'unique[ish]' to python
  */
-inline int python_match() {
+int python_match(void) {
   return (&Py_Version || Py_GetVersion) ? 1 : 0;
 }
 
@@ -54,7 +54,7 @@ static inline int Py_Version_to_semver_t(semver_t *python_version_out) {
   return 1;
 }
 
-inline int Py_GetVersion_to_semver_t(semver_t *python_version_out) {
+static inline int Py_GetVersion_to_semver_t(semver_t *python_version_out) {
   if (!python_match()) {
     return 0;
   }
@@ -65,7 +65,7 @@ inline int Py_GetVersion_to_semver_t(semver_t *python_version_out) {
   return res;
 }
 
-inline int python_get_version(semver_t *python_version_out) {
+int python_get_version(semver_t *python_version_out) {
   if (&Py_Version) {
     return Py_Version_to_semver_t(python_version_out);
   }

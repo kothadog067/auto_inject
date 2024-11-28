@@ -8,19 +8,22 @@ INSTALL_PATH := $(if $(INSTALL_PATH),$(INSTALL_PATH),$(INJECT_VERSION))
 C_BUILD_OPTIONS := $(if $(C_BUILD_OPTIONS), $(C_BUILD_OPTIONS) , "-DINSTALL_PATH=\"$(INSTALL_PATH)\"")
 
 INCLUDE_PATH := $(PWD)/include/
+UNAME_S := $(shell uname -s)
 
 CFLAGS = -std=c99 -fPIC -fvisibility=hidden -pedantic-errors -Werror -Wall -Wextra -funsigned-char -fwrapv -fno-stack-protector -Wconversion \
 	-Wcast-align -Wno-sign-conversion -Wmissing-format-attribute -Wpointer-arith -Wformat-nonliteral -Winit-self \
     -Wwrite-strings -Wshadow -Wenum-compare -Wempty-body -Wparentheses -Wstrict-aliasing  \
     -Wno-implicit-function-declaration -Wno-missing-braces -Wno-missing-field-initializers \
 	-I$(INCLUDE_PATH)
+ifeq ($(UNAME_S),Darwin)
+CFLAGS += -undefined dynamic_lookup
+endif
 
 TESTS_SRC = $(wildcard ./tests/*.c)
 TEST_BIN = ./tests/test_bin
 
 LIB_ENTRYPOINT = ./libinject.c
 LIB_SRC = $(filter-out  $(TESTS_SRC) $(LIB_ENTRYPOINT),$(shell find . -type f -name '*.c'))
-
 
 .PHONY: diagnostics all build test list-tests
 
