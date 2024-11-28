@@ -78,11 +78,6 @@ func (d DefaultConfigurator) addInjectionToContainer(envVars []string) (ConfigUp
 	injectMounts = append(injectMounts, ldSoPreloadMount)
 	additionalEnvs = append(additionalEnvs, prepareLDPreloadVar(envVars))
 
-	// TODO: these shouldn't be mounted here because they're mounted in addTracingToContainer
-	// add a mount for the old deb and rpm paths if it exists
-	if d.existsNoOpening(preload_go.DebRPMLibraryPath) {
-		injectMounts = append(injectMounts, mkMount(preload_go.DebRPMLibraryPath))
-	}
 	// add a mount for the installer libraries if they exist
 	if d.existsNoOpening(preload_go.DatadogInstallerBase) {
 		injectMounts = append(injectMounts, mkMount(preload_go.DatadogInstallerBase))

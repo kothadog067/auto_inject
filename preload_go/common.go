@@ -10,14 +10,13 @@ import (
 var (
 	BaseApmPath          string = "/opt/datadog/apm"
 	BinaryInstallPath    string = BaseApmPath + "/inject"
-	LibrariesInstallBase string = BaseApmPath + "/library"
 	DebRPMBasePath       string = "/opt/datadog/apm"
 	DebRPMLibraryPath    string = DebRPMBasePath + "/library"
 	InjectorVersion      string = "unknown"
+	DatadogInstallerBase string = "/opt/datadog-packages"
 )
 
 const (
-	DatadogInstallerBase string = "/opt/datadog-packages"
 	SocketDirectory      string = "/var/run/datadog"
 	UnixDomainSocketPath string = "/var/run/datadog/apm.socket"
 	DogstatsDSocketPath  string = "/var/run/datadog/dsd.socket"
