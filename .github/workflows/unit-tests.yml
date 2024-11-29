@@ -1,31 +1,33 @@
 name: Unit tests
 on: [ push ]
 jobs:
-  preload-lint:
+  go-lint:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./preload_go
     steps:
       - name: Checkout
-        uses: actions/checkout@v2
+        uses: actions/checkout@v3
         with:
           repository: 'DataDog/auto_inject'
       - name: install deps
         run: |
           echo $(go env GOPATH)/bin >> $GITHUB_PATH
-          cd preload_go && make install
+          make install
       - name: fmt diff check
         run: |
-          cd preload_go && make fmt
+          make fmt
           git diff --exit-code
       - name: generate diff check
         run: |
-          cd preload_go && make generate
+          make generate
           git diff --exit-code
       - name: golangci-lint
         uses: golangci/golangci-lint-action@v6
         with:
           version: v1.61
-          working-directory: preload_go
-  preload-unit-tests:
+  go-unit-tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v3
@@ -37,3 +39,20 @@ jobs:
           go-version: '1.21.7'
       - name: Run unit tests
         run: cd preload_go/ && make install && make test
+  c-unit-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./src
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v3
+        with:
+          repository: 'DataDog/auto_inject'
+      - name: Run fmt
+        run: |
+          make fmt
+          git diff --exit-code
+      - name: Run unit tests
+        run: |
+          make test

@@ -1,9 +1,9 @@
 // need to add copyright header!
 #define _GNU_SOURCE
 
+#include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <assert.h>
 #include <string.h>
 
 #include <dd/languages.h>
@@ -26,9 +26,9 @@ Thus 3.4.1a2 is hexversion 0x030401a2 and 3.10.0 is hexversion 0x030a00f0.
 */
 // Part of the Stable ABI since version 3.11.
 EXTERN_WEAK const unsigned long Py_Version;
-#define MAJOR_POS 3*8
-#define MINOR_POS 2*8
-#define PATCH_POS 1*8
+#define MAJOR_POS 3 * 8
+#define MINOR_POS 2 * 8
+#define PATCH_POS 1 * 8
 
 #define PYTHON_MAX_VERSION_LENGTH 20
 
@@ -40,9 +40,7 @@ EXTERN_WEAK const char *Py_GetVersion(void);
  * @brief Try to exploit the linker\loader to find a symbol that is
  * 'unique[ish]' to python
  */
-int python_match(void) {
-  return (&Py_Version || Py_GetVersion) ? 1 : 0;
-}
+int python_match(void) { return (&Py_Version || Py_GetVersion) ? 1 : 0; }
 
 static inline int Py_Version_to_semver_t(semver_t *python_version_out) {
   if (!python_match()) {
@@ -77,7 +75,7 @@ int python_get_version(semver_t *python_version_out) {
   return 0;
 }
 
-int python_get_version_string(char* out, size_t out_max_len) {
+int python_get_version_string(char *out, size_t out_max_len) {
   semver_t python_version;
 
   if (out_max_len < 1 || !out || !python_get_version(&python_version)) {
@@ -88,8 +86,7 @@ int python_get_version_string(char* out, size_t out_max_len) {
 }
 
 language_operations const python_operations = {
-  .codename = "python",
-  .get_version_semver = python_get_version,
-  .get_version_string = python_get_version_string,
-  .is_match = python_match
-};
+    .codename = "python",
+    .get_version_semver = python_get_version,
+    .get_version_string = python_get_version_string,
+    .is_match = python_match};

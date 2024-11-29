@@ -11,9 +11,9 @@ INCLUDE_PATH := $(PWD)/include/
 UNAME_S := $(shell uname -s)
 
 CFLAGS = -std=c99 -fPIC -fvisibility=hidden -pedantic-errors -Werror -Wall -Wextra -funsigned-char -fwrapv -fno-stack-protector -Wconversion \
-	-Wcast-align -Wno-sign-conversion -Wmissing-format-attribute -Wpointer-arith -Wformat-nonliteral -Winit-self \
+	-Wcast-align -Wmissing-format-attribute -Wpointer-arith -Wformat-nonliteral -Winit-self \
     -Wwrite-strings -Wshadow -Wenum-compare -Wempty-body -Wparentheses -Wstrict-aliasing  \
-    -Wno-implicit-function-declaration -Wno-missing-braces -Wno-missing-field-initializers \
+    -Wno-missing-braces -Wno-missing-field-initializers -Wvla \
 	-I$(INCLUDE_PATH)
 ifeq ($(UNAME_S),Darwin)
 CFLAGS += -undefined dynamic_lookup
@@ -65,6 +65,9 @@ clean:
 	@rm -rf ./$(SO_FILENAME)
 	@rm -rf $(TEST_BIN)
 	@echo [i] done cleaning
+
+fmt:
+	@clang-format -i ./**/*.c
 
 install:
 	@echo "nothing to install for C"
