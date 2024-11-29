@@ -27,6 +27,7 @@ jobs:
         uses: golangci/golangci-lint-action@v6
         with:
           version: v1.61
+          working-directory: preload_go
   go-unit-tests:
     runs-on: ubuntu-latest
     steps:
