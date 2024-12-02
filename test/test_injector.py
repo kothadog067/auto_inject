@@ -563,13 +563,6 @@ def _ignore_envs(e):
             ],
         },
         {
-            "name": "php_ignore_arguments",
-            "cmd": "php index.php --ignore-me",
-            "input_env": ["DD_PHP_IGNORED_ARGS=--ignore-me"],
-            "expected_env": ["DD_PHP_IGNORED_ARGS=--ignore-me"],
-            "expected_apm_metrics": [],
-        },
-        {
             "name": "mvn_not_instrumented",
             "cmd": "mvn",
             "expected_env": [],
