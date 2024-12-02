@@ -70,7 +70,7 @@ func (t TestLangProcessor) Version() string {
 	return ""
 }
 
-func (t TestLangProcessor) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) IgnoreType {
+func (t TestLangProcessor) Ignore(args []string, envs []string) IgnoreType {
 	return t.IgnoreType
 }
 
@@ -245,7 +245,6 @@ func TestProcessor_Node(t *testing.T) {
 	ic := InjectConfig{
 		ImmediateTelemetry:   true,
 		Platform:             PlatformDocker,
-		IgnoredArguments:     IgnoredArguments{},
 		InstallerPackagePath: resolvedTempDir,
 	}
 	cle := NewCommandLineEvaluator(logger, ic, CmdlineLanguage{Language: "nodejs"})
@@ -330,7 +329,6 @@ func TestProcessor_Java(t *testing.T) {
 	ic := InjectConfig{
 		ImmediateTelemetry:   true,
 		Platform:             PlatformDocker,
-		IgnoredArguments:     IgnoredArguments{},
 		InstallerPackagePath: tempDir,
 		DebRpmPackagePath:    tempDir,
 	}
@@ -493,7 +491,6 @@ func TestProcessor(t *testing.T) {
 	ic := InjectConfig{
 		ImmediateTelemetry:   true,
 		Platform:             PlatformDocker,
-		IgnoredArguments:     IgnoredArguments{},
 		InstallerPackagePath: resolvedTempDir,
 	}
 	cle := NewCommandLineEvaluator(logger, ic, CmdlineLanguage{})

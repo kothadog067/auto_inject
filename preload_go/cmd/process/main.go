@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"fmt"
 	"os"
-	"strings"
 	"sync/atomic"
 	"time"
 
@@ -15,15 +14,8 @@ import (
 )
 
 const (
-	debug             = "DD_APM_INSTRUMENTATION_DEBUG"
-	outputPaths       = "DD_APM_INSTRUMENTATION_OUTPUT_PATHS"
-	ignoredProcesses  = "DD_IGNORED_PROCESSES"
-	javaIgnoredArgs   = "DD_JAVA_IGNORED_ARGS"
-	dotnetIgnoredArgs = "DD_DOTNET_IGNORED_ARGS"
-	nodeIgnoredArgs   = "DD_NODE_IGNORED_ARGS"
-	rubyIgnoredArgs   = "DD_RUBY_IGNORED_ARGS"
-	pythonIgnoredArgs = "DD_PYTHON_IGNORED_ARGS"
-	phpIgnoredArgs    = "DD_PHP_IGNORED_ARGS"
+	debug       = "DD_APM_INSTRUMENTATION_DEBUG"
+	outputPaths = "DD_APM_INSTRUMENTATION_OUTPUT_PATHS"
 )
 
 const processMaxRunTime = time.Second * 1
@@ -84,27 +76,6 @@ func main() {
 	}
 	if val, ok := os.LookupEnv(outputPaths); ok {
 		cfg.OutputPaths = []string{val}
-	}
-	if val, ok := os.LookupEnv(ignoredProcesses); ok {
-		cfg.IgnoredProcesses = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(javaIgnoredArgs); ok {
-		cfg.IgnoredArguments.Java = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(dotnetIgnoredArgs); ok {
-		cfg.IgnoredArguments.DotNet = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(nodeIgnoredArgs); ok {
-		cfg.IgnoredArguments.Node = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(rubyIgnoredArgs); ok {
-		cfg.IgnoredArguments.Ruby = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(pythonIgnoredArgs); ok {
-		cfg.IgnoredArguments.Python = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(phpIgnoredArgs); ok {
-		cfg.IgnoredArguments.PHP = strings.Split(val, ",")
 	}
 	logger, err := preload_go.ConfigureLogger(cfg)
 	if err != nil {
