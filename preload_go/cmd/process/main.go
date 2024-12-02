@@ -14,15 +14,8 @@ import (
 )
 
 const (
-	debug             = "DD_APM_INSTRUMENTATION_DEBUG"
-	outputPaths       = "DD_APM_INSTRUMENTATION_OUTPUT_PATHS"
-	ignoredProcesses  = "DD_IGNORED_PROCESSES"
-	javaIgnoredArgs   = "DD_JAVA_IGNORED_ARGS"
-	dotnetIgnoredArgs = "DD_DOTNET_IGNORED_ARGS"
-	nodeIgnoredArgs   = "DD_NODE_IGNORED_ARGS"
-	rubyIgnoredArgs   = "DD_RUBY_IGNORED_ARGS"
-	pythonIgnoredArgs = "DD_PYTHON_IGNORED_ARGS"
-	phpIgnoredArgs    = "DD_PHP_IGNORED_ARGS"
+	debug       = "DD_APM_INSTRUMENTATION_DEBUG"
+	outputPaths = "DD_APM_INSTRUMENTATION_OUTPUT_PATHS"
 )
 
 const processMaxRunTime = time.Second * 1

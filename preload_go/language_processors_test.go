@@ -126,12 +126,6 @@ func TestIgnoreDotnet(t *testing.T) {
 			result: IgnoreTypeNone,
 		},
 		{
-			name:   "no_match_arg_ignore_by_user",
-			cmd:    "dotnet",
-			args:   []string{"dotnet", "run", "--", "-p", "build"},
-			result: IgnoreTypeNone,
-		},
-		{
 			name:      "no_ignore_binary_dll",
 			cmd:       "is_dot_net",
 			args:      []string{"testdata/dotnettest/binary_dll/is_dot_net"},
@@ -198,7 +192,7 @@ func TestIgnorePython(t *testing.T) {
 			result: IgnoreTypeNone,
 		},
 		{
-			name:   "match_nothing_by_user",
+			name:   "match_nothing_2",
 			cmd:    "python",
 			args:   []string{"python", "myscript.py", "arg1", "arg2", "arg3"},
 			result: IgnoreTypeNone,
@@ -265,12 +259,6 @@ func TestIgnoreRuby(t *testing.T) {
 			result: IgnoreTypeNone,
 		},
 		{
-			name:   "match_nothing_by_user",
-			cmd:    "ruby",
-			args:   []string{"ruby", "my_cat.rb", "test1", "test2"},
-			result: IgnoreTypeNone,
-		},
-		{
 			name:   "match_bundle_nothing",
 			cmd:    "bundle",
 			args:   []string{"bundle", "config", "build.pg", "--with-pg-config=/path/to/pg_config"},
@@ -299,12 +287,6 @@ func TestIgnorePHP(t *testing.T) {
 			name:   "match_nothing",
 			cmd:    "php",
 			args:   []string{"php", "-r", "echo 'hello';"},
-			result: IgnoreTypeNone,
-		},
-		{
-			name:   "match_nothing_by_user",
-			cmd:    "php",
-			args:   []string{"php", "myscript.php", "arg1", "arg2", "arg3"},
 			result: IgnoreTypeNone,
 		},
 	}

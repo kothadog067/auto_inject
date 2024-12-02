@@ -118,15 +118,6 @@ type LangProcessor interface {
 	Ignore(args []string, envs []string) IgnoreType
 }
 
-type IgnoredArguments struct {
-	Java   []string `yaml:"Java"`
-	DotNet []string `yaml:"DotNet"`
-	Python []string `yaml:"Python"`
-	Node   []string `yaml:"Node"`
-	Ruby   []string `yaml:"Ruby"`
-	PHP    []string `yaml:"PHP"`
-}
-
 type CommandLineEvaluator struct {
 	Logger           *zap.Logger
 	LangInterpretors []LangProcessor
