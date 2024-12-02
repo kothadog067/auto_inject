@@ -10,11 +10,28 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/hashicorp/go-version"
+
 	"github.com/datadog/preload_go/libraryrequirements"
 	"github.com/datadog/preload_go/telemetry"
 
 	"go.uber.org/zap"
 )
+
+type ProcessInfo struct {
+	FileName        string
+	Libc            libraryrequirements.LibC
+	Args            []string
+	Envs            []string
+	CmdlineLanguage CmdlineLanguage
+}
+
+type ProcessInfoResult struct {
+	Found         bool
+	EnvsToUpdate  []EnvVar
+	TelemetryTags []string
+	SendTelemetry func()
+}
 
 type MissingLanguageError struct {
 	Language string
@@ -29,8 +46,6 @@ type IgnoreType int
 const (
 	IgnoreTypeNone IgnoreType = iota
 	IgnoreTypeNotInstalled
-	IgnoreTypeUserProc
-	IgnoreTypeUserArg
 	IgnoreTypeBuiltin
 	IgnoreTypeBuiltinProc
 	IgnoreTypeAlreadyInstrumented
@@ -54,12 +69,15 @@ type IgnoreError struct {
 	Rule     string
 }
 
+type CmdlineLanguage struct {
+	Language string
+	Version  *version.Version
+}
+
 var (
 	ignoreTypeReason = map[IgnoreType]string{
 		IgnoreTypeNone:                    "",
 		IgnoreTypeNotInstalled:            "Not installed",
-		IgnoreTypeUserProc:                "Process on user-specified ignore list",
-		IgnoreTypeUserArg:                 "Argument on user-specified ignore list",
 		IgnoreTypeBuiltinArg:              "Argument on builtin ignore list",
 		IgnoreTypeBuiltin:                 "Builtin function",
 		IgnoreTypeBuiltinProc:             "Builtin function",
@@ -85,47 +103,36 @@ func (ie IgnoreError) Error() string {
 }
 
 type LangProcessor interface {
-	hasLibraryConfigurationSupport
-
 	// LanguageSupport returns a slice of environment variables that are needed to enable language support
-	LanguageSupport(pi ProcessInfo) ([]string, error)
+	LanguageSupport(pi ProcessInfo) ([]EnvVar, error)
 
 	// Name returns the name of the processor used for telemetry, identification, etc.
 	Name() string
 
 	// Returns true if the process is a match for this language
-	Match(props ConfigProps, pi ProcessInfo) bool
+	Match(exeFile string) bool
 
 	// InstallationLocation returns the location where the tracer library is installed on the host file system
 	InstallationLocation() string
 	Version() string
-	Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreType
-	GenerateDDService(args []string, envs []string) bool
-}
-
-type IgnoredArguments struct {
-	Java   []string `yaml:"Java"`
-	DotNet []string `yaml:"DotNet"`
-	Python []string `yaml:"Python"`
-	Node   []string `yaml:"Node"`
-	Ruby   []string `yaml:"Ruby"`
-	PHP    []string `yaml:"PHP"`
+	Ignore(args []string, envs []string) IgnoreType
 }
 
 type CommandLineEvaluator struct {
-	Logger     *zap.Logger
-	Processors []LangProcessor
-	IC         InjectConfig
-	tc         telemetry.Client
+	Logger           *zap.Logger
+	LangInterpretors []LangProcessor
+	BinaryMatcher    LangProcessor
+	IC               InjectConfig
+	tc               telemetry.Client
 }
 
 type InjectConfig struct {
-	IgnoredArguments     IgnoredArguments
-	InstallerPackagePath string
-	DebRpmPackagePath    string
-	ImmediateTelemetry   bool
-	TelemetryURL         *url.URL
-	Platform             Platform
+	InstallerPackagePath     string
+	DebRpmPackagePath        string
+	ImmediateTelemetry       bool
+	TelemetryURL             *url.URL
+	Platform                 Platform
+	ShortcutDefaultDenyLists bool
 }
 
 func (ic InjectConfig) findInstallationLocation(logger *zap.Logger,
@@ -176,80 +183,59 @@ func (ic InjectConfig) TelemetryClientConfig(logger *zap.Logger) telemetry.Clien
 	}
 }
 
-func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig) CommandLineEvaluator {
+func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig, cl CmdlineLanguage) CommandLineEvaluator {
 	tc := NewTelemetryClient(logger)
-	cle := CommandLineEvaluator{
-		Logger: logger,
-		Processors: []LangProcessor{
-			Java{logger, ic},
-			Node{logger, ic},
-			Python{logger, ic},
-			DotNet{logger, ic},
+	var interpretors []LangProcessor
+	switch cl.Language {
+	case "python":
+		interpretors = []LangProcessor{Python{logger, ic}}
+	case "nodejs":
+		interpretors = []LangProcessor{Node{logger, ic}}
+	case "jvm":
+		interpretors = []LangProcessor{Java{logger, ic}}
+	case "php":
+		interpretors = []LangProcessor{PHP{logger, ic}}
+	default:
+		interpretors = []LangProcessor{
 			Ruby{logger, ic},
-			PHP{logger, ic},
-			BuildPackJava{Java{logger, ic}},
-			PythonScript{Python{logger, ic}},
-			RubyScript{Ruby{logger, ic}},
-			DotNetBinary{DotNet{logger, ic}},
-			PHPScript{PHP{logger, ic}},
-		},
-		tc: tc,
-		IC: ic,
+			PHP{logger, ic}, // PHP Match() function covers case that are not detected in the preload library
+			DotNet{logger, ic},
+		}
+	}
+
+	cle := CommandLineEvaluator{
+		Logger:           logger,
+		LangInterpretors: interpretors,
+		BinaryMatcher:    DotNetBinary{DotNet{logger, ic}},
+		tc:               tc,
+		IC:               ic,
 	}
 	return cle
 }
 
-func matchProcessor(processors []LangProcessor, props ConfigProps, pi ProcessInfo) (LangProcessor, bool) {
-	for _, p := range processors {
-		if p.Match(props, pi) {
-			return p, true
-		}
+func (cle CommandLineEvaluator) matchLanguage(exeFile string) (LangProcessor, bool) {
+	if lp, ok := cle.matchInterpretor(exeFile); ok {
+		return lp, true
+	}
+	if cle.BinaryMatcher.Match(exeFile) {
+		return cle.BinaryMatcher, true
 	}
 	return nil, false
 }
 
-func UpdateEnvs(oldEnvs []string, newEnvs []string) []string {
-	retEnv := make([]string, len(oldEnvs))
-
-	// Keep track of the new envs that were updated in-place so that they aren't added again.
-	newEnvsAdded := make(map[string]bool, len(newEnvs))
-
-	for i, oldEnv := range oldEnvs {
-		retEnv[i] = oldEnv
-		for _, newEnv := range newEnvs {
-			newEnvName := strings.Split(newEnv, "=")[0]
-			if strings.HasPrefix(oldEnv, newEnvName) {
-				retEnv[i] = newEnv
-				newEnvsAdded[newEnvName] = true
-			}
+func (cle CommandLineEvaluator) matchInterpretor(exeFile string) (LangProcessor, bool) {
+	for _, lp := range cle.LangInterpretors {
+		if lp.Match(exeFile) {
+			return lp, true
 		}
 	}
-
-	// Add the new vars that haven't been seen yet.
-	for _, newEnv := range newEnvs {
-		if _, ok := newEnvsAdded[strings.Split(newEnv, "=")[0]]; !ok {
-			retEnv = append(retEnv, newEnv)
-		}
-	}
-	return retEnv
+	return nil, false
 }
 
 func (cle CommandLineEvaluator) FlushTelemetry(ctx context.Context) {
 	if err := cle.tc.Flush(ctx); err != nil {
 		cle.Logger.Error("error flushing telemetry", zap.Error(err))
 	}
-}
-
-type EnvError struct {
-	Reason error
-}
-
-func (ee EnvError) Error() string {
-	return fmt.Sprintf("error building env for library support: %v", ee.Reason)
-}
-
-func (ee EnvError) Unwrap() error {
-	return ee.Reason
 }
 
 type LanguageSupportError struct {
@@ -264,14 +250,8 @@ func (lse LanguageSupportError) Unwrap() error {
 	return lse.Reason
 }
 
-func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, pi ProcessInfo, config LibraryConfig) (res ProcessInfoResult, err error) {
-	info := telemetry.TelemetryInfo{
-		Si: telemetry.ServiceInfo{
-			Service: props.ServiceProps.ConfigKey,
-			Env:     props.Env,
-			Version: props.Version,
-		},
-	}
+func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, config LibraryConfig) (res ProcessInfoResult, err error) {
+	var info telemetry.TelemetryInfo
 	defer func() {
 		if err != nil {
 			if e := (IgnoreError{}); errors.As(err, &e) {
@@ -287,8 +267,6 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 				}
 			} else if e := (MissingLanguageError{}); errors.As(err, &e) {
 				cle.tc.Incr(info, "inject.skip", 1, []string{"reason:library_not_installed"})
-			} else if e := (EnvError{}); errors.As(err, &e) {
-				cle.tc.Incr(info, "inject.error", 1, []string{"reason:error_building_env"})
 			} else if e := (LanguageSupportError{}); errors.As(err, &e) {
 				// in this case, want more details
 				cle.tc.Incr(info, "inject.error", 1, []string{"reason:error_language_support_" + ToSnakeCase(e.Reason.Error())})
@@ -308,14 +286,17 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 		}
 	}()
 
-	// Try to detect the language based on the command line, environment and config.
-	lp, ok := matchProcessor(cle.Processors, props, pi)
-	if !ok {
-		cle.Logger.Debug("cannot detect language")
-		return ProcessInfoResult{
-			ProcessInfo: pi,
-			Found:       false,
-		}, nil
+	var lp LangProcessor
+	if pi.CmdlineLanguage.Language != "" && len(cle.LangInterpretors) == 1 {
+		cle.Logger.Debug("Language already known, skipping detection")
+		lp = cle.LangInterpretors[0]
+	} else {
+		detected, ok := cle.matchLanguage(pi.FileName)
+		if !ok {
+			cle.Logger.Debug("cannot detect language")
+			return ProcessInfoResult{}, nil
+		}
+		lp = detected
 	}
 
 	cle.Logger.Debug(fmt.Sprintf("%v processor matched", lp.Name()))
@@ -329,98 +310,52 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, props ConfigProps, 
 	// Check if the process should be ignored based on libraryrequirements
 	var successTags []string
 	requirements := libraryrequirements.ParseRequirementsForInstallationLocation(lp.InstallationLocation(), cle.Logger)
+	requireArgs := libraryrequirements.RequirementArgs{
+		FileName: pi.FileName,
+		Args:     pi.Args,
+		Envs:     pi.Envs,
+		Os:       libraryrequirements.OsInfo{OS: runtime.GOOS, Arch: runtime.GOARCH, Libc: pi.Libc},
+	}
 	if requirements != nil {
-		requireArgs := libraryrequirements.RequirementArgs{
-			FileName: pi.FileName,
-			Args:     pi.Args,
-			Envs:     pi.Envs,
-			Os:       libraryrequirements.OsInfo{OS: runtime.GOOS, Arch: runtime.GOARCH, Libc: pi.Libc},
-		}
-
 		if supported, rule := requirements.SupportedHost(requireArgs.Os); !supported {
 			return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: IgnoreTypeLibraryRequirementsHost, Rule: rule}
 		}
+	}
 
-		if ignore, rule := requirements.IgnoreCommand(requireArgs); ignore {
-			if requirements.OverrideAndForceInjection(pi.Envs) {
-				// If the customer explicitly wants to force injection, ignore the fact it's on the deny list
-				// and add the following tags to the inject telemetry (assuming we get that far)
-				successTags = []string{
-					"injection_forced:true",
-					"reason:" + ToSnakeCase(IgnoreTypeLibraryRequirementsDeny.Reason()),
-					"rule:" + ToSnakeCase(rule)}
-			} else {
-				return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: IgnoreTypeLibraryRequirementsDeny, Rule: rule}
+	if cle.IC.ShortcutDefaultDenyLists {
+		successTags = []string{"injection_forced:true", "reason:configurable_policies"}
+	} else {
+		if requirements != nil {
+			if ignore, rule := requirements.IgnoreCommand(requireArgs); ignore {
+				if overrideAndForceInjection(pi.Envs) {
+					// If the customer explicitly wants to force injection, ignore the fact it's on the deny list
+					// and add the following tags to the inject telemetry (assuming we get that far)
+					successTags = []string{
+						"injection_forced:true",
+						"reason:" + ToSnakeCase(IgnoreTypeLibraryRequirementsDeny.Reason()),
+						"rule:" + ToSnakeCase(rule)}
+				} else {
+					return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: IgnoreTypeLibraryRequirementsDeny, Rule: rule}
+				}
 			}
 		}
 	}
 
 	// Check if the process should be ignored
-	ff := pi.FindFile
-	if ff == nil {
-		ff = findFile
-	}
-	if ignoreType := lp.Ignore(pi.Args, pi.Envs, cle.IC.IgnoredArguments, ff); ignoreType != IgnoreTypeNone {
+	if ignoreType := lp.Ignore(pi.Args, pi.Envs); ignoreType != IgnoreTypeNone {
 		return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: ignoreType}
 	}
 
-	// remove the generated service name if we shouldn't generate one
-	if !lp.GenerateDDService(pi.Args, pi.Envs) {
-		props.ServiceProps.DDName = ""
-		props.ServiceNameGenerated = false
-	}
-
-	var cfgEnvs []string
-	cfgEnvs, err = config.Build(lp)
-	if err != nil {
-		cle.Logger.Debug("error building initial env", zap.Error(err))
-		return ProcessInfoResult{}, EnvError{Reason: err}
-	}
-
-	// add any found DD_ENV, DD_SERVICE, DD_VERSION
-	if props.ServiceProps.DDName != "" {
-		cfgEnvs = append(cfgEnvs, "DD_SERVICE="+props.ServiceProps.DDName)
-	}
-	if props.Env != "" {
-		cfgEnvs = append(cfgEnvs, "DD_ENV="+props.Env)
-	}
-	if props.Version != "" {
-		cfgEnvs = append(cfgEnvs, "DD_VERSION="+props.Version)
-	}
-
-	// add the DD_INJECTION_ENABLED env var
-	cfgEnvs = append(cfgEnvs, BuildDDInjectionEnabled(props))
-
-	lsEnvs, err := lp.LanguageSupport(pi)
+	cfgNewEnvs := config.Envs()
+	runtimeEnvs, err := lp.LanguageSupport(pi)
 	if err != nil {
 		return ProcessInfoResult{}, LanguageSupportError{Reason: err}
 	}
-
-	newEnvs := cle.buildOutEnvp(pi.Envs, cfgEnvs, lsEnvs)
 	return ProcessInfoResult{
-		ProcessInfo: ProcessInfo{
-			FileName: pi.FileName,
-			Args:     pi.Args,
-		},
 		Found:         true,
-		EnvsToUpdate:  newEnvs,
+		EnvsToUpdate:  cle.buildOutEnvp(pi.Envs, cfgNewEnvs, runtimeEnvs),
 		TelemetryTags: successTags,
 	}, nil
-}
-
-func BuildDDInjectionEnabled(props ConfigProps) string {
-	// possible things that can be specified here
-	// service_name
-	// tracer
-	// profiler (future, not implemented)
-	// asm (future, not implemented)
-	injected := make([]string, 0, 4)
-	// can't get this far without injecting the tracer
-	injected = append(injected, "tracer")
-	if props.ServiceNameGenerated {
-		injected = append(injected, "service_name")
-	}
-	return "DD_INJECTION_ENABLED=" + strings.Join(injected, ",")
 }
 
 // EnvVar is a key value pair for an environment variable
@@ -438,56 +373,30 @@ func EnvVarsToString(envVars []EnvVar) []string {
 	return result
 }
 
-func (cle CommandLineEvaluator) buildOutEnvp(exitingEnvp []string, cfgEnvs []string, injectEnvs []string) []EnvVar {
-	m := map[string]string{}
-	initialEnvs := map[string]string{}
-	var ddTags string
-	for _, v := range exitingEnvp {
-		key, value, _ := strings.Cut(v, "=")
-		if key == "DD_INJECTION_ENABLED" {
+func (cle CommandLineEvaluator) buildOutEnvp(processEnvs []string, cfgEnvs []EnvVar, runtimeInjectEnvs []EnvVar) []EnvVar {
+	outEnvp := make([]EnvVar, 0, len(processEnvs)+len(cfgEnvs)+len(runtimeInjectEnvs)+3)
+	outEnvp = append(outEnvp, runtimeInjectEnvs...)
+	outEnvp = append(outEnvp, EnvVar{Key: "DD_INJECTION_ENABLED", Value: "tracer"})
+	outEnvp = append(outEnvp, EnvVar{Key: "DD_TELEMETRY_FORWARDER_PATH", Value: os.Args[0]})
+	ddTags := EnvVar{Key: "DD_TAGS", Value: fmt.Sprintf("_dd.injection.mode:%s", cle.IC.Platform)}
+	for _, v := range processEnvs {
+		if !strings.HasPrefix(v, "DD_TAGS=") {
 			continue
 		}
-		// mark spans with a tag to indicate they were injected and how they were injected
-		if key == "DD_TAGS" {
-			ddTags = value
-		}
-		m[key] = value
-		initialEnvs[key] = value
+		ddTags.Value = mergeTags(ddTags.Value, v[len("DD_TAGS="):])
+		break
 	}
 
-	for _, v := range cfgEnvs {
-		key, value, _ := strings.Cut(v, "=")
-
-		if key == "DD_TAGS" {
-			ddTags = mergeTags(ddTags, value)
+	for _, cfgEnv := range cfgEnvs {
+		if cfgEnv.Key == "DD_TAGS" {
+			ddTags.Value = mergeTags(ddTags.Value, cfgEnv.Value)
+			continue
 		}
-
-		// Respect existing configuration values
-		if _, ok := m[key]; !ok {
-			m[key] = value
-		}
-	}
-	ddTags = mergeTags(ddTags, fmt.Sprintf("_dd.injection.mode:%s", cle.IC.Platform))
-	m["DD_TAGS"] = ddTags
-
-	for _, v := range injectEnvs {
-		key, value, _ := strings.Cut(v, "=")
-		m[key] = value
+		outEnvp = append(outEnvp, cfgEnv)
 	}
 
-	updatedVars := make([]EnvVar, 0, len(m))
-	for k, v := range m {
-		if v != initialEnvs[k] {
-			updatedVars = append(updatedVars, EnvVar{Key: k, Value: v})
-		}
-	}
-
-	// add the forwarder path to the environment to tell the library where to find us
-	// this is used for the library to reuse this process to submit telemetry before
-	// the library is fully initialized.
-	execName := os.Args[0]
-	updatedVars = append(updatedVars, EnvVar{Key: "DD_TELEMETRY_FORWARDER_PATH", Value: execName})
-	return updatedVars
+	outEnvp = append(outEnvp, ddTags)
+	return outEnvp
 }
 
 func mergeTags(tagsA, tagsB string) string {
@@ -497,7 +406,6 @@ func mergeTags(tagsA, tagsB string) string {
 	if tagsB == "" {
 		return tagsA
 	}
-
 	var sb strings.Builder
 	sb.Grow(len(tagsA) + len(tagsB) + 1)
 	sb.WriteString(tagsA)
@@ -521,46 +429,11 @@ func IsInstalled(path string) bool {
 	return false
 }
 
-/*
-With ENTRYPOINT UNSET
-With CMD SET TO: CMD [ "nodemon","index.js" ]
-node        | Args passed in to DoNothing: []string{"docker-entrypoint.sh", "nodemon", "index.js"}
-
-With ENTRYPOINT UNSET
-With CMD SET TO: CMD nodemon index.js
-node        | Args passed in to DoNothing: []string{"docker-entrypoint.sh", "/bin/sh", "-c", "nodemon index.js"}
-
-With ENTRYPOINT SET TO: ENTRYPOINT ["/usr/bin/dumb-init", "--"]
-With CMD SET TO: CMD nodemon index.js
-node        | Args passed in to DoNothing: []string{"/usr/bin/dumb-init", "--", "/bin/sh", "-c", "nodemon index.js"}
-
-With ENTRYPOINT SET TO: ENTRYPOINT ["/usr/bin/dumb-init", "--"]
-With CMD SET TO: CMD [ "nodemon","index.js" ]
-node        | Args passed in to DoNothing: []string{"/usr/bin/dumb-init", "--", "nodemon", "index.js"}
-
-
-With docker-compose command set to:
-    command: /home/apache-tomcat-9.0.63/bin/catalina.sh run
-No CMD or ENTRYPOINT set
-
-tomcat      | Args passed in to DoNothing: []string{"/home/apache-tomcat-9.0.63/bin/catalina.sh", "run"}
-(fall back to preload lib in this case...)
-
-With docker run --init:
-Args passed in to DoNothing: []string{"/sbin/docker-init", "--", "docker-entrypoint.sh", "nodemon", "index.js"}
-
-*/
-
-// need cases for different structures of Args
-/*
-	cases for first param:
-	- dumb-init
-	- tini
-	- sh
-	- bash
-	- env
-	- java
-	- dotnet
-	- python/python3
-	- node/nodemon
-*/
+func overrideAndForceInjection(envars []string) bool {
+	for _, envar := range envars {
+		if envar == "DD_INJECT_FORCE=1" || envar == "DD_INJECT_FORCE=true" {
+			return true
+		}
+	}
+	return false
+}

@@ -26,19 +26,26 @@ int main()
     while (1)
     {
         ssize_t bytes_read = read(output_file_fd, buf, sizeof(buf));
+        if (errno != 0)
+        {
+            perror("Error reading outputfile");
+        }
         if (bytes_read <= 0)
         {
             break;
         }
+
         ssize_t bytes_written = write(STDOUT_FILENO, buf, bytes_read);
+        if (errno != 0)
+        {
+            perror("Error writing output to stdout");
+        }
+
         if (bytes_written < bytes_read)
         {
             break;
         };
     };
-    if (errno != 0)
-    {
-        perror("Error copying output to stdout");
-    }
+
     return 0;
 }

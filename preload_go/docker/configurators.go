@@ -14,16 +14,10 @@ import (
 )
 
 var (
-	dsdMount = specs.Mount{
-		Destination: "/var/run/datadog/dsd.socket",
+	agentSocketDirMount = specs.Mount{
+		Destination: preload_go.SocketDirectory,
 		Type:        "none",
-		Source:      preload_go.DogstatsDSocketPath,
-		Options:     []string{"bind"},
-	}
-	unixDomainMount = specs.Mount{
-		Destination: "/var/run/datadog/apm.socket",
-		Type:        "none",
-		Source:      preload_go.UnixDomainSocketPath,
+		Source:      preload_go.SocketDirectory,
 		Options:     []string{"bind"},
 	}
 	ldSoPreloadMount = specs.Mount{
@@ -35,29 +29,12 @@ var (
 )
 
 type DefaultConfigurator struct {
-	Cfg               preload_go.InjectionConfig
-	Logger            *zap.Logger
-	CLE               preload_go.CommandLineEvaluator
-	ConfigPropsFinder preload_go.ConfigPropsFinder
+	Cfg    preload_go.InjectionConfig
+	Logger *zap.Logger
 }
 
-func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars []string, findFile preload_go.FileFinder) (ConfigUpdates, error) {
-	fileName := ""
-	if len(args) > 0 {
-		fileName = args[0]
-	}
-	pi := preload_go.ProcessInfo{
-		FileName:          fileName,
-		Args:              args,
-		Envs:              envVars,
-		FindFile:          findFile,
-		ServiceNameSource: d.Cfg.ServiceNameSource,
-	}
-	props, err := d.ConfigPropsFinder.FindEnvAndService(pi)
-	if err != nil {
-		return ConfigUpdates{}, err
-	}
-	return d.addInjectionToContainer(d.CLE.IC, props, envVars)
+func (d DefaultConfigurator) Config(ctx context.Context, args []string, envVars []string) (ConfigUpdates, error) {
+	return d.addInjectionToContainer(envVars)
 }
 
 // existsNoOpening uses os.Stat to check if a file exists.
@@ -90,7 +67,7 @@ func mkMount(path string) specs.Mount {
 	}
 }
 
-func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectConfig, props preload_go.ConfigProps, envVars []string) (ConfigUpdates, error) {
+func (d DefaultConfigurator) addInjectionToContainer(envVars []string) (ConfigUpdates, error) {
 	injectMounts := []specs.Mount{}
 	additionalEnvs := []string{}
 
@@ -101,29 +78,15 @@ func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectConfig,
 	injectMounts = append(injectMounts, ldSoPreloadMount)
 	additionalEnvs = append(additionalEnvs, prepareLDPreloadVar(envVars))
 
-	// TODO: these shouldn't be mounted here because they're mounted in addTracingToContainer
-	// add a mount for the old deb and rpm paths if it exists
-	if d.existsNoOpening(ic.DebRpmPackagePath) {
-		injectMounts = append(injectMounts, mkMount(ic.DebRpmPackagePath))
-	}
-
 	// add a mount for the installer libraries if they exist
-	if d.existsNoOpening(ic.InstallerPackagePath) {
-		injectMounts = append(injectMounts, mkMount(ic.InstallerPackagePath))
+	if d.existsNoOpening(preload_go.DatadogInstallerBase) {
+		injectMounts = append(injectMounts, mkMount(preload_go.DatadogInstallerBase))
 	}
-	// add a mount & env var for the unix domain socket if it exists
-	// as it may be in a different location than the apmMount
-	if d.existsNoOpening(preload_go.UnixDomainSocketPath) {
-		injectMounts = append(injectMounts, unixDomainMount)
+	// add a mount for the unix domain socket directory if it exists
+	if d.existsNoOpening(agentSocketDirMount.Source) {
+		injectMounts = append(injectMounts, agentSocketDirMount)
 	} else {
-		d.Logger.Debug("no unix domain socket at " + preload_go.UnixDomainSocketPath + " not mounting")
-	}
-	// add a mount & env var for the dsd socket if it exists
-	// (won't exist for agent container or for a misconfigured agent)
-	if d.existsNoOpening(preload_go.DogstatsDSocketPath) {
-		injectMounts = append(injectMounts, dsdMount)
-	} else {
-		d.Logger.Debug("no dsd socket at " + preload_go.DogstatsDSocketPath + " not mounting")
+		d.Logger.Debug("no agent socket directory at " + agentSocketDirMount.Source + " not mounting")
 	}
 
 	if d.existsNoOpening(preload_go.LegacyLibraryConfigPath) {
@@ -134,11 +97,7 @@ func (d DefaultConfigurator) addInjectionToContainer(ic preload_go.InjectConfig,
 		fmt.Sprintf("DD_INJECT_SENDER_TYPE=%s", preload_go.PlatformDocker),
 		fmt.Sprintf("DD_APM_INSTRUMENTATION_DEBUG=%v", strings.EqualFold(d.Cfg.LogLevel, "debug")),
 		fmt.Sprintf("DD_APM_INSTRUMENTATION_OUTPUT_PATHS=%s", strings.Join(d.Cfg.OutputPaths, ",")),
-		// if we're not generating the service name on the image, don't generate it via the injector in the container
-		fmt.Sprintf("DD_GENERATE_DD_SERVICE=%v", d.Cfg.GenerateDDService),
 	}...)
-
-	additionalEnvs = append(additionalEnvs, maybeAddVars(props, envVars)...)
 
 	// the context that auto_inject_runc runs in means it doesn't see the local machine's
 	// env var, but it can read /etc/environment
@@ -171,35 +130,6 @@ func prepareLDPreloadVar(vars []string) string {
 		return fmt.Sprintf("LD_PRELOAD=%s", launcherPath)
 	}
 	return fmt.Sprintf("LD_PRELOAD=%s", strings.Join([]string{ldPreloadVar, launcherPath}, ":"))
-}
-
-func maybeAddVars(props preload_go.ConfigProps, vars []string) []string {
-	var hasEnv, hasService, hasVersion bool
-	for _, v := range vars {
-		if strings.HasPrefix(v, "DD_ENV=") {
-			hasEnv = true
-		}
-		if strings.HasPrefix(v, "DD_SERVICE=") {
-			hasService = true
-		}
-		if strings.HasPrefix(v, "DD_VERSION=") {
-			hasVersion = true
-		}
-	}
-	var out []string
-	if !hasEnv && props.Env != "" {
-		out = append(out, "DD_ENV="+props.Env)
-	}
-	if !hasService && props.ServiceProps.DDName != "" && len(props.ServiceProps.Names) == 0 {
-		out = append(out, "DD_SERVICE="+props.ServiceProps.DDName)
-	}
-	if !hasVersion && props.Version != "" {
-		out = append(out, "DD_VERSION="+props.Version)
-	}
-	if props.ServiceNameGenerated {
-		out = append(out, preload_go.BuildDDInjectionEnabled(props))
-	}
-	return out
 }
 
 func (d DefaultConfigurator) readEtcEnv() string {

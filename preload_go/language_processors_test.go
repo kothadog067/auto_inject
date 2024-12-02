@@ -2,15 +2,17 @@ package preload_go
 
 import (
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/go-version"
+
 	"github.com/datadog/preload_go/libraryrequirements"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"go.uber.org/zap"
 
@@ -35,359 +37,63 @@ func Test_LangPanics(t *testing.T) {
 				}
 			}()
 
-			_ = p.Ignore(nil, nil, IgnoredArguments{}, func(string) (io.ReadCloser, bool) {
-				return nil, false
-			})
+			_ = p.Ignore(nil, nil)
 
 		})
 	}
-}
-
-func Test_buildTraceHeaderTags(t *testing.T) {
-	data := []struct {
-		name string
-		in   []TracingHeaderTagEntry
-		out  string
-	}{
-		{
-			name: "empty",
-			in:   []TracingHeaderTagEntry{},
-			out:  "",
-		},
-		{
-			name: "one",
-			in: []TracingHeaderTagEntry{
-				{
-					Header:  "HEADER1",
-					TagName: "tag1",
-				},
-			},
-			out: "HEADER1:tag1",
-		},
-		{
-			name: "two",
-			in: []TracingHeaderTagEntry{
-				{
-					Header:  "HEADER1",
-					TagName: "tag1",
-				},
-				{
-					Header:  "HEADER2",
-					TagName: "tag2",
-				},
-			},
-			out: "HEADER1:tag1, HEADER2:tag2",
-		},
-	}
-	for _, d := range data {
-		t.Run(d.name, func(t *testing.T) {
-			result := buildTraceHeaderTags(d.in)
-			if diff := cmp.Diff(result, d.out); diff != "" {
-				t.Error(diff)
-			}
-		})
-	}
-}
-
-func Test_buildTraceServiceMapping(t *testing.T) {
-	data := []struct {
-		name string
-		in   []TracingServiceMapEntry
-		out  string
-	}{
-		{
-			name: "empty",
-			in:   []TracingServiceMapEntry{},
-			out:  "",
-		},
-		{
-			name: "one",
-			in: []TracingServiceMapEntry{
-				{
-					FromKey: "service1",
-					ToName:  "new_name1",
-				},
-			},
-			out: "service1:new_name1",
-		},
-		{
-			name: "two",
-			in: []TracingServiceMapEntry{
-				{
-					FromKey: "service1",
-					ToName:  "new_name1",
-				},
-				{
-					FromKey: "service2",
-					ToName:  "new_name2",
-				},
-			},
-			out: "service1:new_name1, service2:new_name2",
-		},
-	}
-	for _, d := range data {
-		t.Run(d.name, func(t *testing.T) {
-			result := buildTraceServiceMapping(d.in)
-			if diff := cmp.Diff(result, d.out); diff != "" {
-				t.Error(diff)
-			}
-		})
-	}
-}
-
-func TestBuildPackJava_Match(t *testing.T) {
-	bpj := BuildPackJava{Java{logger: zap.NewNop()}}
-	data := []struct {
-		name     string
-		props    ConfigProps
-		expected bool
-	}{
-		{
-			name: "works",
-			props: ConfigProps{
-				Env:          "",
-				ServiceProps: ServiceProps{},
-				Version:      "",
-				ContainerProps: ContainerProps{
-					Labels: map[string]string{
-						"io.buildpacks.build.metadata": `{"buildpacks":[{"id":"paketo-buildpacks/ca-certificates","version":"3.6.0","homepage":"https://github.com/paketo-buildpacks/ca-certificates"},{"id":"paketo-buildpacks/bellsoft-liberica","version":"9.11.0","homepage":"https://github.com/paketo-buildpacks/bellsoft-liberica"},{"id":"paketo-buildpacks/syft","version":"1.26.0","homepage":"https://github.com/paketo-buildpacks/syft"},{"id":"paketo-buildpacks/executable-jar","version":"6.6.2","homepage":"https://github.com/paketo-buildpacks/executable-jar"},{"id":"paketo-buildpacks/dist-zip","version":"5.5.2","homepage":"https://github.com/paketo-buildpacks/dist-zip"},{"id":"paketo-buildpacks/spring-boot","version":"5.23.0","homepage":"https://github.com/paketo-buildpacks/spring-boot"}],"launcher":{"version":"0.16.0","source":{"git":{"repository":"github.com/buildpacks/lifecycle","commit":"1398dfa3"}}},"processes":[{"type":"executable-jar","command":"java","args":["org.springframework.boot.loader.JarLauncher"],"direct":true,"buildpackID":"paketo-buildpacks/executable-jar"},{"type":"task","command":"java","args":["org.springframework.boot.loader.JarLauncher"],"direct":true,"buildpackID":"paketo-buildpacks/executable-jar"},{"type":"web","command":"java","args":["org.springframework.boot.loader.JarLauncher"],"direct":true,"buildpackID":"paketo-buildpacks/executable-jar"}],"buildpack-default-process-type":"web"}`,
-					},
-				},
-			},
-			expected: true,
-		},
-		{
-			name: "missing",
-			props: ConfigProps{
-				Env:          "",
-				ServiceProps: ServiceProps{},
-				Version:      "",
-				ContainerProps: ContainerProps{
-					Labels: map[string]string{},
-				},
-			},
-			expected: false,
-		},
-		{
-			name: "bad_json",
-			props: ConfigProps{
-				Env:          "",
-				ServiceProps: ServiceProps{},
-				Version:      "",
-				ContainerProps: ContainerProps{
-					Labels: map[string]string{
-						"io.buildpacks.build.metadata": `{"buildpac`,
-					},
-				},
-			},
-			expected: false,
-		},
-	}
-	for _, d := range data {
-		t.Run(d.name, func(t *testing.T) {
-			result := bpj.Match(d.props, ProcessInfo{})
-			if result != d.expected {
-				t.Error("expected", d.expected, "got", result)
-			}
-		})
-	}
-}
-
-func TestBuildPackJava_LanguageSupport(t *testing.T) {
-	ic := InjectConfig{DebRpmPackagePath: "/opt/datadog/apm/library"}
-	bpj := BuildPackJava{Java{logger: zap.NewNop(), ic: ic}}
-	env, _ := bpj.LanguageSupport(ProcessInfo{Envs: []string{}})
-	if diff := cmp.Diff(env, []string{
-		"JAVA_TOOL_OPTIONS=-javaagent:/opt/datadog/apm/library/java/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\"",
-	}); diff != "" {
-		t.Error(diff)
-	}
-}
-
-func TestPythonScript_Match(t *testing.T) {
-	ps := PythonScript{}
-	data := []struct {
-		name   string
-		inFile string
-		match  bool
-	}{
-		{
-			name:   "gunicorn",
-			inFile: "testdata/match/gunicorn",
-			match:  true,
-		},
-		{
-			name:   "tiny",
-			inFile: "testdata/match/python_script",
-			match:  true,
-		},
-		{
-			name:   "ruby",
-			inFile: "testdata/match/ruby_script",
-			match:  false,
-		},
-		{
-			name:   "not_script",
-			inFile: "testdata/match/sample",
-			match:  false,
-		},
-		{
-			name:   "no_file",
-			inFile: "testdata/match/no_file",
-			match:  false,
-		},
-	}
-	for _, d := range data {
-		t.Run(d.name, func(t *testing.T) {
-			match := ps.Match(ConfigProps{}, ProcessInfo{
-				FileName: d.inFile,
-				Args:     nil,
-				Envs:     nil,
-			})
-			if match != d.match {
-				t.Errorf("expected %v, got %v", d.match, match)
-			}
-		})
-	}
-}
-
-func TestPHPScript_Match(t *testing.T) {
-	ps := PHPScript{}
-	data := []struct {
-		name   string
-		inFile string
-		match  bool
-	}{
-		{
-			name:   "gunicorn",
-			inFile: "testdata/match/gunicorn",
-			match:  false,
-		},
-		{
-			name:   "tiny",
-			inFile: "testdata/match/python_script",
-			match:  false,
-		},
-		{
-			name:   "ruby",
-			inFile: "testdata/match/ruby_script",
-			match:  false,
-		},
-		{
-			name:   "not_script",
-			inFile: "testdata/match/sample",
-			match:  false,
-		},
-		{
-			name:   "no_file",
-			inFile: "testdata/match/no_file",
-			match:  false,
-		},
-		{
-			name:   "php",
-			inFile: "testdata/match/php_script",
-			match:  true,
-		},
-	}
-	for _, d := range data {
-		t.Run(d.name, func(t *testing.T) {
-			match := ps.Match(ConfigProps{}, ProcessInfo{
-				FileName: d.inFile,
-				Args:     nil,
-				Envs:     nil,
-			})
-			if match != d.match {
-				t.Errorf("expected %v, got %v", d.match, match)
-			}
-		})
-	}
-}
-
-func stubFindFile(string) (io.ReadCloser, bool) {
-	return nil, false
 }
 
 func TestIgnoreJava(t *testing.T) {
 	bpj := Java{logger: zap.NewNop()}
 	data := []struct {
-		name              string
-		cmd               string
-		args              []string
-		java_ignored_args []string
-		result            IgnoreType
+		name   string
+		cmd    string
+		args   []string
+		result IgnoreType
 	}{
 		{
-			name:              "match_ignore_builtIn",
-			cmd:               "/usr/local/bin/java",
-			args:              []string{"java", "-version"},
-			java_ignored_args: []string{},
-			result:            IgnoreTypeBuiltinArg,
+			name:   "match_ignore_builtIn",
+			cmd:    "/usr/local/bin/java",
+			args:   []string{"java", "-version"},
+			result: IgnoreTypeBuiltinArg,
 		},
 		{
-			name:              "match_nothing",
-			cmd:               "/usr/local/bin/java",
-			args:              []string{"java", "-jar", "Foo.jar"},
-			java_ignored_args: []string{},
-			result:            IgnoreTypeNone,
-		},
-		{
-			name:              "match_ignore_by_user_args",
-			cmd:               "/usr/local/bin/java",
-			args:              []string{"java", "-DTEST=1", "-jar", "Foo.jar"},
-			java_ignored_args: []string{"-DTEST=2", "-DTEST=1"},
-			result:            IgnoreTypeUserArg,
-		},
-		{
-			name:              "match_nothing_by_user_args",
-			cmd:               "/usr/local/bin/java",
-			args:              []string{"java", "-DTEST=1", "-jar", "Foo.jar"},
-			java_ignored_args: []string{"-DTEST=2", "-DTEST=11"},
-			result:            IgnoreTypeNone,
+			name:   "match_nothing",
+			cmd:    "/usr/local/bin/java",
+			args:   []string{"java", "-jar", "Foo.jar"},
+			result: IgnoreTypeNone,
 		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Java: d.java_ignored_args}, stubFindFile)
+			result := bpj.Ignore(d.args, []string{""})
 			if diff := cmp.Diff(result, d.result); diff != "" {
 				t.Error(diff)
 			}
 		})
-	}
-}
-
-func dotNetTestFindFileBuilder(directory string) func(string) (io.ReadCloser, bool) {
-	return func(name string) (io.ReadCloser, bool) {
-		f, err := os.Open("testdata/dotnettest/" + directory + "/" + name)
-		if err != nil {
-			return nil, false
-		}
-		return f, true
-
 	}
 }
 
 func TestMatchDotNetBinary(t *testing.T) {
 	bpj := DotNetBinary{}
 	data := []struct {
-		name      string
-		file      string
-		directory string
-		result    bool
+		name        string
+		file        string
+		fileContent string
+		result      bool
 	}{
-		{name: "is_dot_net", file: "is_dot_net", directory: "binary_only", result: true},
-		{name: "is_not_dot_net", file: "is_not_dot_net", directory: "not_dot_net", result: false},
+		{name: "is_dot_net", file: "is_dot_net", fileContent: "aaaDOTNET_ROOTbbb", result: true},
+		{name: "is_not_dot_net", file: "is_not_dot_net", fileContent: "not_dotnet", result: false},
 	}
+	testDir := t.TempDir()
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := bpj.Match(ConfigProps{}, ProcessInfo{
-				FileName: d.file,
-				Args:     nil,
-				Envs:     nil,
-				FindFile: dotNetTestFindFileBuilder(d.directory),
-			})
-			if diff := cmp.Diff(result, d.result); diff != "" {
-				t.Error(diff)
-			}
+			file := filepath.Join(testDir, d.file)
+			err := os.WriteFile(file, []byte(d.fileContent), 0644)
+			require.NoError(t, err)
+
+			result := bpj.Match(file)
+			assert.Equal(t, d.result, result)
 		})
 	}
 }
@@ -395,12 +101,11 @@ func TestMatchDotNetBinary(t *testing.T) {
 func TestIgnoreDotnet(t *testing.T) {
 	bpj := DotNet{}
 	data := []struct {
-		name              string
-		cmd               string
-		args              []string
-		dotnetIgnoredArgs []string
-		directory         string
-		result            IgnoreType
+		name      string
+		cmd       string
+		args      []string
+		directory string
+		result    IgnoreType
 	}{
 		{
 			name:   "match_builtin_ignore",
@@ -421,89 +126,53 @@ func TestIgnoreDotnet(t *testing.T) {
 			result: IgnoreTypeNone,
 		},
 		{
-			name:              "match_arg_ignore_by_user",
-			cmd:               "dotnet",
-			args:              []string{"dotnet", "run", "--", "-p", "build"},
-			dotnetIgnoredArgs: []string{"build"},
-			result:            IgnoreTypeUserArg,
-		},
-		{
-			name:              "no_match_arg_ignore_by_user",
-			cmd:               "dotnet",
-			args:              []string{"dotnet", "run", "--", "-p", "build"},
-			dotnetIgnoredArgs: []string{"builds"},
-			result:            IgnoreTypeNone,
-		},
-		{
-			name:              "match_arg_ignore_by_user2",
-			cmd:               "dotnet",
-			args:              []string{"dotnet", "run", "--", "-p", "/Users/user/Pictures"},
-			dotnetIgnoredArgs: []string{"/Users/user/Pictures"},
-			result:            IgnoreTypeUserArg,
-		},
-		{
-			name:              "match_arg_ignore_by_user3",
-			cmd:               "dotnet",
-			args:              []string{"dotnet", "run", "/MySetting:SomeValue=123"},
-			dotnetIgnoredArgs: []string{"/MySetting:SomeValue=123"},
-			result:            IgnoreTypeUserArg,
-		},
-		{
 			name:      "no_ignore_binary_dll",
 			cmd:       "is_dot_net",
-			args:      []string{"is_dot_net"},
+			args:      []string{"testdata/dotnettest/binary_dll/is_dot_net"},
 			directory: "binary_dll",
 			result:    IgnoreTypeNone,
 		},
 		{
-			name:      "ignore_binary_dll_instrumented",
-			cmd:       "is_dot_net",
-			args:      []string{"is_dot_net"},
-			directory: "binary_dll_instrumented",
-			result:    IgnoreTypeAlreadyInstrumented,
+			name:   "ignore_binary_dll_instrumented",
+			cmd:    "is_dot_net",
+			args:   []string{"testdata/dotnettest/binary_dll_instrumented/is_dot_net"},
+			result: IgnoreTypeAlreadyInstrumented,
 		},
 		{
-			name:      "ignore_binary_dll_instrumented_dd",
-			cmd:       "is_dot_net",
-			args:      []string{"is_dot_net"},
-			directory: "binary_dll_instrumented_dd",
-			result:    IgnoreTypeAlreadyInstrumented,
+			name:   "ignore_binary_dll_instrumented_dd",
+			cmd:    "is_dot_net",
+			args:   []string{"testdata/dotnettest/binary_dll_instrumented_dd/is_dot_net"},
+			result: IgnoreTypeAlreadyInstrumented,
 		},
 		{
-			name:      "no_ignore_binary_only",
-			cmd:       "is_dot_net",
-			args:      []string{"is_dot_net"},
-			directory: "binary_only",
-			result:    IgnoreTypeNone,
+			name:   "no_ignore_binary_only",
+			cmd:    "is_dot_net",
+			args:   []string{"testdata/dotnettest/binary_only/is_dot_net"},
+			result: IgnoreTypeNone,
 		},
 		{
-			name:      "ignore_binary_only_instrumented",
-			cmd:       "is_dot_net_instrumented",
-			args:      []string{"is_dot_net_instrumented"},
-			directory: "binary_only_instrumented",
-			result:    IgnoreTypeAlreadyInstrumented,
+			name:   "ignore_binary_only_instrumented",
+			cmd:    "is_dot_net_instrumented",
+			args:   []string{"testdata/dotnettest/binary_only_instrumented/is_dot_net_instrumented"},
+			result: IgnoreTypeAlreadyInstrumented,
 		},
 		{
-			name:      "no_ignore_dotnet_launcher",
-			cmd:       "dotnet",
-			args:      []string{"dotnet", "is_dot_net.dll"},
-			directory: "dotnet_launcher",
-			result:    IgnoreTypeNone,
+			name:   "no_ignore_dotnet_launcher",
+			cmd:    "dotnet",
+			args:   []string{"dotnet", "testdata/dotnettest/dotnet_launcher/is_dot_net.dll"},
+			result: IgnoreTypeNone,
 		},
 		{
-			name:      "ignore_dotnet_launcher_instrumented",
-			cmd:       "dotnet",
-			args:      []string{"dotnet", "is_dot_net.dll"},
-			directory: "dotnet_launcher_instrumented",
-			result:    IgnoreTypeAlreadyInstrumented,
+			name:   "ignore_dotnet_launcher_instrumented",
+			cmd:    "dotnet",
+			args:   []string{"dotnet", "testdata/dotnettest/dotnet_launcher_instrumented/is_dot_net.dll"},
+			result: IgnoreTypeAlreadyInstrumented,
 		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{DotNet: d.dotnetIgnoredArgs}, dotNetTestFindFileBuilder(d.directory))
-			if diff := cmp.Diff(result, d.result); diff != "" {
-				t.Error(diff)
-			}
+			result := bpj.Ignore(d.args, []string{""})
+			assert.Equal(t, d.result, result)
 		})
 	}
 }
@@ -511,11 +180,10 @@ func TestIgnoreDotnet(t *testing.T) {
 func TestIgnorePython(t *testing.T) {
 	bpj := Python{}
 	data := []struct {
-		name                string
-		cmd                 string
-		args                []string
-		python_ignored_args []string
-		result              IgnoreType
+		name   string
+		cmd    string
+		args   []string
+		result IgnoreType
 	}{
 		{
 			name:   "match_nothing",
@@ -524,39 +192,10 @@ func TestIgnorePython(t *testing.T) {
 			result: IgnoreTypeNone,
 		},
 		{
-			name:                "match_ignore",
-			cmd:                 "python",
-			args:                []string{"python", "myscript.py", "arg1", "arg2", "arg3"},
-			python_ignored_args: []string{"arg1", "arg33", "arg55"},
-			result:              IgnoreTypeUserArg,
-		},
-		{
-			name:                "match_ignore_python2",
-			cmd:                 "python2",
-			args:                []string{"python2", "myscript.py", "arg1", "arg2", "arg3"},
-			python_ignored_args: []string{"arg1", "arg33", "arg55"},
-			result:              IgnoreTypeUserArg,
-		},
-		{
-			name:                "match_ignore_python3",
-			cmd:                 "python3",
-			args:                []string{"python3", "myscript.py", "arg1", "arg2", "arg3"},
-			python_ignored_args: []string{"arg1", "arg33", "arg55"},
-			result:              IgnoreTypeUserArg,
-		},
-		{
-			name:                "match_nothing_by_user",
-			cmd:                 "python",
-			args:                []string{"python", "myscript.py", "arg1", "arg2", "arg3"},
-			python_ignored_args: []string{"arg11", "arg33", "arg55"},
-			result:              IgnoreTypeNone,
-		},
-		{
-			name:                "match_ignore_2",
-			cmd:                 "python",
-			args:                []string{"python", "myscript.py", "--help"},
-			python_ignored_args: []string{"--help"},
-			result:              IgnoreTypeUserArg,
+			name:   "match_nothing_2",
+			cmd:    "python",
+			args:   []string{"python", "myscript.py", "arg1", "arg2", "arg3"},
+			result: IgnoreTypeNone,
 		},
 		{
 			name:   "ignore_ansible",
@@ -567,7 +206,7 @@ func TestIgnorePython(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Python: d.python_ignored_args}, stubFindFile)
+			result := bpj.Ignore(d.args, []string{""})
 			if diff := cmp.Diff(result, d.result); diff != "" {
 				t.Error(diff)
 			}
@@ -578,11 +217,10 @@ func TestIgnorePython(t *testing.T) {
 func TestIgnoreNodejs(t *testing.T) {
 	bpj := Node{logger: zap.NewNop()}
 	data := []struct {
-		name              string
-		cmd               string
-		args              []string
-		node_ignored_args []string
-		result            IgnoreType
+		name   string
+		cmd    string
+		args   []string
+		result IgnoreType
 	}{
 		{
 			name:   "match_nothing",
@@ -590,31 +228,10 @@ func TestIgnoreNodejs(t *testing.T) {
 			args:   []string{"node", "example.js", "-a", "-b", "-c"},
 			result: IgnoreTypeNone,
 		},
-		{
-			name:              "match_ignore_by_user",
-			cmd:               "node",
-			args:              []string{"node", "example.js", "-a", "-b", "-c"},
-			node_ignored_args: []string{"-c"},
-			result:            IgnoreTypeUserArg,
-		},
-		{
-			name:              "match_ignore_by_user_2",
-			cmd:               "node",
-			args:              []string{"node", "example.js", "-a", "-b", "-c"},
-			node_ignored_args: []string{"-a", "-b", "-c", "-d"},
-			result:            IgnoreTypeUserArg,
-		},
-		{
-			name:              "match_nothing_by_user",
-			cmd:               "node",
-			args:              []string{"node", "example.js", "-a", "-b", "-c"},
-			node_ignored_args: []string{"-w", "-x", "-y", "-z"},
-			result:            IgnoreTypeNone,
-		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Node: d.node_ignored_args}, stubFindFile)
+			result := bpj.Ignore(d.args, []string{""})
 			if diff := cmp.Diff(result, d.result); diff != "" {
 				t.Error(diff)
 			}
@@ -624,11 +241,10 @@ func TestIgnoreNodejs(t *testing.T) {
 func TestIgnoreRuby(t *testing.T) {
 	bpj := Ruby{logger: zap.NewNop()}
 	data := []struct {
-		name              string
-		cmd               string
-		args              []string
-		ruby_ignored_args []string
-		result            IgnoreType
+		name   string
+		cmd    string
+		args   []string
+		result IgnoreType
 	}{
 		{
 			name:   "match_nothing",
@@ -643,45 +259,15 @@ func TestIgnoreRuby(t *testing.T) {
 			result: IgnoreTypeNone,
 		},
 		{
-			name:              "match_ignore_by_user",
-			cmd:               "ruby",
-			args:              []string{"ruby", "my_cat.rb", "test1", "test2"},
-			ruby_ignored_args: []string{"test2"},
-			result:            IgnoreTypeUserArg,
-		},
-		{
-			name:              "match_nothing_by_user",
-			cmd:               "ruby",
-			args:              []string{"ruby", "my_cat.rb", "test1", "test2"},
-			ruby_ignored_args: []string{"test22"},
-			result:            IgnoreTypeNone,
-		},
-
-		{
-			name:              "match_ignore_by_user_1",
-			cmd:               "ruby",
-			args:              []string{"ruby", "names.rb", "--name", "pepe"},
-			ruby_ignored_args: []string{"--name"},
-			result:            IgnoreTypeUserArg,
-		},
-		{
-			name:              "match_bundle_nothing",
-			cmd:               "bundle",
-			args:              []string{"bundle", "config", "build.pg", "--with-pg-config=/path/to/pg_config"},
-			ruby_ignored_args: []string{"test2"},
-			result:            IgnoreTypeNone,
-		},
-		{
-			name:              "match_bundle_ignore",
-			cmd:               "bundle",
-			args:              []string{"bundle", "config", "build.pg", "--with-pg-config=/path/to/pg_config"},
-			ruby_ignored_args: []string{"--with-pg-config=/path/to/pg_config"},
-			result:            IgnoreTypeUserArg,
+			name:   "match_bundle_nothing",
+			cmd:    "bundle",
+			args:   []string{"bundle", "config", "build.pg", "--with-pg-config=/path/to/pg_config"},
+			result: IgnoreTypeNone,
 		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{Ruby: d.ruby_ignored_args}, stubFindFile)
+			result := bpj.Ignore(d.args, []string{""})
 			if diff := cmp.Diff(result, d.result); diff != "" {
 				t.Error(diff)
 			}
@@ -692,11 +278,10 @@ func TestIgnoreRuby(t *testing.T) {
 func TestIgnorePHP(t *testing.T) {
 	bpj := PHP{}
 	data := []struct {
-		name             string
-		cmd              string
-		args             []string
-		php_ignored_args []string
-		result           IgnoreType
+		name   string
+		cmd    string
+		args   []string
+		result IgnoreType
 	}{
 		{
 			name:   "match_nothing",
@@ -704,45 +289,10 @@ func TestIgnorePHP(t *testing.T) {
 			args:   []string{"php", "-r", "echo 'hello';"},
 			result: IgnoreTypeNone,
 		},
-		{
-			name:             "match_ignore",
-			cmd:              "php",
-			args:             []string{"php", "myscript.php", "arg1", "arg2", "arg3"},
-			php_ignored_args: []string{"arg1", "arg33", "arg55"},
-			result:           IgnoreTypeUserArg,
-		},
-		{
-			name:             "match_ignore_php7",
-			cmd:              "php7",
-			args:             []string{"php7", "myscript.php", "arg1", "arg2", "arg3"},
-			php_ignored_args: []string{"arg1", "arg33", "arg55"},
-			result:           IgnoreTypeUserArg,
-		},
-		{
-			name:             "match_ignore_php8",
-			cmd:              "php8",
-			args:             []string{"php8", "myscript.php", "arg1", "arg2", "arg3"},
-			php_ignored_args: []string{"arg1", "arg33", "arg55"},
-			result:           IgnoreTypeUserArg,
-		},
-		{
-			name:             "match_nothing_by_user",
-			cmd:              "php",
-			args:             []string{"php", "myscript.php", "arg1", "arg2", "arg3"},
-			php_ignored_args: []string{"arg11", "arg33", "arg55"},
-			result:           IgnoreTypeNone,
-		},
-		{
-			name:             "match_ignore_2",
-			cmd:              "php",
-			args:             []string{"php", "myscript.php", "--help"},
-			php_ignored_args: []string{"--help"},
-			result:           IgnoreTypeUserArg,
-		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := bpj.Ignore(d.args, []string{""}, IgnoredArguments{PHP: d.php_ignored_args}, stubFindFile)
+			result := bpj.Ignore(d.args, []string{""})
 			if diff := cmp.Diff(result, d.result); diff != "" {
 				t.Error(diff)
 			}
@@ -794,7 +344,7 @@ func TestNodeIgnore(t *testing.T) {
 	n := Node{logger: zap.NewNop()}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := n.Ignore(nil, d.env, IgnoredArguments{}, stubFindFile)
+			result := n.Ignore(nil, d.env)
 			if d.result != result {
 				t.Errorf("expected %v, got %v", d.result, result)
 			}
@@ -807,14 +357,13 @@ func Test_mergedEnvVars(t *testing.T) {
 		name    string
 		envs    []string
 		toMerge []envValMerge
-		result  []string
+		result  []EnvVar
 		err     error
 	}{
 		{
 			name:    "empty",
 			envs:    []string{},
 			toMerge: []envValMerge{},
-			result:  []string{},
 		},
 		{
 			name: "single merge",
@@ -826,7 +375,7 @@ func Test_mergedEnvVars(t *testing.T) {
 					Sep:  ":",
 				},
 			},
-			result: []string{"FOO=BAR:BAZ"},
+			result: []EnvVar{EnvVar{Key: "FOO", Value: "BAR:BAZ"}},
 		},
 		{
 			name: "double merge",
@@ -843,43 +392,7 @@ func Test_mergedEnvVars(t *testing.T) {
 					Sep:  ",",
 				},
 			},
-			result: []string{"FOO=BAR:BAZ", "OTHER=VAL,VAL2"},
-		},
-		{
-			name: "repeat value",
-			envs: []string{"FOO=BAR", "FOO=BAZ"},
-			toMerge: []envValMerge{
-				{
-					Name: "FOO",
-					Val:  "ZAP",
-					Sep:  ":",
-				},
-			},
-			result: []string{"FOO=BAR:ZAP", "FOO=BAZ:ZAP"},
-		},
-		{
-			name: "replace value",
-			envs: []string{"FOO=BAR"},
-			toMerge: []envValMerge{
-				{
-					Name:    "FOO",
-					Val:     "ZAP",
-					Replace: true,
-				},
-			},
-			result: []string{"FOO=ZAP"},
-		},
-		{
-			name: "replace value multi",
-			envs: []string{"FOO=BAR", "FOO=BAZ"},
-			toMerge: []envValMerge{
-				{
-					Name:    "FOO",
-					Val:     "ZAP",
-					Replace: true,
-				},
-			},
-			result: []string{"FOO=ZAP"},
+			result: []EnvVar{EnvVar{Key: "FOO", Value: "BAR:BAZ"}, EnvVar{Key: "OTHER", Value: "VAL,VAL2"}},
 		},
 		{
 			name: "val too long",
@@ -904,7 +417,7 @@ func Test_mergedEnvVars(t *testing.T) {
 					Prepend: true,
 				},
 			},
-			result: []string{"FOO=BAZ:BAR"},
+			result: []EnvVar{EnvVar{Key: "FOO", Value: "BAZ:BAR"}},
 		},
 		{
 			name: "double merge prepend",
@@ -923,7 +436,7 @@ func Test_mergedEnvVars(t *testing.T) {
 					Prepend: true,
 				},
 			},
-			result: []string{"FOO=BAZ:BAR", "OTHER=VAL2,VAL"},
+			result: []EnvVar{EnvVar{Key: "FOO", Value: "BAZ:BAR"}, EnvVar{Key: "OTHER", Value: "VAL2,VAL"}},
 		},
 		{
 			name: "double merge mixed prepend",
@@ -942,46 +455,7 @@ func Test_mergedEnvVars(t *testing.T) {
 					Prepend: false,
 				},
 			},
-			result: []string{"FOO=BAZ:BAR", "OTHER=VAL,VAL2"},
-		},
-		{
-			name: "repeat value prepend",
-			envs: []string{"FOO=BAR", "FOO=BAZ"},
-			toMerge: []envValMerge{
-				{
-					Name:    "FOO",
-					Val:     "ZAP",
-					Sep:     ":",
-					Prepend: true,
-				},
-			},
-			result: []string{"FOO=ZAP:BAR", "FOO=ZAP:BAZ"},
-		},
-		{
-			name: "replace value prepend",
-			envs: []string{"FOO=BAR"},
-			toMerge: []envValMerge{
-				{
-					Name:    "FOO",
-					Val:     "ZAP",
-					Replace: true,
-					Prepend: true,
-				},
-			},
-			result: []string{"FOO=ZAP"},
-		},
-		{
-			name: "replace value multi prepend",
-			envs: []string{"FOO=BAR", "FOO=BAZ"},
-			toMerge: []envValMerge{
-				{
-					Name:    "FOO",
-					Val:     "ZAP",
-					Replace: true,
-					Prepend: true,
-				},
-			},
-			result: []string{"FOO=ZAP"},
+			result: []EnvVar{EnvVar{Key: "FOO", Value: "BAZ:BAR"}, EnvVar{Key: "OTHER", Value: "VAL,VAL2"}},
 		},
 		{
 			name: "val too long prepend",
@@ -1000,126 +474,15 @@ func Test_mergedEnvVars(t *testing.T) {
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			result, err := mergedEnvVars(d.envs, d.toMerge)
-			if err != nil {
-				if d.err == nil {
-					t.Errorf("unexpected error: %v", err)
-				}
-				if d.err.Error() != err.Error() {
-					t.Errorf("expected error %v, got %v", d.err, err)
-				}
+			if d.err != nil {
+				assert.Error(t, err)
+				assert.Equal(t, d.err.Error(), err.Error())
+				return
 			}
-			if diff := cmp.Diff(result, d.result); diff != "" {
-				t.Error(diff)
-			}
+			assert.NoError(t, err)
+			assert.ElementsMatch(t, d.result, result)
 		})
 
-	}
-}
-
-func TestJava_GenerateDDService(t *testing.T) {
-	data := []struct {
-		name   string
-		args   []string
-		result bool
-	}{
-		{
-			name:   "simple",
-			args:   []string{"java", "-jar", "myapp.jar"},
-			result: true,
-		},
-		{
-			name:   "broken",
-			args:   []string{"java", "-jar"},
-			result: true,
-		},
-		{
-			name:   "jboss",
-			args:   []string{"java", "-jar", "/home/jon_bodner_datadoghq_com/wildfly-31.0.1.Final/jboss-modules.jar"},
-			result: false,
-		},
-		{
-			name:   "complete_jboss",
-			args:   []string{"java", "-D[Standalone]", "-Djdk.serialFilter=maxbytes=10485760;maxdepth=128;maxarray=100000;maxrefs=300000", "-Xms64m", "-Xmx512m", "-XX:MetaspaceSize=96M", "-XX:MaxMetaspaceSize=256m", "-Djava.net.preferIPv4Stack=true", "-Djboss.modules.system.pkgs=org.jboss.byteman", "-Djava.awt.headless=true", "--add-exports=java.desktop/sun.awt=ALL-UNNAMED", "--add-exports=java.naming/com.sun.jndi.ldap=ALL-UNNAMED", "--add-exports=java.naming/com.sun.jndi.url.ldap=ALL-UNNAMED", "--add-exports=java.naming/com.sun.jndi.url.ldaps=ALL-UNNAMED", "--add-exports=jdk.naming.dns/com.sun.jndi.dns=ALL-UNNAMED", "--add-opens=java.base/java.lang=ALL-UNNAMED", "--add-opens=java.base/java.lang.invoke=ALL-UNNAMED", "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED", "--add-opens=java.base/java.io=ALL-UNNAMED", "--add-opens=java.base/java.net=ALL-UNNAMED", "--add-opens=java.base/java.security=ALL-UNNAMED", "--add-opens=java.base/java.util=ALL-UNNAMED", "--add-opens=java.base/java.util.concurrent=ALL-UNNAMED", "--add-opens=java.management/javax.management=ALL-UNNAMED", "--add-opens=java.naming/javax.naming=ALL-UNNAMED", "-Djava.security.manager=allow", "-Dorg.jboss.boot.log.file=/home/jon_bodner_datadoghq_com/wildfly-31.0.1.Final/standalone/log/server.log", "-Dlogging.configuration=file:/home/jon_bodner_datadoghq_com/wildfly-31.0.1.Final/standalone/configuration/logging.properties", "-jar", "/home/jon_bodner_datadoghq_com/wildfly-31.0.1.Final/jboss-modules.jar", "-mp", "/home/jon_bodner_datadoghq_com/wildfly-31.0.1.Final/modules", "org.jboss.as.standalone", "-Djboss.home.dir=/home/jon_bodner_datadoghq_com/wildfly-31.0.1.Final", "-Djboss.server.base.dir=/home/jon_bodner_datadoghq_com/wildfly-31.0.1.Final/standalone"},
-			result: false,
-		},
-		{
-			name:   "complete_tomcat",
-			args:   []string{"/usr/bin/java", "-Djava.util.logging.config.file=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/conf/logging.properties", "-Djava.util.logging.manager=org.apache.juli.ClassLoaderLogManager", "-Djdk.tls.ephemeralDHKeySize=2048", "-Djava.protocol.handler.pkgs=org.apache.catalina.webresources", "-Dorg.apache.catalina.security.SecurityListener.UMASK=0027", "-Dignore.endorsed.dirs=", "-classpath", "/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/bin/bootstrap.jar:/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/bin/tomcat-juli.jar", "-Dcatalina.base=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63", "-Dcatalina.home=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63", "-Djava.io.tmpdir=/home/jon_bodner_datadoghq_com/launcher_sample_apps/apache-tomcat-9.0.63/temp", "org.apache.catalina.startup.Bootstrap", "start"},
-			result: false,
-		},
-		{
-			name:   "DD_SERVICE through system property",
-			args:   []string{"java", "-Ddd.service=my-service", "-jar", "myapp.jar"},
-			result: false,
-		},
-		{
-			name: "spawned websphere",
-			args: []string{
-				"/opt/IBM/WebSphere/AppServer/java/8.0/bin/java", "-Dosgi.install.area=/opt/IBM/WebSphere/AppServer", "-Dwas.status.socket=45195", "-Dosgi.configuration.area=/opt/IBM/WebSphere/AppServer/profiles/AppSrv01/servers/server1/configuration", "-Djava.awt.headless=true", "-Dosgi.framework.extensions=com.ibm.cds,com.ibm.ws.eclipse.adaptors", "-Xshareclasses:name=webspherev9_8.0_64_%g,nonFatal", "-Dcom.ibm.xtq.processor.overrideSecureProcessing=true", "-Xcheck:dump", "-Djava.security.properties=/opt/IBM/WebSphere/AppServer/properties/java.security", "-Djava.security.policy=/opt/IBM/WebSphere/AppServer/properties/java.policy", "-Dcom.ibm.CORBA.ORBPropertyFilePath=/opt/IBM/WebSphere/AppServer/properties", "-Xbootclasspath/p:/opt/IBM/WebSphere/AppServer/java/8.0/jre/lib/ibmorb.jar", "-classpath", "/opt/IBM/WebSphere/AppServer/profiles/AppSrv01/properties:/opt/IBM/WebSphere/AppServer/properties:/opt/IBM/WebSphere/AppServer/lib/startup.jar:/opt/IBM/WebSphere/AppServer/lib/bootstrap.jar:/opt/IBM/WebSphere/AppServer/lib/lmproxy.jar:/opt/IBM/WebSphere/AppServer/lib/urlprotocols.jar:/opt/IBM/WebSphere/AppServer/deploytool/itp/batchboot.jar:/opt/IBM/WebSphere/AppServer/deploytool/itp/batch2.jar:/opt/IBM/WebSphere/AppServer/java/8.0/lib/tools.jar", "-Dibm.websphere.internalClassAccessMode=allow", "-verbose:gc", "-Xverbosegclog:/opt/IBM/WebSphere/AppServer/profiles/AppSrv01/logs/server1/verbosegc.%seq.log,10,7000", "-Xms50m", "-Xmx1962m", "-Xcompressedrefs", "-Xscmaxaot12M", "-Xscmx90M", "-Dws.ext.dirs=/opt/IBM/WebSphere/AppServer/java/8.0/lib:/opt/IBM/WebSphere/AppServer/profiles/AppSrv01/classes:/opt/IBM/WebSphere/AppServer/classes:/opt/IBM/WebSphere/AppServer/lib:/opt/IBM/WebSphere/AppServer/installedChannels:/opt/IBM/WebSphere/AppServer/lib/ext:/opt/IBM/WebSphere/AppServer/web/help:/opt/IBM/WebSphere/AppServer/deploytool/itp/plugins/com.ibm.etools.ejbdeploy/runtime", "-Dderby.system.home=/opt/IBM/WebSphere/AppServer/derby", "-Dcom.ibm.itp.location=/opt/IBM/WebSphere/AppServer/bin", "-Djava.util.logging.configureByServer=true", "-Duser.install.root=/opt/IBM/WebSphere/AppServer/profiles/AppSrv01", "-Djava.ext.dirs=/opt/IBM/WebSphere/AppServer/tivoli/tam:/opt/IBM/WebSphere/AppServer/javaext:/opt/IBM/WebSphere/AppServer/java/8.0/jre/lib/ext", "-Djavax.management.builder.initial=com.ibm.ws.management.PlatformMBeanServerBuilder", "-Dpython.cachedir=/opt/IBM/WebSphere/AppServer/profiles/AppSrv01/temp/cachedir", "-Dwas.install.root=/opt/IBM/WebSphere/AppServer", "-Djava.util.logging.manager=com.ibm.ws.bootstrap.WsLogManager", "-Dserver.root=/opt/IBM/WebSphere/AppServer/profiles/AppSrv01", "-Dcom.ibm.security.jgss.debug=off", "-Dcom.ibm.security.krb5.Krb5Debug=off", "-Djava.util.prefs.userRoot=/home/was/", "-Xnoloa", "-Djava.library.path=/opt/IBM/WebSphere/AppServer/lib/native/linux/x86_64/:/opt/IBM/WebSphere/AppServer/java/8.0/jre/lib/amd64/compressedrefs:/opt/IBM/WebSphere/AppServer/java/8.0/jre/lib/amd64:/opt/IBM/WebSphere/AppServer/bin:/opt/IBM/WebSphere/AppServer/nulldllsdir:/usr/lib64:/usr/lib:", "-Djava.endorsed.dirs=/opt/IBM/WebSphere/AppServer/endorsed_apis:/opt/IBM/WebSphere/AppServer/java/8.0/jre/lib/endorsed", "-Djava.security.auth.login.config=/opt/IBM/WebSphere/AppServer/profiles/AppSrv01/properties/wsjaas.conf", "-Djava.security.policy=/opt/IBM/WebSphere/AppServer/profiles/AppSrv01/properties/server.policy", "com.ibm.wsspi.bootstrap.WSPreLauncher", "-nosplash", "-application", "com.ibm.ws.bootstrap.WSLauncher", "com.ibm.ws.runtime.WsServer", "/opt/IBM/WebSphere/AppServer/profiles/AppSrv01/config", "DefaultCell01", "DefaultNode01", "server1",
-			},
-			result: false,
-		},
-	}
-	for _, d := range data {
-		t.Run(d.name, func(t *testing.T) {
-			result := Java{}.GenerateDDService(d.args, nil)
-			if result != d.result {
-				t.Error("expected", d.result, "got", result)
-			}
-		})
-	}
-}
-
-func TestPython_Match(t *testing.T) {
-	data := []struct {
-		name     string
-		execName string
-		args     []string
-		envs     []string
-		result   bool
-	}{
-		{
-			name:     "python",
-			execName: "python",
-			result:   true,
-		},
-		{
-			name:     "not python",
-			execName: "java",
-			result:   false,
-		},
-		{
-			name:     "python full path",
-			execName: "/usr/bin/python",
-			result:   true,
-		},
-		{
-			name:     "python full path with major",
-			execName: "/usr/bin/python3",
-			result:   true,
-		},
-		{
-			name:     "python full path with major/minor",
-			execName: "/usr/bin/python3.10",
-			result:   true,
-		},
-		{
-			name:     "python postfix",
-			execName: "/usr/bin/something_python",
-			result:   false,
-		},
-	}
-	for _, d := range data {
-		t.Run(d.name, func(t *testing.T) {
-			result := Python{}.Match(ConfigProps{}, ProcessInfo{
-				FileName: d.execName,
-				Args:     d.args,
-				Envs:     d.envs,
-			})
-			if result != d.result {
-				t.Error("expected", d.result, "got", result)
-			}
-		})
 	}
 }
 
@@ -1164,11 +527,7 @@ func TestRuby_Match(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := Ruby{}.Match(ConfigProps{}, ProcessInfo{
-				FileName: d.execName,
-				Args:     d.args,
-				Envs:     d.envs,
-			})
+			result := Ruby{}.Match(d.execName)
 			if result != d.result {
 				t.Error("expected", d.result, "got", result)
 			}
@@ -1222,11 +581,7 @@ func TestPHP_Match(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result := PHP{}.Match(ConfigProps{}, ProcessInfo{
-				FileName: d.execName,
-				Args:     d.args,
-				Envs:     d.envs,
-			})
+			result := PHP{}.Match(d.execName)
 			if result != d.result {
 				t.Error("expected", d.result, "got", result)
 			}
@@ -1241,24 +596,20 @@ func Test_JavaLanguageSupport(t *testing.T) {
 	data := []struct {
 		name string
 		env  []string
-		out  []string
+		out  []EnvVar
 		err  error
 	}{
 		{
 			name: "empty env",
 			env:  []string{},
-			out: []string{
-				fmt.Sprintf("JAVA_TOOL_OPTIONS=%s", agentOpt),
-			},
+			out:  []EnvVar{EnvVar{Key: "JAVA_TOOL_OPTIONS", Value: agentOpt}},
 		},
 		{
 			name: "existing java tool options",
 			env: []string{
 				"JAVA_TOOL_OPTIONS=-agentlib:hprof",
 			},
-			out: []string{
-				fmt.Sprintf("JAVA_TOOL_OPTIONS=-agentlib:hprof %s", agentOpt),
-			},
+			out: []EnvVar{EnvVar{Key: "JAVA_TOOL_OPTIONS", Value: "-agentlib:hprof " + agentOpt}},
 		},
 		{
 			name: "existing java tool options too long",
@@ -1272,17 +623,12 @@ func Test_JavaLanguageSupport(t *testing.T) {
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			result, err := j.LanguageSupport(ProcessInfo{Envs: d.env})
-			if err != nil {
-				if d.err == nil {
-					t.Errorf("unexpected error: %v", err)
-				}
-				if d.err.Error() != err.Error() {
-					t.Errorf("expected error %v, got %v", d.err, err)
-				}
+			if d.err != nil {
+				assert.Error(t, err)
+				assert.Equal(t, d.err.Error(), err.Error())
+				return
 			}
-			if diff := cmp.Diff(result, d.out); diff != "" {
-				t.Error(diff)
-			}
+			assert.ElementsMatch(t, d.out, result)
 		})
 	}
 }
@@ -1292,33 +638,49 @@ func Test_PythonLanguageSupport(t *testing.T) {
 	p := Python{logger: zap.NewNop(), ic: ic}
 	pyPath := p.InstallationLocation()
 	data := []struct {
-		name string
-		env  []string
-		out  []string
+		name    string
+		env     []string
+		out     []EnvVar
+		err     error
+		version *version.Version
 	}{
 		{
-			name: "empty env",
-			env:  []string{},
-			out: []string{
-				fmt.Sprintf("PYTHONPATH=%s", pyPath),
-			},
+			name:    "empty env",
+			env:     []string{},
+			out:     []EnvVar{EnvVar{Key: "PYTHONPATH", Value: pyPath}},
+			version: version.Must(version.NewVersion("3.7.0")),
 		},
 		{
 			name: "existing python path",
 			env: []string{
 				"PYTHONPATH=/some/path",
 			},
-			out: []string{
-				fmt.Sprintf("PYTHONPATH=/some/path:%s", pyPath),
+			out:     []EnvVar{EnvVar{Key: "PYTHONPATH", Value: "/some/path:" + pyPath}},
+			version: version.Must(version.NewVersion("3.7.0")),
+		},
+		{
+			name: "existing python path",
+			env: []string{
+				"PYTHONPATH=/some/path",
 			},
+			out:     nil,
+			err:     fmt.Errorf("python version 3.0.0 not supported, must be >= 3.7.0"),
+			version: version.Must(version.NewVersion("3.0.0")),
+		},
+		{
+			name: "existing python path",
+			env: []string{
+				"PYTHONPATH=/some/path",
+			},
+			out: nil,
+			err: fmt.Errorf("not python3"),
 		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result, _ := p.LanguageSupport(ProcessInfo{Envs: d.env})
-			if diff := cmp.Diff(result, d.out); diff != "" {
-				t.Error(diff)
-			}
+			result, err := p.LanguageSupport(ProcessInfo{Envs: d.env, CmdlineLanguage: CmdlineLanguage{Version: d.version}})
+			assert.Equal(t, result, d.out)
+			assert.Equal(t, err, d.err)
 		})
 	}
 }
@@ -1326,32 +688,47 @@ func Test_PythonLanguageSupport(t *testing.T) {
 func Test_NodejsLanguageSupport(t *testing.T) {
 	ic := InjectConfig{InstallerPackagePath: os.TempDir()}
 	n := Node{logger: zap.NewNop(), ic: ic}
-	envVal := fmt.Sprintf("--require %s", strings.TrimSuffix(filepath.Join(n.InstallationLocation(), nodeInitJS), ".js"))
+	envVal := fmt.Sprintf("--require %s", filepath.Join(n.InstallationLocation(), nodeInitJS))
 	data := []struct {
-		name string
-		env  []string
-		out  []string
+		name            string
+		cmdlineLanguage CmdlineLanguage
+		env             []string
+		out             []EnvVar
 	}{
 		{
 			name: "empty env",
 			env:  []string{},
-			out: []string{
-				fmt.Sprintf("NODE_OPTIONS=%s", envVal),
-			},
+			out:  []EnvVar{EnvVar{Key: "NODE_OPTIONS", Value: envVal}},
+		},
+		{
+			name:            "cmdline parser v20.6.0",
+			cmdlineLanguage: CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.6.0"))},
+			env:             []string{},
+			out:             []EnvVar{EnvVar{Key: "NODE_OPTIONS", Value: fmt.Sprintf("--import %s", filepath.Join(n.InstallationLocation(), nodeInitializeMJS))}},
+		},
+		{
+			name:            "cmdline parser v20.0.0",
+			cmdlineLanguage: CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.0.0"))},
+			env:             []string{},
+			out:             []EnvVar{EnvVar{Key: "NODE_OPTIONS", Value: fmt.Sprintf("--loader %s", filepath.Join(n.InstallationLocation(), nodeInitializeMJS))}},
+		},
+		{
+			name:            "cmdline parser v15.0.0",
+			cmdlineLanguage: CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("15.0.0"))},
+			env:             []string{},
+			out:             []EnvVar{EnvVar{Key: "NODE_OPTIONS", Value: fmt.Sprintf("--require %s", filepath.Join(n.InstallationLocation(), nodeInitJS))}},
 		},
 		{
 			name: "existing ruby opt",
 			env: []string{
 				"NODE_OPTIONS=--max-old-space-size=4096",
 			},
-			out: []string{
-				"NODE_OPTIONS=--max-old-space-size=4096 " + envVal,
-			},
+			out: []EnvVar{EnvVar{Key: "NODE_OPTIONS", Value: "--max-old-space-size=4096 " + envVal}},
 		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result, _ := n.LanguageSupport(ProcessInfo{Envs: d.env})
+			result, _ := n.LanguageSupport(ProcessInfo{Envs: d.env, CmdlineLanguage: d.cmdlineLanguage})
 			if diff := cmp.Diff(result, d.out); diff != "" {
 				t.Error(diff)
 			}
@@ -1360,71 +737,49 @@ func Test_NodejsLanguageSupport(t *testing.T) {
 }
 
 func Test_RubyLanguageSupport(t *testing.T) {
-	ic := InjectConfig{InstallerPackagePath: os.TempDir()}
+	installerBasePath := os.TempDir()
+	packageDir := filepath.Join(installerBasePath, "datadog-apm-library-ruby", "stable")
+	err := os.MkdirAll(packageDir, 0755)
+	assert.NoError(t, err)
+	err = os.WriteFile(filepath.Join(packageDir, "host_inject.rb"), []byte("aaaaaa"), 0644)
+	assert.NoError(t, err)
+	ic := InjectConfig{InstallerPackagePath: installerBasePath}
+
 	ruby := Ruby{logger: zap.NewNop(), ic: ic}
 	location := ruby.InstallationLocation()
+
 	data := []struct {
-		name           string
-		injectorAtPath string
-		err            bool
-		env            []string
-		out            []string
+		name             string
+		err              bool
+		withInjectorFile bool
+		env              []string
+		out              []EnvVar
 	}{
 		{
-			name:           "empty env",
-			env:            []string{},
-			injectorAtPath: "host_inject.rb",
-			out: []string{
-				fmt.Sprintf("RUBYOPT=-r%s/host_inject", location),
-			},
+			name:             "empty env",
+			env:              []string{},
+			withInjectorFile: true,
+			out:              []EnvVar{EnvVar{Key: "RUBYOPT", Value: fmt.Sprintf("-r%s/host_inject", location)}},
 		},
 		{
-			name:           "existing ruby opt",
-			env:            []string{"RUBYOPT=-W0"},
-			injectorAtPath: "host_inject.rb",
-			out: []string{
-				fmt.Sprintf("RUBYOPT=-W0 -r%s/host_inject", location),
-			},
-		},
-		{
-			name: "non-existent path",
-			err:  true,
-		},
-		{
-			name:           "can find file in auto_inject",
-			injectorAtPath: "auto_inject.rb",
-			out: []string{
-				fmt.Sprintf("RUBYOPT=-r%s/auto_inject", location),
-			},
+			name:             "existing ruby opt",
+			env:              []string{"RUBYOPT=-W0"},
+			withInjectorFile: true,
+			out:              []EnvVar{EnvVar{Key: "RUBYOPT", Value: "-W0 -r" + filepath.Join(location, "host_inject")}},
 		},
 	}
+
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			result, err := ruby.LanguageSupport(ProcessInfo{
 				Envs: d.env,
-				FindFile: func(path string) (io.ReadCloser, bool) {
-					if atPath := location + "/" + d.injectorAtPath; path == atPath {
-						return io.NopCloser(strings.NewReader("exists")), true
-					}
-
-					return nil, false
-				},
 			})
 			if d.err {
-				if err == nil {
-					t.Error("expected error")
-				}
+				assert.Error(t, err)
 				return
 			}
-
-			if err != nil {
-				t.Errorf("unexpected error: %v", err)
-				return
-			}
-
-			if diff := cmp.Diff(result, d.out); diff != "" {
-				t.Error(diff)
-			}
+			assert.NoError(t, err)
+			assert.Equal(t, d.out, result)
 		})
 	}
 }
@@ -1588,13 +943,22 @@ func Test_DotnetCoreCLR(t *testing.T) {
 			res:     "/some/path/Datadog.Trace.ClrProfiler.Native.so",
 		},
 		{
-			name:    "post-3.0 musl arm64 (unsupported)",
-			version: "3.5.0",
+			name:    "post-3.0 (pre-3.2) musl arm64 (unsupported)",
+			version: "3.1.0",
 			il:      "/some/path",
 			os:      "linux",
 			libc:    "musl",
 			arch:    "arm64",
 			err:     fmt.Errorf("unsupported .NET architecture"),
+		},
+		{
+			name:    "post-3.2 musl arm64",
+			version: "3.5.0",
+			il:      "/some/path",
+			os:      "linux",
+			libc:    "musl",
+			arch:    "arm64",
+			res:     "/some/path/Datadog.Trace.ClrProfiler.Native.so",
 		},
 		{
 			name:    "Missing version (assume root folder)",
@@ -1658,13 +1022,22 @@ func Test_DotnetCoreLdPreload(t *testing.T) {
 			res:     "",
 		},
 		{
-			name:    "post-3.0.0 musl arm64 (unsupported)",
-			version: "3.2.0",
+			name:    "post-3.0 (pre-3.2) musl arm64 (unsupported)",
+			version: "3.1.0",
 			il:      "/some/path",
 			os:      "linux",
 			libc:    "musl",
 			arch:    "arm64",
 			res:     "",
+		},
+		{
+			name:    "post-3.2 musl arm64",
+			version: "3.5.0",
+			il:      "/some/path",
+			os:      "linux",
+			libc:    "musl",
+			arch:    "arm64",
+			res:     "/some/path/continuousprofiler/Datadog.Linux.ApiWrapper.x64.so",
 		},
 		{
 			name:    "pre-2.56.0 musl amd64 (unsupported)",

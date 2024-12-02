@@ -1,0 +1,158 @@
+import platform
+import re
+import pytest
+
+from .common import (
+    oci_package_language,
+    DATADOG_INSTALLER_UBUNTU,
+)
+
+def php54():
+    return f"""
+FROM centos:7
+
+# Fix yum config, as centos 7 is EOL and mirrorlist.centos.org does not resolve anymore
+# https://serverfault.com/a/1161847
+RUN sed -i s/mirror.centos.org/vault.centos.org/g /etc/yum.repos.d/*.repo \\
+    && sed -i s/^#.*baseurl=http/baseurl=http/g /etc/yum.repos.d/*.repo \\
+    && sed -i s/^mirrorlist=http/#mirrorlist=http/g /etc/yum.repos.d/*.repo
+RUN yum install -y php
+
+{DATADOG_INSTALLER_UBUNTU}
+{oci_package_language("apm-library-php-package", "latest")}
+"""
+
+def php55():
+    return f"""
+FROM php:5.5
+
+# Fix EOL Debian Jessie
+RUN echo "deb http://archive.debian.org/debian/ jessie-backports main" > /etc/apt/sources.list && \\
+    echo "deb-src http://archive.debian.org/debian/ jessie-backports main" >> /etc/apt/sources.list && \\
+    echo "deb http://archive.debian.org/debian/ jessie main contrib non-free" >> /etc/apt/sources.list && \\
+    echo "deb-src http://archive.debian.org/debian/ jessie main contrib non-free" >> /etc/apt/sources.list && \\
+    echo "APT::Get::force-yes "true";" > /etc/apt/apt.conf.d/99datadog
+
+{DATADOG_INSTALLER_UBUNTU}
+{oci_package_language("apm-library-php-package", "latest")}
+"""
+
+def php56():
+    return f"""
+FROM ubuntu:24.04
+
+RUN apt update && apt install --yes software-properties-common
+RUN add-apt-repository ppa:ondrej/php
+RUN apt update && apt install --yes php5.6-cli
+
+# Hack!
+# The requirements.json file provided by PHP prevents PHP 5 from being injected.
+RUN mv /usr/bin/php5.6 /usr/bin/php
+
+{DATADOG_INSTALLER_UBUNTU}
+{oci_package_language("apm-library-php-package", "latest")}
+"""
+
+def php70():
+    return f"""
+FROM ubuntu:24.04
+
+RUN apt update && apt install --yes software-properties-common
+RUN add-apt-repository ppa:ondrej/php
+RUN apt update && apt install --yes php7.0-cli
+
+{DATADOG_INSTALLER_UBUNTU}
+{oci_package_language("apm-library-php-package", "latest")}
+"""
+
+def php74():
+    return f"""
+FROM ubuntu:24.04
+
+RUN apt update && apt install --yes software-properties-common
+RUN add-apt-repository ppa:ondrej/php
+RUN apt update && apt install --yes php7.4-cli
+
+{DATADOG_INSTALLER_UBUNTU}
+{oci_package_language("apm-library-php-package", "latest")}
+"""
+
+def php80():
+    return f"""
+FROM ubuntu:24.04
+
+RUN apt update && apt install --yes software-properties-common
+RUN add-apt-repository ppa:ondrej/php
+RUN apt update && apt install --yes php8.0-cli
+
+{DATADOG_INSTALLER_UBUNTU}
+{oci_package_language("apm-library-php-package", "latest")}
+"""
+
+def php84():
+    return f"""
+FROM ubuntu:24.04
+
+RUN apt update && apt install --yes software-properties-common
+RUN add-apt-repository ppa:ondrej/php
+RUN apt update && apt install --yes php8.4-cli
+
+{DATADOG_INSTALLER_UBUNTU}
+{oci_package_language("apm-library-php-package", "latest")}
+"""
+
+@pytest.mark.parametrize("library_dockerfile", [php54(), php55(), php56()], ids=["PHP 5.4", "PHP 5.5", "PHP 5.6"])
+def test_php5_is_not_injected(build_library_image, library_dockerfile, request):
+    stdout, stderr = build_library_image.run(
+        [
+            "bash",
+            "-c",
+            "export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; export DD_APM_INSTRUMENTATION_DEBUG=true; php -v",
+        ]
+    )
+
+    php_version = re.escape(request.node.callspec.id)
+    pattern = f"{php_version}\\.[0-9a-z.+-]+ \\(cli\\)"
+    assert re.match(pattern, stdout) is not None
+
+    assert "Detected languge: php" in stderr
+    assert "php version: 5" in stderr
+    assert "error generating language support: PHP 5 is not supported" in stderr
+
+@pytest.mark.parametrize("library_dockerfile", [php70(), php74()], ids=["PHP 7.0", "PHP 7.4"])
+def test_php7_is_injected(build_library_image, library_dockerfile, request):
+    stdout, stderr = build_library_image.run(
+        [
+            "bash",
+            "-c",
+            "export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; export DD_APM_INSTRUMENTATION_DEBUG=true; php -v",
+        ]
+    )
+
+    php_version = re.escape(request.node.callspec.id)
+    pattern = f"{php_version}\\.[0-9a-z.+-]+ \\(cli\\)"
+    assert re.match(pattern, stdout) is not None
+
+    assert "Detected languge: php" in stderr
+    assert "php version: 7" in stderr
+    assert "error generating language support: PHP 5 is not supported" not in stderr
+    assert "DD_LOADER_PACKAGE_PATH=/opt/datadog-packages/datadog-apm-library-php/" in stderr
+
+@pytest.mark.parametrize("library_dockerfile", [php80(), php84()], ids=["PHP 8.0", "PHP 8.4"])
+def test_php8_is_injected(build_library_image, library_dockerfile, request):
+    stdout, stderr = build_library_image.run(
+        [
+            "bash",
+            "-c",
+            "export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; export DD_APM_INSTRUMENTATION_DEBUG=true; php -v",
+        ]
+    )
+
+    php_version = re.escape(request.node.callspec.id)
+    pattern = f"{php_version}\\.[0-9a-z.+-]+ \\(cli\\)"
+    assert re.match(pattern, stdout) is not None
+
+    assert "Detected languge: php" in stderr
+    assert "php version: 8" in stderr
+    assert "error generating language support: PHP 5 is not supported" not in stderr
+    assert "DD_LOADER_PACKAGE_PATH=/opt/datadog-packages/datadog-apm-library-php/" in stderr

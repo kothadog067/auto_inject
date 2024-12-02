@@ -6,9 +6,6 @@
 # Apache ActiveMQ Artemis
 artemis
 
-# Apache HBase
-hbase
-
 # Apache Cassandra
 cassandra
 debug-cql
@@ -24,9 +21,14 @@ hadoop
 hdfs
 mapred
 rcc
-yarn33
+yarn
+
+# Apache HBase
+# All scripts end up calling the "hbase" one
+hbase
 
 # Apache Hive
+# All scripts end up calling the "hive" one
 hive
 
 # Apache Netbeans

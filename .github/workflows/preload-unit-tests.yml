@@ -8,20 +8,18 @@ jobs:
         uses: actions/checkout@v2
         with:
           repository: 'DataDog/auto_inject'
-      - name: gofmt
+      - name: install deps
         run: |
-          if [ "$(gofmt -e -l . | wc -l)" -gt 0 ]; then
-            gofmt -d .
-            exit 1
-          fi
-      - name: goimports
+          echo $(go env GOPATH)/bin >> $GITHUB_PATH
+          cd preload_go && make install
+      - name: fmt diff check
         run: |
-          go install golang.org/x/tools/cmd/goimports@latest
-          if [ "$(~/go/bin/goimports -e -l -local github.com/datadog/preload_go . | wc -l)" -gt 0 ]; then
-            echo "Run '~/go/bin/goimports -w -l .' to format code."
-            ~/go/bin/goimports -d -l .
-            exit 1
-          fi
+          cd preload_go && make fmt
+          git diff --exit-code
+      - name: generate diff check
+        run: |
+          cd preload_go && make generate
+          git diff --exit-code
       - name: golangci-lint
         uses: golangci/golangci-lint-action@v6
         with:

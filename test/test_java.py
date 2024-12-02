@@ -36,7 +36,7 @@ RUN apt-get update && apt-get install -y default-jre
 )
 def test_library_injected(build_library_image, library_dockerfile):
     # Java commands without a jar or module fail with an exit code of 1
-    logs = build_library_image.run(
+    logs, _ = build_library_image.run(
         [
             "bash",
             "-c",
@@ -44,14 +44,14 @@ def test_library_injected(build_library_image, library_dockerfile):
         ]
     )
     # Assert datadog classes are loaded
-    assert b"datadog.trace" in logs
+    assert "datadog.trace" in logs
 
 
 @pytest.mark.parametrize(
     "library_dockerfile", [ubuntu_java_image("22.04")], ids=parse_docker_base_image
 )
-def test_crash_tracking_sripts_created(build_library_image, library_dockerfile):
-    logs = build_library_image.run(
+def test_crash_tracking_scripts_created(build_library_image, library_dockerfile):
+    logs, stderr = build_library_image.run(
         [
             "bash",
             "-c",
@@ -59,10 +59,10 @@ def test_crash_tracking_sripts_created(build_library_image, library_dockerfile):
         ]
     )
     # Assert datadog crash tracking was configured
-    assert b"dd_crash_uploader_pid" in logs
-    assert b"dd_oome_notifier_pid" in logs
-    assert b"dd_crash_uploader.sh" in logs
-    assert b"dd_oome_notifier.sh" in logs
+    assert "dd_crash_uploader_pid" in stderr
+    assert "dd_oome_notifier_pid" in stderr
+    assert "dd_crash_uploader.sh" in logs
+    assert "dd_oome_notifier.sh" in logs
 
 
 @pytest.mark.parametrize(
@@ -71,7 +71,7 @@ def test_crash_tracking_sripts_created(build_library_image, library_dockerfile):
     ids=parse_docker_base_image,
 )
 def test_java_oci_migration(build_library_image, library_dockerfile):
-    logs = build_library_image.run(
+    logs, _ = build_library_image.run(
         [
             "bash",
             "-c",
@@ -79,14 +79,14 @@ def test_java_oci_migration(build_library_image, library_dockerfile):
         ]
     )
     # Assert datadog classes are loaded
-    assert b"datadog.trace" in logs
+    assert "datadog.trace" in logs
 
 
 @pytest.mark.parametrize(
     "library_dockerfile", [ubuntu_java_image("22.04")], ids=parse_docker_base_image
 )
 def test_mvn_configuration_default(build_library_image, library_dockerfile):
-    logs = build_library_image.run(
+    logs, stderr = build_library_image.run(
         [
             "bash",
             "-c",
@@ -95,8 +95,8 @@ def test_mvn_configuration_default(build_library_image, library_dockerfile):
     )
     assert (
         re.search(
-            rb"^Picked up JAVA_TOOL_OPTIONS: -javaagent:/opt/datadog-packages/datadog-apm-library-java/\d+(\.\d+){2}/dd-java-agent\.jar -XX:\+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader\.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p\.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier\.sh %p\"\n",
-            logs,
+            r"^Picked up JAVA_TOOL_OPTIONS: -javaagent:/opt/datadog-packages/datadog-apm-library-java/\d+(\.\d+){2}/dd-java-agent\.jar -XX:\+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader\.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p\.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier\.sh %p\"\n",
+            stderr,
         )
         is not None
     )

@@ -1,0 +1,5 @@
+---
+critical:
+  - |
+    Default service naming for PHP, Ruby, .NET, and Node.js is no longer handled
+    by the injector. Default naming is now managed by the tracing library. 

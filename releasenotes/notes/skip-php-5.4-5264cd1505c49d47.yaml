@@ -1,0 +1,6 @@
+---
+fixes:
+  - |
+    Skip injection if PHP <= 5.4 is detected because setting the
+    PHP_INI_SCAN_DIR environment variable can prevent PHP from loading its
+    configuration.

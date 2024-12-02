@@ -54,33 +54,13 @@ func main() {
 
 	cfg.LibraryConfig = preload_go.GetLegacyLibraryConfig(logger)
 
-	id := os.Args[len(os.Args)-1]
-
-	cle := preload_go.NewCommandLineEvaluator(logger, preload_go.InjectConfig{
-		ImmediateTelemetry:   false,
-		Platform:             preload_go.PlatformDocker,
-		IgnoredArguments:     preload_go.IgnoredArguments{},
-		InstallerPackagePath: preload_go.DatadogInstallerBase,
-		DebRpmPackagePath:    preload_go.DebRPMLibraryPath,
-	})
-
-	cpf := docker.ConfigPropsFinder{
-		Logger:            logger,
-		ContainerID:       id,
-		Host:              cfg.DockerHost,
-		Env:               cfg.Env,
-		GenerateDDService: cfg.GenerateDDService,
-		ContainerLoader:   docker.DockerLoadContainer,
-	}
 	p := docker.Processor{
 		Logger:   logger,
 		Args:     os.Args,
-		Runtimes: cfg.DockerRuntimes,
+		Runtimes: []string{"docker-runc", "runc"},
 		Configurator: docker.DefaultConfigurator{
-			Cfg:               cfg,
-			Logger:            logger,
-			CLE:               cle,
-			ConfigPropsFinder: cpf,
+			Cfg:    cfg,
+			Logger: logger,
 		},
 	}
 

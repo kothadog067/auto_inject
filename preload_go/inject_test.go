@@ -128,10 +128,11 @@ func Test_InjectCmdAgentURL(t *testing.T) {
 
 func Test_InjectCmd(t *testing.T) {
 	data := []struct {
-		name     string
-		process  Process
-		expected []string
-		err      error
+		name            string
+		process         Process
+		expected        []string
+		cmdlineLanguage CmdlineLanguage
+		err             error
 	}{
 		{
 			name:    "empty command",
@@ -142,7 +143,7 @@ func Test_InjectCmd(t *testing.T) {
 		{
 			name: "ok path",
 			process: Process{
-				cmd:  "/bin/ls",
+				exe:  "/bin/ls",
 				libc: libraryrequirements.LibC("musl:"),
 			},
 			err: nil,
@@ -150,17 +151,18 @@ func Test_InjectCmd(t *testing.T) {
 		{
 			name: "ok path args",
 			process: Process{
-				cmd:  "/bin/ls",
+				exe:  "/bin/ls",
 				args: []string{"ls", "-lah", "/tmp"},
 				libc: libraryrequirements.LibC("musl:"),
 			},
-			err: nil,
+			cmdlineLanguage: CmdlineLanguage{Language: ""},
+			err:             nil,
 		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			outputWritten := &atomic.Bool{}
-			err := InjectCmd(d.process, InjectionConfig{}, zap.NewNop(), outputWritten)
+			err := InjectCmd(d.process, InjectionConfig{}, zap.NewNop(), outputWritten, d.cmdlineLanguage)
 			assert.Equal(t, d.err, err)
 			if d.err == nil {
 				assert.True(t, outputWritten.Load())

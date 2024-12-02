@@ -1,12 +1,9 @@
 package preload_go
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
-	"io"
 	"os"
-	"path"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -17,57 +14,49 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go/reader"
-
-	"github.com/valyala/fastjson"
 )
 
-func mergeEnvVar(env string, val string, sep string, maxlen int, prepend bool) (string, error) {
-	name, oldVal, _ := strings.Cut(env, "=")
-	if name == "" {
-		return env, nil
+func mergeEnvVar(key, valA, valB string, sep string, maxlen int, prepend bool) (string, error) {
+	if maxlen > 0 && len(valA)+len(sep)+len(valB) > maxlen {
+		return "", fmt.Errorf("env var %s is too long to merge", key)
 	}
-	if maxlen > 0 && len(oldVal)+len(sep)+len(val) > maxlen {
-		return "", fmt.Errorf("env var %s is too long to merge", name)
-	}
-	var newValue string
 	if prepend {
-		newValue = fmt.Sprintf("%s%s%s", val, sep, oldVal)
-
-	} else {
-		newValue = fmt.Sprintf("%s%s%s", oldVal, sep, val)
+		return strings.Join([]string{valB, valA}, sep), nil
 	}
-	return fmt.Sprintf("%s=%s", name, newValue), nil
+	return strings.Join([]string{valA, valB}, sep), nil
 }
 
 type envValMerge struct {
 	Name, Val, Sep string
 	// if true, replace the value entirely if it already exists, rather than merging
-	Replace bool
-	// if true, prepend the new value to the existing value, rather than appending
 	Prepend bool
 	MaxLen  int
 }
 
-func mergedEnvVars(envs []string, toMerge []envValMerge) ([]string, error) {
-	mergedEnvs := make([]string, 0, len(toMerge))
+func mergedEnvVars(envs []string, toMerge []envValMerge) ([]EnvVar, error) {
+	mergedEnvs := make([]EnvVar, 0, len(toMerge))
 	for _, v := range toMerge {
-		found := false
-		for _, env := range envs {
-			if !v.Replace && strings.HasPrefix(env, v.Name+"=") {
-				m, err := mergeEnvVar(env, v.Val, v.Sep, v.MaxLen, v.Prepend)
-				if err != nil {
-					return nil, err
-				}
-				mergedEnvs = append(mergedEnvs, m)
-				found = true
-				// We don't break here because there can be multiple env vars with the same name in the env
-			}
+		prevVal, ok := getEnvVar(v.Name, envs)
+		if !ok {
+			mergedEnvs = append(mergedEnvs, EnvVar{Key: v.Name, Value: v.Val})
+			continue
 		}
-		if !found {
-			mergedEnvs = append(mergedEnvs, fmt.Sprintf("%s=%s", v.Name, v.Val))
+		mergedVal, err := mergeEnvVar(v.Name, prevVal, v.Val, v.Sep, v.MaxLen, v.Prepend)
+		if err != nil {
+			return nil, err
 		}
+		mergedEnvs = append(mergedEnvs, EnvVar{Key: v.Name, Value: mergedVal})
 	}
 	return mergedEnvs, nil
+}
+
+func getEnvVar(key string, envs []string) (string, bool) {
+	for _, v := range envs {
+		if strings.HasPrefix(v, key+"=") {
+			return strings.TrimPrefix(v, key+"="), true
+		}
+	}
+	return "", false
 }
 
 type DotNet struct {
@@ -83,17 +72,13 @@ func (DotNet) Name() string {
 	return "dotnet"
 }
 
-func (d DotNet) Match(_ ConfigProps, pi ProcessInfo) bool {
-	return filepath.Base(pi.FileName) == "dotnet"
-}
-
-func (DotNet) GenerateDDService([]string, []string) bool {
-	return true
+func (d DotNet) Match(exeFile string) bool {
+	return filepath.Base(exeFile) == "dotnet"
 }
 
 const datadogDotNetInstrumented = "Datadog.Trace.ClrProfiler.Native"
 
-func (d DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreType {
+func (d DotNet) Ignore(args []string, envs []string) IgnoreType {
 	// if it's just the word `dotnet` by itself, don't instrument
 	if len(args) == 1 && args[0] == "dotnet" {
 		return IgnoreTypeNotService
@@ -136,7 +121,7 @@ func (d DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArg
 		// If so, it's already instrumented with Datadog, ignore the process
 		for _, v := range args[1:] {
 			if strings.HasSuffix(v, ".dll") {
-				if f, ok := findFile(v); ok {
+				if f, err := os.Open(v); err == nil {
 					defer f.Close()
 					offset, err := reader.Index(f, datadogDotNetInstrumented)
 					if offset != -1 && err == nil {
@@ -148,9 +133,16 @@ func (d DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArg
 	}
 
 	if len(args) >= 1 {
+		dir := filepath.Dir(args[0])
+		// does the application folder contain the file Datadog.Trace.dll (this should cover "classic" deployments)
+		// if so, it's already instrumented with Datadog, ignore the process
+		if _, err := os.Stat(filepath.Join(dir, "Datadog.Trace.dll")); err == nil {
+			return IgnoreTypeAlreadyInstrumented
+		}
+
 		// does the binary contain the string Datadog.Trace.ClrProfiler.Native (this should cover all single-file deployments)
 		// if so, it's already instrumented with Datadog, ignore the process
-		if f, ok := findFile(args[0]); ok {
+		if f, err := os.Open(args[0]); err == nil {
 			defer f.Close()
 			offset, err := reader.Index(f, datadogDotNetInstrumented)
 			if offset != -1 && err == nil {
@@ -161,7 +153,7 @@ func (d DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArg
 		// check if there's a .dll in the directory with the same name as the binary used to launch it
 		// if so, check if it has the Datadog.Trace.ClrProfiler.Native string
 		// if so, it's already instrumented with Datadog, ignore the process
-		if f, ok := findFile(args[0] + ".dll"); ok {
+		if f, err := os.Open(args[0] + ".dll"); err == nil {
 			defer f.Close()
 			offset, err := reader.Index(f, datadogDotNetInstrumented)
 			if offset != -1 && err == nil {
@@ -171,14 +163,7 @@ func (d DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArg
 
 	}
 
-	// does the application folder contain the file Datadog.Trace.dll (this should cover "classic" deployments)
-	// if so, it's already instrumented with Datadog, ignore the process
-	if f, ok := findFile("Datadog.Trace.dll"); ok {
-		f.Close()
-		return IgnoreTypeAlreadyInstrumented
-	}
-
-	return IgnoreUserArgs(args, ignoredArguments.DotNet)
+	return IgnoreTypeNone
 }
 
 const dotnetSO = "Datadog.Trace.ClrProfiler.Native.so"
@@ -209,6 +194,14 @@ func dotNetCoreIsSupportedEnvironment(env DotNetCoreEnvironmentInfo) (bool, erro
 		if env.Arch == "x64" {
 			// linux-musl-x64
 			return true, nil
+		} else if env.Arch == "arm64" {
+			// linux-musl-arm64 is only supported in 3.2.0 and later
+			if env.LibVersion == "" {
+				return true, nil
+			} else if pv, err := version.NewVersion(env.LibVersion); err == nil &&
+				pv.GreaterThanOrEqual(version.Must(version.NewVersion("3.2.0"))) {
+				return true, nil
+			}
 		}
 	} else {
 		if env.Arch == "x64" || env.Arch == "arm64" {
@@ -272,7 +265,7 @@ func dotNetCoreLdPreloadPath(env DotNetCoreEnvironmentInfo) string {
 	return filepath.Join(env.InstallationLocation, "continuousprofiler", "Datadog.Linux.ApiWrapper.x64.so")
 }
 
-func (d DotNet) LanguageSupport(pi ProcessInfo) ([]string, error) {
+func (d DotNet) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 	libc := "glibc"
 	if pi.Libc.IsMusl() {
 		libc = "musl"
@@ -295,11 +288,11 @@ func (d DotNet) LanguageSupport(pi ProcessInfo) ([]string, error) {
 		return nil, err
 	}
 
-	envVars := []string{
-		"DD_DOTNET_TRACER_HOME=" + d.InstallationLocation(),
-		"CORECLR_ENABLE_PROFILING=1",
-		"CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
-		"CORECLR_PROFILER_PATH=" + coreCLRProfilerPath,
+	envVars := []EnvVar{
+		{Key: "DD_DOTNET_TRACER_HOME", Value: d.InstallationLocation()},
+		{Key: "CORECLR_ENABLE_PROFILING", Value: "1"},
+		{Key: "CORECLR_PROFILER", Value: "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}"},
+		{Key: "CORECLR_PROFILER_PATH", Value: coreCLRProfilerPath},
 	}
 
 	ldPreloadPath := dotNetCoreLdPreloadPath(envInfo)
@@ -324,51 +317,6 @@ func (d DotNet) LanguageSupport(pi ProcessInfo) ([]string, error) {
 	}
 
 	return append(envVars, merged...), nil
-}
-
-func (DotNet) LibraryConfigurationSupport() LibraryConfigurationSupport {
-	return LibraryConfigurationSupport{
-		UseAdditionalEnvironmentVariables: true,
-		Fields: LibraryConfigurationSupportFields{
-			libraryConfigFieldTracingEnabled:                 supportedField("DD_TRACE_ENABLED"),
-			libraryConfigFieldLogInjection:                   supportedField("DD_LOGS_INJECTION"),
-			libraryConfigFieldHealthMetrics:                  unsupportedField(),
-			libraryConfigFieldRuntimeMetrics:                 supportedField("DD_RUNTIME_METRICS_ENABLED"),
-			libraryConfigFieldTracingSamplingRate:            supportedField("DD_TRACE_SAMPLE_RATE"),
-			libraryConfigFieldTracingRateLimit:               supportedField("DD_TRACE_RATE_LIMIT"),
-			libraryConfigFieldTracingTags:                    supportedField("DD_TAGS"),
-			libraryConfigFieldTracingServiceMapping:          supportedField("DD_TRACE_SERVICE_MAPPING"),
-			libraryConfigFieldTracingAgentTimeout:            unsupportedField(),
-			libraryConfigFieldTracingHeaderTags:              supportedField("DD_TRACE_HEADER_TAGS"),
-			libraryConfigFieldTracingPartialFlushMinSpans:    supportedField("DD_TRACE_PARTIAL_FLUSH_MIN_SPANS"),
-			libraryConfigFieldTracingDebug:                   supportedField("DD_TRACE_DEBUG"),
-			libraryConfigFieldTracingLogLevel:                unsupportedField(),
-			libraryConfigFieldTracingMethods:                 supportedField("DD_TRACE_METHODS"),
-			libraryConfigFieldTracingPropagationStyleInject:  supportedField("DD_PROPAGATION_STYLE_INJECT"),
-			libraryConfigFieldTracingPropagationStyleExtract: supportedField("DD_PROPAGATION_STYLE_EXTRACT"),
-		},
-	}
-}
-
-// IgnoreUserArgs is a common function to check if the command args match with the ignored args
-// Simple example, we can set the parameter "-Dparam=1", and if we find this parameter as the command args, we won't inject the library.
-func IgnoreUserArgs(args []string, ignoredUserArgs []string) IgnoreType {
-
-	if len(ignoredUserArgs) == 0 {
-		return IgnoreTypeNone
-	}
-
-	argMap := map[string]bool{}
-	for _, v := range args {
-		argMap[v] = true
-	}
-	for _, v := range ignoredUserArgs {
-		if argMap[v] {
-			return IgnoreTypeUserArg
-		}
-	}
-
-	return IgnoreTypeNone
 }
 
 func validVersion(str string) bool {
@@ -399,27 +347,19 @@ func (Python) Name() string {
 	return "python"
 }
 
-func (p Python) Match(_ ConfigProps, pi ProcessInfo) bool {
-	baseName := filepath.Base(pi.FileName)
-	if strings.HasPrefix(baseName, "python") {
-		suffix := baseName[6:]
-		return validVersion(suffix)
-	}
-	return false
-}
-
-func (Python) GenerateDDService([]string, []string) bool {
+func (p Python) Match(_ string) bool {
+	// match done in C
 	return true
 }
 
-func (Python) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreType {
+func (Python) Ignore(args []string, envs []string) IgnoreType {
 	// check the command line for .py, see if it contains AnsiballZ
 	for _, v := range args {
 		if strings.HasSuffix(v, ".py") && strings.Contains(v, "AnsiballZ") {
 			return IgnoreTypeNotService
 		}
 	}
-	return IgnoreUserArgs(args, ignoredArguments.Python)
+	return IgnoreTypeNone
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
@@ -432,7 +372,14 @@ func (p Python) InstallationLocation() string {
 }
 
 // LanguageSupport sets up the environment to make the datadog python library available
-func (p Python) LanguageSupport(pi ProcessInfo) ([]string, error) {
+func (p Python) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
+	if pi.CmdlineLanguage.Version == nil {
+		return nil, errors.New("not python3")
+	}
+	if pi.CmdlineLanguage.Version.LessThan(version.Must(version.NewVersion("3.7.0"))) {
+		return nil, fmt.Errorf("python version %s not supported, must be >= 3.7.0", pi.CmdlineLanguage.Version)
+	}
+
 	return mergedEnvVars(pi.Envs, []envValMerge{
 		{
 			Name: "PYTHONPATH",
@@ -440,31 +387,6 @@ func (p Python) LanguageSupport(pi ProcessInfo) ([]string, error) {
 			Sep:  ":",
 		},
 	})
-}
-
-func (Python) LibraryConfigurationSupport() LibraryConfigurationSupport {
-	return LibraryConfigurationSupport{
-		UseAdditionalEnvironmentVariables: true,
-		Fields: map[libraryConfigField]libraryConfigFieldSupport{
-			libraryConfigFieldTracingEnabled:                 supportedField("DD_TRACE_ENABLED"),
-			libraryConfigFieldLogInjection:                   supportedField("DD_LOGS_INJECTION"),
-			libraryConfigFieldRuntimeMetrics:                 supportedField("DD_RUNTIME_METRICS_ENABLED"), // beta
-			libraryConfigFieldTracingSamplingRate:            supportedField("DD_TRACE_SAMPLE_RATE"),
-			libraryConfigFieldTracingRateLimit:               supportedField("DD_TRACE_RATE_LIMIT"),
-			libraryConfigFieldTracingTags:                    supportedField("DD_TAGS"),
-			libraryConfigFieldTracingAgentTimeout:            supportedField("DD_TRACE_AGENT_TIMEOUT_SECONDS"),
-			libraryConfigFieldTracingServiceMapping:          supportedField("DD_SERVICE_MAPPING"),
-			libraryConfigFieldTracingHeaderTags:              supportedField("DD_TRACE_HEADER_TAGS"),
-			libraryConfigFieldTracingPartialFlushMinSpans:    supportedField("DD_TRACE_PARTIAL_FLUSH_MIN_SPANS"),
-			libraryConfigFieldTracingDebug:                   supportedField("DD_TRACE_DEBUG"),
-			libraryConfigFieldTracingPropagationStyleInject:  supportedField("DD_TRACE_PROPAGATION_STYLE_INJECT"),
-			libraryConfigFieldTracingPropagationStyleExtract: supportedField("DD_TRACE_PROPAGATION_STYLE_EXTRACT"),
-
-			libraryConfigFieldHealthMetrics:   unsupportedField(),
-			libraryConfigFieldTracingLogLevel: unsupportedField(),
-			libraryConfigFieldTracingMethods:  unsupportedField(),
-		},
-	}
 }
 
 type Node struct {
@@ -480,26 +402,12 @@ func (Node) Name() string {
 	return "nodejs"
 }
 
-func (n Node) Match(_ ConfigProps, pi ProcessInfo) bool {
-	name := filepath.Base(pi.FileName)
-	for _, x := range []string{"node", "nodemon"} {
-		if name == x {
-			return true
-		}
-	}
-	return false
-}
-
-func (Node) GenerateDDService([]string, []string) bool {
+func (n Node) Match(_ string) bool {
+	// match done in C
 	return true
 }
 
-func (n Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreType {
-	// first check if we should ignore based on args
-	if ignoreReason := IgnoreUserArgs(args, ignoredArguments.Node); ignoreReason != IgnoreTypeNone {
-		return ignoreReason
-	}
-
+func (n Node) Ignore(args []string, envs []string) IgnoreType {
 	// check package.json, see if it has dd-trace in it.
 	// first find it
 	wd := ""
@@ -549,6 +457,7 @@ func (n Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArgum
 }
 
 const nodeInitJS = "/node_modules/dd-trace/init.js"
+const nodeInitializeMJS = "/node_modules/dd-trace/initialize.mjs"
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
 func (n Node) InstallationLocation() string {
@@ -559,38 +468,44 @@ func (n Node) InstallationLocation() string {
 	)
 }
 
-func (n Node) LanguageSupport(pi ProcessInfo) ([]string, error) {
+func (n Node) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
+
+	// according to INPLAT-136
+
+	if pi.CmdlineLanguage.Version != nil {
+
+		// v >= 20.6.0
+		if pi.CmdlineLanguage.Version.GreaterThanOrEqual(version.Must(version.NewVersion("20.6.0"))) {
+			return mergedEnvVars(pi.Envs, []envValMerge{
+				{
+					Name: "NODE_OPTIONS",
+					Val:  fmt.Sprintf("--import %s", filepath.Join(n.InstallationLocation(), nodeInitializeMJS)),
+					Sep:  " ",
+				},
+			})
+		}
+
+		// 20.6.0 > v >= 16.0.0
+		if pi.CmdlineLanguage.Version.LessThan(version.Must(version.NewVersion("20.6.0"))) && pi.CmdlineLanguage.Version.GreaterThanOrEqual(version.Must(version.NewVersion("16.0.0"))) {
+			return mergedEnvVars(pi.Envs, []envValMerge{
+				{
+					Name: "NODE_OPTIONS",
+					Val:  fmt.Sprintf("--loader %s", filepath.Join(n.InstallationLocation(), nodeInitializeMJS)),
+					Sep:  " ",
+				},
+			})
+		}
+	}
+
+	// v < 16.0.0 or no language cmdline args
 	return mergedEnvVars(pi.Envs, []envValMerge{
 		{
 			Name: "NODE_OPTIONS",
-			Val:  fmt.Sprintf("--require %s", strings.TrimSuffix(filepath.Join(n.InstallationLocation(), nodeInitJS), ".js")),
+			Val:  fmt.Sprintf("--require %s", filepath.Join(n.InstallationLocation(), nodeInitJS)),
 			Sep:  " ",
 		},
 	})
-}
 
-func (Node) LibraryConfigurationSupport() LibraryConfigurationSupport {
-	return LibraryConfigurationSupport{
-		UseAdditionalEnvironmentVariables: true,
-		Fields: map[libraryConfigField]libraryConfigFieldSupport{
-			libraryConfigFieldTracingEnabled:                 supportedField("DD_TRACING_ENABLED"),
-			libraryConfigFieldLogInjection:                   supportedField("DD_LOGS_INJECTION"),
-			libraryConfigFieldHealthMetrics:                  unsupportedField(),
-			libraryConfigFieldRuntimeMetrics:                 supportedField("DD_RUNTIME_METRICS_ENABLED"),
-			libraryConfigFieldTracingSamplingRate:            supportedField("DD_TRACE_SAMPLE_RATE"),
-			libraryConfigFieldTracingRateLimit:               supportedField("DD_TRACE_RATE_LIMIT"),
-			libraryConfigFieldTracingTags:                    supportedField("DD_TAGS"),
-			libraryConfigFieldTracingServiceMapping:          supportedField("DD_SERVICE_MAPPING"),
-			libraryConfigFieldTracingAgentTimeout:            unsupportedField(),
-			libraryConfigFieldTracingHeaderTags:              unsupportedField(),
-			libraryConfigFieldTracingPartialFlushMinSpans:    supportedField("DD_TRACE_PARTIAL_FLUSH_MIN_SPANS"),
-			libraryConfigFieldTracingDebug:                   supportedField("DD_TRACE_DEBUG"),
-			libraryConfigFieldTracingLogLevel:                supportedField("DD_TRACE_LOG_LEVEL"),
-			libraryConfigFieldTracingMethods:                 unsupportedField(),
-			libraryConfigFieldTracingPropagationStyleInject:  unsupportedField(),
-			libraryConfigFieldTracingPropagationStyleExtract: unsupportedField(),
-		},
-	}
 }
 
 type Java struct {
@@ -606,59 +521,11 @@ func (Java) Name() string {
 	return "jvm"
 }
 
-func (j Java) Match(_ ConfigProps, pi ProcessInfo) bool {
-	name := filepath.Base(pi.FileName)
-	for _, x := range []string{"java", "mvn"} {
-		if name == x {
-			return true
-		}
-	}
-	return false
-}
-
-var applicationServerJars = map[string]bool{
-	"jboss-modules.jar": true,
-}
-
-var applicationServerClassNames = map[string]bool{
-	"org.apache.catalina.startup.Bootstrap": true,
-	"weblogic.Server":                       true,
-	"com.ibm.ws.bootstrap.WSLauncher":       true,
-	"org.jboss.as.standalone":               true,
-	"org.jboss.as.server":                   true,
-}
-
-func (Java) GenerateDDService(args []string, _ []string) bool {
-	// look for the -jar argument, see if what follows it ends in an application server jar
-	// or look for the class name of an application server
-	for i, v := range args {
-		if applicationServerClassNames[v] {
-			return false
-		}
-		if strings.HasPrefix(v, "-Ddd.service=") {
-			return false
-		}
-		if v == "-jar" && i+1 < len(args) {
-			if key := path.Base(args[i+1]); applicationServerJars[key] {
-				return false
-			}
-		}
-	}
+func (j Java) Match(exeFile string) bool {
 	return true
 }
 
-func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreType {
-	if isMaven(args) {
-		if len(args) < 2 {
-			return IgnoreTypeNotService
-		}
-		switch args[1] {
-		case "spring-boot:run":
-			return IgnoreTypeNone
-		}
-		return IgnoreTypeNotService
-	}
-
+func (Java) Ignore(args []string, envs []string) IgnoreType {
 	ignoreArgs := map[string]bool{
 		"-version":     true,
 		"-Xshare:dump": true,
@@ -696,7 +563,7 @@ func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 		}
 	}
 
-	return IgnoreUserArgs(args, ignoredArguments.Java)
+	return IgnoreTypeNone
 }
 
 // resolveAndCheckUpdaterSymLink resolves the symlink and checks if a given file (relative) in the package exists
@@ -748,7 +615,7 @@ func (j Java) InstallationLocation() string {
 	)
 }
 
-func (j Java) LanguageSupport(pi ProcessInfo) ([]string, error) {
+func (j Java) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 	return mergedEnvVars(pi.Envs, []envValMerge{
 		{
 			Name: "JAVA_TOOL_OPTIONS",
@@ -759,104 +626,6 @@ func (j Java) LanguageSupport(pi ProcessInfo) ([]string, error) {
 			MaxLen: 1024,
 		},
 	})
-}
-
-func isMaven(args []string) bool {
-	if len(args) < 1 {
-		return false
-	}
-	base := filepath.Base(args[0])
-	return base == "mvn"
-}
-
-func (Java) LibraryConfigurationSupport() LibraryConfigurationSupport {
-	return LibraryConfigurationSupport{
-		UseAdditionalEnvironmentVariables: true,
-		Fields: LibraryConfigurationSupportFields{
-			libraryConfigFieldTracingEnabled:                 supportedField("DD_TRACE_ENABLED"),
-			libraryConfigFieldLogInjection:                   supportedField("DD_LOGS_INJECTION"),
-			libraryConfigFieldHealthMetrics:                  supportedField("DD_TRACE_HEALTH_METRICS_ENABLED"),
-			libraryConfigFieldRuntimeMetrics:                 unsupportedField(),
-			libraryConfigFieldTracingSamplingRate:            supportedField("DD_TRACE_SAMPLE_RATE"),
-			libraryConfigFieldTracingRateLimit:               unsupportedField(),
-			libraryConfigFieldTracingTags:                    supportedField("DD_TAGS"),
-			libraryConfigFieldTracingServiceMapping:          supportedField("DD_SERVICE_MAPPING"),
-			libraryConfigFieldTracingAgentTimeout:            supportedField("DD_TRACE_AGENT_TIMEOUT"),
-			libraryConfigFieldTracingHeaderTags:              supportedField("DD_TRACE_HEADER_TAGS"),
-			libraryConfigFieldTracingPartialFlushMinSpans:    supportedField("DD_TRACE_PARTIAL_FLUSH_MIN_SPANS"),
-			libraryConfigFieldTracingDebug:                   unsupportedField(),
-			libraryConfigFieldTracingMethods:                 supportedField("DD_TRACE_METHODS"),
-			libraryConfigFieldTracingPropagationStyleInject:  unsupportedField(),
-			libraryConfigFieldTracingPropagationStyleExtract: unsupportedField(),
-			libraryConfigFieldTracingLogLevel:                unsupportedField(),
-		},
-	}
-}
-
-type BuildPackJava struct {
-	Java
-}
-
-func (BuildPackJava) Match(props ConfigProps, _ ProcessInfo) bool {
-	if buildPackInfo, ok := props.ContainerProps.Labels["io.buildpacks.build.metadata"]; ok {
-		//scan the json to see if it's java
-		val, err := fastjson.Parse(buildPackInfo)
-		if err != nil {
-			return false
-		}
-		procs := val.GetArray("processes")
-		for _, v := range procs {
-			cmd := v.GetStringBytes("command")
-			if string(cmd) == "java" {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// Names returns a slice of the names of the launching process
-func (BuildPackJava) Names() []string {
-	return []string{"buildpackjava"}
-}
-
-func (j BuildPackJava) LanguageSupport(_ ProcessInfo) ([]string, error) {
-	return []string{
-		// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the crash upload script
-		// having dd_ome_notifier.sh in path argument of -XX:OnOutOfMemory error will trigger generation of OOME notifier script
-		fmt.Sprintf("JAVA_TOOL_OPTIONS=-javaagent:%s -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %%p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %%p\"", filepath.Join(j.InstallationLocation(), datadogJavaAgent)),
-	}, nil
-}
-
-type PythonScript struct {
-	Python
-}
-
-func (PythonScript) Match(_ ConfigProps, pi ProcessInfo) bool {
-	f, found := pi.FileReader()
-	if !found {
-		return false
-	}
-	defer f.Close()
-	return hasScript(f, "python")
-}
-
-func hasScript(r io.Reader, name string) bool {
-	buf := make([]byte, 512)
-	i, err := r.Read(buf)
-	buf = buf[:i]
-	if err != nil && !errors.Is(err, io.EOF) {
-		return false
-	}
-	if !bytes.HasPrefix(buf, []byte{'#', '!'}) {
-		return false
-	}
-	// clamp to first line
-	pos := bytes.IndexByte(buf, '\n')
-	if pos != -1 {
-		buf = buf[:pos]
-	}
-	return bytes.Contains(buf, []byte(name))
 }
 
 type Ruby struct {
@@ -872,8 +641,8 @@ func (Ruby) Name() string {
 	return "ruby"
 }
 
-func (r Ruby) Match(_ ConfigProps, pi ProcessInfo) bool {
-	baseName := filepath.Base(pi.FileName)
+func (r Ruby) Match(exeFile string) bool {
+	baseName := filepath.Base(exeFile)
 	if strings.HasPrefix(baseName, "ruby") {
 		suffix := baseName[4:]
 		return validVersion(suffix)
@@ -881,12 +650,8 @@ func (r Ruby) Match(_ ConfigProps, pi ProcessInfo) bool {
 	return false
 }
 
-func (Ruby) GenerateDDService([]string, []string) bool {
-	return true
-}
-
-func (Ruby) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreType {
-	return IgnoreUserArgs(args, ignoredArguments.Ruby)
+func (Ruby) Ignore(args []string, envs []string) IgnoreType {
+	return IgnoreTypeNone
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
@@ -899,7 +664,7 @@ func (r Ruby) InstallationLocation() string {
 }
 
 // LanguageSupport sets up the environment to make the datadog ruby library available
-func (r Ruby) LanguageSupport(pi ProcessInfo) ([]string, error) {
+func (r Ruby) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 	/*
 		GEM_PATH isn't set here. Instead, it's set in the host_inject.rb file. The following lines should be present:
 			Gem.paths = {
@@ -918,7 +683,7 @@ func (r Ruby) LanguageSupport(pi ProcessInfo) ([]string, error) {
 	rootDir := r.InstallationLocation()
 	for _, fileName := range possibleLocations {
 		path = filepath.Join(rootDir, fileName)
-		if pi.FileExists(path + ".rb") {
+		if _, err := os.Stat(path + ".rb"); err == nil {
 			found = true
 			break
 		}
@@ -941,50 +706,13 @@ func (r Ruby) LanguageSupport(pi ProcessInfo) ([]string, error) {
 	})
 }
 
-func (Ruby) LibraryConfigurationSupport() LibraryConfigurationSupport {
-	return LibraryConfigurationSupport{
-		UseAdditionalEnvironmentVariables: true,
-		Fields: LibraryConfigurationSupportFields{
-			libraryConfigFieldTracingEnabled:                 supportedField("DD_TRACE_ENABLED"),
-			libraryConfigFieldLogInjection:                   supportedField("DD_LOGS_INJECTION"),
-			libraryConfigFieldRuntimeMetrics:                 supportedField("DD_RUNTIME_METRICS_ENABLED"), // beta
-			libraryConfigFieldTracingSamplingRate:            supportedField("DD_TRACE_SAMPLE_RATE"),
-			libraryConfigFieldTracingRateLimit:               supportedField("DD_TRACE_RATE_LIMIT"),
-			libraryConfigFieldTracingTags:                    supportedField("DD_TAGS"),
-			libraryConfigFieldTracingAgentTimeout:            supportedField("DD_TRACE_TIMEOUT_SECONDS"), // copied from PYTHON
-			libraryConfigFieldTracingServiceMapping:          supportedField("DD_SERVICE_MAPPING"),
-			libraryConfigFieldTracingHeaderTags:              supportedField("DD_TRACE_HEADER_TAGS"),
-			libraryConfigFieldTracingPartialFlushMinSpans:    supportedField("DD_TRACE_PARTIAL_FLUSH_MIN_SPANS"),
-			libraryConfigFieldTracingDebug:                   supportedField("DD_TRACE_DEBUG"),
-			libraryConfigFieldTracingPropagationStyleInject:  supportedField("DD_TRACE_PROPAGATION_STYLE_INJECT"),  // copied from PYTHON
-			libraryConfigFieldTracingPropagationStyleExtract: supportedField("DD_TRACE_PROPAGATION_STYLE_EXTRACT"), // copied from PYTHON
-			libraryConfigFieldHealthMetrics:                  unsupportedField(),
-			libraryConfigFieldTracingLogLevel:                unsupportedField(),
-			libraryConfigFieldTracingMethods:                 unsupportedField(),
-		},
-	}
-}
-
-type RubyScript struct {
-	Ruby
-}
-
-func (RubyScript) Match(_ ConfigProps, pi ProcessInfo) bool {
-	f, found := pi.FileReader()
-	if !found {
-		return false
-	}
-	defer f.Close()
-	return hasScript(f, "ruby")
-}
-
 type DotNetBinary struct {
 	DotNet
 }
 
-func (DotNetBinary) Match(_ ConfigProps, pi ProcessInfo) bool {
-	f, found := pi.FileReader()
-	if !found {
+func (DotNetBinary) Match(exeFile string) bool {
+	f, err := os.Open(exeFile)
+	if err != nil {
 		return false
 	}
 	defer f.Close()
@@ -1007,8 +735,8 @@ func (PHP) Name() string {
 	return "php"
 }
 
-func (p PHP) Match(_ ConfigProps, pi ProcessInfo) bool {
-	baseName := filepath.Base(pi.FileName)
+func (p PHP) Match(exeFile string) bool {
+	baseName := filepath.Base(exeFile)
 	for _, s := range []string{"apache", "apache2", "httpd", "frankenphp"} {
 		if s == baseName {
 			return true
@@ -1017,12 +745,8 @@ func (p PHP) Match(_ ConfigProps, pi ProcessInfo) bool {
 	return strings.HasPrefix(baseName, "php")
 }
 
-func (PHP) GenerateDDService([]string, []string) bool {
-	return true
-}
-
-func (PHP) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments, findFile FileFinder) IgnoreType {
-	return IgnoreUserArgs(args, ignoredArguments.PHP)
+func (PHP) Ignore(args []string, envs []string) IgnoreType {
+	return IgnoreTypeNone
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
@@ -1034,7 +758,13 @@ func (p PHP) InstallationLocation() string {
 	)
 }
 
-func (p PHP) LanguageSupport(pi ProcessInfo) ([]string, error) {
+func (p PHP) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
+	if pi.CmdlineLanguage.Version != nil {
+		if pi.CmdlineLanguage.Version.LessThan(version.Must(version.NewVersion("7.0.0"))) {
+			return nil, errors.New("PHP 5 is not supported")
+		}
+	}
+
 	pkgRoot := p.InstallationLocation()
 	iniScanDirSeparator := ":"
 	iniScanDirPath := pkgRoot
@@ -1053,54 +783,17 @@ func (p PHP) LanguageSupport(pi ProcessInfo) ([]string, error) {
 
 	iniScanDirPath += "/loader"
 
-	return mergedEnvVars(pi.Envs, []envValMerge{
+	mergedVars, err := mergedEnvVars(pi.Envs, []envValMerge{
 		{
 			Name: "PHP_INI_SCAN_DIR",
 			Val:  iniScanDirSeparator + iniScanDirPath,
 		},
-		{
-			Name:    "DD_LOADER_PACKAGE_PATH",
-			Val:     pkgRoot,
-			Replace: true,
-		},
 	})
-}
-
-func (PHP) LibraryConfigurationSupport() LibraryConfigurationSupport {
-	return LibraryConfigurationSupport{
-		UseAdditionalEnvironmentVariables: true,
-		Fields: LibraryConfigurationSupportFields{
-			libraryConfigFieldTracingEnabled:                 supportedField("DD_TRACE_ENABLED"),
-			libraryConfigFieldTracingDebug:                   supportedField("DD_TRACE_DEBUG"),
-			libraryConfigFieldTracingLogLevel:                supportedField("DD_TRACE_LOG_LEVEL"),
-			libraryConfigFieldTracingSamplingRate:            supportedField("DD_TRACE_SAMPLE_RATE"),
-			libraryConfigFieldLogInjection:                   supportedField("DD_LOGS_INJECTION"),
-			libraryConfigFieldTracingRateLimit:               supportedField("DD_TRACE_RATE_LIMIT"),
-			libraryConfigFieldTracingTags:                    supportedField("DD_TAGS"),
-			libraryConfigFieldTracingPropagationStyleInject:  supportedField("DD_PROPAGATION_STYLE_INJECT"),
-			libraryConfigFieldTracingPropagationStyleExtract: supportedField("DD_PROPAGATION_STYLE_EXTRACT"),
-			libraryConfigFieldHealthMetrics:                  unsupportedField(),
-			libraryConfigFieldRuntimeMetrics:                 unsupportedField(),
-			libraryConfigFieldTracingServiceMapping:          unsupportedField(),
-			libraryConfigFieldTracingAgentTimeout:            unsupportedField(),
-			libraryConfigFieldTracingHeaderTags:              unsupportedField(),
-			libraryConfigFieldTracingPartialFlushMinSpans:    unsupportedField(),
-			libraryConfigFieldTracingMethods:                 unsupportedField(),
-		},
+	if err != nil {
+		return nil, err
 	}
-}
 
-type PHPScript struct {
-	PHP
-}
-
-func (PHPScript) Match(_ ConfigProps, pi ProcessInfo) bool {
-	f, found := pi.FileReader()
-	if !found {
-		return false
-	}
-	defer f.Close()
-	return hasScript(f, "php")
+	return append(mergedVars, EnvVar{Key: "DD_LOADER_PACKAGE_PATH", Value: pkgRoot}), nil
 }
 
 type hasInstallationLocation interface {
