@@ -46,8 +46,6 @@ type IgnoreType int
 const (
 	IgnoreTypeNone IgnoreType = iota
 	IgnoreTypeNotInstalled
-	IgnoreTypeUserProc
-	IgnoreTypeUserArg
 	IgnoreTypeBuiltin
 	IgnoreTypeBuiltinProc
 	IgnoreTypeAlreadyInstrumented
@@ -80,8 +78,6 @@ var (
 	ignoreTypeReason = map[IgnoreType]string{
 		IgnoreTypeNone:                    "",
 		IgnoreTypeNotInstalled:            "Not installed",
-		IgnoreTypeUserProc:                "Process on user-specified ignore list",
-		IgnoreTypeUserArg:                 "Argument on user-specified ignore list",
 		IgnoreTypeBuiltinArg:              "Argument on builtin ignore list",
 		IgnoreTypeBuiltin:                 "Builtin function",
 		IgnoreTypeBuiltinProc:             "Builtin function",
@@ -119,7 +115,7 @@ type LangProcessor interface {
 	// InstallationLocation returns the location where the tracer library is installed on the host file system
 	InstallationLocation() string
 	Version() string
-	Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) IgnoreType
+	Ignore(args []string, envs []string) IgnoreType
 }
 
 type IgnoredArguments struct {
@@ -140,7 +136,6 @@ type CommandLineEvaluator struct {
 }
 
 type InjectConfig struct {
-	IgnoredArguments         IgnoredArguments
 	InstallerPackagePath     string
 	DebRpmPackagePath        string
 	ImmediateTelemetry       bool
@@ -356,7 +351,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 	}
 
 	// Check if the process should be ignored
-	if ignoreType := lp.Ignore(pi.Args, pi.Envs, cle.IC.IgnoredArguments); ignoreType != IgnoreTypeNone {
+	if ignoreType := lp.Ignore(pi.Args, pi.Envs); ignoreType != IgnoreTypeNone {
 		return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: ignoreType}
 	}
 

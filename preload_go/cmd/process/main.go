@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"fmt"
 	"os"
-	"strings"
 	"sync/atomic"
 	"time"
 
@@ -84,27 +83,6 @@ func main() {
 	}
 	if val, ok := os.LookupEnv(outputPaths); ok {
 		cfg.OutputPaths = []string{val}
-	}
-	if val, ok := os.LookupEnv(ignoredProcesses); ok {
-		cfg.IgnoredProcesses = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(javaIgnoredArgs); ok {
-		cfg.IgnoredArguments.Java = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(dotnetIgnoredArgs); ok {
-		cfg.IgnoredArguments.DotNet = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(nodeIgnoredArgs); ok {
-		cfg.IgnoredArguments.Node = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(rubyIgnoredArgs); ok {
-		cfg.IgnoredArguments.Ruby = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(pythonIgnoredArgs); ok {
-		cfg.IgnoredArguments.Python = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(phpIgnoredArgs); ok {
-		cfg.IgnoredArguments.PHP = strings.Split(val, ",")
 	}
 	logger, err := preload_go.ConfigureLogger(cfg)
 	if err != nil {

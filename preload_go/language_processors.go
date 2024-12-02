@@ -78,7 +78,7 @@ func (d DotNet) Match(exeFile string) bool {
 
 const datadogDotNetInstrumented = "Datadog.Trace.ClrProfiler.Native"
 
-func (d DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) IgnoreType {
+func (d DotNet) Ignore(args []string, envs []string) IgnoreType {
 	// if it's just the word `dotnet` by itself, don't instrument
 	if len(args) == 1 && args[0] == "dotnet" {
 		return IgnoreTypeNotService
@@ -163,7 +163,7 @@ func (d DotNet) Ignore(args []string, envs []string, ignoredArguments IgnoredArg
 
 	}
 
-	return IgnoreUserArgs(args, ignoredArguments.DotNet)
+	return IgnoreTypeNone
 }
 
 const dotnetSO = "Datadog.Trace.ClrProfiler.Native.so"
@@ -319,27 +319,6 @@ func (d DotNet) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 	return append(envVars, merged...), nil
 }
 
-// IgnoreUserArgs is a common function to check if the command args match with the ignored args
-// Simple example, we can set the parameter "-Dparam=1", and if we find this parameter as the command args, we won't inject the library.
-func IgnoreUserArgs(args []string, ignoredUserArgs []string) IgnoreType {
-
-	if len(ignoredUserArgs) == 0 {
-		return IgnoreTypeNone
-	}
-
-	argMap := map[string]bool{}
-	for _, v := range args {
-		argMap[v] = true
-	}
-	for _, v := range ignoredUserArgs {
-		if argMap[v] {
-			return IgnoreTypeUserArg
-		}
-	}
-
-	return IgnoreTypeNone
-}
-
 func validVersion(str string) bool {
 	if len(str) == 0 {
 		return true
@@ -373,14 +352,14 @@ func (p Python) Match(_ string) bool {
 	return true
 }
 
-func (Python) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) IgnoreType {
+func (Python) Ignore(args []string, envs []string) IgnoreType {
 	// check the command line for .py, see if it contains AnsiballZ
 	for _, v := range args {
 		if strings.HasSuffix(v, ".py") && strings.Contains(v, "AnsiballZ") {
 			return IgnoreTypeNotService
 		}
 	}
-	return IgnoreUserArgs(args, ignoredArguments.Python)
+	return IgnoreTypeNone
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
@@ -428,12 +407,7 @@ func (n Node) Match(_ string) bool {
 	return true
 }
 
-func (n Node) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) IgnoreType {
-	// first check if we should ignore based on args
-	if ignoreReason := IgnoreUserArgs(args, ignoredArguments.Node); ignoreReason != IgnoreTypeNone {
-		return ignoreReason
-	}
-
+func (n Node) Ignore(args []string, envs []string) IgnoreType {
 	// check package.json, see if it has dd-trace in it.
 	// first find it
 	wd := ""
@@ -551,7 +525,7 @@ func (j Java) Match(exeFile string) bool {
 	return true
 }
 
-func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) IgnoreType {
+func (Java) Ignore(args []string, envs []string) IgnoreType {
 	ignoreArgs := map[string]bool{
 		"-version":     true,
 		"-Xshare:dump": true,
@@ -589,7 +563,7 @@ func (Java) Ignore(args []string, envs []string, ignoredArguments IgnoredArgumen
 		}
 	}
 
-	return IgnoreUserArgs(args, ignoredArguments.Java)
+	return IgnoreTypeNone
 }
 
 // resolveAndCheckUpdaterSymLink resolves the symlink and checks if a given file (relative) in the package exists
@@ -676,8 +650,8 @@ func (r Ruby) Match(exeFile string) bool {
 	return false
 }
 
-func (Ruby) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) IgnoreType {
-	return IgnoreUserArgs(args, ignoredArguments.Ruby)
+func (Ruby) Ignore(args []string, envs []string) IgnoreType {
+	return IgnoreTypeNone
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
@@ -771,8 +745,8 @@ func (p PHP) Match(exeFile string) bool {
 	return strings.HasPrefix(baseName, "php")
 }
 
-func (PHP) Ignore(args []string, envs []string, ignoredArguments IgnoredArguments) IgnoreType {
-	return IgnoreUserArgs(args, ignoredArguments.PHP)
+func (PHP) Ignore(args []string, envs []string) IgnoreType {
+	return IgnoreTypeNone
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
