@@ -13,10 +13,12 @@ build-go: install generate test
 	CGO_ENABLED=0 go build $(GO_BUILD_OPTIONS) ./cmd/auto_inject_runc
 
 build-go-linux-x64: install generate test
-	GOOS=linux GOARCH=amd64 make build-go
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build $(GO_BUILD_OPTIONS) ./cmd/process
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build $(GO_BUILD_OPTIONS) ./cmd/auto_inject_runc
 
 build-go-linux-arm64: install generate test
-	GOOS=linux GOARCH=arm64 make build-go
+	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build $(GO_BUILD_OPTIONS) ./cmd/process
+	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build $(GO_BUILD_OPTIONS) ./cmd/auto_inject_runc
 
 build-c:
 	cd ../src/ && OUT_DIR=$(PWD) make ; cd -
