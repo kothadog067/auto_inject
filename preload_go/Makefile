@@ -42,10 +42,6 @@ clean-go:
 clean-c:
 	cd ../src/ && OUT_DIR=$(PWD) make clean ; cd -
 
-fmt_python:
-	ruff format ./..
-	ruff check ./..
-
 clean: clean-go clean-c
 
 generate:
@@ -56,3 +52,8 @@ install:
 	go install golang.org/x/tools/cmd/goimports@latest
 	go install honnef.co/go/tools/cmd/staticcheck@latest
 	go install github.com/matryer/moq@latest
+
+fmt_python:
+	ruff format ./..
+	ruff check ./..
+
