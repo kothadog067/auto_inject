@@ -56,4 +56,3 @@ install:
 fmt_python:
 	ruff format ./..
 	ruff check ./..
-
