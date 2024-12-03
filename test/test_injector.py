@@ -278,7 +278,6 @@ memmem
 memset
 open
 pipe
-printf
 read
 readlink
 setenv

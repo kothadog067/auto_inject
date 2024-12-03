@@ -146,7 +146,6 @@ static int is_environ_original_envp(void)
     // check if environ is in that area (=original environ)
     // or if it's outisde (=environ was modified and reallocated on the heap)
     if (populate_regions_from_self_maps(&stack)) {
-        printf("0x%lx-0x%lx %s\n", stack.low, stack.high, stack.name);
         return (uintptr_t)environ_bkp >= stack.low &&  (uintptr_t)environ_bkp <= stack.high;
     }
     return 0;
