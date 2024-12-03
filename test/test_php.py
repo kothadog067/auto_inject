@@ -5,6 +5,7 @@ import pytest
 from .common import (
     oci_package_language,
     DATADOG_INSTALLER_UBUNTU,
+    DATADOG_INSTALLER_FEDORA,
 )
 
 def php54():
@@ -18,7 +19,7 @@ RUN sed -i s/mirror.centos.org/vault.centos.org/g /etc/yum.repos.d/*.repo \\
     && sed -i s/^mirrorlist=http/#mirrorlist=http/g /etc/yum.repos.d/*.repo
 RUN yum install -y php
 
-{DATADOG_INSTALLER_UBUNTU}
+{DATADOG_INSTALLER_FEDORA}
 {oci_package_language("apm-library-php-package", "latest")}
 """
 

@@ -1,10 +1,16 @@
 import re
 
 DATADOG_INSTALLER_UBUNTU = """
-RUN command -v apt-get >/dev/null 2>&1 && apt-get install -y curl || yum install -y curl
+RUN apt-get update
+RUN apt-get install -y curl
 RUN DD_INSTALLER=true DD_NO_AGENT_INSTALL=true bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script_agent7.sh)"
 """
 
+DATADOG_INSTALLER_FEDORA = """
+RUN yum update -y
+RUN yum install -y curl
+RUN DD_INSTALLER=true DD_NO_AGENT_INSTALL=true bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script_agent7.sh)"
+"""
 
 def oci_package_language(package: str, tag: str):
     if re.fullmatch(r"\d+(\.\d+){2}", tag):
