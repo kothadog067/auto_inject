@@ -111,7 +111,6 @@ ENV PATH="/usr/local/go/bin:/root/go/bin/:$PATH"
 WORKDIR /src/preload_go
 ADD ./preload_go/go.mod ./preload_go/go.sum /src/preload_go/
 ADD ./preload_go/Makefile /src/preload_go/
-ADD ./preload_go/make.sh /src/preload_go/
 RUN go mod download
 RUN make install
 
@@ -138,7 +137,6 @@ RUN apt-get update && apt-get install -y gcc build-essential
 
 # Add only required files to improve caching
 ADD ./preload_go/Makefile /src/preload_go/
-ADD ./preload_go/make.sh /src/preload_go/
 ADD ./src /src/src
 
 WORKDIR /src/preload_go
