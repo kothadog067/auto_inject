@@ -9,7 +9,7 @@ This repo is dedicated to inject tracers in new processes runtime on linux hosts
 Install on linux
 ```bash
 # setup datadog-installer
-DD_NO_AGENT_INSTALL=true DD_INSTALLER=true DD_API_KEY=deadbeef DD_SITE="datadoghq.com"  bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script_agent7.sh)"
+DD_NO_AGENT_INSTALL=true DD_INSTALLER=true DD_API_KEY=deadbeef DD_SITE="datadoghq.com"  bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script_agent7.sh)" 
 # install datadog-agent (required)
 sudo datadog-installer install "oci://gcr.io/datadoghq/agent-package:latest"
 # install and injector instruments host and docker by default
@@ -55,22 +55,22 @@ Available Commands:
 
 ```bash
 # install deb/rpm gpg signing keys, agent (required) and injector instruments execve and docker
-DD_APM_INSTRUMENTATION_ENABLED=all DD_API_KEY=deadbeef DD_SITE="datadoghq.com" bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script_agent7.sh)"
+DD_APM_INSTRUMENTATION_ENABLED=all DD_API_KEY=deadbeef DD_SITE="datadoghq.com" bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script_agent7.sh)" 
 
 # install tracers (deb)
 sudo apt-get install -y datadog-apm-library-java
-# sudo apt-get install -y datadog-apm-library-(java|js|python|dotnet|ruby)
+# sudo apt-get install -y datadog-apm-library-(java|js|python|dotnet|ruby) 
 
 # install tracers (rpm)
 # sudo yum -y install datadog-apm-library-java
-# sudo yum -y install datadog-apm-library-(java|js|python|dotnet|ruby)
+# sudo yum -y install datadog-apm-library-(java|js|python|dotnet|ruby) 
 ```
 
 ## Building locally
 
-It is recommended that you specify both `INSTALL_PATH` and `INJECT_VERSION`.
-If you don't set either `INSTALL_PATH` or `INJECT_VERSION`, the build fails.
-If you set only `INSTALL_PATH`, the Go processor will report the version as "unknown".
+It is recommended that you specify both `INSTALL_PATH` and `INJECT_VERSION`.  
+If you don't set either `INSTALL_PATH` or `INJECT_VERSION`, the build fails.  
+If you set only `INSTALL_PATH`, the Go processor will report the version as "unknown".  
 If you set only `INJECT_VERSION`, `INSTALL_PATH` will be initialized to `/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1`
 
 ```bash
@@ -81,7 +81,7 @@ make
 
 ## C unit tests
 
-C unit tests use the following single header library [utest.h](https://github.com/sheredom/utest.h/tree/25c4a9d78df0fb12e6c5364bc811f7f675e9dcb3)
+C unit tests use the following single header library [utest.h](https://github.com/sheredom/utest.h/tree/25c4a9d78df0fb12e6c5364bc811f7f675e9dcb3) 
 
 To run the tests, you can run `make test` in `./src`.
 This will produce a test binary (under `src/tests/test_bin`) that will be run.
