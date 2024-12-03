@@ -114,6 +114,14 @@ pip install -r requirements.txt
 deactivate && source .venv/bin/activate
 ```
 
+### Formatting the tests
+
+```bash
+source .venv/bin/activate
+cd preload_go
+make fmt_python
+```
+
 ### Running the tests
 
 ```bash
