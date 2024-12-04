@@ -16,6 +16,7 @@ CFLAGS = \
 	-fvisibility=hidden \
 	-pedantic-errors \
 	-Werror -Wall -Wextra \
+	-fstrict-aliasing \
 	-funsigned-char \
 	-fwrapv \
 	-fno-stack-protector \
@@ -28,13 +29,7 @@ CFLAGS = \
 	-Winit-self \
 	-Wwrite-strings \
 	-Wshadow \
-	-Wenum-compare \
-	-Wempty-body \
 	-Wparentheses \
-	-Wstrict-aliasing \
-	-Wno-implicit-function-declaration \
-	-Wno-missing-braces \
-	-Wno-missing-field-initializers \
 	-I$(INCLUDE_PATH)
 
 ifeq ($(UNAME_S),Darwin)

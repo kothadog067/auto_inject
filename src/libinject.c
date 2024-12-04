@@ -10,6 +10,7 @@
 #include <signal.h>
 #include <errno.h>
 #include <limits.h>
+#include <wait.h>
 
 #include "dd/inject.h"
 #include "lang-nodejs/nodejs.h"

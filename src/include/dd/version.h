@@ -52,6 +52,6 @@ static inline int semver_compare(const semver_t *a, semver_t *b) {
 }
 
 static inline int compare_semver_Mmp(const semver_t *a, long int M, long int m, long int p) {
-  semver_t b = {M, m, p};
+  semver_t b = {M, m, p, NULL, NULL};
   return semver_compare(a, &b);
 }
