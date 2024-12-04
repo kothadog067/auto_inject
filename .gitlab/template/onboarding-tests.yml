@@ -2,6 +2,10 @@ include:
   - remote: https://gitlab-templates.ddbuild.io/libdatadog/include/single-step-instrumentation-tests.yml
 
 onboarding_tests_installer:
+rules:
+  - when: never
+
+onboarding_tests_installer_tests:
   extends: .base_job_onboarding
   stage: shared-pipeline
   needs: [ oci-internal-test-ecr-publish ]
