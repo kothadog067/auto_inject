@@ -52,6 +52,7 @@ onboarding_tests_installer:
     - unset DD_INSTALLER_LIBRARY_VERSION
     - git clone https://git@github.com/DataDog/system-tests.git system-tests
     - cd system-tests
+    - git checkout e40e7440311e6fdb54ee6f335ca537cde32f0068
     - ./build.sh -i runner
     - timeout 4800s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws --vm-default-vms ${USE_DEFAULT_VMS}
 
