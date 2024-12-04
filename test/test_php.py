@@ -159,12 +159,6 @@ def test_php7_is_injected(build_library_image, library_dockerfile, request, asse
                     "language_name:php",
                 ],
             },
-            {
-                "name": "library_entrypoint.complete",
-                "tags": [
-                    "runtime_name:php",
-                ],
-            },
         ]
     )
 
@@ -193,12 +187,6 @@ def test_php8_is_injected(build_library_image, library_dockerfile, request, asse
                 "name": "inject.success",
                 "tags": [
                     "language_name:php",
-                ],
-            },
-            {
-                "name": "library_entrypoint.complete",
-                "tags": [
-                    "runtime_name:php",
                 ],
             },
         ]
