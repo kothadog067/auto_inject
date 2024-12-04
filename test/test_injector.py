@@ -653,14 +653,13 @@ def test_utf8_handling(
     )
     logs = _scrub_logs(logs.strip()).split("\n")
     res_envs = [env for env in logs if env.startswith("DD_TEST=")]
-    assert len(res_envs) == 1, f"Expected to find exactly one DD_TEST env, debug logs: {logs}"
+    assert (
+        len(res_envs) == 1
+    ), f"Expected to find exactly one DD_TEST env, debug logs: {logs}"
     assert res_envs[0] == f"DD_TEST={test_env}"
 
 
 def ubuntu_djm_config():
-    host_cfg = """---
-version: 1
-config_sources: LOCAL:/etc/datadog-agent/inject/tracer.yaml""".replace("\n", "\\n")
     second_cfg = """---
 version: 1
 additional_environment_variables:

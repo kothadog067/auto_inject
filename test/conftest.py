@@ -117,7 +117,7 @@ RUN make install
 # Only copy the source code to cache
 ADD ./preload_go /src/preload_go
 ENV INSTALL_PATH=/opt/datadog/apm
-RUN make build-go
+RUN make build
 """
     dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
     dockerfile_path.write_text(dockerfile)
@@ -139,14 +139,10 @@ RUN apt-get update && apt-get install -y gcc build-essential
 ADD ./preload_go/Makefile /src/preload_go/
 ADD ./src /src/src
 
-WORKDIR /src/preload_go
+WORKDIR /src/src
 ENV INSTALL_PATH=/opt/datadog/apm
-RUN gcc --version
-RUN ls -al
-RUN ls -al /src/*
-
 RUN pwd
-RUN make build-c
+RUN make build
 
 RUN cp ./launcher.preload.so /launcher.preload.so
 """

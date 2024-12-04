@@ -98,7 +98,9 @@ def test_dotnet_oci_migration(build_print_env, build_library_image, library_dock
     [oci_profiling_enabled_image("2")],
     ids=parse_docker_base_image,
 )
-def test_dotnet_ld_preload_not_set_for_old_versions(build_print_env, build_library_image, library_dockerfile, platform):
+def test_dotnet_ld_preload_not_set_for_old_versions(
+    build_print_env, build_library_image, library_dockerfile, platform
+):
     logs, stderr = build_library_image.run(
         [
             "bash",
@@ -110,23 +112,32 @@ def test_dotnet_ld_preload_not_set_for_old_versions(build_print_env, build_libra
     # Profiler doesn't work on arm64, so have to skip here
     # Asserting the error so that if/when this changes in .NET library, we can change the assertions
     if platform == "arm64":
-        assert "Profiler is deactivated because it runs on an unsupported architecture" in logs
+        assert (
+            "Profiler is deactivated because it runs on an unsupported architecture"
+            in logs
+        )
     else:
         # Enabling profiling will fail unless the LD_PRELOAD value is set,
         # and the wrapper library is loaded correctly. If the log is present,
         # it means the library is not loaded.
-        assert "Profiling is disabled: It appears the wrapper library 'Datadog.Linux.ApiWrapper.x64.so' is not correctly loaded" in logs
+        assert (
+            "Profiling is disabled: It appears the wrapper library 'Datadog.Linux.ApiWrapper.x64.so' is not correctly loaded"
+            in logs
+        )
         assert "Initializing the Profiler:" not in logs
 
         ## Checking that we didn't set LD_PRELOAD at all (as opposed to it just not being loaded correctly)
         assert "LD_PRELOAD current value: <empty>" in logs
+
 
 @pytest.mark.parametrize(
     "library_dockerfile",
     [oci_profiling_enabled_image("3")],
     ids=parse_docker_base_image,
 )
-def test_dotnet_ld_preload_set_correctly_for_new_versions(build_print_env, build_library_image, library_dockerfile, platform):
+def test_dotnet_ld_preload_set_correctly_for_new_versions(
+    build_print_env, build_library_image, library_dockerfile, platform
+):
     logs, stderr = build_library_image.run(
         [
             "bash",
@@ -138,17 +149,25 @@ def test_dotnet_ld_preload_set_correctly_for_new_versions(build_print_env, build
     # Profiler doesn't work on arm64, so have to skip here
     # Asserting the error so that if/when this changes in .NET library, we can change the assertions
     if platform == "arm64":
-        assert "Profiler is deactivated because it runs on an unsupported architecture" in logs
+        assert (
+            "Profiler is deactivated because it runs on an unsupported architecture"
+            in logs
+        )
     else:
         # If profiling is enabled, we set and loaded ld_preload correctly
         assert "Profiling is disabled: It appears the wrapper library" not in logs
         assert "Initializing the Profiler:" in logs
         assert "LD_PRELOAD current value: <empty>" not in logs
 
+
 @pytest.mark.parametrize(
-    "library_dockerfile", [oci_profiling_enabled_image("3.2", runtime_cmds="ENV LD_PRELOAD=/some/ld/path")], ids=parse_docker_base_image
+    "library_dockerfile",
+    [oci_profiling_enabled_image("3.2", runtime_cmds="ENV LD_PRELOAD=/some/ld/path")],
+    ids=parse_docker_base_image,
 )
-def test_dotnet_ld_preload_prepends_values(build_print_env, build_library_image, library_dockerfile):
+def test_dotnet_ld_preload_prepends_values(
+    build_print_env, build_library_image, library_dockerfile
+):
     logs, stderr = build_library_image.run(
         [
             "bash",
@@ -158,7 +177,11 @@ def test_dotnet_ld_preload_prepends_values(build_print_env, build_library_image,
     )
 
     # If we prepended to LD_PRELOAD correctly, we should still have the original LD_PRELOAD as a suffix
-    assert "LD_PRELOAD=/opt/datadog-packages/datadog-apm-library-dotnet/3.2.0/continuousprofiler/Datadog.Linux.ApiWrapper.x64.so /some/ld/path\n" in logs
+    assert (
+        "LD_PRELOAD=/opt/datadog-packages/datadog-apm-library-dotnet/3.2.0/continuousprofiler/Datadog.Linux.ApiWrapper.x64.so /some/ld/path\n"
+        in logs
+    )
+
 
 def dotnet_echo_args():
     return """

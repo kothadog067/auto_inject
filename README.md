@@ -79,11 +79,17 @@ export INJECT_VERSION="1.2.3-dev"
 make
 ```
 
-## C unit tests
+## Unit Tests
 
+There are unit tests in `./preload_go` for the go portion of the injector and unit tests in `./src` for the C portion.
 C unit tests use the following single header library [utest.h](https://github.com/sheredom/utest.h/tree/25c4a9d78df0fb12e6c5364bc811f7f675e9dcb3) 
 
-To run the tests, you can run `make test` in `./src`.
+To run the tests, you can run `make test`
+
+
+### C Unit Tests
+
+To run just the C tests, run `make test` in `./src`.
 This will produce a test binary (under `src/tests/test_bin`) that will be run.
 
 ```
@@ -118,7 +124,6 @@ deactivate && source .venv/bin/activate
 
 ```bash
 source .venv/bin/activate
-cd preload_go
 make fmt_python
 ```
 
@@ -126,7 +131,8 @@ make fmt_python
 
 ```bash
 # run all tests
-pytest -v -n auto
+make integration_test
+
 # run particular tests matching test_java*
 pytest -vv -k test_java
 # run particular parameterized test

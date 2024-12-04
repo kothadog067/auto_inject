@@ -1,7 +1,7 @@
 name: Unit tests
 on: [ push ]
 jobs:
-  preload-lint:
+  lint:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -11,21 +11,29 @@ jobs:
       - name: install deps
         run: |
           echo $(go env GOPATH)/bin >> $GITHUB_PATH
-          cd preload_go && make install
+          make -C preload_go install
       - name: fmt diff check
         run: |
-          cd preload_go && make fmt
+          make -C preload_go fmt
           git diff --exit-code
       - name: generate diff check
         run: |
-          cd preload_go && make generate
+          make -C preload_go generate
           git diff --exit-code
+      - uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+          cache: 'pip' # caching pip dependencies
+      - name: python fmt diff check
+        run: |
+          pip install -r requirements.txt
+          make fmt_python
       - name: golangci-lint
         uses: golangci/golangci-lint-action@v6
         with:
           version: v1.61
           working-directory: preload_go
-  preload-unit-tests:
+  go-unit-tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v3
@@ -35,5 +43,13 @@ jobs:
         uses: actions/setup-go@v3
         with:
           go-version: '1.21.7'
-      - name: Run unit tests
-        run: cd preload_go/ && make install && make test
+      - name: Run Go unit tests
+        run: make -C preload_go test
+  c-unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+        with:
+          repository: 'DataDog/auto_inject'
+      - name: Run C unit tests
+        run: make -C src test

@@ -3,18 +3,40 @@ GREEN="\033[0;32m"
 NC="\033[0m" # No Color
 
 SO_FILENAME := launcher.preload.so
-INJECT_VERSION := $(if $(INJECT_VERSION),"/opt/datadog-packages/datadog-apm-inject/$(INJECT_VERSION)")
-INSTALL_PATH := $(if $(INSTALL_PATH),$(INSTALL_PATH),$(INJECT_VERSION))
+INJECT_VERSION ?= unknown
+INSTALL_PATH := $(if $(INSTALL_PATH),$(INSTALL_PATH),"/opt/datadog-packages/datadog-apm-inject/$(INJECT_VERSION)")
 C_BUILD_OPTIONS := $(if $(C_BUILD_OPTIONS), $(C_BUILD_OPTIONS) , "-DINSTALL_PATH=\"$(INSTALL_PATH)\"")
 
-INCLUDE_PATH := $(PWD)/include/
+INCLUDE_PATH := $(shell pwd)/include/
 UNAME_S := $(shell uname -s)
 
-CFLAGS = -std=c99 -fPIC -fvisibility=hidden -pedantic-errors -Werror -Wall -Wextra -funsigned-char -fwrapv -fno-stack-protector -Wconversion \
-	-Wcast-align -Wno-sign-conversion -Wmissing-format-attribute -Wpointer-arith -Wformat-nonliteral -Winit-self \
-    -Wwrite-strings -Wshadow -Wenum-compare -Wempty-body -Wparentheses -Wstrict-aliasing  \
-    -Wno-implicit-function-declaration -Wno-missing-braces -Wno-missing-field-initializers \
+CFLAGS = \
+	-std=c99 \
+	-fPIC \
+	-fvisibility=hidden \
+	-pedantic-errors \
+	-Werror -Wall -Wextra \
+	-funsigned-char \
+	-fwrapv \
+	-fno-stack-protector \
+	-Wconversion \
+	-Wcast-align \
+	-Wno-sign-conversion \
+	-Wmissing-format-attribute \
+	-Wpointer-arith \
+	-Wformat-nonliteral \
+	-Winit-self \
+	-Wwrite-strings \
+	-Wshadow \
+	-Wenum-compare \
+	-Wempty-body \
+	-Wparentheses \
+	-Wstrict-aliasing \
+	-Wno-implicit-function-declaration \
+	-Wno-missing-braces \
+	-Wno-missing-field-initializers \
 	-I$(INCLUDE_PATH)
+
 ifeq ($(UNAME_S),Darwin)
 CFLAGS += -undefined dynamic_lookup
 endif

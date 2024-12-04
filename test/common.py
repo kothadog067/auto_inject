@@ -12,6 +12,7 @@ RUN yum install -y curl
 RUN DD_INSTALLER=true DD_NO_AGENT_INSTALL=true bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script_agent7.sh)"
 """
 
+
 def oci_package_language(package: str, tag: str):
     if re.fullmatch(r"\d+(\.\d+){2}", tag):
         tag += "-1"

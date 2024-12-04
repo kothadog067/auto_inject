@@ -1,4 +1,3 @@
-import platform
 import re
 import pytest
 
@@ -7,6 +6,7 @@ from .common import (
     DATADOG_INSTALLER_UBUNTU,
     DATADOG_INSTALLER_FEDORA,
 )
+
 
 def php54():
     return f"""
@@ -23,6 +23,7 @@ RUN yum install -y php
 {oci_package_language("apm-library-php-package", "latest")}
 """
 
+
 def php55():
     return f"""
 FROM php:5.5
@@ -37,6 +38,7 @@ RUN echo "deb http://archive.debian.org/debian/ jessie-backports main" > /etc/ap
 {DATADOG_INSTALLER_UBUNTU}
 {oci_package_language("apm-library-php-package", "latest")}
 """
+
 
 def php56():
     return f"""
@@ -54,6 +56,7 @@ RUN mv /usr/bin/php5.6 /usr/bin/php
 {oci_package_language("apm-library-php-package", "latest")}
 """
 
+
 def php70():
     return f"""
 FROM ubuntu:24.04
@@ -65,6 +68,7 @@ RUN apt update && apt install --yes php7.0-cli
 {DATADOG_INSTALLER_UBUNTU}
 {oci_package_language("apm-library-php-package", "latest")}
 """
+
 
 def php74():
     return f"""
@@ -78,6 +82,7 @@ RUN apt update && apt install --yes php7.4-cli
 {oci_package_language("apm-library-php-package", "latest")}
 """
 
+
 def php80():
     return f"""
 FROM ubuntu:24.04
@@ -89,6 +94,7 @@ RUN apt update && apt install --yes php8.0-cli
 {DATADOG_INSTALLER_UBUNTU}
 {oci_package_language("apm-library-php-package", "latest")}
 """
+
 
 def php84():
     return f"""
@@ -102,8 +108,15 @@ RUN apt update && apt install --yes php8.4-cli
 {oci_package_language("apm-library-php-package", "latest")}
 """
 
-@pytest.mark.parametrize("library_dockerfile", [php54(), php55(), php56()], ids=["PHP 5.4", "PHP 5.5", "PHP 5.6"])
-def test_php5_is_not_injected(build_library_image, library_dockerfile, request, assert_apm_telemetry):
+
+@pytest.mark.parametrize(
+    "library_dockerfile",
+    [php54(), php55(), php56()],
+    ids=["PHP 5.4", "PHP 5.5", "PHP 5.6"],
+)
+def test_php5_is_not_injected(
+    build_library_image, library_dockerfile, request, assert_apm_telemetry
+):
     stdout, stderr = build_library_image.run(
         [
             "bash",
@@ -132,8 +145,13 @@ def test_php5_is_not_injected(build_library_image, library_dockerfile, request, 
         ]
     )
 
-@pytest.mark.parametrize("library_dockerfile", [php70(), php74()], ids=["PHP 7.0", "PHP 7.4"])
-def test_php7_is_injected(build_library_image, library_dockerfile, request, assert_apm_telemetry):
+
+@pytest.mark.parametrize(
+    "library_dockerfile", [php70(), php74()], ids=["PHP 7.0", "PHP 7.4"]
+)
+def test_php7_is_injected(
+    build_library_image, library_dockerfile, request, assert_apm_telemetry
+):
     stdout, stderr = build_library_image.run(
         [
             "bash",
@@ -149,7 +167,10 @@ def test_php7_is_injected(build_library_image, library_dockerfile, request, asse
     assert "Detected languge: php" in stderr
     assert "php version: 7" in stderr
     assert "skip injection: PHP 5 is not supported" not in stderr
-    assert "DD_LOADER_PACKAGE_PATH=/opt/datadog-packages/datadog-apm-library-php/" in stderr
+    assert (
+        "DD_LOADER_PACKAGE_PATH=/opt/datadog-packages/datadog-apm-library-php/"
+        in stderr
+    )
 
     assert_apm_telemetry(
         [
@@ -162,8 +183,13 @@ def test_php7_is_injected(build_library_image, library_dockerfile, request, asse
         ]
     )
 
-@pytest.mark.parametrize("library_dockerfile", [php80(), php84()], ids=["PHP 8.0", "PHP 8.4"])
-def test_php8_is_injected(build_library_image, library_dockerfile, request, assert_apm_telemetry):
+
+@pytest.mark.parametrize(
+    "library_dockerfile", [php80(), php84()], ids=["PHP 8.0", "PHP 8.4"]
+)
+def test_php8_is_injected(
+    build_library_image, library_dockerfile, request, assert_apm_telemetry
+):
     stdout, stderr = build_library_image.run(
         [
             "bash",
@@ -179,7 +205,10 @@ def test_php8_is_injected(build_library_image, library_dockerfile, request, asse
     assert "Detected languge: php" in stderr
     assert "php version: 8" in stderr
     assert "skip injection: PHP 5 is not supported" not in stderr
-    assert "DD_LOADER_PACKAGE_PATH=/opt/datadog-packages/datadog-apm-library-php/" in stderr
+    assert (
+        "DD_LOADER_PACKAGE_PATH=/opt/datadog-packages/datadog-apm-library-php/"
+        in stderr
+    )
 
     assert_apm_telemetry(
         [
