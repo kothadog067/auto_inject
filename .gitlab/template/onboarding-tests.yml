@@ -6,6 +6,11 @@ onboarding_tests_installer:
   after_script: echo "This is a dummy job"
   needs: [ oci-internal-test-ecr-publish, onboarding_tests_installer_tests ]
 
+onboarding_tests_installer_merge:
+  script: echo "This is a dummy job"
+  rules:
+    - when: never
+
 onboarding_tests_installer_tests:
   extends: .base_job_onboarding
   stage: shared-pipeline
