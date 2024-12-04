@@ -617,7 +617,7 @@ func Test_JavaLanguageSupport(t *testing.T) {
 				"JAVA_TOOL_OPTIONS=" + strings.Repeat("a", 1024),
 			},
 			out: nil,
-			err: fmt.Errorf("env var JAVA_TOOL_OPTIONS is too long to merge"),
+			err: fmt.Errorf("skip injection: env var JAVA_TOOL_OPTIONS is too long to merge"),
 		},
 	}
 	for _, d := range data {
@@ -663,8 +663,11 @@ func Test_PythonLanguageSupport(t *testing.T) {
 			env: []string{
 				"PYTHONPATH=/some/path",
 			},
-			out:     nil,
-			err:     fmt.Errorf("python version 3.0.0 not supported, must be >= 3.7.0"),
+			out: nil,
+			err: SkipLanguageSupportError{
+				ReasonTag: "python_3.0.0",
+				Reason:    "python version 3.0.0 not supported, must be >= 3.7.0",
+			},
 			version: version.Must(version.NewVersion("3.0.0")),
 		},
 		{
@@ -673,7 +676,7 @@ func Test_PythonLanguageSupport(t *testing.T) {
 				"PYTHONPATH=/some/path",
 			},
 			out: nil,
-			err: fmt.Errorf("not python3"),
+			err: SkipLanguageSupportError{ReasonTag: "not_python3", Reason: "not Python 3"},
 		},
 	}
 	for _, d := range data {

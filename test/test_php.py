@@ -103,7 +103,7 @@ RUN apt update && apt install --yes php8.4-cli
 """
 
 @pytest.mark.parametrize("library_dockerfile", [php54(), php55(), php56()], ids=["PHP 5.4", "PHP 5.5", "PHP 5.6"])
-def test_php5_is_not_injected(build_library_image, library_dockerfile, request):
+def test_php5_is_not_injected(build_library_image, library_dockerfile, request, assert_apm_telemetry):
     stdout, stderr = build_library_image.run(
         [
             "bash",
@@ -118,10 +118,22 @@ def test_php5_is_not_injected(build_library_image, library_dockerfile, request):
 
     assert "Detected languge: php" in stderr
     assert "php version: 5" in stderr
-    assert "error generating language support: PHP 5 is not supported" in stderr
+    assert "skip injection: PHP 5 is not supported" in stderr
+
+    assert_apm_telemetry(
+        [
+            {
+                "name": "inject.skip",
+                "tags": [
+                    "language_name:php",
+                    "reason:unsupported_php5",
+                ],
+            },
+        ]
+    )
 
 @pytest.mark.parametrize("library_dockerfile", [php70(), php74()], ids=["PHP 7.0", "PHP 7.4"])
-def test_php7_is_injected(build_library_image, library_dockerfile, request):
+def test_php7_is_injected(build_library_image, library_dockerfile, request, assert_apm_telemetry):
     stdout, stderr = build_library_image.run(
         [
             "bash",
@@ -136,11 +148,28 @@ def test_php7_is_injected(build_library_image, library_dockerfile, request):
 
     assert "Detected languge: php" in stderr
     assert "php version: 7" in stderr
-    assert "error generating language support: PHP 5 is not supported" not in stderr
+    assert "skip injection: PHP 5 is not supported" not in stderr
     assert "DD_LOADER_PACKAGE_PATH=/opt/datadog-packages/datadog-apm-library-php/" in stderr
 
+    assert_apm_telemetry(
+        [
+            {
+                "name": "inject.success",
+                "tags": [
+                    "language_name:php",
+                ],
+            },
+            {
+                "name": "library_entrypoint.complete",
+                "tags": [
+                    "runtime_name:php",
+                ],
+            },
+        ]
+    )
+
 @pytest.mark.parametrize("library_dockerfile", [php80(), php84()], ids=["PHP 8.0", "PHP 8.4"])
-def test_php8_is_injected(build_library_image, library_dockerfile, request):
+def test_php8_is_injected(build_library_image, library_dockerfile, request, assert_apm_telemetry):
     stdout, stderr = build_library_image.run(
         [
             "bash",
@@ -155,5 +184,22 @@ def test_php8_is_injected(build_library_image, library_dockerfile, request):
 
     assert "Detected languge: php" in stderr
     assert "php version: 8" in stderr
-    assert "error generating language support: PHP 5 is not supported" not in stderr
+    assert "skip injection: PHP 5 is not supported" not in stderr
     assert "DD_LOADER_PACKAGE_PATH=/opt/datadog-packages/datadog-apm-library-php/" in stderr
+
+    assert_apm_telemetry(
+        [
+            {
+                "name": "inject.success",
+                "tags": [
+                    "language_name:php",
+                ],
+            },
+            {
+                "name": "library_entrypoint.complete",
+                "tags": [
+                    "runtime_name:php",
+                ],
+            },
+        ]
+    )

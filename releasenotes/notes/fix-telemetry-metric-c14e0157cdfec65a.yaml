@@ -1,0 +1,5 @@
+---
+fixes:
+  - |
+    Send 'inject.skip' telemetry metric when we hit a known limitation, instead of 'inject.error'
+    that should be reserved to bug / unexpected behavior.

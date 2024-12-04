@@ -41,6 +41,27 @@ func (mle MissingLanguageError) Error() string {
 	return fmt.Sprintf("%s: no language support found", mle.Language)
 }
 
+type SkipLanguageSupportError struct {
+	ReasonTag string
+	Reason    string
+}
+
+func (e SkipLanguageSupportError) Error() string {
+	return fmt.Sprintf("skip injection: %s", e.Reason)
+}
+
+type LanguageSupportError struct {
+	Reason error
+}
+
+func (lse LanguageSupportError) Error() string {
+	return fmt.Sprintf("error generating language support: %v", lse.Reason)
+}
+
+func (lse LanguageSupportError) Unwrap() error {
+	return lse.Reason
+}
+
 type IgnoreType int
 
 const (
@@ -238,18 +259,6 @@ func (cle CommandLineEvaluator) FlushTelemetry(ctx context.Context) {
 	}
 }
 
-type LanguageSupportError struct {
-	Reason error
-}
-
-func (lse LanguageSupportError) Error() string {
-	return fmt.Sprintf("error generating language support: %v", lse.Reason)
-}
-
-func (lse LanguageSupportError) Unwrap() error {
-	return lse.Reason
-}
-
 func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, config LibraryConfig) (res ProcessInfoResult, err error) {
 	var info telemetry.TelemetryInfo
 	defer func() {
@@ -268,8 +277,11 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 			} else if e := (MissingLanguageError{}); errors.As(err, &e) {
 				cle.tc.Incr(info, "inject.skip", 1, []string{"reason:library_not_installed"})
 			} else if e := (LanguageSupportError{}); errors.As(err, &e) {
-				// in this case, want more details
-				cle.tc.Incr(info, "inject.error", 1, []string{"reason:error_language_support_" + ToSnakeCase(e.Reason.Error())})
+				if real := (SkipLanguageSupportError{}); errors.As(e, &real) {
+					cle.tc.Incr(info, "inject.skip", 1, []string{"reason:unsupported_" + ToSnakeCase(real.ReasonTag)})
+				} else {
+					cle.tc.Incr(info, "inject.error", 1, []string{"reason:error_language_support_" + ToSnakeCase(e.Reason.Error())})
+				}
 			} else {
 				cle.tc.Incr(info, "inject.error", 1, []string{"reason:" + ToSnakeCase(e.Error())})
 			}

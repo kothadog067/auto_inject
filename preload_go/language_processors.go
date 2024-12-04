@@ -313,7 +313,7 @@ func (d DotNet) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 		},
 	})
 	if err != nil {
-		return nil, err
+		return nil, SkipLanguageSupportError{ReasonTag: "env_var_too_long", Reason: err.Error()}
 	}
 
 	return append(envVars, merged...), nil
@@ -374,10 +374,13 @@ func (p Python) InstallationLocation() string {
 // LanguageSupport sets up the environment to make the datadog python library available
 func (p Python) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 	if pi.CmdlineLanguage.Version == nil {
-		return nil, errors.New("not python3")
+		return nil, SkipLanguageSupportError{ReasonTag: "not_python3", Reason: "not Python 3"}
 	}
 	if pi.CmdlineLanguage.Version.LessThan(version.Must(version.NewVersion("3.7.0"))) {
-		return nil, fmt.Errorf("python version %s not supported, must be >= 3.7.0", pi.CmdlineLanguage.Version)
+		return nil, SkipLanguageSupportError{
+			ReasonTag: "python_" + pi.CmdlineLanguage.Version.String(),
+			Reason:    fmt.Sprintf("python version %s not supported, must be >= 3.7.0", pi.CmdlineLanguage.Version),
+		}
 	}
 
 	return mergedEnvVars(pi.Envs, []envValMerge{
@@ -616,7 +619,7 @@ func (j Java) InstallationLocation() string {
 }
 
 func (j Java) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
-	return mergedEnvVars(pi.Envs, []envValMerge{
+	envVars, err := mergedEnvVars(pi.Envs, []envValMerge{
 		{
 			Name: "JAVA_TOOL_OPTIONS",
 			// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the crash upload script
@@ -626,6 +629,11 @@ func (j Java) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 			MaxLen: 1024,
 		},
 	})
+	if err != nil {
+		return nil, SkipLanguageSupportError{ReasonTag: "env_var_too_long", Reason: err.Error()}
+	}
+
+	return envVars, nil
 }
 
 type Ruby struct {
@@ -761,7 +769,7 @@ func (p PHP) InstallationLocation() string {
 func (p PHP) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 	if pi.CmdlineLanguage.Version != nil {
 		if pi.CmdlineLanguage.Version.LessThan(version.Must(version.NewVersion("7.0.0"))) {
-			return nil, errors.New("PHP 5 is not supported")
+			return nil, SkipLanguageSupportError{ReasonTag: "php5", Reason: "PHP 5 is not supported"}
 		}
 	}
 
