@@ -11,6 +11,11 @@ onboarding_tests_installer_merge:
   rules:
     - when: never
 
+onboarding_tests_installer_exec:
+  script: echo "This is a dummy job"
+  rules:
+    - when: never
+
 onboarding_tests_installer_tests:
   extends: .base_job_onboarding
   stage: shared-pipeline
