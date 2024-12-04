@@ -123,6 +123,7 @@ integration-test:
 platform-test:
   image: 486234852809.dkr.ecr.us-east-1.amazonaws.com/ci/test-infra-definitions/runner:6dd143866d67
   tags: ["arch:amd64"]
+  stage: build
   variables:
     KUBERNETES_CPU_REQUEST: "6"
     KUBERNETES_CPU_LIMIT: "6"
