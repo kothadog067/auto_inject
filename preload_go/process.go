@@ -272,21 +272,21 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 					} else {
 						tags = []string{"reason:" + ToSnakeCase(e.Type.Reason()), "rule:" + ToSnakeCase(e.Rule)}
 					}
-					cle.tc.Incr(info, "inject.skip", 1, tags)
+					cle.tc.Incr(info, telemetry.Inc("inject.skip", tags...))
 				}
 			} else if e := (MissingLanguageError{}); errors.As(err, &e) {
-				cle.tc.Incr(info, "inject.skip", 1, []string{"reason:library_not_installed"})
+				cle.tc.Incr(info, telemetry.Inc("inject.skip", "reason:library_not_installed"))
 			} else if e := (LanguageSupportError{}); errors.As(err, &e) {
 				if real := (SkipLanguageSupportError{}); errors.As(e, &real) {
-					cle.tc.Incr(info, "inject.skip", 1, []string{"reason:unsupported_" + ToSnakeCase(real.ReasonTag)})
+					cle.tc.Incr(info, telemetry.Inc("inject.skip", "reason:unsupported_"+ToSnakeCase(real.ReasonTag)))
 				} else {
-					cle.tc.Incr(info, "inject.error", 1, []string{"reason:error_language_support_" + ToSnakeCase(e.Reason.Error())})
+					cle.tc.Incr(info, telemetry.Inc("inject.error", "reason:error_language_support_"+ToSnakeCase(e.Reason.Error())))
 				}
 			} else {
-				cle.tc.Incr(info, "inject.error", 1, []string{"reason:" + ToSnakeCase(e.Error())})
+				cle.tc.Incr(info, telemetry.Inc("inject.error", "reason:"+ToSnakeCase(e.Error())))
 			}
 		} else {
-			cle.tc.Incr(info, "inject.success", 1, res.TelemetryTags)
+			cle.tc.Incr(info, telemetry.Inc("inject.success", res.TelemetryTags...))
 		}
 
 		if cle.IC.ImmediateTelemetry {

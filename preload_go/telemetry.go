@@ -91,15 +91,11 @@ func (tc TelemetryClient) normalizeTelemetryInfo(info telemetry.TelemetryInfo) t
 	return info
 }
 
-func (tc TelemetryClient) Incr(ti telemetry.TelemetryInfo, name string, val float64, tags []string) {
-	tc.IncrMultiple(ti, []telemetry.Metric{{Name: name, Val: val, Tags: tags}})
-}
-
-func (tc TelemetryClient) IncrMultiple(ti telemetry.TelemetryInfo, metrics []telemetry.Metric) {
+func (tc TelemetryClient) Incr(ti telemetry.TelemetryInfo, metrics ...telemetry.Metric) {
 	for i, m := range metrics {
 		metrics[i].Tags = append(m.Tags, tc.Tags...)
 	}
-	tc.client.IncrMultiple(tc.normalizeTelemetryInfo(ti), metrics)
+	tc.client.Incr(tc.normalizeTelemetryInfo(ti), metrics...)
 }
 
 func (tc TelemetryClient) Flush(ctx context.Context) error {

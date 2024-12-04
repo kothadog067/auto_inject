@@ -38,9 +38,16 @@ type Metric struct {
 	Tags []string
 }
 
+func Inc(name string, tags ...string) Metric {
+	return Metric{
+		Name: name,
+		Val:  1,
+		Tags: tags,
+	}
+}
+
 type Client interface {
-	Incr(ti TelemetryInfo, name string, val float64, tags []string)
-	IncrMultiple(ti TelemetryInfo, metrics []Metric)
+	Incr(ti TelemetryInfo, metrics ...Metric)
 	Flush(ctx context.Context) error
 }
 
@@ -50,12 +57,7 @@ type BufferedTelemetryClient struct {
 	reqs      []*Request
 }
 
-func (c *BufferedTelemetryClient) Incr(ti TelemetryInfo, name string, val float64, tags []string) {
-	metric := Metric{Name: name, Val: val, Tags: tags}
-	c.IncrMultiple(ti, []Metric{metric})
-}
-
-func (c *BufferedTelemetryClient) IncrMultiple(ti TelemetryInfo, metrics []Metric) {
+func (c *BufferedTelemetryClient) Incr(ti TelemetryInfo, metrics ...Metric) {
 	ms := make([]metric, len(metrics))
 
 	for i, m := range metrics {

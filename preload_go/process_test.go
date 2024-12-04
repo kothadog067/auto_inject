@@ -23,11 +23,7 @@ type TestTelemetryClient struct {
 	Metrics []telemetry.Metric
 }
 
-func (ttc *TestTelemetryClient) Incr(ti telemetry.TelemetryInfo, name string, val float64, tags []string) {
-	ttc.IncrMultiple(ti, []telemetry.Metric{{Name: name, Val: val, Tags: tags}})
-}
-
-func (ttc *TestTelemetryClient) IncrMultiple(ti telemetry.TelemetryInfo, metrics []telemetry.Metric) {
+func (ttc *TestTelemetryClient) Incr(ti telemetry.TelemetryInfo, metrics ...telemetry.Metric) {
 	ttc.Ti = ti
 	ttc.Metrics = append(ttc.Metrics, metrics...)
 }
