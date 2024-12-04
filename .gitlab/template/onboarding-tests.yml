@@ -2,8 +2,9 @@ include:
   - remote: https://gitlab-templates.ddbuild.io/libdatadog/include/single-step-instrumentation-tests.yml
 
 onboarding_tests_installer:
-  rules:
-    - when: never
+  script: echo "This is a dummy job"
+  after_script: echo "This is a dummy job"
+  needs: [ oci-internal-test-ecr-publish, onboarding_tests_installer_tests ]
 
 onboarding_tests_installer_tests:
   extends: .base_job_onboarding
