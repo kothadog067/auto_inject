@@ -96,8 +96,8 @@ func (tc TelemetryClient) Incr(ti telemetry.TelemetryInfo, name string, val floa
 }
 
 func (tc TelemetryClient) IncrMultiple(ti telemetry.TelemetryInfo, metrics []telemetry.Metric) {
-	for _, m := range metrics {
-		m.Tags = append(m.Tags, tc.Tags...)
+	for i, m := range metrics {
+		metrics[i].Tags = append(m.Tags, tc.Tags...)
 	}
 	tc.client.IncrMultiple(tc.normalizeTelemetryInfo(ti), metrics)
 }
