@@ -12,7 +12,6 @@ onboarding_tests_installer_merge:
     - when: never
 
 onboarding_tests_installer_exec:
-  script: echo "This is a dummy job"
   rules:
     - when: never
 
