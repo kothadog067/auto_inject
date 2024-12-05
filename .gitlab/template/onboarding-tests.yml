@@ -2,158 +2,88 @@ include:
   - remote: https://gitlab-templates.ddbuild.io/libdatadog/include/single-step-instrumentation-tests.yml
 
 onboarding_tests_installer:
-  script: echo "This is a dummy job"
-  after_script: echo "This is a dummy job"
-  needs: [ oci-internal-test-ecr-publish, onboarding_tests_installer_tests ]
-
-onboarding_tests_installer_merge:
-  script: echo "This is a dummy job"
-  rules:
-    - when: never
-
-onboarding_tests_installer_exec:
-  rules:
-    - when: never
-
-onboarding_tests_installer_tests:
-  extends: .base_job_onboarding
-  stage: shared-pipeline
-  needs: [ oci-internal-test-ecr-publish ]
-  timeout: 90 minutes
   variables:
     SCENARIO: INSTALLER_AUTO_INJECTION
     DD_INSTALLER_INJECTOR_VERSION: pipeline-${CI_PIPELINE_ID}
-    USE_DEFAULT_VMS: "True"
-  rules:
-    - if: $SKIP_SHARED_PIPELINE == "true"
-      when: never
-    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'
-      variables:
-        USE_DEFAULT_VMS: "All"  # For releases, run all vms.
-    - when: on_success
-      allow_failure: false
+    DD_INSTALLER_LIBRARY_VERSION: ""
   parallel:
       matrix:
         - TEST_LIBRARY: [java]
+          SCENARIO: INSTALLER_AUTO_INJECTION
           ONBOARDING_FILTER_WEBLOG:
             - test-app-java
             - test-app-java-container
             - test-app-java-alpine
         - TEST_LIBRARY: [python]
+          SCENARIO: INSTALLER_AUTO_INJECTION
           ONBOARDING_FILTER_WEBLOG:
             - test-app-python
             - test-app-python-container
             - test-app-python-alpine
         - TEST_LIBRARY: [dotnet]
+          SCENARIO: INSTALLER_AUTO_INJECTION
           ONBOARDING_FILTER_WEBLOG:
             - test-app-dotnet
             - test-app-dotnet-container
         - TEST_LIBRARY: [nodejs]
+          SCENARIO: INSTALLER_AUTO_INJECTION
           ONBOARDING_FILTER_WEBLOG:
             - test-app-nodejs
             - test-app-nodejs-container
             - test-app-nodejs-alpine
         - TEST_LIBRARY: [ruby]
+          SCENARIO: INSTALLER_AUTO_INJECTION
           ONBOARDING_FILTER_WEBLOG:
             - test-app-ruby
             - test-app-ruby-container
         - TEST_LIBRARY: [php]
+          SCENARIO: INSTALLER_AUTO_INJECTION
           ONBOARDING_FILTER_WEBLOG:
             - test-app-php
             - test-app-php-container-83
             - test-app-php-alpine
-  script:
-    - unset DD_INSTALLER_LIBRARY_VERSION
-    - git clone https://git@github.com/DataDog/system-tests.git system-tests
-    - cd system-tests
-    - ./build.sh -i runner
-    - timeout 4800s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws --vm-default-vms ${USE_DEFAULT_VMS}
-
-onboarding_tests_not_supported_lang_version:
-  extends: .base_job_onboarding
-  stage: shared-pipeline
-  needs: [ oci-internal-test-ecr-publish ]
-  timeout: 90 minutes
-  variables:
-    SCENARIO: INSTALLER_NOT_SUPPORTED_AUTO_INJECTION
-    DD_INSTALLER_INJECTOR_VERSION: pipeline-${CI_PIPELINE_ID}
-    USE_DEFAULT_VMS: "True"
-  rules:
-    - if: $SKIP_SHARED_PIPELINE == "true"
-      when: never
-    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'
-      variables:
-        USE_DEFAULT_VMS: "All"  # For releases, run all vms
-    - when: on_success
-      allow_failure: false
-  parallel:
-      matrix:
+        #Not supported lang version
         - TEST_LIBRARY: [php]
+          SCENARIO: INSTALLER_NOT_SUPPORTED_AUTO_INJECTION
           ONBOARDING_FILTER_WEBLOG: [test-app-php-container-56]
         - TEST_LIBRARY: [nodejs]
+          SCENARIO: INSTALLER_NOT_SUPPORTED_AUTO_INJECTION
           ONBOARDING_FILTER_WEBLOG: [test-app-nodejs-16]
-  script:
-    - unset DD_INSTALLER_LIBRARY_VERSION
-    - git clone https://git@github.com/DataDog/system-tests.git system-tests
-    - cd system-tests
-    - ./build.sh -i runner
-    - timeout 4800s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws --vm-default-vms ${USE_DEFAULT_VMS}
-
-onboarding_tests_lang_runtimes_matrix:
-  extends: .base_job_onboarding
-  stage: shared-pipeline
-  needs: [ oci-internal-test-ecr-publish ]
-  timeout: 90 minutes
-  rules:
-    - if: $SKIP_SHARED_PIPELINE == "true"
-      when: never
-    - when: on_success
-      allow_failure: false
-  variables:
-    SCENARIO: SIMPLE_INSTALLER_AUTO_INJECTION
-    DD_INSTALLER_INJECTOR_VERSION: pipeline-${CI_PIPELINE_ID}
-  parallel:
-      matrix:
+        #Runtime versions matrix
         - TEST_LIBRARY: [php]
+          SCENARIO: SIMPLE_INSTALLER_AUTO_INJECTION
           ONBOARDING_FILTER_WEBLOG: [test-app-php-multicontainer,test-app-php-multialpine]
         - TEST_LIBRARY: [python]
+          SCENARIO: SIMPLE_INSTALLER_AUTO_INJECTION
           ONBOARDING_FILTER_WEBLOG: [test-app-python-multicontainer,test-app-python-multialpine]
         - TEST_LIBRARY: [java]
+          SCENARIO: SIMPLE_INSTALLER_AUTO_INJECTION
           ONBOARDING_FILTER_WEBLOG: [test-app-java-multicontainer]
+        #Chaos tests
+        - TEST_LIBRARY: [java]
+          SCENARIO: CHAOS_INSTALLER_AUTO_INJECTION
+          ONBOARDING_FILTER_WEBLOG: [test-app-java]
+        - TEST_LIBRARY: [nodejs]
+          SCENARIO: CHAOS_INSTALLER_AUTO_INJECTION
+          ONBOARDING_FILTER_WEBLOG: [test-app-nodejs]
+        - TEST_LIBRARY: [python]
+          SCENARIO: CHAOS_INSTALLER_AUTO_INJECTION
+          ONBOARDING_FILTER_WEBLOG: [test-app-python]
+        - TEST_LIBRARY: [dotnet]
+          SCENARIO: CHAOS_INSTALLER_AUTO_INJECTION
+          ONBOARDING_FILTER_WEBLOG: [test-app-dotnet]
+        - TEST_LIBRARY: [ruby]
+          SCENARIO: CHAOS_INSTALLER_AUTO_INJECTION
+          ONBOARDING_FILTER_WEBLOG: [test-app-ruby]
+        - TEST_LIBRARY: [php]
+          SCENARIO: CHAOS_INSTALLER_AUTO_INJECTION
+          ONBOARDING_FILTER_WEBLOG: [test-app-php]
   script:
-    - unset DD_INSTALLER_LIBRARY_VERSION
     - git clone https://git@github.com/DataDog/system-tests.git system-tests
     - cd system-tests
     - ./build.sh -i runner
-    - timeout 4800s ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws --vm-only-branch ubuntu24
-
-onboarding_tests_chaos:
-  extends: .base_job_onboarding
-  stage: shared-pipeline
-  needs: [ oci-internal-test-ecr-publish ]
-  timeout: 90 minutes
-  variables:
-    DD_INSTALLER_INJECTOR_VERSION: pipeline-${CI_PIPELINE_ID}
-    USE_DEFAULT_VMS: "True"
-  rules:
-    - if: $SKIP_SHARED_PIPELINE == "true"
-      when: never
-    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'
-      variables:
-        USE_DEFAULT_VMS: "All"  # For releases, run all vms
-    - when: on_success
-      allow_failure: false
-  parallel:
-      matrix:
-        - TEST_LIBRARY: [nodejs, java, python, dotnet, ruby, php]
-          SCENARIO: [CHAOS_INSTALLER_AUTO_INJECTION]
-  script:
-    - unset DD_INSTALLER_LIBRARY_VERSION
-    - git clone https://git@github.com/DataDog/system-tests.git system-tests
-    - cd system-tests
-    - ./build.sh -i runner
-    - timeout 4800s ./run.sh $SCENARIO --vm-weblog test-app-${TEST_LIBRARY} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws --vm-default-vms ${USE_DEFAULT_VMS}
-
+    - ./run.sh $SCENARIO --vm-weblog ${ONBOARDING_FILTER_WEBLOG} --vm-env prod --vm-library ${TEST_LIBRARY} --vm-provider aws --vm-default-vms ${USE_DEFAULT_VMS} --vm-gitlab-pipeline one-pipeline
+    
 # disable kubernetes inject tests because they don't make sense for this repo.
 onboarding_tests_k8s_injection:
   rules:
