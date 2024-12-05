@@ -49,13 +49,13 @@ func HandleEntryPointTelemetry(logger *zap.Logger, tc *TelemetryClient, args []s
 	} else if len(args) == 2 {
 		decoder = json.NewDecoder(stdin)
 	} else {
-		tc.Incr(telemetry.TelemetryInfo{}, "library_entrypoint.injector.error", 1, []string{"reason:invalid_args"})
+		tc.Incr(telemetry.TelemetryInfo{}, telemetry.Inc("library_entrypoint.injector.error", "reason:invalid_args"))
 		return fmt.Errorf("invalid number of arguments: %d", len(args))
 	}
 
 	err = decoder.Decode(&payload)
 	if err != nil {
-		tc.Incr(telemetry.TelemetryInfo{}, "library_entrypoint.injector.error", 1, []string{"reason:json_decode"})
+		tc.Incr(telemetry.TelemetryInfo{}, telemetry.Inc("library_entrypoint.injector.error", "reason:json_decode"))
 		return err
 	}
 
@@ -70,10 +70,12 @@ func HandleEntryPointTelemetry(logger *zap.Logger, tc *TelemetryClient, args []s
 			LanguageVersion: payload.Metadata.LanguageVersion,
 		},
 	}
-	for _, point := range payload.Points {
-		tags := append(rt, point.Tags...)
-		tc.Incr(ti, point.Name, 1, tags)
+
+	metrics := make([]telemetry.Metric, len(payload.Points))
+	for i, point := range payload.Points {
+		metrics[i] = telemetry.Metric{Name: point.Name, Val: 1, Tags: append(rt, point.Tags...)}
 	}
+	tc.Incr(ti, metrics...)
 	err = tc.Flush(context.Background())
 	if err != nil {
 		logger.Error("error sending entrypoint telemetry", zap.Error(err))

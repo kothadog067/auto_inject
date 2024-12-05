@@ -153,12 +153,12 @@ RUN cp ./launcher.preload.so /launcher.preload.so
 
 @pytest.fixture(scope="session")
 def build_inject_image(
-    build_inject,
-    build_inject_c,
-    tmp_path_factory,
-    docker_network,
-    apm_socket_uds_dir,
-    _test_agent,
+        build_inject,
+        build_inject_c,
+        tmp_path_factory,
+        docker_network,
+        apm_socket_uds_dir,
+        _test_agent,
 ):
     def _build_wrapper_inject_image(image, image_contents, log_file_name=None):
         """
@@ -324,6 +324,59 @@ RUN gcc -static -o fake_injector fake_injector.c
 
 @pytest.fixture(scope="function")
 def assert_apm_telemetry(test_agent):
+
+    def _find_series_and_event_for_metric(events, metric_name):
+        for e in events:
+            for s in e["payload"]["series"]:
+                if s["metric"] == metric_name:
+                    return (s, e)
+
+        return (None, None)
+
+    # For each expected metric we look through metrics/payloads to find
+    # the right series and event that has that series. We might be
+    # sending more than one metric series per payload because batching
+    # is good.
+    def _assert_series_matches_metric(events, m):
+        (series, event) = _find_series_and_event_for_metric(events, m["name"])
+
+        assert (
+            series is not None
+        ), f"Expected metric {m['name']} not found in telemetry, got {events}"
+
+        # Check the service info
+        if "application" in m:
+            assert event["application"] == m["application"]
+
+        # Check the host info
+        if "host" in m:
+            assert event["host"] == m["host"]
+
+        if "type" in m:
+            assert series["type"] == m["type"], f"Epxected metric type {m['type']}"
+        else:
+            assert series["type"] == "count"
+
+        if "values" in m:
+            for idx, value in enumerate(m["values"]):
+                assert series["points"][idx][1] == value
+        elif series["type"] == "count":
+            assert series["points"][0][1] == 1
+
+        tags = {}
+        for tag in (series["tags"] or []):
+            tags[tag] = True
+
+        # Check the tags
+        for t in m["tags"]:
+            if t.startswith("language_name:"):
+                assert event["application"]["language_name"] == t.split(":")[1]
+                continue
+
+            assert (
+                t in tags
+            ), f"Expected tag '{t}' not found in telemetry, got tags {tags}"
+
     def _assert_apm_telemetry(expected_apm_metrics):
         try:
             test_agent.wait_for_telemetry_event("generate-metrics")
@@ -332,39 +385,14 @@ def assert_apm_telemetry(test_agent):
                 # If no metrics are expected, we should not have received any telemetry
                 return
             raise
+
         events = [
             e for e in test_agent.telemetry() if e["request_type"] == "generate-metrics"
         ]
+
         for m in expected_apm_metrics:
-            e = next(
-                (e for e in events if e["payload"]["series"][0]["metric"] == m["name"]),
-                None,
-            )
-            assert (
-                e is not None
-            ), f"Expected metric {m['name']} not found in telemetry, got {events}"
+            _assert_series_matches_metric(events, m)
 
-            # Check the service info
-            if "application" in m:
-                assert e["application"] == m["application"]
 
-            # Check the host info
-            if "host" in m:
-                assert e["host"] == m["host"]
-
-            # Assert that metric is a count of 1
-            assert len(e["payload"]["series"]) == 1
-            assert e["payload"]["series"][0]["points"][0][1] == 1
-            assert e["payload"]["series"][0]["type"] == "count"
-
-            # Check the tags
-            for t in m["tags"]:
-                if t.startswith("language_name:"):
-                    assert e["application"]["language_name"] == t.split(":")[1]
-                    continue
-
-                assert any(
-                    t == s for s in e["payload"]["series"][0]["tags"]
-                ), f"Expected tag '{t}' not found in telemetry, got tags {e['payload']['series'][0]['tags']}"
 
     yield _assert_apm_telemetry
