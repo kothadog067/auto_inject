@@ -1,0 +1,3 @@
+include:
+  - local: .mm/python/gitlab.python.yml
+  - local: .mm/go/gitlab.gomod.yml

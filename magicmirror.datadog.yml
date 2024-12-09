@@ -1,0 +1,22 @@
+---
+schema-version: v1
+kind: version-updater
+repository_name: auto_inject
+repository_owner: DataDog
+auto-version-updates-enabled: true
+application-based-updates: false
+managers:
+  - pip
+  - go
+  - maven
+  - bazel-maven
+---
+schema-version: v1
+kind: magicmirror
+branch: main
+# Cron is scheduled for every week on Tuesdays at 15:00
+# https://crontab.guru/#0_15_*_*_TUE
+schedule: "0 15 * * TUE"
+slack_channels:
+  - dependency-management-prod
+  - injection-platform-3rd-party-monitoring

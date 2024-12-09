@@ -1,0 +1,3 @@
+import %workspace%/.mm/bazel/bazel.bazelrc
+import %workspace%/.mm/go/gomod.bazelrc
+import %workspace%/.mm/python/python.bazelrc

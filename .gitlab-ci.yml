@@ -1,6 +1,7 @@
 include:
   - remote: https://gitlab-templates.ddbuild.io/libdatadog/include/one-pipeline.yml
   - local: ".gitlab/template/onboarding-tests.yml"
+  - .mm/gitlab.mm.yml
 
 variables:
   DOCKER_REGISTRY: registry.ddbuild.io
