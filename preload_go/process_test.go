@@ -47,7 +47,9 @@ func (t TestLangProcessor) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 	if t.LanguageSupportError {
 		return nil, ErrTLP
 	}
-	return []EnvVar{EnvVar{Key: "enable", Value: "true"}}, nil
+	return []EnvVar{
+		{Key: "enable", Value: "true"},
+	}, nil
 }
 
 func (t TestLangProcessor) Name() string {
@@ -58,8 +60,8 @@ func (t TestLangProcessor) Match(_ string) bool {
 	return t.MatchFlag
 }
 
-func (t TestLangProcessor) InstallationLocation() string {
-	return t.Location
+func (t TestLangProcessor) InstallationLocation() *InstallationLocation {
+	return &InstallationLocation{evaluated: &t.Location}
 }
 
 func (t TestLangProcessor) Version() string {
