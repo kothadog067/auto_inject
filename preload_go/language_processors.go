@@ -63,11 +63,11 @@ type DotNet struct {
 	logger *zap.Logger
 	ic     InjectConfig
 
-	location *InstallationLocation
+	location *string
 }
 
 func (d *DotNet) Version() string {
-	return d.InstallationLocation().Version(d.logger)
+	return versionForLocation(d.InstallationLocation(), d.logger)
 }
 
 func (DotNet) Name() string {
@@ -171,8 +171,9 @@ func (d DotNet) Ignore(args []string, envs []string) IgnoreType {
 const dotnetSO = "Datadog.Trace.ClrProfiler.Native.so"
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
-func (d DotNet) InstallationLocation() *InstallationLocation {
+func (d *DotNet) InstallationLocation() string {
 	return d.ic.findInstallationLocation(
+		d.location,
 		d.logger,
 		"datadog-apm-library-dotnet", dotnetSO,
 		"dotnet",
@@ -279,7 +280,7 @@ func (d *DotNet) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 		arch = "x64"
 	}
 
-	location := d.InstallationLocation().Get()
+	location := d.InstallationLocation()
 
 	envInfo := DotNetCoreEnvironmentInfo{
 		LibVersion:           d.Version(),
@@ -342,11 +343,11 @@ type Python struct {
 	logger *zap.Logger
 	ic     InjectConfig
 
-	location *InstallationLocation
+	location *string
 }
 
 func (p *Python) Version() string {
-	return p.InstallationLocation().Version(p.logger)
+	return versionForLocation(p.InstallationLocation(), p.logger)
 }
 
 func (Python) Name() string {
@@ -369,16 +370,13 @@ func (Python) Ignore(args []string, envs []string) IgnoreType {
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
-func (p *Python) InstallationLocation() *InstallationLocation {
-	if p.location == nil {
-		p.location = p.ic.findInstallationLocation(
-			p.logger,
-			"datadog-apm-library-python", "version",
-			"python",
-		)
-	}
-
-	return p.location
+func (p *Python) InstallationLocation() string {
+	return p.ic.findInstallationLocation(
+		p.location,
+		p.logger,
+		"datadog-apm-library-python", "version",
+		"python",
+	)
 }
 
 // LanguageSupport sets up the environment to make the datadog python library available
@@ -396,7 +394,7 @@ func (p *Python) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 	return mergedEnvVars(pi.Envs, []envValMerge{
 		{
 			Name: "PYTHONPATH",
-			Val:  p.InstallationLocation().Get(),
+			Val:  p.InstallationLocation(),
 			Sep:  ":",
 		},
 	})
@@ -406,11 +404,11 @@ type Node struct {
 	logger *zap.Logger
 	ic     InjectConfig
 
-	location *InstallationLocation
+	location *string
 }
 
 func (n *Node) Version() string {
-	return n.InstallationLocation().Version(n.logger)
+	return versionForLocation(n.InstallationLocation(), n.logger)
 }
 
 func (Node) Name() string {
@@ -476,21 +474,18 @@ const nodeInitializeMJS = "/node_modules/dd-trace/initialize.mjs"
 
 // InstallationLocation returns the location where the tracer library
 // is installed on the host file system
-func (n *Node) InstallationLocation() *InstallationLocation {
-	if n.location == nil {
-		n.location = n.ic.findInstallationLocation(
-			n.logger,
-			"datadog-apm-library-js", nodeInitJS,
-			"nodejs", "js",
-		)
-	}
-
-	return n.location
+func (n *Node) InstallationLocation() string {
+	return n.ic.findInstallationLocation(
+		n.location,
+		n.logger,
+		"datadog-apm-library-js", nodeInitJS,
+		"nodejs", "js",
+	)
 }
 
 func (n Node) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 
-	location := n.InstallationLocation().Get()
+	location := n.InstallationLocation()
 
 	// according to INPLAT-136
 	if pi.CmdlineLanguage.Version != nil {
@@ -533,11 +528,11 @@ type Java struct {
 	logger *zap.Logger
 	ic     InjectConfig
 
-	location *InstallationLocation
+	location *string
 }
 
 func (j *Java) Version() string {
-	return j.InstallationLocation().Version(j.logger)
+	return versionForLocation(j.InstallationLocation(), j.logger)
 }
 
 func (Java) Name() string {
@@ -630,20 +625,17 @@ func findUpdaterInstallationLocation(installerBasePath string, pkgName string, p
 const datadogJavaAgent = "dd-java-agent.jar"
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
-func (j *Java) InstallationLocation() *InstallationLocation {
-	if j.location == nil {
-		j.location = j.ic.findInstallationLocation(
-			j.logger,
-			"datadog-apm-library-java", datadogJavaAgent,
-			"java",
-		)
-	}
-
-	return j.location
+func (j *Java) InstallationLocation() string {
+	return j.ic.findInstallationLocation(
+		j.location,
+		j.logger,
+		"datadog-apm-library-java", datadogJavaAgent,
+		"java",
+	)
 }
 
 func (j *Java) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
-	location := j.InstallationLocation().Get()
+	location := j.InstallationLocation()
 	envVars, err := mergedEnvVars(pi.Envs, []envValMerge{
 		{
 			Name: "JAVA_TOOL_OPTIONS",
@@ -665,11 +657,11 @@ type Ruby struct {
 	logger *zap.Logger
 	ic     InjectConfig
 
-	location *InstallationLocation
+	location *string
 }
 
 func (r *Ruby) Version() string {
-	return r.InstallationLocation().Version(r.logger)
+	return versionForLocation(r.InstallationLocation(), r.logger)
 }
 
 func (Ruby) Name() string {
@@ -690,16 +682,13 @@ func (Ruby) Ignore(args []string, envs []string) IgnoreType {
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
-func (r *Ruby) InstallationLocation() *InstallationLocation {
-	if r.location == nil {
-		r.location = r.ic.findInstallationLocation(
-			r.logger,
-			"datadog-apm-library-ruby", "host_inject.rb",
-			"ruby",
-		)
-	}
-
-	return r.location
+func (r *Ruby) InstallationLocation() string {
+	return r.ic.findInstallationLocation(
+		r.location,
+		r.logger,
+		"datadog-apm-library-ruby", "host_inject.rb",
+		"ruby",
+	)
 }
 
 // LanguageSupport sets up the environment to make the datadog ruby library available
@@ -719,7 +708,7 @@ func (r Ruby) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 		possibleLocations = []string{"auto_inject", "host_inject"}
 	)
 
-	rootDir := r.InstallationLocation().Get()
+	rootDir := r.InstallationLocation()
 	for _, fileName := range possibleLocations {
 		path = filepath.Join(rootDir, fileName)
 		if _, err := os.Stat(path + ".rb"); err == nil {
@@ -765,7 +754,7 @@ type PHP struct {
 	logger *zap.Logger
 	ic     InjectConfig
 
-	location *InstallationLocation
+	location *string
 }
 
 func (PHP) Name() string {
@@ -773,7 +762,7 @@ func (PHP) Name() string {
 }
 
 func (p *PHP) Version() string {
-	return p.InstallationLocation().Version(p.logger)
+	return versionForLocation(p.InstallationLocation(), p.logger)
 }
 
 func (p PHP) Match(exeFile string) bool {
@@ -791,16 +780,13 @@ func (*PHP) Ignore(args []string, envs []string) IgnoreType {
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
-func (p *PHP) InstallationLocation() *InstallationLocation {
-	if p.location == nil {
-		p.location = p.ic.findInstallationLocation(
-			p.logger,
-			"datadog-apm-library-php", "version",
-			"php",
-		)
-	}
-
-	return p.location
+func (p *PHP) InstallationLocation() string {
+	return p.ic.findInstallationLocation(
+		p.location,
+		p.logger,
+		"datadog-apm-library-php", "version",
+		"php",
+	)
 }
 
 func (p PHP) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
@@ -810,7 +796,7 @@ func (p PHP) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 		}
 	}
 
-	pkgRoot := p.InstallationLocation().Get()
+	pkgRoot := p.InstallationLocation()
 	iniScanDirSeparator := ":"
 	iniScanDirPath := pkgRoot
 
@@ -841,23 +827,8 @@ func (p PHP) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 	return append(mergedVars, EnvVar{Key: "DD_LOADER_PACKAGE_PATH", Value: pkgRoot}), nil
 }
 
-type InstallationLocation struct {
-	get       func() string
-	evaluated *string
-}
-
-func (i *InstallationLocation) Get() string {
-	if i.evaluated != nil {
-		return *i.evaluated
-	}
-
-	val := i.get()
-	i.evaluated = &val
-	return val
-}
-
-func (i *InstallationLocation) Version(logger *zap.Logger) string {
-	fileName := filepath.Join(i.Get(), "version")
+func versionForLocation(location string, logger *zap.Logger) string {
+	fileName := filepath.Join(location, "version")
 	data, err := os.ReadFile(fileName)
 	if err != nil {
 		logger.Debug("error reading version file", zap.String("file", fileName), zap.Error(err))

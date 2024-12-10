@@ -60,8 +60,8 @@ func (t TestLangProcessor) Match(_ string) bool {
 	return t.MatchFlag
 }
 
-func (t TestLangProcessor) InstallationLocation() *InstallationLocation {
-	return &InstallationLocation{evaluated: &t.Location}
+func (t TestLangProcessor) InstallationLocation() string {
+	return t.Location
 }
 
 func (t TestLangProcessor) Version() string {

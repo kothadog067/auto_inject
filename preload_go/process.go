@@ -135,7 +135,7 @@ type LangProcessor interface {
 
 	// InstallationLocation returns the location where the tracer library is
 	// installed on the host file system.
-	InstallationLocation() *InstallationLocation
+	InstallationLocation() string
 	Version() string
 	Ignore(args []string, envs []string) IgnoreType
 }
@@ -158,38 +158,42 @@ type InjectConfig struct {
 }
 
 func (ic InjectConfig) findInstallationLocation(
+	cache *string,
 	logger *zap.Logger,
 	pkgName, fileName string,
 	debPackageDirs ...string,
-) *InstallationLocation {
-	return &InstallationLocation{
-		get: func() string {
-			path, err := findUpdaterInstallationLocation(
-				ic.InstallerPackagePath,
-				pkgName,
-				fileName,
-			)
-			if err == nil {
-				logger.Debug("using oci path", zap.String("path", path))
-				return path
-			}
-
-			if !os.IsNotExist(err) {
-				logger.Debug("error evaluating oci path", zap.Error(err))
-			}
-
-			for _, packagePath := range debPackageDirs {
-				path = filepath.Join(ic.DebRpmPackagePath, packagePath)
-				_, err := os.Stat(path)
-				if err == nil {
-					logger.Debug("using deb/rpm path", zap.String("path", path))
-					return path
-				}
-			}
-
-			return path
-		},
+) string {
+	if cache != nil {
+		return *cache
 	}
+
+	path, err := findUpdaterInstallationLocation(
+		ic.InstallerPackagePath,
+		pkgName,
+		fileName,
+	)
+	if err == nil {
+		logger.Debug("using oci path", zap.String("path", path))
+		cache = &path
+		return path
+	}
+
+	if !os.IsNotExist(err) {
+		logger.Debug("error evaluating oci path", zap.Error(err))
+	}
+
+	for _, packagePath := range debPackageDirs {
+		path = filepath.Join(ic.DebRpmPackagePath, packagePath)
+		_, err := os.Stat(path)
+		if err == nil {
+			logger.Debug("using deb/rpm path", zap.String("path", path))
+			cache = &path
+			return path
+		}
+	}
+
+	cache = &path
+	return path
 }
 
 func (ic InjectConfig) TelemetryClientConfig(logger *zap.Logger) telemetry.ClientConfig {
@@ -329,7 +333,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 
 	// Check if the process should be ignored based on libraryrequirements
 	var successTags []string
-	requirements := libraryrequirements.ParseRequirementsForInstallationLocation(lp.InstallationLocation().Get(), cle.Logger)
+	requirements := libraryrequirements.ParseRequirementsForInstallationLocation(lp.InstallationLocation(), cle.Logger)
 	requireArgs := libraryrequirements.RequirementArgs{
 		FileName: pi.FileName,
 		Args:     pi.Args,
@@ -440,14 +444,10 @@ func mergeTags(tagsA, tagsB string) string {
 	return sb.String()
 }
 
-func IsInstalled(location *InstallationLocation) bool {
-	if location == nil {
-		return false
-	}
-
+func IsInstalled(location string) bool {
 	// check to see if path exists
 	// (or at least there is no error when stating it).
-	if _, err := os.Stat(location.Get()); err == nil {
+	if _, err := os.Stat(location); err == nil {
 		return true
 	}
 

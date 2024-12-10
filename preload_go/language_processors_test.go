@@ -594,7 +594,7 @@ func Test_JavaLanguageSupport(t *testing.T) {
 	j := Java{logger: zap.NewNop(), ic: ic}
 	agentOpt := fmt.Sprintf(
 		"-javaagent:%s/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %%p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %%p\"",
-		j.InstallationLocation().Get(),
+		j.InstallationLocation(),
 	)
 	data := []struct {
 		name string
@@ -643,7 +643,7 @@ func Test_JavaLanguageSupport(t *testing.T) {
 func Test_PythonLanguageSupport(t *testing.T) {
 	ic := InjectConfig{InstallerPackagePath: os.TempDir()}
 	p := Python{logger: zap.NewNop(), ic: ic}
-	pyPath := p.InstallationLocation().Get()
+	pyPath := p.InstallationLocation()
 	data := []struct {
 		name    string
 		env     []string
@@ -700,7 +700,7 @@ func Test_PythonLanguageSupport(t *testing.T) {
 func Test_NodejsLanguageSupport(t *testing.T) {
 	ic := InjectConfig{InstallerPackagePath: os.TempDir()}
 	n := Node{logger: zap.NewNop(), ic: ic}
-	envVal := fmt.Sprintf("--require %s", filepath.Join(n.InstallationLocation().Get(), nodeInitJS))
+	envVal := fmt.Sprintf("--require %s", filepath.Join(n.InstallationLocation(), nodeInitJS))
 	data := []struct {
 		name            string
 		cmdlineLanguage CmdlineLanguage
@@ -716,19 +716,19 @@ func Test_NodejsLanguageSupport(t *testing.T) {
 			name:            "cmdline parser v20.6.0",
 			cmdlineLanguage: CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.6.0"))},
 			env:             []string{},
-			out:             []EnvVar{EnvVar{Key: "NODE_OPTIONS", Value: fmt.Sprintf("--import %s", filepath.Join(n.InstallationLocation().Get(), nodeInitializeMJS))}},
+			out:             []EnvVar{EnvVar{Key: "NODE_OPTIONS", Value: fmt.Sprintf("--import %s", filepath.Join(n.InstallationLocation(), nodeInitializeMJS))}},
 		},
 		{
 			name:            "cmdline parser v20.0.0",
 			cmdlineLanguage: CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.0.0"))},
 			env:             []string{},
-			out:             []EnvVar{EnvVar{Key: "NODE_OPTIONS", Value: fmt.Sprintf("--loader %s", filepath.Join(n.InstallationLocation().Get(), nodeInitializeMJS))}},
+			out:             []EnvVar{EnvVar{Key: "NODE_OPTIONS", Value: fmt.Sprintf("--loader %s", filepath.Join(n.InstallationLocation(), nodeInitializeMJS))}},
 		},
 		{
 			name:            "cmdline parser v15.0.0",
 			cmdlineLanguage: CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("15.0.0"))},
 			env:             []string{},
-			out:             []EnvVar{EnvVar{Key: "NODE_OPTIONS", Value: fmt.Sprintf("--require %s", filepath.Join(n.InstallationLocation().Get(), nodeInitJS))}},
+			out:             []EnvVar{EnvVar{Key: "NODE_OPTIONS", Value: fmt.Sprintf("--require %s", filepath.Join(n.InstallationLocation(), nodeInitJS))}},
 		},
 		{
 			name: "existing ruby opt",
@@ -758,7 +758,7 @@ func Test_RubyLanguageSupport(t *testing.T) {
 	ic := InjectConfig{InstallerPackagePath: installerBasePath}
 
 	ruby := Ruby{logger: zap.NewNop(), ic: ic}
-	location := ruby.InstallationLocation().Get()
+	location := ruby.InstallationLocation()
 
 	data := []struct {
 		name             string
@@ -799,7 +799,7 @@ func Test_RubyLanguageSupport(t *testing.T) {
 func Test_PHPLanguageSupport(t *testing.T) {
 	ic := InjectConfig{InstallerPackagePath: os.TempDir()}
 	php := PHP{logger: zap.NewNop(), ic: ic}
-	iniScanDir := php.InstallationLocation().Get()
+	iniScanDir := php.InstallationLocation()
 	// If the install location doesn't exist skip, this is expected when running locally
 	if _, err := os.Stat(iniScanDir); os.IsNotExist(err) {
 		t.Skip("PHP installation location not found")
