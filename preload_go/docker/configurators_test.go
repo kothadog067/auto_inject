@@ -85,12 +85,12 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 	}{
 		{
 			name:         "no_ld_preload",
-			expectedEnvs: append([]string{"LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so"}, commonEnvs...),
+			expectedEnvs: append([]string{"LD_PRELOAD=/opt/datadog/apm/inject/dd-inject.so"}, commonEnvs...),
 		},
 		{
 			name:         "with_ld_preload",
 			inEnvs:       []string{"AA=22", "BB=33", "LD_PRELOAD=/usr/lib/libc.so"},
-			expectedEnvs: append([]string{"LD_PRELOAD=/usr/lib/libc.so:/opt/datadog/apm/inject/launcher.preload.so"}, commonEnvs...),
+			expectedEnvs: append([]string{"LD_PRELOAD=/usr/lib/libc.so:/opt/datadog/apm/inject/dd-inject.so"}, commonEnvs...),
 		},
 	}
 	for _, d := range data {

@@ -6,7 +6,7 @@ RUN test -n "$INJECT_VERSION" || (echo "INJECT_VERSION not set" && false)
 RUN mkdir -p /opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}
 RUN mkdir -p /tmp/sources
 
-COPY ./decomposed/contents/inject/launcher.preload.so /tmp/sources/inject/launcher.preload.so
+COPY ./decomposed/contents/inject/dd-inject.so /tmp/sources/inject/dd-inject.so
 COPY ./decomposed/contents/inject/process /tmp/sources/inject/process
 COPY ./decomposed/contents/inject/ld.so.preload /tmp/sources/inject/ld.so.preload
 

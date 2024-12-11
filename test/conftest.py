@@ -144,7 +144,7 @@ ENV INSTALL_PATH=/opt/datadog/apm
 RUN pwd
 RUN make build
 
-RUN cp ./launcher.preload.so /launcher.preload.so
+RUN cp ./dd-inject.so /dd-inject.so
 """
     dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
     dockerfile_path.write_text(dockerfile)
@@ -171,8 +171,8 @@ FROM {build_inject_c.image} AS base-c
 {image_contents}
 
 COPY --from=base /src/preload_go/process /opt/datadog/apm/inject/process
-COPY --from=base-c /launcher.preload.so /opt/datadog/apm/inject/launcher.preload.so
-RUN echo "/opt/datadog/apm/inject/launcher.preload.so" >> /etc/ld.so.preload
+COPY --from=base-c /dd-inject.so /opt/datadog/apm/inject/dd-inject.so
+RUN echo "/opt/datadog/apm/inject/dd-inject.so" >> /etc/ld.so.preload
 """
         dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
         dockerfile_path.write_text(dockerfile)

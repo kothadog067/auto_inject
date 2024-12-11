@@ -45,7 +45,7 @@ def test_musl_detected(build_library_image, library_dockerfile):
         ],
         env={
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
-            "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
+            "LD_PRELOAD": "/opt/datadog/apm/inject/dd-inject.so",
         },
     )
     assert "musl:" in stderr

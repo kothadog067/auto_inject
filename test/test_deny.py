@@ -93,7 +93,7 @@ def test_deny_python_allowed_shebang(build_library_image, library_dockerfile):
         [
             "ash",
             "-c",
-            "export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; export DD_APM_INSTRUMENTATION_DEBUG=true; flask; gunicorn; uvicorn; django-admin; celery; scrapy",
+            "export LD_PRELOAD=/opt/datadog/apm/inject/dd-inject.so; export DD_APM_INSTRUMENTATION_DEBUG=true; flask; gunicorn; uvicorn; django-admin; celery; scrapy",
         ]
     )
     to_instrument = [

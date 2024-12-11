@@ -121,7 +121,7 @@ def test_php5_is_not_injected(
         [
             "bash",
             "-c",
-            "export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; export DD_APM_INSTRUMENTATION_DEBUG=true; php -v",
+            "export LD_PRELOAD=/opt/datadog/apm/inject/dd-inject.so; export DD_APM_INSTRUMENTATION_DEBUG=true; php -v",
         ]
     )
 
@@ -156,7 +156,7 @@ def test_php7_is_injected(
         [
             "bash",
             "-c",
-            "export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; export DD_APM_INSTRUMENTATION_DEBUG=true; php -v",
+            "export LD_PRELOAD=/opt/datadog/apm/inject/dd-inject.so; export DD_APM_INSTRUMENTATION_DEBUG=true; php -v",
         ]
     )
 
@@ -194,7 +194,7 @@ def test_php8_is_injected(
         [
             "bash",
             "-c",
-            "export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; export DD_APM_INSTRUMENTATION_DEBUG=true; php -v",
+            "export LD_PRELOAD=/opt/datadog/apm/inject/dd-inject.so; export DD_APM_INSTRUMENTATION_DEBUG=true; php -v",
         ]
     )
 

@@ -124,7 +124,7 @@ func getLDPreloadVar(vars []string) (string, bool) {
 }
 
 func prepareLDPreloadVar(vars []string) string {
-	launcherPath := filepath.Join(preload_go.BinaryInstallPath, "launcher.preload.so")
+	launcherPath := filepath.Join(preload_go.BinaryInstallPath, "dd-inject.so")
 	ldPreloadVar, found := getLDPreloadVar(vars)
 	if !found {
 		return fmt.Sprintf("LD_PRELOAD=%s", launcherPath)

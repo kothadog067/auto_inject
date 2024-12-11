@@ -113,7 +113,7 @@ def test_busybox_dynamic(base_image, build_base, shell):
         env={
             "DD_INSTRUMENT_SERVICE_WITH_APM": "false",
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
-            "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
+            "LD_PRELOAD": "/opt/datadog/apm/inject/dd-inject.so",
         },
     )
     assert "flag set, not injecting\n" in stderr
@@ -139,7 +139,7 @@ def test_busybox_static(base_image, build_base, shell):
         env={
             "DD_INSTRUMENT_SERVICE_WITH_APM": "false",
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
-            "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
+            "LD_PRELOAD": "/opt/datadog/apm/inject/dd-inject.so",
         },
     )
     assert "process" in logs
@@ -238,7 +238,7 @@ def test_no_process_binary(base_image, build_base):
             "rm /opt/datadog/apm/inject/process && ls /opt/datadog/apm/inject/",
         ],
     )
-    assert logs == "launcher.preload.so\n"
+    assert logs == "dd-inject.so\n"
 
 
 def test_bad_process_binary(base_image, build_base):
@@ -253,7 +253,7 @@ def test_bad_process_binary(base_image, build_base):
             "rm /opt/datadog/apm/inject/process && touch /opt/datadog/apm/inject/process && ls /opt/datadog/apm/inject/",
         ],
     )
-    assert logs == "launcher.preload.so\nprocess\n"
+    assert logs == "dd-inject.so\nprocess\n"
 
 
 @pytest.mark.parametrize(
@@ -269,7 +269,7 @@ def test_restrict_unknown_symbols(base_image, build_base):
         [
             "/bin/bash",
             "-c",
-            "nm -D /opt/datadog/apm/inject/launcher.preload.so  | grep ' U ' | awk '{print $2}' | sed 's/@.*//' | sort",
+            "nm -D /opt/datadog/apm/inject/dd-inject.so  | grep ' U ' | awk '{print $2}' | sed 's/@.*//' | sort",
         ],
     )
     assert (
@@ -323,7 +323,7 @@ def test_restrict_exported_symbols(base_image, build_base):
         [
             "/bin/bash",
             "-c",
-            "nm -D /opt/datadog/apm/inject/launcher.preload.so  | grep -E ' (A|B|D|G|R|S|T|V|W) ' | awk '{print $3}' | sed 's/@.*//' | sort",
+            "nm -D /opt/datadog/apm/inject/dd-inject.so  | grep -E ' (A|B|D|G|R|S|T|V|W) ' | awk '{print $3}' | sed 's/@.*//' | sort",
         ],
     )
     symbols = set(logs.strip(" ").splitlines())
@@ -374,7 +374,7 @@ def test_musl_disabled(build_library_image, library_dockerfile):
         env={
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
             "DD_INSTRUMENT_SERVICE_WITH_APM": "false",
-            "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
+            "LD_PRELOAD": "/opt/datadog/apm/inject/dd-inject.so",
         },
     )
     assert (

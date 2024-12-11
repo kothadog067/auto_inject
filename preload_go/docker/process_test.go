@@ -58,7 +58,7 @@ func TestProcessor_Process(t *testing.T) {
 					Env: []string{
 						"FOO=BAR",
 						"DD_API_KEY=asdf",
-						"LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so",
+						"LD_PRELOAD=/opt/datadog/apm/inject/dd-inject.so",
 						"DD_INJECT_SENDER_TYPE=docker",
 						"DD_APM_INSTRUMENTATION_DEBUG=false",
 						"DD_APM_INSTRUMENTATION_OUTPUT_PATHS=stderr",
@@ -117,7 +117,7 @@ func TestProcessor_Process(t *testing.T) {
 					Env: []string{
 						"FOO=BAR",
 						"DD_API_KEY=asdf",
-						"LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so",
+						"LD_PRELOAD=/opt/datadog/apm/inject/dd-inject.so",
 						"DD_APM_INSTRUMENTATION_DEBUG=false",
 						"DD_INJECT_SENDER_TYPE=docker",
 						"DD_APM_INSTRUMENTATION_OUTPUT_PATHS=stderr",
