@@ -158,15 +158,10 @@ type InjectConfig struct {
 }
 
 func (ic InjectConfig) findInstallationLocation(
-	cache *string,
 	logger *zap.Logger,
 	pkgName, fileName string,
 	debPackageDirs ...string,
 ) string {
-	if cache != nil {
-		return *cache
-	}
-
 	path, err := findUpdaterInstallationLocation(
 		ic.InstallerPackagePath,
 		pkgName,
@@ -174,7 +169,6 @@ func (ic InjectConfig) findInstallationLocation(
 	)
 	if err == nil {
 		logger.Debug("using oci path", zap.String("path", path))
-		cache = &path
 		return path
 	}
 
@@ -187,12 +181,10 @@ func (ic InjectConfig) findInstallationLocation(
 		_, err := os.Stat(path)
 		if err == nil {
 			logger.Debug("using deb/rpm path", zap.String("path", path))
-			cache = &path
 			return path
 		}
 	}
 
-	cache = &path
 	return path
 }
 

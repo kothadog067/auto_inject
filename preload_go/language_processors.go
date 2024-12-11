@@ -172,12 +172,15 @@ const dotnetSO = "Datadog.Trace.ClrProfiler.Native.so"
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
 func (d *DotNet) InstallationLocation() string {
-	return d.ic.findInstallationLocation(
-		d.location,
-		d.logger,
-		"datadog-apm-library-dotnet", dotnetSO,
-		"dotnet",
-	)
+	if d.location == nil {
+		d.location = ptr(d.ic.findInstallationLocation(
+			d.logger,
+			"datadog-apm-library-dotnet", dotnetSO,
+			"dotnet",
+		))
+	}
+
+	return *d.location
 }
 
 type DotNetCoreEnvironmentInfo struct {
@@ -371,12 +374,15 @@ func (Python) Ignore(args []string, envs []string) IgnoreType {
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
 func (p *Python) InstallationLocation() string {
-	return p.ic.findInstallationLocation(
-		p.location,
-		p.logger,
-		"datadog-apm-library-python", "version",
-		"python",
-	)
+	if p.location == nil {
+		p.location = ptr(p.ic.findInstallationLocation(
+			p.logger,
+			"datadog-apm-library-python", "version",
+			"python",
+		))
+	}
+
+	return *p.location
 }
 
 // LanguageSupport sets up the environment to make the datadog python library available
@@ -475,12 +481,14 @@ const nodeInitializeMJS = "/node_modules/dd-trace/initialize.mjs"
 // InstallationLocation returns the location where the tracer library
 // is installed on the host file system
 func (n *Node) InstallationLocation() string {
-	return n.ic.findInstallationLocation(
-		n.location,
-		n.logger,
-		"datadog-apm-library-js", nodeInitJS,
-		"nodejs", "js",
-	)
+	if n.location == nil {
+		n.location = ptr(n.ic.findInstallationLocation(
+			n.logger,
+			"datadog-apm-library-js", nodeInitJS,
+			"nodejs", "js",
+		))
+	}
+	return *n.location
 }
 
 func (n Node) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
@@ -626,12 +634,15 @@ const datadogJavaAgent = "dd-java-agent.jar"
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
 func (j *Java) InstallationLocation() string {
-	return j.ic.findInstallationLocation(
-		j.location,
-		j.logger,
-		"datadog-apm-library-java", datadogJavaAgent,
-		"java",
-	)
+	if j.location == nil {
+		j.location = ptr(j.ic.findInstallationLocation(
+			j.logger,
+			"datadog-apm-library-java", datadogJavaAgent,
+			"java",
+		))
+	}
+
+	return *j.location
 }
 
 func (j *Java) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
@@ -683,12 +694,15 @@ func (Ruby) Ignore(args []string, envs []string) IgnoreType {
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
 func (r *Ruby) InstallationLocation() string {
-	return r.ic.findInstallationLocation(
-		r.location,
-		r.logger,
-		"datadog-apm-library-ruby", "host_inject.rb",
-		"ruby",
-	)
+	if r.location == nil {
+		r.location = ptr(r.ic.findInstallationLocation(
+			r.logger,
+			"datadog-apm-library-ruby", "host_inject.rb",
+			"ruby",
+		))
+	}
+
+	return *r.location
 }
 
 // LanguageSupport sets up the environment to make the datadog ruby library available
@@ -781,12 +795,14 @@ func (*PHP) Ignore(args []string, envs []string) IgnoreType {
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
 func (p *PHP) InstallationLocation() string {
-	return p.ic.findInstallationLocation(
-		p.location,
-		p.logger,
-		"datadog-apm-library-php", "version",
-		"php",
-	)
+	if p.location == nil {
+		p.location = ptr(p.ic.findInstallationLocation(
+			p.logger,
+			"datadog-apm-library-php", "version",
+			"php",
+		))
+	}
+	return *p.location
 }
 
 func (p PHP) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
@@ -837,4 +853,8 @@ func versionForLocation(location string, logger *zap.Logger) string {
 
 	return string(data)
 
+}
+
+func ptr[T any](t T) *T {
+	return &t
 }
