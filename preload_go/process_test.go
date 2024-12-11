@@ -47,7 +47,9 @@ func (t TestLangProcessor) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 	if t.LanguageSupportError {
 		return nil, ErrTLP
 	}
-	return []EnvVar{EnvVar{Key: "enable", Value: "true"}}, nil
+	return []EnvVar{
+		{Key: "enable", Value: "true"},
+	}, nil
 }
 
 func (t TestLangProcessor) Name() string {

@@ -23,12 +23,12 @@ func Test_LangPanics(t *testing.T) {
 	logger := zap.NewNop()
 	ic := InjectConfig{}
 	for _, p := range []LangProcessor{
-		DotNet{logger, ic},
-		Python{logger, ic},
-		Java{logger, ic},
-		Ruby{logger, ic},
-		Node{logger, ic},
-		PHP{logger, ic},
+		&DotNet{logger, ic, nil},
+		&Python{logger, ic, nil},
+		&Java{logger, ic, nil},
+		&Ruby{logger, ic, nil},
+		&Node{logger, ic, nil},
+		&PHP{logger, ic, nil},
 	} {
 		t.Run(p.Name(), func(t *testing.T) {
 			defer func() {
@@ -592,7 +592,10 @@ func TestPHP_Match(t *testing.T) {
 func Test_JavaLanguageSupport(t *testing.T) {
 	ic := InjectConfig{DebRpmPackagePath: os.TempDir()}
 	j := Java{logger: zap.NewNop(), ic: ic}
-	agentOpt := fmt.Sprintf("-javaagent:%s/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %%p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %%p\"", j.InstallationLocation())
+	agentOpt := fmt.Sprintf(
+		"-javaagent:%s/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %%p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %%p\"",
+		j.InstallationLocation(),
+	)
 	data := []struct {
 		name string
 		env  []string
@@ -602,14 +605,18 @@ func Test_JavaLanguageSupport(t *testing.T) {
 		{
 			name: "empty env",
 			env:  []string{},
-			out:  []EnvVar{EnvVar{Key: "JAVA_TOOL_OPTIONS", Value: agentOpt}},
+			out: []EnvVar{
+				{Key: "JAVA_TOOL_OPTIONS", Value: agentOpt},
+			},
 		},
 		{
 			name: "existing java tool options",
 			env: []string{
 				"JAVA_TOOL_OPTIONS=-agentlib:hprof",
 			},
-			out: []EnvVar{EnvVar{Key: "JAVA_TOOL_OPTIONS", Value: "-agentlib:hprof " + agentOpt}},
+			out: []EnvVar{
+				{Key: "JAVA_TOOL_OPTIONS", Value: "-agentlib:hprof " + agentOpt},
+			},
 		},
 		{
 			name: "existing java tool options too long",
@@ -645,9 +652,11 @@ func Test_PythonLanguageSupport(t *testing.T) {
 		version *version.Version
 	}{
 		{
-			name:    "empty env",
-			env:     []string{},
-			out:     []EnvVar{EnvVar{Key: "PYTHONPATH", Value: pyPath}},
+			name: "empty env",
+			env:  []string{},
+			out: []EnvVar{
+				{Key: "PYTHONPATH", Value: pyPath},
+			},
 			version: version.Must(version.NewVersion("3.7.0")),
 		},
 		{

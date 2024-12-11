@@ -133,7 +133,8 @@ type LangProcessor interface {
 	// Returns true if the process is a match for this language
 	Match(exeFile string) bool
 
-	// InstallationLocation returns the location where the tracer library is installed on the host file system
+	// InstallationLocation returns the location where the tracer library is
+	// installed on the host file system.
 	InstallationLocation() string
 	Version() string
 	Ignore(args []string, envs []string) IgnoreType
@@ -156,8 +157,10 @@ type InjectConfig struct {
 	ShortcutDefaultDenyLists bool
 }
 
-func (ic InjectConfig) findInstallationLocation(logger *zap.Logger,
-	pkgName, fileName string, debPackageDirs ...string,
+func (ic InjectConfig) findInstallationLocation(
+	logger *zap.Logger,
+	pkgName, fileName string,
+	debPackageDirs ...string,
 ) string {
 	path, err := findUpdaterInstallationLocation(
 		ic.InstallerPackagePath,
@@ -172,6 +175,7 @@ func (ic InjectConfig) findInstallationLocation(logger *zap.Logger,
 	if !os.IsNotExist(err) {
 		logger.Debug("error evaluating oci path", zap.Error(err))
 	}
+
 	for _, packagePath := range debPackageDirs {
 		path = filepath.Join(ic.DebRpmPackagePath, packagePath)
 		_, err := os.Stat(path)
@@ -209,25 +213,25 @@ func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig, cl CmdlineLang
 	var interpretors []LangProcessor
 	switch cl.Language {
 	case "python":
-		interpretors = []LangProcessor{Python{logger, ic}}
+		interpretors = []LangProcessor{&Python{logger, ic, nil}}
 	case "nodejs":
-		interpretors = []LangProcessor{Node{logger, ic}}
+		interpretors = []LangProcessor{&Node{logger, ic, nil}}
 	case "jvm":
-		interpretors = []LangProcessor{Java{logger, ic}}
+		interpretors = []LangProcessor{&Java{logger, ic, nil}}
 	case "php":
-		interpretors = []LangProcessor{PHP{logger, ic}}
+		interpretors = []LangProcessor{&PHP{logger, ic, nil}}
 	default:
 		interpretors = []LangProcessor{
-			Ruby{logger, ic},
-			PHP{logger, ic}, // PHP Match() function covers case that are not detected in the preload library
-			DotNet{logger, ic},
+			&Ruby{logger, ic, nil},
+			&PHP{logger, ic, nil}, // PHP Match() function covers case that are not detected in the preload library
+			&DotNet{logger, ic, nil},
 		}
 	}
 
 	cle := CommandLineEvaluator{
 		Logger:           logger,
 		LangInterpretors: interpretors,
-		BinaryMatcher:    DotNetBinary{DotNet{logger, ic}},
+		BinaryMatcher:    &DotNetBinary{&DotNet{logger, ic, nil}},
 		tc:               tc,
 		IC:               ic,
 	}
@@ -432,12 +436,13 @@ func mergeTags(tagsA, tagsB string) string {
 	return sb.String()
 }
 
-func IsInstalled(path string) bool {
+func IsInstalled(location string) bool {
 	// check to see if path exists
 	// (or at least there is no error when stating it).
-	if _, err := os.Stat(path); err == nil {
+	if _, err := os.Stat(location); err == nil {
 		return true
 	}
+
 	return false
 }
 
