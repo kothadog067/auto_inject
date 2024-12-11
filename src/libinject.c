@@ -87,9 +87,8 @@ const language_operations* languages[] = {
     &php_operations
 };
 
-
 extern char **environ;
-char **environ_bkp;
+char **environ_bkp = NULL;
 
 typedef struct ctx_t
 {
@@ -152,6 +151,12 @@ static void populate_args(ctx_t *ctx)
      * We have a pointer to envp (extern char** envp) so all we're left to do is trace back:
      *
      */
+
+    if (environ_bkp == NULL) {
+        ctx->error = "environ_bkp is NULL, did you backup original environ (BACKUP_ENVIRON)?";
+        ctx->is_error = 1;
+        return;
+    }
 
     // we want search_ptr to point to the latest char* in argv, it is guarenteed to have at least one ptr in argv to represent the executed file.
     size_t **search_ptr = (size_t **)environ_bkp - 2;
