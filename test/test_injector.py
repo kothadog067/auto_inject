@@ -575,6 +575,21 @@ def _ignore_envs(e):
             # for perf.
             "expected_apm_metrics": [],
         },
+        {
+            "name": "unknown_language",
+            "cmd": "cp /usr/bin/ls /tmp && /tmp/ls",
+            "expected_env": [],
+            "expected_apm_metrics": [
+                {
+                    "name": "inject.skip",
+                    "tags": [
+                        "reason:unknown_language",
+                        "injector_version:unknown",
+                        "platform:host",
+                    ],
+                },
+            ],
+        },
     ],
     ids=lambda test: test["name"],
 )
@@ -586,35 +601,9 @@ def test_injection(
     test_agent,
     assert_apm_telemetry,
 ):
-    # Configure the test for the test agent
-    env = test.get("input_env", [])
-    env += ["DD_APM_RECEIVER_SOCKET=/var/run/datadog/apm.socket"]
-    out, _ = build_library_image.run(
-        [
-            "bash",
-            "-c",
-            test["cmd"],
-        ],
-        env=env,
-    )
-
-    # Build the test command. If config files are specified write those out before running the test command.
-    test_cmd = test["cmd"]
-    tracer_cfg = test.get("tracer_cfg", None)
-    tracer_cfg_cmd = (
-        f"echo '{tracer_cfg}' > /etc/datadog-agent/inject/tracer.yaml"
-        if tracer_cfg
-        else None
-    )
-    if tracer_cfg_cmd is None:
-        cmd = test_cmd.split(" ")
-    else:
-        # bash will be instrumented and may have metrics emitted
-        cmd = " && ".join(c for c in [tracer_cfg_cmd, test_cmd] if c is not None)
-        cmd = ["bash", "-c", cmd]
-
     # Run the command and capture the output
-    logs, _ = build_library_image.run(cmd, env=env)
+    env = test.get("input_env", [])
+    logs, _ = build_library_image.run(["bash", "-c", test["cmd"]], env=env)
     logs = logs.strip()
 
     # Sort the envs to make the diff more stable and easier to read

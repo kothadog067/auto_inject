@@ -33,6 +33,14 @@ type ProcessInfoResult struct {
 	SendTelemetry func()
 }
 
+type NoLanguageDetectedError struct {
+	Language string
+}
+
+func (nlde NoLanguageDetectedError) Error() string {
+	return "no language detected"
+}
+
 type MissingLanguageError struct {
 	Language string
 }
@@ -278,6 +286,8 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 					}
 					cle.tc.Incr(info, telemetry.Inc("inject.skip", tags...))
 				}
+			} else if e := (NoLanguageDetectedError{}); errors.As(err, &e) {
+				cle.tc.Incr(info, telemetry.Inc("inject.skip", "reason:unknown_language"))
 			} else if e := (MissingLanguageError{}); errors.As(err, &e) {
 				cle.tc.Incr(info, telemetry.Inc("inject.skip", "reason:library_not_installed"))
 			} else if e := (LanguageSupportError{}); errors.As(err, &e) {
@@ -310,7 +320,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 		detected, ok := cle.matchLanguage(pi.FileName)
 		if !ok {
 			cle.Logger.Debug("cannot detect language")
-			return ProcessInfoResult{}, nil
+			return ProcessInfoResult{}, NoLanguageDetectedError{}
 		}
 		lp = detected
 	}
