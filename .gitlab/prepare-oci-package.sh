@@ -1,5 +1,8 @@
 #!/bin/bash
 
+## prepare-oci-package.sh is run during the package-oci stage
+## called from the one-pipeline thing.
+
 set -eo pipefail
 
 if [ -z "${ARCH}" ]; then
@@ -16,7 +19,7 @@ export UNIX_DOMAIN_SOCKET_PATH_DIR="$BINARY_INSTALL_PATH/run"
 export UNIX_DOMAIN_SOCKET_PATH="$UNIX_DOMAIN_SOCKET_PATH_DIR/apm.socket"
 # shellcheck disable=SC2034
 export DOGSTATSD_SOCKET_PATH="$UNIX_DOMAIN_SOCKET_PATH_DIR/dsd.socket"
-./render_templates.sh
+#./render_templates.sh
 
 # Move all files to the sources location
 mkdir -p sources
@@ -27,4 +30,4 @@ cp ../version sources/
 cp ../$ARCH/preload_go/auto_inject_runc sources/inject/auto_inject_runc
 cp ../$ARCH/preload_go/launcher.preload.so sources/inject/launcher.preload.so
 cp ../$ARCH/preload_go/process sources/inject/process
-cp generated/ld.so.preload sources/inject/ld.so.preload
+#cp generated/ld.so.preload sources/inject/ld.so.preload
