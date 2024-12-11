@@ -12,6 +12,8 @@
 #include <limits.h>
 #include <wait.h>
 
+#include "ld.h"
+
 #include "dd/inject.h"
 #include "lang-nodejs/nodejs.h"
 #include "lang-python/python.h"
@@ -692,18 +694,24 @@ static void execv_self(ctx_t *ctx, char *pid)
     ctx->error = "returned from execv re-execution";
 }
 
-static void __attribute__((constructor)) init_datadog(void)
+void init(ctx_t *ctx)
 {
-    ctx_t ctx = {
-        .is_debug = 0,
-        .is_error = 0,
-        .error = NULL,
-    };
+    ctx->is_debug = 0;
+    ctx->is_error = 0;
+    ctx->error = NULL;
+
+    ctx->is_debug = is_debug();
+    debug_println(ctx, "debug flag set");
 
     BACKUP_ENVIRON(environ, environ_bkp);
+}
 
-    ctx.is_debug = is_debug();
-    debug_println(&ctx, "debug flag set, running injection");
+static void __attribute__((constructor)) init_datadog(void)
+{
+    ctx_t ctx;
+    init(&ctx);
+
+    debug_println(&ctx, "running injection");
 
     if (!is_enabled())
     {
@@ -764,4 +772,32 @@ static void __attribute__((constructor)) init_datadog(void)
             debug_println(&ctx, "we couldn't get the original envp pointer, so we skip re-exec ourself");
         }
     }
+}
+
+int _main(size_t argc, char **argv) {
+
+    size_t ix = 0;
+    printf("argc: %lu\n", argc);
+    for (; ix < argc ; ix++) {
+        printf("argv[%lu]: '%s'\n", ix, argv[ix]);
+    }
+
+    return 0;
+
+}
+
+void __entry() {
+    ctx_t ctx;
+
+    init(&ctx);
+
+    debug_println(&ctx, "running injector");
+    populate_args(&ctx);
+    if (ctx.is_error)
+    {
+        debug_println(&ctx, "error while re-executing with execv");
+        debug_println(&ctx, "%s", ctx.error ? ctx.error : "error is missing");
+        return;
+    }
+    exit(_main(ctx_args.argc, ctx_args.argv));
 }

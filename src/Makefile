@@ -30,7 +30,9 @@ CFLAGS = \
 	-Wwrite-strings \
 	-Wshadow \
 	-Wparentheses \
-	-I$(INCLUDE_PATH)
+	-I$(INCLUDE_PATH) \
+	 -Wl,-e,__entry
+
 
 ifeq ($(UNAME_S),Darwin)
 CFLAGS += -undefined dynamic_lookup
