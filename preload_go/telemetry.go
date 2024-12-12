@@ -32,11 +32,6 @@ func PlatformFromEnv() Platform {
 	return PlatformNone
 }
 
-type TelemetryClientInterface interface {
-	Incr(telemetry.TelemetryInfo, string, float64, []string)
-	Flush(context.Context) error
-}
-
 type TelemetryClient struct {
 	client telemetry.Client
 	Tags   []string
@@ -72,30 +67,11 @@ func NewTelemetryClient(logger *zap.Logger) *TelemetryClient {
 	}
 }
 
-func (tc TelemetryClient) normalizeTelemetryInfo(info telemetry.TelemetryInfo) telemetry.TelemetryInfo {
-	if info.Ti.Language == "" {
-		info.Ti.Language = UnknownValue
-	}
-	if info.Ti.TracerVersion == "" {
-		info.Ti.TracerVersion = UnknownValue
-	}
-	if info.Ti.LanguageVersion == "" {
-		info.Ti.LanguageVersion = UnknownValue
-	}
-	if info.Si.Service == "" {
-		info.Si.Service = UnknownValue
-	}
-	if info.Si.Env == "" {
-		info.Si.Env = UnknownValue
-	}
-	return info
-}
-
-func (tc TelemetryClient) Incr(ti telemetry.TelemetryInfo, metrics ...telemetry.Metric) {
+func (tc TelemetryClient) Incr(ti telemetry.Meta, metrics ...telemetry.Metric) {
 	for i, m := range metrics {
 		metrics[i].Tags = append(m.Tags, tc.Tags...)
 	}
-	tc.client.Incr(tc.normalizeTelemetryInfo(ti), metrics...)
+	tc.client.Incr(ti.Normalized(UnknownValue), metrics...)
 }
 
 func (tc TelemetryClient) Flush(ctx context.Context) error {

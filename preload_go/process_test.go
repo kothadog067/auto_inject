@@ -19,11 +19,11 @@ import (
 )
 
 type TestTelemetryClient struct {
-	Ti      telemetry.TelemetryInfo
+	Ti      telemetry.Meta
 	Metrics []telemetry.Metric
 }
 
-func (ttc *TestTelemetryClient) Incr(ti telemetry.TelemetryInfo, metrics ...telemetry.Metric) {
+func (ttc *TestTelemetryClient) Incr(ti telemetry.Meta, metrics ...telemetry.Metric) {
 	ttc.Ti = ti
 	ttc.Metrics = append(ttc.Metrics, metrics...)
 }
@@ -102,8 +102,8 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 				},
 			},
 			ttc: TestTelemetryClient{
-				Ti: telemetry.TelemetryInfo{
-					Ti: telemetry.TracerInfo{
+				Ti: telemetry.Meta{
+					Ti: telemetry.TracerMeta{
 						Language: "test",
 					},
 				},
@@ -129,8 +129,8 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 				EnvsToUpdate: nil,
 			},
 			ttc: TestTelemetryClient{
-				Ti: telemetry.TelemetryInfo{
-					Ti: telemetry.TracerInfo{
+				Ti: telemetry.Meta{
+					Ti: telemetry.TracerMeta{
 						Language: "test",
 					},
 				},
@@ -157,8 +157,8 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 				EnvsToUpdate: nil,
 			},
 			ttc: TestTelemetryClient{
-				Ti: telemetry.TelemetryInfo{
-					Ti: telemetry.TracerInfo{
+				Ti: telemetry.Meta{
+					Ti: telemetry.TracerMeta{
 						Language: "test",
 					},
 				},
