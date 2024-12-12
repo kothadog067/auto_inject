@@ -2,10 +2,15 @@ RED="\033[0;31m"
 GREEN="\033[0;32m"
 NC="\033[0m" # No Color
 
+DD_START ?= "_dd_start"
+BASE_INSTALL_PATH ?= /opt/datadog-packages/datadog-apm-inject
+SYSTEM_LD := $(shell ldd `which ls` | grep "ld-" -m1 | awk '{print $$1}')
+# you can either set DD_LD_PATH for an absolute path or DD_LD_FILENAME for a relative to $(BASE_INSTALL_PATH)
+DD_LD_PATH ?=  $(if $(DD_LD_FILENAME),$(BASE_INSTALL_PATH)/$(DD_LD_FILENAME),$(SYSTEM_LD))
 SO_FILENAME := dd-inject.so
 INJECT_VERSION ?= unknown
-INSTALL_PATH := $(if $(INSTALL_PATH),$(INSTALL_PATH),"/opt/datadog-packages/datadog-apm-inject/$(INJECT_VERSION)")
-C_BUILD_OPTIONS := $(if $(C_BUILD_OPTIONS), $(C_BUILD_OPTIONS) , "-DINSTALL_PATH=\"$(INSTALL_PATH)\"")
+INSTALL_PATH ?= "$(BASE_INSTALL_PATH)/$(INJECT_VERSION)"
+C_BUILD_OPTIONS ?= "-DINSTALL_PATH=\"$(INSTALL_PATH)\"" "-DDD_LD_PATH=\"$(DD_LD_PATH)\"" "-DDD_START=\"$(DD_START)\""
 
 INCLUDE_PATH := $(shell pwd)/include/
 UNAME_S := $(shell uname -s)
@@ -30,8 +35,9 @@ CFLAGS = \
 	-Wwrite-strings \
 	-Wshadow \
 	-Wparentheses \
+	-Wno-cpp \
 	-I$(INCLUDE_PATH) \
-	 -Wl,-e,__entry
+	 -Wl,-e,$(DD_START)
 
 
 ifeq ($(UNAME_S),Darwin)
