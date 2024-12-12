@@ -58,14 +58,7 @@ type BufferedTelemetryClient struct {
 }
 
 func (c *BufferedTelemetryClient) Incr(ti TelemetryInfo, metrics ...Metric) {
-	ms := make([]metric, len(metrics))
-
-	for i, m := range metrics {
-		ms[i] = makeMetric(m.Name, m.Val, m.Tags, true)
-	}
-
-	r := c.buildMetricRequest(ms, ti)
-	c.reqs = append(c.reqs, r)
+	c.reqs = append(c.reqs, c.newMetricsRequest(ti, metrics))
 }
 
 func (c *BufferedTelemetryClient) Flush(ctx context.Context) error {
@@ -124,63 +117,34 @@ var (
 	metricKindCount metricKind = "count"
 )
 
-type metric struct {
-	name  string
-	kind  metricKind
-	value float64
-	// Unix timestamp
-	ts     float64
-	tags   []string
-	common bool
-}
-
-// makeMetric adds the value to a count with the given name and tags. If the metric
-// is not language-specific, common should be set to true
-func makeMetric(name string, value float64, tags []string, common bool) metric {
-	m := metric{
-		name:   name,
-		kind:   metricKindCount,
-		tags:   append([]string(nil), tags...),
-		common: common,
-		value:  value,
-		ts:     float64(time.Now().Unix()),
+func metricsToSeries(ms []Metric) []Series {
+	ss := make([]Series, len(ms))
+	for i, m := range ms {
+		ss[i] = Series{
+			Metric: m.Name,
+			Type:   string(metricKindCount),
+			Common: true, // are all of our metrics common?
+			Points: [][2]float64{{float64(time.Now().Unix()), m.Val}},
+			Tags:   append([]string(nil), m.Tags...),
+		}
 	}
-	return m
+
+	return ss
 }
 
-// buildMetricRequest sends any outstanding telemetry messages and aggregated metrics to be
-// sent to the backend. Requests are sent in the background. Should be called
-// with c.mu locked
-func (c *BufferedTelemetryClient) buildMetricRequest(ms []metric, ti TelemetryInfo) *Request {
-	r := c.newRequest(ti)
-	payload := &Metrics{
+// newMetricsRequests constructs a telemetry request with a Metrics payload.
+func (c *BufferedTelemetryClient) newMetricsRequest(ti TelemetryInfo, ms []Metric) *Request {
+	return c.newRequest(ti, &Metrics{
 		Namespace:   "tracers",
 		LibLanguage: ti.Ti.Language,
 		LibVersion:  ti.Ti.TracerVersion,
-	}
-
-	allSeries := make([]Series, len(ms))
-
-	for i, m := range ms {
-		s := Series{
-			Metric: m.name,
-			Type:   string(m.kind),
-			Common: m.common,
-			Tags:   m.tags,
-		}
-
-		s.Points = [][2]float64{{m.ts, m.value}}
-		allSeries[i] = s
-	}
-
-	payload.Series = allSeries
-	r.Payload = payload
-	return r
+		Series:      metricsToSeries(ms),
+	})
 }
 
 // newRequests populates a request with the common fields shared by all requests
 // sent through this BufferedTelemetryClient
-func (c *BufferedTelemetryClient) newRequest(ti TelemetryInfo) *Request {
+func (c *BufferedTelemetryClient) newRequest(ti TelemetryInfo, payload any) *Request {
 	seqID := atomic.AddInt64(&c.seqID, 1)
 	hostname, _ := os.Hostname()
 	return &Request{
@@ -204,6 +168,7 @@ func (c *BufferedTelemetryClient) newRequest(ti TelemetryInfo) *Request {
 			OSVersion:    osinfo.OSVersion(),
 			Architecture: runtime.GOARCH,
 		},
+		Payload: payload,
 	}
 }
 
