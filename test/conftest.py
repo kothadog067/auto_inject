@@ -325,27 +325,30 @@ RUN gcc -static -o fake_injector fake_injector.c
 @pytest.fixture(scope="function")
 def assert_apm_telemetry(test_agent):
     def _find_series_and_event_for_metric(events, metric_name):
+        series = []
+        event = None
         for e in events:
             for s in e["payload"]["series"]:
                 if s["metric"] == metric_name:
-                    return (s, e)
+                    series.append(s)
+                    event = e
 
-        return (None, None)
+        return (series, event)
 
     # For each expected metric we look through metrics/payloads to find
     # the right series and event that has that series. We might be
     # sending more than one metric series per payload because batching
     # is good.
     def _assert_series_matches_metric(events, m):
-        (series, event) = _find_series_and_event_for_metric(events, m["name"])
+        (series_list, event) = _find_series_and_event_for_metric(events, m["name"])
         if m.get("omitted", False):
             assert (
-                series is None
+                len(series_list) == 0
             ), f"Expected metric {m['name']} to not be in telemetry, but it was"
             return
 
         assert (
-            series is not None
+            len(series_list) > 0
         ), f"Expected metric {m['name']} not found in telemetry, got {events}"
 
         # Check the service info
@@ -355,6 +358,8 @@ def assert_apm_telemetry(test_agent):
         # Check the host info
         if "host" in m:
             assert event["host"] == m["host"]
+
+        series = series_list[m.get("series_at_idx", 0)]
 
         if "type" in m:
             assert series["type"] == m["type"], f"Epxected metric type {m['type']}"

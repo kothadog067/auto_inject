@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    The injector supports latency metrics for startup time when running in a
+    kubernetes environment.
