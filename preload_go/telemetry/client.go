@@ -8,12 +8,7 @@
 package telemetry
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
-	"fmt"
-	"net"
-	"net/http"
 	"os"
 	"runtime"
 	"sync/atomic"
@@ -32,36 +27,55 @@ type ClientConfig struct {
 	UnixDomainSocketPath string
 }
 
-type Metric struct {
-	Name string
-	Val  float64
-	Tags []string
+type Client interface {
+	Incr(ti Meta, metrics ...Metric)
+	Flush(ctx context.Context) error
+	AddDefaultMetricTags([]string)
 }
 
-func Inc(name string, tags ...string) Metric {
-	return Metric{
-		Name: name,
-		Val:  1,
-		Tags: tags,
+type ClientOption func(Client)
+
+func WithDefaultTags(tags []string) ClientOption {
+	return func(c Client) {
+		c.AddDefaultMetricTags(tags)
 	}
 }
 
-type Client interface {
-	Incr(ti TelemetryInfo, metrics ...Metric)
-	Flush(ctx context.Context) error
+func NewClient(config ClientConfig, logger *zap.Logger, opts ...ClientOption) Client {
+	cl := &bufferedClient{
+		seqID:     0,
+		submitter: newHTTPSubmitter(config, logger),
+	}
+
+	for _, opt := range opts {
+		opt(cl)
+	}
+
+	return cl
 }
 
-type BufferedTelemetryClient struct {
+const unknownValue string = "unknown"
+
+type bufferedClient struct {
 	submitter Submitter
 	seqID     int64
 	reqs      []*Request
+
+	defaultMetricTags []string
 }
 
-func (c *BufferedTelemetryClient) Incr(ti TelemetryInfo, metrics ...Metric) {
-	c.reqs = append(c.reqs, c.newMetricsRequest(ti, metrics))
+func (c *bufferedClient) Incr(ti Meta, metrics ...Metric) {
+	c.reqs = append(c.reqs, c.newMetricsRequest(
+		ti.Normalized(unknownValue),
+		metrics,
+	))
 }
 
-func (c *BufferedTelemetryClient) Flush(ctx context.Context) error {
+func (c *bufferedClient) AddDefaultMetricTags(tags []string) {
+	c.defaultMetricTags = append(c.defaultMetricTags, tags...)
+}
+
+func (c *bufferedClient) Flush(ctx context.Context) error {
 	// TODO: batch if possible
 	reqs := c.reqs
 	c.reqs = nil
@@ -73,78 +87,19 @@ func (c *BufferedTelemetryClient) Flush(ctx context.Context) error {
 	return nil
 }
 
-func NewClient(config ClientConfig, logger *zap.Logger) *BufferedTelemetryClient {
-	return &BufferedTelemetryClient{
-		seqID: 0,
-		submitter: &InstruTelSubmitter{
-			URL: config.URL,
-			Client: &http.Client{
-				// We copy the transport to avoid using the default one, as it might be
-				// augmented with tracing, and we don't want these calls to be recorded.
-				// See https://golang.org/pkg/net/http/#DefaultTransport .
-				Transport: &http.Transport{
-					Proxy: http.ProxyFromEnvironment,
-					DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
-						d := &net.Dialer{
-							Timeout:   30 * time.Second,
-							KeepAlive: 30 * time.Second,
-						}
-
-						// if socket path is set and the file exists we use that.
-						if config.UnixDomainSocketPath != "" {
-							if _, err := os.Stat(config.UnixDomainSocketPath); err == nil {
-								return d.DialContext(ctx, "unix", config.UnixDomainSocketPath)
-							}
-						}
-
-						return d.DialContext(ctx, network, address)
-					},
-					MaxIdleConns:          100,
-					IdleConnTimeout:       90 * time.Second,
-					TLSHandshakeTimeout:   10 * time.Second,
-					ExpectContinueTimeout: 1 * time.Second,
-				},
-				Timeout: 5 * time.Second,
-			},
-			Logger: logger,
-		},
-	}
-}
-
-type metricKind string
-
-var (
-	metricKindCount metricKind = "count"
-)
-
-func metricsToSeries(ms []Metric) []Series {
-	ss := make([]Series, len(ms))
-	for i, m := range ms {
-		ss[i] = Series{
-			Metric: m.Name,
-			Type:   string(metricKindCount),
-			Common: true, // are all of our metrics common?
-			Points: [][2]float64{{float64(time.Now().Unix()), m.Val}},
-			Tags:   append([]string(nil), m.Tags...),
-		}
-	}
-
-	return ss
-}
-
 // newMetricsRequests constructs a telemetry request with a Metrics payload.
-func (c *BufferedTelemetryClient) newMetricsRequest(ti TelemetryInfo, ms []Metric) *Request {
+func (c *bufferedClient) newMetricsRequest(ti Meta, ms []Metric) *Request {
 	return c.newRequest(ti, &Metrics{
 		Namespace:   "tracers",
 		LibLanguage: ti.Ti.Language,
 		LibVersion:  ti.Ti.TracerVersion,
-		Series:      metricsToSeries(ms),
+		Series:      metricsToSeries(ms, c.defaultMetricTags),
 	})
 }
 
 // newRequests populates a request with the common fields shared by all requests
 // sent through this BufferedTelemetryClient
-func (c *BufferedTelemetryClient) newRequest(ti TelemetryInfo, payload any) *Request {
+func (c *bufferedClient) newRequest(ti Meta, payload any) *Request {
 	seqID := atomic.AddInt64(&c.seqID, 1)
 	hostname, _ := os.Hostname()
 	return &Request{
@@ -172,63 +127,39 @@ func (c *BufferedTelemetryClient) newRequest(ti TelemetryInfo, payload any) *Req
 	}
 }
 
-func (c *InstruTelSubmitter) Submit(ctx context.Context, r *Request) error {
-	b, err := json.Marshal(r)
-	if err != nil {
-		return err
-	}
-
-	c.Logger.Debug("request json", zap.String("request", string(b)))
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.URL, bytes.NewReader(b))
-	if err != nil {
-		return err
-	}
-	req.Header = http.Header{
-		"Content-Type":              {"application/json"},
-		"DD-Telemetry-API-Version":  {"v1"},
-		"DD-Telemetry-Request-Type": {string(r.RequestType)},
-	}
-	req.ContentLength = int64(len(b))
-
-	resp, err := c.Client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusAccepted && resp.StatusCode != http.StatusOK {
-		return errBadStatus(resp.StatusCode)
-	}
-	return nil
+type Meta struct {
+	Si ServiceMeta
+	Ti TracerMeta
 }
 
-type errBadStatus int
+func (m Meta) Normalized(unknown string) Meta {
+	if m.Ti.Language == "" {
+		m.Ti.Language = unknown
+	}
+	if m.Ti.TracerVersion == "" {
+		m.Ti.TracerVersion = unknown
+	}
+	if m.Ti.LanguageVersion == "" {
+		m.Ti.LanguageVersion = unknown
+	}
+	if m.Si.Service == "" {
+		m.Si.Service = unknown
+	}
+	if m.Si.Env == "" {
+		m.Si.Env = unknown
+	}
 
-func (e errBadStatus) Error() string { return fmt.Sprintf("bad HTTP response status %d", e) }
-
-type Submitter interface {
-	Submit(ctx context.Context, r *Request) error
+	return m
 }
 
-type InstruTelSubmitter struct {
-	URL    string
-	Client *http.Client
-	Logger *zap.Logger
-}
-
-type ServiceInfo struct {
+type ServiceMeta struct {
 	Service string
 	Env     string
 	Version string
 }
 
-type TracerInfo struct {
+type TracerMeta struct {
 	Language        string
 	TracerVersion   string
 	LanguageVersion string
-}
-
-type TelemetryInfo struct {
-	Si ServiceInfo
-	Ti TracerInfo
 }

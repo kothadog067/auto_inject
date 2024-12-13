@@ -1,7 +1,6 @@
 package preload_go
 
 import (
-	"context"
 	"fmt"
 	"net/url"
 	"os"
@@ -10,10 +9,6 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go/telemetry"
-)
-
-const (
-	UnknownValue string = "unknown"
 )
 
 type Platform string
@@ -32,15 +27,7 @@ func PlatformFromEnv() Platform {
 	return PlatformNone
 }
 
-type TelemetryClientInterface interface {
-	Incr(telemetry.TelemetryInfo, string, float64, []string)
-	Flush(context.Context) error
-}
-
-type TelemetryClient struct {
-	client telemetry.Client
-	Tags   []string
-}
+const telemetryURLPath = "/telemetry/proxy/api/v2/apmtelemetry"
 
 func TelemetryClientConfig(logger *zap.Logger, url *url.URL) telemetry.ClientConfig {
 	if url == nil {
@@ -51,53 +38,23 @@ func TelemetryClientConfig(logger *zap.Logger, url *url.URL) telemetry.ClientCon
 		socketPath := url.Path
 		cleanPath := fmt.Sprintf("UDS_%s", strings.NewReplacer(":", "_", "/", "_", `\`, "_").Replace(socketPath))
 		return telemetry.ClientConfig{
-			URL:                  "http://" + cleanPath + "/telemetry/proxy/api/v2/apmtelemetry",
+			URL:                  "http://" + cleanPath + telemetryURLPath,
 			UnixDomainSocketPath: socketPath,
 		}
 	default:
 		return telemetry.ClientConfig{
-			URL: url.String() + "/telemetry/proxy/api/v2/apmtelemetry",
+			URL: url.String() + telemetryURLPath,
 		}
 	}
 }
 
-func NewTelemetryClient(logger *zap.Logger) *TelemetryClient {
-	tags := []string{
-		fmt.Sprintf("injector_version:%s", InjectorVersion),
-		fmt.Sprintf("platform:%s", PlatformFromEnv()),
-	}
-	return &TelemetryClient{
-		client: telemetry.NewClient(TelemetryClientConfig(logger, nil), logger),
-		Tags:   tags,
-	}
-}
-
-func (tc TelemetryClient) normalizeTelemetryInfo(info telemetry.TelemetryInfo) telemetry.TelemetryInfo {
-	if info.Ti.Language == "" {
-		info.Ti.Language = UnknownValue
-	}
-	if info.Ti.TracerVersion == "" {
-		info.Ti.TracerVersion = UnknownValue
-	}
-	if info.Ti.LanguageVersion == "" {
-		info.Ti.LanguageVersion = UnknownValue
-	}
-	if info.Si.Service == "" {
-		info.Si.Service = UnknownValue
-	}
-	if info.Si.Env == "" {
-		info.Si.Env = UnknownValue
-	}
-	return info
-}
-
-func (tc TelemetryClient) Incr(ti telemetry.TelemetryInfo, metrics ...telemetry.Metric) {
-	for i, m := range metrics {
-		metrics[i].Tags = append(m.Tags, tc.Tags...)
-	}
-	tc.client.Incr(tc.normalizeTelemetryInfo(ti), metrics...)
-}
-
-func (tc TelemetryClient) Flush(ctx context.Context) error {
-	return tc.client.Flush(ctx)
+func NewTelemetryClient(logger *zap.Logger) telemetry.Client {
+	return telemetry.NewClient(
+		TelemetryClientConfig(logger, nil),
+		logger,
+		telemetry.WithDefaultTags([]string{
+			fmt.Sprintf("injector_version:%s", InjectorVersion),
+			fmt.Sprintf("platform:%s", PlatformFromEnv()),
+		}),
+	)
 }

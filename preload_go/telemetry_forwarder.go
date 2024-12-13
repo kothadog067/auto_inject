@@ -32,7 +32,7 @@ type PayloadPoints struct {
 	Tags []string `json:"tags"`
 }
 
-func HandleEntryPointTelemetry(logger *zap.Logger, tc *TelemetryClient, args []string, stdin io.Reader) (err error) {
+func HandleEntryPointTelemetry(logger *zap.Logger, tc telemetry.Client, args []string, stdin io.Reader) (err error) {
 	var payload LibraryEntryPointTelemetry
 	var decoder *json.Decoder
 
@@ -49,22 +49,22 @@ func HandleEntryPointTelemetry(logger *zap.Logger, tc *TelemetryClient, args []s
 	} else if len(args) == 2 {
 		decoder = json.NewDecoder(stdin)
 	} else {
-		tc.Incr(telemetry.TelemetryInfo{}, telemetry.Inc("library_entrypoint.injector.error", "reason:invalid_args"))
+		tc.Incr(telemetry.Meta{}, telemetry.Inc("library_entrypoint.injector.error", "reason:invalid_args"))
 		return fmt.Errorf("invalid number of arguments: %d", len(args))
 	}
 
 	err = decoder.Decode(&payload)
 	if err != nil {
-		tc.Incr(telemetry.TelemetryInfo{}, telemetry.Inc("library_entrypoint.injector.error", "reason:json_decode"))
+		tc.Incr(telemetry.Meta{}, telemetry.Inc("library_entrypoint.injector.error", "reason:json_decode"))
 		return err
 	}
 
-	rt := []string{
+	tc.AddDefaultMetricTags([]string{
 		fmt.Sprintf("runtime_name:%s", payload.Metadata.RuntimeName),
 		fmt.Sprintf("runtime_version:%s", payload.Metadata.RuntimeVersion),
-	}
-	ti := telemetry.TelemetryInfo{
-		Ti: telemetry.TracerInfo{
+	})
+	ti := telemetry.Meta{
+		Ti: telemetry.TracerMeta{
 			Language:        payload.Metadata.LanguageName,
 			TracerVersion:   payload.Metadata.TracerVersion,
 			LanguageVersion: payload.Metadata.LanguageVersion,
@@ -73,13 +73,19 @@ func HandleEntryPointTelemetry(logger *zap.Logger, tc *TelemetryClient, args []s
 
 	metrics := make([]telemetry.Metric, len(payload.Points))
 	for i, point := range payload.Points {
-		metrics[i] = telemetry.Metric{Name: point.Name, Val: 1, Tags: append(rt, point.Tags...)}
+		metrics[i] = telemetry.Metric{
+			Name: point.Name,
+			Val:  1,
+			Tags: point.Tags,
+		}
 	}
 	tc.Incr(ti, metrics...)
+
 	err = tc.Flush(context.Background())
 	if err != nil {
 		logger.Error("error sending entrypoint telemetry", zap.Error(err))
 		return err
 	}
+
 	return nil
 }

@@ -272,7 +272,7 @@ func (cle CommandLineEvaluator) FlushTelemetry(ctx context.Context) {
 }
 
 func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, config LibraryConfig) (res ProcessInfoResult, err error) {
-	var info telemetry.TelemetryInfo
+	var info telemetry.Meta
 	defer func() {
 		if err != nil {
 			if e := (IgnoreError{}); errors.As(err, &e) {
