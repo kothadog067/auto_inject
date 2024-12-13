@@ -11,10 +11,6 @@ import (
 	"github.com/datadog/preload_go/telemetry"
 )
 
-const (
-	UnknownValue string = "unknown"
-)
-
 type Platform string
 
 const (

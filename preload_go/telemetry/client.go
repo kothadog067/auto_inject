@@ -54,6 +54,8 @@ func NewClient(config ClientConfig, logger *zap.Logger, opts ...ClientOption) Cl
 	return cl
 }
 
+const unknownValue string = "unknown"
+
 type bufferedClient struct {
 	submitter Submitter
 	seqID     int64
@@ -63,7 +65,10 @@ type bufferedClient struct {
 }
 
 func (c *bufferedClient) Incr(ti Meta, metrics ...Metric) {
-	c.reqs = append(c.reqs, c.newMetricsRequest(ti, metrics))
+	c.reqs = append(c.reqs, c.newMetricsRequest(
+		ti.Normalized(unknownValue),
+		metrics,
+	))
 }
 
 func (c *bufferedClient) AddDefaultMetricTags(tags []string) {
