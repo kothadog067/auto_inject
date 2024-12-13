@@ -1,7 +1,6 @@
 package preload_go
 
 import (
-	"context"
 	"fmt"
 	"net/url"
 	"os"
@@ -32,10 +31,7 @@ func PlatformFromEnv() Platform {
 	return PlatformNone
 }
 
-type TelemetryClient struct {
-	client telemetry.Client
-	Tags   []string
-}
+const telemetryURLPath = "/telemetry/proxy/api/v2/apmtelemetry"
 
 func TelemetryClientConfig(logger *zap.Logger, url *url.URL) telemetry.ClientConfig {
 	if url == nil {
@@ -46,34 +42,23 @@ func TelemetryClientConfig(logger *zap.Logger, url *url.URL) telemetry.ClientCon
 		socketPath := url.Path
 		cleanPath := fmt.Sprintf("UDS_%s", strings.NewReplacer(":", "_", "/", "_", `\`, "_").Replace(socketPath))
 		return telemetry.ClientConfig{
-			URL:                  "http://" + cleanPath + "/telemetry/proxy/api/v2/apmtelemetry",
+			URL:                  "http://" + cleanPath + telemetryURLPath,
 			UnixDomainSocketPath: socketPath,
 		}
 	default:
 		return telemetry.ClientConfig{
-			URL: url.String() + "/telemetry/proxy/api/v2/apmtelemetry",
+			URL: url.String() + telemetryURLPath,
 		}
 	}
 }
 
-func NewTelemetryClient(logger *zap.Logger) *TelemetryClient {
-	tags := []string{
-		fmt.Sprintf("injector_version:%s", InjectorVersion),
-		fmt.Sprintf("platform:%s", PlatformFromEnv()),
-	}
-	return &TelemetryClient{
-		client: telemetry.NewClient(TelemetryClientConfig(logger, nil), logger),
-		Tags:   tags,
-	}
-}
-
-func (tc TelemetryClient) Incr(ti telemetry.Meta, metrics ...telemetry.Metric) {
-	for i, m := range metrics {
-		metrics[i].Tags = append(m.Tags, tc.Tags...)
-	}
-	tc.client.Incr(ti.Normalized(UnknownValue), metrics...)
-}
-
-func (tc TelemetryClient) Flush(ctx context.Context) error {
-	return tc.client.Flush(ctx)
+func NewTelemetryClient(logger *zap.Logger) telemetry.Client {
+	return telemetry.NewClient(
+		TelemetryClientConfig(logger, nil),
+		logger,
+		telemetry.WithDefaultTags([]string{
+			fmt.Sprintf("injector_version:%s", InjectorVersion),
+			fmt.Sprintf("platform:%s", PlatformFromEnv()),
+		}),
+	)
 }

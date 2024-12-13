@@ -28,9 +28,9 @@ func (ttc *TestTelemetryClient) Incr(ti telemetry.Meta, metrics ...telemetry.Met
 	ttc.Metrics = append(ttc.Metrics, metrics...)
 }
 
-func (ttc *TestTelemetryClient) Flush(ctx context.Context) error {
-	return nil
-}
+func (ttc *TestTelemetryClient) Flush(ctx context.Context) error { return nil }
+
+func (tcc *TestTelemetryClient) AddDefaultMetricTags(_ []string) {}
 
 type TestLangProcessor struct {
 	IgnoreType           IgnoreType

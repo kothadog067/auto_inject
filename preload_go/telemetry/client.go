@@ -30,23 +30,44 @@ type ClientConfig struct {
 type Client interface {
 	Incr(ti Meta, metrics ...Metric)
 	Flush(ctx context.Context) error
+	AddDefaultMetricTags([]string)
 }
 
-func NewClient(config ClientConfig, logger *zap.Logger) Client {
-	return &bufferedClient{
+type ClientOption func(Client)
+
+func WithDefaultTags(tags []string) ClientOption {
+	return func(c Client) {
+		c.AddDefaultMetricTags(tags)
+	}
+}
+
+func NewClient(config ClientConfig, logger *zap.Logger, opts ...ClientOption) Client {
+	cl := &bufferedClient{
 		seqID:     0,
 		submitter: newHTTPSubmitter(config, logger),
 	}
+
+	for _, opt := range opts {
+		opt(cl)
+	}
+
+	return cl
 }
 
 type bufferedClient struct {
 	submitter Submitter
 	seqID     int64
 	reqs      []*Request
+
+	defaultMetricTags []string
 }
 
 func (c *bufferedClient) Incr(ti Meta, metrics ...Metric) {
 	c.reqs = append(c.reqs, c.newMetricsRequest(ti, metrics))
+}
+
+func (c *bufferedClient) AddDefaultMetricTags(tags []string) {
+	c.defaultMetricTags = append(c.defaultMetricTags, tags...)
 }
 
 func (c *bufferedClient) Flush(ctx context.Context) error {
@@ -67,7 +88,7 @@ func (c *bufferedClient) newMetricsRequest(ti Meta, ms []Metric) *Request {
 		Namespace:   "tracers",
 		LibLanguage: ti.Ti.Language,
 		LibVersion:  ti.Ti.TracerVersion,
-		Series:      metricsToSeries(ms),
+		Series:      metricsToSeries(ms, c.defaultMetricTags),
 	})
 }
 

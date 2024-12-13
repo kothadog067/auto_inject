@@ -29,7 +29,7 @@ func Inc(name string, tags ...string) Metric {
 	}
 }
 
-func metricsToSeries(ms []Metric) []Series {
+func metricsToSeries(ms []Metric, extraTags []string) []Series {
 	ss := make([]Series, len(ms))
 	for i, m := range ms {
 		ss[i] = Series{
@@ -39,7 +39,7 @@ func metricsToSeries(ms []Metric) []Series {
 			Points: [][2]float64{
 				{float64(time.Now().Unix()), m.Val},
 			},
-			Tags: append([]string(nil), m.Tags...),
+			Tags: append(m.Tags, extraTags...),
 		}
 	}
 
