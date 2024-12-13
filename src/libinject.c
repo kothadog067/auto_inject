@@ -12,11 +12,13 @@
 #include <limits.h>
 #include <wait.h>
 
+#include <injector.h>
+
 #include "ld.h"
 
 #include "dd/inject.h"
 #include "lang-nodejs/nodejs.h"
-#include "lang-python/python.h"
+#include "lang-python/dd-inject-python.h"
 #include "lang-jvm/jvm.h"
 #include "lang-php/php.h"
 
@@ -116,6 +118,7 @@ void ctx_set_errno(ctx_t *ctx)
     ctx->is_error = 1;
     ctx->error = strerror(errno);
 }
+
 
 // Checks that original envrion pointer points to the original envp array.
 //
@@ -483,11 +486,24 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out)
         }
 
         debug_println(ctx, "Detected languge: %s", languages[ix]->codename);
-        if (languages[ix]->get_version_string((char *)&version, sizeof(version))) {
-            debug_println(ctx, "%s version: %s", languages[ix]->codename, version);
-            language = languages[ix]->codename;
-            break;
+        if (!languages[ix]->get_version_string((char *)&version, sizeof(version))) {
+            continue;
         }
+
+
+        debug_println(ctx, "%s version: %s", languages[ix]->codename, version);
+        language = languages[ix]->codename;
+
+        if (languages[ix]->inject ) {
+            debug_println(ctx, "Will try to inject: %s", languages[ix]->codename);
+            languages[ix]->inject();
+            if (is_injected_during_runtime()) {
+                debug_println(ctx, "We're injected, no need to try and run the go process");
+                return;
+            }
+        }
+
+        break;
     }
 
     char *args[6] = {
@@ -775,18 +791,77 @@ static void __attribute__((constructor)) init_datadog(void)
 }
 
 int _main(size_t argc, char **argv) {
+    injector_t *injector;
+    char *endptr;
+    pid_t pid;
 
-    size_t ix = 0;
-    printf("argc: %lu\n", argc);
-    for (; ix < argc ; ix++) {
-        printf("argv[%lu]: '%s'\n", ix, argv[ix]);
+    if (argc < 2) {
+        printf("Usage: %s <pid>\n", argv[0]);
+        return 1;
     }
+
+    pid = (pid_t) strtol(argv[1], &endptr, 10);
+
+    if (pid <= 0) {
+        fprintf(stderr, "invalid process id number: %s\n", argv[1]);
+        return 1;
+    }
+
+    printf("[i] Trying to attach to pid: %d\n", pid);
+    if (injector_attach(&injector, pid) != 0) {
+        printf("%s\n", injector_error());
+        return 1;
+    }
+    printf("[i] Succesfully attached!\n");
+
+
+    printf("[i] Trying to inject ourselves to pid %d\n", pid);
+    char main_library[PATH_MAX];
+    char dummy_path[PATH_MAX];
+
+    // Read the executable path
+    ssize_t len = readlink(PROC_FS_EXE, main_library, sizeof(main_library) - 1);
+    if (len == -1)
+    {
+        printf("could not read " PROC_FS_EXE);
+        goto detach;
+    }
+
+    memcpy(dummy_path, main_library, len);
+    char* last_slash = strrchr(dummy_path, '/');
+    last_slash[1] = '\0';   // we want to keep the last '/'
+    printf("dummy: '%s', last: '%s', main: '%s'\n", dummy_path, last_slash, main_library);
+    if (!last_slash) {
+        printf("error parsing shared libraries path - could not find a valid path ('%s')\n", dummy_path);
+        goto detach;
+    }
+
+    strcat(last_slash,  RUNTIME_DUMMY);
+    if (injector_inject(injector, dummy_path, NULL) == 0) {
+        printf("\"%s\" successfully injected\n", dummy_path);
+    } else {
+        fprintf(stderr, "could not inject \"%s\"\n", dummy_path);
+        fprintf(stderr, "  %s\n", injector_error());
+        goto detach;
+    }
+
+    if (injector_inject(injector, main_library, NULL) == 0) {
+        printf("\"%s\" successfully injected\n", main_library);
+    } else {
+        fprintf(stderr, "could not inject \"%s\"\n", main_library);
+        fprintf(stderr, "  %s\n", injector_error());
+        goto detach;
+    }
+    printf("[i] Succesfully injected!\n-- now pray ;)\n");
+
+detach:
+    injector_detach(injector);
 
     return 0;
 
 }
 
-void __entry() {
+void _dd_entry() {
     ctx_t ctx;
 
     init(&ctx);

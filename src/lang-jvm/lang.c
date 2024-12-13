@@ -15,4 +15,6 @@ language_operations const jvm_operations = {
     .codename = "jvm",
     .get_version_semver = jvm_get_version,
     .get_version_string = jvm_get_version_string,
-    .is_match = jvm_match};
+    .is_match = jvm_match,
+    .inject = NULL
+};

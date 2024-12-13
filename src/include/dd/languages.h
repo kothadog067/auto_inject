@@ -6,9 +6,11 @@
 #include <stdlib.h>
 
 #include <dd/version.h>
+#include <dd/common.h>
 
 #define EXTERN_WEAK extern __attribute__((weak))
 #define UNUSED __attribute__((unused))
+
 
 // Implements a shim for strncpy_s which is C11
 // This function aways terminates dst with a null char.
@@ -64,10 +66,23 @@ static inline int semver_to_string(char *out, size_t out_max_len,
   return 1;
 }
 
+// when injecting, we'll also inject checking if dd-runtime.so (./dummy/dd-runtime.c)
+static inline int is_injected_during_runtime() {
+    char* dd_is_in_runtime_env = getenv(DD_RUNTIME_INJECTION);
+    printf(DD_RUNTIME_INJECTION ": '%s'\n", dd_is_in_runtime_env);
+    if (dd_is_in_runtime_env) {
+        return 1;
+    }
+    return 0;
+
+}
+
+
 typedef struct language_operations {
   int (*is_match)(void);
   int (*get_version_semver)(semver_t *);
   int (*get_version_string)(char *, size_t);
+  int (*inject)(void);
   const char *codename; // Static string containing the language name: "jvm",
                         // "php", "nodejs", "dotnet", "python"
 } language_operations;

@@ -6,9 +6,20 @@
 #include <assert.h>
 #include <string.h>
 
+
+#include <Python.h>
+
 #include <dd/languages.h>
 
-#include "python.h"
+#include "dd-inject-python.h"
+
+typedef struct py_ctx {
+    PyObject* main_module;
+    PyObject* globalDict;
+    PyGILState_STATE gstate;
+} py_ctx_t;
+
+py_ctx_t py_ctx = {0};
 
 /*
 ----------------------------------
@@ -87,9 +98,79 @@ int python_get_version_string(char* out, size_t out_max_len) {
   return semver_to_string(out, out_max_len, &python_version);
 }
 
+int python_inject_preload(void) {
+    // do nothing
+    return 1;
+}
+
+int python_inject_running(void) {
+    printf("->inject_python(void *arg)!\n");
+    while (Py_IsInitialized()==0 ) {
+        printf("Sleeping!\n");
+        sleep(5);
+    }
+
+
+    printf("Py_IsInitialized()!\n");
+
+    // TODO: overwrite from envar
+    // sudo ln -s $(pwd)/src/lang-python/inject.py /opt/datadog-packages/datadog-apm-library-python/stable/inject.py
+    const char *file = "/opt/datadog-packages/datadog-apm-library-python/stable/inject.py";
+    int return_code = 1;
+    printf("inject_python_file!\n");
+
+    // register our thread and aquire the GIL
+    py_ctx.gstate = PyGILState_Ensure();
+    printf("<-PyGILState_Ensure();\n");
+
+    py_ctx.main_module = PyImport_AddModule("__main__");
+    if (py_ctx.main_module == NULL) {
+        return_code = 0;
+    }
+    py_ctx.globalDict = PyModule_GetDict(py_ctx.main_module);  // borrowed ref
+
+
+    FILE *fp = fopen(file, "r");
+    if (fp == NULL) {
+        perror("Error opening file");
+        goto cleanup;
+        return_code = 0;
+    }
+
+    PyObject *local_dict = PyThreadState_GetDict();
+
+    PyObject *res = PyRun_File(fp, file, Py_file_input, py_ctx.globalDict, local_dict);
+
+    if (res == NULL) {
+        PyErr_Print();
+    }
+
+cleanup:
+    Py_DECREF(res);
+    printf("decresed ref for res\n");
+    Py_DECREF(py_ctx.main_module);
+    printf("decresed ref for main_module\n");
+    PyGILState_Release(py_ctx.gstate);
+    printf("released gstate\n");
+    fclose(fp);
+    printf("done!\n");
+
+    return return_code;
+    return 1;
+}
+
+int python_inject(void) {
+    if (is_injected_during_runtime()) {
+        return python_inject_running();
+    } else {
+        return python_inject_preload();
+    }
+}
+
 language_operations const python_operations = {
   .codename = "python",
   .get_version_semver = python_get_version,
   .get_version_string = python_get_version_string,
+  .inject = python_inject,
   .is_match = python_match
 };

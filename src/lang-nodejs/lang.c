@@ -63,5 +63,6 @@ language_operations const nodejs_operations = {
   .codename = "nodejs",
   .get_version_semver = nodejs_get_version,
   .get_version_string = nodejs_get_version_string,
-  .is_match = nodejs_match
+  .is_match = nodejs_match,
+  .inject = NULL,
 };
