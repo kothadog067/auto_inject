@@ -1,5 +1,6 @@
 RED="\033[0;31m"
 GREEN="\033[0;32m"
+YELLOW="\033[0;33m"
 NC="\033[0m" # No Color
 
 include ./Makefile.env
@@ -8,7 +9,12 @@ include ./detect-runtime-dummy/Makefile
 
 DD_START ?= _dd_start
 BASE_INSTALL_PATH ?= /opt/datadog-packages/datadog-apm-inject
-SYSTEM_LD := $(shell ldd `which ls` | grep "ld-" -m1 | awk '{print $$1}')
+
+
+# to make this cross platform, set SYSTEM_LD to
+DEFAULT_LD := $(shell ldd `which ls` | grep "ld-" -m1 | awk '{print $$1}')
+SYSTEM_LD ?= $(shell ldd `which ls` | grep "ld-" -m1 | awk '{print $$1}')
+
 # you can either set DD_LD_PATH for an absolute path or DD_LD_FILENAME for a relative to $(BASE_INSTALL_PATH)
 DD_LD_PATH ?=  $(if $(DD_LD_FILENAME),$(BASE_INSTALL_PATH)/$(DD_LD_FILENAME),$(SYSTEM_LD))
 SO_FILENAME := "dd-inject.so"
@@ -87,6 +93,12 @@ diagnostics:
 	@echo "[i] INJECT_VERSION: $(INJECT_VERSION)"
 	@echo "[i] INSTALL_PATH: $(INSTALL_PATH)"
 	@echo "[i] CODE_VARS: $(CODE_VARS)"
+ifneq ($(DEFAULT_LD), $(SYSTEM_LD))
+	@echo ${YELLOW}"\n!!!NOTICE!!!"$(NC)
+	@echo "You chose a custom ld path: $(SYSTEM_LD), make sure you run the injector with the same ld path"
+	@echo "on the host you're running you can run: \nln -s \$$(ldd \$$(which ls) | grep \"ld-\" -m1 | awk '{print \$$1}') $(SYSTEM_LD)"
+	@echo ${YELLOW}"!!!NOTICE!!!\n"$(NC)
+endif
 
 $(LIB_OBJ):
 	@echo "[i] compiling into $@"
