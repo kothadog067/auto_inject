@@ -124,7 +124,7 @@ func getAgentLanguagesDetected(lookupEnv envLookupFunc, logger *zap.Logger) *Age
 
 	if remaining == "" {
 		return &AgentLanguagesDetected{
-			Languages: []string{UnknownValue},
+			Languages: []string{"unknown"},
 			Injected:  !FalseFlags[injectionEnabled],
 		}
 	}
