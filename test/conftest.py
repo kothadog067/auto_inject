@@ -368,7 +368,7 @@ def assert_apm_telemetry(test_agent):
             tags[tag] = True
 
         # Check the tags
-        for t in m["tags"]:
+        for t in (m.get("tags", [])):
             if t.startswith("language_name:"):
                 assert event["application"]["language_name"] == t.split(":")[1]
                 continue

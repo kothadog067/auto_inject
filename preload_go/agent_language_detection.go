@@ -42,7 +42,7 @@ func (e *AgentLanguagesDetected) TelemetryMetrics() []telemetry.Metric {
 		metrics[i] = telemetry.Inc(
 			"inject.language_detection",
 			"agent_detected_language:"+lang,
-			"agent_language_detection_enabled:"+enabled)
+			"agent_language_detection_injection_enabled:"+enabled)
 	}
 
 	return metrics

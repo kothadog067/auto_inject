@@ -590,6 +590,48 @@ def _ignore_envs(e):
                 },
             ],
         },
+        {
+                "name": "language_detection_match_ruby",
+                "cmd": "ruby app.rb",
+                "input_env": [
+                    "DD_INSTRUMENTATION_LANGUAGES_DETECTED=ruby",
+                    "DD_INSTRUMENTATION_LANGUAGE_DETECTION_INJECTION_ENABLED=true",
+                    "DD_INJECT_SENDER_TYPE=k8s",
+                ],
+                "skip_env_check": True,
+                "expected_apm_metrics": [
+                    {
+                        "name": "inject.language_detection",
+                        "tags": [
+                            "agent_detected_language:ruby",
+                            "language_name:ruby",
+                            "platform:k8s",
+                            "agent_language_detection_injection_enabled:true",
+                        ]
+                    },
+                ]
+            },
+            {
+                "name": "language_detection_mismatch_ruby",
+                "cmd": "ruby app.rb",
+                "input_env": [
+                    "DD_INSTRUMENTATION_LANGUAGES_DETECTED=java",
+                    "DD_INSTRUMENTATION_LANGUAGE_DETECTION_INJECTION_ENABLED=false",
+                    "DD_INJECT_SENDER_TYPE=k8s",
+                ],
+                "skip_env_check": True,
+                "expected_apm_metrics": [
+                    {
+                        "name": "inject.language_detection",
+                        "tags": [
+                            "agent_detected_language:jvm", # N.B. this includes name re-mapping
+                            "language_name:ruby",
+                            "platform:k8s",
+                            "agent_language_detection_injection_enabled:false",
+                        ]
+                    },
+                ]
+            },
     ],
     ids=lambda test: test["name"],
 )
@@ -607,9 +649,10 @@ def test_injection(
     logs = logs.strip()
 
     # Sort the envs to make the diff more stable and easier to read
-    actual_envs = sorted([e for e in logs.split("\n") if not _ignore_envs(e)])
-    expected_envs = sorted([e for e in test.get("expected_env", [])])
-    assert actual_envs == expected_envs
+    if not test.get("skip_env_check", False):
+        actual_envs = sorted([e for e in logs.split("\n") if not _ignore_envs(e)])
+        expected_envs = sorted([e for e in test.get("expected_env", [])])
+        assert actual_envs == expected_envs
 
     if "expected_apm_metrics" in test:
         assert_apm_telemetry(test["expected_apm_metrics"])
@@ -801,7 +844,7 @@ def test_injection_output_parsing(
 
 def ubuntu_requirements_image(requirements_json):
     """
-    Create an image whic with a bunch of phony executables that look like user applications but really just
+    Create an image with a bunch of phony executables that look like user applications but really just
     run env and return.
     """
     return f"""
