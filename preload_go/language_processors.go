@@ -16,6 +16,16 @@ import (
 	"github.com/datadog/preload_go/reader"
 )
 
+// allLangProcessors is all of the supported languages in the injector.
+var allLangProcessors = []LangProcessor{
+	&Python{},
+	&Node{},
+	&PHP{},
+	&Ruby{},
+	&DotNet{},
+	&Java{},
+}
+
 func mergeEnvVar(key, valA, valB string, sep string, maxlen int, prepend bool) (string, error) {
 	if maxlen > 0 && len(valA)+len(sep)+len(valB) > maxlen {
 		return "", fmt.Errorf("env var %s is too long to merge", key)

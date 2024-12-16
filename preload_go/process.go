@@ -149,11 +149,13 @@ type LangProcessor interface {
 }
 
 type CommandLineEvaluator struct {
-	Logger           *zap.Logger
-	LangInterpretors []LangProcessor
-	BinaryMatcher    LangProcessor
-	IC               InjectConfig
-	tc               telemetry.Client
+	Logger                 *zap.Logger
+	LangInterpretors       []LangProcessor
+	BinaryMatcher          LangProcessor
+	IC                     InjectConfig
+	AgentLanguagesDetected *AgentLanguagesDetected
+
+	tc telemetry.Client
 }
 
 type InjectConfig struct {
@@ -236,14 +238,14 @@ func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig, cl CmdlineLang
 		}
 	}
 
-	cle := CommandLineEvaluator{
-		Logger:           logger,
-		LangInterpretors: interpretors,
-		BinaryMatcher:    &DotNetBinary{&DotNet{logger, ic, nil}},
-		tc:               tc,
-		IC:               ic,
+	return CommandLineEvaluator{
+		Logger:                 logger,
+		LangInterpretors:       interpretors,
+		BinaryMatcher:          &DotNetBinary{&DotNet{logger, ic, nil}},
+		tc:                     tc,
+		IC:                     ic,
+		AgentLanguagesDetected: GetAgentLanguagesDetectedFromEnv(logger),
 	}
-	return cle
 }
 
 func (cle CommandLineEvaluator) matchLanguage(exeFile string) (LangProcessor, bool) {
@@ -271,36 +273,53 @@ func (cle CommandLineEvaluator) FlushTelemetry(ctx context.Context) {
 	}
 }
 
+func (cle CommandLineEvaluator) languageTelemetryMetrics() []telemetry.Metric {
+	return cle.AgentLanguagesDetected.TelemetryMetrics()
+}
+
+func (cle CommandLineEvaluator) processTelemetryMetrics(res ProcessInfoResult, err error) (telemetry.Metric, bool) {
+	if err == nil {
+		return telemetry.Inc("inject.success", res.TelemetryTags...), true
+	}
+
+	if e := (IgnoreError{}); errors.As(err, &e) {
+		if ignoreTypeNoTelemetry[e.Type] {
+			return telemetry.Metric{}, false
+		}
+
+		var tags []string
+		if e.Rule == "" {
+			tags = []string{"reason:" + ToSnakeCase(e.Type.Reason())}
+		} else {
+			tags = []string{"reason:" + ToSnakeCase(e.Type.Reason()), "rule:" + ToSnakeCase(e.Rule)}
+		}
+		return telemetry.Inc("inject.skip", tags...), true
+	}
+
+	if e := (NoLanguageDetectedError{}); errors.As(err, &e) {
+		return telemetry.Inc("inject.skip", "reason:unknown_language"), true
+	}
+
+	if e := (MissingLanguageError{}); errors.As(err, &e) {
+		return telemetry.Inc("inject.skip", "reason:library_not_installed"), true
+	}
+
+	if e := (LanguageSupportError{}); errors.As(err, &e) {
+		if real := (SkipLanguageSupportError{}); errors.As(e, &real) {
+			return telemetry.Inc("inject.skip", "reason:unsupported_"+ToSnakeCase(real.ReasonTag)), true
+		} else {
+			return telemetry.Inc("inject.error", "reason:error_language_support_"+ToSnakeCase(e.Reason.Error())), true
+		}
+	}
+
+	return telemetry.Inc("inject.error", "reason:"+ToSnakeCase(err.Error())), true
+}
+
 func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, config LibraryConfig) (res ProcessInfoResult, err error) {
 	var info telemetry.Meta
 	defer func() {
-		if err != nil {
-			if e := (IgnoreError{}); errors.As(err, &e) {
-				// don't send telemetry for built-in ignored processes, for performance
-				if !ignoreTypeNoTelemetry[e.Type] {
-					var tags []string
-					if e.Rule == "" {
-						tags = []string{"reason:" + ToSnakeCase(e.Type.Reason())}
-					} else {
-						tags = []string{"reason:" + ToSnakeCase(e.Type.Reason()), "rule:" + ToSnakeCase(e.Rule)}
-					}
-					cle.tc.Incr(info, telemetry.Inc("inject.skip", tags...))
-				}
-			} else if e := (NoLanguageDetectedError{}); errors.As(err, &e) {
-				cle.tc.Incr(info, telemetry.Inc("inject.skip", "reason:unknown_language"))
-			} else if e := (MissingLanguageError{}); errors.As(err, &e) {
-				cle.tc.Incr(info, telemetry.Inc("inject.skip", "reason:library_not_installed"))
-			} else if e := (LanguageSupportError{}); errors.As(err, &e) {
-				if real := (SkipLanguageSupportError{}); errors.As(e, &real) {
-					cle.tc.Incr(info, telemetry.Inc("inject.skip", "reason:unsupported_"+ToSnakeCase(real.ReasonTag)))
-				} else {
-					cle.tc.Incr(info, telemetry.Inc("inject.error", "reason:error_language_support_"+ToSnakeCase(e.Reason.Error())))
-				}
-			} else {
-				cle.tc.Incr(info, telemetry.Inc("inject.error", "reason:"+ToSnakeCase(e.Error())))
-			}
-		} else {
-			cle.tc.Incr(info, telemetry.Inc("inject.success", res.TelemetryTags...))
+		if metric, submit := cle.processTelemetryMetrics(res, err); submit {
+			cle.tc.Incr(info, append(cle.languageTelemetryMetrics(), metric)...)
 		}
 
 		if cle.IC.ImmediateTelemetry {
