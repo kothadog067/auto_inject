@@ -153,12 +153,12 @@ RUN cp ./launcher.preload.so /launcher.preload.so
 
 @pytest.fixture(scope="session")
 def build_inject_image(
-        build_inject,
-        build_inject_c,
-        tmp_path_factory,
-        docker_network,
-        apm_socket_uds_dir,
-        _test_agent,
+    build_inject,
+    build_inject_c,
+    tmp_path_factory,
+    docker_network,
+    apm_socket_uds_dir,
+    _test_agent,
 ):
     def _build_wrapper_inject_image(image, image_contents, log_file_name=None):
         """
@@ -324,7 +324,6 @@ RUN gcc -static -o fake_injector fake_injector.c
 
 @pytest.fixture(scope="function")
 def assert_apm_telemetry(test_agent):
-
     def _find_series_and_event_for_metric(events, metric_name):
         for e in events:
             for s in e["payload"]["series"]:
@@ -364,11 +363,11 @@ def assert_apm_telemetry(test_agent):
             assert series["points"][0][1] == 1
 
         tags = {}
-        for tag in (series["tags"] or []):
+        for tag in series["tags"] or []:
             tags[tag] = True
 
         # Check the tags
-        for t in (m.get("tags", [])):
+        for t in m.get("tags", []):
             if t.startswith("language_name:"):
                 assert event["application"]["language_name"] == t.split(":")[1]
                 continue
@@ -392,7 +391,5 @@ def assert_apm_telemetry(test_agent):
 
         for m in expected_apm_metrics:
             _assert_series_matches_metric(events, m)
-
-
 
     yield _assert_apm_telemetry

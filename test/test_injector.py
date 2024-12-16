@@ -591,47 +591,83 @@ def _ignore_envs(e):
             ],
         },
         {
-                "name": "language_detection_match_ruby",
-                "cmd": "ruby app.rb",
-                "input_env": [
-                    "DD_INSTRUMENTATION_LANGUAGES_DETECTED=ruby",
-                    "DD_INSTRUMENTATION_LANGUAGE_DETECTION_INJECTION_ENABLED=true",
-                    "DD_INJECT_SENDER_TYPE=k8s",
-                ],
-                "skip_env_check": True,
-                "expected_apm_metrics": [
-                    {
-                        "name": "inject.language_detection",
-                        "tags": [
-                            "agent_detected_language:ruby",
-                            "language_name:ruby",
-                            "platform:k8s",
-                            "agent_language_detection_injection_enabled:true",
-                        ]
-                    },
-                ]
-            },
-            {
-                "name": "language_detection_mismatch_ruby",
-                "cmd": "ruby app.rb",
-                "input_env": [
-                    "DD_INSTRUMENTATION_LANGUAGES_DETECTED=java",
-                    "DD_INSTRUMENTATION_LANGUAGE_DETECTION_INJECTION_ENABLED=false",
-                    "DD_INJECT_SENDER_TYPE=k8s",
-                ],
-                "skip_env_check": True,
-                "expected_apm_metrics": [
-                    {
-                        "name": "inject.language_detection",
-                        "tags": [
-                            "agent_detected_language:jvm", # N.B. this includes name re-mapping
-                            "language_name:ruby",
-                            "platform:k8s",
-                            "agent_language_detection_injection_enabled:false",
-                        ]
-                    },
-                ]
-            },
+            "name": "language_detection_match_ruby",
+            "cmd": "ruby app.rb",
+            "input_env": [
+                "DD_INSTRUMENTATION_LANGUAGES_DETECTED=ruby",
+                "DD_INSTRUMENTATION_LANGUAGE_DETECTION_INJECTION_ENABLED=true",
+                "DD_INJECT_SENDER_TYPE=k8s",
+            ],
+            "skip_env_check": True,
+            "expected_apm_metrics": [
+                {
+                    "name": "inject.language_detection",
+                    "tags": [
+                        "agent_detected_language:ruby",
+                        "language_name:ruby",
+                        "platform:k8s",
+                        "agent_language_detection_injection_enabled:true",
+                    ],
+                },
+            ],
+        },
+        {
+            "name": "language_detection_mismatch_ruby",
+            "cmd": "ruby app.rb",
+            "input_env": [
+                "DD_INSTRUMENTATION_LANGUAGES_DETECTED=java",
+                "DD_INSTRUMENTATION_LANGUAGE_DETECTION_INJECTION_ENABLED=false",
+                "DD_INJECT_SENDER_TYPE=k8s",
+            ],
+            "skip_env_check": True,
+            "expected_apm_metrics": [
+                {
+                    "name": "inject.language_detection",
+                    "tags": [
+                        "agent_detected_language:jvm",  # N.B. this includes name re-mapping
+                        "language_name:ruby",
+                        "platform:k8s",
+                        "agent_language_detection_injection_enabled:false",
+                    ],
+                },
+            ],
+        },
+        {
+            "name": "language_detection_mismatch_ruby_injection_enabled",
+            "cmd": "ruby app.rb",
+            "input_env": [
+                "DD_INSTRUMENTATION_LANGUAGES_DETECTED=js",
+                "DD_INSTRUMENTATION_LANGUAGE_DETECTION_INJECTION_ENABLED=true",
+                "DD_INJECT_SENDER_TYPE=k8s",
+            ],
+            "skip_env_check": True,
+            "expected_apm_metrics": [
+                {
+                    "name": "inject.language_detection",
+                    "tags": [
+                        "agent_detected_language:nodejs",  # N.B. this includes name re-mapping
+                        "language_name:ruby",
+                        "platform:k8s",
+                        "agent_language_detection_injection_enabled:true",
+                    ],
+                },
+            ],
+        },
+        {
+            "name": "language_detection_invalid_input",
+            "cmd": "ruby app.rb",
+            "input_env": [
+                "DD_INSTRUMENTATION_LANGUAGES_DETECTED=banana",
+                "DD_INSTRUMENTATION_LANGUAGE_DETECTION_INJECTION_ENABLED=true",
+                "DD_INJECT_SENDER_TYPE=k8s",
+            ],
+            "skip_env_check": True,
+            "expected_apm_metrics": [
+                {
+                    "name": "inject.success",
+                },
+            ],
+        },
     ],
     ids=lambda test: test["name"],
 )
