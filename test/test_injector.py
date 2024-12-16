@@ -666,6 +666,10 @@ def _ignore_envs(e):
                 {
                     "name": "inject.success",
                 },
+                {
+                    "name": "inject.language_detection",
+                    "omitted": True,
+                },
             ],
         },
     ],

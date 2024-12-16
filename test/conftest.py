@@ -338,6 +338,11 @@ def assert_apm_telemetry(test_agent):
     # is good.
     def _assert_series_matches_metric(events, m):
         (series, event) = _find_series_and_event_for_metric(events, m["name"])
+        if m.get("omitted", False):
+            assert (
+                series is None
+            ), f"Expected metric {m['name']} to not be in telemetry, but it was"
+            return
 
         assert (
             series is not None
