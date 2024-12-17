@@ -59,10 +59,11 @@ func HandleEntryPointTelemetry(logger *zap.Logger, tc telemetry.Client, args []s
 		return err
 	}
 
-	tc.AddDefaultMetricTags([]string{
+	withRuntimeTags := telemetry.Tags(
 		fmt.Sprintf("runtime_name:%s", payload.Metadata.RuntimeName),
 		fmt.Sprintf("runtime_version:%s", payload.Metadata.RuntimeVersion),
-	})
+	)
+
 	ti := telemetry.Meta{
 		Ti: telemetry.TracerMeta{
 			Language:        payload.Metadata.LanguageName,
@@ -71,15 +72,16 @@ func HandleEntryPointTelemetry(logger *zap.Logger, tc telemetry.Client, args []s
 		},
 	}
 
-	metrics := make([]telemetry.Metric, len(payload.Points))
+	series := make([]telemetry.Series, len(payload.Points))
 	for i, point := range payload.Points {
-		metrics[i] = telemetry.Metric{
-			Name: point.Name,
-			Val:  1,
-			Tags: point.Tags,
-		}
+		series[i] = telemetry.M(
+			point.Name,
+			telemetry.Incr(),
+			telemetry.Tags(point.Tags...),
+			withRuntimeTags,
+		)
 	}
-	tc.Incr(ti, metrics...)
+	tc.Incr(ti, series...)
 
 	err = tc.Flush(context.Background())
 	if err != nil {

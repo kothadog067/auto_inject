@@ -31,21 +31,23 @@ type AgentLanguagesDetected struct {
 
 // TelemetryMetrics emits the metrics we are going to submit to the
 // telemetry client.
-func (e *AgentLanguagesDetected) TelemetryMetrics() []telemetry.Metric {
+func (e *AgentLanguagesDetected) TelemetryMetrics() []telemetry.Series {
 	if e == nil {
 		return nil
 	}
 
 	enabled := strconv.FormatBool(e.Injected)
-	metrics := make([]telemetry.Metric, len(e.Languages))
+	series := make([]telemetry.Series, len(e.Languages))
 	for i, lang := range e.Languages {
-		metrics[i] = telemetry.Inc(
-			"inject.language_detection",
-			"agent_detected_language:"+lang,
-			"agent_language_detection_injection_enabled:"+enabled)
+		series[i] = telemetry.M("inject.language_detection",
+			telemetry.Incr(),
+			telemetry.Tags(
+				"agent_detected_language:"+lang,
+				"agent_language_detection_injection_enabled:"+enabled,
+			))
 	}
 
-	return metrics
+	return series
 }
 
 // GetAgentLanguagesDetectedFromEnv gets langauge detection data

@@ -19,13 +19,13 @@ import (
 )
 
 type TestTelemetryClient struct {
-	Ti      telemetry.Meta
-	Metrics []telemetry.Metric
+	Ti     telemetry.Meta
+	Series []telemetry.Series
 }
 
-func (ttc *TestTelemetryClient) Incr(ti telemetry.Meta, metrics ...telemetry.Metric) {
+func (ttc *TestTelemetryClient) Incr(ti telemetry.Meta, series ...telemetry.Series) {
 	ttc.Ti = ti
-	ttc.Metrics = append(ttc.Metrics, metrics...)
+	ttc.Series = append(ttc.Series, series...)
 }
 
 func (ttc *TestTelemetryClient) Flush(ctx context.Context) error { return nil }
@@ -107,11 +107,9 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 						Language: "test",
 					},
 				},
-				Metrics: []telemetry.Metric{{
-					Name: "inject.success",
-					Val:  1,
-					Tags: nil,
-				}},
+				Series: []telemetry.Series{
+					telemetry.M("inject.success", telemetry.Incr()),
+				},
 			},
 		},
 		{
@@ -134,11 +132,11 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 						Language: "test",
 					},
 				},
-				Metrics: []telemetry.Metric{{
-					Name: "inject.skip",
-					Val:  1,
-					Tags: []string{"reason:library_not_installed"},
-				}},
+				Series: []telemetry.Series{
+					telemetry.M("inject.skip", telemetry.Incr(), telemetry.Tags(
+						"reason:library_not_installed",
+					)),
+				},
 			},
 		},
 		{
@@ -162,11 +160,11 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 						Language: "test",
 					},
 				},
-				Metrics: []telemetry.Metric{{
-					Name: "inject.error",
-					Val:  1,
-					Tags: []string{"reason:error_language_support_error"},
-				}},
+				Series: []telemetry.Series{
+					telemetry.M("inject.error", telemetry.Incr(), telemetry.Tags(
+						"reason:error_language_support_error",
+					)),
+				},
 			},
 		},
 	}

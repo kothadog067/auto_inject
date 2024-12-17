@@ -28,7 +28,7 @@ type ClientConfig struct {
 }
 
 type Client interface {
-	Incr(ti Meta, metrics ...Metric)
+	Incr(ti Meta, series ...Series)
 	Flush(ctx context.Context) error
 	AddDefaultMetricTags([]string)
 }
@@ -64,10 +64,10 @@ type bufferedClient struct {
 	defaultMetricTags []string
 }
 
-func (c *bufferedClient) Incr(ti Meta, metrics ...Metric) {
+func (c *bufferedClient) Incr(ti Meta, series ...Series) {
 	c.reqs = append(c.reqs, c.newMetricsRequest(
 		ti.Normalized(unknownValue),
-		metrics,
+		series,
 	))
 }
 
@@ -88,13 +88,23 @@ func (c *bufferedClient) Flush(ctx context.Context) error {
 }
 
 // newMetricsRequests constructs a telemetry request with a Metrics payload.
-func (c *bufferedClient) newMetricsRequest(ti Meta, ms []Metric) *Request {
+func (c *bufferedClient) newMetricsRequest(ti Meta, ss []Series) *Request {
 	return c.newRequest(ti, &Metrics{
 		Namespace:   "tracers",
 		LibLanguage: ti.Ti.Language,
 		LibVersion:  ti.Ti.TracerVersion,
-		Series:      metricsToSeries(ms, c.defaultMetricTags),
+		Series:      c.withDefaultTags(ss),
 	})
+}
+
+func (c *bufferedClient) withDefaultTags(ss []Series) []Series {
+	tagsFn := Tags(c.defaultMetricTags...)
+	for i, s := range ss {
+		tagsFn(&s)
+		ss[i] = s
+	}
+
+	return ss
 }
 
 // newRequests populates a request with the common fields shared by all requests
