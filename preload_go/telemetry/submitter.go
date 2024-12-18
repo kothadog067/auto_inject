@@ -16,10 +16,12 @@ import (
 	"time"
 
 	"go.uber.org/zap"
+
+	"github.com/datadog/preload_go/telemetry/message"
 )
 
 type Submitter interface {
-	Submit(ctx context.Context, r *Request) error
+	Submit(ctx context.Context, r *message.Request) error
 }
 
 type errBadStatus int
@@ -69,7 +71,7 @@ type httpSubmitter struct {
 	Logger *zap.Logger
 }
 
-func (c *httpSubmitter) Submit(ctx context.Context, r *Request) error {
+func (c *httpSubmitter) Submit(ctx context.Context, r *message.Request) error {
 	b, err := json.Marshal(r)
 	if err != nil {
 		return err

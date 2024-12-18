@@ -8,7 +8,7 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/datadog/preload_go/telemetry"
+	"github.com/datadog/preload_go/telemetry/series"
 )
 
 const (
@@ -31,21 +31,23 @@ type AgentLanguagesDetected struct {
 
 // TelemetryMetrics emits the metrics we are going to submit to the
 // telemetry client.
-func (e *AgentLanguagesDetected) TelemetryMetrics() []telemetry.Metric {
+func (e *AgentLanguagesDetected) TelemetryMetrics() []series.Series {
 	if e == nil {
 		return nil
 	}
 
 	enabled := strconv.FormatBool(e.Injected)
-	metrics := make([]telemetry.Metric, len(e.Languages))
+	ss := make([]series.Series, len(e.Languages))
 	for i, lang := range e.Languages {
-		metrics[i] = telemetry.Inc(
-			"inject.language_detection",
-			"agent_detected_language:"+lang,
-			"agent_language_detection_injection_enabled:"+enabled)
+		ss[i] = series.New("inject.language_detection",
+			series.WithCount(),
+			series.WithTags(
+				"agent_detected_language:"+lang,
+				"agent_language_detection_injection_enabled:"+enabled,
+			))
 	}
 
-	return metrics
+	return ss
 }
 
 // GetAgentLanguagesDetectedFromEnv gets langauge detection data

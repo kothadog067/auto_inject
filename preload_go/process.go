@@ -273,18 +273,18 @@ func (cle CommandLineEvaluator) FlushTelemetry(ctx context.Context) {
 	}
 }
 
-func (cle CommandLineEvaluator) languageTelemetryMetrics() []telemetry.Metric {
+func (cle CommandLineEvaluator) languageTelemetryMetrics() []telemetry.Series {
 	return cle.AgentLanguagesDetected.TelemetryMetrics()
 }
 
-func (cle CommandLineEvaluator) processTelemetryMetrics(res ProcessInfoResult, err error) (telemetry.Metric, bool) {
+func (cle CommandLineEvaluator) processTelemetryMetrics(res ProcessInfoResult, err error) (telemetry.Series, bool) {
 	if err == nil {
 		return telemetry.Inc("inject.success", res.TelemetryTags...), true
 	}
 
 	if e := (IgnoreError{}); errors.As(err, &e) {
 		if ignoreTypeNoTelemetry[e.Type] {
-			return telemetry.Metric{}, false
+			return telemetry.Series{}, false
 		}
 
 		var tags []string
