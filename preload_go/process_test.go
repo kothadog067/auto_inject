@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/datadog/preload_go/telemetry"
+	"github.com/datadog/preload_go/telemetry/series"
 )
 
 type TestTelemetryClient struct {
@@ -108,7 +109,7 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 					},
 				},
 				Series: []telemetry.Series{
-					telemetry.M("inject.success", telemetry.Incr()),
+					series.New("inject.success", series.WithCount()),
 				},
 			},
 		},
@@ -133,7 +134,7 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 					},
 				},
 				Series: []telemetry.Series{
-					telemetry.M("inject.skip", telemetry.Incr(), telemetry.Tags(
+					series.New("inject.skip", series.WithCount(), series.WithTags(
 						"reason:library_not_installed",
 					)),
 				},
@@ -161,7 +162,7 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 					},
 				},
 				Series: []telemetry.Series{
-					telemetry.M("inject.error", telemetry.Incr(), telemetry.Tags(
+					series.New("inject.error", series.WithCount(), series.WithTags(
 						"reason:error_language_support_error",
 					)),
 				},

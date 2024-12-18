@@ -3,43 +3,18 @@
 // This product includes software developed at Datadog (https://www.datadoghq.com/).
 // Copyright 2022 Datadog, Inc.
 
-package telemetry
+package series
 
 import (
 	"time"
+
+	"github.com/datadog/preload_go/telemetry/message"
 )
 
-const (
-	metricKindCount        = "count"
-	metricKindDistribution = "distribution"
-)
+type Series = message.Series
 
-type ConfigureMetric func(s *Series)
-
-func Duration(val time.Duration) ConfigureMetric {
-	return func(s *Series) {
-		s.Type = string(metricKindDistribution)
-		s.Points = [][2]float64{{
-			now(), float64(val.Milliseconds()),
-		}}
-	}
-}
-
-func Incr() ConfigureMetric {
-	return func(s *Series) {
-		s.Type = metricKindCount
-		s.Points = [][2]float64{{now(), 1}}
-	}
-}
-
-func Tags(tags ...string) ConfigureMetric {
-	return func(s *Series) {
-		s.Tags = append(s.Tags, tags...)
-	}
-}
-
-func M(name string, opts ...ConfigureMetric) Series {
-	s := Series{
+func New(name string, opts ...Configure) Series {
+	s := message.Series{
 		Metric: name,
 		Type:   metricKindCount,
 		Common: true,
@@ -52,8 +27,33 @@ func M(name string, opts ...ConfigureMetric) Series {
 	return s
 }
 
-func Inc(name string, tags ...string) Series {
-	return M(name, Incr(), Tags(tags...))
+type Configure func(s *Series)
+
+const (
+	metricKindCount        = "count"
+	metricKindDistribution = "distribution"
+)
+
+func WithDuration(val time.Duration) Configure {
+	return func(s *Series) {
+		s.Type = string(metricKindDistribution)
+		s.Points = [][2]float64{{
+			now(), float64(val.Milliseconds()),
+		}}
+	}
+}
+
+func WithCount() Configure {
+	return func(s *Series) {
+		s.Type = metricKindCount
+		s.Points = [][2]float64{{now(), 1}}
+	}
+}
+
+func WithTags(tags ...string) Configure {
+	return func(s *Series) {
+		s.Tags = append(s.Tags, tags...)
+	}
 }
 
 func now() float64 {

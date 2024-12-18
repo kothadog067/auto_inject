@@ -10,6 +10,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go/telemetry"
+	"github.com/datadog/preload_go/telemetry/series"
 )
 
 type LibraryEntryPointTelemetry struct {
@@ -59,7 +60,7 @@ func HandleEntryPointTelemetry(logger *zap.Logger, tc telemetry.Client, args []s
 		return err
 	}
 
-	withRuntimeTags := telemetry.Tags(
+	withRuntimeTags := series.WithTags(
 		fmt.Sprintf("runtime_name:%s", payload.Metadata.RuntimeName),
 		fmt.Sprintf("runtime_version:%s", payload.Metadata.RuntimeVersion),
 	)
@@ -72,16 +73,15 @@ func HandleEntryPointTelemetry(logger *zap.Logger, tc telemetry.Client, args []s
 		},
 	}
 
-	series := make([]telemetry.Series, len(payload.Points))
+	ss := make([]telemetry.Series, len(payload.Points))
 	for i, point := range payload.Points {
-		series[i] = telemetry.M(
-			point.Name,
-			telemetry.Incr(),
-			telemetry.Tags(point.Tags...),
-			withRuntimeTags,
-		)
+		ss[i] = series.New(point.Name,
+			series.WithCount(),
+			series.WithTags(point.Tags...),
+			withRuntimeTags)
 	}
-	tc.Incr(ti, series...)
+
+	tc.Incr(ti, ss...)
 
 	err = tc.Flush(context.Background())
 	if err != nil {

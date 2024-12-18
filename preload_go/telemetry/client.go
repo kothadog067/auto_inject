@@ -20,7 +20,11 @@ import (
 
 	"github.com/datadog/preload_go/telemetry/internal"
 	"github.com/datadog/preload_go/telemetry/internal/osinfo"
+	"github.com/datadog/preload_go/telemetry/message"
+	"github.com/datadog/preload_go/telemetry/series"
 )
+
+type Series = message.Series
 
 type ClientConfig struct {
 	URL                  string
@@ -59,7 +63,7 @@ const unknownValue string = "unknown"
 type bufferedClient struct {
 	submitter Submitter
 	seqID     int64
-	reqs      []*Request
+	reqs      []*message.Request
 
 	defaultMetricTags []string
 }
@@ -87,9 +91,9 @@ func (c *bufferedClient) Flush(ctx context.Context) error {
 	return nil
 }
 
-// newMetricsRequests constructs a telemetry request with a Metrics payload.
-func (c *bufferedClient) newMetricsRequest(ti Meta, ss []Series) *Request {
-	return c.newRequest(ti, &Metrics{
+// newMetricsRequests constructs a telemetry request with a Series payload.
+func (c *bufferedClient) newMetricsRequest(ti Meta, ss []Series) *message.Request {
+	return c.newRequest(ti, &message.Metrics{
 		Namespace:   "tracers",
 		LibLanguage: ti.Ti.Language,
 		LibVersion:  ti.Ti.TracerVersion,
@@ -98,7 +102,7 @@ func (c *bufferedClient) newMetricsRequest(ti Meta, ss []Series) *Request {
 }
 
 func (c *bufferedClient) withDefaultTags(ss []Series) []Series {
-	tagsFn := Tags(c.defaultMetricTags...)
+	tagsFn := series.WithTags(c.defaultMetricTags...)
 	for i, s := range ss {
 		tagsFn(&s)
 		ss[i] = s
@@ -109,16 +113,16 @@ func (c *bufferedClient) withDefaultTags(ss []Series) []Series {
 
 // newRequests populates a request with the common fields shared by all requests
 // sent through this BufferedTelemetryClient
-func (c *bufferedClient) newRequest(ti Meta, payload any) *Request {
+func (c *bufferedClient) newRequest(ti Meta, payload any) *message.Request {
 	seqID := atomic.AddInt64(&c.seqID, 1)
 	hostname, _ := os.Hostname()
-	return &Request{
+	return &message.Request{
 		APIVersion:  "v1",
-		RequestType: RequestTypeGenerateMetrics,
+		RequestType: message.RequestTypeGenerateMetrics,
 		TracerTime:  time.Now().Unix(),
 		RuntimeID:   uuid.New().String(),
 		SeqID:       seqID,
-		Application: Application{
+		Application: message.Application{
 			ServiceName:     ti.Si.Service,
 			Env:             ti.Si.Env,
 			ServiceVersion:  ti.Si.Version,
@@ -126,7 +130,7 @@ func (c *bufferedClient) newRequest(ti Meta, payload any) *Request {
 			LanguageName:    ti.Ti.Language,
 			LanguageVersion: ti.Ti.LanguageVersion,
 		},
-		Host: Host{
+		Host: message.Host{
 			Hostname:     hostname,
 			ContainerID:  internal.ContainerID(),
 			OS:           osinfo.OSName(),
@@ -172,4 +176,8 @@ type TracerMeta struct {
 	Language        string
 	TracerVersion   string
 	LanguageVersion string
+}
+
+func Inc(name string, tags ...string) Series {
+	return series.New(name, series.WithCount(), series.WithTags(tags...))
 }
