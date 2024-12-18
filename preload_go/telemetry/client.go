@@ -123,9 +123,9 @@ func (c *bufferedClient) newRequest(ti Meta, payload any) *message.Request {
 		RuntimeID:   uuid.New().String(),
 		SeqID:       seqID,
 		Application: message.Application{
-			ServiceName:     ti.Si.Service,
-			Env:             ti.Si.Env,
-			ServiceVersion:  ti.Si.Version,
+			ServiceName:     unknownValue,
+			Env:             unknownValue,
+			ServiceVersion:  unknownValue,
 			TracerVersion:   ti.Ti.TracerVersion,
 			LanguageName:    ti.Ti.Language,
 			LanguageVersion: ti.Ti.LanguageVersion,
@@ -142,7 +142,6 @@ func (c *bufferedClient) newRequest(ti Meta, payload any) *message.Request {
 }
 
 type Meta struct {
-	Si ServiceMeta
 	Ti TracerMeta
 }
 
@@ -156,20 +155,8 @@ func (m Meta) Normalized(unknown string) Meta {
 	if m.Ti.LanguageVersion == "" {
 		m.Ti.LanguageVersion = unknown
 	}
-	if m.Si.Service == "" {
-		m.Si.Service = unknown
-	}
-	if m.Si.Env == "" {
-		m.Si.Env = unknown
-	}
 
 	return m
-}
-
-type ServiceMeta struct {
-	Service string
-	Env     string
-	Version string
 }
 
 type TracerMeta struct {
