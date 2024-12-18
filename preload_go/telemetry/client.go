@@ -123,9 +123,8 @@ func (c *bufferedClient) newRequest(ti Meta, payload any) *message.Request {
 		RuntimeID:   uuid.New().String(),
 		SeqID:       seqID,
 		Application: message.Application{
-			ServiceName:     unknownValue,
-			Env:             unknownValue,
-			ServiceVersion:  unknownValue,
+			ServiceName:     unknownValue, // The service name must be set to be valid, but is set to unknown due to PII.
+			Env:             unknownValue, // The env must be set to be valid, but is set to unknown due to PII.
 			TracerVersion:   ti.TracerVersion,
 			LanguageName:    ti.Language,
 			LanguageVersion: ti.LanguageVersion,
