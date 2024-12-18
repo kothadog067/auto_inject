@@ -95,8 +95,8 @@ func (c *bufferedClient) Flush(ctx context.Context) error {
 func (c *bufferedClient) newMetricsRequest(ti Meta, ss []Series) *message.Request {
 	return c.newRequest(ti, &message.Metrics{
 		Namespace:   "tracers",
-		LibLanguage: ti.Ti.Language,
-		LibVersion:  ti.Ti.TracerVersion,
+		LibLanguage: ti.Language,
+		LibVersion:  ti.TracerVersion,
 		Series:      c.withDefaultTags(ss),
 	})
 }
@@ -126,9 +126,9 @@ func (c *bufferedClient) newRequest(ti Meta, payload any) *message.Request {
 			ServiceName:     unknownValue,
 			Env:             unknownValue,
 			ServiceVersion:  unknownValue,
-			TracerVersion:   ti.Ti.TracerVersion,
-			LanguageName:    ti.Ti.Language,
-			LanguageVersion: ti.Ti.LanguageVersion,
+			TracerVersion:   ti.TracerVersion,
+			LanguageName:    ti.Language,
+			LanguageVersion: ti.LanguageVersion,
 		},
 		Host: message.Host{
 			Hostname:     hostname,
@@ -142,27 +142,23 @@ func (c *bufferedClient) newRequest(ti Meta, payload any) *message.Request {
 }
 
 type Meta struct {
-	Ti TracerMeta
-}
-
-func (m Meta) Normalized(unknown string) Meta {
-	if m.Ti.Language == "" {
-		m.Ti.Language = unknown
-	}
-	if m.Ti.TracerVersion == "" {
-		m.Ti.TracerVersion = unknown
-	}
-	if m.Ti.LanguageVersion == "" {
-		m.Ti.LanguageVersion = unknown
-	}
-
-	return m
-}
-
-type TracerMeta struct {
 	Language        string
 	TracerVersion   string
 	LanguageVersion string
+}
+
+func (m Meta) Normalized(unknown string) Meta {
+	if m.Language == "" {
+		m.Language = unknown
+	}
+	if m.TracerVersion == "" {
+		m.TracerVersion = unknown
+	}
+	if m.LanguageVersion == "" {
+		m.LanguageVersion = unknown
+	}
+
+	return m
 }
 
 func Inc(name string, tags ...string) Series {
