@@ -95,8 +95,8 @@ func (c *bufferedClient) Flush(ctx context.Context) error {
 func (c *bufferedClient) newMetricsRequest(ti Meta, ss []Series) *message.Request {
 	return c.newRequest(ti, &message.Metrics{
 		Namespace:   "tracers",
-		LibLanguage: ti.Ti.Language,
-		LibVersion:  ti.Ti.TracerVersion,
+		LibLanguage: ti.Language,
+		LibVersion:  ti.TracerVersion,
 		Series:      c.withDefaultTags(ss),
 	})
 }
@@ -123,12 +123,11 @@ func (c *bufferedClient) newRequest(ti Meta, payload any) *message.Request {
 		RuntimeID:   uuid.New().String(),
 		SeqID:       seqID,
 		Application: message.Application{
-			ServiceName:     ti.Si.Service,
-			Env:             ti.Si.Env,
-			ServiceVersion:  ti.Si.Version,
-			TracerVersion:   ti.Ti.TracerVersion,
-			LanguageName:    ti.Ti.Language,
-			LanguageVersion: ti.Ti.LanguageVersion,
+			ServiceName:     unknownValue, // The service name must be set to be valid, but is set to unknown due to PII.
+			Env:             unknownValue, // The env must be set to be valid, but is set to unknown due to PII.
+			TracerVersion:   ti.TracerVersion,
+			LanguageName:    ti.Language,
+			LanguageVersion: ti.LanguageVersion,
 		},
 		Host: message.Host{
 			Hostname:     hostname,
@@ -142,40 +141,23 @@ func (c *bufferedClient) newRequest(ti Meta, payload any) *message.Request {
 }
 
 type Meta struct {
-	Si ServiceMeta
-	Ti TracerMeta
-}
-
-func (m Meta) Normalized(unknown string) Meta {
-	if m.Ti.Language == "" {
-		m.Ti.Language = unknown
-	}
-	if m.Ti.TracerVersion == "" {
-		m.Ti.TracerVersion = unknown
-	}
-	if m.Ti.LanguageVersion == "" {
-		m.Ti.LanguageVersion = unknown
-	}
-	if m.Si.Service == "" {
-		m.Si.Service = unknown
-	}
-	if m.Si.Env == "" {
-		m.Si.Env = unknown
-	}
-
-	return m
-}
-
-type ServiceMeta struct {
-	Service string
-	Env     string
-	Version string
-}
-
-type TracerMeta struct {
 	Language        string
 	TracerVersion   string
 	LanguageVersion string
+}
+
+func (m Meta) Normalized(unknown string) Meta {
+	if m.Language == "" {
+		m.Language = unknown
+	}
+	if m.TracerVersion == "" {
+		m.TracerVersion = unknown
+	}
+	if m.LanguageVersion == "" {
+		m.LanguageVersion = unknown
+	}
+
+	return m
 }
 
 func Inc(name string, tags ...string) Series {

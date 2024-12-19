@@ -66,11 +66,9 @@ func HandleEntryPointTelemetry(logger *zap.Logger, tc telemetry.Client, args []s
 	)
 
 	ti := telemetry.Meta{
-		Ti: telemetry.TracerMeta{
-			Language:        payload.Metadata.LanguageName,
-			TracerVersion:   payload.Metadata.TracerVersion,
-			LanguageVersion: payload.Metadata.LanguageVersion,
-		},
+		Language:        payload.Metadata.LanguageName,
+		TracerVersion:   payload.Metadata.TracerVersion,
+		LanguageVersion: payload.Metadata.LanguageVersion,
 	}
 
 	ss := make([]telemetry.Series, len(payload.Points))

@@ -104,9 +104,7 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 			},
 			ttc: TestTelemetryClient{
 				Ti: telemetry.Meta{
-					Ti: telemetry.TracerMeta{
-						Language: "test",
-					},
+					Language: "test",
 				},
 				Series: []telemetry.Series{
 					series.New("inject.success", series.WithCount()),
@@ -129,9 +127,7 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 			},
 			ttc: TestTelemetryClient{
 				Ti: telemetry.Meta{
-					Ti: telemetry.TracerMeta{
-						Language: "test",
-					},
+					Language: "test",
 				},
 				Series: []telemetry.Series{
 					series.New("inject.skip", series.WithCount(), series.WithTags(
@@ -157,9 +153,7 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 			},
 			ttc: TestTelemetryClient{
 				Ti: telemetry.Meta{
-					Ti: telemetry.TracerMeta{
-						Language: "test",
-					},
+					Language: "test",
 				},
 				Series: []telemetry.Series{
 					series.New("inject.error", series.WithCount(), series.WithTags(

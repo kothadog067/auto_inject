@@ -345,8 +345,8 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 	}
 
 	cle.Logger.Debug(fmt.Sprintf("%v processor matched", lp.Name()))
-	info.Ti.Language = lp.Name()
-	info.Ti.TracerVersion = lp.Version()
+	info.Language = lp.Name()
+	info.TracerVersion = lp.Version()
 
 	if !IsInstalled(lp.InstallationLocation()) {
 		return ProcessInfoResult{}, MissingLanguageError{Language: lp.Name()}
@@ -363,7 +363,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 	}
 	if requirements != nil {
 		if supported, rule := requirements.SupportedHost(requireArgs.Os); !supported {
-			return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: IgnoreTypeLibraryRequirementsHost, Rule: rule}
+			return ProcessInfoResult{}, IgnoreError{Language: info.Language, Type: IgnoreTypeLibraryRequirementsHost, Rule: rule}
 		}
 	}
 
@@ -380,7 +380,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 						"reason:" + ToSnakeCase(IgnoreTypeLibraryRequirementsDeny.Reason()),
 						"rule:" + ToSnakeCase(rule)}
 				} else {
-					return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: IgnoreTypeLibraryRequirementsDeny, Rule: rule}
+					return ProcessInfoResult{}, IgnoreError{Language: info.Language, Type: IgnoreTypeLibraryRequirementsDeny, Rule: rule}
 				}
 			}
 		}
@@ -388,7 +388,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 
 	// Check if the process should be ignored
 	if ignoreType := lp.Ignore(pi.Args, pi.Envs); ignoreType != IgnoreTypeNone {
-		return ProcessInfoResult{}, IgnoreError{Language: info.Ti.Language, Type: ignoreType}
+		return ProcessInfoResult{}, IgnoreError{Language: info.Language, Type: ignoreType}
 	}
 
 	cfgNewEnvs := config.Envs()
