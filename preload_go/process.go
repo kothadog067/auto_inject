@@ -9,9 +9,11 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/hashicorp/go-version"
 
+	"github.com/datadog/preload_go/k8s"
 	"github.com/datadog/preload_go/libraryrequirements"
 	"github.com/datadog/preload_go/telemetry"
 
@@ -277,6 +279,25 @@ func (cle CommandLineEvaluator) languageTelemetryMetrics() []telemetry.Series {
 	return cle.AgentLanguagesDetected.TelemetryMetrics()
 }
 
+func (cle CommandLineEvaluator) k8sStartupTimeMetrics() []telemetry.Series {
+	if PlatformFromEnv() != PlatformK8s {
+		return nil
+	}
+
+	cle.Logger.Debug("getting pod startup metrics")
+	times, err := k8s.GetPodStartupTimes(k8s.Options{
+		EnvVarName: "DD_INJECT_START_TIME",
+		Dir:        "/opt/datadog-packages/datadog-apm-inject",
+	})
+
+	if err != nil {
+		cle.Logger.Debug("error getting pod startup times", zap.Error(err))
+		return nil
+	}
+
+	return times.Series(time.Now())
+}
+
 func (cle CommandLineEvaluator) processTelemetryMetrics(res ProcessInfoResult, err error) (telemetry.Series, bool) {
 	if err == nil {
 		return telemetry.Inc("inject.success", res.TelemetryTags...), true
@@ -319,7 +340,16 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 	var info telemetry.Meta
 	defer func() {
 		if metric, submit := cle.processTelemetryMetrics(res, err); submit {
-			cle.tc.Incr(info, append(cle.languageTelemetryMetrics(), metric)...)
+			metrics := []telemetry.Series{metric}
+			if ms := cle.languageTelemetryMetrics(); len(ms) > 0 {
+				metrics = append(metrics, ms...)
+			}
+
+			if ms := cle.k8sStartupTimeMetrics(); len(ms) > 0 {
+				metrics = append(metrics, ms...)
+			}
+
+			cle.tc.Incr(info, metrics...)
 		}
 
 		if cle.IC.ImmediateTelemetry {
