@@ -560,6 +560,10 @@ def _ignore_envs(e):
                         "platform:host",
                     ],
                 },
+                {
+                    "name": "inject.latency.baseline",
+                    "omitted": True,
+                },
             ],
         },
         {
@@ -588,6 +592,10 @@ def _ignore_envs(e):
                         "platform:host",
                     ],
                 },
+                {
+                    "name": "inject.latency.baseline",
+                    "omitted": True,
+                },
             ],
         },
         {
@@ -609,6 +617,10 @@ def _ignore_envs(e):
                         "platform:k8s",
                         "agent_language_detection_injection_enabled:true",
                     ],
+                },
+                {
+                    "name": "inject.latency.baseline",
+                    "omitted": True,
                 },
             ],
         },
@@ -632,6 +644,10 @@ def _ignore_envs(e):
                         "agent_language_detection_injection_enabled:false",
                     ],
                 },
+                {
+                    "name": "inject.latency.baseline",
+                    "omitted": True,
+                },
             ],
         },
         {
@@ -653,6 +669,10 @@ def _ignore_envs(e):
                         "platform:k8s",
                         "agent_language_detection_injection_enabled:true",
                     ],
+                },
+                {
+                    "name": "inject.latency.baseline",
+                    "omitted": True,
                 },
             ],
         },
@@ -1360,8 +1380,59 @@ ENV DD_INJECT_START_TIME={start_time}
                 ],
             },
         ),
+        (
+            ubuntu_k8s_pod_image(
+                "1733514974",
+                {
+                    "init-apm-inject": "abcdefg",
+                    "init-ruby": "abcdefg",
+                },
+            ),
+            {
+                "expected_apm_metrics": [
+                    {"name": "inject.success"},
+                    {
+                        "name": "inject.latency.end_toend",
+                        "omitted": True,
+                    },
+                    {
+                        "name": "inject.latency.baseline",
+                        "omitted": True,
+                    },
+                    {
+                        "name": "inject.latency.init_container",
+                        "omitted": True,
+                    },
+                ],
+            },
+        ),
+        (
+            ubuntu_k8s_pod_image(
+                "",
+                {
+                    "init-apm-inject": "abcdefg",
+                },
+            ),
+            {
+                "expected_apm_metrics": [
+                    {"name": "inject.success"},
+                    {
+                        "name": "inject.latency.end_toend",
+                        "omitted": True,
+                    },
+                    {
+                        "name": "inject.latency.baseline",
+                        "omitted": True,
+                    },
+                    {
+                        "name": "inject.latency.init_container",
+                        "omitted": True,
+                    },
+                ],
+            },
+        ),
     ],
-    ids=["injector-only", "injector-and-ruby"],
+    ids=["injector-only", "injector-and-ruby", "malformed-times", "missing-env"],
 )
 def test_pod_startup_time_metrics(
     build_print_env,

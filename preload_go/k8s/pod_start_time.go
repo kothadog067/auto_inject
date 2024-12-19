@@ -180,26 +180,3 @@ func orFunc[F func(T) (R1, R2), T, R1, R2 any](f, d F) F {
 	}
 	return f
 }
-
-/*
-==> /opt/datadog-packages/datadog-apm-inject/c-init-time.datadog-init-apm-inject <==
-1733514975
-
-==> /opt/datadog-packages/datadog-apm-inject/c-init-time.datadog-lib-dotnet-init <==
-1733515029
-
-==> /opt/datadog-packages/datadog-apm-inject/c-init-time.datadog-lib-java-init <==
-1733514977
-
-==> /opt/datadog-packages/datadog-apm-inject/c-init-time.datadog-lib-js-init <==
-1733514985
-
-==> /opt/datadog-packages/datadog-apm-inject/c-init-time.datadog-lib-python-init <==
-1733515023
-
-==> /opt/datadog-packages/datadog-apm-inject/c-init-time.datadog-lib-ruby-init <==
-1733515049
-
-DD_INJECT_START_TIME
-1733514974
-*/
