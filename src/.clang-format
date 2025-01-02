@@ -1,6 +1,6 @@
 BasedOnStyle: Chromium
 
-PointerAlignment: Right
-
 AlignAfterOpenBracket: BlockIndent
 AlignEscapedNewlines: Right
+ColumnLimit: 100
+PointerAlignment: Right

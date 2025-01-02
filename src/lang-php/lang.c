@@ -2,10 +2,11 @@
 #define _GNU_SOURCE
 
 #include <assert.h>
-#include <dd/languages.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include <dd/languages.h>
 
 #include "php.h"
 

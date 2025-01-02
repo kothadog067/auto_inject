@@ -9,10 +9,8 @@
 typedef char node_api_basic_env[512];
 node_api_basic_env env;
 
-EXTERN_WEAK napi_status napi_get_node_version(
-    node_api_basic_env env,
-    const napi_node_version **version
-);
+EXTERN_WEAK napi_status
+napi_get_node_version(node_api_basic_env env, const napi_node_version **version);
 
 /**
  * @brief Try to exploit the linker\loader to find a symbol that is

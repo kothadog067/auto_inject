@@ -18,51 +18,45 @@
 #include "lang-php/php.h"
 #include "lang-python/python.h"
 
-/**
- * # Datadog LD_PRELOAD hook:
- *
- * This code will potentially be loaded and run in all processes of hundred
- * thousand hosts, so we need to be extra carreful to not introduce
- * vulnerability or bugs.
- *
- * To ensure safety we need to enforce a few rules:
- *
- * ## Symbol visibility:
- *
- * Since we use LD_PRELOAD, any visible symbol will overwrite similarly named
- * symbols in customer applications: **All functions defined  should be marked
- * as static**
- *
- * ## Memory safety:
- *
- * - C arrays are dangerous because of out-of-bound accesses.
- * - We should restrict the use of null-terminated char* as much as possible
- * - All arrays passed as parameters or returned should have an extra size_t
- *    length parameter attached
- *
- * All indexing should either:
- *  - Have a check for the array length associated
- *  - Have a comment explaining why this is valid
- *
- * ## Error handling:
- *
- * Obviously, not handling errors correctlt causes logic bugs and unexpected
- * behaviours. All functions producing errors that need to be hanlded should
- * take a ctx_t *ctx as first parameter
- * After all functions ctx_t *ctx, the error flag should be checked
- */
+/*
+ # Datadog LD_PRELOAD hook:
 
-#define debug_print_pre(ctx)                                                   \
+ This code will potentially be loaded and run in all processes of hundred thousand hosts, so
+ we need to be extra carreful to not introduce or vulnerability or bugs.
+ To ensure safety we need to enforce a few rules:
+
+ ## Symbol visibility:
+ Since we use LD_PRELOAD, any visible symbol will overwrite similarly named symbols in
+ customer applications.
+\ * All functions defined  should be marked as static
+
+ ## Memory safety:
+ C arrays are dangerous because of out-of-bound accesses.
+ * We should restrict the use of null-terminated char* as much as possible
+ * All arrays passed as parameters or returned should have an extra size_t length parameter attached
+ * All indexing should either:
+   * Have a check for the array length associated
+   * Have a comment explaining why this is valid
+
+ ## Error handling:
+ Obviously, not handling errors correctlt causes logic bugs and unexpected behaviours.
+ * All functions producing errors that need to be hanlded should take a
+    ctx_t *ctx as first parameter
+ * After all functions ctx_t *ctx, the error flag should be checked
+
+*/
+
+#define debug_print_pre(ctx)                                                                       \
   { debug_print(ctx, "[datadog_preload_hook] "); }
 
-#define debug_print(ctx, ...)                                                  \
-  {                                                                            \
-    if ((ctx)->is_debug) {                                                     \
-      fprintf(stderr, __VA_ARGS__);                                            \
-    }                                                                          \
+#define debug_print(ctx, ...)                                                                      \
+  {                                                                                                \
+    if ((ctx)->is_debug) {                                                                         \
+      fprintf(stderr, __VA_ARGS__);                                                                \
+    }                                                                                              \
   }
 
-#define debug_println(ctx, ...)                                                \
+#define debug_println(ctx, ...)                                                                    \
   {debug_print_pre(ctx) debug_print(ctx, __VA_ARGS__) debug_print(ctx, "\n")}
 
 // 64KiB
@@ -76,7 +70,7 @@
 #define DD_FORCE_EXECV_ENVAR "DD_INTERNAL_FORCE_EXECV"
 #define PROC_FS_EXE "/proc/self/exe"
 
-#define BACKUP_ENVIRON(orig, bkp)                                              \
+#define BACKUP_ENVIRON(orig, bkp)                                                                  \
   { bkp = orig; }
 
 const language_operations *languages[] = {
@@ -110,30 +104,26 @@ void ctx_set_errno(ctx_t *ctx) {
 
 // Checks that original envrion pointer points to the original envp array.
 //
-// This arrays is at the base of the stack, so we compare the current frame
-// pointer with the value of environ. If environ is at a higher adress than the
-// frame pointer, within 8Mib (the default stack size) we consider that it is
-// very likely the original one.
+// This arrays is at the base of the stack, so we compare the current frame pointer with the value
+// of environ. If environ is at a higher adress than the frame pointer, within 8Mib (the default
+// stack size) we consider that it is very likely the original one.
 //
-// In practice, if the env variables are changed, a new env char is allocated,
-// and the heap is placed at a lower adress than the stacks.
+// In practice, if the env variables are changed, a new env char is allocated, and the heap is
+// placed at a lower adress than the stacks.
 static int is_environ_original_envp(void) {
   size_t fp = (size_t)__builtin_frame_address(0);
   size_t environ_p = (size_t)environ_bkp;
-  // if environ points to a lower adress than the current stack frame or more
-  // than 8Mib before consider it no longer points to the original envp array
+  // if environ points to a lower adress than the current stack frame or more than 8Mib before
+  // consider it no longer points to the original envp array
   return environ_p > fp && environ_p - fp < MAX_ENVP_STACK_DIFFERENCE;
 }
 
 static void populate_args(ctx_t *ctx) {
   /**
    * According to the
-   *  - kernel source
-   * (https://elixir.bootlin.com/linux/v5.19.17/source/fs/binfmt_elf.c#L325)
-   *  - musl
-   * (https://elixir.bootlin.com/musl/v1.2.5/source/src/env/__libc_start_main.c#L75)
-   *  - glibc
-   * (https://elixir.bootlin.com/glibc/glibc-2.40.9000/source/sysdeps/x86_64/start.S#L46)
+   *  - kernel source (https://elixir.bootlin.com/linux/v5.19.17/source/fs/binfmt_elf.c#L325)
+   *  - musl (https://elixir.bootlin.com/musl/v1.2.5/source/src/env/__libc_start_main.c#L75)
+   *  - glibc (https://elixir.bootlin.com/glibc/glibc-2.40.9000/source/sysdeps/x86_64/start.S#L46)
    *
    * argc, argv, and envp have the following layout:
    *
@@ -143,22 +133,19 @@ static void populate_args(ctx_t *ctx) {
    *  sp + 1 + argc     NULL (0)
    *  sp + 1 + argc + 1 envp
    *
-   * We have a pointer to envp (extern char** envp) so all we're left to do is
-   * trace back:
+   * We have a pointer to envp (extern char** envp) so all we're left to do is trace back:
    *
    */
 
-  // we want search_ptr to point to the latest char* in argv, it is guarenteed
-  // to have at least one ptr in argv to represent the executed file.
+  // we want search_ptr to point to the latest char* in argv, it is guarenteed to have at least one
+  // ptr in argv to represent the executed file.
   size_t **search_ptr = (size_t **)environ_bkp - 2;
 
   ssize_t argc_max_res = sysconf(_SC_ARG_MAX);
-  // According to
-  // https://man7.org/linux/man-pages/man3/sysconf.3.html#RETURN_VALUE this
-  // happens in two cases Either there is an error, in which case ERRNO is non
-  // zero Or if the limit is indererminate, in which case ERRNO is unchanged
-  // In practice the second case shoulnd't happen because the specs requires
-  // that ARG_MAX is smaller than 1/4 of the stack size
+  // According to https://man7.org/linux/man-pages/man3/sysconf.3.html#RETURN_VALUE this happens in
+  // two cases Either there is an error, in which case ERRNO is non zero Or if the limit is
+  // indererminate, in which case ERRNO is unchanged In practice the second case shoulnd't happen
+  // because the specs requires that ARG_MAX is smaller than 1/4 of the stack size
   if (argc_max_res == -1) {
     ctx_set_errno(ctx);
     return;
@@ -168,14 +155,13 @@ static void populate_args(ctx_t *ctx) {
   size_t argv_count = 0;
 
   /**
-   * We are tracing back `argv` (an array of `char*`) all the way back to
-   * `argc`. To ensure we don't accidentally trace too far, we limit it to
-   * known values:
+   * We are tracing back `argv` (an array of `char*`) all the way back to `argc`.
+   * To ensure we don't accidentally trace too far, we limit it to known values:
    * `(size_t)*(search_ptr)` should eventually point to `argc`,
-   * so we make sure that at any given point, the value we get after
-   * dereferencing the pointer is below the maximum argument count the system
-   * supports (`_SC_ARG_MAX`). We also ensure that the number of pointers in
-   * the array is less than the maximum supported argument count.
+   * so we make sure that at any given point, the value we get after dereferencing the
+   * pointer is below the maximum argument count the system supports (`_SC_ARG_MAX`).
+   * We also ensure that the number of pointers in the array is less than the maximum supported
+   * argument count.
    */
   while ((size_t) * (search_ptr) > argc_max && argv_count < argc_max) {
     search_ptr--;
@@ -200,9 +186,8 @@ static void debug_print_args(ctx_t *ctx) {
 
 // str should be null terminated
 static int is_falsy(const char *str) {
-  return strcmp(str, "false") == 0 || strcmp(str, "FALSE") == 0 ||
-         strcmp(str, "0") == 0 || strcmp(str, "n") == 0 ||
-         strcmp(str, "N") == 0;
+  return strcmp(str, "false") == 0 || strcmp(str, "FALSE") == 0 || strcmp(str, "0") == 0 ||
+         strcmp(str, "n") == 0 || strcmp(str, "N") == 0;
 }
 
 static int is_debug(void) {
@@ -226,8 +211,8 @@ static void setup_child_process_std_fds(ctx_t *ctx, int stdout_pipes[2]) {
     return;
   }
 
-  // Close STDIN in order to make sure we don't inadvertantly read from it in
-  // the go code and interact with the injected process
+  // Close STDIN in order to make sure we don't inadvertantly read from it in the go code
+  // and interact with the injected process
   res = close(STDIN_FILENO);
   if (res < 0) {
     ctx_set_errno(ctx);
@@ -256,12 +241,7 @@ static void setup_child_process_std_fds(ctx_t *ctx, int stdout_pipes[2]) {
   }
 }
 
-static void setup_and_execv_go_bin(
-    ctx_t *ctx,
-    char *file,
-    char **args,
-    int stdout_pipes[2]
-) {
+static void setup_and_execv_go_bin(ctx_t *ctx, char *file, char **args, int stdout_pipes[2]) {
   int res = 0;
 
   setup_child_process_std_fds(ctx, stdout_pipes);
@@ -305,9 +285,8 @@ static char *buf_slice(ctx_t *ctx, buf_t buf, size_t idx, size_t slice_len) {
 }
 
 // read_to_end reads from the buffer and returns a variable size buffer.
-// It reads until it reaches EOF, or the first error and returns what it has
-// read until then. The buffer capacity is doubled everytime length reaches
-// capacity.
+// It reads until it reaches EOF, or the first error and returns what it has read until then.
+// The buffer capacity is doubled everytime length reaches capacity.
 //
 // In particular, it is interrupted by EINTR, and never returns an error
 static void read_to_end(int reader_fd, buf_t *process_out) {
@@ -338,16 +317,13 @@ static void spawn_do_child(ctx_t *ctx, char *file, char **args, int pipes[2]) {
   setup_and_execv_go_bin(ctx, file, args, pipes);
   debug_println(ctx, "executing the inject process failed");
   if (ctx->is_error) {
-    debug_println(
-        ctx, "error: %s", ctx->error ? ctx->error : "error is missing"
-    );
+    debug_println(ctx, "error: %s", ctx->error ? ctx->error : "error is missing");
   } else {
     debug_println(ctx, "no error flag set ???");
   }
 }
 
-static void
-spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t child_pid) {
+static void spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t child_pid) {
   int res = 0;
   // pipes length is 2
   int pipe_reader = pipes[0], pipe_writer = pipes[1];
@@ -379,14 +355,12 @@ spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t child_pid) {
     int exit_status = WEXITSTATUS(fork_status);
     if (exit_status != 0) {
       debug_println(ctx, "inject process exited with error %d", exit_status);
-      // We don't want to set the error flag if the error code is the one
-      // used by the timeout.
+      // We don't want to set the error flag if the error code is the one used by the timeout.
       //
-      // This case is going to happen most of the time because the inject
-      // process timed out But since the only and last blocking operation
-      // is sending telmetry, we will have received injection commands
-      // properly, before hitting the timeout. So we just log the error
-      // without bubbling it up, and will try to parse the output of the
+      // This case is going to happen most of the time because the inject process timed out
+      // But since the only and last blocking operation is sending telmetry, we will have received
+      // injection commands properly, before hitting the timeout.
+      // So we just log the error without bubbling it up, and will try to parse the output of the
       // inject process.
       if (exit_status != PROCESS_CMD_TIMEOUT_EXIT_CODE) {
         ctx->is_error = 1;
@@ -395,9 +369,7 @@ spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t child_pid) {
       return;
     }
   } else if (WIFSIGNALED(fork_status)) {
-    debug_println(
-        ctx, "inject process killed by signal %d", WTERMSIG(fork_status)
-    );
+    debug_println(ctx, "inject process killed by signal %d", WTERMSIG(fork_status));
     ctx->is_error = 1;
     ctx->error = "inject process error";
     return;
@@ -489,8 +461,7 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
 }
 
 // decode_u64 reads a big endian encoded 8 byte unsigned integer
-static u_int64_t
-decode_u64(ctx_t *ctx, buf_t buf, u_int64_t offset, u_int64_t *out) {
+static u_int64_t decode_u64(ctx_t *ctx, buf_t buf, u_int64_t offset, u_int64_t *out) {
   const size_t width = 8;
   char *len = buf_slice(ctx, buf, offset, width);
   if (ctx->is_error) {
@@ -504,15 +475,11 @@ decode_u64(ctx_t *ctx, buf_t buf, u_int64_t offset, u_int64_t *out) {
   return offset + width;
 }
 
-// read_str reads a length prefixed str. In case of success the out buffer is a
-// slice of the input buffer. We check that the last character of the string is
-// equal to null, so it can be used as a C string without extra copying
-static u_int64_t read_null_terminated_str(
-    ctx_t *ctx,
-    buf_t buf,
-    u_int64_t offset,
-    buf_t *out_str
-) {
+// read_str reads a length prefixed str. In case of success the out buffer is a slice
+// of the input buffer.
+// We check that the last character of the string is equal to null, so it can be used as a C string
+// without extra copying
+static u_int64_t read_null_terminated_str(ctx_t *ctx, buf_t buf, u_int64_t offset, buf_t *out_str) {
   u_int64_t str_len = 0;
   offset = decode_u64(ctx, buf, offset, &str_len);
   if (ctx->is_error) {
@@ -547,8 +514,7 @@ static u_int64_t read_null_terminated_str(
   return offset;
 }
 
-// set_envs parses the output of the inject process and sets env variables from
-// it.
+// set_envs parses the output of the inject process and sets env variables from it.
 //
 // The ouput is encoded with the following format:
 // <output> := <n number_of_env_items> <env_1>...<env_n>
@@ -557,8 +523,8 @@ static u_int64_t read_null_terminated_str(
 // <env_value> := <string>
 // <string> := <n number_of_following_bytes> BYTE_1..BYTE_n-1 0x00
 //
-// <number_of_env_items> and <number_of_following_bytes> are 8 byte unsigned
-// integer, big endian encoded
+// <number_of_env_items> and <number_of_following_bytes> are 8 byte unsigned integer, big endian
+// encoded
 //
 // Which gives us the following encoding for the example:
 // [DD_SERVICE=test, DD_ENV=dev]
@@ -569,11 +535,9 @@ static u_int64_t read_null_terminated_str(
 // Encoder code in here:
 // https://github.com/DataDog/auto_inject/blob/c3c06774eb0ad2340565983429cad2407ecc3f1e/preload_go/inject.go#L134-L154
 //
-// If the output is not correctly formatted, we will set the error flag and
-// return.
+// If the output is not correctly formatted, we will set the error flag and return.
 //
-// If a variable is found which requires re-exec to be performed, returns 1,
-// otherwise returns 0
+// If a variable is found which requires re-exec to be performed, returns 1, otherwise returns 0
 static int parse_and_set_envs(ctx_t *ctx, buf_t buf) {
   u_int64_t offset = 0;
   u_int64_t array_len = 0;
@@ -702,11 +666,7 @@ static void __attribute__((constructor)) init_datadog(void) {
         return;
       }
     } else {
-      debug_println(
-          &ctx,
-          "we couldn't get the original envp pointer, so we skip "
-          "re-exec ourself"
-      );
+      debug_println(&ctx, "we couldn't get the original envp pointer, so we skip re-exec ourself");
     }
   }
 }
