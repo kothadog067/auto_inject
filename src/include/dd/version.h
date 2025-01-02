@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stddef.h>
+
 typedef struct semver_version_s {
   long int major;
   long int minor;
