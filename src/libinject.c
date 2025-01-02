@@ -57,7 +57,11 @@
   }
 
 #define debug_println(ctx, ...)                                                                    \
-  {debug_print_pre(ctx) debug_print(ctx, __VA_ARGS__) debug_print(ctx, "\n")}
+  {                                                                                                \
+    debug_print_pre(ctx);                                                                          \
+    debug_print(ctx, __VA_ARGS__);                                                                 \
+    debug_print(ctx, "\n");                                                                        \
+  }
 
 // 64KiB
 #define PROCESSING_OUT_BUF_SIZE 65536

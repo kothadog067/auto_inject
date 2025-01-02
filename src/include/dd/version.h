@@ -48,7 +48,7 @@ static inline int semver_compare(const semver_t *a, semver_t *b) {
   }
 
   // A == X && B == Y && C == Z
-  return 0; // matching
+  return 0;  // matching
 }
 
 static inline int compare_semver_Mmp(const semver_t *a, long int M, long int m, long int p) {
