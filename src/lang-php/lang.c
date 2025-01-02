@@ -1,9 +1,9 @@
 // need to add copyright header!
 #define _GNU_SOURCE
 
+#include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <assert.h>
 #include <string.h>
 
 #include <dd/languages.h>
@@ -23,7 +23,7 @@ int php_match(void) {
   return zend_startup_module ? 1 : 0;
 }
 
-int php_get_version_string(char* out, size_t out_max_len) {
+int php_get_version_string(char *out, size_t out_max_len) {
   if (&zend_ce_stringable) {
     strncpy_s(out, "8", out_max_len);
   } else if (zend_get_call_trampoline_func) {
@@ -36,7 +36,7 @@ int php_get_version_string(char* out, size_t out_max_len) {
 }
 
 language_operations const php_operations = {
-  .codename = "php",
-  .get_version_string = php_get_version_string,
-  .is_match = php_match
+    .codename = "php",
+    .get_version_string = php_get_version_string,
+    .is_match = php_match
 };

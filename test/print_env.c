@@ -4,10 +4,10 @@
 extern char **environ;
 
 int main() {
-    char **env = environ;
+  char **env = environ;
 
-    while (*env) {
-        printf("%s\n", *env);
-        env++;
-    }
+  while (*env) {
+    printf("%s\n", *env);
+    env++;
+  }
 }

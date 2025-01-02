@@ -58,10 +58,13 @@ UTEST(version, semver_compare) {
   };
   for (size_t i = 0; i < ARRAY_LENGTH(test_cases); i++) {
     test_case_t *test_case = &test_cases[i];
-    ASSERT_EQ_MSG_N(semver_compare(&test_case->va, &test_case->vb),
-                    test_case->expected_output, i, "version comparison");
-    ASSERT_EQ_MSG_N(semver_compare(&test_case->vb, &test_case->va),
-                    -test_case->expected_output, i,
-                    "reverse version comparison");
+    ASSERT_EQ_MSG_N(
+        semver_compare(&test_case->va, &test_case->vb), test_case->expected_output, i,
+        "version comparison"
+    );
+    ASSERT_EQ_MSG_N(
+        semver_compare(&test_case->vb, &test_case->va), -test_case->expected_output, i,
+        "reverse version comparison"
+    );
   }
 }
