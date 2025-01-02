@@ -28,6 +28,9 @@ jobs:
         run: |
           pip install -r requirements.txt
           make fmt_python
+      - name: clang-format
+        run: |
+          make -C src fmt-check
       - name: golangci-lint
         uses: golangci/golangci-lint-action@v6
         with:
