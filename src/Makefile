@@ -42,7 +42,7 @@ TEST_BIN = ./tests/test_bin
 LIB_ENTRYPOINT = ./libinject.c
 LIB_SRC = $(filter-out  $(TESTS_SRC) $(LIB_ENTRYPOINT),$(shell find . -type f -name '*.c'))
 
-.PHONY: diagnostics all build test list-tests fmt
+.PHONY: diagnostics all build test list-tests fmt fmt-check
 
 all: diagnostics test build
 
@@ -87,4 +87,7 @@ install:
 	@echo "nothing to install for C"
 
 fmt:
-	@clang-format -i ./**/*.c ./**/*.h
+	@clang-format -i $(shell find . -type f -name '*.c') $(shell find . -type f -name '*.h')
+
+fmt-check:
+	@clang-format --dry-run --Werror $(shell find . -type f -name '*.c') $(shell find . -type f -name '*.h')
