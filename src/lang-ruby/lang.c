@@ -11,7 +11,7 @@
 #include "ruby.h"
 
 
-EXTERN_WEAK const char *ruby_version;
+EXTERN_WEAK const char ruby_version[];
 
 int ruby_semver(semver_t *out) {
   if (ruby_version == NULL) {
