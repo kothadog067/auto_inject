@@ -1,0 +1,72 @@
+## Build golang
+
+FROM ubuntu:24.04 AS base
+
+RUN apt-get update && apt-get install -y \
+    curl \
+    build-essential \
+    musl-dev \
+    musl-tools \
+    uuid-dev
+RUN curl -L -o go.tgz https://golang.org/dl/go1.21.7.linux-amd64.tar.gz
+RUN tar -C /usr/local -xzf go.tgz
+ENV PATH="/usr/local/go/bin:/root/go/bin/:$PATH"
+
+# Cache dependencies to speed up builds
+WORKDIR /src/preload_go
+ADD ./preload_go/go.mod ./preload_go/go.sum /src/preload_go/
+ADD ./preload_go/Makefile /src/preload_go/
+RUN go mod download
+RUN make install
+
+# Only copy the source code to cache
+ADD ./preload_go /src/preload_go
+ENV INSTALL_PATH=/opt/datadog/apm
+RUN make build
+
+
+## Build C
+FROM ubuntu:24.04 AS base-c
+
+WORKDIR /src
+
+RUN apt-get update && apt-get install -y gcc build-essential
+
+# Add only required files to improve caching
+ADD ./preload_go/Makefile /src/preload_go/
+ADD ./src /src/src
+
+WORKDIR /src/src
+ENV INSTALL_PATH=/opt/datadog/apm
+RUN pwd
+RUN make build
+
+RUN cp ./launcher.preload.so /launcher.preload.so
+
+
+
+## Final Image
+FROM ubuntu:24.04
+#FROM {build_inject.image} AS base
+#FROM {build_inject_c.image} AS base-c
+
+#{image_contents}
+
+RUN apt update && apt install -y \
+    emacs-nox \
+    file \
+    psutils \
+    git \
+    gcc \
+    gdb \
+    htop \
+    curl
+
+## Install SSI (without the agent)
+RUN DD_INSTALLER=true DD_NO_AGENT_INSTALL=true DD_APM_INSTRUMENTATION_ENABLED=all DD_APM_INSTRUMENTATION_LIBRARIES=java:1,python:2,js:5,dotnet:3,ruby:2,php bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script_agent7.sh)"
+##RUN /opt/datadog-installer/bin/installer/installer install oci://gcr.io/datadoghq/apm-library-python-package:latest
+
+COPY --from=base /src/preload_go/process /opt/datadog/apm/inject/process
+COPY --from=base-c /launcher.preload.so /opt/datadog/apm/inject/launcher.preload.so
+RUN echo "/opt/datadog/apm/inject/launcher.preload.so" > /etc/ld.so.preload
+
