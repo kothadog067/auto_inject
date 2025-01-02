@@ -1,0 +1,6 @@
+BasedOnStyle: Chromium
+
+PointerAlignment: Right
+
+AlignAfterOpenBracket: BlockIndent
+AlignEscapedNewlines: Right

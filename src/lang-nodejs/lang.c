@@ -1,19 +1,18 @@
 // need to add copyright header!
+#include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <assert.h>
 
-#include "nodejs.h"
 #include "consts.h"
-
+#include "nodejs.h"
 
 typedef char node_api_basic_env[512];
 node_api_basic_env env;
 
-EXTERN_WEAK napi_status
-napi_get_node_version(node_api_basic_env env,
-                      const napi_node_version **version);
-
+EXTERN_WEAK napi_status napi_get_node_version(
+    node_api_basic_env env,
+    const napi_node_version **version
+);
 
 /**
  * @brief Try to exploit the linker\loader to find a symbol that is
@@ -49,7 +48,7 @@ int nodejs_get_version(semver_t *node_version_out) {
   return 1;
 }
 
-int nodejs_get_version_string(char* out, size_t out_max_len) {
+int nodejs_get_version_string(char *out, size_t out_max_len) {
   semver_t node_version;
 
   if (out_max_len < 1 || !out || !nodejs_get_version(&node_version)) {
@@ -60,8 +59,8 @@ int nodejs_get_version_string(char* out, size_t out_max_len) {
 }
 
 language_operations const nodejs_operations = {
-  .codename = "nodejs",
-  .get_version_semver = nodejs_get_version,
-  .get_version_string = nodejs_get_version_string,
-  .is_match = nodejs_match
+    .codename = "nodejs",
+    .get_version_semver = nodejs_get_version,
+    .get_version_string = nodejs_get_version_string,
+    .is_match = nodejs_match
 };
