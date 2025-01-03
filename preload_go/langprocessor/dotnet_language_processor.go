@@ -1,4 +1,4 @@
-package preload_go
+package langprocessor
 
 import (
 	"errors"
