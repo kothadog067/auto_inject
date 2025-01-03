@@ -16,6 +16,14 @@ type Python struct {
 	location *string
 }
 
+func NewPythonProcessor(logger *zap.Logger, ic InjectConfig, location *string) *Python {
+	return &Python{
+		logger:   logger,
+		ic:       ic,
+		location: location,
+	}
+}
+
 func (p *Python) Version() string {
 	return versionForLocation(p.InstallationLocation(), p.logger)
 }

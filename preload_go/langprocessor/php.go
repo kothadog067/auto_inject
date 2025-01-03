@@ -18,6 +18,14 @@ type PHP struct {
 	location *string
 }
 
+func NewPHPProcessor(logger *zap.Logger, ic InjectConfig, location *string) *PHP {
+	return &PHP{
+		logger:   logger,
+		ic:       ic,
+		location: location,
+	}
+}
+
 func (PHP) Name() string {
 	return "php"
 }

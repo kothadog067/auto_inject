@@ -10,8 +10,8 @@ import (
 	"go.uber.org/zap"
 )
 
-// allLangProcessors is all of the supported languages in the injector.
-var allLangProcessors = []LangProcessor{
+// AllLangProcessors is all of the supported languages in the injector.
+var AllLangProcessors = []LangProcessor{
 	&Python{},
 	&Node{},
 	&PHP{},
@@ -121,7 +121,7 @@ func resolveAndCheckUpdaterSymLink(path string, pkgFile string) (string, error) 
 	return resolvedPath, nil
 }
 
-func findUpdaterInstallationLocation(installerBasePath string, pkgName string, pkgFile string) (string, error) {
+func FindUpdaterInstallationLocation(installerBasePath string, pkgName string, pkgFile string) (string, error) {
 	baseLoc := filepath.Join(installerBasePath, pkgName)
 	expLnPath := filepath.Join(baseLoc, "experiment")
 	expPath, err := resolveAndCheckUpdaterSymLink(expLnPath, pkgFile)

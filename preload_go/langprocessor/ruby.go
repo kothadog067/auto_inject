@@ -16,6 +16,14 @@ type Ruby struct {
 	location *string
 }
 
+func NewRubyProcessor(logger *zap.Logger, ic InjectConfig, location *string) *Ruby {
+	return &Ruby{
+		logger:   logger,
+		ic:       ic,
+		location: location,
+	}
+}
+
 func (r *Ruby) Version() string {
 	return versionForLocation(r.InstallationLocation(), r.logger)
 }

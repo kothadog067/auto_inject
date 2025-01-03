@@ -15,6 +15,14 @@ type Java struct {
 	location *string
 }
 
+func NewJavaProcessor(logger *zap.Logger, ic InjectConfig, location *string) *Java {
+	return &Java{
+		logger:   logger,
+		ic:       ic,
+		location: location,
+	}
+}
+
 func (j *Java) Version() string {
 	return versionForLocation(j.InstallationLocation(), j.logger)
 }

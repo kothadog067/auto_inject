@@ -21,6 +21,14 @@ type Node struct {
 	location *string
 }
 
+func NewNodeProcessor(logger *zap.Logger, ic InjectConfig, location *string) *Node {
+	return &Node{
+		logger:   logger,
+		ic:       ic,
+		location: location,
+	}
+}
+
 func (n *Node) Version() string {
 	return versionForLocation(n.InstallationLocation(), n.logger)
 }

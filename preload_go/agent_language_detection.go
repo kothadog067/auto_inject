@@ -8,6 +8,7 @@ import (
 
 	"go.uber.org/zap"
 
+	"github.com/datadog/preload_go/langprocessor"
 	"github.com/datadog/preload_go/telemetry/series"
 )
 
@@ -132,7 +133,7 @@ func getAgentLanguagesDetected(lookupEnv envLookupFunc, logger *zap.Logger) *Age
 	}
 
 	for {
-		if len(seenLangs) > len(allLangProcessors) {
+		if len(seenLangs) > len(langprocessor.AllLangProcessors) {
 			logger.Debug("aborting lang-detection, too many langs detected")
 			return nil
 		}

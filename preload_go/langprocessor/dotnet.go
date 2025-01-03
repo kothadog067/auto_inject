@@ -21,6 +21,14 @@ type DotNet struct {
 	location *string
 }
 
+func NewDotNetProcessor(logger *zap.Logger, ic InjectConfig, location *string) *DotNet {
+	return &DotNet{
+		logger:   logger,
+		ic:       ic,
+		location: location,
+	}
+}
+
 func (d *DotNet) Version() string {
 	return versionForLocation(d.InstallationLocation(), d.logger)
 }

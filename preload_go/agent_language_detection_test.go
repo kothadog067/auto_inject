@@ -3,6 +3,7 @@ package preload_go
 import (
 	"testing"
 
+	"github.com/datadog/preload_go/langprocessor"
 	"github.com/stretchr/testify/assert"
 
 	"go.uber.org/zap"
@@ -11,7 +12,7 @@ import (
 func TestLanguageNamesAreValid(t *testing.T) {
 
 	names := map[string]struct{}{}
-	for _, i := range allLangProcessors {
+	for _, i := range langprocessor.AllLangProcessors {
 		name := i.Name()
 		_, ok := supportedLangNames[name]
 		assert.True(t, ok, "%v langProcessor must should have a valid name", i)

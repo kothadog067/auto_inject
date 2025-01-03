@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/datadog/preload_go/langprocessor"
 	"github.com/datadog/preload_go/telemetry"
 	"github.com/datadog/preload_go/telemetry/series"
 )
@@ -76,7 +77,7 @@ func (t TestLangProcessor) Ignore(args []string, envs []string) IgnoreType {
 func TestCommandLineEvaluatorProcess(t *testing.T) {
 	data := []struct {
 		name       string
-		processors []LangProcessor
+		processors []langprocessor.LangProcessor
 		pi         ProcessInfo
 		config     LibraryConfig
 		err        error
@@ -85,7 +86,7 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 	}{
 		{
 			name: "success",
-			processors: []LangProcessor{
+			processors: []langprocessor.LangProcessor{
 				TestLangProcessor{
 					IgnoreType: IgnoreTypeNone,
 					MatchFlag:  true,
@@ -113,7 +114,7 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 		},
 		{
 			name: "missing_language",
-			processors: []LangProcessor{
+			processors: []langprocessor.LangProcessor{
 				TestLangProcessor{
 					IgnoreType: IgnoreTypeNone,
 					MatchFlag:  true,
@@ -138,7 +139,7 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 		},
 		{
 			name: "lang_support_error",
-			processors: []LangProcessor{
+			processors: []langprocessor.LangProcessor{
 				TestLangProcessor{
 					IgnoreType:           IgnoreTypeNone,
 					MatchFlag:            true,

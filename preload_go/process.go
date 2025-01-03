@@ -14,6 +14,7 @@ import (
 	"github.com/hashicorp/go-version"
 
 	"github.com/datadog/preload_go/k8s"
+	"github.com/datadog/preload_go/langprocessor"
 	"github.com/datadog/preload_go/libraryrequirements"
 	"github.com/datadog/preload_go/telemetry"
 
@@ -135,8 +136,8 @@ func (ie IgnoreError) Error() string {
 
 type CommandLineEvaluator struct {
 	Logger                 *zap.Logger
-	LangInterpretors       []LangProcessor
-	BinaryMatcher          LangProcessor
+	LangInterpretors       []langprocessor.LangProcessor
+	BinaryMatcher          langprocessor.LangProcessor
 	IC                     InjectConfig
 	AgentLanguagesDetected *AgentLanguagesDetected
 
@@ -157,7 +158,7 @@ func (ic InjectConfig) findInstallationLocation(
 	pkgName, fileName string,
 	debPackageDirs ...string,
 ) string {
-	path, err := findUpdaterInstallationLocation(
+	path, err := langprocessor.FindUpdaterInstallationLocation(
 		ic.InstallerPackagePath,
 		pkgName,
 		fileName,
@@ -205,35 +206,35 @@ func (ic InjectConfig) TelemetryClientConfig(logger *zap.Logger) telemetry.Clien
 
 func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig, cl CmdlineLanguage) CommandLineEvaluator {
 	tc := NewTelemetryClient(logger)
-	var interpretors []LangProcessor
+	var interpretors []langprocessor.LangProcessor
 	switch cl.Language {
 	case "python":
-		interpretors = []LangProcessor{&Python{logger, ic, nil}}
+		interpretors = []langprocessor.LangProcessor{langprocessor.NewPythonProcessor(logger, ic, nil)}
 	case "nodejs":
-		interpretors = []LangProcessor{&Node{logger, ic, nil}}
+		interpretors = []langprocessor.LangProcessor{langprocessor.NewNodeProcessor(logger, ic, nil)}
 	case "jvm":
-		interpretors = []LangProcessor{&Java{logger, ic, nil}}
+		interpretors = []langprocessor.LangProcessor{langprocessor.NewJavaProcessor(logger, ic, nil)}
 	case "php":
-		interpretors = []LangProcessor{&PHP{logger, ic, nil}}
+		interpretors = []langprocessor.LangProcessor{langprocessor.NewPHPProcessor(logger, ic, nil)}
 	default:
-		interpretors = []LangProcessor{
-			&Ruby{logger, ic, nil},
-			&PHP{logger, ic, nil}, // PHP Match() function covers case that are not detected in the preload library
-			&DotNet{logger, ic, nil},
+		interpretors = []langprocessor.LangProcessor{
+			langprocessor.NewRubyProcessor(logger, ic, nil),
+			langprocessor.NewPHPProcessor(logger, ic, nil),
+			langprocessor.NewDotNetProcessor(logger, ic, nil),
 		}
 	}
 
 	return CommandLineEvaluator{
 		Logger:                 logger,
 		LangInterpretors:       interpretors,
-		BinaryMatcher:          &DotNetBinary{&DotNet{logger, ic, nil}},
+		BinaryMatcher:          &langprocessor.DotNetBinary{langprocessor.NewDotNetProcessor(logger, ic, nil)},
 		tc:                     tc,
 		IC:                     ic,
 		AgentLanguagesDetected: GetAgentLanguagesDetectedFromEnv(logger),
 	}
 }
 
-func (cle CommandLineEvaluator) matchLanguage(exeFile string) (LangProcessor, bool) {
+func (cle CommandLineEvaluator) matchLanguage(exeFile string) (langprocessor.LangProcessor, bool) {
 	if lp, ok := cle.matchInterpretor(exeFile); ok {
 		return lp, true
 	}
@@ -243,7 +244,7 @@ func (cle CommandLineEvaluator) matchLanguage(exeFile string) (LangProcessor, bo
 	return nil, false
 }
 
-func (cle CommandLineEvaluator) matchInterpretor(exeFile string) (LangProcessor, bool) {
+func (cle CommandLineEvaluator) matchInterpretor(exeFile string) (langprocessor.LangProcessor, bool) {
 	for _, lp := range cle.LangInterpretors {
 		if lp.Match(exeFile) {
 			return lp, true
@@ -343,7 +344,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 		}
 	}()
 
-	var lp LangProcessor
+	var lp langprocessor.LangProcessor
 	if pi.CmdlineLanguage.Language != "" && len(cle.LangInterpretors) == 1 {
 		cle.Logger.Debug("Language already known, skipping detection")
 		lp = cle.LangInterpretors[0]
