@@ -1,4 +1,4 @@
-package preload_go
+package telemetry
 
 import (
 	"context"
@@ -9,7 +9,6 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/datadog/preload_go/telemetry"
 	"github.com/datadog/preload_go/telemetry/series"
 )
 
@@ -33,7 +32,7 @@ type PayloadPoints struct {
 	Tags []string `json:"tags"`
 }
 
-func HandleEntryPointTelemetry(logger *zap.Logger, tc telemetry.Client, args []string, stdin io.Reader) (err error) {
+func HandleEntryPointTelemetry(logger *zap.Logger, tc Client, args []string, stdin io.Reader) (err error) {
 	var payload LibraryEntryPointTelemetry
 	var decoder *json.Decoder
 
@@ -50,13 +49,13 @@ func HandleEntryPointTelemetry(logger *zap.Logger, tc telemetry.Client, args []s
 	} else if len(args) == 2 {
 		decoder = json.NewDecoder(stdin)
 	} else {
-		tc.Incr(telemetry.Meta{}, telemetry.Inc("library_entrypoint.injector.error", "reason:invalid_args"))
+		tc.Incr(Meta{}, Inc("library_entrypoint.injector.error", "reason:invalid_args"))
 		return fmt.Errorf("invalid number of arguments: %d", len(args))
 	}
 
 	err = decoder.Decode(&payload)
 	if err != nil {
-		tc.Incr(telemetry.Meta{}, telemetry.Inc("library_entrypoint.injector.error", "reason:json_decode"))
+		tc.Incr(Meta{}, Inc("library_entrypoint.injector.error", "reason:json_decode"))
 		return err
 	}
 
@@ -65,13 +64,13 @@ func HandleEntryPointTelemetry(logger *zap.Logger, tc telemetry.Client, args []s
 		fmt.Sprintf("runtime_version:%s", payload.Metadata.RuntimeVersion),
 	)
 
-	ti := telemetry.Meta{
+	ti := Meta{
 		Language:        payload.Metadata.LanguageName,
 		TracerVersion:   payload.Metadata.TracerVersion,
 		LanguageVersion: payload.Metadata.LanguageVersion,
 	}
 
-	ss := make([]telemetry.Series, len(payload.Points))
+	ss := make([]Series, len(payload.Points))
 	for i, point := range payload.Points {
 		ss[i] = series.New(point.Name,
 			series.WithCount(),

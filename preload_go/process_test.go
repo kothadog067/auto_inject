@@ -241,7 +241,7 @@ func TestProcessor_Node(t *testing.T) {
 
 	ic := InjectConfig{
 		ImmediateTelemetry:   true,
-		Platform:             PlatformDocker,
+		Platform:             telemetry.PlatformDocker,
 		InstallerPackagePath: resolvedTempDir,
 	}
 	cle := NewCommandLineEvaluator(logger, ic, CmdlineLanguage{Language: "nodejs"})
@@ -325,7 +325,7 @@ func TestProcessor_Java(t *testing.T) {
 
 	ic := InjectConfig{
 		ImmediateTelemetry:   true,
-		Platform:             PlatformDocker,
+		Platform:             telemetry.PlatformDocker,
 		InstallerPackagePath: tempDir,
 		DebRpmPackagePath:    tempDir,
 	}
@@ -487,7 +487,7 @@ func TestProcessor(t *testing.T) {
 	require.NoError(t, os.MkdirAll(dotnetPath, 0755))
 	ic := InjectConfig{
 		ImmediateTelemetry:   true,
-		Platform:             PlatformDocker,
+		Platform:             telemetry.PlatformDocker,
 		InstallerPackagePath: resolvedTempDir,
 	}
 	cle := NewCommandLineEvaluator(logger, ic, CmdlineLanguage{})

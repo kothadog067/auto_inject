@@ -11,6 +11,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go"
+	"github.com/datadog/preload_go/telemetry"
 )
 
 var (
@@ -94,7 +95,7 @@ func (d DefaultConfigurator) addInjectionToContainer(envVars []string) (ConfigUp
 	}
 	additionalEnvs = append(additionalEnvs, []string{
 		// make sure that the host injector labels this as docker, since it's in a container
-		fmt.Sprintf("DD_INJECT_SENDER_TYPE=%s", preload_go.PlatformDocker),
+		fmt.Sprintf("DD_INJECT_SENDER_TYPE=%s", telemetry.PlatformDocker),
 		fmt.Sprintf("DD_APM_INSTRUMENTATION_DEBUG=%v", strings.EqualFold(d.Cfg.LogLevel, "debug")),
 		fmt.Sprintf("DD_APM_INSTRUMENTATION_OUTPUT_PATHS=%s", strings.Join(d.Cfg.OutputPaths, ",")),
 	}...)
