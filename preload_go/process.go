@@ -133,23 +133,6 @@ func (ie IgnoreError) Error() string {
 	return fmt.Sprintf("skipping due to ignore rules for language %s%s", ie.Language, ignoreReason)
 }
 
-type LangProcessor interface {
-	// LanguageSupport returns a slice of environment variables that are needed to enable language support
-	LanguageSupport(pi ProcessInfo) ([]EnvVar, error)
-
-	// Name returns the name of the processor used for telemetry, identification, etc.
-	Name() string
-
-	// Returns true if the process is a match for this language
-	Match(exeFile string) bool
-
-	// InstallationLocation returns the location where the tracer library is
-	// installed on the host file system.
-	InstallationLocation() string
-	Version() string
-	Ignore(args []string, envs []string) IgnoreType
-}
-
 type CommandLineEvaluator struct {
 	Logger                 *zap.Logger
 	LangInterpretors       []LangProcessor
@@ -289,7 +272,6 @@ func (cle CommandLineEvaluator) k8sStartupTimeMetrics() []telemetry.Series {
 		EnvVarName: "DD_INJECT_START_TIME",
 		Dir:        "/opt/datadog-packages/datadog-apm-inject",
 	})
-
 	if err != nil {
 		cle.Logger.Debug("error getting pod startup times", zap.Error(err))
 		return nil
@@ -408,7 +390,8 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 					successTags = []string{
 						"injection_forced:true",
 						"reason:" + ToSnakeCase(IgnoreTypeLibraryRequirementsDeny.Reason()),
-						"rule:" + ToSnakeCase(rule)}
+						"rule:" + ToSnakeCase(rule),
+					}
 				} else {
 					return ProcessInfoResult{}, IgnoreError{Language: info.Language, Type: IgnoreTypeLibraryRequirementsDeny, Rule: rule}
 				}
