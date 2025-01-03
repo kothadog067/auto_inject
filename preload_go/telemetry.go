@@ -3,29 +3,13 @@ package preload_go
 import (
 	"fmt"
 	"net/url"
-	"os"
 	"strings"
 
 	"go.uber.org/zap"
 
+	"github.com/datadog/preload_go/platform"
 	"github.com/datadog/preload_go/telemetry"
 )
-
-type Platform string
-
-const (
-	PlatformNone   Platform = "host"
-	PlatformDocker Platform = "docker"
-	PlatformK8s    Platform = "k8s"
-)
-
-func PlatformFromEnv() Platform {
-	if val, ok := os.LookupEnv("DD_INJECT_SENDER_TYPE"); ok {
-		return Platform(val)
-	}
-
-	return PlatformNone
-}
 
 const telemetryURLPath = "/telemetry/proxy/api/v2/apmtelemetry"
 
@@ -54,7 +38,7 @@ func NewTelemetryClient(logger *zap.Logger) telemetry.Client {
 		logger,
 		telemetry.WithDefaultTags([]string{
 			fmt.Sprintf("injector_version:%s", InjectorVersion),
-			fmt.Sprintf("platform:%s", PlatformFromEnv()),
+			fmt.Sprintf("platform:%s", platform.PlatformFromEnv()),
 		}),
 	)
 }

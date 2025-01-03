@@ -17,6 +17,7 @@ import (
 
 	"github.com/datadog/preload_go/ignoretype"
 	"github.com/datadog/preload_go/langprocessor"
+	"github.com/datadog/preload_go/platform"
 	"github.com/datadog/preload_go/telemetry"
 	"github.com/datadog/preload_go/telemetry/series"
 )
@@ -243,7 +244,7 @@ func TestProcessor_Node(t *testing.T) {
 
 	ic := InjectConfig{
 		ImmediateTelemetry:   true,
-		Platform:             PlatformDocker,
+		Platform:             platform.PlatformDocker,
 		InstallerPackagePath: resolvedTempDir,
 	}
 	cle := NewCommandLineEvaluator(logger, ic, CmdlineLanguage{Language: "nodejs"})
@@ -327,7 +328,7 @@ func TestProcessor_Java(t *testing.T) {
 
 	ic := InjectConfig{
 		ImmediateTelemetry:   true,
-		Platform:             PlatformDocker,
+		Platform:             platform.PlatformDocker,
 		InstallerPackagePath: tempDir,
 		DebRpmPackagePath:    tempDir,
 	}
@@ -489,7 +490,7 @@ func TestProcessor(t *testing.T) {
 	require.NoError(t, os.MkdirAll(dotnetPath, 0755))
 	ic := InjectConfig{
 		ImmediateTelemetry:   true,
-		Platform:             PlatformDocker,
+		Platform:             platform.PlatformDocker,
 		InstallerPackagePath: resolvedTempDir,
 	}
 	cle := NewCommandLineEvaluator(logger, ic, CmdlineLanguage{})

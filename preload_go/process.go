@@ -17,6 +17,7 @@ import (
 	"github.com/datadog/preload_go/k8s"
 	"github.com/datadog/preload_go/langprocessor"
 	"github.com/datadog/preload_go/libraryrequirements"
+	"github.com/datadog/preload_go/platform"
 	"github.com/datadog/preload_go/telemetry"
 
 	"go.uber.org/zap"
@@ -112,7 +113,7 @@ type InjectConfig struct {
 	DebRpmPackagePath        string
 	ImmediateTelemetry       bool
 	TelemetryURL             *url.URL
-	Platform                 Platform
+	Platform                 platform.Platform
 	ShortcutDefaultDenyLists bool
 }
 
@@ -227,7 +228,7 @@ func (cle CommandLineEvaluator) languageTelemetryMetrics() []telemetry.Series {
 }
 
 func (cle CommandLineEvaluator) k8sStartupTimeMetrics() []telemetry.Series {
-	if PlatformFromEnv() != PlatformK8s {
+	if platform.PlatformFromEnv() != platform.PlatformK8s {
 		return nil
 	}
 
