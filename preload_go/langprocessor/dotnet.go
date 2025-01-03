@@ -11,6 +11,7 @@ import (
 
 	"go.uber.org/zap"
 
+	"github.com/datadog/preload_go/ignoretype"
 	"github.com/datadog/preload_go/reader"
 )
 
@@ -43,10 +44,10 @@ func (d DotNet) Match(exeFile string) bool {
 
 const datadogDotNetInstrumented = "Datadog.Trace.ClrProfiler.Native"
 
-func (d DotNet) Ignore(args []string, envs []string) IgnoreType {
+func (d DotNet) Ignore(args []string, envs []string) ignoretype.IgnoreType {
 	// if it's just the word `dotnet` by itself, don't instrument
 	if len(args) == 1 && args[0] == "dotnet" {
-		return IgnoreTypeNotService
+		return ignoretype.IgnoreTypeNotService
 	}
 
 	// Don't instrument if the tracer is already installed...
@@ -67,7 +68,7 @@ func (d DotNet) Ignore(args []string, envs []string) IgnoreType {
 		}
 	}
 	if foundFlags == 3 {
-		return IgnoreTypeAlreadyInstrumented
+		return ignoretype.IgnoreTypeAlreadyInstrumented
 	}
 
 	ignoreArgs := map[string]bool{
@@ -80,7 +81,7 @@ func (d DotNet) Ignore(args []string, envs []string) IgnoreType {
 	if len(args) > 1 {
 		// Ignore only if the first arg match with the ignore list
 		if ignoreArgs[args[1]] {
-			return IgnoreTypeNotService
+			return ignoretype.IgnoreTypeNotService
 		}
 		// Check to see if there's a DLL on the command line that
 		// contains the string Datadog.Trace.ClrProfiler.Native
@@ -92,7 +93,7 @@ func (d DotNet) Ignore(args []string, envs []string) IgnoreType {
 					defer f.Close()
 					offset, err := reader.Index(f, datadogDotNetInstrumented)
 					if offset != -1 && err == nil {
-						return IgnoreTypeAlreadyInstrumented
+						return ignoretype.IgnoreTypeAlreadyInstrumented
 					}
 				}
 			}
@@ -104,7 +105,7 @@ func (d DotNet) Ignore(args []string, envs []string) IgnoreType {
 		// does the application folder contain the file Datadog.Trace.dll (this should cover "classic" deployments)
 		// if so, it's already instrumented with Datadog, ignore the process
 		if _, err := os.Stat(filepath.Join(dir, "Datadog.Trace.dll")); err == nil {
-			return IgnoreTypeAlreadyInstrumented
+			return ignoretype.IgnoreTypeAlreadyInstrumented
 		}
 
 		// does the binary contain the string Datadog.Trace.ClrProfiler.Native (this should cover all single-file deployments)
@@ -113,7 +114,7 @@ func (d DotNet) Ignore(args []string, envs []string) IgnoreType {
 			defer f.Close()
 			offset, err := reader.Index(f, datadogDotNetInstrumented)
 			if offset != -1 && err == nil {
-				return IgnoreTypeAlreadyInstrumented
+				return ignoretype.IgnoreTypeAlreadyInstrumented
 			}
 		}
 
@@ -124,13 +125,13 @@ func (d DotNet) Ignore(args []string, envs []string) IgnoreType {
 			defer f.Close()
 			offset, err := reader.Index(f, datadogDotNetInstrumented)
 			if offset != -1 && err == nil {
-				return IgnoreTypeAlreadyInstrumented
+				return ignoretype.IgnoreTypeAlreadyInstrumented
 			}
 		}
 
 	}
 
-	return IgnoreTypeNone
+	return ignoretype.IgnoreTypeNone
 }
 
 const dotnetSO = "Datadog.Trace.ClrProfiler.Native.so"

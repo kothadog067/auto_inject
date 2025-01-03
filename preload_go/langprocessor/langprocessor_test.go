@@ -9,6 +9,7 @@ import (
 
 	"github.com/hashicorp/go-version"
 
+	"github.com/datadog/preload_go/ignoretype"
 	"github.com/datadog/preload_go/libraryrequirements"
 
 	"github.com/stretchr/testify/assert"
@@ -49,19 +50,19 @@ func TestIgnoreJava(t *testing.T) {
 		name   string
 		cmd    string
 		args   []string
-		result IgnoreType
+		result ignoretype.IgnoreType
 	}{
 		{
 			name:   "match_ignore_builtIn",
 			cmd:    "/usr/local/bin/java",
 			args:   []string{"java", "-version"},
-			result: IgnoreTypeBuiltinArg,
+			result: ignoretype.IgnoreTypeBuiltinArg,
 		},
 		{
 			name:   "match_nothing",
 			cmd:    "/usr/local/bin/java",
 			args:   []string{"java", "-jar", "Foo.jar"},
-			result: IgnoreTypeNone,
+			result: ignoretype.IgnoreTypeNone,
 		},
 	}
 	for _, d := range data {
@@ -105,68 +106,68 @@ func TestIgnoreDotnet(t *testing.T) {
 		cmd       string
 		args      []string
 		directory string
-		result    IgnoreType
+		result    ignoretype.IgnoreType
 	}{
 		{
 			name:   "match_builtin_ignore",
 			cmd:    "dotnet",
 			args:   []string{"dotnet", "build", "-c", "Release"},
-			result: IgnoreTypeNotService,
+			result: ignoretype.IgnoreTypeNotService,
 		},
 		{
 			name:   "match_nothing",
 			cmd:    "dotnet",
 			args:   []string{"dotnet", "MinimalWebApp.dll"},
-			result: IgnoreTypeNone,
+			result: ignoretype.IgnoreTypeNone,
 		},
 		{
 			name:   "match_nothing_with_build_as_run_parameter",
 			cmd:    "dotnet",
 			args:   []string{"dotnet", "run", "--", "-p", "build"},
-			result: IgnoreTypeNone,
+			result: ignoretype.IgnoreTypeNone,
 		},
 		{
 			name:      "no_ignore_binary_dll",
 			cmd:       "is_dot_net",
 			args:      []string{"testdata/dotnettest/binary_dll/is_dot_net"},
 			directory: "binary_dll",
-			result:    IgnoreTypeNone,
+			result:    ignoretype.IgnoreTypeNone,
 		},
 		{
 			name:   "ignore_binary_dll_instrumented",
 			cmd:    "is_dot_net",
 			args:   []string{"testdata/dotnettest/binary_dll_instrumented/is_dot_net"},
-			result: IgnoreTypeAlreadyInstrumented,
+			result: ignoretype.IgnoreTypeAlreadyInstrumented,
 		},
 		{
 			name:   "ignore_binary_dll_instrumented_dd",
 			cmd:    "is_dot_net",
 			args:   []string{"testdata/dotnettest/binary_dll_instrumented_dd/is_dot_net"},
-			result: IgnoreTypeAlreadyInstrumented,
+			result: ignoretype.IgnoreTypeAlreadyInstrumented,
 		},
 		{
 			name:   "no_ignore_binary_only",
 			cmd:    "is_dot_net",
 			args:   []string{"testdata/dotnettest/binary_only/is_dot_net"},
-			result: IgnoreTypeNone,
+			result: ignoretype.IgnoreTypeNone,
 		},
 		{
 			name:   "ignore_binary_only_instrumented",
 			cmd:    "is_dot_net_instrumented",
 			args:   []string{"testdata/dotnettest/binary_only_instrumented/is_dot_net_instrumented"},
-			result: IgnoreTypeAlreadyInstrumented,
+			result: ignoretype.IgnoreTypeAlreadyInstrumented,
 		},
 		{
 			name:   "no_ignore_dotnet_launcher",
 			cmd:    "dotnet",
 			args:   []string{"dotnet", "testdata/dotnettest/dotnet_launcher/is_dot_net.dll"},
-			result: IgnoreTypeNone,
+			result: ignoretype.IgnoreTypeNone,
 		},
 		{
 			name:   "ignore_dotnet_launcher_instrumented",
 			cmd:    "dotnet",
 			args:   []string{"dotnet", "testdata/dotnettest/dotnet_launcher_instrumented/is_dot_net.dll"},
-			result: IgnoreTypeAlreadyInstrumented,
+			result: ignoretype.IgnoreTypeAlreadyInstrumented,
 		},
 	}
 	for _, d := range data {
@@ -183,25 +184,25 @@ func TestIgnorePython(t *testing.T) {
 		name   string
 		cmd    string
 		args   []string
-		result IgnoreType
+		result ignoretype.IgnoreType
 	}{
 		{
 			name:   "match_nothing",
 			cmd:    "python",
 			args:   []string{"python", "-c", "print('Real Python')"},
-			result: IgnoreTypeNone,
+			result: ignoretype.IgnoreTypeNone,
 		},
 		{
 			name:   "match_nothing_2",
 			cmd:    "python",
 			args:   []string{"python", "myscript.py", "arg1", "arg2", "arg3"},
-			result: IgnoreTypeNone,
+			result: ignoretype.IgnoreTypeNone,
 		},
 		{
 			name:   "ignore_ansible",
 			cmd:    "/usr/bin/python3",
 			args:   []string{"/usr/bin/python3", "/home/vagrant/.ansible/tmp/ansible-tmp-1709647408.640815-1623174-195895758808250/AnsiballZ_command.py"},
-			result: IgnoreTypeNotService,
+			result: ignoretype.IgnoreTypeNotService,
 		},
 	}
 	for _, d := range data {
@@ -220,13 +221,13 @@ func TestIgnoreNodejs(t *testing.T) {
 		name   string
 		cmd    string
 		args   []string
-		result IgnoreType
+		result ignoretype.IgnoreType
 	}{
 		{
 			name:   "match_nothing",
 			cmd:    "node",
 			args:   []string{"node", "example.js", "-a", "-b", "-c"},
-			result: IgnoreTypeNone,
+			result: ignoretype.IgnoreTypeNone,
 		},
 	}
 	for _, d := range data {
@@ -244,25 +245,25 @@ func TestIgnoreRuby(t *testing.T) {
 		name   string
 		cmd    string
 		args   []string
-		result IgnoreType
+		result ignoretype.IgnoreType
 	}{
 		{
 			name:   "match_nothing",
 			cmd:    "ruby",
 			args:   []string{"ruby", "-w", "-", "Hello World"},
-			result: IgnoreTypeNone,
+			result: ignoretype.IgnoreTypeNone,
 		},
 		{
 			name:   "match_nothing_1",
 			cmd:    "ruby",
 			args:   []string{"ruby", "my_cat.rb", "test1", "test2"},
-			result: IgnoreTypeNone,
+			result: ignoretype.IgnoreTypeNone,
 		},
 		{
 			name:   "match_bundle_nothing",
 			cmd:    "bundle",
 			args:   []string{"bundle", "config", "build.pg", "--with-pg-config=/path/to/pg_config"},
-			result: IgnoreTypeNone,
+			result: ignoretype.IgnoreTypeNone,
 		},
 	}
 	for _, d := range data {
@@ -281,13 +282,13 @@ func TestIgnorePHP(t *testing.T) {
 		name   string
 		cmd    string
 		args   []string
-		result IgnoreType
+		result ignoretype.IgnoreType
 	}{
 		{
 			name:   "match_nothing",
 			cmd:    "php",
 			args:   []string{"php", "-r", "echo 'hello';"},
-			result: IgnoreTypeNone,
+			result: ignoretype.IgnoreTypeNone,
 		},
 	}
 	for _, d := range data {
@@ -308,37 +309,37 @@ func TestNodeIgnore(t *testing.T) {
 	data := []struct {
 		name   string
 		env    []string
-		result IgnoreType
+		result ignoretype.IgnoreType
 	}{
 		{
 			name:   "empty_env",
 			env:    nil,
-			result: IgnoreTypeNone,
+			result: ignoretype.IgnoreTypeNone,
 		},
 		{
 			name:   "env_no_pwd",
 			env:    []string{"FOO=BAR", "ABC=123"},
-			result: IgnoreTypeNone,
+			result: ignoretype.IgnoreTypeNone,
 		},
 		{
 			name:   "env_has_pwd_no_pj",
 			env:    []string{"FOO=BAR", "ABC=123", "PWD=" + dir + "/testdata/pkgjson/no_pj"},
-			result: IgnoreTypeNone,
+			result: ignoretype.IgnoreTypeNone,
 		},
 		{
 			name:   "env_has_pwd_has_pj_no_trace",
 			env:    []string{"FOO=BAR", "ABC=123", "PWD=" + dir + "/testdata/pkgjson/has_pj/no_trace"},
-			result: IgnoreTypeNone,
+			result: ignoretype.IgnoreTypeNone,
 		},
 		{
 			name:   "env_has_pwd_has_pj_has_trace",
 			env:    []string{"FOO=BAR", "ABC=123", "PWD=" + dir + "/testdata/pkgjson/has_pj/has_trace"},
-			result: IgnoreTypeAlreadyInstrumented,
+			result: ignoretype.IgnoreTypeAlreadyInstrumented,
 		},
 		{
 			name:   "env_has_pwd_has_pj_has_parent_trace",
 			env:    []string{"FOO=BAR", "ABC=123", "PWD=" + dir + "/testdata/pkgjson/has_pj/pj_parent"},
-			result: IgnoreTypeAlreadyInstrumented,
+			result: ignoretype.IgnoreTypeAlreadyInstrumented,
 		},
 	}
 	n := Node{logger: zap.NewNop()}

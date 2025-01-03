@@ -13,6 +13,7 @@ import (
 
 	"github.com/hashicorp/go-version"
 
+	"github.com/datadog/preload_go/ignoretype"
 	"github.com/datadog/preload_go/k8s"
 	"github.com/datadog/preload_go/langprocessor"
 	"github.com/datadog/preload_go/libraryrequirements"
@@ -73,31 +74,13 @@ func (lse LanguageSupportError) Unwrap() error {
 	return lse.Reason
 }
 
-type IgnoreType int
-
-const (
-	IgnoreTypeNone IgnoreType = iota
-	IgnoreTypeNotInstalled
-	IgnoreTypeBuiltin
-	IgnoreTypeBuiltinProc
-	IgnoreTypeAlreadyInstrumented
-	IgnoreTypeNotService
-	IgnoreTypeBuiltinArg
-	IgnoreTypeLibraryRequirementsHost
-	IgnoreTypeLibraryRequirementsDeny
-)
-
-func (i IgnoreType) Reason() string {
-	return ignoreTypeReason[i]
-}
-
 func ToSnakeCase(s string) string {
 	return strings.ReplaceAll(strings.ToLower(s), " ", "_")
 }
 
 type IgnoreError struct {
 	Language string
-	Type     IgnoreType
+	Type     ignoretype.IgnoreType
 	Rule     string
 }
 
@@ -105,26 +88,6 @@ type CmdlineLanguage struct {
 	Language string
 	Version  *version.Version
 }
-
-var (
-	ignoreTypeReason = map[IgnoreType]string{
-		IgnoreTypeNone:                    "",
-		IgnoreTypeNotInstalled:            "Not installed",
-		IgnoreTypeBuiltinArg:              "Argument on builtin ignore list",
-		IgnoreTypeBuiltin:                 "Builtin function",
-		IgnoreTypeBuiltinProc:             "Builtin function",
-		IgnoreTypeAlreadyInstrumented:     "Service is already instrumented",
-		IgnoreTypeNotService:              "Not a service",
-		IgnoreTypeLibraryRequirementsHost: "Unsupported host architecture combination",
-		IgnoreTypeLibraryRequirementsDeny: "Unsupported command env argument",
-	}
-
-	ignoreTypeNoTelemetry = map[IgnoreType]bool{
-		IgnoreTypeBuiltin:     true,
-		IgnoreTypeBuiltinProc: true,
-		IgnoreTypeBuiltinArg:  true,
-	}
-)
 
 func (ie IgnoreError) Error() string {
 	ignoreReason := ie.Type.Reason()
@@ -287,7 +250,7 @@ func (cle CommandLineEvaluator) processTelemetryMetrics(res ProcessInfoResult, e
 	}
 
 	if e := (IgnoreError{}); errors.As(err, &e) {
-		if ignoreTypeNoTelemetry[e.Type] {
+		if e.Type.NoTelemetry() {
 			return telemetry.Series{}, false
 		}
 
@@ -376,7 +339,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 	}
 	if requirements != nil {
 		if supported, rule := requirements.SupportedHost(requireArgs.Os); !supported {
-			return ProcessInfoResult{}, IgnoreError{Language: info.Language, Type: IgnoreTypeLibraryRequirementsHost, Rule: rule}
+			return ProcessInfoResult{}, IgnoreError{Language: info.Language, Type: ignoretype.IgnoreTypeLibraryRequirementsHost, Rule: rule}
 		}
 	}
 
@@ -390,18 +353,18 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 					// and add the following tags to the inject telemetry (assuming we get that far)
 					successTags = []string{
 						"injection_forced:true",
-						"reason:" + ToSnakeCase(IgnoreTypeLibraryRequirementsDeny.Reason()),
+						"reason:" + ToSnakeCase(ignoretype.IgnoreTypeLibraryRequirementsDeny.Reason()),
 						"rule:" + ToSnakeCase(rule),
 					}
 				} else {
-					return ProcessInfoResult{}, IgnoreError{Language: info.Language, Type: IgnoreTypeLibraryRequirementsDeny, Rule: rule}
+					return ProcessInfoResult{}, IgnoreError{Language: info.Language, Type: ignoretype.IgnoreTypeLibraryRequirementsDeny, Rule: rule}
 				}
 			}
 		}
 	}
 
 	// Check if the process should be ignored
-	if ignoreType := lp.Ignore(pi.Args, pi.Envs); ignoreType != IgnoreTypeNone {
+	if ignoreType := lp.Ignore(pi.Args, pi.Envs); ignoreType != ignoretype.IgnoreTypeNone {
 		return ProcessInfoResult{}, IgnoreError{Language: info.Language, Type: ignoreType}
 	}
 

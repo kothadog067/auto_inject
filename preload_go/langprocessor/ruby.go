@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/datadog/preload_go/ignoretype"
 	"go.uber.org/zap"
 )
 
@@ -41,8 +42,8 @@ func (r Ruby) Match(exeFile string) bool {
 	return false
 }
 
-func (Ruby) Ignore(args []string, envs []string) IgnoreType {
-	return IgnoreTypeNone
+func (Ruby) Ignore(args []string, envs []string) ignoretype.IgnoreType {
+	return ignoretype.IgnoreTypeNone
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system

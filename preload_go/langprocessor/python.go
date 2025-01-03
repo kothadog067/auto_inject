@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/datadog/preload_go/ignoretype"
 	"github.com/hashicorp/go-version"
 
 	"go.uber.org/zap"
@@ -37,14 +38,14 @@ func (p Python) Match(_ string) bool {
 	return true
 }
 
-func (Python) Ignore(args []string, envs []string) IgnoreType {
+func (Python) Ignore(args []string, envs []string) ignoretype.IgnoreType {
 	// check the command line for .py, see if it contains AnsiballZ
 	for _, v := range args {
 		if strings.HasSuffix(v, ".py") && strings.Contains(v, "AnsiballZ") {
-			return IgnoreTypeNotService
+			return ignoretype.IgnoreTypeNotService
 		}
 	}
-	return IgnoreTypeNone
+	return ignoretype.IgnoreTypeNone
 }
 
 func (p *Python) InstallationLocation() string {

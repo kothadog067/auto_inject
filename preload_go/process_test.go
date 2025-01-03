@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/datadog/preload_go/ignoretype"
 	"github.com/datadog/preload_go/langprocessor"
 	"github.com/datadog/preload_go/telemetry"
 	"github.com/datadog/preload_go/telemetry/series"
@@ -35,7 +36,7 @@ func (ttc *TestTelemetryClient) Flush(ctx context.Context) error { return nil }
 func (tcc *TestTelemetryClient) AddDefaultMetricTags(_ []string) {}
 
 type TestLangProcessor struct {
-	IgnoreType           IgnoreType
+	IgnoreType           ignoretype.IgnoreType
 	MatchFlag            bool
 	Location             string
 	LanguageSupportError bool
@@ -70,7 +71,7 @@ func (t TestLangProcessor) Version() string {
 	return ""
 }
 
-func (t TestLangProcessor) Ignore(args []string, envs []string) IgnoreType {
+func (t TestLangProcessor) Ignore(args []string, envs []string) ignoretype.IgnoreType {
 	return t.IgnoreType
 }
 
@@ -88,7 +89,7 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 			name: "success",
 			processors: []langprocessor.LangProcessor{
 				TestLangProcessor{
-					IgnoreType: IgnoreTypeNone,
+					IgnoreType: ignoretype.IgnoreTypeNone,
 					MatchFlag:  true,
 					Location:   t.TempDir(),
 				},
@@ -116,7 +117,7 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 			name: "missing_language",
 			processors: []langprocessor.LangProcessor{
 				TestLangProcessor{
-					IgnoreType: IgnoreTypeNone,
+					IgnoreType: ignoretype.IgnoreTypeNone,
 					MatchFlag:  true,
 					Location:   "not_installed",
 				},
@@ -141,7 +142,7 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 			name: "lang_support_error",
 			processors: []langprocessor.LangProcessor{
 				TestLangProcessor{
-					IgnoreType:           IgnoreTypeNone,
+					IgnoreType:           ignoretype.IgnoreTypeNone,
 					MatchFlag:            true,
 					Location:             t.TempDir(),
 					LanguageSupportError: true,

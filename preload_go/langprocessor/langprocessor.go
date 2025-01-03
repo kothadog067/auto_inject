@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/datadog/preload_go/ignoretype"
 	"go.uber.org/zap"
 )
 
@@ -34,7 +35,7 @@ type LangProcessor interface {
 	// installed on the host file system.
 	InstallationLocation() string
 	Version() string
-	Ignore(args []string, envs []string) IgnoreType
+	Ignore(args []string, envs []string) ignoretype.IgnoreType
 }
 
 func mergeEnvVar(key, valA, valB string, sep string, maxlen int, prepend bool) (string, error) {

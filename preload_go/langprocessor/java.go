@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/datadog/preload_go/ignoretype"
 	"go.uber.org/zap"
 )
 
@@ -35,7 +36,7 @@ func (j Java) Match(exeFile string) bool {
 	return true
 }
 
-func (Java) Ignore(args []string, envs []string) IgnoreType {
+func (Java) Ignore(args []string, envs []string) ignoretype.IgnoreType {
 	ignoreArgs := map[string]bool{
 		"-version":     true,
 		"-Xshare:dump": true,
@@ -45,11 +46,11 @@ func (Java) Ignore(args []string, envs []string) IgnoreType {
 	// Check simple args on builtIn list.
 	for _, v := range args {
 		if ignoreArgs[v] {
-			return IgnoreTypeBuiltinArg
+			return ignoretype.IgnoreTypeBuiltinArg
 		}
 		// don't instrument if javaagent is already there on the command line
 		if strings.HasPrefix(v, "-javaagent:") && strings.Contains(v, datadogJavaAgent) {
-			return IgnoreTypeAlreadyInstrumented
+			return ignoretype.IgnoreTypeAlreadyInstrumented
 		}
 	}
 
@@ -69,12 +70,12 @@ func (Java) Ignore(args []string, envs []string) IgnoreType {
 		name, val, _ := strings.Cut(v, "=")
 		if toolOptionEnvs[name] {
 			if strings.Contains(val, "-javaagent:") && strings.Contains(val, datadogJavaAgent) {
-				return IgnoreTypeAlreadyInstrumented
+				return ignoretype.IgnoreTypeAlreadyInstrumented
 			}
 		}
 	}
 
-	return IgnoreTypeNone
+	return ignoretype.IgnoreTypeNone
 }
 
 const datadogJavaAgent = "dd-java-agent.jar"

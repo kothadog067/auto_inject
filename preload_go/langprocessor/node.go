@@ -11,6 +11,7 @@ import (
 
 	"go.uber.org/zap"
 
+	"github.com/datadog/preload_go/ignoretype"
 	"github.com/datadog/preload_go/reader"
 )
 
@@ -42,7 +43,7 @@ func (n Node) Match(_ string) bool {
 	return true
 }
 
-func (n Node) Ignore(args []string, envs []string) IgnoreType {
+func (n Node) Ignore(args []string, envs []string) ignoretype.IgnoreType {
 	// check package.json, see if it has dd-trace in it.
 	// first find it
 	wd := ""
@@ -55,7 +56,7 @@ func (n Node) Ignore(args []string, envs []string) IgnoreType {
 	if wd == "" {
 		// don't know the working directory, just quit
 		n.logger.Debug("unable to determine working directory, assuming injection should happen")
-		return IgnoreTypeNone
+		return ignoretype.IgnoreTypeNone
 	}
 
 	// find package.json, see if already instrumented
@@ -81,14 +82,14 @@ func (n Node) Ignore(args []string, envs []string) IgnoreType {
 		}
 		if offset != -1 {
 			_ = f.Close()
-			return IgnoreTypeAlreadyInstrumented
+			return ignoretype.IgnoreTypeAlreadyInstrumented
 		}
 		// intentionally ignoring error here
 		_ = f.Close()
-		return IgnoreTypeNone
+		return ignoretype.IgnoreTypeNone
 	}
 
-	return IgnoreTypeNone
+	return ignoretype.IgnoreTypeNone
 }
 
 const (

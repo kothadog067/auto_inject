@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/datadog/preload_go/ignoretype"
 	"github.com/hashicorp/go-version"
 
 	"go.uber.org/zap"
@@ -44,8 +45,8 @@ func (p PHP) Match(exeFile string) bool {
 	return strings.HasPrefix(baseName, "php")
 }
 
-func (*PHP) Ignore(args []string, envs []string) IgnoreType {
-	return IgnoreTypeNone
+func (*PHP) Ignore(args []string, envs []string) ignoretype.IgnoreType {
+	return ignoretype.IgnoreTypeNone
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
