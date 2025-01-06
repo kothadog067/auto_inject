@@ -182,7 +182,7 @@ func (ic InjectConfig) findInstallationLocation(
 }
 
 func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig, cl CmdlineLanguage) CommandLineEvaluator {
-	tc := telemetry.NewTelemetryClient(logger)
+	tc := telemetry.NewDefaultClient(logger)
 	var interpretors []LangProcessor
 	switch cl.Language {
 	case "python":

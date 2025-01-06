@@ -14,9 +14,9 @@ var (
 	InjectorVersion string = "unknown"
 )
 
-func NewTelemetryClient(logger *zap.Logger) Client {
+func NewDefaultClient(logger *zap.Logger) Client {
 	return NewClient(
-		TelemetryClientConfig(logger, nil),
+		NewDefaultConfig(logger, nil),
 		logger,
 		WithDefaultTags([]string{
 			fmt.Sprintf("injector_version:%s", InjectorVersion),
@@ -25,7 +25,7 @@ func NewTelemetryClient(logger *zap.Logger) Client {
 	)
 }
 
-func TelemetryClientConfig(logger *zap.Logger, url *url.URL) ClientConfig {
+func NewDefaultConfig(logger *zap.Logger, url *url.URL) ClientConfig {
 	if url == nil {
 		url = agentURLFromEnv(logger)
 	}

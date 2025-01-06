@@ -119,7 +119,7 @@ func main() {
 	case LibraryEntrypoint:
 		// If the executable name is library_entrypoint_forwarder then our job is to forward the given telemetry encoded in
 		// json and passed via arg[2] or stdin.
-		tc := telemetry.NewTelemetryClient(logger)
+		tc := telemetry.NewDefaultClient(logger)
 		err = telemetry.HandleEntryPointTelemetry(logger, tc, os.Args, bufio.NewReader(os.Stdin))
 		if err != nil {
 			logger.Error("error handling entrypoint telemetry", zap.Error(err))
