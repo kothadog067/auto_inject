@@ -11,6 +11,7 @@ import (
 
 	"github.com/datadog/preload_go"
 	"github.com/datadog/preload_go/configurablepolicies"
+	"github.com/datadog/preload_go/forwarder"
 	"github.com/datadog/preload_go/telemetry"
 )
 
@@ -120,7 +121,7 @@ func main() {
 		// If the executable name is library_entrypoint_forwarder then our job is to forward the given telemetry encoded in
 		// json and passed via arg[2] or stdin.
 		tc := telemetry.NewDefaultClient(logger)
-		err = telemetry.HandleEntryPointTelemetry(logger, tc, os.Args, bufio.NewReader(os.Stdin))
+		err = forwarder.HandleEntryPointTelemetry(logger, tc, os.Args, bufio.NewReader(os.Stdin))
 		if err != nil {
 			logger.Error("error handling entrypoint telemetry", zap.Error(err))
 			exitCode = 1
