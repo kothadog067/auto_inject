@@ -11,7 +11,7 @@ import (
 const telemetryURLPath = "/telemetry/proxy/api/v2/apmtelemetry"
 
 var (
-	InjectorVersion string = "unknown"
+	InjectorVersion = "unknown"
 )
 
 func NewDefaultClient(logger *zap.Logger) Client {
