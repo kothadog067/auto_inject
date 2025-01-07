@@ -12,14 +12,11 @@ var (
 	BinaryInstallPath    string = BaseApmPath + "/inject"
 	DebRPMBasePath       string = "/opt/datadog/apm"
 	DebRPMLibraryPath    string = DebRPMBasePath + "/library"
-	InjectorVersion      string = "unknown"
 	DatadogInstallerBase string = "/opt/datadog-packages"
 )
 
 const (
-	SocketDirectory      string = "/var/run/datadog"
-	UnixDomainSocketPath string = "/var/run/datadog/apm.socket"
-	DogstatsDSocketPath  string = "/var/run/datadog/dsd.socket"
+	SocketDirectory string = "/var/run/datadog"
 )
 
 // mergeMaps merges two maps, the values in the second map take precedence in case the same keys exist in both maps.

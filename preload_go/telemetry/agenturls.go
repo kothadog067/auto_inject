@@ -1,4 +1,4 @@
-package preload_go
+package telemetry
 
 import (
 	"net"
@@ -6,6 +6,11 @@ import (
 	"os"
 
 	"go.uber.org/zap"
+)
+
+const (
+	UnixDomainSocketPath string = "/var/run/datadog/apm.socket"
+	DogstatsDSocketPath  string = "/var/run/datadog/dsd.socket"
 )
 
 func agentURLFromEnv(logger *zap.Logger) *url.URL {

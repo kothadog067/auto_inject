@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -147,8 +146,7 @@ type InjectConfig struct {
 	InstallerPackagePath     string
 	DebRpmPackagePath        string
 	ImmediateTelemetry       bool
-	TelemetryURL             *url.URL
-	Platform                 Platform
+	Platform                 telemetry.Platform
 	ShortcutDefaultDenyLists bool
 }
 
@@ -183,28 +181,8 @@ func (ic InjectConfig) findInstallationLocation(
 	return path
 }
 
-func (ic InjectConfig) TelemetryClientConfig(logger *zap.Logger) telemetry.ClientConfig {
-	url := ic.TelemetryURL
-	if url == nil {
-		url = agentURLFromEnv(logger)
-	}
-	switch url.Scheme {
-	case "unix":
-		socketPath := url.Path
-		cleanPath := fmt.Sprintf("UDS_%s", strings.NewReplacer(":", "_", "/", "_", `\`, "_").Replace(socketPath))
-		return telemetry.ClientConfig{
-			URL:                  "http://" + cleanPath + "/telemetry/proxy/api/v2/apmtelemetry",
-			UnixDomainSocketPath: socketPath,
-		}
-	default:
-		return telemetry.ClientConfig{
-			URL: url.String() + "/telemetry/proxy/api/v2/apmtelemetry",
-		}
-	}
-}
-
 func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig, cl CmdlineLanguage) CommandLineEvaluator {
-	tc := NewTelemetryClient(logger)
+	tc := telemetry.NewDefaultClient(logger)
 	var interpretors []LangProcessor
 	switch cl.Language {
 	case "python":
@@ -263,7 +241,7 @@ func (cle CommandLineEvaluator) languageTelemetryMetrics() []telemetry.Series {
 }
 
 func (cle CommandLineEvaluator) k8sStartupTimeMetrics() []telemetry.Series {
-	if PlatformFromEnv() != PlatformK8s {
+	if telemetry.PlatformFromEnv() != telemetry.PlatformK8s {
 		return nil
 	}
 

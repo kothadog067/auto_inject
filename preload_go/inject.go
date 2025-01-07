@@ -16,6 +16,7 @@ import (
 	"github.com/hashicorp/go-version"
 
 	"github.com/datadog/preload_go/configurablepolicies"
+	"github.com/datadog/preload_go/telemetry"
 
 	"github.com/datadog/preload_go/libraryrequirements"
 	"github.com/datadog/preload_go/security"
@@ -91,9 +92,8 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 	}
 
 	injectConfig := InjectConfig{
-		TelemetryURL:         agentURLFromEnv(logger),
 		ImmediateTelemetry:   false,
-		Platform:             PlatformFromEnv(),
+		Platform:             telemetry.PlatformFromEnv(),
 		InstallerPackagePath: DatadogInstallerBase,
 		DebRpmPackagePath:    DebRPMLibraryPath,
 	}
