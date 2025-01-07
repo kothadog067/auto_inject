@@ -53,7 +53,15 @@ func (n Node) Ignore(args []string, envs []string) IgnoreType {
 	// find package.json, see if already instrumented
 	// whatever is the first package.json that we find, we use
 	// we keep checking up to the root of the file system
+	var lastWD string
 	for curWD := filepath.Clean(wd); len(curWD) > 1; curWD = filepath.Dir(curWD) {
+		// make sure we don't end up in an infinite loop if the curWD is `C:\`
+		// unlike linux where it'll be `/`
+		if lastWD == curWD {
+			break
+		}
+		lastWD = curWD
+
 		curPkgJson := curWD + string(filepath.Separator) + "package.json"
 		f, err := os.Open(curPkgJson)
 		// this error means the file isn't there, so check parent directory
