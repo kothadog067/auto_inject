@@ -39,8 +39,11 @@ endif
 TESTS_SRC = $(wildcard ./tests/*.c)
 TEST_BIN = ./tests/test_bin
 
-LIB_ENTRYPOINT = ./libinject.c
-LIB_SRC = $(filter-out  $(TESTS_SRC) $(LIB_ENTRYPOINT),$(shell find . -type f -name '*.c'))
+DEPFILES = $(shell find ./deps -type f)
+
+SRC = ./libinject.c ./telemetry.pb-c.c
+LIB_DEPS=deps/libprotobuf-c.a
+LIB_SRC = $(filter-out  $(TESTS_SRC) $(SRC) $(TELEMETRY_FILE) $(DEPFILES),$(shell find . -type f -name '*.c'))
 
 .PHONY: diagnostics all build test list-tests fmt
 
@@ -48,7 +51,7 @@ all: diagnostics test build
 
 $(TEST_BIN): $(TESTS_SRC) $(LIB_SRC)
 	@echo "[i] compiling tests into $@"
-	@gcc -o $@ $^ $(CFLAGS) $(C_BUILD_OPTIONS)
+	@gcc -o $@ -I ./deps/include $^ $(CFLAGS) $(C_BUILD_OPTIONS)
 
 test: $(TEST_BIN)
 	@echo "Running tests"
@@ -67,10 +70,17 @@ diagnostics:
 	@echo "[i] INSTALL_PATH: $(INSTALL_PATH)"
 	@echo "[i] C_BUILD_OPTIONS: $(C_BUILD_OPTIONS)"
 
-build: $(LIB_SRC) $(LIB_ENTRYPOINT)
+deps/libprotobuf-c.a:
+	make -C deps
+
+telemetry.pb-c.c: deps/libprotobuf-c.a
+	PATH="${PATH}:${PWD}/deps/protobuf-c-1.5.0/protoc-c" protoc --c_out=. telemetry.proto
+
+
+build: $(LIB_SRC) $(SRC) $(LIB_DEPS)
 	@echo ""
 	@echo -n "[i] compiling into $(SO_FILENAME): "
-	@gcc -shared -o $(SO_FILENAME) $^ $(CFLAGS) $(C_BUILD_OPTIONS)
+	gcc -shared -o $(SO_FILENAME) -I ./deps/include $^ $(CFLAGS) $(C_BUILD_OPTIONS)
 	@echo ${GREEN}DONE$(NC)
 ifneq ($(OUT_DIR),)
 	@mkdir -p $(OUT_DIR)
@@ -79,8 +89,10 @@ ifneq ($(OUT_DIR),)
 endif
 
 clean:
-	@rm -rf ./$(SO_FILENAME)
-	@rm -rf $(TEST_BIN)
+	-@rm -rf ./$(SO_FILENAME)
+	-@rm -rf $(TEST_BIN)
+	-@rm telemetry.pb-c.*
+	-@make -C deps clean
 	@echo [i] done cleaning
 
 install:

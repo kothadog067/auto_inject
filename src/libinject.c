@@ -9,14 +9,19 @@
 #include <string.h>
 #include <sys/time.h>
 #include <sys/types.h>
+#include <sys/socket.h>
+#include <sys/un.h>
 #include <unistd.h>
 #include <wait.h>
+#include <time.h>
+#include <stdbool.h>
 
 #include "dd/inject.h"
 #include "lang-jvm/jvm.h"
 #include "lang-nodejs/nodejs.h"
 #include "lang-php/php.h"
 #include "lang-python/python.h"
+#include "telemetry.pb-c.h"
 
 /*
  # Datadog LD_PRELOAD hook:
@@ -623,6 +628,53 @@ static void __attribute__((constructor)) init_datadog(void) {
     debug_println(&ctx, "disabled flag set, not injecting");
     return;
   }
+
+  // TODO: Extract this into a method that can be reused.
+  struct Datadog__Trace__Metric metric = DATADOG__TRACE__METRIC__INIT;
+  struct Datadog__Trace__Metric *metrics = &metric;
+  struct Datadog__Trace__Telemetry telemetry = DATADOG__TRACE__TELEMETRY__INIT;
+  telemetry.request_type = strdup("generate-metrics");
+  telemetry.seq_id = 1;
+  telemetry.runtime_id = strdup("unknown"); // optional?
+  telemetry.tracer_time_unix = time(NULL);
+  telemetry.payload_namespace = strdup("tracers");
+  telemetry.n_series = 1;
+  telemetry.series = &metrics;
+  // optional fields left blank
+
+  metric.metric = strdup("test");
+  metric.type = strdup("count");
+  metric.common = true;
+  // skip tags for now.
+  //metric.n_tags = 0;
+  metric.n_points = 2;
+  uint64_t points[2];
+  points[0] = 10;
+  points[1] = 1;
+  metric.points = &points[0];
+  size_t msg_size = datadog__trace__telemetry__get_packed_size(&telemetry);
+  // TODO: We should be able to do this statically.
+  uint8_t *buf = malloc(msg_size);
+  if (buf == NULL) {
+    debug_println(&ctx, "Failed to allocate buffer for telemetry.");
+    return;
+  }
+  msg_size = datadog__trace__telemetry__pack(&telemetry, buf);
+  int sockfd = socket(AF_UNIX, SOCK_DGRAM, 0);
+  if(sockfd < 0) {
+    debug_println(&ctx, "Failed to create socket for telemetry.");
+    return;
+  }
+  struct sockaddr_un dest;
+  dest.sun_family= AF_UNIX;
+  strncpy(dest.sun_path, "/var/run/datadog/telemetry.sock", sizeof (dest.sun_path) - 1);
+  ssize_t res = sendto(sockfd, buf, msg_size, 0, &dest, sizeof (dest));
+  if (res == -1) {
+    debug_println(&ctx, "Failed to send telemetry");
+    return;
+  }
+
+
 
   // If we have to re-execute with execv, then we set this variable
   // to the pid of the current process. Check here to avoid recursion
