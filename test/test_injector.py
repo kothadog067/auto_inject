@@ -308,6 +308,7 @@ dup2
 environ
 execv
 exit
+fcntl
 fork
 fprintf
 fputc
@@ -330,10 +331,13 @@ strchr
 strcmp
 strdup
 strerror
+strlen
 strtol
+syscall
 sysconf
 unsetenv
 waitpid
+write
 """
     )
 

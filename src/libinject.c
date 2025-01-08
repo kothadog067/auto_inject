@@ -1,3 +1,42 @@
+/**
+ * This code will potentially be loaded and run in all processes a
+ * hundred thousand hosts.
+ *
+ * We need to be extra carreful to not introduce or vulnerabilities
+ * or bugs. To ensure safety, we need to enforce a few rules:
+ *
+ * ## 1. Sybmol visibility:
+ *
+ * Since we are using LD_PRELOAD, we need to make sure the flag `-fvisibility=hidden` is set in the
+ * Makefile - this will ensure no exported symbols will 'hijack' other symbols. In case we do want
+ * to hijack\hook a symbol we can explicitly change the symbol's visibility to `default` by adding
+ * the following `__attribute__((visibility("default")))`
+ *
+ * ## 2. Memory Safety:
+ *
+ * C arrays are dangerous because of out-of-bound access.
+ *
+ * - We should restrict the use of null-terminated char* as much as possible.
+ *
+ * - All arrays passed as parameters or returned should have an extra size_t
+ *   length parameter attached.
+ *
+ * - All indexing should either:
+ *   (1) have a check for the array length associated,
+ *                        - or -
+ *   (2) have a comment explaining why this is valid.
+ *
+ * ## 3. Error Handling:
+ *
+ * Obviously, not handling errors correctly causees logic bugs and unexpected
+ * behaviours.
+ *
+ * - All functions producing errors that need to be handled should take a
+ *   `ctx_x *ctx` as a first parameter.
+ *
+ * - Every time a function uses `ctx_x *ctx`, we must check the error flag.
+ */
+
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <errno.h>
@@ -13,38 +52,13 @@
 #include <wait.h>
 
 #include "dd/inject.h"
+#include "dd/memfd.h"
+
 #include "lang/dotnet/dotnet.h"
 #include "lang/jvm/jvm.h"
 #include "lang/nodejs/nodejs.h"
 #include "lang/php/php.h"
 #include "lang/python/python.h"
-/*
- # Datadog LD_PRELOAD hook:
-
- This code will potentially be loaded and run in all processes of hundred thousand hosts, so
- we need to be extra carreful to not introduce or vulnerability or bugs.
- To ensure safety we need to enforce a few rules:
-
- ## Symbol visibility:
- Since we use LD_PRELOAD, any visible symbol will overwrite similarly named symbols in
- customer applications.
-\ * All functions defined  should be marked as static
-
- ## Memory safety:
- C arrays are dangerous because of out-of-bound accesses.
- * We should restrict the use of null-terminated char* as much as possible
- * All arrays passed as parameters or returned should have an extra size_t length parameter attached
- * All indexing should either:
-   * Have a check for the array length associated
-   * Have a comment explaining why this is valid
-
- ## Error handling:
- Obviously, not handling errors correctlt causes logic bugs and unexpected behaviours.
- * All functions producing errors that need to be hanlded should take a
-    ctx_t *ctx as first parameter
- * After all functions ctx_t *ctx, the error flag should be checked
-
-*/
 
 #define debug_print_pre(ctx)                                                                       \
   { debug_print(ctx, "[datadog_preload_hook] "); }
@@ -74,24 +88,28 @@
 #define DD_FORCE_EXECV_ENVAR "DD_INTERNAL_FORCE_EXECV"
 #define PROC_FS_EXE "/proc/self/exe"
 
+#define MEMFD_LANGUAGE_DETECT_FILENAME "dd_language_detected"
+
 #define BACKUP_ENVIRON(orig, bkp)                                                                  \
   { bkp = orig; }
 
+// clang-format off
 const language_operations *languages[] = {
-    /* as dotnet is the slowest, let's keep it last :) */
-    &python_operations, &nodejs_operations, &jvm_operations, &php_operations, &dotnet_operations
+    &python_operations,
+    &nodejs_operations,
+    &jvm_operations,
+    &php_operations,
+    &dotnet_operations // as dotnet is the slowest, let's keep it last :)
 };
+// clang-format on
 
 extern char **environ;
 char **environ_bkp;
 
 typedef struct ctx_t {
-  // debug flag
-  int is_debug;
-  // error flag, not zero if we encountered an error
-  int is_error;
-  // A static string describing the error.
-  const char *error;
+  int is_debug;       // debug flag
+  int is_error;       // error flag, not zero if we encountered an error
+  const char *error;  // a static string describing the error
 } ctx_t;
 
 typedef struct args {
@@ -186,6 +204,12 @@ static void populate_args(ctx_t *ctx) {
 static void debug_print_args(ctx_t *ctx) {
   for (size_t i = 0; i < ctx_args.argc; i++) {
     debug_println(ctx, "argv[%lu]: '%s'\n", i, ctx_args.argv[i]);
+  }
+}
+
+static void publish_language_to_memfd(ctx_t *ctx, const char *language) {
+  if (write_data_to_memfd(MEMFD_LANGUAGE_DETECT_FILENAME, language) < 0) {
+    debug_println(ctx, "error writing language to memfd")
   }
 }
 
@@ -426,6 +450,7 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
     if (languages[ix]->get_version_string((char *)&version, sizeof(version))) {
       debug_println(ctx, "%s version: %s", languages[ix]->codename, version);
       language = languages[ix]->codename;
+      publish_language_to_memfd(ctx, language);
       break;
     }
   }
@@ -462,6 +487,7 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
     // If we reach there we failed the execve.
     exit(1);
   }
+
   spawn_do_parent(ctx, process_out, pipes, child_pid);
 }
 
@@ -553,6 +579,7 @@ static int parse_and_set_envs(ctx_t *ctx, buf_t buf) {
   if (ctx->is_error) {
     return 0;
   }
+
   for (u_int64_t i = 0; i < array_len; i++) {
     buf_t key_buf = {0};
     buf_t value_buf = {0};
@@ -671,7 +698,7 @@ static void __attribute__((constructor)) init_datadog(void) {
         return;
       }
     } else {
-      debug_println(&ctx, "we couldn't get the original envp pointer, so we skip re-exec ourself");
+      debug_println(&ctx, "we couldn't get the original envp pointer, skip re-exec");
     }
   }
 }

@@ -5,10 +5,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include <dd/attrs.h>
 #include <dd/version.h>
-
-#define EXTERN_WEAK extern __attribute__((weak))
-#define UNUSED __attribute__((unused))
 
 // Implements a shim for strncpy_s which is C11
 // This function aways terminates dst with a null char.
