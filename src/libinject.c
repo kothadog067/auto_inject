@@ -7,6 +7,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
+#include <sys/syscall.h>
 #include <sys/time.h>
 #include <sys/types.h>
 #include <unistd.h>
@@ -73,6 +75,8 @@
 
 #define DD_FORCE_EXECV_ENVAR "DD_INTERNAL_FORCE_EXECV"
 #define PROC_FS_EXE "/proc/self/exe"
+
+#define MEMFD_LANGUAGE_DETECT_FILENAME "dd_language"
 
 #define BACKUP_ENVIRON(orig, bkp)                                                                  \
   { bkp = orig; }
@@ -187,6 +191,37 @@ static void debug_print_args(ctx_t *ctx) {
   for (size_t i = 0; i < ctx_args.argc; i++) {
     debug_println(ctx, "argv[%lu]: '%s'\n", i, ctx_args.argv[i]);
   }
+}
+
+// to support old libc versions that does not implement the memfd_create syscall wrapper
+EXTERN_WEAK int memfd_create(const char *name, unsigned int flags)
+{
+    return (int)(syscall(SYS_memfd_create, name, flags));
+}
+
+static void publish_language_to_memfd(ctx_t *ctx, const char* language) {
+    int fd = memfd_create(MEMFD_LANGUAGE_DETECT_FILENAME, MFD_ALLOW_SEALING | MFD_CLOEXEC);
+    if (fd < 0) {
+        // log error
+        ctx->is_error = 1;
+        ctx->error = "failed to create memfd";
+    }
+
+    // write the language to the file
+    if (write(fd, language, strlen(language)) < 0) {
+        // log error
+        close(fd);
+        ctx->is_error = 1;
+        ctx->error = "failed to write to memfd file";
+    }
+
+    // seal this file (don't allow further writes)
+    if (fcntl(fd, F_ADD_SEALS, F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_WRITE) < 0) {
+        // log error
+        close(fd);
+        ctx->is_error = 1;
+        ctx->error = "failed to add seals to memfd file";
+    }
 }
 
 // str should be null terminated
@@ -423,6 +458,7 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
     }
 
     debug_println(ctx, "Detected languge: %s", languages[ix]->codename);
+    publish_language_to_memfd(ctx, languages[ix]->codename);
     if (languages[ix]->get_version_string((char *)&version, sizeof(version))) {
       debug_println(ctx, "%s version: %s", languages[ix]->codename, version);
       language = languages[ix]->codename;
