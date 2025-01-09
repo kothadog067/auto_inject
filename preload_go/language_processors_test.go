@@ -697,72 +697,75 @@ func Test_PythonLanguageSupport(t *testing.T) {
 }
 
 func Test_NodejsLanguageSupport(t *testing.T) {
-	d := t.TempDir()
-	tempDir, err := filepath.EvalSymlinks(d)
-	require.NoError(t, err)
+	t.Run("with_mjs", func(t *testing.T) {
+		d := t.TempDir()
+		tempDir, err := filepath.EvalSymlinks(d)
+		require.NoError(t, err)
 
-	dir := filepath.Join(tempDir, "datadog", "apm", "library", "nodejs", "node_modules", "dd-trace")
-	require.NoError(t, os.MkdirAll(dir, 0o755))
+		dir := filepath.Join(tempDir, "datadog", "apm", "library", "nodejs", "node_modules", "dd-trace")
+		require.NoError(t, os.MkdirAll(dir, 0o755))
 
-	require.NoError(t, os.WriteFile(
-		filepath.Join(dir, "initialize.mjs"),
-		[]byte("hi"),
-		os.ModePerm,
-	))
+		require.NoError(t, os.WriteFile(
+			filepath.Join(dir, "initialize.mjs"),
+			[]byte("hi"),
+			os.ModePerm,
+		))
 
-	ic := InjectConfig{
-		DebRpmPackagePath: filepath.Join(tempDir, "datadog", "apm", "library"),
-	}
+		ic := InjectConfig{
+			DebRpmPackagePath: filepath.Join(tempDir, "datadog", "apm", "library"),
+		}
 
-	n := Node{
-		logger: zap.NewNop(),
-		ic:     ic,
-	}
+		n := Node{
+			logger: zap.NewNop(),
+			ic:     ic,
+		}
 
-	var (
-		envRequireJS = fmt.Sprintf("--require %s", filepath.Join(n.InstallationLocation(), nodeInitJS))
-		envImportMJS = fmt.Sprintf("--import %s", filepath.Join(n.InstallationLocation(), nodeInitializeMJS))
-		envLoaderMJS = fmt.Sprintf("--loader %s", filepath.Join(n.InstallationLocation(), nodeInitializeMJS))
-	)
-	data := []struct {
-		name            string
-		cmdlineLanguage CmdlineLanguage
-		env             []string
-		out             []EnvVar
-	}{
-		{
-			name: "empty env",
-			out:  []EnvVar{{Key: "NODE_OPTIONS", Value: envRequireJS}},
-		},
-		{
-			name:            "cmdline parser v20.6.0",
-			cmdlineLanguage: CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.6.0"))},
-			out:             []EnvVar{{Key: "NODE_OPTIONS", Value: envImportMJS}},
-		},
-		{
-			name:            "cmdline parser v20.0.0",
-			cmdlineLanguage: CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.0.0"))},
-			out:             []EnvVar{{Key: "NODE_OPTIONS", Value: envLoaderMJS}},
-		},
-		{
-			name:            "cmdline parser v15.0.0",
-			cmdlineLanguage: CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("15.0.0"))},
-			out:             []EnvVar{{Key: "NODE_OPTIONS", Value: envRequireJS}},
-		},
-		{
-			name: "existing ruby opt",
-			env:  []string{"NODE_OPTIONS=--max-old-space-size=4096"},
-			out:  []EnvVar{{Key: "NODE_OPTIONS", Value: "--max-old-space-size=4096 " + envRequireJS}},
-		},
-	}
-	for _, d := range data {
-		t.Run(d.name, func(t *testing.T) {
-			result, _ := n.LanguageSupport(ProcessInfo{Envs: d.env, CmdlineLanguage: d.cmdlineLanguage})
-			if diff := cmp.Diff(result, d.out); diff != "" {
-				t.Error(diff)
-			}
-		})
-	}
+		var (
+			envRequireJS = fmt.Sprintf("--require %s", filepath.Join(n.InstallationLocation(), nodeInitJS))
+			envImportMJS = fmt.Sprintf("--import %s", filepath.Join(n.InstallationLocation(), nodeInitializeMJS))
+			envLoaderMJS = fmt.Sprintf("--loader %s", filepath.Join(n.InstallationLocation(), nodeInitializeMJS))
+		)
+
+		data := []struct {
+			name            string
+			cmdlineLanguage CmdlineLanguage
+			env             []string
+			out             []EnvVar
+		}{
+			{
+				name: "empty env",
+				out:  []EnvVar{{Key: "NODE_OPTIONS", Value: envRequireJS}},
+			},
+			{
+				name:            "cmdline parser v20.6.0",
+				cmdlineLanguage: CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.6.0"))},
+				out:             []EnvVar{{Key: "NODE_OPTIONS", Value: envImportMJS}},
+			},
+			{
+				name:            "cmdline parser v20.0.0",
+				cmdlineLanguage: CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.0.0"))},
+				out:             []EnvVar{{Key: "NODE_OPTIONS", Value: envLoaderMJS}},
+			},
+			{
+				name:            "cmdline parser v15.0.0",
+				cmdlineLanguage: CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("15.0.0"))},
+				out:             []EnvVar{{Key: "NODE_OPTIONS", Value: envRequireJS}},
+			},
+			{
+				name: "existing ruby opt",
+				env:  []string{"NODE_OPTIONS=--max-old-space-size=4096"},
+				out:  []EnvVar{{Key: "NODE_OPTIONS", Value: "--max-old-space-size=4096 " + envRequireJS}},
+			},
+		}
+		for _, d := range data {
+			t.Run(d.name, func(t *testing.T) {
+				result, _ := n.LanguageSupport(ProcessInfo{Envs: d.env, CmdlineLanguage: d.cmdlineLanguage})
+				if diff := cmp.Diff(result, d.out); diff != "" {
+					t.Error(diff)
+				}
+			})
+		}
+	})
 }
 
 func Test_RubyLanguageSupport(t *testing.T) {
