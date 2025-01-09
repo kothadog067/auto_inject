@@ -112,6 +112,11 @@ deploy_to_reliability_env:
   rules:
     - when: never
 
+# disable requirements_json_test because its only defined for client libs
+requirements_json_test:
+  rules:
+    - when: never
+
 integration-test:
   tags: [ "runner:docker" ]
   image: $DOCKER_REGISTRY/docker:24.0.5
