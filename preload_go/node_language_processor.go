@@ -91,11 +91,6 @@ func (n Node) Ignore(args []string, envs []string) IgnoreType {
 	return IgnoreTypeNone
 }
 
-const (
-	nodeInitJS        = "/node_modules/dd-trace/init.js"
-	nodeInitializeMJS = "/node_modules/dd-trace/initialize.mjs"
-)
-
 // InstallationLocation returns the location where the tracer library
 // is installed on the host file system
 func (n *Node) InstallationLocation() string {
@@ -110,40 +105,67 @@ func (n *Node) InstallationLocation() string {
 }
 
 func (n Node) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
-	location := n.InstallationLocation()
+	var (
+		support    = n.optsSupport(pi)
+		location   = n.InstallationLocation()
+		jsLocation string
+	)
 
-	// according to INPLAT-136
-	if pi.CmdlineLanguage.Version != nil {
-
-		// v >= 20.6.0
-		if pi.CmdlineLanguage.Version.GreaterThanOrEqual(version.Must(version.NewVersion("20.6.0"))) {
-			return mergedEnvVars(pi.Envs, []envValMerge{
-				{
-					Name: "NODE_OPTIONS",
-					Val:  fmt.Sprintf("--import %s", filepath.Join(location, nodeInitializeMJS)),
-					Sep:  " ",
-				},
-			})
-		}
-
-		// 20.6.0 > v >= 16.0.0
-		if pi.CmdlineLanguage.Version.LessThan(version.Must(version.NewVersion("20.6.0"))) && pi.CmdlineLanguage.Version.GreaterThanOrEqual(version.Must(version.NewVersion("16.0.0"))) {
-			return mergedEnvVars(pi.Envs, []envValMerge{
-				{
-					Name: "NODE_OPTIONS",
-					Val:  fmt.Sprintf("--loader %s", filepath.Join(location, nodeInitializeMJS)),
-					Sep:  " ",
-				},
-			})
+	if support != nil {
+		jsLocation = filepath.Join(location, support.Path)
+		if !fileExists(jsLocation) {
+			n.logger.Debug("path for init js does not exist, will fallback", zap.String("path", jsLocation))
+			support = nil
 		}
 	}
 
-	// v < 16.0.0 or no language cmdline args
+	if support == nil {
+		support = &fallbackNodeOptionsSupport
+		jsLocation = filepath.Join(location, support.Path)
+		n.logger.Debug("using fallback path", zap.String("path", jsLocation))
+	}
+
 	return mergedEnvVars(pi.Envs, []envValMerge{
 		{
 			Name: "NODE_OPTIONS",
-			Val:  fmt.Sprintf("--require %s", filepath.Join(location, nodeInitJS)),
+			Val:  fmt.Sprintf("%s %s", support.Key, jsLocation),
 			Sep:  " ",
 		},
 	})
+}
+
+func (n Node) optsSupport(pi ProcessInfo) *nodeOptionsSupport {
+	langVersion := pi.CmdlineLanguage.Version
+
+	if langVersion != nil {
+		if langVersion.GreaterThanOrEqual(nodeVersion20_6_0) {
+			return &moduleSupportedWithImportNodeSupport
+		}
+		if langVersion.GreaterThanOrEqual(nodeVersion16_0_0) {
+			return &moduleSupportedWithLoaderNodeSupport
+		}
+	}
+
+	return nil
+}
+
+const (
+	nodeInitJS        = "/node_modules/dd-trace/init.js"
+	nodeInitializeMJS = "/node_modules/dd-trace/initialize.mjs"
+)
+
+var (
+	nodeVersion16_0_0 = version.Must(version.NewVersion("16.0.0"))
+	nodeVersion20_6_0 = version.Must(version.NewVersion("20.6.0"))
+)
+
+var (
+	fallbackNodeOptionsSupport           = nodeOptionsSupport{Key: "--require", Path: nodeInitJS}
+	moduleSupportedWithImportNodeSupport = nodeOptionsSupport{Key: "--import", Path: nodeInitializeMJS}
+	moduleSupportedWithLoaderNodeSupport = nodeOptionsSupport{Key: "--loader", Path: nodeInitializeMJS}
+)
+
+type nodeOptionsSupport struct {
+	Key  string
+	Path string
 }
