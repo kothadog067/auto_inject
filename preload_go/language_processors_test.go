@@ -766,6 +766,66 @@ func Test_NodejsLanguageSupport(t *testing.T) {
 			})
 		}
 	})
+
+	t.Run("missing_mjs", func(t *testing.T) { // INPLAT-425
+		d := t.TempDir()
+		tempDir, err := filepath.EvalSymlinks(d)
+		require.NoError(t, err)
+
+		dir := filepath.Join(tempDir, "datadog", "apm", "library", "nodejs", "node_modules", "dd-trace")
+		require.NoError(t, os.MkdirAll(dir, 0o755))
+
+		ic := InjectConfig{
+			DebRpmPackagePath: filepath.Join(tempDir, "datadog", "apm", "library"),
+		}
+
+		n := Node{
+			logger: zap.NewNop(),
+			ic:     ic,
+		}
+
+		envRequireJS := fmt.Sprintf("--require %s", filepath.Join(n.InstallationLocation(), nodeInitJS))
+
+		data := []struct {
+			name            string
+			cmdlineLanguage CmdlineLanguage
+			env             []string
+			out             []EnvVar
+		}{
+			{
+				name: "empty env",
+				out:  []EnvVar{{Key: "NODE_OPTIONS", Value: envRequireJS}},
+			},
+			{
+				name:            "cmdline parser v20.6.0",
+				cmdlineLanguage: CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.6.0"))},
+				out:             []EnvVar{{Key: "NODE_OPTIONS", Value: envRequireJS}},
+			},
+			{
+				name:            "cmdline parser v20.0.0",
+				cmdlineLanguage: CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.0.0"))},
+				out:             []EnvVar{{Key: "NODE_OPTIONS", Value: envRequireJS}},
+			},
+			{
+				name:            "cmdline parser v15.0.0",
+				cmdlineLanguage: CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("15.0.0"))},
+				out:             []EnvVar{{Key: "NODE_OPTIONS", Value: envRequireJS}},
+			},
+			{
+				name: "existing ruby opt",
+				env:  []string{"NODE_OPTIONS=--max-old-space-size=4096"},
+				out:  []EnvVar{{Key: "NODE_OPTIONS", Value: "--max-old-space-size=4096 " + envRequireJS}},
+			},
+		}
+		for _, d := range data {
+			t.Run(d.name, func(t *testing.T) {
+				result, _ := n.LanguageSupport(ProcessInfo{Envs: d.env, CmdlineLanguage: d.cmdlineLanguage})
+				if diff := cmp.Diff(result, d.out); diff != "" {
+					t.Error(diff)
+				}
+			})
+		}
+	})
 }
 
 func Test_RubyLanguageSupport(t *testing.T) {
