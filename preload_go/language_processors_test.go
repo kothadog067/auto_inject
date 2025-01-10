@@ -38,7 +38,6 @@ func Test_LangPanics(t *testing.T) {
 			}()
 
 			_ = p.Ignore(nil, nil)
-
 		})
 	}
 }
@@ -89,7 +88,7 @@ func TestMatchDotNetBinary(t *testing.T) {
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			file := filepath.Join(testDir, d.file)
-			err := os.WriteFile(file, []byte(d.fileContent), 0644)
+			err := os.WriteFile(file, []byte(d.fileContent), 0o644)
 			require.NoError(t, err)
 
 			result := bpj.Match(file)
@@ -238,6 +237,7 @@ func TestIgnoreNodejs(t *testing.T) {
 		})
 	}
 }
+
 func TestIgnoreRuby(t *testing.T) {
 	bpj := Ruby{logger: zap.NewNop()}
 	data := []struct {
@@ -375,7 +375,7 @@ func Test_mergedEnvVars(t *testing.T) {
 					Sep:  ":",
 				},
 			},
-			result: []EnvVar{EnvVar{Key: "FOO", Value: "BAR:BAZ"}},
+			result: []EnvVar{{Key: "FOO", Value: "BAR:BAZ"}},
 		},
 		{
 			name: "double merge",
@@ -392,7 +392,7 @@ func Test_mergedEnvVars(t *testing.T) {
 					Sep:  ",",
 				},
 			},
-			result: []EnvVar{EnvVar{Key: "FOO", Value: "BAR:BAZ"}, EnvVar{Key: "OTHER", Value: "VAL,VAL2"}},
+			result: []EnvVar{{Key: "FOO", Value: "BAR:BAZ"}, {Key: "OTHER", Value: "VAL,VAL2"}},
 		},
 		{
 			name: "val too long",
@@ -417,7 +417,7 @@ func Test_mergedEnvVars(t *testing.T) {
 					Prepend: true,
 				},
 			},
-			result: []EnvVar{EnvVar{Key: "FOO", Value: "BAZ:BAR"}},
+			result: []EnvVar{{Key: "FOO", Value: "BAZ:BAR"}},
 		},
 		{
 			name: "double merge prepend",
@@ -436,7 +436,7 @@ func Test_mergedEnvVars(t *testing.T) {
 					Prepend: true,
 				},
 			},
-			result: []EnvVar{EnvVar{Key: "FOO", Value: "BAZ:BAR"}, EnvVar{Key: "OTHER", Value: "VAL2,VAL"}},
+			result: []EnvVar{{Key: "FOO", Value: "BAZ:BAR"}, {Key: "OTHER", Value: "VAL2,VAL"}},
 		},
 		{
 			name: "double merge mixed prepend",
@@ -455,7 +455,7 @@ func Test_mergedEnvVars(t *testing.T) {
 					Prepend: false,
 				},
 			},
-			result: []EnvVar{EnvVar{Key: "FOO", Value: "BAZ:BAR"}, EnvVar{Key: "OTHER", Value: "VAL,VAL2"}},
+			result: []EnvVar{{Key: "FOO", Value: "BAZ:BAR"}, {Key: "OTHER", Value: "VAL,VAL2"}},
 		},
 		{
 			name: "val too long prepend",
@@ -482,7 +482,6 @@ func Test_mergedEnvVars(t *testing.T) {
 			assert.NoError(t, err)
 			assert.ElementsMatch(t, d.result, result)
 		})
-
 	}
 }
 
@@ -664,7 +663,7 @@ func Test_PythonLanguageSupport(t *testing.T) {
 			env: []string{
 				"PYTHONPATH=/some/path",
 			},
-			out:     []EnvVar{EnvVar{Key: "PYTHONPATH", Value: "/some/path:" + pyPath}},
+			out:     []EnvVar{{Key: "PYTHONPATH", Value: "/some/path:" + pyPath}},
 			version: version.Must(version.NewVersion("3.7.0")),
 		},
 		{
@@ -697,10 +696,41 @@ func Test_PythonLanguageSupport(t *testing.T) {
 	}
 }
 
-func Test_NodejsLanguageSupport(t *testing.T) {
-	ic := InjectConfig{InstallerPackagePath: os.TempDir()}
+// testNodeLanguageSupport checks for two scenarios here, whether or not we haveINPLAT-425
+func testNodeLanguageSupport(t *testing.T, fsHasInitializeMJS bool) {
+	t.Helper()
+	d := t.TempDir()
+	tempDir, err := filepath.EvalSymlinks(d)
+	require.NoError(t, err)
+
+	dir := filepath.Join(tempDir, "datadog", "apm", "library", "nodejs", "node_modules", "dd-trace")
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+
+	if fsHasInitializeMJS {
+		require.NoError(t, os.WriteFile(
+			filepath.Join(dir, "initialize.mjs"),
+			[]byte("hi"),
+			os.ModePerm,
+		))
+	}
+
+	ic := InjectConfig{DebRpmPackagePath: filepath.Join(tempDir, "datadog", "apm", "library")}
 	n := Node{logger: zap.NewNop(), ic: ic}
-	envVal := fmt.Sprintf("--require %s", filepath.Join(n.InstallationLocation(), nodeInitJS))
+
+	var (
+		envRequireJS = fmt.Sprintf("--require %s", filepath.Join(n.InstallationLocation(), nodeInitJS))
+		envImportMJS = fmt.Sprintf("--import %s", filepath.Join(n.InstallationLocation(), nodeInitializeMJS))
+		envLoaderMJS = fmt.Sprintf("--loader %s", filepath.Join(n.InstallationLocation(), nodeInitializeMJS))
+
+		loader = func(n string) string {
+			if !fsHasInitializeMJS {
+				return envRequireJS
+			}
+
+			return n
+		}
+	)
+
 	data := []struct {
 		name            string
 		cmdlineLanguage CmdlineLanguage
@@ -709,33 +739,27 @@ func Test_NodejsLanguageSupport(t *testing.T) {
 	}{
 		{
 			name: "empty env",
-			env:  []string{},
-			out:  []EnvVar{EnvVar{Key: "NODE_OPTIONS", Value: envVal}},
+			out:  []EnvVar{{Key: "NODE_OPTIONS", Value: envRequireJS}},
 		},
 		{
 			name:            "cmdline parser v20.6.0",
 			cmdlineLanguage: CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.6.0"))},
-			env:             []string{},
-			out:             []EnvVar{EnvVar{Key: "NODE_OPTIONS", Value: fmt.Sprintf("--import %s", filepath.Join(n.InstallationLocation(), nodeInitializeMJS))}},
+			out:             []EnvVar{{Key: "NODE_OPTIONS", Value: loader(envImportMJS)}},
 		},
 		{
 			name:            "cmdline parser v20.0.0",
 			cmdlineLanguage: CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.0.0"))},
-			env:             []string{},
-			out:             []EnvVar{EnvVar{Key: "NODE_OPTIONS", Value: fmt.Sprintf("--loader %s", filepath.Join(n.InstallationLocation(), nodeInitializeMJS))}},
+			out:             []EnvVar{{Key: "NODE_OPTIONS", Value: loader(envLoaderMJS)}},
 		},
 		{
 			name:            "cmdline parser v15.0.0",
 			cmdlineLanguage: CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("15.0.0"))},
-			env:             []string{},
-			out:             []EnvVar{EnvVar{Key: "NODE_OPTIONS", Value: fmt.Sprintf("--require %s", filepath.Join(n.InstallationLocation(), nodeInitJS))}},
+			out:             []EnvVar{{Key: "NODE_OPTIONS", Value: loader(envRequireJS)}},
 		},
 		{
 			name: "existing ruby opt",
-			env: []string{
-				"NODE_OPTIONS=--max-old-space-size=4096",
-			},
-			out: []EnvVar{EnvVar{Key: "NODE_OPTIONS", Value: "--max-old-space-size=4096 " + envVal}},
+			env:  []string{"NODE_OPTIONS=--max-old-space-size=4096"},
+			out:  []EnvVar{{Key: "NODE_OPTIONS", Value: "--max-old-space-size=4096 " + envRequireJS}},
 		},
 	}
 	for _, d := range data {
@@ -748,12 +772,17 @@ func Test_NodejsLanguageSupport(t *testing.T) {
 	}
 }
 
+func Test_NodejsLanguageSupport(t *testing.T) {
+	t.Run("with_mjs", func(t *testing.T) { testNodeLanguageSupport(t, true) })
+	t.Run("missing_mjs", func(t *testing.T) { testNodeLanguageSupport(t, false) })
+}
+
 func Test_RubyLanguageSupport(t *testing.T) {
 	installerBasePath := os.TempDir()
 	packageDir := filepath.Join(installerBasePath, "datadog-apm-library-ruby", "stable")
-	err := os.MkdirAll(packageDir, 0755)
+	err := os.MkdirAll(packageDir, 0o755)
 	assert.NoError(t, err)
-	err = os.WriteFile(filepath.Join(packageDir, "host_inject.rb"), []byte("aaaaaa"), 0644)
+	err = os.WriteFile(filepath.Join(packageDir, "host_inject.rb"), []byte("aaaaaa"), 0o644)
 	assert.NoError(t, err)
 	ic := InjectConfig{InstallerPackagePath: installerBasePath}
 
@@ -771,13 +800,13 @@ func Test_RubyLanguageSupport(t *testing.T) {
 			name:             "empty env",
 			env:              []string{},
 			withInjectorFile: true,
-			out:              []EnvVar{EnvVar{Key: "RUBYOPT", Value: fmt.Sprintf("-r%s/host_inject", location)}},
+			out:              []EnvVar{{Key: "RUBYOPT", Value: fmt.Sprintf("-r%s/host_inject", location)}},
 		},
 		{
 			name:             "existing ruby opt",
 			env:              []string{"RUBYOPT=-W0"},
 			withInjectorFile: true,
-			out:              []EnvVar{EnvVar{Key: "RUBYOPT", Value: "-W0 -r" + filepath.Join(location, "host_inject")}},
+			out:              []EnvVar{{Key: "RUBYOPT", Value: "-W0 -r" + filepath.Join(location, "host_inject")}},
 		},
 	}
 
@@ -990,12 +1019,14 @@ func Test_DotnetCoreCLR(t *testing.T) {
 				InstallationLocation: d.il,
 				OS:                   d.os,
 				Libc:                 d.libc,
-				Arch:                 d.arch})
+				Arch:                 d.arch,
+			})
 			assert.Equal(t, d.err, err)
 			assert.Equal(t, d.res, res)
 		})
 	}
 }
+
 func Test_DotnetCoreLdPreload(t *testing.T) {
 	data := []struct {
 		name    string
@@ -1132,7 +1163,8 @@ func Test_DotnetCoreLdPreload(t *testing.T) {
 				InstallationLocation: d.il,
 				OS:                   d.os,
 				Libc:                 d.libc,
-				Arch:                 d.arch})
+				Arch:                 d.arch,
+			})
 			assert.Equal(t, d.res, res)
 		})
 	}
@@ -1140,13 +1172,13 @@ func Test_DotnetCoreLdPreload(t *testing.T) {
 
 func TestInstallerInstallationLocation(t *testing.T) {
 	tempDir := t.TempDir()
-	err := os.MkdirAll(filepath.Join(tempDir, "datadog-apm-library-java", "0.0.1"), 0755)
+	err := os.MkdirAll(filepath.Join(tempDir, "datadog-apm-library-java", "0.0.1"), 0o755)
 	assert.NoError(t, err)
-	err = os.WriteFile(filepath.Join(tempDir, "datadog-apm-library-java", "0.0.1", "dd-java-agent.jar"), []byte("test"), 0644)
+	err = os.WriteFile(filepath.Join(tempDir, "datadog-apm-library-java", "0.0.1", "dd-java-agent.jar"), []byte("test"), 0o644)
 	assert.NoError(t, err)
-	err = os.MkdirAll(filepath.Join(tempDir, "datadog-apm-library-java", "0.0.2"), 0755)
+	err = os.MkdirAll(filepath.Join(tempDir, "datadog-apm-library-java", "0.0.2"), 0o755)
 	assert.NoError(t, err)
-	err = os.WriteFile(filepath.Join(tempDir, "datadog-apm-library-java", "0.0.2", "dd-java-agent.jar"), []byte("test"), 0644)
+	err = os.WriteFile(filepath.Join(tempDir, "datadog-apm-library-java", "0.0.2", "dd-java-agent.jar"), []byte("test"), 0o644)
 	assert.NoError(t, err)
 
 	// tmpdir may be symlinked

@@ -40,9 +40,7 @@ type TestLangProcessor struct {
 	LanguageSupportError bool
 }
 
-var (
-	ErrTLP = errors.New("error")
-)
+var ErrTLP = errors.New("error")
 
 func (t TestLangProcessor) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 	if t.LanguageSupportError {
@@ -237,7 +235,8 @@ func TestProcessor_Node(t *testing.T) {
 	tempDir := t.TempDir()
 	resolvedTempDir, err := filepath.EvalSymlinks(tempDir)
 	require.NoError(t, err)
-	require.NoError(t, os.MkdirAll(filepath.Join(resolvedTempDir, "datadog-apm-library-js", "experiment", "node_modules", "dd-trace", "init.js"), 0755))
+	require.NoError(t, os.MkdirAll(filepath.Join(resolvedTempDir, "datadog-apm-library-js", "experiment", "node_modules", "dd-trace", "init.js"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(resolvedTempDir, "datadog-apm-library-js", "experiment", "node_modules", "dd-trace", "initialize.mjs"), 0o755))
 
 	ic := InjectConfig{
 		ImmediateTelemetry:   true,
@@ -321,7 +320,7 @@ func TestProcessor_Java(t *testing.T) {
 	resolvedTempDir, err := filepath.EvalSymlinks(tempDir)
 	require.NoError(t, err)
 	javaPath := filepath.Join(resolvedTempDir, "datadog-apm-library-java", "experiment", "dd-java-agent.jar")
-	require.NoError(t, os.MkdirAll(javaPath, 0755))
+	require.NoError(t, os.MkdirAll(javaPath, 0o755))
 
 	ic := InjectConfig{
 		ImmediateTelemetry:   true,
@@ -483,8 +482,8 @@ func TestProcessor(t *testing.T) {
 	javaPath := filepath.Join(resolvedTempDir, "datadog-apm-library-java", "experiment", "dd-java-agent.jar")
 	dotnetPath := filepath.Join(resolvedTempDir, "datadog-apm-library-dotnet", "experiment", "Datadog.Trace.ClrProfiler.Native.so")
 	dotnetHome := filepath.Join(resolvedTempDir, "datadog-apm-library-dotnet", "experiment")
-	require.NoError(t, os.MkdirAll(javaPath, 0755))
-	require.NoError(t, os.MkdirAll(dotnetPath, 0755))
+	require.NoError(t, os.MkdirAll(javaPath, 0o755))
+	require.NoError(t, os.MkdirAll(dotnetPath, 0o755))
 	ic := InjectConfig{
 		ImmediateTelemetry:   true,
 		Platform:             telemetry.PlatformDocker,

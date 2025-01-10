@@ -1,6 +1,7 @@
 package preload_go
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -149,4 +150,9 @@ func versionForLocation(location string, logger *zap.Logger) string {
 
 func ptr[T any](t T) *T {
 	return &t
+}
+
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil || !errors.Is(err, os.ErrNotExist)
 }
