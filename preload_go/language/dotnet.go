@@ -1,4 +1,4 @@
-package preload_go
+package language
 
 import (
 	"errors"
@@ -11,12 +11,15 @@ import (
 
 	"go.uber.org/zap"
 
+	"github.com/datadog/preload_go/env"
+	"github.com/datadog/preload_go/inject"
+	"github.com/datadog/preload_go/process"
 	"github.com/datadog/preload_go/reader"
 )
 
 type DotNet struct {
 	logger *zap.Logger
-	ic     InjectConfig
+	ic     inject.Config
 
 	location *string
 }
@@ -131,7 +134,7 @@ const dotnetSO = "Datadog.Trace.ClrProfiler.Native.so"
 // library is installed on the host file system.
 func (d *DotNet) InstallationLocation() string {
 	if d.location == nil {
-		d.location = ptr(d.ic.findInstallationLocation(
+		d.location = ptr(d.ic.FindInstallationLocation(
 			d.logger,
 			"datadog-apm-library-dotnet", dotnetSO,
 			"dotnet",
@@ -229,7 +232,7 @@ func dotNetCoreLdPreloadPath(env DotNetCoreEnvironmentInfo) string {
 	return filepath.Join(env.InstallationLocation, "continuousprofiler", "Datadog.Linux.ApiWrapper.x64.so")
 }
 
-func (d *DotNet) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
+func (d *DotNet) LanguageSupport(pi process.Process) ([]env.Var, error) {
 	libc := "glibc"
 	if pi.Libc.IsMusl() {
 		libc = "musl"
@@ -255,7 +258,7 @@ func (d *DotNet) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 		return nil, err
 	}
 
-	envVars := []EnvVar{
+	envVars := []env.Var{
 		{Key: "DD_DOTNET_TRACER_HOME", Value: location},
 		{Key: "CORECLR_ENABLE_PROFILING", Value: "1"},
 		{Key: "CORECLR_PROFILER", Value: "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}"},
@@ -269,7 +272,7 @@ func (d *DotNet) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 		return envVars, nil
 	}
 
-	merged, err := mergedEnvVars(pi.Envs, []envValMerge{
+	merged, err := env.Merged(pi.Envs, []env.ValMerge{
 		{
 			Name:   "LD_PRELOAD",
 			Val:    ldPreloadPath,

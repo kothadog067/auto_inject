@@ -1,16 +1,20 @@
-package preload_go
+package language
 
 import (
 	"fmt"
 	"path/filepath"
 	"strings"
 
+	"github.com/datadog/preload_go/env"
+	"github.com/datadog/preload_go/inject"
+	"github.com/datadog/preload_go/process"
+
 	"go.uber.org/zap"
 )
 
 type Java struct {
 	logger *zap.Logger
-	ic     InjectConfig
+	ic     inject.Config
 
 	location *string
 }
@@ -74,7 +78,7 @@ const datadogJavaAgent = "dd-java-agent.jar"
 // InstallationLocation returns the location where the tracer library is installed on the host file system
 func (j *Java) InstallationLocation() string {
 	if j.location == nil {
-		j.location = ptr(j.ic.findInstallationLocation(
+		j.location = ptr(j.ic.FindInstallationLocation(
 			j.logger,
 			"datadog-apm-library-java", datadogJavaAgent,
 			"java",
@@ -84,9 +88,9 @@ func (j *Java) InstallationLocation() string {
 	return *j.location
 }
 
-func (j *Java) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
+func (j *Java) LanguageSupport(pi process.Process) ([]env.Var, error) {
 	location := j.InstallationLocation()
-	envVars, err := mergedEnvVars(pi.Envs, []envValMerge{
+	envVars, err := env.Merged(pi.Envs, []env.ValMerge{
 		{
 			Name: "JAVA_TOOL_OPTIONS",
 			// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the crash upload script

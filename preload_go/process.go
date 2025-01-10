@@ -5,131 +5,33 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
 
-	"github.com/hashicorp/go-version"
-
+	"github.com/datadog/preload_go/env"
+	"github.com/datadog/preload_go/inject"
 	"github.com/datadog/preload_go/k8s"
+	"github.com/datadog/preload_go/language"
 	"github.com/datadog/preload_go/libraryrequirements"
+	"github.com/datadog/preload_go/process"
 	"github.com/datadog/preload_go/telemetry"
 
 	"go.uber.org/zap"
 )
 
-type ProcessInfo struct {
-	FileName        string
-	Libc            libraryrequirements.LibC
-	Args            []string
-	Envs            []string
-	CmdlineLanguage CmdlineLanguage
-}
+type (
+	EnvVar        = env.Var
+	LangProcessor = language.LangProcessor
+	ProcessInfo   = process.Process
+	InjectConfig  = inject.Config
+)
 
 type ProcessInfoResult struct {
 	Found         bool
 	EnvsToUpdate  []EnvVar
 	TelemetryTags []string
 	SendTelemetry func()
-}
-
-type NoLanguageDetectedError struct {
-	Language string
-}
-
-func (nlde NoLanguageDetectedError) Error() string {
-	return "no language detected"
-}
-
-type MissingLanguageError struct {
-	Language string
-}
-
-func (mle MissingLanguageError) Error() string {
-	return fmt.Sprintf("%s: no language support found", mle.Language)
-}
-
-type SkipLanguageSupportError struct {
-	ReasonTag string
-	Reason    string
-}
-
-func (e SkipLanguageSupportError) Error() string {
-	return fmt.Sprintf("skip injection: %s", e.Reason)
-}
-
-type LanguageSupportError struct {
-	Reason error
-}
-
-func (lse LanguageSupportError) Error() string {
-	return fmt.Sprintf("error generating language support: %v", lse.Reason)
-}
-
-func (lse LanguageSupportError) Unwrap() error {
-	return lse.Reason
-}
-
-type IgnoreType int
-
-const (
-	IgnoreTypeNone IgnoreType = iota
-	IgnoreTypeNotInstalled
-	IgnoreTypeBuiltin
-	IgnoreTypeBuiltinProc
-	IgnoreTypeAlreadyInstrumented
-	IgnoreTypeNotService
-	IgnoreTypeBuiltinArg
-	IgnoreTypeLibraryRequirementsHost
-	IgnoreTypeLibraryRequirementsDeny
-)
-
-func (i IgnoreType) Reason() string {
-	return ignoreTypeReason[i]
-}
-
-func ToSnakeCase(s string) string {
-	return strings.ReplaceAll(strings.ToLower(s), " ", "_")
-}
-
-type IgnoreError struct {
-	Language string
-	Type     IgnoreType
-	Rule     string
-}
-
-type CmdlineLanguage struct {
-	Language string
-	Version  *version.Version
-}
-
-var (
-	ignoreTypeReason = map[IgnoreType]string{
-		IgnoreTypeNone:                    "",
-		IgnoreTypeNotInstalled:            "Not installed",
-		IgnoreTypeBuiltinArg:              "Argument on builtin ignore list",
-		IgnoreTypeBuiltin:                 "Builtin function",
-		IgnoreTypeBuiltinProc:             "Builtin function",
-		IgnoreTypeAlreadyInstrumented:     "Service is already instrumented",
-		IgnoreTypeNotService:              "Not a service",
-		IgnoreTypeLibraryRequirementsHost: "Unsupported host architecture combination",
-		IgnoreTypeLibraryRequirementsDeny: "Unsupported command env argument",
-	}
-
-	ignoreTypeNoTelemetry = map[IgnoreType]bool{
-		IgnoreTypeBuiltin:     true,
-		IgnoreTypeBuiltinProc: true,
-		IgnoreTypeBuiltinArg:  true,
-	}
-)
-
-func (ie IgnoreError) Error() string {
-	ignoreReason := ie.Type.Reason()
-	if ignoreReason != "" {
-		ignoreReason = ": " + ignoreReason
-	}
-	return fmt.Sprintf("skipping due to ignore rules for language %s%s", ie.Language, ignoreReason)
 }
 
 type CommandLineEvaluator struct {
@@ -142,62 +44,23 @@ type CommandLineEvaluator struct {
 	tc telemetry.Client
 }
 
-type InjectConfig struct {
-	InstallerPackagePath     string
-	DebRpmPackagePath        string
-	ImmediateTelemetry       bool
-	Platform                 telemetry.Platform
-	ShortcutDefaultDenyLists bool
-}
-
-func (ic InjectConfig) findInstallationLocation(
-	logger *zap.Logger,
-	pkgName, fileName string,
-	debPackageDirs ...string,
-) string {
-	path, err := findUpdaterInstallationLocation(
-		ic.InstallerPackagePath,
-		pkgName,
-		fileName,
-	)
-	if err == nil {
-		logger.Debug("using oci path", zap.String("path", path))
-		return path
-	}
-
-	if !os.IsNotExist(err) {
-		logger.Debug("error evaluating oci path", zap.Error(err))
-	}
-
-	for _, packagePath := range debPackageDirs {
-		path = filepath.Join(ic.DebRpmPackagePath, packagePath)
-		_, err := os.Stat(path)
-		if err == nil {
-			logger.Debug("using deb/rpm path", zap.String("path", path))
-			return path
-		}
-	}
-
-	return path
-}
-
-func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig, cl CmdlineLanguage) CommandLineEvaluator {
+func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig, cl process.CmdlineLanguage) CommandLineEvaluator {
 	tc := telemetry.NewDefaultClient(logger)
 	var interpretors []LangProcessor
 	switch cl.Language {
 	case "python":
-		interpretors = []LangProcessor{&Python{logger, ic, nil}}
+		interpretors = []LangProcessor{&language.Python{logger, ic, nil}}
 	case "nodejs":
-		interpretors = []LangProcessor{&Node{logger, ic, nil}}
+		interpretors = []LangProcessor{&language.Node{logger, ic, nil}}
 	case "jvm":
-		interpretors = []LangProcessor{&Java{logger, ic, nil}}
+		interpretors = []LangProcessor{&language.Java{logger, ic, nil}}
 	case "php":
-		interpretors = []LangProcessor{&PHP{logger, ic, nil}}
+		interpretors = []LangProcessor{&language.PHP{logger, ic, nil}}
 	default:
 		interpretors = []LangProcessor{
-			&Ruby{logger, ic, nil},
-			&PHP{logger, ic, nil}, // PHP Match() function covers case that are not detected in the preload library
-			&DotNet{logger, ic, nil},
+			&language.Ruby{logger, ic, nil},
+			&language.PHP{logger, ic, nil}, // PHP Match() function covers case that are not detected in the preload library
+			&language.DotNet{logger, ic, nil},
 		}
 	}
 
@@ -394,22 +257,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 	}, nil
 }
 
-// EnvVar is a key value pair for an environment variable
-type EnvVar struct {
-	Key   string
-	Value string
-}
-
-// EnvVarsToString converts a slice of EnvVar structs into a slice of strings in the format "key=value".
-func EnvVarsToString(envVars []EnvVar) []string {
-	result := make([]string, 0, len(envVars))
-	for _, envVar := range envVars {
-		result = append(result, fmt.Sprintf("%s=%s", envVar.Key, envVar.Value))
-	}
-	return result
-}
-
-func (cle CommandLineEvaluator) buildOutEnvp(processEnvs []string, cfgEnvs []EnvVar, runtimeInjectEnvs []EnvVar) []EnvVar {
+func (cle CommandLineEvaluator) buildOutEnvp(processEnvs []string, cfgEnvs []env.Var, runtimeInjectEnvs []env.Var) []env.Var {
 	outEnvp := make([]EnvVar, 0, len(processEnvs)+len(cfgEnvs)+len(runtimeInjectEnvs)+3)
 	outEnvp = append(outEnvp, runtimeInjectEnvs...)
 	outEnvp = append(outEnvp, EnvVar{Key: "DD_INJECTION_ENABLED", Value: "tracer"})
@@ -457,13 +305,7 @@ func mergeTags(tagsA, tagsB string) string {
 }
 
 func IsInstalled(location string) bool {
-	// check to see if path exists
-	// (or at least there is no error when stating it).
-	if _, err := os.Stat(location); err == nil {
-		return true
-	}
-
-	return false
+	return fileExists(location)
 }
 
 func overrideAndForceInjection(envars []string) bool {

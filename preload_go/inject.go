@@ -16,10 +16,11 @@ import (
 	"github.com/hashicorp/go-version"
 
 	"github.com/datadog/preload_go/configurablepolicies"
-	"github.com/datadog/preload_go/telemetry"
-
+	"github.com/datadog/preload_go/env"
 	"github.com/datadog/preload_go/libraryrequirements"
+	"github.com/datadog/preload_go/process"
 	"github.com/datadog/preload_go/security"
+	"github.com/datadog/preload_go/telemetry"
 )
 
 func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool, libcVersion string, language string, languageVersion string) error {
@@ -37,12 +38,12 @@ func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWrit
 		return fmt.Errorf("failed to get parent envs: %w", err)
 	}
 	libc := formatLibc(libcVersion)
-	var cmdlineLanguage CmdlineLanguage
+	var cmdlineLanguage process.CmdlineLanguage
 	version, err := version.NewVersion(languageVersion)
 	if err == nil {
-		cmdlineLanguage = CmdlineLanguage{Language: language, Version: version}
+		cmdlineLanguage = process.CmdlineLanguage{Language: language, Version: version}
 	} else if language == "jvm" {
-		cmdlineLanguage = CmdlineLanguage{Language: language}
+		cmdlineLanguage = process.CmdlineLanguage{Language: language}
 	}
 
 	return InjectCmd(Process{
@@ -144,7 +145,7 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 		}
 		return fmt.Errorf("error when parsing: %v", err)
 	}
-	logger.Debug("results", zap.Strings("envs", security.FilterEnvs(EnvVarsToString(updates.EnvsToUpdate))))
+	logger.Debug("results", zap.Strings("envs", security.FilterEnvs(env.ToString(updates.EnvsToUpdate))))
 
 	// write output file
 	err = writeProcessOutput(processOutputWriter, updates.EnvsToUpdate, outputWritten)

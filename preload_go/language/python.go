@@ -1,4 +1,4 @@
-package preload_go
+package language
 
 import (
 	"fmt"
@@ -6,12 +6,16 @@ import (
 
 	"github.com/hashicorp/go-version"
 
+	"github.com/datadog/preload_go/env"
+	"github.com/datadog/preload_go/inject"
+	"github.com/datadog/preload_go/process"
+
 	"go.uber.org/zap"
 )
 
 type Python struct {
 	logger *zap.Logger
-	ic     InjectConfig
+	ic     inject.Config
 
 	location *string
 }
@@ -41,7 +45,7 @@ func (Python) Ignore(args []string, envs []string) IgnoreType {
 
 func (p *Python) InstallationLocation() string {
 	if p.location == nil {
-		p.location = ptr(p.ic.findInstallationLocation(
+		p.location = ptr(p.ic.FindInstallationLocation(
 			p.logger,
 			"datadog-apm-library-python", "version",
 			"python",
@@ -52,7 +56,7 @@ func (p *Python) InstallationLocation() string {
 }
 
 // LanguageSupport sets up the environment to make the datadog python library available
-func (p *Python) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
+func (p *Python) LanguageSupport(pi process.Process) ([]env.Var, error) {
 	if pi.CmdlineLanguage.Version == nil {
 		return nil, SkipLanguageSupportError{ReasonTag: "not_python3", Reason: "not Python 3"}
 	}
@@ -64,7 +68,7 @@ func (p *Python) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 		}
 	}
 
-	return mergedEnvVars(pi.Envs, []envValMerge{
+	return env.Merged(pi.Envs, []env.ValMerge{
 		{
 			Name: "PYTHONPATH",
 			Val:  p.InstallationLocation(),

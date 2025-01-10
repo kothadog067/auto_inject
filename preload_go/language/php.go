@@ -1,4 +1,4 @@
-package preload_go
+package language
 
 import (
 	"fmt"
@@ -8,12 +8,16 @@ import (
 
 	"github.com/hashicorp/go-version"
 
+	"github.com/datadog/preload_go/env"
+	"github.com/datadog/preload_go/inject"
+	"github.com/datadog/preload_go/process"
+
 	"go.uber.org/zap"
 )
 
 type PHP struct {
 	logger *zap.Logger
-	ic     InjectConfig
+	ic     inject.Config
 
 	location *string
 }
@@ -43,7 +47,7 @@ func (*PHP) Ignore(args []string, envs []string) IgnoreType {
 // InstallationLocation returns the location where the tracer library is installed on the host file system
 func (p *PHP) InstallationLocation() string {
 	if p.location == nil {
-		p.location = ptr(p.ic.findInstallationLocation(
+		p.location = ptr(p.ic.FindInstallationLocation(
 			p.logger,
 			"datadog-apm-library-php", "version",
 			"php",
@@ -52,7 +56,7 @@ func (p *PHP) InstallationLocation() string {
 	return *p.location
 }
 
-func (p PHP) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
+func (p PHP) LanguageSupport(pi process.Process) ([]env.Var, error) {
 	if pi.CmdlineLanguage.Version != nil {
 		if pi.CmdlineLanguage.Version.LessThan(version.Must(version.NewVersion("7.0.0"))) {
 			return nil, SkipLanguageSupportError{ReasonTag: "php5", Reason: "PHP 5 is not supported"}
@@ -77,7 +81,7 @@ func (p PHP) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 
 	iniScanDirPath += "/loader"
 
-	mergedVars, err := mergedEnvVars(pi.Envs, []envValMerge{
+	mergedVars, err := env.Merged(pi.Envs, []env.ValMerge{
 		{
 			Name: "PHP_INI_SCAN_DIR",
 			Val:  iniScanDirSeparator + iniScanDirPath,
@@ -87,5 +91,5 @@ func (p PHP) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 		return nil, err
 	}
 
-	return append(mergedVars, EnvVar{Key: "DD_LOADER_PACKAGE_PATH", Value: pkgRoot}), nil
+	return append(mergedVars, env.Var{Key: "DD_LOADER_PACKAGE_PATH", Value: pkgRoot}), nil
 }

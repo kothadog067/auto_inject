@@ -1,4 +1,4 @@
-package preload_go
+package language
 
 import (
 	"errors"
@@ -11,12 +11,15 @@ import (
 
 	"go.uber.org/zap"
 
+	"github.com/datadog/preload_go/env"
+	"github.com/datadog/preload_go/inject"
+	"github.com/datadog/preload_go/process"
 	"github.com/datadog/preload_go/reader"
 )
 
 type Node struct {
 	logger *zap.Logger
-	ic     InjectConfig
+	ic     inject.Config
 
 	location *string
 }
@@ -95,7 +98,7 @@ func (n Node) Ignore(args []string, envs []string) IgnoreType {
 // is installed on the host file system
 func (n *Node) InstallationLocation() string {
 	if n.location == nil {
-		n.location = ptr(n.ic.findInstallationLocation(
+		n.location = ptr(n.ic.FindInstallationLocation(
 			n.logger,
 			"datadog-apm-library-js", nodeInitJS,
 			"nodejs", "js",
@@ -104,7 +107,7 @@ func (n *Node) InstallationLocation() string {
 	return *n.location
 }
 
-func (n Node) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
+func (n Node) LanguageSupport(pi process.Process) ([]env.Var, error) {
 	var (
 		support    = n.optsSupport(pi)
 		location   = n.InstallationLocation()
@@ -125,7 +128,7 @@ func (n Node) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 		n.logger.Debug("using fallback path", zap.String("path", jsLocation))
 	}
 
-	return mergedEnvVars(pi.Envs, []envValMerge{
+	return env.Merged(pi.Envs, []env.ValMerge{
 		{
 			Name: "NODE_OPTIONS",
 			Val:  fmt.Sprintf("%s %s", support.Key, jsLocation),
@@ -134,7 +137,7 @@ func (n Node) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 	})
 }
 
-func (n Node) optsSupport(pi ProcessInfo) *nodeOptionsSupport {
+func (n Node) optsSupport(pi process.Process) *nodeOptionsSupport {
 	langVersion := pi.CmdlineLanguage.Version
 
 	if langVersion != nil {

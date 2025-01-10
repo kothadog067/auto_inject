@@ -1,4 +1,4 @@
-package preload_go
+package language
 
 import (
 	"fmt"
@@ -6,12 +6,16 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/datadog/preload_go/env"
+	"github.com/datadog/preload_go/inject"
+	"github.com/datadog/preload_go/process"
+
 	"go.uber.org/zap"
 )
 
 type Ruby struct {
 	logger *zap.Logger
-	ic     InjectConfig
+	ic     inject.Config
 
 	location *string
 }
@@ -40,7 +44,7 @@ func (Ruby) Ignore(args []string, envs []string) IgnoreType {
 // InstallationLocation returns the location where the tracer library is installed on the host file system
 func (r *Ruby) InstallationLocation() string {
 	if r.location == nil {
-		r.location = ptr(r.ic.findInstallationLocation(
+		r.location = ptr(r.ic.FindInstallationLocation(
 			r.logger,
 			"datadog-apm-library-ruby", "host_inject.rb",
 			"ruby",
@@ -51,7 +55,7 @@ func (r *Ruby) InstallationLocation() string {
 }
 
 // LanguageSupport sets up the environment to make the datadog ruby library available
-func (r Ruby) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
+func (r Ruby) LanguageSupport(pi process.Process) ([]env.Var, error) {
 	/*
 		GEM_PATH isn't set here. Instead, it's set in the host_inject.rb file. The following lines should be present:
 			Gem.paths = {
@@ -84,7 +88,7 @@ func (r Ruby) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 		)
 	}
 
-	return mergedEnvVars(pi.Envs, []envValMerge{
+	return env.Merged(pi.Envs, []env.ValMerge{
 		{
 			Name: "RUBYOPT",
 			Val:  "-r" + path,
