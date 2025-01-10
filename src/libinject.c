@@ -13,10 +13,10 @@
 #include <wait.h>
 
 #include "dd/inject.h"
-#include "lang-jvm/jvm.h"
-#include "lang-nodejs/nodejs.h"
-#include "lang-php/php.h"
-#include "lang-python/python.h"
+#include "lang/jvm/jvm.h"
+#include "lang/nodejs/nodejs.h"
+#include "lang/php/php.h"
+#include "lang/python/python.h"
 
 /*
  # Datadog LD_PRELOAD hook:
