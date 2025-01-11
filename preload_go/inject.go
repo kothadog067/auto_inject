@@ -17,6 +17,7 @@ import (
 
 	"github.com/datadog/preload_go/configurablepolicies"
 	"github.com/datadog/preload_go/env"
+	"github.com/datadog/preload_go/language"
 	"github.com/datadog/preload_go/libraryrequirements"
 	"github.com/datadog/preload_go/process"
 	"github.com/datadog/preload_go/security"
@@ -71,7 +72,7 @@ type Process struct {
 	envs []string
 }
 
-func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool, cmdlineLanguage CmdlineLanguage) error {
+func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool, cmdlineLanguage process.CmdlineLanguage) error {
 	ctx := context.Background()
 	processOutputWriter := os.Stdout
 	if process.exe == "" {
@@ -133,7 +134,7 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 		}
 	}()
 	if err != nil {
-		if e := (IgnoreError{}); errors.As(err, &e) {
+		if e := (language.IgnoreError{}); errors.As(err, &e) {
 			logger.Debug("skipping", zap.Error(err))
 		} else {
 			logger.Error("error when parsing", zap.Error(err))

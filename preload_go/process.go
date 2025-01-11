@@ -49,25 +49,25 @@ func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig, cl process.Cmd
 	var interpretors []LangProcessor
 	switch cl.Language {
 	case "python":
-		interpretors = []LangProcessor{&language.Python{logger, ic, nil}}
+		interpretors = []LangProcessor{&language.Python{Config: ic}}
 	case "nodejs":
-		interpretors = []LangProcessor{&language.Node{logger, ic, nil}}
+		interpretors = []LangProcessor{&language.Node{Config: ic}}
 	case "jvm":
-		interpretors = []LangProcessor{&language.Java{logger, ic, nil}}
+		interpretors = []LangProcessor{&language.Java{Config: ic}}
 	case "php":
-		interpretors = []LangProcessor{&language.PHP{logger, ic, nil}}
+		interpretors = []LangProcessor{&language.PHP{Config: ic}}
 	default:
 		interpretors = []LangProcessor{
-			&language.Ruby{logger, ic, nil},
-			&language.PHP{logger, ic, nil}, // PHP Match() function covers case that are not detected in the preload library
-			&language.DotNet{logger, ic, nil},
+			&language.Ruby{Config: ic},
+			&language.PHP{Config: ic}, // PHP Match() function covers case that are not detected in the preload library
+			&language.DotNet{Config: ic},
 		}
 	}
 
 	return CommandLineEvaluator{
 		Logger:                 logger,
 		LangInterpretors:       interpretors,
-		BinaryMatcher:          &language.DotNetBinary{&language.DotNet{logger, ic, nil}},
+		BinaryMatcher:          &language.DotNetBinary{DotNet: &language.DotNet{Config: ic}},
 		tc:                     tc,
 		IC:                     ic,
 		AgentLanguagesDetected: GetAgentLanguagesDetectedFromEnv(logger),
@@ -126,8 +126,8 @@ func (cle CommandLineEvaluator) processTelemetryMetrics(res ProcessInfoResult, e
 		return telemetry.Inc("inject.success", res.TelemetryTags...), true
 	}
 
-	if e := (IgnoreError{}); errors.As(err, &e) {
-		if ignoreTypeNoTelemetry[e.Type] {
+	if e := (language.IgnoreError{}); errors.As(err, &e) {
+		if language.IgnoreTypeNoTelemetry[e.Type] {
 			return telemetry.Series{}, false
 		}
 
@@ -140,16 +140,16 @@ func (cle CommandLineEvaluator) processTelemetryMetrics(res ProcessInfoResult, e
 		return telemetry.Inc("inject.skip", tags...), true
 	}
 
-	if e := (NoLanguageDetectedError{}); errors.As(err, &e) {
+	if e := (language.NoLanguageDetectedError{}); errors.As(err, &e) {
 		return telemetry.Inc("inject.skip", "reason:unknown_language"), true
 	}
 
-	if e := (MissingLanguageError{}); errors.As(err, &e) {
+	if e := (language.MissingLanguageError{}); errors.As(err, &e) {
 		return telemetry.Inc("inject.skip", "reason:library_not_installed"), true
 	}
 
-	if e := (LanguageSupportError{}); errors.As(err, &e) {
-		if real := (SkipLanguageSupportError{}); errors.As(e, &real) {
+	if e := (language.LanguageSupportError{}); errors.As(err, &e) {
+		if real := (language.SkipLanguageSupportError{}); errors.As(e, &real) {
 			return telemetry.Inc("inject.skip", "reason:unsupported_"+ToSnakeCase(real.ReasonTag)), true
 		} else {
 			return telemetry.Inc("inject.error", "reason:error_language_support_"+ToSnakeCase(e.Reason.Error())), true
@@ -192,7 +192,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 		detected, ok := cle.matchLanguage(pi.FileName)
 		if !ok {
 			cle.Logger.Debug("cannot detect language")
-			return ProcessInfoResult{}, NoLanguageDetectedError{}
+			return ProcessInfoResult{}, language.NoLanguageDetectedError{}
 		}
 		lp = detected
 	}
@@ -202,7 +202,7 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 	info.TracerVersion = lp.Version()
 
 	if !IsInstalled(lp.InstallationLocation()) {
-		return ProcessInfoResult{}, MissingLanguageError{Language: lp.Name()}
+		return ProcessInfoResult{}, language.MissingLanguageError{Language: lp.Name()}
 	}
 
 	// Check if the process should be ignored based on libraryrequirements
@@ -216,7 +216,11 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 	}
 	if requirements != nil {
 		if supported, rule := requirements.SupportedHost(requireArgs.Os); !supported {
-			return ProcessInfoResult{}, IgnoreError{Language: info.Language, Type: IgnoreTypeLibraryRequirementsHost, Rule: rule}
+			return ProcessInfoResult{}, language.IgnoreError{
+				Language: info.Language,
+				Type:     language.IgnoreTypeLibraryRequirementsHost,
+				Rule:     rule,
+			}
 		}
 	}
 
@@ -230,25 +234,34 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 					// and add the following tags to the inject telemetry (assuming we get that far)
 					successTags = []string{
 						"injection_forced:true",
-						"reason:" + ToSnakeCase(IgnoreTypeLibraryRequirementsDeny.Reason()),
+						"reason:" + ToSnakeCase(language.IgnoreTypeLibraryRequirementsDeny.Reason()),
 						"rule:" + ToSnakeCase(rule),
 					}
 				} else {
-					return ProcessInfoResult{}, IgnoreError{Language: info.Language, Type: IgnoreTypeLibraryRequirementsDeny, Rule: rule}
+					return ProcessInfoResult{}, language.IgnoreError{
+						Language: info.Language,
+						Type:     language.IgnoreTypeLibraryRequirementsDeny,
+						Rule:     rule,
+					}
 				}
 			}
 		}
 	}
 
 	// Check if the process should be ignored
-	if ignoreType := lp.Ignore(pi.Args, pi.Envs); ignoreType != IgnoreTypeNone {
-		return ProcessInfoResult{}, IgnoreError{Language: info.Language, Type: ignoreType}
+	if ignoreType := lp.Ignore(pi.Args, pi.Envs); ignoreType != language.IgnoreTypeNone {
+		return ProcessInfoResult{}, language.IgnoreError{
+			Language: info.Language,
+			Type:     ignoreType,
+		}
 	}
 
 	cfgNewEnvs := config.Envs()
 	runtimeEnvs, err := lp.LanguageSupport(pi)
 	if err != nil {
-		return ProcessInfoResult{}, LanguageSupportError{Reason: err}
+		return ProcessInfoResult{}, language.LanguageSupportError{
+			Reason: err,
+		}
 	}
 	return ProcessInfoResult{
 		Found:         true,
@@ -305,7 +318,8 @@ func mergeTags(tagsA, tagsB string) string {
 }
 
 func IsInstalled(location string) bool {
-	return fileExists(location)
+	_, err := os.Stat(location)
+	return err == nil || !errors.Is(err, os.ErrNotExist)
 }
 
 func overrideAndForceInjection(envars []string) bool {

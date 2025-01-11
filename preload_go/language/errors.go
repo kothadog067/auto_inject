@@ -2,7 +2,6 @@ package language
 
 import (
 	"fmt"
-	"strings"
 )
 
 type NoLanguageDetectedError struct {
@@ -57,11 +56,7 @@ const (
 )
 
 func (i IgnoreType) Reason() string {
-	return ignoreTypeReason[i]
-}
-
-func ToSnakeCase(s string) string {
-	return strings.ReplaceAll(strings.ToLower(s), " ", "_")
+	return IgnoreTypeReason[i]
 }
 
 type IgnoreError struct {
@@ -71,7 +66,7 @@ type IgnoreError struct {
 }
 
 var (
-	ignoreTypeReason = map[IgnoreType]string{
+	IgnoreTypeReason = map[IgnoreType]string{
 		IgnoreTypeNone:                    "",
 		IgnoreTypeNotInstalled:            "Not installed",
 		IgnoreTypeBuiltinArg:              "Argument on builtin ignore list",
@@ -83,7 +78,7 @@ var (
 		IgnoreTypeLibraryRequirementsDeny: "Unsupported command env argument",
 	}
 
-	ignoreTypeNoTelemetry = map[IgnoreType]bool{
+	IgnoreTypeNoTelemetry = map[IgnoreType]bool{
 		IgnoreTypeBuiltin:     true,
 		IgnoreTypeBuiltinProc: true,
 		IgnoreTypeBuiltinArg:  true,

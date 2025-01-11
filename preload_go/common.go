@@ -49,10 +49,12 @@ func MakePointer[T any](t T) *T {
 	return &t
 }
 
-var (
-	FalseFlags = map[string]bool{
-		"n":     true,
-		"false": true,
-		"0":     true,
-	}
-)
+var FalseFlags = map[string]bool{
+	"n":     true,
+	"false": true,
+	"0":     true,
+}
+
+func ToSnakeCase(s string) string {
+	return strings.ReplaceAll(strings.ToLower(s), " ", "_")
+}
