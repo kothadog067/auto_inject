@@ -9,23 +9,22 @@ import (
 
 	"github.com/hashicorp/go-version"
 
-	"go.uber.org/zap"
-
 	"github.com/datadog/preload_go/env"
 	"github.com/datadog/preload_go/inject"
 	"github.com/datadog/preload_go/process"
 	"github.com/datadog/preload_go/reader"
+
+	"go.uber.org/zap"
 )
 
 type Node struct {
-	logger *zap.Logger
-	ic     inject.Config
+	Config inject.Config
 
 	location *string
 }
 
 func (n *Node) Version() string {
-	return versionForLocation(n.InstallationLocation(), n.logger)
+	return versionForLocation(n.InstallationLocation(), n.Config.Logger)
 }
 
 func (Node) Name() string {
@@ -38,6 +37,7 @@ func (n Node) Match(_ string) bool {
 }
 
 func (n Node) Ignore(args []string, envs []string) IgnoreType {
+	logger := n.Config.Logger
 	// check package.json, see if it has dd-trace in it.
 	// first find it
 	wd := ""
@@ -49,7 +49,7 @@ func (n Node) Ignore(args []string, envs []string) IgnoreType {
 	}
 	if wd == "" {
 		// don't know the working directory, just quit
-		n.logger.Debug("unable to determine working directory, assuming injection should happen")
+		logger.Debug("unable to determine working directory, assuming injection should happen")
 		return IgnoreTypeNone
 	}
 
@@ -70,15 +70,15 @@ func (n Node) Ignore(args []string, envs []string) IgnoreType {
 		// this error means the file isn't there, so check parent directory
 		if err != nil {
 			if errors.Is(err, os.ErrNotExist) {
-				n.logger.Debug("package.json not found", zap.String("path", curPkgJson))
+				logger.Debug("package.json not found", zap.String("path", curPkgJson))
 			} else {
-				n.logger.Debug("error opening package.json", zap.String("path", curPkgJson), zap.Error(err))
+				logger.Debug("error opening package.json", zap.String("path", curPkgJson), zap.Error(err))
 			}
 			continue
 		}
 		offset, err := reader.Index(f, `"dd-trace"`)
 		if err != nil {
-			n.logger.Debug("error reading package.json", zap.String("path", curPkgJson), zap.Error(err))
+			logger.Debug("error reading package.json", zap.String("path", curPkgJson), zap.Error(err))
 			_ = f.Close()
 			continue
 		}
@@ -98,8 +98,7 @@ func (n Node) Ignore(args []string, envs []string) IgnoreType {
 // is installed on the host file system
 func (n *Node) InstallationLocation() string {
 	if n.location == nil {
-		n.location = ptr(n.ic.FindInstallationLocation(
-			n.logger,
+		n.location = ptr(n.Config.FindInstallationLocation(
 			"datadog-apm-library-js", nodeInitJS,
 			"nodejs", "js",
 		))
@@ -111,13 +110,14 @@ func (n Node) LanguageSupport(pi process.Process) ([]env.Var, error) {
 	var (
 		support    = n.optsSupport(pi)
 		location   = n.InstallationLocation()
+		logger     = n.Config.Logger
 		jsLocation string
 	)
 
 	if support != nil {
 		jsLocation = filepath.Join(location, support.Path)
 		if !fileExists(jsLocation) {
-			n.logger.Debug("path for init js does not exist, will fallback", zap.String("path", jsLocation))
+			logger.Debug("path for init js does not exist, will fallback", zap.String("path", jsLocation))
 			support = nil
 		}
 	}
@@ -125,7 +125,7 @@ func (n Node) LanguageSupport(pi process.Process) ([]env.Var, error) {
 	if support == nil {
 		support = &fallbackNodeOptionsSupport
 		jsLocation = filepath.Join(location, support.Path)
-		n.logger.Debug("using fallback path", zap.String("path", jsLocation))
+		logger.Debug("using fallback path", zap.String("path", jsLocation))
 	}
 
 	return env.Merged(pi.Envs, []env.ValMerge{

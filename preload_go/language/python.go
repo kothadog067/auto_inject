@@ -9,19 +9,16 @@ import (
 	"github.com/datadog/preload_go/env"
 	"github.com/datadog/preload_go/inject"
 	"github.com/datadog/preload_go/process"
-
-	"go.uber.org/zap"
 )
 
 type Python struct {
-	logger *zap.Logger
-	ic     inject.Config
+	Config inject.Config
 
 	location *string
 }
 
 func (p *Python) Version() string {
-	return versionForLocation(p.InstallationLocation(), p.logger)
+	return versionForLocation(p.InstallationLocation(), p.Config.Logger)
 }
 
 func (Python) Name() string {
@@ -45,8 +42,7 @@ func (Python) Ignore(args []string, envs []string) IgnoreType {
 
 func (p *Python) InstallationLocation() string {
 	if p.location == nil {
-		p.location = ptr(p.ic.FindInstallationLocation(
-			p.logger,
+		p.location = ptr(p.Config.FindInstallationLocation(
 			"datadog-apm-library-python", "version",
 			"python",
 		))

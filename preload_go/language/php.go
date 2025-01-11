@@ -11,13 +11,10 @@ import (
 	"github.com/datadog/preload_go/env"
 	"github.com/datadog/preload_go/inject"
 	"github.com/datadog/preload_go/process"
-
-	"go.uber.org/zap"
 )
 
 type PHP struct {
-	logger *zap.Logger
-	ic     inject.Config
+	Config inject.Config
 
 	location *string
 }
@@ -27,7 +24,7 @@ func (PHP) Name() string {
 }
 
 func (p *PHP) Version() string {
-	return versionForLocation(p.InstallationLocation(), p.logger)
+	return versionForLocation(p.InstallationLocation(), p.Config.Logger)
 }
 
 func (p PHP) Match(exeFile string) bool {
@@ -47,8 +44,7 @@ func (*PHP) Ignore(args []string, envs []string) IgnoreType {
 // InstallationLocation returns the location where the tracer library is installed on the host file system
 func (p *PHP) InstallationLocation() string {
 	if p.location == nil {
-		p.location = ptr(p.ic.FindInstallationLocation(
-			p.logger,
+		p.location = ptr(p.Config.FindInstallationLocation(
 			"datadog-apm-library-php", "version",
 			"php",
 		))

@@ -67,7 +67,7 @@ func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig, cl process.Cmd
 	return CommandLineEvaluator{
 		Logger:                 logger,
 		LangInterpretors:       interpretors,
-		BinaryMatcher:          &DotNetBinary{&DotNet{logger, ic, nil}},
+		BinaryMatcher:          &language.DotNetBinary{&language.DotNet{logger, ic, nil}},
 		tc:                     tc,
 		IC:                     ic,
 		AgentLanguagesDetected: GetAgentLanguagesDetectedFromEnv(logger),

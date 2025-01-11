@@ -23,14 +23,14 @@ import (
 
 func Test_LangPanics(t *testing.T) {
 	logger := zap.NewNop()
-	ic := inject.Config{}
+	ic := inject.Config{Logger: logger}
 	for _, p := range []LangProcessor{
-		&DotNet{logger, ic, nil},
-		&Python{logger, ic, nil},
-		&Java{logger, ic, nil},
-		&Ruby{logger, ic, nil},
-		&Node{logger, ic, nil},
-		&PHP{logger, ic, nil},
+		&DotNet{ic, nil},
+		&Python{ic, nil},
+		&Java{ic, nil},
+		&Ruby{ic, nil},
+		&Node{ic, nil},
+		&PHP{ic, nil},
 	} {
 		t.Run(p.Name(), func(t *testing.T) {
 			defer func() {
@@ -45,7 +45,11 @@ func Test_LangPanics(t *testing.T) {
 }
 
 func TestIgnoreJava(t *testing.T) {
-	bpj := Java{logger: zap.NewNop()}
+	bpj := Java{
+		Config: inject.Config{
+			Logger: zap.NewNop(),
+		},
+	}
 	data := []struct {
 		name   string
 		cmd    string
@@ -100,7 +104,11 @@ func TestMatchDotNetBinary(t *testing.T) {
 }
 
 func TestIgnoreDotnet(t *testing.T) {
-	bpj := DotNet{}
+	bpj := DotNet{
+		Config: inject.Config{
+			Logger: zap.NewNop(),
+		},
+	}
 	data := []struct {
 		name      string
 		cmd       string
@@ -179,7 +187,11 @@ func TestIgnoreDotnet(t *testing.T) {
 }
 
 func TestIgnorePython(t *testing.T) {
-	bpj := Python{}
+	bpj := Python{
+		Config: inject.Config{
+			Logger: zap.NewNop(),
+		},
+	}
 	data := []struct {
 		name   string
 		cmd    string
@@ -216,7 +228,11 @@ func TestIgnorePython(t *testing.T) {
 }
 
 func TestIgnoreNodejs(t *testing.T) {
-	bpj := Node{logger: zap.NewNop()}
+	bpj := Node{
+		Config: inject.Config{
+			Logger: zap.NewNop(),
+		},
+	}
 	data := []struct {
 		name   string
 		cmd    string
@@ -241,7 +257,11 @@ func TestIgnoreNodejs(t *testing.T) {
 }
 
 func TestIgnoreRuby(t *testing.T) {
-	bpj := Ruby{logger: zap.NewNop()}
+	bpj := Ruby{
+		Config: inject.Config{
+			Logger: zap.NewNop(),
+		},
+	}
 	data := []struct {
 		name   string
 		cmd    string
@@ -278,7 +298,12 @@ func TestIgnoreRuby(t *testing.T) {
 }
 
 func TestIgnorePHP(t *testing.T) {
-	bpj := PHP{}
+	bpj := PHP{
+		Config: inject.Config{
+			Logger: zap.NewNop(),
+		},
+	}
+
 	data := []struct {
 		name   string
 		cmd    string
@@ -343,7 +368,11 @@ func TestNodeIgnore(t *testing.T) {
 			result: IgnoreTypeAlreadyInstrumented,
 		},
 	}
-	n := Node{logger: zap.NewNop()}
+	n := Node{
+		Config: inject.Config{
+			Logger: zap.NewNop(),
+		},
+	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			result := n.Ignore(nil, d.env)
@@ -591,8 +620,8 @@ func TestPHP_Match(t *testing.T) {
 }
 
 func Test_JavaLanguageSupport(t *testing.T) {
-	ic := inject.Config{DebRpmPackagePath: os.TempDir()}
-	j := Java{logger: zap.NewNop(), ic: ic}
+	ic := inject.Config{DebRpmPackagePath: os.TempDir(), Logger: zap.NewNop()}
+	j := Java{Config: ic}
 	agentOpt := fmt.Sprintf(
 		"-javaagent:%s/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %%p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %%p\"",
 		j.InstallationLocation(),
@@ -642,8 +671,8 @@ func Test_JavaLanguageSupport(t *testing.T) {
 }
 
 func Test_PythonLanguageSupport(t *testing.T) {
-	ic := inject.Config{InstallerPackagePath: os.TempDir()}
-	p := Python{logger: zap.NewNop(), ic: ic}
+	ic := inject.Config{InstallerPackagePath: os.TempDir(), Logger: zap.NewNop()}
+	p := Python{Config: ic}
 	pyPath := p.InstallationLocation()
 	data := []struct {
 		name    string
@@ -711,8 +740,11 @@ func testNodeLanguageSupport(t *testing.T, fsHasInitializeMJS bool) {
 		))
 	}
 
-	ic := inject.Config{DebRpmPackagePath: filepath.Join(tempDir, "datadog", "apm", "library")}
-	n := Node{logger: zap.NewNop(), ic: ic}
+	ic := inject.Config{
+		DebRpmPackagePath: filepath.Join(tempDir, "datadog", "apm", "library"),
+		Logger:            zap.NewNop(),
+	}
+	n := Node{Config: ic}
 
 	var (
 		envRequireJS = fmt.Sprintf("--require %s", filepath.Join(n.InstallationLocation(), nodeInitJS))
@@ -784,9 +816,13 @@ func Test_RubyLanguageSupport(t *testing.T) {
 	assert.NoError(t, err)
 	err = os.WriteFile(filepath.Join(packageDir, "host_inject.rb"), []byte("aaaaaa"), 0o644)
 	assert.NoError(t, err)
-	ic := inject.Config{InstallerPackagePath: installerBasePath}
 
-	ruby := Ruby{logger: zap.NewNop(), ic: ic}
+	ic := inject.Config{
+		InstallerPackagePath: installerBasePath,
+		Logger:               zap.NewNop(),
+	}
+
+	ruby := Ruby{Config: ic}
 	location := ruby.InstallationLocation()
 
 	data := []struct {
@@ -826,8 +862,11 @@ func Test_RubyLanguageSupport(t *testing.T) {
 }
 
 func Test_PHPLanguageSupport(t *testing.T) {
-	ic := inject.Config{InstallerPackagePath: os.TempDir()}
-	php := PHP{logger: zap.NewNop(), ic: ic}
+	ic := inject.Config{
+		InstallerPackagePath: os.TempDir(),
+		Logger:               zap.NewNop(),
+	}
+	php := PHP{Config: ic}
 	iniScanDir := php.InstallationLocation()
 	// If the install location doesn't exist skip, this is expected when running locally
 	if _, err := os.Stat(iniScanDir); os.IsNotExist(err) {

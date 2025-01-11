@@ -9,19 +9,16 @@ import (
 	"github.com/datadog/preload_go/env"
 	"github.com/datadog/preload_go/inject"
 	"github.com/datadog/preload_go/process"
-
-	"go.uber.org/zap"
 )
 
 type Ruby struct {
-	logger *zap.Logger
-	ic     inject.Config
+	Config inject.Config
 
 	location *string
 }
 
 func (r *Ruby) Version() string {
-	return versionForLocation(r.InstallationLocation(), r.logger)
+	return versionForLocation(r.InstallationLocation(), r.Config.Logger)
 }
 
 func (Ruby) Name() string {
@@ -44,8 +41,7 @@ func (Ruby) Ignore(args []string, envs []string) IgnoreType {
 // InstallationLocation returns the location where the tracer library is installed on the host file system
 func (r *Ruby) InstallationLocation() string {
 	if r.location == nil {
-		r.location = ptr(r.ic.FindInstallationLocation(
-			r.logger,
+		r.location = ptr(r.Config.FindInstallationLocation(
 			"datadog-apm-library-ruby", "host_inject.rb",
 			"ruby",
 		))

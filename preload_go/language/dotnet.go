@@ -9,8 +9,6 @@ import (
 
 	"github.com/hashicorp/go-version"
 
-	"go.uber.org/zap"
-
 	"github.com/datadog/preload_go/env"
 	"github.com/datadog/preload_go/inject"
 	"github.com/datadog/preload_go/process"
@@ -18,14 +16,13 @@ import (
 )
 
 type DotNet struct {
-	logger *zap.Logger
-	ic     inject.Config
+	Config inject.Config
 
 	location *string
 }
 
 func (d *DotNet) Version() string {
-	return versionForLocation(d.InstallationLocation(), d.logger)
+	return versionForLocation(d.InstallationLocation(), d.Config.Logger)
 }
 
 func (DotNet) Name() string {
@@ -134,8 +131,7 @@ const dotnetSO = "Datadog.Trace.ClrProfiler.Native.so"
 // library is installed on the host file system.
 func (d *DotNet) InstallationLocation() string {
 	if d.location == nil {
-		d.location = ptr(d.ic.FindInstallationLocation(
-			d.logger,
+		d.location = ptr(d.Config.FindInstallationLocation(
 			"datadog-apm-library-dotnet", dotnetSO,
 			"dotnet",
 		))

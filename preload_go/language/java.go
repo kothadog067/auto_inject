@@ -8,19 +8,16 @@ import (
 	"github.com/datadog/preload_go/env"
 	"github.com/datadog/preload_go/inject"
 	"github.com/datadog/preload_go/process"
-
-	"go.uber.org/zap"
 )
 
 type Java struct {
-	logger *zap.Logger
-	ic     inject.Config
+	Config inject.Config
 
 	location *string
 }
 
 func (j *Java) Version() string {
-	return versionForLocation(j.InstallationLocation(), j.logger)
+	return versionForLocation(j.InstallationLocation(), j.Config.Logger)
 }
 
 func (Java) Name() string {
@@ -78,8 +75,7 @@ const datadogJavaAgent = "dd-java-agent.jar"
 // InstallationLocation returns the location where the tracer library is installed on the host file system
 func (j *Java) InstallationLocation() string {
 	if j.location == nil {
-		j.location = ptr(j.ic.FindInstallationLocation(
-			j.logger,
+		j.location = ptr(j.Config.FindInstallationLocation(
 			"datadog-apm-library-java", datadogJavaAgent,
 			"java",
 		))
