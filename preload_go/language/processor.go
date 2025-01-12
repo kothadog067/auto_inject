@@ -8,7 +8,7 @@ import (
 	"unicode"
 
 	"github.com/datadog/preload_go/env"
-	"github.com/datadog/preload_go/process"
+	"github.com/datadog/preload_go/inject"
 
 	"go.uber.org/zap"
 )
@@ -25,7 +25,7 @@ var All = []LangProcessor{
 
 type LangProcessor interface {
 	// LanguageSupport returns a slice of environment variables that are needed to enable language support
-	LanguageSupport(pi process.Process) ([]env.Var, error)
+	LanguageSupport(pi inject.Process) ([]env.Var, error)
 
 	// Name returns the name of the processor used for telemetry, identification, etc.
 	Name() string

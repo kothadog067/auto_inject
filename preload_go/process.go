@@ -14,7 +14,6 @@ import (
 	"github.com/datadog/preload_go/k8s"
 	"github.com/datadog/preload_go/language"
 	"github.com/datadog/preload_go/libraryrequirements"
-	"github.com/datadog/preload_go/process"
 	"github.com/datadog/preload_go/telemetry"
 
 	"go.uber.org/zap"
@@ -23,8 +22,7 @@ import (
 type (
 	EnvVar        = env.Var
 	LangProcessor = language.LangProcessor
-	ProcessInfo   = process.Process
-	InjectConfig  = inject.Config
+	ProcessInfo   = inject.Process
 )
 
 type ProcessInfoResult struct {
@@ -38,13 +36,13 @@ type CommandLineEvaluator struct {
 	Logger                 *zap.Logger
 	LangInterpretors       []LangProcessor
 	BinaryMatcher          LangProcessor
-	IC                     InjectConfig
+	IC                     inject.Config
 	AgentLanguagesDetected *AgentLanguagesDetected
 
 	tc telemetry.Client
 }
 
-func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig, cl process.CmdlineLanguage) CommandLineEvaluator {
+func NewCommandLineEvaluator(logger *zap.Logger, ic inject.Config, cl inject.CmdlineLanguage) CommandLineEvaluator {
 	tc := telemetry.NewDefaultClient(logger)
 	var interpretors []LangProcessor
 	switch cl.Language {

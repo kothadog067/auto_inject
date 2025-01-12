@@ -7,7 +7,6 @@ import (
 
 	"github.com/datadog/preload_go/env"
 	"github.com/datadog/preload_go/inject"
-	"github.com/datadog/preload_go/process"
 )
 
 type Java struct {
@@ -84,7 +83,7 @@ func (j *Java) InstallationLocation() string {
 	return *j.location
 }
 
-func (j *Java) LanguageSupport(pi process.Process) ([]env.Var, error) {
+func (j *Java) LanguageSupport(pi inject.Process) ([]env.Var, error) {
 	location := j.InstallationLocation()
 	envVars, err := env.Merged(pi.Envs, []env.ValMerge{
 		{

@@ -11,7 +11,6 @@ import (
 
 	"github.com/datadog/preload_go/env"
 	"github.com/datadog/preload_go/inject"
-	"github.com/datadog/preload_go/process"
 	"github.com/datadog/preload_go/reader"
 )
 
@@ -228,7 +227,7 @@ func dotNetCoreLdPreloadPath(env DotNetCoreEnvironmentInfo) string {
 	return filepath.Join(env.InstallationLocation, "continuousprofiler", "Datadog.Linux.ApiWrapper.x64.so")
 }
 
-func (d *DotNet) LanguageSupport(pi process.Process) ([]env.Var, error) {
+func (d *DotNet) LanguageSupport(pi inject.Process) ([]env.Var, error) {
 	libc := "glibc"
 	if pi.Libc.IsMusl() {
 		libc = "musl"

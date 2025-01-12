@@ -17,9 +17,9 @@ import (
 
 	"github.com/datadog/preload_go/configurablepolicies"
 	"github.com/datadog/preload_go/env"
+	"github.com/datadog/preload_go/inject"
 	"github.com/datadog/preload_go/language"
 	"github.com/datadog/preload_go/libraryrequirements"
-	"github.com/datadog/preload_go/process"
 	"github.com/datadog/preload_go/security"
 	"github.com/datadog/preload_go/telemetry"
 )
@@ -39,12 +39,12 @@ func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWrit
 		return fmt.Errorf("failed to get parent envs: %w", err)
 	}
 	libc := formatLibc(libcVersion)
-	var cmdlineLanguage process.CmdlineLanguage
+	var cmdlineLanguage inject.CmdlineLanguage
 	version, err := version.NewVersion(languageVersion)
 	if err == nil {
-		cmdlineLanguage = process.CmdlineLanguage{Language: language, Version: version}
+		cmdlineLanguage = inject.CmdlineLanguage{Language: language, Version: version}
 	} else if language == "jvm" {
-		cmdlineLanguage = process.CmdlineLanguage{Language: language}
+		cmdlineLanguage = inject.CmdlineLanguage{Language: language}
 	}
 
 	return InjectCmd(Process{
@@ -72,7 +72,7 @@ type Process struct {
 	envs []string
 }
 
-func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool, cmdlineLanguage process.CmdlineLanguage) error {
+func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool, cmdlineLanguage inject.CmdlineLanguage) error {
 	ctx := context.Background()
 	processOutputWriter := os.Stdout
 	if process.exe == "" {
@@ -93,7 +93,7 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 		}
 	}
 
-	injectConfig := InjectConfig{
+	injectConfig := inject.Config{
 		ImmediateTelemetry:   false,
 		Platform:             telemetry.PlatformFromEnv(),
 		InstallerPackagePath: DatadogInstallerBase,

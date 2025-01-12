@@ -8,7 +8,6 @@ import (
 
 	"github.com/datadog/preload_go/env"
 	"github.com/datadog/preload_go/inject"
-	"github.com/datadog/preload_go/process"
 )
 
 type Python struct {
@@ -52,7 +51,7 @@ func (p *Python) InstallationLocation() string {
 }
 
 // LanguageSupport sets up the environment to make the datadog python library available
-func (p *Python) LanguageSupport(pi process.Process) ([]env.Var, error) {
+func (p *Python) LanguageSupport(pi inject.Process) ([]env.Var, error) {
 	if pi.CmdlineLanguage.Version == nil {
 		return nil, SkipLanguageSupportError{ReasonTag: "not_python3", Reason: "not Python 3"}
 	}

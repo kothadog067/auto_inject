@@ -8,7 +8,6 @@ import (
 
 	"github.com/datadog/preload_go/env"
 	"github.com/datadog/preload_go/inject"
-	"github.com/datadog/preload_go/process"
 )
 
 type Ruby struct {
@@ -51,7 +50,7 @@ func (r *Ruby) InstallationLocation() string {
 }
 
 // LanguageSupport sets up the environment to make the datadog ruby library available
-func (r Ruby) LanguageSupport(pi process.Process) ([]env.Var, error) {
+func (r Ruby) LanguageSupport(pi inject.Process) ([]env.Var, error) {
 	/*
 		GEM_PATH isn't set here. Instead, it's set in the host_inject.rb file. The following lines should be present:
 			Gem.paths = {

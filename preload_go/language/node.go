@@ -11,7 +11,6 @@ import (
 
 	"github.com/datadog/preload_go/env"
 	"github.com/datadog/preload_go/inject"
-	"github.com/datadog/preload_go/process"
 	"github.com/datadog/preload_go/reader"
 
 	"go.uber.org/zap"
@@ -106,7 +105,7 @@ func (n *Node) InstallationLocation() string {
 	return *n.location
 }
 
-func (n Node) LanguageSupport(pi process.Process) ([]env.Var, error) {
+func (n Node) LanguageSupport(pi inject.Process) ([]env.Var, error) {
 	var (
 		support    = n.optsSupport(pi)
 		location   = n.InstallationLocation()
@@ -137,7 +136,7 @@ func (n Node) LanguageSupport(pi process.Process) ([]env.Var, error) {
 	})
 }
 
-func (n Node) optsSupport(pi process.Process) *nodeOptionsSupport {
+func (n Node) optsSupport(pi inject.Process) *nodeOptionsSupport {
 	langVersion := pi.CmdlineLanguage.Version
 
 	if langVersion != nil {

@@ -15,8 +15,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/datadog/preload_go/inject"
 	"github.com/datadog/preload_go/language"
-	"github.com/datadog/preload_go/process"
 	"github.com/datadog/preload_go/telemetry"
 	"github.com/datadog/preload_go/telemetry/series"
 )
@@ -169,7 +169,7 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 			cle := CommandLineEvaluator{
 				Logger:           zap.NewNop(),
 				LangInterpretors: d.processors,
-				IC: InjectConfig{
+				IC: inject.Config{
 					ImmediateTelemetry: true,
 					Logger:             zap.NewNop(),
 				},
@@ -241,13 +241,13 @@ func TestProcessor_Node(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Join(resolvedTempDir, "datadog-apm-library-js", "experiment", "node_modules", "dd-trace", "init.js"), 0o755))
 	require.NoError(t, os.MkdirAll(filepath.Join(resolvedTempDir, "datadog-apm-library-js", "experiment", "node_modules", "dd-trace", "initialize.mjs"), 0o755))
 
-	ic := InjectConfig{
+	ic := inject.Config{
 		ImmediateTelemetry:   true,
 		Platform:             telemetry.PlatformDocker,
 		InstallerPackagePath: resolvedTempDir,
 		Logger:               logger,
 	}
-	cle := NewCommandLineEvaluator(logger, ic, process.CmdlineLanguage{Language: "nodejs"})
+	cle := NewCommandLineEvaluator(logger, ic, inject.CmdlineLanguage{Language: "nodejs"})
 	data := []struct {
 		testName   string
 		pi         ProcessInfo
@@ -260,7 +260,7 @@ func TestProcessor_Node(t *testing.T) {
 				FileName:        "/usr/local/bin/node",
 				Args:            []string{"/usr/local/bin/node", "--require", "@something/customer-boot/bootstrap", "server.js"},
 				Envs:            []string{"DD_SERVICE=bank-login-app"},
-				CmdlineLanguage: process.CmdlineLanguage{Language: "nodejs"},
+				CmdlineLanguage: inject.CmdlineLanguage{Language: "nodejs"},
 			},
 			resultEnvs: []EnvVar{
 				{Key: "NODE_OPTIONS", Value: "--require " + ic.InstallerPackagePath + "/datadog-apm-library-js/experiment/node_modules/dd-trace/init.js"},
@@ -275,7 +275,7 @@ func TestProcessor_Node(t *testing.T) {
 				FileName:        "/usr/local/bin/node",
 				Args:            []string{"/usr/local/bin/node", "--require", "@something/customer-boot/bootstrap", "server.js"},
 				Envs:            []string{"DD_SERVICE=bank-login-app", "NODE_OPTIONS=--require another/thing"},
-				CmdlineLanguage: process.CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("18.0.0"))},
+				CmdlineLanguage: inject.CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("18.0.0"))},
 			},
 			resultEnvs: []EnvVar{
 				{Key: "NODE_OPTIONS", Value: "--require another/thing --loader " + ic.InstallerPackagePath + "/datadog-apm-library-js/experiment/node_modules/dd-trace/initialize.mjs"},
@@ -290,7 +290,7 @@ func TestProcessor_Node(t *testing.T) {
 				FileName:        "/usr/local/bin/node",
 				Args:            []string{"/usr/local/bin/node", "usm/testdata/index.js"},
 				Envs:            []string{"NODE_OPTIONS=--require another/thing"},
-				CmdlineLanguage: process.CmdlineLanguage{Language: "nodejs"},
+				CmdlineLanguage: inject.CmdlineLanguage{Language: "nodejs"},
 			},
 			resultEnvs: []EnvVar{
 				{Key: "NODE_OPTIONS", Value: "--require another/thing --require " + ic.InstallerPackagePath + "/datadog-apm-library-js/experiment/node_modules/dd-trace/init.js"},
@@ -326,14 +326,14 @@ func TestProcessor_Java(t *testing.T) {
 	javaPath := filepath.Join(resolvedTempDir, "datadog-apm-library-java", "experiment", "dd-java-agent.jar")
 	require.NoError(t, os.MkdirAll(javaPath, 0o755))
 
-	ic := InjectConfig{
+	ic := inject.Config{
 		ImmediateTelemetry:   true,
 		Platform:             telemetry.PlatformDocker,
 		InstallerPackagePath: tempDir,
 		DebRpmPackagePath:    tempDir,
 		Logger:               logger,
 	}
-	cle := NewCommandLineEvaluator(logger, ic, process.CmdlineLanguage{
+	cle := NewCommandLineEvaluator(logger, ic, inject.CmdlineLanguage{
 		Language: "jvm",
 	})
 	data := []struct {
@@ -489,13 +489,13 @@ func TestProcessor(t *testing.T) {
 	dotnetHome := filepath.Join(resolvedTempDir, "datadog-apm-library-dotnet", "experiment")
 	require.NoError(t, os.MkdirAll(javaPath, 0o755))
 	require.NoError(t, os.MkdirAll(dotnetPath, 0o755))
-	ic := InjectConfig{
+	ic := inject.Config{
 		ImmediateTelemetry:   true,
 		Platform:             telemetry.PlatformDocker,
 		InstallerPackagePath: resolvedTempDir,
 		Logger:               logger,
 	}
-	cle := NewCommandLineEvaluator(logger, ic, process.CmdlineLanguage{})
+	cle := NewCommandLineEvaluator(logger, ic, inject.CmdlineLanguage{})
 	data := []struct {
 		testName   string
 		pi         ProcessInfo

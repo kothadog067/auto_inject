@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/zap"
 
+	"github.com/datadog/preload_go/inject"
 	"github.com/datadog/preload_go/libraryrequirements"
-	"github.com/datadog/preload_go/process"
 )
 
 /*
@@ -132,7 +132,7 @@ func Test_InjectCmd(t *testing.T) {
 		name            string
 		process         Process
 		expected        []string
-		cmdlineLanguage process.CmdlineLanguage
+		cmdlineLanguage inject.CmdlineLanguage
 		err             error
 	}{
 		{
@@ -156,7 +156,7 @@ func Test_InjectCmd(t *testing.T) {
 				args: []string{"ls", "-lah", "/tmp"},
 				libc: libraryrequirements.LibC("musl:"),
 			},
-			cmdlineLanguage: process.CmdlineLanguage{Language: ""},
+			cmdlineLanguage: inject.CmdlineLanguage{Language: ""},
 			err:             nil,
 		},
 	}

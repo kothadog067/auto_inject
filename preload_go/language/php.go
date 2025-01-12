@@ -10,7 +10,6 @@ import (
 
 	"github.com/datadog/preload_go/env"
 	"github.com/datadog/preload_go/inject"
-	"github.com/datadog/preload_go/process"
 )
 
 type PHP struct {
@@ -52,7 +51,7 @@ func (p *PHP) InstallationLocation() string {
 	return *p.location
 }
 
-func (p PHP) LanguageSupport(pi process.Process) ([]env.Var, error) {
+func (p PHP) LanguageSupport(pi inject.Process) ([]env.Var, error) {
 	if pi.CmdlineLanguage.Version != nil {
 		if pi.CmdlineLanguage.Version.LessThan(version.Must(version.NewVersion("7.0.0"))) {
 			return nil, SkipLanguageSupportError{ReasonTag: "php5", Reason: "PHP 5 is not supported"}

@@ -12,7 +12,6 @@ import (
 	"github.com/datadog/preload_go/env"
 	"github.com/datadog/preload_go/inject"
 	"github.com/datadog/preload_go/libraryrequirements"
-	"github.com/datadog/preload_go/process"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/stretchr/testify/assert"
@@ -659,7 +658,7 @@ func Test_JavaLanguageSupport(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result, err := j.LanguageSupport(process.Process{Envs: d.env})
+			result, err := j.LanguageSupport(inject.Process{Envs: d.env})
 			if d.err != nil {
 				assert.Error(t, err)
 				assert.Equal(t, d.err.Error(), err.Error())
@@ -715,7 +714,7 @@ func Test_PythonLanguageSupport(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result, err := p.LanguageSupport(process.Process{Envs: d.env, CmdlineLanguage: process.CmdlineLanguage{Version: d.version}})
+			result, err := p.LanguageSupport(inject.Process{Envs: d.env, CmdlineLanguage: inject.CmdlineLanguage{Version: d.version}})
 			assert.Equal(t, result, d.out)
 			assert.Equal(t, err, d.err)
 		})
@@ -762,7 +761,7 @@ func testNodeLanguageSupport(t *testing.T, fsHasInitializeMJS bool) {
 
 	data := []struct {
 		name            string
-		cmdlineLanguage process.CmdlineLanguage
+		cmdlineLanguage inject.CmdlineLanguage
 		env             []string
 		out             []env.Var
 	}{
@@ -772,17 +771,17 @@ func testNodeLanguageSupport(t *testing.T, fsHasInitializeMJS bool) {
 		},
 		{
 			name:            "cmdline parser v20.6.0",
-			cmdlineLanguage: process.CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.6.0"))},
+			cmdlineLanguage: inject.CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.6.0"))},
 			out:             []env.Var{{Key: "NODE_OPTIONS", Value: loader(envImportMJS)}},
 		},
 		{
 			name:            "cmdline parser v20.0.0",
-			cmdlineLanguage: process.CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.0.0"))},
+			cmdlineLanguage: inject.CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.0.0"))},
 			out:             []env.Var{{Key: "NODE_OPTIONS", Value: loader(envLoaderMJS)}},
 		},
 		{
 			name:            "cmdline parser v15.0.0",
-			cmdlineLanguage: process.CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("15.0.0"))},
+			cmdlineLanguage: inject.CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("15.0.0"))},
 			out:             []env.Var{{Key: "NODE_OPTIONS", Value: loader(envRequireJS)}},
 		},
 		{
@@ -793,7 +792,7 @@ func testNodeLanguageSupport(t *testing.T, fsHasInitializeMJS bool) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result, _ := n.LanguageSupport(process.Process{
+			result, _ := n.LanguageSupport(inject.Process{
 				Envs:            d.env,
 				CmdlineLanguage: d.cmdlineLanguage,
 			})
@@ -848,7 +847,7 @@ func Test_RubyLanguageSupport(t *testing.T) {
 
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result, err := ruby.LanguageSupport(process.Process{
+			result, err := ruby.LanguageSupport(inject.Process{
 				Envs: d.env,
 			})
 			if d.err {
@@ -923,7 +922,7 @@ func Test_PHPLanguageSupport(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result, _ := php.LanguageSupport(process.Process{Envs: d.env, Libc: d.libc})
+			result, _ := php.LanguageSupport(inject.Process{Envs: d.env, Libc: d.libc})
 			if diff := cmp.Diff(result, d.out); diff != "" {
 				t.Error(diff)
 			}
