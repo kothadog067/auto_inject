@@ -15,6 +15,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/datadog/preload_go/language"
+	"github.com/datadog/preload_go/process"
 	"github.com/datadog/preload_go/telemetry"
 	"github.com/datadog/preload_go/telemetry/series"
 )
@@ -34,7 +36,7 @@ func (ttc *TestTelemetryClient) Flush(ctx context.Context) error { return nil }
 func (tcc *TestTelemetryClient) AddDefaultMetricTags(_ []string) {}
 
 type TestLangProcessor struct {
-	IgnoreType           IgnoreType
+	IgnoreType           language.IgnoreType
 	MatchFlag            bool
 	Location             string
 	LanguageSupportError bool
@@ -67,7 +69,7 @@ func (t TestLangProcessor) Version() string {
 	return ""
 }
 
-func (t TestLangProcessor) Ignore(args []string, envs []string) IgnoreType {
+func (t TestLangProcessor) Ignore(args []string, envs []string) language.IgnoreType {
 	return t.IgnoreType
 }
 
@@ -85,7 +87,7 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 			name: "success",
 			processors: []LangProcessor{
 				TestLangProcessor{
-					IgnoreType: IgnoreTypeNone,
+					IgnoreType: language.IgnoreTypeNone,
 					MatchFlag:  true,
 					Location:   t.TempDir(),
 				},
@@ -113,12 +115,12 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 			name: "missing_language",
 			processors: []LangProcessor{
 				TestLangProcessor{
-					IgnoreType: IgnoreTypeNone,
+					IgnoreType: language.IgnoreTypeNone,
 					MatchFlag:  true,
 					Location:   "not_installed",
 				},
 			},
-			err: MissingLanguageError{Language: "test"},
+			err: language.MissingLanguageError{Language: "test"},
 			pir: ProcessInfoResult{
 				Found:        false,
 				EnvsToUpdate: nil,
@@ -138,13 +140,13 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 			name: "lang_support_error",
 			processors: []LangProcessor{
 				TestLangProcessor{
-					IgnoreType:           IgnoreTypeNone,
+					IgnoreType:           language.IgnoreTypeNone,
 					MatchFlag:            true,
 					Location:             t.TempDir(),
 					LanguageSupportError: true,
 				},
 			},
-			err: LanguageSupportError{Reason: ErrTLP},
+			err: language.LanguageSupportError{Reason: ErrTLP},
 			pir: ProcessInfoResult{
 				Found:        false,
 				EnvsToUpdate: nil,
@@ -169,6 +171,7 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 				LangInterpretors: d.processors,
 				IC: InjectConfig{
 					ImmediateTelemetry: true,
+					Logger:             zap.NewNop(),
 				},
 				tc: &tc,
 			}
@@ -242,8 +245,9 @@ func TestProcessor_Node(t *testing.T) {
 		ImmediateTelemetry:   true,
 		Platform:             telemetry.PlatformDocker,
 		InstallerPackagePath: resolvedTempDir,
+		Logger:               logger,
 	}
-	cle := NewCommandLineEvaluator(logger, ic, CmdlineLanguage{Language: "nodejs"})
+	cle := NewCommandLineEvaluator(logger, ic, process.CmdlineLanguage{Language: "nodejs"})
 	data := []struct {
 		testName   string
 		pi         ProcessInfo
@@ -256,7 +260,7 @@ func TestProcessor_Node(t *testing.T) {
 				FileName:        "/usr/local/bin/node",
 				Args:            []string{"/usr/local/bin/node", "--require", "@something/customer-boot/bootstrap", "server.js"},
 				Envs:            []string{"DD_SERVICE=bank-login-app"},
-				CmdlineLanguage: CmdlineLanguage{Language: "nodejs"},
+				CmdlineLanguage: process.CmdlineLanguage{Language: "nodejs"},
 			},
 			resultEnvs: []EnvVar{
 				{Key: "NODE_OPTIONS", Value: "--require " + ic.InstallerPackagePath + "/datadog-apm-library-js/experiment/node_modules/dd-trace/init.js"},
@@ -271,7 +275,7 @@ func TestProcessor_Node(t *testing.T) {
 				FileName:        "/usr/local/bin/node",
 				Args:            []string{"/usr/local/bin/node", "--require", "@something/customer-boot/bootstrap", "server.js"},
 				Envs:            []string{"DD_SERVICE=bank-login-app", "NODE_OPTIONS=--require another/thing"},
-				CmdlineLanguage: CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("18.0.0"))},
+				CmdlineLanguage: process.CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("18.0.0"))},
 			},
 			resultEnvs: []EnvVar{
 				{Key: "NODE_OPTIONS", Value: "--require another/thing --loader " + ic.InstallerPackagePath + "/datadog-apm-library-js/experiment/node_modules/dd-trace/initialize.mjs"},
@@ -286,7 +290,7 @@ func TestProcessor_Node(t *testing.T) {
 				FileName:        "/usr/local/bin/node",
 				Args:            []string{"/usr/local/bin/node", "usm/testdata/index.js"},
 				Envs:            []string{"NODE_OPTIONS=--require another/thing"},
-				CmdlineLanguage: CmdlineLanguage{Language: "nodejs"},
+				CmdlineLanguage: process.CmdlineLanguage{Language: "nodejs"},
 			},
 			resultEnvs: []EnvVar{
 				{Key: "NODE_OPTIONS", Value: "--require another/thing --require " + ic.InstallerPackagePath + "/datadog-apm-library-js/experiment/node_modules/dd-trace/init.js"},
@@ -327,8 +331,9 @@ func TestProcessor_Java(t *testing.T) {
 		Platform:             telemetry.PlatformDocker,
 		InstallerPackagePath: tempDir,
 		DebRpmPackagePath:    tempDir,
+		Logger:               logger,
 	}
-	cle := NewCommandLineEvaluator(logger, ic, CmdlineLanguage{
+	cle := NewCommandLineEvaluator(logger, ic, process.CmdlineLanguage{
 		Language: "jvm",
 	})
 	data := []struct {
@@ -488,8 +493,9 @@ func TestProcessor(t *testing.T) {
 		ImmediateTelemetry:   true,
 		Platform:             telemetry.PlatformDocker,
 		InstallerPackagePath: resolvedTempDir,
+		Logger:               logger,
 	}
-	cle := NewCommandLineEvaluator(logger, ic, CmdlineLanguage{})
+	cle := NewCommandLineEvaluator(logger, ic, process.CmdlineLanguage{})
 	data := []struct {
 		testName   string
 		pi         ProcessInfo

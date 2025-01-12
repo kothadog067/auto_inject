@@ -12,6 +12,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go/libraryrequirements"
+	"github.com/datadog/preload_go/process"
 )
 
 /*
@@ -131,7 +132,7 @@ func Test_InjectCmd(t *testing.T) {
 		name            string
 		process         Process
 		expected        []string
-		cmdlineLanguage CmdlineLanguage
+		cmdlineLanguage process.CmdlineLanguage
 		err             error
 	}{
 		{
@@ -155,7 +156,7 @@ func Test_InjectCmd(t *testing.T) {
 				args: []string{"ls", "-lah", "/tmp"},
 				libc: libraryrequirements.LibC("musl:"),
 			},
-			cmdlineLanguage: CmdlineLanguage{Language: ""},
+			cmdlineLanguage: process.CmdlineLanguage{Language: ""},
 			err:             nil,
 		},
 	}
@@ -169,7 +170,6 @@ func Test_InjectCmd(t *testing.T) {
 			}
 		})
 	}
-
 }
 
 func Test_writeFile(t *testing.T) {
@@ -217,5 +217,4 @@ func TestParseNullSeparatedBytes(t *testing.T) {
 	for _, test := range testCases {
 		assert.Equal(t, test.expected, parseNullSeparatedBytes(test.input))
 	}
-
 }
