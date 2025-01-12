@@ -21,7 +21,7 @@ import (
 
 type (
 	EnvVar        = env.Var
-	LangProcessor = language.LangProcessor
+	LangProcessor = language.Processor
 	ProcessInfo   = inject.Process
 )
 

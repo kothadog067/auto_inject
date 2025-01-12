@@ -23,7 +23,7 @@ import (
 func Test_LangPanics(t *testing.T) {
 	logger := zap.NewNop()
 	ic := inject.Config{Logger: logger}
-	for _, p := range []LangProcessor{
+	for _, p := range []Processor{
 		&DotNet{ic, nil},
 		&Python{ic, nil},
 		&Java{ic, nil},

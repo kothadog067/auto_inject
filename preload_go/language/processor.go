@@ -14,7 +14,7 @@ import (
 )
 
 // All is all of the supported languages in the injector.
-var All = []LangProcessor{
+var All = []Processor{
 	&Python{},
 	&Node{},
 	&PHP{},
@@ -23,7 +23,7 @@ var All = []LangProcessor{
 	&Java{},
 }
 
-type LangProcessor interface {
+type Processor interface {
 	// LanguageSupport returns a slice of environment variables that are needed to enable language support
 	LanguageSupport(pi inject.Process) ([]env.Var, error)
 

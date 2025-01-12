@@ -98,6 +98,7 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 		Platform:             telemetry.PlatformFromEnv(),
 		InstallerPackagePath: DatadogInstallerBase,
 		DebRpmPackagePath:    DebRPMLibraryPath,
+		Logger:               logger,
 	}
 	cle := NewCommandLineEvaluator(logger, injectConfig, cmdlineLanguage)
 
@@ -119,7 +120,7 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 		cle.IC.ShortcutDefaultDenyLists = true
 	}
 
-	pi := ProcessInfo{
+	pi := inject.Process{
 		Libc:            process.libc,
 		FileName:        process.exe,
 		Args:            process.args,
