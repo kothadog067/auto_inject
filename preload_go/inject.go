@@ -132,7 +132,7 @@ func InjectCmd(process inject.Process, cfg InjectionConfig, logger *zap.Logger, 
 	return nil
 }
 
-func processDenied(logger *zap.Logger, cle CommandLineEvaluator, process inject.Process) (bool, []EnvVar) {
+func processDenied(logger *zap.Logger, cle CommandLineEvaluator, process inject.Process) (bool, []env.Var) {
 	if overrideAndForceInjection(process.Envs) {
 		return false, nil
 	}
@@ -141,9 +141,9 @@ func processDenied(logger *zap.Logger, cle CommandLineEvaluator, process inject.
 		return false, nil
 	}
 	logger.Debug("not injecting; on deny list", zap.String("reason", string(denyInfo.Reason)), zap.String("match", denyInfo.Match))
-	var injectedEnvVariables []EnvVar
+	var injectedEnvVariables []env.Var
 	if denyInfo.BlockChildren {
-		injectedEnvVariables = append(injectedEnvVariables, EnvVar{
+		injectedEnvVariables = append(injectedEnvVariables, env.Var{
 			Key:   "DD_INSTRUMENT_SERVICE_WITH_APM",
 			Value: "false",
 		})
@@ -151,7 +151,7 @@ func processDenied(logger *zap.Logger, cle CommandLineEvaluator, process inject.
 	return true, injectedEnvVariables
 }
 
-func encodeEnvVars(envVars []EnvVar) []byte {
+func encodeEnvVars(envVars []env.Var) []byte {
 	output := []byte{}
 	output = encodeLength(output, len(envVars))
 	for _, envVar := range envVars {
@@ -173,7 +173,7 @@ func encodeLength(buf []byte, len int) []byte {
 	return binary.BigEndian.AppendUint64(buf, uint64(len))
 }
 
-func writeProcessOutput(w io.Writer, envs []EnvVar, outputWritten *atomic.Bool) error {
+func writeProcessOutput(w io.Writer, envs []env.Var, outputWritten *atomic.Bool) error {
 	output := encodeEnvVars(envs)
 	_, err := w.Write(output)
 	if err != nil {

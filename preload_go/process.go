@@ -20,14 +20,13 @@ import (
 )
 
 type (
-	EnvVar        = env.Var
 	LangProcessor = language.Processor
 	ProcessInfo   = inject.Process
 )
 
 type ProcessInfoResult struct {
 	Found         bool
-	EnvsToUpdate  []EnvVar
+	EnvsToUpdate  []env.Var
 	TelemetryTags []string
 	SendTelemetry func()
 }
@@ -269,11 +268,11 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 }
 
 func (cle CommandLineEvaluator) buildOutEnvp(processEnvs []string, cfgEnvs []env.Var, runtimeInjectEnvs []env.Var) []env.Var {
-	outEnvp := make([]EnvVar, 0, len(processEnvs)+len(cfgEnvs)+len(runtimeInjectEnvs)+3)
+	outEnvp := make([]env.Var, 0, len(processEnvs)+len(cfgEnvs)+len(runtimeInjectEnvs)+3)
 	outEnvp = append(outEnvp, runtimeInjectEnvs...)
-	outEnvp = append(outEnvp, EnvVar{Key: "DD_INJECTION_ENABLED", Value: "tracer"})
-	outEnvp = append(outEnvp, EnvVar{Key: "DD_TELEMETRY_FORWARDER_PATH", Value: os.Args[0]})
-	ddTags := EnvVar{Key: "DD_TAGS", Value: fmt.Sprintf("_dd.injection.mode:%s", cle.IC.Platform)}
+	outEnvp = append(outEnvp, env.Var{Key: "DD_INJECTION_ENABLED", Value: "tracer"})
+	outEnvp = append(outEnvp, env.Var{Key: "DD_TELEMETRY_FORWARDER_PATH", Value: os.Args[0]})
+	ddTags := env.Var{Key: "DD_TAGS", Value: fmt.Sprintf("_dd.injection.mode:%s", cle.IC.Platform)}
 	for _, v := range processEnvs {
 		if !strings.HasPrefix(v, "DD_TAGS=") {
 			continue

@@ -7,11 +7,11 @@ import (
 	"os"
 	"strings"
 
-	"go.uber.org/zap/zapcore"
-
 	"go.uber.org/zap"
-
+	"go.uber.org/zap/zapcore"
 	"gopkg.in/yaml.v3"
+
+	"github.com/datadog/preload_go/env"
 )
 
 // LibraryConfig holds the tracer properties managed by Local LibraryConfig
@@ -120,10 +120,10 @@ func ConfigureLogger(cfg InjectionConfig) (*zap.Logger, error) {
 	return logCfg.Build()
 }
 
-func (c LibraryConfig) Envs() []EnvVar {
-	out := make([]EnvVar, 0, len(c.AdditionalEnvironmentVariables))
+func (c LibraryConfig) Envs() []env.Var {
+	out := make([]env.Var, 0, len(c.AdditionalEnvironmentVariables))
 	for _, v := range c.AdditionalEnvironmentVariables {
-		out = append(out, EnvVar(v))
+		out = append(out, env.Var(v))
 	}
 	return out
 }

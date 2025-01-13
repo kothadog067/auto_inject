@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/datadog/preload_go/env"
 	"github.com/datadog/preload_go/inject"
 	"github.com/datadog/preload_go/language"
 	"github.com/datadog/preload_go/telemetry"
@@ -44,11 +45,11 @@ type TestLangProcessor struct {
 
 var ErrTLP = errors.New("error")
 
-func (t TestLangProcessor) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
+func (t TestLangProcessor) LanguageSupport(pi ProcessInfo) ([]env.Var, error) {
 	if t.LanguageSupportError {
 		return nil, ErrTLP
 	}
-	return []EnvVar{
+	return []env.Var{
 		{Key: "enable", Value: "true"},
 	}, nil
 }
@@ -95,7 +96,7 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 			err: nil,
 			pir: ProcessInfoResult{
 				Found: true,
-				EnvsToUpdate: []EnvVar{
+				EnvsToUpdate: []env.Var{
 					{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
 					{Key: "DD_TAGS", Value: "_dd.injection.mode:"},
 					{Key: "enable", Value: "true"},
@@ -251,7 +252,7 @@ func TestProcessor_Node(t *testing.T) {
 	data := []struct {
 		testName   string
 		pi         ProcessInfo
-		resultEnvs []EnvVar
+		resultEnvs []env.Var
 		errMsg     string
 	}{
 		{
@@ -262,7 +263,7 @@ func TestProcessor_Node(t *testing.T) {
 				Envs:            []string{"DD_SERVICE=bank-login-app"},
 				CmdlineLanguage: inject.CmdlineLanguage{Language: "nodejs"},
 			},
-			resultEnvs: []EnvVar{
+			resultEnvs: []env.Var{
 				{Key: "NODE_OPTIONS", Value: "--require " + ic.InstallerPackagePath + "/datadog-apm-library-js/experiment/node_modules/dd-trace/init.js"},
 				{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
 				{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
@@ -277,7 +278,7 @@ func TestProcessor_Node(t *testing.T) {
 				Envs:            []string{"DD_SERVICE=bank-login-app", "NODE_OPTIONS=--require another/thing"},
 				CmdlineLanguage: inject.CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("18.0.0"))},
 			},
-			resultEnvs: []EnvVar{
+			resultEnvs: []env.Var{
 				{Key: "NODE_OPTIONS", Value: "--require another/thing --loader " + ic.InstallerPackagePath + "/datadog-apm-library-js/experiment/node_modules/dd-trace/initialize.mjs"},
 				{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
 				{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
@@ -292,7 +293,7 @@ func TestProcessor_Node(t *testing.T) {
 				Envs:            []string{"NODE_OPTIONS=--require another/thing"},
 				CmdlineLanguage: inject.CmdlineLanguage{Language: "nodejs"},
 			},
-			resultEnvs: []EnvVar{
+			resultEnvs: []env.Var{
 				{Key: "NODE_OPTIONS", Value: "--require another/thing --require " + ic.InstallerPackagePath + "/datadog-apm-library-js/experiment/node_modules/dd-trace/init.js"},
 				{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
 				{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
@@ -339,7 +340,7 @@ func TestProcessor_Java(t *testing.T) {
 	data := []struct {
 		testName   string
 		pi         ProcessInfo
-		resultEnvs []EnvVar
+		resultEnvs []env.Var
 		errMsg     string
 	}{
 		{
@@ -349,7 +350,7 @@ func TestProcessor_Java(t *testing.T) {
 				Args:     []string{"java", "-jar", "Foo.jar"},
 				Envs:     []string{"FOO=BAR"},
 			},
-			resultEnvs: []EnvVar{
+			resultEnvs: []env.Var{
 				{Key: "JAVA_TOOL_OPTIONS", Value: "-javaagent:" + javaPath + " -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\""},
 				{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
 				{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
@@ -426,7 +427,7 @@ func TestProcessor_Java(t *testing.T) {
 				Args:     []string{"java", "-jar", "Foo.jar"},
 				Envs:     []string{"FOO=BAR", "JAVA_TOOL_OPTIONS=-Xmx1024m"},
 			},
-			resultEnvs: []EnvVar{
+			resultEnvs: []env.Var{
 				{Key: "JAVA_TOOL_OPTIONS", Value: "-Xmx1024m -javaagent:" + javaPath + " -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\""},
 				{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
 				{Key: "DD_TELEMETRY_FORWARDER_PATH", Value: os.Args[0]},
@@ -440,7 +441,7 @@ func TestProcessor_Java(t *testing.T) {
 				Args:     []string{"java", "-jar", "Foo.jar"},
 				Envs:     []string{"FOO=BAR", "DD_ENV=dev", "DD_SERVICE=my-service", "DD_VERSION=1.0"},
 			},
-			resultEnvs: []EnvVar{
+			resultEnvs: []env.Var{
 				{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
 				{Key: "JAVA_TOOL_OPTIONS", Value: "-javaagent:" + javaPath + " -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\""},
 				{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
@@ -499,7 +500,7 @@ func TestProcessor(t *testing.T) {
 	data := []struct {
 		testName   string
 		pi         ProcessInfo
-		resultEnvs []EnvVar
+		resultEnvs []env.Var
 		errMsg     string
 	}{
 		{
@@ -511,7 +512,7 @@ func TestProcessor(t *testing.T) {
 					"FOO=BAR",
 				},
 			},
-			resultEnvs: []EnvVar{
+			resultEnvs: []env.Var{
 				{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
 				{Key: "DD_DOTNET_TRACER_HOME", Value: dotnetHome},
 				{Key: "CORECLR_ENABLE_PROFILING", Value: "1"},
