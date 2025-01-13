@@ -17,7 +17,7 @@ import (
 
 	"github.com/datadog/preload_go/env"
 	"github.com/datadog/preload_go/inject"
-	"github.com/datadog/preload_go/language"
+	"github.com/datadog/preload_go/processor"
 	"github.com/datadog/preload_go/telemetry"
 	"github.com/datadog/preload_go/telemetry/series"
 )
@@ -37,7 +37,7 @@ func (ttc *TestTelemetryClient) Flush(ctx context.Context) error { return nil }
 func (tcc *TestTelemetryClient) AddDefaultMetricTags(_ []string) {}
 
 type TestLangProcessor struct {
-	IgnoreType           language.IgnoreType
+	IgnoreType           processor.IgnoreType
 	MatchFlag            bool
 	Location             string
 	LanguageSupportError bool
@@ -70,7 +70,7 @@ func (t TestLangProcessor) Version() string {
 	return ""
 }
 
-func (t TestLangProcessor) Ignore(args []string, envs []string) language.IgnoreType {
+func (t TestLangProcessor) Ignore(args []string, envs []string) processor.IgnoreType {
 	return t.IgnoreType
 }
 
@@ -88,7 +88,7 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 			name: "success",
 			processors: []LangProcessor{
 				TestLangProcessor{
-					IgnoreType: language.IgnoreTypeNone,
+					IgnoreType: processor.IgnoreTypeNone,
 					MatchFlag:  true,
 					Location:   t.TempDir(),
 				},
@@ -116,12 +116,12 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 			name: "missing_language",
 			processors: []LangProcessor{
 				TestLangProcessor{
-					IgnoreType: language.IgnoreTypeNone,
+					IgnoreType: processor.IgnoreTypeNone,
 					MatchFlag:  true,
 					Location:   "not_installed",
 				},
 			},
-			err: language.MissingLanguageError{Language: "test"},
+			err: processor.MissingLanguageError{Language: "test"},
 			pir: ProcessInfoResult{
 				Found:        false,
 				EnvsToUpdate: nil,
@@ -141,13 +141,13 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 			name: "lang_support_error",
 			processors: []LangProcessor{
 				TestLangProcessor{
-					IgnoreType:           language.IgnoreTypeNone,
+					IgnoreType:           processor.IgnoreTypeNone,
 					MatchFlag:            true,
 					Location:             t.TempDir(),
 					LanguageSupportError: true,
 				},
 			},
-			err: language.LanguageSupportError{Reason: ErrTLP},
+			err: processor.LanguageSupportError{Reason: ErrTLP},
 			pir: ProcessInfoResult{
 				Found:        false,
 				EnvsToUpdate: nil,

@@ -18,7 +18,7 @@ import (
 	"github.com/datadog/preload_go/configurablepolicies"
 	"github.com/datadog/preload_go/env"
 	"github.com/datadog/preload_go/inject"
-	"github.com/datadog/preload_go/language"
+	"github.com/datadog/preload_go/processor"
 	"github.com/datadog/preload_go/security"
 	"github.com/datadog/preload_go/telemetry"
 )
@@ -111,7 +111,7 @@ func InjectCmd(process inject.Process, cfg InjectionConfig, logger *zap.Logger, 
 		}
 	}()
 	if err != nil {
-		if e := (language.IgnoreError{}); errors.As(err, &e) {
+		if e := (processor.IgnoreError{}); errors.As(err, &e) {
 			logger.Debug("skipping", zap.Error(err))
 		} else {
 			logger.Error("error when parsing", zap.Error(err))

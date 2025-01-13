@@ -11,7 +11,7 @@ import (
 
 	"github.com/datadog/preload_go"
 	"github.com/datadog/preload_go/docker"
-	"github.com/datadog/preload_go/language"
+	"github.com/datadog/preload_go/processor"
 )
 
 func main() {
@@ -66,7 +66,7 @@ func main() {
 	}
 
 	if err := p.Run(); err != nil {
-		if e := (language.IgnoreError{}); errors.As(err, &e) {
+		if e := (processor.IgnoreError{}); errors.As(err, &e) {
 			logger.Debug("skipping", zap.Error(err))
 		} else {
 			logger.Error("error", zap.Error(err))
