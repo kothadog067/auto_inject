@@ -12,11 +12,12 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go"
+	"github.com/datadog/preload_go/common"
 )
 
 func TestProcessor_Process(t *testing.T) {
 	tmpDir := t.TempDir()
-	preload_go.DatadogInstallerBase = tmpDir
+	common.DatadogInstallerBase = tmpDir
 
 	cfg := preload_go.GetConfig("")
 	logger := zap.NewNop()
@@ -197,7 +198,8 @@ func TestProcessor_Process(t *testing.T) {
 						Destination: "/var/run/datadog/apm.socket",
 						Type:        "none",
 						Source:      apm2,
-						Options:     []string{"bind"}},
+						Options:     []string{"bind"},
+					},
 					)
 				}
 
@@ -207,7 +209,8 @@ func TestProcessor_Process(t *testing.T) {
 						Destination: "/var/run/datadog/dsd.socket",
 						Type:        "none",
 						Source:      dsd2,
-						Options:     []string{"bind"}},
+						Options:     []string{"bind"},
+					},
 					)
 				}
 			}

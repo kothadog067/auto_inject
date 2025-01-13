@@ -36,7 +36,7 @@ type CommandLineEvaluator struct {
 	LangInterpretors       []LangProcessor
 	BinaryMatcher          LangProcessor
 	IC                     inject.Config
-	AgentLanguagesDetected *AgentLanguagesDetected
+	AgentLanguagesDetected *k8s.AgentLanguagesDetected
 
 	tc telemetry.Client
 }
@@ -67,7 +67,7 @@ func NewCommandLineEvaluator(logger *zap.Logger, ic inject.Config, cl inject.Cmd
 		BinaryMatcher:          &language.DotNetBinary{DotNet: &language.DotNet{Config: ic}},
 		tc:                     tc,
 		IC:                     ic,
-		AgentLanguagesDetected: GetAgentLanguagesDetectedFromEnv(logger),
+		AgentLanguagesDetected: k8s.GetAgentLanguagesDetectedFromEnv(logger),
 	}
 }
 
@@ -326,4 +326,8 @@ func overrideAndForceInjection(envars []string) bool {
 		}
 	}
 	return false
+}
+
+func ToSnakeCase(s string) string {
+	return strings.ReplaceAll(strings.ToLower(s), " ", "_")
 }

@@ -1,4 +1,4 @@
-package preload_go
+package common
 
 import (
 	"fmt"
@@ -53,8 +53,4 @@ var FalseFlags = map[string]bool{
 	"n":     true,
 	"false": true,
 	"0":     true,
-}
-
-func ToSnakeCase(s string) string {
-	return strings.ReplaceAll(strings.ToLower(s), " ", "_")
 }

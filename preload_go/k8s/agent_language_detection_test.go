@@ -1,4 +1,4 @@
-package preload_go
+package k8s
 
 import (
 	"testing"

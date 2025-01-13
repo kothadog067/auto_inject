@@ -9,20 +9,17 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/datadog/preload_go/security"
-
 	"github.com/docker/docker/api/types"
 	"github.com/docker/docker/api/types/filters"
 	"github.com/docker/docker/client"
-
-	"github.com/datadog/preload_go"
-
 	"github.com/opencontainers/runtime-spec/specs-go"
 	"github.com/pkg/errors"
 	"go.uber.org/zap"
 
+	"github.com/datadog/preload_go/common"
 	"github.com/datadog/preload_go/docker/internal/lookup"
 	"github.com/datadog/preload_go/docker/internal/oci"
+	"github.com/datadog/preload_go/security"
 )
 
 type Processor struct {
@@ -158,7 +155,7 @@ func (p Processor) Process(ctx context.Context, spec specs.Spec) (specs.Spec, er
 	for _, v := range spec.Process.Env {
 		key, val, _ := strings.Cut(v, "=")
 		if key == AutoInject {
-			if preload_go.FalseFlags[strings.ToLower(val)] {
+			if common.FalseFlags[strings.ToLower(val)] {
 				p.Logger.Debug("Auto-injection disabled in container environment variable")
 				return spec, nil
 			}

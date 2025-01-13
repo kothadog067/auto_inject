@@ -8,6 +8,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go"
+	"github.com/datadog/preload_go/common"
 )
 
 func Test_maybeAddOtherProductVars(t *testing.T) {
@@ -65,7 +66,7 @@ DD_APPSEC_SCA_ENABLED=true`,
 
 func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 	tmpDir := t.TempDir()
-	preload_go.DatadogInstallerBase = tmpDir
+	common.DatadogInstallerBase = tmpDir
 	dc := DefaultConfigurator{
 		Cfg:    preload_go.InjectionConfig{},
 		Logger: zap.NewNop(),
