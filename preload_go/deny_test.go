@@ -219,7 +219,7 @@ func TestDenyShebang(t *testing.T) {
 				assert.NoError(t, os.WriteFile(d.file.path, []byte(d.file.content), 0o755))
 
 			}
-			result := Deny(NewCommandLineEvaluator(nil, inject.Config{}, d.cmdlinelang), d.cmd, d.args)
+			result := Deny(NewCommandLineEvaluator(inject.Config{}, d.cmdlinelang), d.cmd, d.args)
 			assert.Equal(t, d.result, result)
 		})
 	}

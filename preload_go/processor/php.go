@@ -1,4 +1,4 @@
-package language
+package processor
 
 import (
 	"fmt"
@@ -11,6 +11,10 @@ import (
 	"github.com/datadog/preload_go/env"
 	"github.com/datadog/preload_go/inject"
 )
+
+func NewPHP(ic inject.Config) *PHP {
+	return &PHP{Config: ic}
+}
 
 type PHP struct {
 	Config inject.Config

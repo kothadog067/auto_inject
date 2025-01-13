@@ -9,7 +9,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go/common"
-	"github.com/datadog/preload_go/language"
+	"github.com/datadog/preload_go/processor"
 	"github.com/datadog/preload_go/telemetry/series"
 )
 
@@ -52,7 +52,7 @@ func (e *AgentLanguagesDetected) TelemetryMetrics() []series.Series {
 	return ss
 }
 
-// GetAgentLanguagesDetectedFromEnv gets langauge detection data
+// GetAgentLanguagesDetectedFromEnv gets language detection data
 // that is propagated via environment variables to the injector.
 //
 // See: https://datadoghq.atlassian.net/browse/APMON-1364
@@ -134,7 +134,7 @@ func getAgentLanguagesDetected(lookupEnv envLookupFunc, logger *zap.Logger) *Age
 	}
 
 	for {
-		if len(seenLangs) > len(language.All) {
+		if len(seenLangs) > len(processor.All) {
 			logger.Debug("aborting lang-detection, too many langs detected")
 			return nil
 		}

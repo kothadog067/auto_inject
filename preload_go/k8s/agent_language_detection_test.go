@@ -3,16 +3,15 @@ package k8s
 import (
 	"testing"
 
-	"github.com/datadog/preload_go/language"
-
 	"github.com/stretchr/testify/assert"
-
 	"go.uber.org/zap"
+
+	"github.com/datadog/preload_go/processor"
 )
 
 func TestLanguageNamesAreValid(t *testing.T) {
 	names := map[string]struct{}{}
-	for _, i := range language.All {
+	for _, i := range processor.All {
 		name := i.Name()
 		_, ok := supportedLangNames[name]
 		assert.True(t, ok, "%v langProcessor must should have a valid name", i)

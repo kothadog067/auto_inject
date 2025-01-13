@@ -17,7 +17,7 @@ import (
 
 	"github.com/datadog/preload_go/env"
 	"github.com/datadog/preload_go/inject"
-	"github.com/datadog/preload_go/language"
+	"github.com/datadog/preload_go/processor"
 	"github.com/datadog/preload_go/telemetry"
 	"github.com/datadog/preload_go/telemetry/series"
 )
@@ -37,7 +37,7 @@ func (ttc *TestTelemetryClient) Flush(ctx context.Context) error { return nil }
 func (tcc *TestTelemetryClient) AddDefaultMetricTags(_ []string) {}
 
 type TestLangProcessor struct {
-	IgnoreType           language.IgnoreType
+	IgnoreType           processor.IgnoreType
 	MatchFlag            bool
 	Location             string
 	LanguageSupportError bool
@@ -70,14 +70,14 @@ func (t TestLangProcessor) Version() string {
 	return ""
 }
 
-func (t TestLangProcessor) Ignore(args []string, envs []string) language.IgnoreType {
+func (t TestLangProcessor) Ignore(args []string, envs []string) processor.IgnoreType {
 	return t.IgnoreType
 }
 
 func TestCommandLineEvaluatorProcess(t *testing.T) {
 	data := []struct {
 		name       string
-		processors []LangProcessor
+		processors []processor.Processor
 		pi         ProcessInfo
 		config     LibraryConfig
 		err        error
@@ -86,9 +86,9 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 	}{
 		{
 			name: "success",
-			processors: []LangProcessor{
+			processors: []processor.Processor{
 				TestLangProcessor{
-					IgnoreType: language.IgnoreTypeNone,
+					IgnoreType: processor.IgnoreTypeNone,
 					MatchFlag:  true,
 					Location:   t.TempDir(),
 				},
@@ -114,14 +114,14 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 		},
 		{
 			name: "missing_language",
-			processors: []LangProcessor{
+			processors: []processor.Processor{
 				TestLangProcessor{
-					IgnoreType: language.IgnoreTypeNone,
+					IgnoreType: processor.IgnoreTypeNone,
 					MatchFlag:  true,
 					Location:   "not_installed",
 				},
 			},
-			err: language.MissingLanguageError{Language: "test"},
+			err: processor.MissingLanguageError{Language: "test"},
 			pir: ProcessInfoResult{
 				Found:        false,
 				EnvsToUpdate: nil,
@@ -139,15 +139,15 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 		},
 		{
 			name: "lang_support_error",
-			processors: []LangProcessor{
+			processors: []processor.Processor{
 				TestLangProcessor{
-					IgnoreType:           language.IgnoreTypeNone,
+					IgnoreType:           processor.IgnoreTypeNone,
 					MatchFlag:            true,
 					Location:             t.TempDir(),
 					LanguageSupportError: true,
 				},
 			},
-			err: language.LanguageSupportError{Reason: ErrTLP},
+			err: processor.LanguageSupportError{Reason: ErrTLP},
 			pir: ProcessInfoResult{
 				Found:        false,
 				EnvsToUpdate: nil,
@@ -168,7 +168,6 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 		t.Run(d.name, func(t *testing.T) {
 			tc := TestTelemetryClient{}
 			cle := CommandLineEvaluator{
-				Logger:           zap.NewNop(),
 				LangInterpretors: d.processors,
 				IC: inject.Config{
 					ImmediateTelemetry: true,
@@ -248,7 +247,7 @@ func TestProcessor_Node(t *testing.T) {
 		InstallerPackagePath: resolvedTempDir,
 		Logger:               logger,
 	}
-	cle := NewCommandLineEvaluator(logger, ic, inject.CmdlineLanguage{Language: "nodejs"})
+	cle := NewCommandLineEvaluator(ic, inject.CmdlineLanguage{Language: "nodejs"})
 	data := []struct {
 		testName   string
 		pi         ProcessInfo
@@ -334,9 +333,7 @@ func TestProcessor_Java(t *testing.T) {
 		DebRpmPackagePath:    tempDir,
 		Logger:               logger,
 	}
-	cle := NewCommandLineEvaluator(logger, ic, inject.CmdlineLanguage{
-		Language: "jvm",
-	})
+	cle := NewCommandLineEvaluator(ic, inject.CmdlineLanguage{Language: "jvm"})
 	data := []struct {
 		testName   string
 		pi         ProcessInfo
@@ -496,7 +493,7 @@ func TestProcessor(t *testing.T) {
 		InstallerPackagePath: resolvedTempDir,
 		Logger:               logger,
 	}
-	cle := NewCommandLineEvaluator(logger, ic, inject.CmdlineLanguage{})
+	cle := NewCommandLineEvaluator(ic, inject.CmdlineLanguage{})
 	data := []struct {
 		testName   string
 		pi         ProcessInfo

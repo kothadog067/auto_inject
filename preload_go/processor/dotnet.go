@@ -1,4 +1,4 @@
-package language
+package processor
 
 import (
 	"errors"
@@ -13,6 +13,10 @@ import (
 	"github.com/datadog/preload_go/inject"
 	"github.com/datadog/preload_go/reader"
 )
+
+func NewDotNet(ic inject.Config) *DotNet {
+	return &DotNet{Config: ic}
+}
 
 type DotNet struct {
 	Config inject.Config
