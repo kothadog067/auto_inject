@@ -12,6 +12,10 @@ import (
 	"github.com/datadog/preload_go/inject"
 )
 
+func NewPHP(ic inject.Config) *PHP {
+	return &PHP{Config: ic}
+}
+
 type PHP struct {
 	Config inject.Config
 

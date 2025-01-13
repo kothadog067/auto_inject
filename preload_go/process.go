@@ -20,8 +20,7 @@ import (
 )
 
 type (
-	LangProcessor = processor.Processor
-	ProcessInfo   = inject.Process
+	ProcessInfo = inject.Process
 )
 
 type ProcessInfoResult struct {
@@ -32,9 +31,8 @@ type ProcessInfoResult struct {
 }
 
 type CommandLineEvaluator struct {
-	Logger                 *zap.Logger
-	LangInterpretors       []LangProcessor
-	BinaryMatcher          LangProcessor
+	LangInterpretors       []processor.Processor
+	BinaryMatcher          processor.Processor
 	IC                     inject.Config
 	AgentLanguagesDetected *k8s.AgentLanguagesDetected
 
@@ -42,36 +40,51 @@ type CommandLineEvaluator struct {
 }
 
 func NewCommandLineEvaluator(logger *zap.Logger, ic inject.Config, cl inject.CmdlineLanguage) CommandLineEvaluator {
-	tc := telemetry.NewDefaultClient(logger)
-	var interpretors []LangProcessor
+	var (
+		python = processor.NewPython(ic)
+		nodejs = processor.NewNode(ic)
+		java   = processor.NewJava(ic)
+		php    = processor.NewPHP(ic)
+		ruby   = processor.NewRuby(ic)
+		dotnet = processor.NewDotNet(ic)
+	)
+
+	var interpretors []processor.Processor
 	switch cl.Language {
 	case "python":
-		interpretors = []LangProcessor{&processor.Python{Config: ic}}
+		interpretors = []processor.Processor{
+			python,
+		}
 	case "nodejs":
-		interpretors = []LangProcessor{&processor.Node{Config: ic}}
+		interpretors = []processor.Processor{
+			nodejs,
+		}
 	case "jvm":
-		interpretors = []LangProcessor{&processor.Java{Config: ic}}
+		interpretors = []processor.Processor{
+			java,
+		}
 	case "php":
-		interpretors = []LangProcessor{&processor.PHP{Config: ic}}
+		interpretors = []processor.Processor{
+			php,
+		}
 	default:
-		interpretors = []LangProcessor{
-			&processor.Ruby{Config: ic},
-			&processor.PHP{Config: ic}, // PHP Match() function covers case that are not detected in the preload library
-			&processor.DotNet{Config: ic},
+		interpretors = []processor.Processor{
+			ruby,
+			php, // PHP Match() function covers case that are not detected in the preload library
+			dotnet,
 		}
 	}
 
 	return CommandLineEvaluator{
-		Logger:                 logger,
 		LangInterpretors:       interpretors,
-		BinaryMatcher:          &processor.DotNetBinary{DotNet: &processor.DotNet{Config: ic}},
-		tc:                     tc,
+		BinaryMatcher:          &processor.DotNetBinary{DotNet: dotnet},
+		tc:                     telemetry.NewDefaultClient(logger),
 		IC:                     ic,
 		AgentLanguagesDetected: k8s.GetAgentLanguagesDetectedFromEnv(logger),
 	}
 }
 
-func (cle CommandLineEvaluator) matchLanguage(exeFile string) (LangProcessor, bool) {
+func (cle CommandLineEvaluator) matchLanguage(exeFile string) (processor.Processor, bool) {
 	if lp, ok := cle.matchInterpretor(exeFile); ok {
 		return lp, true
 	}
@@ -81,7 +94,7 @@ func (cle CommandLineEvaluator) matchLanguage(exeFile string) (LangProcessor, bo
 	return nil, false
 }
 
-func (cle CommandLineEvaluator) matchInterpretor(exeFile string) (LangProcessor, bool) {
+func (cle CommandLineEvaluator) matchInterpretor(exeFile string) (processor.Processor, bool) {
 	for _, lp := range cle.LangInterpretors {
 		if lp.Match(exeFile) {
 			return lp, true
@@ -92,7 +105,7 @@ func (cle CommandLineEvaluator) matchInterpretor(exeFile string) (LangProcessor,
 
 func (cle CommandLineEvaluator) FlushTelemetry(ctx context.Context) {
 	if err := cle.tc.Flush(ctx); err != nil {
-		cle.Logger.Error("error flushing telemetry", zap.Error(err))
+		cle.IC.Logger.Error("error flushing telemetry", zap.Error(err))
 	}
 }
 
@@ -105,13 +118,13 @@ func (cle CommandLineEvaluator) k8sStartupTimeMetrics() []telemetry.Series {
 		return nil
 	}
 
-	cle.Logger.Debug("getting pod startup metrics")
+	cle.IC.Logger.Debug("getting pod startup metrics")
 	times, err := k8s.GetPodStartupTimes(k8s.Options{
 		EnvVarName: "DD_INJECT_START_TIME",
 		Dir:        "/opt/datadog-packages/datadog-apm-inject",
 	})
 	if err != nil {
-		cle.Logger.Debug("error getting pod startup times", zap.Error(err))
+		cle.IC.Logger.Debug("error getting pod startup times", zap.Error(err))
 		return nil
 	}
 
@@ -181,20 +194,20 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 		}
 	}()
 
-	var lp LangProcessor
+	var lp processor.Processor
 	if pi.CmdlineLanguage.Language != "" && len(cle.LangInterpretors) == 1 {
-		cle.Logger.Debug("Language already known, skipping detection")
+		cle.IC.Logger.Debug("Language already known, skipping detection")
 		lp = cle.LangInterpretors[0]
 	} else {
 		detected, ok := cle.matchLanguage(pi.FileName)
 		if !ok {
-			cle.Logger.Debug("cannot detect language")
+			cle.IC.Logger.Debug("cannot detect language")
 			return ProcessInfoResult{}, processor.NoLanguageDetectedError{}
 		}
 		lp = detected
 	}
 
-	cle.Logger.Debug(fmt.Sprintf("%v processor matched", lp.Name()))
+	cle.IC.Logger.Debug(fmt.Sprintf("%v processor matched", lp.Name()))
 	info.Language = lp.Name()
 	info.TracerVersion = lp.Version()
 
@@ -204,7 +217,8 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 
 	// Check if the process should be ignored based on libraryrequirements
 	var successTags []string
-	requirements := libraryrequirements.ParseRequirementsForInstallationLocation(lp.InstallationLocation(), cle.Logger)
+	requirements := libraryrequirements.ParseRequirementsForInstallationLocation(
+		lp.InstallationLocation(), cle.IC.Logger)
 	requireArgs := libraryrequirements.RequirementArgs{
 		FileName: pi.FileName,
 		Args:     pi.Args,

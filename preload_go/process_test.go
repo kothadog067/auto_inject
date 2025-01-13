@@ -77,7 +77,7 @@ func (t TestLangProcessor) Ignore(args []string, envs []string) processor.Ignore
 func TestCommandLineEvaluatorProcess(t *testing.T) {
 	data := []struct {
 		name       string
-		processors []LangProcessor
+		processors []processor.Processor
 		pi         ProcessInfo
 		config     LibraryConfig
 		err        error
@@ -86,7 +86,7 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 	}{
 		{
 			name: "success",
-			processors: []LangProcessor{
+			processors: []processor.Processor{
 				TestLangProcessor{
 					IgnoreType: processor.IgnoreTypeNone,
 					MatchFlag:  true,
@@ -114,7 +114,7 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 		},
 		{
 			name: "missing_language",
-			processors: []LangProcessor{
+			processors: []processor.Processor{
 				TestLangProcessor{
 					IgnoreType: processor.IgnoreTypeNone,
 					MatchFlag:  true,
@@ -139,7 +139,7 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 		},
 		{
 			name: "lang_support_error",
-			processors: []LangProcessor{
+			processors: []processor.Processor{
 				TestLangProcessor{
 					IgnoreType:           processor.IgnoreTypeNone,
 					MatchFlag:            true,
@@ -168,7 +168,6 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 		t.Run(d.name, func(t *testing.T) {
 			tc := TestTelemetryClient{}
 			cle := CommandLineEvaluator{
-				Logger:           zap.NewNop(),
 				LangInterpretors: d.processors,
 				IC: inject.Config{
 					ImmediateTelemetry: true,

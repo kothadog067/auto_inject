@@ -9,6 +9,10 @@ import (
 	"github.com/datadog/preload_go/inject"
 )
 
+func NewJava(ic inject.Config) *Java {
+	return &Java{Config: ic}
+}
+
 type Java struct {
 	Config inject.Config
 

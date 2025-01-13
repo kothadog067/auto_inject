@@ -10,6 +10,10 @@ import (
 	"github.com/datadog/preload_go/inject"
 )
 
+func NewRuby(ic inject.Config) *Ruby {
+	return &Ruby{Config: ic}
+}
+
 type Ruby struct {
 	Config inject.Config
 

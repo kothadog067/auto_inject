@@ -16,6 +16,10 @@ import (
 	"go.uber.org/zap"
 )
 
+func NewNode(ic inject.Config) *Node {
+	return &Node{Config: ic}
+}
+
 type Node struct {
 	Config inject.Config
 

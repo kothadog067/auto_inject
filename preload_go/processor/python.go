@@ -10,6 +10,10 @@ import (
 	"github.com/datadog/preload_go/inject"
 )
 
+func NewPython(ic inject.Config) *Python {
+	return &Python{Config: ic}
+}
+
 type Python struct {
 	Config inject.Config
 
