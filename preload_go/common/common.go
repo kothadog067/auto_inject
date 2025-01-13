@@ -1,4 +1,4 @@
-package preload_go
+package common
 
 import (
 	"fmt"
@@ -49,10 +49,8 @@ func MakePointer[T any](t T) *T {
 	return &t
 }
 
-var (
-	FalseFlags = map[string]bool{
-		"n":     true,
-		"false": true,
-		"0":     true,
-	}
-)
+var FalseFlags = map[string]bool{
+	"n":     true,
+	"false": true,
+	"0":     true,
+}

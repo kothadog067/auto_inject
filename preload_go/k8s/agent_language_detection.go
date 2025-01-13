@@ -1,4 +1,4 @@
-package preload_go
+package k8s
 
 import (
 	"os"
@@ -8,6 +8,8 @@ import (
 
 	"go.uber.org/zap"
 
+	"github.com/datadog/preload_go/common"
+	"github.com/datadog/preload_go/language"
 	"github.com/datadog/preload_go/telemetry/series"
 )
 
@@ -127,12 +129,12 @@ func getAgentLanguagesDetected(lookupEnv envLookupFunc, logger *zap.Logger) *Age
 	if remaining == "" {
 		return &AgentLanguagesDetected{
 			Languages: []string{"unknown"},
-			Injected:  !FalseFlags[injectionEnabled],
+			Injected:  !common.FalseFlags[injectionEnabled],
 		}
 	}
 
 	for {
-		if len(seenLangs) > len(allLangProcessors) {
+		if len(seenLangs) > len(language.All) {
 			logger.Debug("aborting lang-detection, too many langs detected")
 			return nil
 		}

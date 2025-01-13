@@ -1,4 +1,4 @@
-package preload_go
+package language
 
 import (
 	"fmt"
@@ -8,27 +8,26 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-version"
-
-	"github.com/datadog/preload_go/libraryrequirements"
-
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
-
 	"go.uber.org/zap"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/datadog/preload_go/env"
+	"github.com/datadog/preload_go/inject"
 )
 
 func Test_LangPanics(t *testing.T) {
 	logger := zap.NewNop()
-	ic := InjectConfig{}
-	for _, p := range []LangProcessor{
-		&DotNet{logger, ic, nil},
-		&Python{logger, ic, nil},
-		&Java{logger, ic, nil},
-		&Ruby{logger, ic, nil},
-		&Node{logger, ic, nil},
-		&PHP{logger, ic, nil},
+	ic := inject.Config{Logger: logger}
+	for _, p := range []Processor{
+		&DotNet{ic, nil},
+		&Python{ic, nil},
+		&Java{ic, nil},
+		&Ruby{ic, nil},
+		&Node{ic, nil},
+		&PHP{ic, nil},
 	} {
 		t.Run(p.Name(), func(t *testing.T) {
 			defer func() {
@@ -43,7 +42,11 @@ func Test_LangPanics(t *testing.T) {
 }
 
 func TestIgnoreJava(t *testing.T) {
-	bpj := Java{logger: zap.NewNop()}
+	bpj := Java{
+		Config: inject.Config{
+			Logger: zap.NewNop(),
+		},
+	}
 	data := []struct {
 		name   string
 		cmd    string
@@ -98,7 +101,11 @@ func TestMatchDotNetBinary(t *testing.T) {
 }
 
 func TestIgnoreDotnet(t *testing.T) {
-	bpj := DotNet{}
+	bpj := DotNet{
+		Config: inject.Config{
+			Logger: zap.NewNop(),
+		},
+	}
 	data := []struct {
 		name      string
 		cmd       string
@@ -177,7 +184,11 @@ func TestIgnoreDotnet(t *testing.T) {
 }
 
 func TestIgnorePython(t *testing.T) {
-	bpj := Python{}
+	bpj := Python{
+		Config: inject.Config{
+			Logger: zap.NewNop(),
+		},
+	}
 	data := []struct {
 		name   string
 		cmd    string
@@ -214,7 +225,11 @@ func TestIgnorePython(t *testing.T) {
 }
 
 func TestIgnoreNodejs(t *testing.T) {
-	bpj := Node{logger: zap.NewNop()}
+	bpj := Node{
+		Config: inject.Config{
+			Logger: zap.NewNop(),
+		},
+	}
 	data := []struct {
 		name   string
 		cmd    string
@@ -239,7 +254,11 @@ func TestIgnoreNodejs(t *testing.T) {
 }
 
 func TestIgnoreRuby(t *testing.T) {
-	bpj := Ruby{logger: zap.NewNop()}
+	bpj := Ruby{
+		Config: inject.Config{
+			Logger: zap.NewNop(),
+		},
+	}
 	data := []struct {
 		name   string
 		cmd    string
@@ -276,7 +295,12 @@ func TestIgnoreRuby(t *testing.T) {
 }
 
 func TestIgnorePHP(t *testing.T) {
-	bpj := PHP{}
+	bpj := PHP{
+		Config: inject.Config{
+			Logger: zap.NewNop(),
+		},
+	}
+
 	data := []struct {
 		name   string
 		cmd    string
@@ -341,7 +365,11 @@ func TestNodeIgnore(t *testing.T) {
 			result: IgnoreTypeAlreadyInstrumented,
 		},
 	}
-	n := Node{logger: zap.NewNop()}
+	n := Node{
+		Config: inject.Config{
+			Logger: zap.NewNop(),
+		},
+	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			result := n.Ignore(nil, d.env)
@@ -356,31 +384,31 @@ func Test_mergedEnvVars(t *testing.T) {
 	data := []struct {
 		name    string
 		envs    []string
-		toMerge []envValMerge
-		result  []EnvVar
+		toMerge []env.ValMerge
+		result  []env.Var
 		err     error
 	}{
 		{
 			name:    "empty",
 			envs:    []string{},
-			toMerge: []envValMerge{},
+			toMerge: []env.ValMerge{},
 		},
 		{
 			name: "single merge",
 			envs: []string{"FOO=BAR", "OTHER=VAL"},
-			toMerge: []envValMerge{
+			toMerge: []env.ValMerge{
 				{
 					Name: "FOO",
 					Val:  "BAZ",
 					Sep:  ":",
 				},
 			},
-			result: []EnvVar{{Key: "FOO", Value: "BAR:BAZ"}},
+			result: []env.Var{{Key: "FOO", Value: "BAR:BAZ"}},
 		},
 		{
 			name: "double merge",
 			envs: []string{"FOO=BAR", "OTHER=VAL"},
-			toMerge: []envValMerge{
+			toMerge: []env.ValMerge{
 				{
 					Name: "FOO",
 					Val:  "BAZ",
@@ -392,12 +420,12 @@ func Test_mergedEnvVars(t *testing.T) {
 					Sep:  ",",
 				},
 			},
-			result: []EnvVar{{Key: "FOO", Value: "BAR:BAZ"}, {Key: "OTHER", Value: "VAL,VAL2"}},
+			result: []env.Var{{Key: "FOO", Value: "BAR:BAZ"}, {Key: "OTHER", Value: "VAL,VAL2"}},
 		},
 		{
 			name: "val too long",
 			envs: []string{"FOO=BAR"},
-			toMerge: []envValMerge{
+			toMerge: []env.ValMerge{
 				{
 					Name:   "FOO",
 					Val:    strings.Repeat("A", 1000),
@@ -409,7 +437,7 @@ func Test_mergedEnvVars(t *testing.T) {
 		{
 			name: "single merge prepend",
 			envs: []string{"FOO=BAR", "OTHER=VAL"},
-			toMerge: []envValMerge{
+			toMerge: []env.ValMerge{
 				{
 					Name:    "FOO",
 					Val:     "BAZ",
@@ -417,12 +445,12 @@ func Test_mergedEnvVars(t *testing.T) {
 					Prepend: true,
 				},
 			},
-			result: []EnvVar{{Key: "FOO", Value: "BAZ:BAR"}},
+			result: []env.Var{{Key: "FOO", Value: "BAZ:BAR"}},
 		},
 		{
 			name: "double merge prepend",
 			envs: []string{"FOO=BAR", "OTHER=VAL"},
-			toMerge: []envValMerge{
+			toMerge: []env.ValMerge{
 				{
 					Name:    "FOO",
 					Val:     "BAZ",
@@ -436,12 +464,12 @@ func Test_mergedEnvVars(t *testing.T) {
 					Prepend: true,
 				},
 			},
-			result: []EnvVar{{Key: "FOO", Value: "BAZ:BAR"}, {Key: "OTHER", Value: "VAL2,VAL"}},
+			result: []env.Var{{Key: "FOO", Value: "BAZ:BAR"}, {Key: "OTHER", Value: "VAL2,VAL"}},
 		},
 		{
 			name: "double merge mixed prepend",
 			envs: []string{"FOO=BAR", "OTHER=VAL"},
-			toMerge: []envValMerge{
+			toMerge: []env.ValMerge{
 				{
 					Name:    "FOO",
 					Val:     "BAZ",
@@ -455,12 +483,12 @@ func Test_mergedEnvVars(t *testing.T) {
 					Prepend: false,
 				},
 			},
-			result: []EnvVar{{Key: "FOO", Value: "BAZ:BAR"}, {Key: "OTHER", Value: "VAL,VAL2"}},
+			result: []env.Var{{Key: "FOO", Value: "BAZ:BAR"}, {Key: "OTHER", Value: "VAL,VAL2"}},
 		},
 		{
 			name: "val too long prepend",
 			envs: []string{"FOO=BAR"},
-			toMerge: []envValMerge{
+			toMerge: []env.ValMerge{
 				{
 					Name:    "FOO",
 					Val:     strings.Repeat("A", 1000),
@@ -473,7 +501,7 @@ func Test_mergedEnvVars(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result, err := mergedEnvVars(d.envs, d.toMerge)
+			result, err := env.Merged(d.envs, d.toMerge)
 			if d.err != nil {
 				assert.Error(t, err)
 				assert.Equal(t, d.err.Error(), err.Error())
@@ -589,8 +617,8 @@ func TestPHP_Match(t *testing.T) {
 }
 
 func Test_JavaLanguageSupport(t *testing.T) {
-	ic := InjectConfig{DebRpmPackagePath: os.TempDir()}
-	j := Java{logger: zap.NewNop(), ic: ic}
+	ic := inject.Config{DebRpmPackagePath: os.TempDir(), Logger: zap.NewNop()}
+	j := Java{Config: ic}
 	agentOpt := fmt.Sprintf(
 		"-javaagent:%s/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %%p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %%p\"",
 		j.InstallationLocation(),
@@ -598,13 +626,13 @@ func Test_JavaLanguageSupport(t *testing.T) {
 	data := []struct {
 		name string
 		env  []string
-		out  []EnvVar
+		out  []env.Var
 		err  error
 	}{
 		{
 			name: "empty env",
 			env:  []string{},
-			out: []EnvVar{
+			out: []env.Var{
 				{Key: "JAVA_TOOL_OPTIONS", Value: agentOpt},
 			},
 		},
@@ -613,7 +641,7 @@ func Test_JavaLanguageSupport(t *testing.T) {
 			env: []string{
 				"JAVA_TOOL_OPTIONS=-agentlib:hprof",
 			},
-			out: []EnvVar{
+			out: []env.Var{
 				{Key: "JAVA_TOOL_OPTIONS", Value: "-agentlib:hprof " + agentOpt},
 			},
 		},
@@ -628,7 +656,7 @@ func Test_JavaLanguageSupport(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result, err := j.LanguageSupport(ProcessInfo{Envs: d.env})
+			result, err := j.LanguageSupport(inject.Process{Envs: d.env})
 			if d.err != nil {
 				assert.Error(t, err)
 				assert.Equal(t, d.err.Error(), err.Error())
@@ -640,56 +668,51 @@ func Test_JavaLanguageSupport(t *testing.T) {
 }
 
 func Test_PythonLanguageSupport(t *testing.T) {
-	ic := InjectConfig{InstallerPackagePath: os.TempDir()}
-	p := Python{logger: zap.NewNop(), ic: ic}
+	ic := inject.Config{InstallerPackagePath: os.TempDir(), Logger: zap.NewNop()}
+	p := Python{Config: ic}
 	pyPath := p.InstallationLocation()
 	data := []struct {
 		name    string
 		env     []string
-		out     []EnvVar
+		out     []env.Var
 		err     error
 		version *version.Version
 	}{
 		{
-			name: "empty env",
-			env:  []string{},
-			out: []EnvVar{
-				{Key: "PYTHONPATH", Value: pyPath},
-			},
+			name:    "empty env",
+			env:     []string{},
+			out:     []env.Var{{Key: "PYTHONPATH", Value: pyPath}},
 			version: version.Must(version.NewVersion("3.7.0")),
 		},
 		{
-			name: "existing python path",
-			env: []string{
-				"PYTHONPATH=/some/path",
-			},
-			out:     []EnvVar{{Key: "PYTHONPATH", Value: "/some/path:" + pyPath}},
+			name:    "existing python path",
+			env:     []string{"PYTHONPATH=/some/path"},
+			out:     []env.Var{{Key: "PYTHONPATH", Value: "/some/path:" + pyPath}},
 			version: version.Must(version.NewVersion("3.7.0")),
 		},
 		{
-			name: "existing python path",
-			env: []string{
-				"PYTHONPATH=/some/path",
-			},
-			out: nil,
+			name:    "existing python path",
+			env:     []string{"PYTHONPATH=/some/path"},
+			out:     nil,
+			version: version.Must(version.NewVersion("3.0.0")),
 			err: SkipLanguageSupportError{
 				ReasonTag: "python_3.0.0",
 				Reason:    "python version 3.0.0 not supported, must be >= 3.7.0",
 			},
-			version: version.Must(version.NewVersion("3.0.0")),
 		},
 		{
 			name: "existing python path",
-			env: []string{
-				"PYTHONPATH=/some/path",
+			env:  []string{"PYTHONPATH=/some/path"},
+			out:  nil,
+			err: SkipLanguageSupportError{
+				ReasonTag: "not_python3",
+				Reason:    "not Python 3",
 			},
-			out: nil,
-			err: SkipLanguageSupportError{ReasonTag: "not_python3", Reason: "not Python 3"},
 		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result, err := p.LanguageSupport(ProcessInfo{Envs: d.env, CmdlineLanguage: CmdlineLanguage{Version: d.version}})
+			result, err := p.LanguageSupport(inject.Process{Envs: d.env, CmdlineLanguage: inject.CmdlineLanguage{Version: d.version}})
 			assert.Equal(t, result, d.out)
 			assert.Equal(t, err, d.err)
 		})
@@ -714,8 +737,11 @@ func testNodeLanguageSupport(t *testing.T, fsHasInitializeMJS bool) {
 		))
 	}
 
-	ic := InjectConfig{DebRpmPackagePath: filepath.Join(tempDir, "datadog", "apm", "library")}
-	n := Node{logger: zap.NewNop(), ic: ic}
+	ic := inject.Config{
+		DebRpmPackagePath: filepath.Join(tempDir, "datadog", "apm", "library"),
+		Logger:            zap.NewNop(),
+	}
+	n := Node{Config: ic}
 
 	var (
 		envRequireJS = fmt.Sprintf("--require %s", filepath.Join(n.InstallationLocation(), nodeInitJS))
@@ -733,38 +759,41 @@ func testNodeLanguageSupport(t *testing.T, fsHasInitializeMJS bool) {
 
 	data := []struct {
 		name            string
-		cmdlineLanguage CmdlineLanguage
+		cmdlineLanguage inject.CmdlineLanguage
 		env             []string
-		out             []EnvVar
+		out             []env.Var
 	}{
 		{
 			name: "empty env",
-			out:  []EnvVar{{Key: "NODE_OPTIONS", Value: envRequireJS}},
+			out:  []env.Var{{Key: "NODE_OPTIONS", Value: envRequireJS}},
 		},
 		{
 			name:            "cmdline parser v20.6.0",
-			cmdlineLanguage: CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.6.0"))},
-			out:             []EnvVar{{Key: "NODE_OPTIONS", Value: loader(envImportMJS)}},
+			cmdlineLanguage: inject.CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.6.0"))},
+			out:             []env.Var{{Key: "NODE_OPTIONS", Value: loader(envImportMJS)}},
 		},
 		{
 			name:            "cmdline parser v20.0.0",
-			cmdlineLanguage: CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.0.0"))},
-			out:             []EnvVar{{Key: "NODE_OPTIONS", Value: loader(envLoaderMJS)}},
+			cmdlineLanguage: inject.CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.0.0"))},
+			out:             []env.Var{{Key: "NODE_OPTIONS", Value: loader(envLoaderMJS)}},
 		},
 		{
 			name:            "cmdline parser v15.0.0",
-			cmdlineLanguage: CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("15.0.0"))},
-			out:             []EnvVar{{Key: "NODE_OPTIONS", Value: loader(envRequireJS)}},
+			cmdlineLanguage: inject.CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("15.0.0"))},
+			out:             []env.Var{{Key: "NODE_OPTIONS", Value: loader(envRequireJS)}},
 		},
 		{
 			name: "existing ruby opt",
 			env:  []string{"NODE_OPTIONS=--max-old-space-size=4096"},
-			out:  []EnvVar{{Key: "NODE_OPTIONS", Value: "--max-old-space-size=4096 " + envRequireJS}},
+			out:  []env.Var{{Key: "NODE_OPTIONS", Value: "--max-old-space-size=4096 " + envRequireJS}},
 		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result, _ := n.LanguageSupport(ProcessInfo{Envs: d.env, CmdlineLanguage: d.cmdlineLanguage})
+			result, _ := n.LanguageSupport(inject.Process{
+				Envs:            d.env,
+				CmdlineLanguage: d.cmdlineLanguage,
+			})
 			if diff := cmp.Diff(result, d.out); diff != "" {
 				t.Error(diff)
 			}
@@ -784,9 +813,13 @@ func Test_RubyLanguageSupport(t *testing.T) {
 	assert.NoError(t, err)
 	err = os.WriteFile(filepath.Join(packageDir, "host_inject.rb"), []byte("aaaaaa"), 0o644)
 	assert.NoError(t, err)
-	ic := InjectConfig{InstallerPackagePath: installerBasePath}
 
-	ruby := Ruby{logger: zap.NewNop(), ic: ic}
+	ic := inject.Config{
+		InstallerPackagePath: installerBasePath,
+		Logger:               zap.NewNop(),
+	}
+
+	ruby := Ruby{Config: ic}
 	location := ruby.InstallationLocation()
 
 	data := []struct {
@@ -794,25 +827,25 @@ func Test_RubyLanguageSupport(t *testing.T) {
 		err              bool
 		withInjectorFile bool
 		env              []string
-		out              []EnvVar
+		out              []env.Var
 	}{
 		{
 			name:             "empty env",
 			env:              []string{},
 			withInjectorFile: true,
-			out:              []EnvVar{{Key: "RUBYOPT", Value: fmt.Sprintf("-r%s/host_inject", location)}},
+			out:              []env.Var{{Key: "RUBYOPT", Value: fmt.Sprintf("-r%s/host_inject", location)}},
 		},
 		{
 			name:             "existing ruby opt",
 			env:              []string{"RUBYOPT=-W0"},
 			withInjectorFile: true,
-			out:              []EnvVar{{Key: "RUBYOPT", Value: "-W0 -r" + filepath.Join(location, "host_inject")}},
+			out:              []env.Var{{Key: "RUBYOPT", Value: "-W0 -r" + filepath.Join(location, "host_inject")}},
 		},
 	}
 
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result, err := ruby.LanguageSupport(ProcessInfo{
+			result, err := ruby.LanguageSupport(inject.Process{
 				Envs: d.env,
 			})
 			if d.err {
@@ -826,8 +859,11 @@ func Test_RubyLanguageSupport(t *testing.T) {
 }
 
 func Test_PHPLanguageSupport(t *testing.T) {
-	ic := InjectConfig{InstallerPackagePath: os.TempDir()}
-	php := PHP{logger: zap.NewNop(), ic: ic}
+	ic := inject.Config{
+		InstallerPackagePath: os.TempDir(),
+		Logger:               zap.NewNop(),
+	}
+	php := PHP{Config: ic}
 	iniScanDir := php.InstallationLocation()
 	// If the install location doesn't exist skip, this is expected when running locally
 	if _, err := os.Stat(iniScanDir); os.IsNotExist(err) {
@@ -837,7 +873,7 @@ func Test_PHPLanguageSupport(t *testing.T) {
 		name string
 		env  []string
 		out  []string
-		libc libraryrequirements.LibC
+		libc inject.LibC
 	}{
 		{
 			name: "empty env",
@@ -846,7 +882,7 @@ func Test_PHPLanguageSupport(t *testing.T) {
 				"PHP_INI_SCAN_DIR=:" + iniScanDir + "/linux-gnu/loader",
 				"DD_LOADER_PACKAGE_PATH=" + iniScanDir,
 			},
-			libc: libraryrequirements.LibC("glibc:2.35"),
+			libc: inject.LibC("glibc:2.35"),
 		},
 		{
 			name: "existing php scan dir",
@@ -858,7 +894,7 @@ func Test_PHPLanguageSupport(t *testing.T) {
 				"PHP_INI_SCAN_DIR=/some/path:" + iniScanDir + "/linux-gnu/loader",
 				"DD_LOADER_PACKAGE_PATH=" + iniScanDir,
 			},
-			libc: libraryrequirements.LibC("glibc:2.17"),
+			libc: inject.LibC("glibc:2.17"),
 		},
 		{
 			name: "musl libc",
@@ -867,24 +903,24 @@ func Test_PHPLanguageSupport(t *testing.T) {
 				"PHP_INI_SCAN_DIR=:" + iniScanDir + "/linux-musl/loader",
 				"DD_LOADER_PACKAGE_PATH=" + iniScanDir,
 			},
-			libc: libraryrequirements.LibC("musl"),
+			libc: inject.LibC("musl"),
 		},
 		{
 			name: "old glibc",
 			env:  []string{},
 			out:  nil,
-			libc: libraryrequirements.LibC("glibc:2.16"),
+			libc: inject.LibC("glibc:2.16"),
 		},
 		{
 			name: "unknown libc",
 			env:  []string{},
 			out:  nil,
-			libc: libraryrequirements.LibC("foo"),
+			libc: inject.LibC("foo"),
 		},
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result, _ := php.LanguageSupport(ProcessInfo{Envs: d.env, Libc: d.libc})
+			result, _ := php.LanguageSupport(inject.Process{Envs: d.env, Libc: d.libc})
 			if diff := cmp.Diff(result, d.out); diff != "" {
 				t.Error(diff)
 			}
@@ -1188,14 +1224,14 @@ func TestInstallerInstallationLocation(t *testing.T) {
 	// Symlink to stable
 	err = os.Symlink(filepath.Join(tempDir, "datadog-apm-library-java", "0.0.1"), filepath.Join(tempDir, "datadog-apm-library-java", "stable"))
 	assert.NoError(t, err)
-	installLocationStable, err := findUpdaterInstallationLocation(tempDir, "datadog-apm-library-java", "dd-java-agent.jar")
+	installLocationStable, err := inject.FindUpdaterInstallationLocation(tempDir, "datadog-apm-library-java", "dd-java-agent.jar")
 	assert.NoError(t, err)
 	assert.Equal(t, filepath.Join(resolvedTmpDir, "datadog-apm-library-java", "0.0.1"), installLocationStable)
 
 	// Symlink to experiment takes priority
 	err = os.Symlink(filepath.Join(tempDir, "datadog-apm-library-java", "0.0.2"), filepath.Join(tempDir, "datadog-apm-library-java", "experiment"))
 	assert.NoError(t, err)
-	installLocationExperiment, err := findUpdaterInstallationLocation(tempDir, "datadog-apm-library-java", "dd-java-agent.jar")
+	installLocationExperiment, err := inject.FindUpdaterInstallationLocation(tempDir, "datadog-apm-library-java", "dd-java-agent.jar")
 	assert.NoError(t, err)
 	assert.Equal(t, filepath.Join(resolvedTmpDir, "datadog-apm-library-java", "0.0.2"), installLocationExperiment)
 
@@ -1204,7 +1240,7 @@ func TestInstallerInstallationLocation(t *testing.T) {
 	assert.NoError(t, err)
 	err = os.Symlink(filepath.Join(tempDir, "datadog-apm-library-java", "stable"), filepath.Join(tempDir, "datadog-apm-library-java", "experiment"))
 	assert.NoError(t, err)
-	installLocationExperiment, err = findUpdaterInstallationLocation(tempDir, "datadog-apm-library-java", "dd-java-agent.jar")
+	installLocationExperiment, err = inject.FindUpdaterInstallationLocation(tempDir, "datadog-apm-library-java", "dd-java-agent.jar")
 	assert.NoError(t, err)
 	assert.Equal(t, filepath.Join(resolvedTmpDir, "datadog-apm-library-java", "0.0.1"), installLocationExperiment)
 }

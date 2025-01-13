@@ -1,4 +1,4 @@
-package libraryrequirements
+package inject
 
 import (
 	"testing"

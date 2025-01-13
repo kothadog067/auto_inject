@@ -10,6 +10,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go"
+	"github.com/datadog/preload_go/common"
 	"github.com/datadog/preload_go/configurablepolicies"
 	"github.com/datadog/preload_go/forwarder"
 	"github.com/datadog/preload_go/telemetry"
@@ -72,7 +73,7 @@ func main() {
 	// if the debug, output paths or ignored processes environment variables are set (most likely
 	// because we are running inside a docker container), override what's in the config.
 	if val, ok := os.LookupEnv(debug); ok {
-		if !preload_go.FalseFlags[val] {
+		if !common.FalseFlags[val] {
 			cfg.LogLevel = "debug"
 		}
 	}

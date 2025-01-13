@@ -1,7 +1,9 @@
-package preload_go
+package k8s
 
 import (
 	"testing"
+
+	"github.com/datadog/preload_go/language"
 
 	"github.com/stretchr/testify/assert"
 
@@ -9,9 +11,8 @@ import (
 )
 
 func TestLanguageNamesAreValid(t *testing.T) {
-
 	names := map[string]struct{}{}
-	for _, i := range allLangProcessors {
+	for _, i := range language.All {
 		name := i.Name()
 		_, ok := supportedLangNames[name]
 		assert.True(t, ok, "%v langProcessor must should have a valid name", i)
@@ -143,5 +144,4 @@ func TestAgentLanguagesDetected(t *testing.T) {
 			assert.Equal(t, tt.expected, detected)
 		})
 	}
-
 }

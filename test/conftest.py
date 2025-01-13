@@ -170,7 +170,7 @@ FROM {build_inject_c.image} AS base-c
 
 {image_contents}
 
-COPY --from=base /src/preload_go/process /opt/datadog/apm/inject/process
+COPY --from=base /src/preload_go/bin/process /opt/datadog/apm/inject/process
 COPY --from=base-c /launcher.preload.so /opt/datadog/apm/inject/launcher.preload.so
 RUN echo "/opt/datadog/apm/inject/launcher.preload.so" >> /etc/ld.so.preload
 """

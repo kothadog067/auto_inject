@@ -15,6 +15,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/datadog/preload_go/env"
+	"github.com/datadog/preload_go/inject"
+	"github.com/datadog/preload_go/language"
 	"github.com/datadog/preload_go/telemetry"
 	"github.com/datadog/preload_go/telemetry/series"
 )
@@ -34,7 +37,7 @@ func (ttc *TestTelemetryClient) Flush(ctx context.Context) error { return nil }
 func (tcc *TestTelemetryClient) AddDefaultMetricTags(_ []string) {}
 
 type TestLangProcessor struct {
-	IgnoreType           IgnoreType
+	IgnoreType           language.IgnoreType
 	MatchFlag            bool
 	Location             string
 	LanguageSupportError bool
@@ -42,11 +45,11 @@ type TestLangProcessor struct {
 
 var ErrTLP = errors.New("error")
 
-func (t TestLangProcessor) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
+func (t TestLangProcessor) LanguageSupport(pi ProcessInfo) ([]env.Var, error) {
 	if t.LanguageSupportError {
 		return nil, ErrTLP
 	}
-	return []EnvVar{
+	return []env.Var{
 		{Key: "enable", Value: "true"},
 	}, nil
 }
@@ -67,7 +70,7 @@ func (t TestLangProcessor) Version() string {
 	return ""
 }
 
-func (t TestLangProcessor) Ignore(args []string, envs []string) IgnoreType {
+func (t TestLangProcessor) Ignore(args []string, envs []string) language.IgnoreType {
 	return t.IgnoreType
 }
 
@@ -85,7 +88,7 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 			name: "success",
 			processors: []LangProcessor{
 				TestLangProcessor{
-					IgnoreType: IgnoreTypeNone,
+					IgnoreType: language.IgnoreTypeNone,
 					MatchFlag:  true,
 					Location:   t.TempDir(),
 				},
@@ -93,7 +96,7 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 			err: nil,
 			pir: ProcessInfoResult{
 				Found: true,
-				EnvsToUpdate: []EnvVar{
+				EnvsToUpdate: []env.Var{
 					{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
 					{Key: "DD_TAGS", Value: "_dd.injection.mode:"},
 					{Key: "enable", Value: "true"},
@@ -113,12 +116,12 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 			name: "missing_language",
 			processors: []LangProcessor{
 				TestLangProcessor{
-					IgnoreType: IgnoreTypeNone,
+					IgnoreType: language.IgnoreTypeNone,
 					MatchFlag:  true,
 					Location:   "not_installed",
 				},
 			},
-			err: MissingLanguageError{Language: "test"},
+			err: language.MissingLanguageError{Language: "test"},
 			pir: ProcessInfoResult{
 				Found:        false,
 				EnvsToUpdate: nil,
@@ -138,13 +141,13 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 			name: "lang_support_error",
 			processors: []LangProcessor{
 				TestLangProcessor{
-					IgnoreType:           IgnoreTypeNone,
+					IgnoreType:           language.IgnoreTypeNone,
 					MatchFlag:            true,
 					Location:             t.TempDir(),
 					LanguageSupportError: true,
 				},
 			},
-			err: LanguageSupportError{Reason: ErrTLP},
+			err: language.LanguageSupportError{Reason: ErrTLP},
 			pir: ProcessInfoResult{
 				Found:        false,
 				EnvsToUpdate: nil,
@@ -167,8 +170,9 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 			cle := CommandLineEvaluator{
 				Logger:           zap.NewNop(),
 				LangInterpretors: d.processors,
-				IC: InjectConfig{
+				IC: inject.Config{
 					ImmediateTelemetry: true,
+					Logger:             zap.NewNop(),
 				},
 				tc: &tc,
 			}
@@ -238,16 +242,17 @@ func TestProcessor_Node(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Join(resolvedTempDir, "datadog-apm-library-js", "experiment", "node_modules", "dd-trace", "init.js"), 0o755))
 	require.NoError(t, os.MkdirAll(filepath.Join(resolvedTempDir, "datadog-apm-library-js", "experiment", "node_modules", "dd-trace", "initialize.mjs"), 0o755))
 
-	ic := InjectConfig{
+	ic := inject.Config{
 		ImmediateTelemetry:   true,
 		Platform:             telemetry.PlatformDocker,
 		InstallerPackagePath: resolvedTempDir,
+		Logger:               logger,
 	}
-	cle := NewCommandLineEvaluator(logger, ic, CmdlineLanguage{Language: "nodejs"})
+	cle := NewCommandLineEvaluator(logger, ic, inject.CmdlineLanguage{Language: "nodejs"})
 	data := []struct {
 		testName   string
 		pi         ProcessInfo
-		resultEnvs []EnvVar
+		resultEnvs []env.Var
 		errMsg     string
 	}{
 		{
@@ -256,9 +261,9 @@ func TestProcessor_Node(t *testing.T) {
 				FileName:        "/usr/local/bin/node",
 				Args:            []string{"/usr/local/bin/node", "--require", "@something/customer-boot/bootstrap", "server.js"},
 				Envs:            []string{"DD_SERVICE=bank-login-app"},
-				CmdlineLanguage: CmdlineLanguage{Language: "nodejs"},
+				CmdlineLanguage: inject.CmdlineLanguage{Language: "nodejs"},
 			},
-			resultEnvs: []EnvVar{
+			resultEnvs: []env.Var{
 				{Key: "NODE_OPTIONS", Value: "--require " + ic.InstallerPackagePath + "/datadog-apm-library-js/experiment/node_modules/dd-trace/init.js"},
 				{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
 				{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
@@ -271,9 +276,9 @@ func TestProcessor_Node(t *testing.T) {
 				FileName:        "/usr/local/bin/node",
 				Args:            []string{"/usr/local/bin/node", "--require", "@something/customer-boot/bootstrap", "server.js"},
 				Envs:            []string{"DD_SERVICE=bank-login-app", "NODE_OPTIONS=--require another/thing"},
-				CmdlineLanguage: CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("18.0.0"))},
+				CmdlineLanguage: inject.CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("18.0.0"))},
 			},
-			resultEnvs: []EnvVar{
+			resultEnvs: []env.Var{
 				{Key: "NODE_OPTIONS", Value: "--require another/thing --loader " + ic.InstallerPackagePath + "/datadog-apm-library-js/experiment/node_modules/dd-trace/initialize.mjs"},
 				{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
 				{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
@@ -286,9 +291,9 @@ func TestProcessor_Node(t *testing.T) {
 				FileName:        "/usr/local/bin/node",
 				Args:            []string{"/usr/local/bin/node", "usm/testdata/index.js"},
 				Envs:            []string{"NODE_OPTIONS=--require another/thing"},
-				CmdlineLanguage: CmdlineLanguage{Language: "nodejs"},
+				CmdlineLanguage: inject.CmdlineLanguage{Language: "nodejs"},
 			},
-			resultEnvs: []EnvVar{
+			resultEnvs: []env.Var{
 				{Key: "NODE_OPTIONS", Value: "--require another/thing --require " + ic.InstallerPackagePath + "/datadog-apm-library-js/experiment/node_modules/dd-trace/init.js"},
 				{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
 				{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
@@ -322,19 +327,20 @@ func TestProcessor_Java(t *testing.T) {
 	javaPath := filepath.Join(resolvedTempDir, "datadog-apm-library-java", "experiment", "dd-java-agent.jar")
 	require.NoError(t, os.MkdirAll(javaPath, 0o755))
 
-	ic := InjectConfig{
+	ic := inject.Config{
 		ImmediateTelemetry:   true,
 		Platform:             telemetry.PlatformDocker,
 		InstallerPackagePath: tempDir,
 		DebRpmPackagePath:    tempDir,
+		Logger:               logger,
 	}
-	cle := NewCommandLineEvaluator(logger, ic, CmdlineLanguage{
+	cle := NewCommandLineEvaluator(logger, ic, inject.CmdlineLanguage{
 		Language: "jvm",
 	})
 	data := []struct {
 		testName   string
 		pi         ProcessInfo
-		resultEnvs []EnvVar
+		resultEnvs []env.Var
 		errMsg     string
 	}{
 		{
@@ -344,7 +350,7 @@ func TestProcessor_Java(t *testing.T) {
 				Args:     []string{"java", "-jar", "Foo.jar"},
 				Envs:     []string{"FOO=BAR"},
 			},
-			resultEnvs: []EnvVar{
+			resultEnvs: []env.Var{
 				{Key: "JAVA_TOOL_OPTIONS", Value: "-javaagent:" + javaPath + " -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\""},
 				{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
 				{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
@@ -421,7 +427,7 @@ func TestProcessor_Java(t *testing.T) {
 				Args:     []string{"java", "-jar", "Foo.jar"},
 				Envs:     []string{"FOO=BAR", "JAVA_TOOL_OPTIONS=-Xmx1024m"},
 			},
-			resultEnvs: []EnvVar{
+			resultEnvs: []env.Var{
 				{Key: "JAVA_TOOL_OPTIONS", Value: "-Xmx1024m -javaagent:" + javaPath + " -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\""},
 				{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
 				{Key: "DD_TELEMETRY_FORWARDER_PATH", Value: os.Args[0]},
@@ -435,7 +441,7 @@ func TestProcessor_Java(t *testing.T) {
 				Args:     []string{"java", "-jar", "Foo.jar"},
 				Envs:     []string{"FOO=BAR", "DD_ENV=dev", "DD_SERVICE=my-service", "DD_VERSION=1.0"},
 			},
-			resultEnvs: []EnvVar{
+			resultEnvs: []env.Var{
 				{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
 				{Key: "JAVA_TOOL_OPTIONS", Value: "-javaagent:" + javaPath + " -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\""},
 				{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
@@ -484,16 +490,17 @@ func TestProcessor(t *testing.T) {
 	dotnetHome := filepath.Join(resolvedTempDir, "datadog-apm-library-dotnet", "experiment")
 	require.NoError(t, os.MkdirAll(javaPath, 0o755))
 	require.NoError(t, os.MkdirAll(dotnetPath, 0o755))
-	ic := InjectConfig{
+	ic := inject.Config{
 		ImmediateTelemetry:   true,
 		Platform:             telemetry.PlatformDocker,
 		InstallerPackagePath: resolvedTempDir,
+		Logger:               logger,
 	}
-	cle := NewCommandLineEvaluator(logger, ic, CmdlineLanguage{})
+	cle := NewCommandLineEvaluator(logger, ic, inject.CmdlineLanguage{})
 	data := []struct {
 		testName   string
 		pi         ProcessInfo
-		resultEnvs []EnvVar
+		resultEnvs []env.Var
 		errMsg     string
 	}{
 		{
@@ -505,7 +512,7 @@ func TestProcessor(t *testing.T) {
 					"FOO=BAR",
 				},
 			},
-			resultEnvs: []EnvVar{
+			resultEnvs: []env.Var{
 				{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
 				{Key: "DD_DOTNET_TRACER_HOME", Value: dotnetHome},
 				{Key: "CORECLR_ENABLE_PROFILING", Value: "1"},
