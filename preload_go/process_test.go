@@ -247,7 +247,7 @@ func TestProcessor_Node(t *testing.T) {
 		InstallerPackagePath: resolvedTempDir,
 		Logger:               logger,
 	}
-	cle := NewCommandLineEvaluator(logger, ic, inject.CmdlineLanguage{Language: "nodejs"})
+	cle := NewCommandLineEvaluator(ic, inject.CmdlineLanguage{Language: "nodejs"})
 	data := []struct {
 		testName   string
 		pi         ProcessInfo
@@ -333,9 +333,7 @@ func TestProcessor_Java(t *testing.T) {
 		DebRpmPackagePath:    tempDir,
 		Logger:               logger,
 	}
-	cle := NewCommandLineEvaluator(logger, ic, inject.CmdlineLanguage{
-		Language: "jvm",
-	})
+	cle := NewCommandLineEvaluator(ic, inject.CmdlineLanguage{Language: "jvm"})
 	data := []struct {
 		testName   string
 		pi         ProcessInfo
@@ -495,7 +493,7 @@ func TestProcessor(t *testing.T) {
 		InstallerPackagePath: resolvedTempDir,
 		Logger:               logger,
 	}
-	cle := NewCommandLineEvaluator(logger, ic, inject.CmdlineLanguage{})
+	cle := NewCommandLineEvaluator(ic, inject.CmdlineLanguage{})
 	data := []struct {
 		testName   string
 		pi         ProcessInfo

@@ -39,7 +39,7 @@ type CommandLineEvaluator struct {
 	tc telemetry.Client
 }
 
-func NewCommandLineEvaluator(logger *zap.Logger, ic inject.Config, cl inject.CmdlineLanguage) CommandLineEvaluator {
+func NewCommandLineEvaluator(ic inject.Config, cl inject.CmdlineLanguage) CommandLineEvaluator {
 	var (
 		python = processor.NewPython(ic)
 		nodejs = processor.NewNode(ic)
@@ -78,9 +78,9 @@ func NewCommandLineEvaluator(logger *zap.Logger, ic inject.Config, cl inject.Cmd
 	return CommandLineEvaluator{
 		LangInterpretors:       interpretors,
 		BinaryMatcher:          &processor.DotNetBinary{DotNet: dotnet},
-		tc:                     telemetry.NewDefaultClient(logger),
+		tc:                     telemetry.NewDefaultClient(ic.Logger),
 		IC:                     ic,
-		AgentLanguagesDetected: k8s.GetAgentLanguagesDetectedFromEnv(logger),
+		AgentLanguagesDetected: k8s.GetAgentLanguagesDetectedFromEnv(ic.Logger),
 	}
 }
 

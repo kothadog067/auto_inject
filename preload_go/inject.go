@@ -83,7 +83,7 @@ func InjectCmd(process inject.Process, cfg InjectionConfig, logger *zap.Logger, 
 		DebRpmPackagePath:    common.DebRPMLibraryPath,
 		Logger:               logger,
 	}
-	cle := NewCommandLineEvaluator(logger, injectConfig, cmdlineLanguage)
+	cle := NewCommandLineEvaluator(injectConfig, cmdlineLanguage)
 
 	switch decision {
 	case configurablepolicies.Default:
