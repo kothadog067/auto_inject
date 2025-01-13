@@ -12,14 +12,17 @@ import (
 	"github.com/bmatcuk/doublestar/v4"
 	"github.com/xeipuuv/gojsonschema"
 
+	"github.com/datadog/preload_go/inject"
 	"github.com/datadog/preload_go/libraryrequirements"
 )
 
 //go:embed testdata/requirements_schema.json
 var schema string
 
-var testBlock = flag.String("block", "", "Path to the test patterns that should be blocked")
-var testAllow = flag.String("allow", "", "Path to the test patterns that should not be blocked")
+var (
+	testBlock = flag.String("block", "", "Path to the test patterns that should be blocked")
+	testAllow = flag.String("allow", "", "Path to the test patterns that should not be blocked")
+)
 
 type DenyListTester struct {
 	Name     string     `json:"name"`
@@ -83,7 +86,6 @@ func main() {
 	schemaLoader := gojsonschema.NewStringLoader(schema)
 	documentLoader := gojsonschema.NewBytesLoader(requirementsData)
 	validationResult, err := gojsonschema.Validate(schemaLoader, documentLoader)
-
 	if err != nil {
 		ErrorAndExit("error validating schema: %v\n", err)
 	}
@@ -175,7 +177,7 @@ func main() {
 		osInfo := libraryrequirements.OsInfo{
 			OS:   test.Host.Os,
 			Arch: test.Host.Arch,
-			Libc: libraryrequirements.LibC(test.Host.Libc),
+			Libc: inject.LibC(test.Host.Libc),
 		}
 		info := libraryrequirements.RequirementArgs{
 			FileName: test.FilePath,
@@ -205,7 +207,7 @@ func main() {
 		osInfo := libraryrequirements.OsInfo{
 			OS:   test.Host.Os,
 			Arch: test.Host.Arch,
-			Libc: libraryrequirements.LibC(test.Host.Libc),
+			Libc: inject.LibC(test.Host.Libc),
 		}
 		info := libraryrequirements.RequirementArgs{
 			FileName: test.FilePath,

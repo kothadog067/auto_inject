@@ -12,7 +12,6 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go/inject"
-	"github.com/datadog/preload_go/libraryrequirements"
 )
 
 /*
@@ -130,31 +129,31 @@ func Test_InjectCmdAgentURL(t *testing.T) {
 func Test_InjectCmd(t *testing.T) {
 	data := []struct {
 		name            string
-		process         Process
+		process         inject.Process
 		expected        []string
 		cmdlineLanguage inject.CmdlineLanguage
 		err             error
 	}{
 		{
 			name:    "empty command",
-			process: Process{},
+			process: inject.Process{},
 			err:     fmt.Errorf("invalid empty cmd"),
 		},
 
 		{
 			name: "ok path",
-			process: Process{
-				exe:  "/bin/ls",
-				libc: libraryrequirements.LibC("musl:"),
+			process: inject.Process{
+				FileName: "/bin/ls",
+				Libc:     inject.LibC("musl:"),
 			},
 			err: nil,
 		},
 		{
 			name: "ok path args",
-			process: Process{
-				exe:  "/bin/ls",
-				args: []string{"ls", "-lah", "/tmp"},
-				libc: libraryrequirements.LibC("musl:"),
+			process: inject.Process{
+				FileName: "/bin/ls",
+				Args:     []string{"ls", "-lah", "/tmp"},
+				Libc:     inject.LibC("musl:"),
 			},
 			cmdlineLanguage: inject.CmdlineLanguage{Language: ""},
 			err:             nil,

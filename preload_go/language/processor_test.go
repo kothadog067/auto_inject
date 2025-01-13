@@ -8,16 +8,14 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-version"
-
-	"github.com/datadog/preload_go/env"
-	"github.com/datadog/preload_go/inject"
-	"github.com/datadog/preload_go/libraryrequirements"
+	"go.uber.org/zap"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"go.uber.org/zap"
+	"github.com/datadog/preload_go/env"
+	"github.com/datadog/preload_go/inject"
 )
 
 func Test_LangPanics(t *testing.T) {
@@ -875,7 +873,7 @@ func Test_PHPLanguageSupport(t *testing.T) {
 		name string
 		env  []string
 		out  []string
-		libc libraryrequirements.LibC
+		libc inject.LibC
 	}{
 		{
 			name: "empty env",
@@ -884,7 +882,7 @@ func Test_PHPLanguageSupport(t *testing.T) {
 				"PHP_INI_SCAN_DIR=:" + iniScanDir + "/linux-gnu/loader",
 				"DD_LOADER_PACKAGE_PATH=" + iniScanDir,
 			},
-			libc: libraryrequirements.LibC("glibc:2.35"),
+			libc: inject.LibC("glibc:2.35"),
 		},
 		{
 			name: "existing php scan dir",
@@ -896,7 +894,7 @@ func Test_PHPLanguageSupport(t *testing.T) {
 				"PHP_INI_SCAN_DIR=/some/path:" + iniScanDir + "/linux-gnu/loader",
 				"DD_LOADER_PACKAGE_PATH=" + iniScanDir,
 			},
-			libc: libraryrequirements.LibC("glibc:2.17"),
+			libc: inject.LibC("glibc:2.17"),
 		},
 		{
 			name: "musl libc",
@@ -905,19 +903,19 @@ func Test_PHPLanguageSupport(t *testing.T) {
 				"PHP_INI_SCAN_DIR=:" + iniScanDir + "/linux-musl/loader",
 				"DD_LOADER_PACKAGE_PATH=" + iniScanDir,
 			},
-			libc: libraryrequirements.LibC("musl"),
+			libc: inject.LibC("musl"),
 		},
 		{
 			name: "old glibc",
 			env:  []string{},
 			out:  nil,
-			libc: libraryrequirements.LibC("glibc:2.16"),
+			libc: inject.LibC("glibc:2.16"),
 		},
 		{
 			name: "unknown libc",
 			env:  []string{},
 			out:  nil,
-			libc: libraryrequirements.LibC("foo"),
+			libc: inject.LibC("foo"),
 		},
 	}
 	for _, d := range data {

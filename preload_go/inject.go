@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"strings"
 	"sync/atomic"
 
 	"go.uber.org/zap"
@@ -19,7 +18,6 @@ import (
 	"github.com/datadog/preload_go/env"
 	"github.com/datadog/preload_go/inject"
 	"github.com/datadog/preload_go/language"
-	"github.com/datadog/preload_go/libraryrequirements"
 	"github.com/datadog/preload_go/security"
 	"github.com/datadog/preload_go/telemetry"
 )
@@ -38,7 +36,7 @@ func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWrit
 	if err != nil {
 		return fmt.Errorf("failed to get parent envs: %w", err)
 	}
-	libc := formatLibc(libcVersion)
+	libc := inject.LibCFromString(libcVersion)
 	var cmdlineLanguage inject.CmdlineLanguage
 	version, err := version.NewVersion(languageVersion)
 	if err == nil {
@@ -47,35 +45,19 @@ func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWrit
 		cmdlineLanguage = inject.CmdlineLanguage{Language: language}
 	}
 
-	return InjectCmd(Process{
-		libc: libc,
-		exe:  parentCmd,
-		args: parentArgs,
-		envs: parentEnvs,
+	return InjectCmd(inject.Process{
+		Libc:            libc,
+		FileName:        parentCmd,
+		Args:            parentArgs,
+		Envs:            parentEnvs,
+		CmdlineLanguage: cmdlineLanguage,
 	}, cfg, logger, outputWritten, cmdlineLanguage)
 }
 
-func formatLibc(libcVersion string) libraryrequirements.LibC {
-	if libcVersion == "musl" {
-		return libraryrequirements.LibC("musl:")
-	}
-	return libraryrequirements.LibC(strings.Replace(libcVersion, " ", ":", 1))
-}
-
-type Process struct {
-	libc libraryrequirements.LibC
-	// Executable absolute path
-	exe string
-	// Argv array
-	args []string
-	// Envp array
-	envs []string
-}
-
-func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool, cmdlineLanguage inject.CmdlineLanguage) error {
+func InjectCmd(process inject.Process, cfg InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool, cmdlineLanguage inject.CmdlineLanguage) error {
 	ctx := context.Background()
 	processOutputWriter := os.Stdout
-	if process.exe == "" {
+	if process.FileName == "" {
 		return fmt.Errorf("invalid empty cmd")
 	}
 
@@ -85,8 +67,8 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 		logger.Error("failed to read enablement rules", zap.Error(err))
 	} else {
 		decision, err = configurablepolicies.MatchPolicies(policies, &configurablepolicies.ProcessProperties{
-			Exe:  process.exe,
-			Args: process.args,
+			Exe:  process.FileName,
+			Args: process.Args,
 		})
 		if err != nil {
 			logger.Error("failed to enablement match rules", zap.Error(err))
@@ -105,10 +87,10 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 	switch decision {
 	case configurablepolicies.Default:
 		logger.Debug("arguments",
-			zap.String("inFilename", process.exe),
-			zap.String("libc", string(process.libc)),
-			zap.Strings("args", process.args),
-			zap.Strings("envs", security.FilterEnvs(process.envs)),
+			zap.String("inFilename", process.FileName),
+			zap.String("libc", string(process.Libc)),
+			zap.Strings("args", process.Args),
+			zap.Strings("envs", security.FilterEnvs(process.Envs)),
 		)
 		// check to see if the inFilename is on the deny list
 		if denied, outputEnvs := processDenied(logger, cle, process); denied {
@@ -120,14 +102,7 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 		cle.IC.ShortcutDefaultDenyLists = true
 	}
 
-	pi := inject.Process{
-		Libc:            process.libc,
-		FileName:        process.exe,
-		Args:            process.args,
-		Envs:            process.envs,
-		CmdlineLanguage: cmdlineLanguage,
-	}
-	updates, err := cle.Process(ctx, pi, cfg.LibraryConfig)
+	updates, err := cle.Process(ctx, process, cfg.LibraryConfig)
 
 	defer func() {
 		if updates.SendTelemetry != nil {
@@ -157,11 +132,11 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 	return nil
 }
 
-func processDenied(logger *zap.Logger, cle CommandLineEvaluator, process Process) (bool, []EnvVar) {
-	if overrideAndForceInjection(process.envs) {
+func processDenied(logger *zap.Logger, cle CommandLineEvaluator, process inject.Process) (bool, []EnvVar) {
+	if overrideAndForceInjection(process.Envs) {
 		return false, nil
 	}
-	denyInfo := Deny(cle, process.exe, process.args)
+	denyInfo := Deny(cle, process.FileName, process.Args)
 	if !denyInfo.Deny {
 		return false, nil
 	}
