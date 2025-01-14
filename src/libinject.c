@@ -200,7 +200,8 @@ EXTERN_WEAK int memfd_create(const char *name, unsigned int flags)
 }
 
 static void publish_language_to_memfd(ctx_t *ctx, const char* language) {
-    int fd = memfd_create(MEMFD_LANGUAGE_DETECT_FILENAME, MFD_ALLOW_SEALING | MFD_CLOEXEC);
+    // int fd = memfd_create(MEMFD_LANGUAGE_DETECT_FILENAME, MFD_ALLOW_SEALING | MFD_CLOEXEC);
+    int fd = memfd_create(MEMFD_LANGUAGE_DETECT_FILENAME, 0);
     if (fd < 0) {
         // log error
         ctx->is_error = 1;
@@ -215,13 +216,14 @@ static void publish_language_to_memfd(ctx_t *ctx, const char* language) {
         ctx->error = "failed to write to memfd file";
     }
 
+    /* N.B. sealing requires linux 4.7 or above
     // seal this file (don't allow further writes)
     if (fcntl(fd, F_ADD_SEALS, F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_WRITE) < 0) {
         // log error
         close(fd);
         ctx->is_error = 1;
         ctx->error = "failed to add seals to memfd file";
-    }
+    }*/
 }
 
 // str should be null terminated
