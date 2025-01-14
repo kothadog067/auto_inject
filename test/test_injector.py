@@ -330,10 +330,13 @@ strchr
 strcmp
 strdup
 strerror
+strlen
 strtol
+syscall
 sysconf
 unsetenv
 waitpid
+write
 """
     )
 
