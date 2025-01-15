@@ -770,11 +770,23 @@ func testNodeLanguageSupport(t *testing.T, fsHasInitializeMJS bool) {
 		{
 			name:            "cmdline parser v20.6.0",
 			cmdlineLanguage: inject.CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.6.0"))},
+			out:             []env.Var{{Key: "NODE_OPTIONS", Value: loader(envRequireJS)}},
+		},
+		{
+			name:            "cmdline parser v20.6.0 with ESM",
+			cmdlineLanguage: inject.CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.6.0"))},
+			env:             []string{"DD_NODEJS_EXPERIMENTAL_ESM=true"},
 			out:             []env.Var{{Key: "NODE_OPTIONS", Value: loader(envImportMJS)}},
 		},
 		{
 			name:            "cmdline parser v20.0.0",
 			cmdlineLanguage: inject.CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.0.0"))},
+			out:             []env.Var{{Key: "NODE_OPTIONS", Value: loader(envRequireJS)}},
+		},
+		{
+			name:            "cmdline parser v20.0.0 with ESM",
+			cmdlineLanguage: inject.CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.0.0"))},
+			env:             []string{"DD_NODEJS_EXPERIMENTAL_ESM=true"},
 			out:             []env.Var{{Key: "NODE_OPTIONS", Value: loader(envLoaderMJS)}},
 		},
 		{

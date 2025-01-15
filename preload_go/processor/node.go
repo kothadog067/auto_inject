@@ -111,24 +111,28 @@ func (n *Node) InstallationLocation() string {
 
 func (n Node) LanguageSupport(pi inject.Process) ([]env.Var, error) {
 	var (
-		support    = n.optsSupport(pi)
+		support    *nodeOptionsSupport
 		location   = n.InstallationLocation()
 		logger     = n.Config.Logger
 		jsLocation string
 	)
 
-	if support != nil {
-		jsLocation = filepath.Join(location, support.Path)
-		if !fileExists(jsLocation) {
-			logger.Debug("path for init js does not exist, will fallback", zap.String("path", jsLocation))
-			support = nil
+	if useESM(pi.Envs) {
+		support = n.optsSupport(pi)
+
+		if support != nil {
+			jsLocation = filepath.Join(location, support.Path)
+			if !fileExists(jsLocation) {
+				logger.Debug("file initialize.mjs does not exist, will fallback", zap.String("path", jsLocation))
+				support = nil
+			}
 		}
 	}
 
 	if support == nil {
 		support = &fallbackNodeOptionsSupport
 		jsLocation = filepath.Join(location, support.Path)
-		logger.Debug("using fallback path", zap.String("path", jsLocation))
+		logger.Debug("using init.js path", zap.String("path", jsLocation))
 	}
 
 	return env.Merged(pi.Envs, []env.ValMerge{
@@ -174,4 +178,9 @@ var (
 type nodeOptionsSupport struct {
 	Key  string
 	Path string
+}
+
+func useESM(envs []string) bool {
+	val, _ := env.GetEnvVar("DD_NODEJS_EXPERIMENTAL_ESM", envs)
+	return val == "1" || val == "true"
 }

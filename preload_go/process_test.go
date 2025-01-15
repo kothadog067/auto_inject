@@ -278,6 +278,21 @@ func TestProcessor_Node(t *testing.T) {
 				CmdlineLanguage: inject.CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("18.0.0"))},
 			},
 			resultEnvs: []env.Var{
+				{Key: "NODE_OPTIONS", Value: "--require another/thing --require " + ic.InstallerPackagePath + "/datadog-apm-library-js/experiment/node_modules/dd-trace/init.js"},
+				{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
+				{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+				{Key: "DD_TELEMETRY_FORWARDER_PATH", Value: os.Args[0]},
+			},
+		},
+		{
+			testName: "node_node_options with ESM",
+			pi: ProcessInfo{
+				FileName:        "/usr/local/bin/node",
+				Args:            []string{"/usr/local/bin/node", "--require", "@something/customer-boot/bootstrap", "server.js"},
+				Envs:            []string{"DD_SERVICE=bank-login-app", "NODE_OPTIONS=--require another/thing", "DD_NODEJS_EXPERIMENTAL_ESM=true"},
+				CmdlineLanguage: inject.CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("18.0.0"))},
+			},
+			resultEnvs: []env.Var{
 				{Key: "NODE_OPTIONS", Value: "--require another/thing --loader " + ic.InstallerPackagePath + "/datadog-apm-library-js/experiment/node_modules/dd-trace/initialize.mjs"},
 				{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
 				{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},

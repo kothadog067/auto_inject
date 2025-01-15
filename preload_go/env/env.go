@@ -34,7 +34,7 @@ func MergeEnvVar(key, valA, valB string, sep string, maxlen int, prepend bool) (
 func Merged(envs []string, toMerge []ValMerge) ([]Var, error) {
 	mergedEnvs := make([]Var, 0, len(toMerge))
 	for _, v := range toMerge {
-		prevVal, ok := getEnvVar(v.Name, envs)
+		prevVal, ok := GetEnvVar(v.Name, envs)
 		if !ok {
 			mergedEnvs = append(mergedEnvs, Var{Key: v.Name, Value: v.Val})
 			continue
@@ -55,7 +55,7 @@ type ValMerge struct {
 	MaxLen         int
 }
 
-func getEnvVar(key string, envs []string) (string, bool) {
+func GetEnvVar(key string, envs []string) (string, bool) {
 	for _, v := range envs {
 		if strings.HasPrefix(v, key+"=") {
 			return strings.TrimPrefix(v, key+"="), true
