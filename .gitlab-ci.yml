@@ -74,6 +74,13 @@ build-library:
   tags: [ "arch:$ARCH" ]
   variables:
     FF_KUBERNETES_HONOR_ENTRYPOINT: 1
+  cache:
+    - key:
+        prefix: $ARCH
+        files:
+          - src/deps/Makefile
+      paths:
+        - src/deps/artifacts
   script:
     - export INJECT_VERSION=$(<version)
     - make
