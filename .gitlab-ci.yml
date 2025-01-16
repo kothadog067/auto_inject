@@ -12,6 +12,7 @@ variables:
   LIB_INJECTION_NAME: apm-inject
 
 stages:
+  - dependencies
   - manual-images
   - build
   - shared-pipeline
@@ -129,6 +130,7 @@ integration-test:
 build-deps:
   tags: [ "runner:docker" ]
   image: ubuntu:22.04
+  stage: dependencies
   when: manual
   script:
     - cd src/deps
