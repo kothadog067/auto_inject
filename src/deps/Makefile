@@ -46,5 +46,3 @@ artifacts/usr/lib/libcurl.a: $(curl_src)
 clean:
 	rm -Rf artifacts
 	rm -Rf $(curl_src)
-
-## libproto
