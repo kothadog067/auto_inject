@@ -41,7 +41,7 @@ $(curl_src): $(curl_tarball)
 
 artifacts/usr/lib/libcurl.a: $(curl_src)
 	cd $(curl_src) && ./configure $(curl_configure_flags)
-	cd $(curl_src) && make install DESTDIR=$(destdir)
+	cd $(curl_src) && CFLAGS="-fPIC" make install DESTDIR=$(destdir)
 
 clean:
 	rm -Rf artifacts

@@ -77,6 +77,7 @@ build-library:
     FF_KUBERNETES_HONOR_ENTRYPOINT: 1
   cache:
     - key:
+        prefix: $ARCH
         files:
           - src/deps/Makefile
       paths:
