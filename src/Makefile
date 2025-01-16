@@ -71,7 +71,7 @@ diagnostics:
 	@echo "[i] INSTALL_PATH: $(INSTALL_PATH)"
 	@echo "[i] C_BUILD_OPTIONS: $(C_BUILD_OPTIONS)"
 
-build: $(LIB_SRC) $(LIB_ENTRYPOINT) deps/artifacts
+build: $(LIB_SRC) $(LIB_ENTRYPOINT) dependencies
 	@echo ""
 	@echo -n "[i] compiling into $(SO_FILENAME): "
 	gcc -shared -o $(SO_FILENAME) $(LIB_SRC) $(LIB_ENTRYPOINT) $(DEPFLAGS) $(CFLAGS) $(C_BUILD_OPTIONS)
@@ -97,5 +97,5 @@ fmt:
 fmt-check:
 	@clang-format --dry-run --Werror $(shell find . -type f -name '*.c') $(shell find . -type f -name '*.h')
 
-deps/artifacts:
+dependencies:
 	make -C deps all
