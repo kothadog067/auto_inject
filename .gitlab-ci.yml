@@ -129,7 +129,7 @@ integration-test:
 
 build-deps:
   tags: [ "runner:docker" ]
-  image: ubuntu:22.04
+  image: $CI_DOCKER_IMAGE_BASE/$IMAGE:$PROMOTION_TAG
   stage: dependencies
   when: manual
   script:
