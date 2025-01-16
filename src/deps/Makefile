@@ -1,4 +1,4 @@
-all: artifacts artifacts/usr/lib/libcurl.a
+all: artifacts artifacts/usr/lib/libcurl.a artifacts/usr/lib/libprotobuf-c.a
 destdir=$(shell pwd)/artifacts
 
 artifacts:
@@ -43,6 +43,24 @@ artifacts/usr/lib/libcurl.a: $(curl_src)
 	cd $(curl_src) && CFLAGS="$(curl_CFLAGS)" ./configure $(curl_configure_flags)
 	cd $(curl_src) && make install DESTDIR=$(destdir)
 
+
+## protobuf
+protobuf_c_version=1.5.0
+protobuf_c_tarball=protobuf-c-$(protobuf_c_version).tar.gz
+protobuf_c_src=protobuf-c-$(protobuf_c_version)
+protobuf_c_configure_flags=--prefix=/usr --enable-shared=no
+protobuf_c_CFLAGS=-fPIC
+
+$(protobuf_c_tarball):
+	curl -L -O https://github.com/protobuf-c/protobuf-c/releases/download/v$(protobuf_c_version)/protobuf-c-$(protobuf_c_version).tar.gz
+
+$(protobuf_c_src): $(protobuf_c_tarball)
+	tar -xzf $(protobuf_c_tarball)
+
+artifacts/usr/lib/libprotobuf-c.a: $(protobuf_c_src)
+	cd $(protobuf_c_src) && CFLAGS="$(protobuf_CFLAGS)" ./configure $(protobuf_c_configure_flags)
+	cd $(protobuf_c_src) && make install DESTDIR=$(destdir)
+
 clean:
 	rm -Rf artifacts
-	rm -Rf $(curl_src)
+	rm -Rf $(curl_src) $(protobuf_c_src)

@@ -37,7 +37,7 @@ ifeq ($(UNAME_S),Darwin)
 CFLAGS += -undefined dynamic_lookup
 endif
 
-DEPFLAGS = -lcurl
+DEPFLAGS = -lcurl -lprotobuf-c
 DEPFILES = $(shell find ./deps -type f)
 
 TESTS_SRC = $(wildcard ./tests/*.c)

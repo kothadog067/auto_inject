@@ -12,6 +12,7 @@
 #include <unistd.h>
 #include <wait.h>
 #include <curl/curl.h>
+#include <protobuf-c/protobuf-c.h>
 
 #include "dd/inject.h"
 #include "lang/jvm/jvm.h"
