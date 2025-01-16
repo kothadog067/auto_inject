@@ -30,7 +30,7 @@ curl_configure_flags= --disable-shared --enable-static \
 	--without-libidn2 --without-nghttp2 --without-ngtcp2 \
 	--without-openssl-quic --without-nghttp3 --without-quiche \
 	--without-msh3 --without-libuv
-
+curl_CFLAGS=-fPIC
 
 $(curl_tarball):
 	curl -L -O https://curl.se/download/curl-$(libcurl_version).tar.gz
@@ -40,8 +40,8 @@ $(curl_src): $(curl_tarball)
 
 
 artifacts/usr/lib/libcurl.a: $(curl_src)
-	cd $(curl_src) && ./configure $(curl_configure_flags)
-	cd $(curl_src) && CFLAGS="-fPIC" make install DESTDIR=$(destdir)
+	cd $(curl_src) && CFLAGS="$(curl_CFLAGS)" ./configure $(curl_configure_flags)
+	cd $(curl_src) && make install DESTDIR=$(destdir)
 
 clean:
 	rm -Rf artifacts
