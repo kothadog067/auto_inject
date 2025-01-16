@@ -7,7 +7,6 @@ INJECT_VERSION ?= unknown
 INSTALL_PATH := $(if $(INSTALL_PATH),$(INSTALL_PATH),"/opt/datadog-packages/datadog-apm-inject/$(INJECT_VERSION)")
 C_BUILD_OPTIONS := $(if $(C_BUILD_OPTIONS), $(C_BUILD_OPTIONS) , "-DINSTALL_PATH=\"$(INSTALL_PATH)\"")
 
-INCLUDE_PATH := $(shell pwd)/include/
 UNAME_S := $(shell uname -s)
 
 CFLAGS = \
@@ -30,17 +29,22 @@ CFLAGS = \
 	-Wwrite-strings \
 	-Wshadow \
 	-Wparentheses \
-	-I$(INCLUDE_PATH)
+	-I$(shell pwd)/include/ \
+	-I$(shell pwd)/deps/artifacts/usr/include/ \
+	-L$(shell pwd)/deps/artifacts/usr/lib/
 
 ifeq ($(UNAME_S),Darwin)
 CFLAGS += -undefined dynamic_lookup
 endif
 
+DEPFLAGS = -lcurl
+DEPFILES = $(shell find ./deps -type f)
+
 TESTS_SRC = $(wildcard ./tests/*.c)
 TEST_BIN = ./tests/test_bin
 
 LIB_ENTRYPOINT = ./libinject.c
-LIB_SRC = $(filter-out  $(TESTS_SRC) $(LIB_ENTRYPOINT),$(shell find . -type f -name '*.c'))
+LIB_SRC = $(filter-out  $(TESTS_SRC) $(LIB_ENTRYPOINT) $(DEPFILES),$(shell find . -type f -name '*.c'))
 
 .PHONY: diagnostics all build test list-tests fmt fmt-check
 
@@ -67,10 +71,10 @@ diagnostics:
 	@echo "[i] INSTALL_PATH: $(INSTALL_PATH)"
 	@echo "[i] C_BUILD_OPTIONS: $(C_BUILD_OPTIONS)"
 
-build: $(LIB_SRC) $(LIB_ENTRYPOINT)
+build: $(LIB_SRC) $(LIB_ENTRYPOINT) deps/artifacts
 	@echo ""
 	@echo -n "[i] compiling into $(SO_FILENAME): "
-	@gcc -shared -o $(SO_FILENAME) $^ $(CFLAGS) $(C_BUILD_OPTIONS)
+	gcc -shared -o $(SO_FILENAME) $(LIB_SRC) $(LIB_ENTRYPOINT) $(DEPFLAGS) $(CFLAGS) $(C_BUILD_OPTIONS)
 	@echo ${GREEN}DONE$(NC)
 ifneq ($(OUT_DIR),)
 	@mkdir -p $(OUT_DIR)
@@ -81,6 +85,7 @@ endif
 clean:
 	@rm -rf ./$(SO_FILENAME)
 	@rm -rf $(TEST_BIN)
+	@make -C deps clean
 	@echo [i] done cleaning
 
 install:
@@ -91,3 +96,6 @@ fmt:
 
 fmt-check:
 	@clang-format --dry-run --Werror $(shell find . -type f -name '*.c') $(shell find . -type f -name '*.h')
+
+deps/artifacts:
+	make -C deps all

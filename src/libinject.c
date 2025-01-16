@@ -11,6 +11,7 @@
 #include <sys/types.h>
 #include <unistd.h>
 #include <wait.h>
+#include <curl/curl.h>
 
 #include "dd/inject.h"
 #include "lang/jvm/jvm.h"
@@ -611,6 +612,31 @@ static void execv_self(ctx_t *ctx, char *pid) {
   ctx->error = "returned from execv re-execution";
 }
 
+// from: https://curl.se/libcurl/c/simple.html
+int curl_test(void)
+{
+  CURL *curl;
+  CURLcode res;
+ 
+  curl = curl_easy_init();
+  if(curl) {
+    curl_easy_setopt(curl, CURLOPT_URL, "http://example.com");
+    /* example.com is redirected, so we tell libcurl to follow redirection */
+    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+ 
+    /* Perform the request, res gets the return code */
+    res = curl_easy_perform(curl);
+    /* Check for errors */
+    if(res != CURLE_OK)
+      fprintf(stderr, "curl_easy_perform() failed: %s\n",
+              curl_easy_strerror(res));
+ 
+    /* always cleanup */
+    curl_easy_cleanup(curl);
+  }
+  return 0;
+}
+
 static void __attribute__((constructor)) init_datadog(void) {
   ctx_t ctx = {
       .is_debug = 0,
@@ -627,6 +653,8 @@ static void __attribute__((constructor)) init_datadog(void) {
     debug_println(&ctx, "disabled flag set, not injecting");
     return;
   }
+
+  curl_test();
 
   // If we have to re-execute with execv, then we set this variable
   // to the pid of the current process. Check here to avoid recursion
