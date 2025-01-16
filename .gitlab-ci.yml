@@ -129,7 +129,7 @@ integration-test:
 
 build-deps:
   tags: [ "runner:docker" ]
-  image: $CI_DOCKER_IMAGE_BASE/$IMAGE:$PROMOTION_TAG
+  image: $CI_DOCKER_IMAGE_BASE/rpm-x64:$PROMOTION_TAG
   stage: dependencies
   when: manual
   script:
