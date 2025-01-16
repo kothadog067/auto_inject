@@ -125,3 +125,24 @@ integration-test:
     - apt update 1> /dev/null && apt install -y python3 python3-pip 1> /dev/null
     - python3 -m pip install -r requirements.txt 1> /dev/null
     - make integration_test
+
+build-deps:
+  tags: [ "runner:docker" ]
+  image: ubuntu:22.04
+  when: manual
+  script:
+    - cd src/deps
+    - make
+#    - tar -cvzf deps-artifacts.tgz artifacts
+  artifacts:
+    name: deps-artifacts
+    paths:
+      - src/deps/artifacts/*
+
+
+#pull-deps:
+#  stage: build
+#  script:
+#    - apt update && apt install -y unzip
+#    - curl --location --output artifacts.zip "https://gitlab.ddbuild.io/api/v4/projects/3164/jobs/artifacts/main/download?job=build-deps&job_token=$CI_JOB_TOKEN"
+#    - unzip artifacts.zip
