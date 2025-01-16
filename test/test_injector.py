@@ -308,6 +308,7 @@ dup2
 environ
 execv
 exit
+fcntl
 fork
 fprintf
 fputc
