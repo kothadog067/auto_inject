@@ -82,11 +82,6 @@ build-library:
       paths:
         - src/deps/artifacts
   script:
-#    - yum install -y unzip file
-#    - curl --location --output artifacts.zip "https://gitlab.ddbuild.io/api/v4/projects/3164/jobs/artifacts/kntest/download?job=build-deps&job_token=$CI_JOB_TOKEN"
-#    - file artifacts.zip
-#    - cat artifacts.zip
-#    - unzip -l artifacts.zip
     - export INJECT_VERSION=$(<version)
     - make
     - mkdir -p $ARCH/preload_go
@@ -137,25 +132,3 @@ integration-test:
     - apt update 1> /dev/null && apt install -y python3 python3-pip 1> /dev/null
     - python3 -m pip install -r requirements.txt 1> /dev/null
     - make integration_test
-
-build-deps:
-  tags: [ "runner:docker" ]
-  image: $CI_DOCKER_IMAGE_BASE/rpm-x64:$PROMOTION_TAG
-  stage: dependencies
-  when: manual
-  script:
-    - cd src/deps
-    - make
-#    - tar -cvzf deps-artifacts.tgz artifacts
-  artifacts:
-    name: deps-artifacts
-    paths:
-      - src/deps/artifacts/*
-
-
-#pull-deps:
-#  stage: build
-#  script:
-#    - apt update && apt install -y unzip
-#    - curl --location --output artifacts.zip "https://gitlab.ddbuild.io/api/v4/projects/3164/jobs/artifacts/main/download?job=build-deps&job_token=$CI_JOB_TOKEN"
-#    - unzip artifacts.zip
