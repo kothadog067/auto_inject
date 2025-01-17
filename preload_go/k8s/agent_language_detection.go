@@ -16,6 +16,8 @@ import (
 const (
 	envKeyLanguagesDetected                 = "DD_INSTRUMENTATION_LANGUAGES_DETECTED"
 	envKeyLanguageDetectionInjectionEnabled = "DD_INSTRUMENTATION_LANGUAGE_DETECTION_INJECTION_ENABLED"
+
+	languageDetectionMetricName = "inject.language_detection"
 )
 
 // envLookupFunc is the signature of os.LookupEnv,
@@ -38,18 +40,18 @@ func (e *AgentLanguagesDetected) TelemetryMetrics() []series.Series {
 		return nil
 	}
 
-	enabled := strconv.FormatBool(e.Injected)
-	ss := make([]series.Series, len(e.Languages))
-	for i, lang := range e.Languages {
-		ss[i] = series.New("inject.language_detection",
-			series.WithCount(),
-			series.WithTags(
-				"agent_detected_language:"+lang,
-				"agent_language_detection_injection_enabled:"+enabled,
-			))
-	}
+	var (
+		langs   = strings.Join(e.Languages, "-")
+		enabled = strconv.FormatBool(e.Injected)
+		tags    = series.WithTags(
+			"agent_detected_language:"+langs,
+			"agent_language_detection_injection_enabled:"+enabled,
+		)
+	)
 
-	return ss
+	return []series.Series{
+		series.New(languageDetectionMetricName, series.WithCount(), tags),
+	}
 }
 
 // GetAgentLanguagesDetectedFromEnv gets language detection data
@@ -160,6 +162,8 @@ func getAgentLanguagesDetected(lookupEnv envLookupFunc, logger *zap.Logger) *Age
 			break
 		}
 	}
+
+	slices.Sort(seenLangs)
 
 	return &AgentLanguagesDetected{
 		Languages: seenLangs,

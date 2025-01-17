@@ -110,7 +110,7 @@ func TestAgentLanguagesDetected(t *testing.T) {
 			langs:    mockEnvVar{true, "js,php,dotnet"},
 			injected: mockEnvVar{true, "true"},
 			expected: &AgentLanguagesDetected{
-				Languages: []string{"nodejs", "php", "dotnet"},
+				Languages: []string{"dotnet", "nodejs", "php"},
 				Injected:  true,
 			},
 		},
