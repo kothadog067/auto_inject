@@ -1313,9 +1313,7 @@ def image_with_timing_data(config):
     )
 
 
-@pytest.mark.parametrize(
-    "test,library_dockerfile",
-    [
+@pytest.mark.parametrize("test,library_dockerfile", [
         (
             {
                 "name": "injector-only",
