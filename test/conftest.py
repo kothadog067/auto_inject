@@ -45,7 +45,12 @@ def testagent_port(available_port):
 
 
 @pytest.fixture(scope="session")
-def _test_agent(docker_network, testagent_port, apm_socket_uds_dir):
+def apm_socket_docker_volume(apm_socket_uds_dir):
+    return f"{apm_socket_uds_dir}:/var/run/datadog/"
+
+
+@pytest.fixture(scope="session")
+def _test_agent(docker_network, testagent_port, apm_socket_docker_volume):
     """
     Run a test agent for the duration of the test session.
 
@@ -59,7 +64,7 @@ def _test_agent(docker_network, testagent_port, apm_socket_uds_dir):
             "DD_APM_RECEIVER_SOCKET": "/var/run/datadog/apm.socket",
             "PORT": testagent_port,
         },
-        volumes=[f"{apm_socket_uds_dir}:/var/run/datadog/"],
+        volumes=[apm_socket_docker_volume],
         ports={testagent_port: testagent_port},
         network=docker_network,
     )
@@ -158,6 +163,7 @@ def build_inject_image(
     tmp_path_factory,
     docker_network,
     apm_socket_uds_dir,
+    build_print_env,
     _test_agent,
 ):
     def _build_wrapper_inject_image(image, image_contents, log_file_name=None):
@@ -256,17 +262,17 @@ def test_agent(_test_agent, test_agent_ensure_uds):
     _test_agent.clear()
 
 
-@pytest.fixture
+@pytest.fixture(scope="function")
 def base_image():
     return "ubuntu:22.04"
 
 
-@pytest.fixture
+@pytest.fixture(scope="function")
 def base_image_dockerfile():
     return ""
 
 
-@pytest.fixture
+@pytest.fixture(scope="function")
 def build_base(build_inject_image, base_image, base_image_dockerfile):
     return build_inject_image(
         f"inject-base-{base_image}",
@@ -277,12 +283,12 @@ FROM {base_image}
     )
 
 
-@pytest.fixture
+@pytest.fixture(scope="function")
 def library_dockerfile():
     return "FROM ubuntu:22.04\n"
 
 
-@pytest.fixture
+@pytest.fixture(scope="function")
 def build_library_image(request, build_inject_image, library_dockerfile, log_dir):
     dockerfile_hash = hashlib.md5(library_dockerfile.encode()).hexdigest()[0:8]
     image_name = f"inject-base-library-{dockerfile_hash}"
