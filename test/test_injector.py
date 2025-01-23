@@ -1314,7 +1314,7 @@ def image_with_timing_data(inject_start_time="", read_only=False, **kwargs):
             f"RUN echo {v} > {inject_dir}/c-init-time.{k}"
             for (k, v) in containers.items()
         ]
-        + [f"RUN chmod a=r {inject_dir}" if not read_only else "", "USER 8000"],
+        #+ [f"RUN chmod a=r {inject_dir}", "USER 8001"] if read_only else [],
     )
 
 

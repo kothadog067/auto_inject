@@ -2,6 +2,7 @@ package k8s
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -217,33 +218,27 @@ func shouldCheckStartupTimes(o Options) bool {
 		path       = filepath.Join(o.Dir, latencyMetadataFileName)
 	)
 
-	o.Logger.Debug("checking startup time",
-		zap.String("path", path),
-		zap.Bool("default", shouldSend))
+	o.Logger.Debug("checking startup time", zap.String("path", path))
 
 	o.withExclusiveFile(path, func(f FlockStatus) {
 		o.Logger.Debug("callback")
 		if f.File == nil {
-			// N.B. by default if there is a RO fs, we'll send metrics
-			// because that is what the behavior was prior to
-			// https://github.com/DataDog/datadog-agent/pull/32828
-			// going out.
-			o.Logger.Debug("no startup time file found, likely RO filesystem")
+			o.Logger.Debug("no writeable startup time file found, likely RO filesystem")
 			shouldSend = !o.RequireExclusive
 			return
 		}
 
-		// once we are in a FS where we can read a file that can
-		// be written, we respect the lock and only send once
 		if !f.LockAcquired {
-			o.Logger.Debug("file found but locked")
+			// once we are in a FS where we can read a file that can
+			// be written, we respect the lock and only send once
+			o.Logger.Debug("file found but locked, dont send")
 			shouldSend = false
 			return
 		}
 
 		buf := make([]byte, 1)
 		n, err := f.File.Read(buf)
-		if err != nil {
+		if err != nil && err != io.EOF {
 			o.Logger.Debug("error reading file for lock", zap.Error(err))
 			shouldSend = false
 			return
