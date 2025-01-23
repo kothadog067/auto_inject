@@ -1342,6 +1342,30 @@ def image_with_timing_data(inject_start_time="", **kwargs):
         ),
         (
             {
+                "name": "injector-metrics-already-sent",
+                "cmd": [
+                    "bash",
+                    "-c",
+                    "echo 1 > /opt/datadog-packages/datadog-apm-inject/inject-latency-sent; ruby app.rb",
+                ],
+                "expected_apm_metrics": unsent_latency_metrics_and_success,
+            },
+            image_with_timing_data("1733514974", init_apm_inject="1733514975"),
+        ),
+        (
+            {
+                "name": "injector-metrics-file-locked",
+                "cmd": [
+                    "bash",
+                    "-c",
+                    "(flock -x 200; ruby app.rb) 200>/opt/datadog-packages/datadog-apm-inject/inject-latency-sent",
+                ],
+                "expected_apm_metrics": unsent_latency_metrics_and_success,
+            },
+            image_with_timing_data("1733514974", init_apm_inject="1733514975"),
+        ),
+        (
+            {
                 "name": "injector-and-ruby",
                 "expected_apm_metrics": [
                     metric("inject.success"),
