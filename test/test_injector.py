@@ -1297,23 +1297,29 @@ unsent_latency_metrics_and_success = [
 ]
 
 
-def image_with_timing_data(config):
+def image_with_timing_data(inject_start_time="", **kwargs):
     img = ubuntu_config_image()
+    containers = kwargs
+    if containers is None:
+        containers = {}
+
     inject_dir = "/opt/datadog-packages/datadog-apm-inject"
     return img + "\n".join(
         [
             "ENV DD_INJECT_SENDER_TYPE=k8s",
-            "ENV DD_INJECT_START_TIME=" + config.get("env", " "),
+            "ENV DD_INJECT_START_TIME=" + inject_start_time,
             f"RUN mkdir -p {inject_dir}",
         ]
         + [
             f"RUN echo {v} > {inject_dir}/c-init-time.{k}"
-            for (k, v) in config.get("containers", {}).items()
+            for (k, v) in containers.items()
         ]
     )
 
 
-@pytest.mark.parametrize("test,library_dockerfile", [
+@pytest.mark.parametrize(
+    "test,library_dockerfile",
+    [
         (
             {
                 "name": "injector-only",
@@ -1328,16 +1334,11 @@ def image_with_timing_data(config):
                     distribution(
                         "inject.latency.init_container",
                         values=[1000],
-                        tags=["container_name:init-apm-inject"],
+                        tags=["container_name:init_apm_inject"],
                     ),
                 ],
             },
-            image_with_timing_data(
-                {
-                    "env": "1733514974",
-                    "containers": {"init-apm-inject": "1733514975"},
-                }
-            ),
+            image_with_timing_data("1733514974", init_apm_inject="1733514975"),
         ),
         (
             {
@@ -1363,7 +1364,7 @@ def image_with_timing_data(config):
                         values=[1000],
                         tags=[
                             "platform:k8s",
-                            "container_name:init-apm-inject",
+                            "container_name:init_apm_inject",
                         ],
                     ),
                     distribution(
@@ -1372,19 +1373,13 @@ def image_with_timing_data(config):
                         series_at_idx=1,
                         tags=[
                             "platform:k8s",
-                            "container_name:init-ruby",
+                            "container_name:init_ruby",
                         ],
                     ),
                 ],
             },
             image_with_timing_data(
-                {
-                    "env": "1733514974",
-                    "containers": {
-                        "init-apm-inject": "1733514975",
-                        "init-ruby": "1733514976",
-                    },
-                }
+                "1733514974", init_apm_inject="1733514975", init_ruby="1733514976"
             ),
         ),
         (
@@ -1393,13 +1388,7 @@ def image_with_timing_data(config):
                 "expected_apm_metrics": unsent_latency_metrics_and_success,
             },
             image_with_timing_data(
-                {
-                    "env": "1733514974",
-                    "containers": {
-                        "init-apm-inject": "abcdefg",
-                        "init-ruby": "abcdefg",
-                    },
-                }
+                "1733514974", init_apm_inject="abcdefg", init_ruby="abcdefg"
             ),
         ),
         (
@@ -1407,13 +1396,7 @@ def image_with_timing_data(config):
                 "name": "missing-env",
                 "expected_apm_metrics": unsent_latency_metrics_and_success,
             },
-            image_with_timing_data(
-                {
-                    "containers": {
-                        "init-apm-inject": "abcdefg",
-                    },
-                }
-            ),
+            image_with_timing_data(init_apm_inject="abcdeft"),
         ),
     ],
     ids=lambda x: "image" if isinstance(x, str) else x["name"],
