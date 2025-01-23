@@ -1297,7 +1297,7 @@ unsent_latency_metrics_and_success = [
 ]
 
 
-def image_with_timing_data(inject_start_time="", **kwargs):
+def image_with_timing_data(inject_start_time="", read_only=False, **kwargs):
     img = ubuntu_config_image()
     containers = kwargs
     if containers is None:
@@ -1314,6 +1314,7 @@ def image_with_timing_data(inject_start_time="", **kwargs):
             f"RUN echo {v} > {inject_dir}/c-init-time.{k}"
             for (k, v) in containers.items()
         ]
+        + [f"RUN chmod a=r {inject_dir}" if not read_only else "", "USER 8000"],
     )
 
 
@@ -1363,6 +1364,31 @@ def image_with_timing_data(inject_start_time="", **kwargs):
                 "expected_apm_metrics": unsent_latency_metrics_and_success,
             },
             image_with_timing_data("1733514974", init_apm_inject="1733514975"),
+        ),
+        (
+            {
+                "name": "injector-metrics-ro-volume",
+                # eventually we will flip this default behavior depending
+                # on if the RW filesystem has enough coverage in usage.
+                # "expected_apm_metrics": unsent_latency_metrics_and_success,
+                "expected_apm_metrics": [
+                    metric("inject.success"),
+                    distribution(
+                        "inject.latency.end_to_end", tags=["num_init_containers:1"]
+                    ),
+                    distribution(
+                        "inject.latency.baseline", tags=["num_init_containers:1"]
+                    ),
+                    distribution(
+                        "inject.latency.init_container",
+                        values=[1000],
+                        tags=["container_name:init_apm_inject"],
+                    ),
+                ],
+            },
+            image_with_timing_data(
+                "1733514974", read_only=True, init_apm_inject="1733514975"
+            ),
         ),
         (
             {

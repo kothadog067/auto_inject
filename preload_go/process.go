@@ -120,9 +120,10 @@ func (cle CommandLineEvaluator) k8sStartupTimeMetrics() []telemetry.Series {
 
 	cle.IC.Logger.Debug("getting pod startup metrics")
 	times, err := k8s.GetPodStartupTimes(k8s.Options{
-		EnvVarName: "DD_INJECT_START_TIME",
-		Dir:        "/opt/datadog-packages/datadog-apm-inject",
-		Logger:     cle.IC.Logger,
+		EnvVarName:       "DD_INJECT_START_TIME",
+		Dir:              "/opt/datadog-packages/datadog-apm-inject",
+		Logger:           cle.IC.Logger,
+		RequireExclusive: false,
 	})
 	if err != nil {
 		cle.IC.Logger.Debug("error getting pod startup times", zap.Error(err))

@@ -213,11 +213,7 @@ func (ts *PodStartupTimes) Series(now time.Time) []series.Series {
 
 func shouldCheckStartupTimes(o Options) bool {
 	var (
-		// N.B. by default if there is a RO fs, we'll send metrics
-		// because that is what the behavior was prior to
-		// https://github.com/DataDog/datadog-agent/pull/32828
-		// going out.
-		shouldSend = !o.RequireExclusive
+		shouldSend bool
 		path       = filepath.Join(o.Dir, latencyMetadataFileName)
 	)
 
@@ -228,7 +224,12 @@ func shouldCheckStartupTimes(o Options) bool {
 	o.withExclusiveFile(path, func(f FlockStatus) {
 		o.Logger.Debug("callback")
 		if f.File == nil {
-			o.Logger.Debug("no startup time file found, RO filesystem")
+			// N.B. by default if there is a RO fs, we'll send metrics
+			// because that is what the behavior was prior to
+			// https://github.com/DataDog/datadog-agent/pull/32828
+			// going out.
+			o.Logger.Debug("no startup time file found, likely RO filesystem")
+			shouldSend = !o.RequireExclusive
 			return
 		}
 
@@ -241,18 +242,27 @@ func shouldCheckStartupTimes(o Options) bool {
 		}
 
 		buf := make([]byte, 1)
-		n, _ := f.File.Read(buf)
+		n, err := f.File.Read(buf)
+		if err != nil {
+			o.Logger.Debug("error reading file for lock", zap.Error(err))
+			shouldSend = false
+			return
+		}
+
 		if n > 0 {
-			o.Logger.Debug("file found already written")
+			o.Logger.Debug("file found already written, not sending")
 			shouldSend = false
 			return
 		}
 
 		o.Logger.Debug("writing file")
-		_, err := f.File.WriteAt([]byte("1"), 0)
+		_, err = f.File.WriteAt([]byte("1"), 0)
 		if err != nil {
-			o.Logger.Debug("error writing file", zap.Error(err))
+			o.Logger.Debug("error writing file, not sending telemetry", zap.Error(err))
+			shouldSend = false
+			return
 		}
+
 		shouldSend = true
 	})
 
@@ -290,7 +300,7 @@ func withFlockStatus(path string, fn func(FlockStatus)) {
 
 	if err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err == nil {
 		status.LockAcquired = true
-		defer syscall.Flock(int(file.Fd()), syscall.LOCK_UN) //nolint:errcheck
+		defer syscall.Flock(int(file.Fd()), syscall.LOCK_UN)
 	}
 
 	fn(status)
