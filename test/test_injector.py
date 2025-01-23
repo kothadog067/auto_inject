@@ -1306,6 +1306,7 @@ def image_with_timing_data(inject_start_time="", read_only=False, **kwargs):
     inject_dir = "/opt/datadog-packages/datadog-apm-inject"
     return img + "\n".join(
         [
+            "RUN useradd caller",
             "ENV DD_INJECT_SENDER_TYPE=k8s",
             "ENV DD_INJECT_START_TIME=" + inject_start_time,
             f"RUN mkdir -p {inject_dir}",
@@ -1314,7 +1315,11 @@ def image_with_timing_data(inject_start_time="", read_only=False, **kwargs):
             f"RUN echo {v} > {inject_dir}/c-init-time.{k}"
             for (k, v) in containers.items()
         ]
-        #+ [f"RUN chmod a=r {inject_dir}", "USER 8001"] if read_only else [],
+        + [
+            f"RUN chmod a=r -R {inject_dir} && chmod a=rx {inject_dir}"
+            if read_only
+            else ""
+        ]
     )
 
 
@@ -1368,6 +1373,7 @@ def image_with_timing_data(inject_start_time="", read_only=False, **kwargs):
         (
             {
                 "name": "injector-metrics-ro-volume",
+                "cmd": ["su", "-c", "ruby app.rb", "-m", "caller"],
                 # eventually we will flip this default behavior depending
                 # on if the RW filesystem has enough coverage in usage.
                 # "expected_apm_metrics": unsent_latency_metrics_and_success,
