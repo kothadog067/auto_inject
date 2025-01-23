@@ -290,9 +290,7 @@ func withFlockStatus(path string, fn func(FlockStatus)) {
 
 	if err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err == nil {
 		status.LockAcquired = true
-		defer func() {
-			_ = syscall.Flock(int(file.Fd()), syscall.LOCK_UN)
-		}()
+		defer syscall.Flock(int(file.Fd()), syscall.LOCK_UN) //nolint:errcheck
 	}
 
 	fn(status)
