@@ -417,22 +417,9 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
   char version[sizeof(VERSION_STRING_PATTERN)] = {0};
   int res;
 
-    char *path = (char *)PROCESS_PATH;
-    const char *language = ""; // Static language string
-    char version[sizeof(VERSION_STRING_PATTERN)] = {0};
-    int res;
-
-    for (size_t ix = 0; ix < ARRAY_LENGTH(languages); ix++) {
-        if (!languages[ix]->is_match()) {
-            continue;
-        }
-
-        debug_println(ctx, "Detected languge: %s", languages[ix]->codename);
-        if (languages[ix]->get_version_string && languages[ix]->get_version_string((char *)&version, sizeof(version))) {
-            debug_println(ctx, "%s version: %s", languages[ix]->codename, version);
-            language = languages[ix]->codename;
-            break;
-        }
+  for (size_t ix = 0; ix < ARRAY_LENGTH(languages); ix++) {
+    if (!languages[ix]->is_match()) {
+        continue;
     }
 
     debug_println(ctx, "Detected languge: %s", languages[ix]->codename);

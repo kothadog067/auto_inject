@@ -47,7 +47,8 @@ int sections_cb(struct dl_phdr_info *info, __attribute__((unused)) size_t size, 
         continue;
     }
 
-    *((int *)data) = find_signature_in_buffer((void *)(info->dlpi_addr + info->dlpi_phdr[i].p_vaddr), info->dlpi_phdr[i].p_memsz);
+    // we do p_filesz to make sure we dont waste time on parsing bss
+    *((int *)data) = find_signature_in_buffer((void *)(info->dlpi_addr + info->dlpi_phdr[i].p_vaddr), info->dlpi_phdr[i].p_filesz);
     if (*((int *)data) == 1) {
       return DL_ITERATE_PHDR_STOP;
     }
@@ -76,14 +77,17 @@ inline int dotnet_get_version(__attribute__((unused)) semver_t *dotnet_version_o
   }
 
   if (!dotnet_signature) {
-    ZERO_VERSION(dotnet_version_out);
+    INIT_VERSION_TO_ZERO(dotnet_version_out);
     return 0;
   }
 
-  char *dotnet_version_ptr = strdup(strchr((char *)&dotnet_signature->version, ' ') + 1);
+  char *dotnet_version_ptr = strchr((char *)&dotnet_signature->version, ' ') + 1;
+  if (dotnet_version_ptr == (char *)0x1) {  // we couldn't find "@(#)Version 8.0"
+    INIT_VERSION_TO_ZERO(dotnet_version_out);
+    return 0;
+  }
 
   int res = parse_semver_string(dotnet_version_ptr, dotnet_version_out);
-  free(dotnet_version_ptr);
   return res;
 }
 
