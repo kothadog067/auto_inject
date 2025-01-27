@@ -2,6 +2,9 @@ import json
 import platform
 import re
 
+from typing import Optional, List
+from dataclasses import dataclass
+
 import pytest
 
 from .common import (
@@ -10,6 +13,17 @@ from .common import (
     parse_docker_base_image,
 )
 from .test_python import ubuntu_python_image
+
+
+def metric(name, **kwargs):
+    if kwargs is None:
+        kwargs = {}
+    kwargs["name"] = name
+    return kwargs
+
+
+def distribution(name, **kwargs):
+    return metric(name, type="distribution", **kwargs)
 
 
 def arch():
@@ -59,7 +73,18 @@ def _scrub_logs(s: str) -> str:
     return s
 
 
-def _get_logged_telemetry_event(logs: str):
+@dataclass
+class Payload(dict):
+    series: List[dict[str, str]]
+
+
+@dataclass
+class TelemetryEvent(dict):
+    application: dict[str, str]
+    payload: Payload
+
+
+def _get_logged_telemetry_event(logs: str) -> Optional[TelemetryEvent]:
     for line in logs.split("\n"):
         if "request json" in line:
             return json.loads(json.loads(line)["request"])
@@ -79,7 +104,7 @@ def _get_logged_telemetry_event(logs: str):
         "fedora:40",
     ],
 )
-def test_disabled(base_image, build_base, shell):
+def test_disabled(build_base, shell):
     logs, stderr = build_base.run(
         [
             shell,
@@ -103,7 +128,7 @@ def test_disabled(base_image, build_base, shell):
         "busybox:1.34",
     ],
 )
-def test_busybox_dynamic(base_image, build_base, shell):
+def test_busybox_dynamic(build_base, shell):
     logs, stderr = build_base.run(
         [
             shell,
@@ -129,7 +154,7 @@ def test_busybox_dynamic(base_image, build_base, shell):
         "busybox:1.36-uclibc",
     ],
 )
-def test_busybox_static(base_image, build_base, shell):
+def test_busybox_static(build_base, shell):
     logs, _ = build_base.run(
         [
             shell,
@@ -154,7 +179,7 @@ def test_busybox_static(base_image, build_base, shell):
         ("debian:12", "ls home"),
     ],
 )
-def test_deny_list(base_image, command, build_base):
+def test_deny_list(command, build_base):
     """
     When a program is run that is on the deny list (like `ls`)
         Then the program should be ignored
@@ -199,7 +224,7 @@ def test_deny_list(base_image, command, build_base):
     "library_dockerfile", [ubuntu_python_image("22.04")], ids=parse_docker_base_image
 )
 def test_shell_script_deny(build_library_image, library_dockerfile):
-    logs, stderr = build_library_image.run(
+    _, stderr = build_library_image.run(
         [
             "bash",
             "-c",
@@ -226,7 +251,7 @@ ModuleNotFoundError: No module named 'ddtrace'
     )
 
 
-def test_no_process_binary(base_image, build_base):
+def test_no_process_binary(build_base):
     """
     When the process binary does not exist
         Then the hook should not break the application
@@ -241,7 +266,7 @@ def test_no_process_binary(base_image, build_base):
     assert logs == "launcher.preload.so\n"
 
 
-def test_bad_process_binary(base_image, build_base):
+def test_bad_process_binary(build_base):
     """
     When the process binary does not exist
         Then the hook should not break the application
@@ -261,7 +286,7 @@ def test_bad_process_binary(base_image, build_base):
     ["RUN apt-get update && apt-get install -y binutils\n"],
     ids=["base"],
 )
-def test_restrict_unknown_symbols(base_image, build_base):
+def test_restrict_unknown_symbols(build_base):
     """
     Enforce that we don't depend on unwanted symbols
     """
@@ -315,7 +340,7 @@ waitpid
     ["RUN apt-get update && apt-get install -y binutils\n"],
     ids=["base"],
 )
-def test_restrict_exported_symbols(base_image, build_base):
+def test_restrict_exported_symbols(build_base):
     """
     Enforce that we don't export unwanted symbols
     """
@@ -344,7 +369,7 @@ def test_restrict_exported_symbols(base_image, build_base):
     assert symbols.issubset(expected_symbols)
 
 
-def test_arguments_envs(base_image, build_base):
+def test_arguments_envs(build_base):
     logs, _ = build_base.run(
         [
             "/bin/bash",
@@ -356,15 +381,13 @@ def test_arguments_envs(base_image, build_base):
 
 
 def alpine_image_gcc(alpine_version):
-    return f"""
-FROM alpine:{alpine_version}
-"""
+    return f"FROM alpine:{alpine_version}"
 
 
 @pytest.mark.parametrize(
     "library_dockerfile", [alpine_image_gcc("3.14")], ids=parse_docker_base_image
 )
-def test_musl_disabled(build_library_image, library_dockerfile):
+def test_musl_disabled(build_library_image):
     logs, stderr = build_library_image.run(
         [
             "/bin/sh",
@@ -420,6 +443,7 @@ def test_no_installation(build_library_image, library_dockerfile, test):
     assert "no language support found" in stderr
 
     event = _get_logged_telemetry_event(stderr)
+    assert event is not None
     assert event["application"]["language_name"] == lang_tag, event["application"]
     assert event["payload"]["series"][0]["metric"] == "inject.skip"
     assert event["payload"]["series"][0]["tags"] == [
@@ -436,6 +460,7 @@ def ubuntu_config_image():
     """
     return f"""
 FROM dd-inject-print-env AS print-env
+
 FROM ubuntu:22.04
 RUN apt-get update && apt-get install -y curl
 {DATADOG_INSTALLER_UBUNTU}
@@ -451,12 +476,14 @@ COPY --from=print-env /src/print_env /usr/bin/mvn
 COPY --from=print-env /src/print_env /usr/bin/dotnet
 COPY --from=print-env /src/print_env /usr/bin/ruby
 COPY --from=print-env /src/print_env /usr/bin/php
-COPY --from=print-env /src/print_env /usr/bin/ls
+COPY --from=print-env /src/print_env /usr/bin/print-env
 
-RUN mkdir -p /etc/datadog-agent/inject
+RUN mkdir -p /opt/datadog-packages/datadog-apm-inject
+
 # Temporary fix because PHP has no Debian package
 RUN mkdir -p /opt/datadog-packages/datadog-apm-library-php/stable \
     && touch /opt/datadog-packages/datadog-apm-library-php/stable/version
+
 """
 
 
@@ -508,14 +535,14 @@ def _ignore_envs(e):
                 "DD_INTERNAL_CRASHTRACKING_PASSTHROUGH=0",
             ],
             "expected_apm_metrics": [
-                {
-                    "name": "inject.success",
-                    "tags": [
+                metric(
+                    "inject.success",
+                    tags=[
                         "language_name:dotnet",
                         "injector_version:unknown",
                         "platform:host",
                     ],
-                },
+                ),
             ],
         },
         {
@@ -532,14 +559,14 @@ def _ignore_envs(e):
                 "DD_INJECTION_ENABLED=tracer",
             ],
             "expected_apm_metrics": [
-                {
-                    "name": "inject.success",
-                    "tags": [
+                metric(
+                    "inject.success",
+                    tags=[
                         "language_name:ruby",
                         "injector_version:unknown",
                         "platform:host",
                     ],
-                },
+                ),
             ],
         },
         {
@@ -552,18 +579,15 @@ def _ignore_envs(e):
                 "DD_INJECTION_ENABLED=tracer",
             ],
             "expected_apm_metrics": [
-                {
-                    "name": "inject.success",
-                    "tags": [
+                metric("inject.latency.baseline", omitted=True),
+                metric(
+                    "inject.success",
+                    tags=[
                         "language_name:php",
                         "injector_version:unknown",
                         "platform:host",
                     ],
-                },
-                {
-                    "name": "inject.latency.baseline",
-                    "omitted": True,
-                },
+                ),
             ],
         },
         {
@@ -573,29 +597,25 @@ def _ignore_envs(e):
         },
         {
             "name": "deny_list_builtin",
-            "cmd": "ls",
+            "cmd": "env",
             "expected_env": [],
-            # No metrics expected since this is a builtin ignore so we don't emit metrics
-            # for perf.
+            # No metrics expected since this is a builtin ignore so we don't emit metrics for perf.
             "expected_apm_metrics": [],
         },
         {
             "name": "unknown_language",
-            "cmd": "cp /usr/bin/ls /tmp && /tmp/ls",
+            "cmd": "cp /usr/bin/print-env /tmp && /tmp/print-env",
             "expected_env": [],
             "expected_apm_metrics": [
-                {
-                    "name": "inject.skip",
-                    "tags": [
+                metric("inject.latency.baseline", omitted=True),
+                metric(
+                    "inject.skip",
+                    tags=[
                         "reason:unknown_language",
                         "injector_version:unknown",
                         "platform:host",
                     ],
-                },
-                {
-                    "name": "inject.latency.baseline",
-                    "omitted": True,
-                },
+                ),
             ],
         },
         {
@@ -608,20 +628,17 @@ def _ignore_envs(e):
             ],
             "skip_env_check": True,
             "expected_apm_metrics": [
-                {"name": "inject.success"},
-                {
-                    "name": "inject.language_detection",
-                    "tags": [
+                metric("inject.success"),
+                metric("inject.latency.baseline", omitted=True),
+                metric(
+                    "inject.language_detection",
+                    tags=[
                         "agent_detected_language:ruby",
                         "language_name:ruby",
                         "platform:k8s",
                         "agent_language_detection_injection_enabled:true",
                     ],
-                },
-                {
-                    "name": "inject.latency.baseline",
-                    "omitted": True,
-                },
+                ),
             ],
         },
         {
@@ -634,20 +651,17 @@ def _ignore_envs(e):
             ],
             "skip_env_check": True,
             "expected_apm_metrics": [
-                {"name": "inject.success"},
-                {
-                    "name": "inject.language_detection",
-                    "tags": [
+                metric("inject.success"),
+                metric("inject.latency.baseline", omitted=True),
+                metric(
+                    "inject.language_detection",
+                    tags=[
                         "agent_detected_language:jvm",  # N.B. this includes name re-mapping
                         "language_name:ruby",
                         "platform:k8s",
                         "agent_language_detection_injection_enabled:false",
                     ],
-                },
-                {
-                    "name": "inject.latency.baseline",
-                    "omitted": True,
-                },
+                ),
             ],
         },
         {
@@ -660,20 +674,17 @@ def _ignore_envs(e):
             ],
             "skip_env_check": True,
             "expected_apm_metrics": [
-                {"name": "inject.success"},
-                {
-                    "name": "inject.language_detection",
-                    "tags": [
+                metric("inject.success"),
+                metric("inject.latency.baseline", omitted=True),
+                metric(
+                    "inject.language_detection",
+                    tags=[
                         "agent_detected_language:nodejs",  # N.B. this includes name re-mapping
                         "language_name:ruby",
                         "platform:k8s",
                         "agent_language_detection_injection_enabled:true",
                     ],
-                },
-                {
-                    "name": "inject.latency.baseline",
-                    "omitted": True,
-                },
+                ),
             ],
         },
         {
@@ -686,13 +697,8 @@ def _ignore_envs(e):
             ],
             "skip_env_check": True,
             "expected_apm_metrics": [
-                {
-                    "name": "inject.success",
-                },
-                {
-                    "name": "inject.language_detection",
-                    "omitted": True,
-                },
+                metric("inject.success"),
+                metric("inject.language_detection", omitted=True),
             ],
         },
     ],
@@ -981,14 +987,14 @@ def test_library_requirements_invalid_json(
     if test["success"]:
         assert_apm_telemetry(
             [
-                {
-                    "name": "inject.success",
-                    "tags": [
+                metric(
+                    "inject.success",
+                    tags=[
                         "language_name:dotnet",
                         "injector_version:unknown",
                         "platform:host",
                     ],
-                },
+                ),
             ]
         )
     else:
@@ -1244,9 +1250,9 @@ def test_library_requirements_valid_json_skips_injection(
         # Should have injected
         assert_apm_telemetry(
             [
-                {
-                    "name": "inject.success",
-                    "tags": [
+                metric(
+                    "inject.success",
+                    tags=[
                         "language_name:dotnet",
                         "injector_version:unknown",
                         "platform:host",
@@ -1254,7 +1260,7 @@ def test_library_requirements_valid_json_skips_injection(
                         "reason:" + reason,
                         "rule:" + rule,
                     ],
-                },
+                ),
             ]
         )
     else:
@@ -1269,184 +1275,195 @@ def test_library_requirements_valid_json_skips_injection(
 
         assert_apm_telemetry(
             [
-                {
-                    "name": "inject.skip",
-                    "tags": [
+                metric(
+                    "inject.skip",
+                    tags=[
                         "language_name:dotnet",
                         "injector_version:unknown",
                         "platform:host",
                         "reason:" + reason,
                         "rule:" + rule,
                     ],
-                },
+                ),
             ]
         )
 
 
-def ubuntu_k8s_pod_image(start_time, container_times):
-    def _filename(name):
-        return f"/opt/datadog-packages/datadog-apm-inject/c-init-time.{name}"
+unsent_latency_metrics_and_success = [
+    metric("inject.success"),
+    metric("inject.latency.end_to_end", omitted=True),
+    metric("inject.latency.baseline", omitted=True),
+    metric("inject.latency.init_container", omitted=True),
+]
 
-    def _container_time(times):
-        return "\n".join(
-            [f"RUN echo {t} > {_filename(name)}" for name, t in times.items()]
-        )
 
-    return f"""
-FROM dd-inject-print-env AS print-env
-FROM ubuntu:22.04
-RUN apt-get update && apt-get install -y curl
+def image_with_timing_data(inject_start_time="", read_only=False, **kwargs):
+    img = ubuntu_config_image()
+    containers = kwargs
+    if containers is None:
+        containers = {}
 
-{DATADOG_INSTALLER_UBUNTU}
-
-{oci_package_language("apm-library-ruby-package", "2.3.0")}
-
-COPY --from=print-env /src/print_env /usr/bin/ruby
-
-RUN mkdir /opt/datadog-packages/datadog-apm-inject
-{_container_time(container_times)}
-
-ENV DD_INJECT_SENDER_TYPE=k8s
-ENV DD_INJECT_START_TIME={start_time}
-"""
+    inject_dir = "/opt/datadog-packages/datadog-apm-inject"
+    return img + "\n".join(
+        [
+            "RUN useradd caller",
+            "ENV DD_INJECT_SENDER_TYPE=k8s",
+            "ENV DD_INJECT_START_TIME=" + inject_start_time,
+            f"RUN mkdir -p {inject_dir}",
+        ]
+        + [
+            f"RUN echo {v} > {inject_dir}/c-init-time.{k}"
+            for (k, v) in containers.items()
+        ]
+        + [
+            f"RUN chmod a=r -R {inject_dir} && chmod a=rx {inject_dir}"
+            if read_only
+            else ""
+        ]
+    )
 
 
 @pytest.mark.parametrize(
-    "library_dockerfile,test",
+    "test,library_dockerfile",
     [
         (
-            ubuntu_k8s_pod_image("1733514974", {"init-apm-inject": "1733514975"}),
             {
+                "name": "injector-only",
                 "expected_apm_metrics": [
-                    {"name": "inject.success"},
-                    {
-                        "name": "inject.latency.end_to_end",
-                        "type": "distribution",
-                        "tags": [
-                            "num_init_containers:1",
-                        ],
-                    },
-                    {
-                        "name": "inject.latency.baseline",
-                        "type": "distribution",
-                        "tags": ["num_init_containers:1"],
-                    },
-                    {
-                        "name": "inject.latency.init_container",
-                        "type": "distribution",
-                        "values": [1000],
-                        "tags": ["container_name:init-apm-inject"],
-                    },
+                    metric("inject.success"),
+                    distribution(
+                        "inject.latency.end_to_end", tags=["num_init_containers:1"]
+                    ),
+                    distribution(
+                        "inject.latency.baseline", tags=["num_init_containers:1"]
+                    ),
+                    distribution(
+                        "inject.latency.init_container",
+                        values=[1000],
+                        tags=["container_name:init_apm_inject"],
+                    ),
                 ],
             },
+            image_with_timing_data("1733514974", init_apm_inject="1733514975"),
         ),
         (
-            ubuntu_k8s_pod_image(
-                "1733514974",
-                {
-                    "init-apm-inject": "1733514975",
-                    "init-ruby": "1733514976",
-                },
-            ),
             {
+                "name": "injector-metrics-already-sent",
+                "cmd": [
+                    "bash",
+                    "-c",
+                    "echo 1 > /opt/datadog-packages/datadog-apm-inject/inject-latency-sent; ruby app.rb",
+                ],
+                "expected_apm_metrics": unsent_latency_metrics_and_success,
+            },
+            image_with_timing_data("1733514974", init_apm_inject="1733514975"),
+        ),
+        (
+            {
+                "name": "injector-metrics-file-locked",
+                "cmd": [
+                    "bash",
+                    "-c",
+                    "(flock -x 200; ruby app.rb) 200>/opt/datadog-packages/datadog-apm-inject/inject-latency-sent",
+                ],
+                "expected_apm_metrics": unsent_latency_metrics_and_success,
+            },
+            image_with_timing_data("1733514974", init_apm_inject="1733514975"),
+        ),
+        (
+            {
+                "name": "injector-metrics-ro-volume",
+                "cmd": ["su", "-c", "ruby app.rb", "-m", "caller"],
+                # eventually we will flip this default behavior depending
+                # on if the RW filesystem has enough coverage in usage.
+                # "expected_apm_metrics": unsent_latency_metrics_and_success,
                 "expected_apm_metrics": [
-                    {"name": "inject.success"},
-                    {
-                        "name": "inject.latency.end_to_end",
-                        "type": "distribution",
-                        "tags": [
+                    metric("inject.success"),
+                    distribution(
+                        "inject.latency.end_to_end", tags=["num_init_containers:1"]
+                    ),
+                    distribution(
+                        "inject.latency.baseline", tags=["num_init_containers:1"]
+                    ),
+                    distribution(
+                        "inject.latency.init_container",
+                        values=[1000],
+                        tags=["container_name:init_apm_inject"],
+                    ),
+                ],
+            },
+            image_with_timing_data(
+                "1733514974", read_only=True, init_apm_inject="1733514975"
+            ),
+        ),
+        (
+            {
+                "name": "injector-and-ruby",
+                "expected_apm_metrics": [
+                    metric("inject.success"),
+                    distribution(
+                        "inject.latency.end_to_end",
+                        tags=[
                             "num_init_containers:2",
                             "platform:k8s",
                         ],
-                    },
-                    {
-                        "name": "inject.latency.baseline",
-                        "type": "distribution",
-                        "tags": ["num_init_containers:2"],
-                    },
-                    {
-                        "name": "inject.latency.init_container",
-                        "type": "distribution",
-                        "values": [1000],
-                        "tags": ["container_name:init-apm-inject"],
-                    },
-                    {
-                        "name": "inject.latency.init_container",
-                        "series_at_idx": 1,
-                        "type": "distribution",
-                        "values": [1000],
-                        "tags": ["container_name:init-ruby"],
-                    },
+                    ),
+                    distribution(
+                        "inject.latency.baseline",
+                        tags=[
+                            "num_init_containers:2",
+                            "platform:k8s",
+                        ],
+                    ),
+                    distribution(
+                        "inject.latency.init_container",
+                        values=[1000],
+                        tags=[
+                            "platform:k8s",
+                            "container_name:init_apm_inject",
+                        ],
+                    ),
+                    distribution(
+                        "inject.latency.init_container",
+                        values=[1000],
+                        series_at_idx=1,
+                        tags=[
+                            "platform:k8s",
+                            "container_name:init_ruby",
+                        ],
+                    ),
                 ],
             },
+            image_with_timing_data(
+                "1733514974", init_apm_inject="1733514975", init_ruby="1733514976"
+            ),
         ),
         (
-            ubuntu_k8s_pod_image(
-                "1733514974",
-                {
-                    "init-apm-inject": "abcdefg",
-                    "init-ruby": "abcdefg",
-                },
-            ),
             {
-                "expected_apm_metrics": [
-                    {"name": "inject.success"},
-                    {
-                        "name": "inject.latency.end_toend",
-                        "omitted": True,
-                    },
-                    {
-                        "name": "inject.latency.baseline",
-                        "omitted": True,
-                    },
-                    {
-                        "name": "inject.latency.init_container",
-                        "omitted": True,
-                    },
-                ],
+                "name": "malformed-times",
+                "expected_apm_metrics": unsent_latency_metrics_and_success,
             },
+            image_with_timing_data(
+                "1733514974", init_apm_inject="abcdefg", init_ruby="abcdefg"
+            ),
         ),
         (
-            ubuntu_k8s_pod_image(
-                "",
-                {
-                    "init-apm-inject": "abcdefg",
-                },
-            ),
             {
-                "expected_apm_metrics": [
-                    {"name": "inject.success"},
-                    {
-                        "name": "inject.latency.end_toend",
-                        "omitted": True,
-                    },
-                    {
-                        "name": "inject.latency.baseline",
-                        "omitted": True,
-                    },
-                    {
-                        "name": "inject.latency.init_container",
-                        "omitted": True,
-                    },
-                ],
+                "name": "missing-env",
+                "expected_apm_metrics": unsent_latency_metrics_and_success,
             },
+            image_with_timing_data(init_apm_inject="abcdeft"),
         ),
     ],
-    ids=["injector-only", "injector-and-ruby", "malformed-times", "missing-env"],
+    ids=lambda x: "image" if isinstance(x, str) else x["name"],
 )
 def test_pod_startup_time_metrics(
-    build_print_env,
-    library_dockerfile,
-    build_library_image,
     test,
-    test_agent,
+    build_library_image,
     assert_apm_telemetry,
 ):
-    # Run the command and capture the output
-    env = test.get("input_env", [])
-    logs, _ = build_library_image.run(["bash", "-c", "ruby app.rb"], env=env)
-    logs = logs.strip()
-
+    cmd = test.get("cmd", ["bash", "-c", "ruby app.rb"])
+    _, _ = build_library_image.run(cmd)
     assert_apm_telemetry(test["expected_apm_metrics"])
 
 
@@ -1576,14 +1593,14 @@ def test_library_requirements_valid_json_allows_injection(
     # Should have injected
     assert_apm_telemetry(
         [
-            {
-                "name": "inject.success",
-                "tags": [
+            metric(
+                "inject.success",
+                tags=[
                     "language_name:dotnet",
                     "injector_version:unknown",
                     "platform:host",
                 ],
-            },
+            ),
         ]
     )
 

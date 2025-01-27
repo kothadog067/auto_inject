@@ -155,6 +155,8 @@ def docker_run(
     if command:
         cmd.extend(command)
 
+    print(cmd)
+
     p = subprocess.run(
         cmd,
         stdout=subprocess.PIPE,
