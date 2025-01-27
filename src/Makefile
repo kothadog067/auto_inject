@@ -38,6 +38,11 @@ endif
 
 TESTS_SRC = $(wildcard ./tests/*.c)
 TEST_BIN = ./tests/test_bin
+SRC = 	libinject.c 		\
+		lang-nodejs/lang.c	\
+		lang-dotnet/lang.c	\
+		lang-python/lang.c
+		# more translation units
 
 LIB_ENTRYPOINT = ./libinject.c
 LIB_SRC = $(filter-out  $(TESTS_SRC) $(LIB_ENTRYPOINT),$(shell find . -type f -name '*.c'))

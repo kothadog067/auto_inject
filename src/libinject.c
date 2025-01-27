@@ -17,7 +17,7 @@
 #include "lang/nodejs/nodejs.h"
 #include "lang/php/php.h"
 #include "lang/python/python.h"
-
+#include "lang/dotnet/dotnet.h"
 /*
  # Datadog LD_PRELOAD hook:
 
@@ -78,7 +78,8 @@
   { bkp = orig; }
 
 const language_operations *languages[] = {
-    &python_operations, &nodejs_operations, &jvm_operations, &php_operations
+    /* as dotnet is the slowest, let's keep it last :) */
+    &python_operations, &nodejs_operations, &jvm_operations, &php_operations, &dotnet_operations
 };
 
 extern char **environ;
@@ -416,9 +417,22 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
   char version[sizeof(VERSION_STRING_PATTERN)] = {0};
   int res;
 
-  for (size_t ix = 0; ix < ARRAY_LENGTH(languages); ix++) {
-    if (!languages[ix]->is_match()) {
-      continue;
+    char *path = (char *)PROCESS_PATH;
+    const char *language = ""; // Static language string
+    char version[sizeof(VERSION_STRING_PATTERN)] = {0};
+    int res;
+
+    for (size_t ix = 0; ix < ARRAY_LENGTH(languages); ix++) {
+        if (!languages[ix]->is_match()) {
+            continue;
+        }
+
+        debug_println(ctx, "Detected languge: %s", languages[ix]->codename);
+        if (languages[ix]->get_version_string && languages[ix]->get_version_string((char *)&version, sizeof(version))) {
+            debug_println(ctx, "%s version: %s", languages[ix]->codename, version);
+            language = languages[ix]->codename;
+            break;
+        }
     }
 
     debug_println(ctx, "Detected languge: %s", languages[ix]->codename);

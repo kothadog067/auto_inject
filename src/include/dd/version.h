@@ -55,3 +55,9 @@ static inline int compare_semver_Mmp(const semver_t *a, long int M, long int m, 
   semver_t b = {M, m, p, NULL, NULL};
   return semver_compare(a, &b);
 }
+
+#define ZERO_VERSION(semver) do {   \
+  semver->major = 0;                \
+  semver->minor = 0;                \
+  semver->patch = 0;                \
+} while(0)
