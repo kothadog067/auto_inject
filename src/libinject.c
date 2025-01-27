@@ -18,7 +18,7 @@
 #include "lang/nodejs/nodejs.h"
 #include "lang/php/php.h"
 #include "lang/python/python.h"
-#include "lang-ruby/ruby.h"
+#include "lang/ruby/ruby.h"
 
 /*
  # Datadog LD_PRELOAD hook:

@@ -31,13 +31,13 @@ static inline void strncpy_s(char *dst, const char *src, size_t n) {
 #define SEMVER_NUM_BASE 10
 
 // TODO(@natipirati): add a global logger and track errors!
-#define get_next_ver(ver_pos, char_ptr)                                        \
-  do {                                                                         \
-    errno = 0;                                                                 \
-    ver_pos = strtol(char_ptr, (char **)&char_ptr, SEMVER_NUM_BASE);	         \
-    if (!char_ptr++ || errno) {                                                \
-      return 0;                                                                \
-    }                                                                          \
+#define get_next_ver(ver_pos, char_ptr)                                                            \
+  do {                                                                                             \
+    errno = 0;                                                                                     \
+    ver_pos = strtol(char_ptr, (char **)&char_ptr, SEMVER_NUM_BASE);                               \
+    if (!char_ptr++ || errno) {                                                                    \
+      return 0;                                                                                    \
+    }                                                                                              \
   } while (0)
 
 static inline int parse_semver_string(const char *str, semver_t *out) {
