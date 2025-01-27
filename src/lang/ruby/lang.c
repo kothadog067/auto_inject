@@ -1,15 +1,14 @@
 // need to add copyright header!
 #define _GNU_SOURCE
 
+#include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <assert.h>
 #include <string.h>
 
 #include <dd/languages.h>
 
 #include "ruby.h"
-
 
 EXTERN_WEAK const char ruby_version[];
 
@@ -18,7 +17,7 @@ int ruby_semver(semver_t *out) {
     return 0;
   }
 
-  return parse_semver_string(ruby_version, out); 
+  return parse_semver_string(ruby_version, out);
 }
 
 int ruby_version_string(char *out, size_t len) {
@@ -36,8 +35,7 @@ int ruby_match(void) {
 }
 
 language_operations const ruby_operations = {
-  .codename = "ruby",
-  .get_version_semver = ruby_semver,
-  .get_version_string = ruby_version_string,
-  .is_match = ruby_match
-};
+    .codename = "ruby",
+    .get_version_semver = ruby_semver,
+    .get_version_string = ruby_version_string,
+    .is_match = ruby_match};
