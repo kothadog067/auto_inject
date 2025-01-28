@@ -67,6 +67,10 @@ func NewCommandLineEvaluator(ic inject.Config, cl inject.CmdlineLanguage) Comman
 		interpretors = []processor.Processor{
 			php,
 		}
+	case "dotnet":
+		interpretors = []processor.Processor{
+			dotnet,
+		}
 	default:
 		interpretors = []processor.Processor{
 			ruby,

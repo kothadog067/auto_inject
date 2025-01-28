@@ -13,11 +13,11 @@
 #include <wait.h>
 
 #include "dd/inject.h"
+#include "lang/dotnet/dotnet.h"
 #include "lang/jvm/jvm.h"
 #include "lang/nodejs/nodejs.h"
 #include "lang/php/php.h"
 #include "lang/python/python.h"
-
 /*
  # Datadog LD_PRELOAD hook:
 
@@ -78,7 +78,8 @@
   { bkp = orig; }
 
 const language_operations *languages[] = {
-    &python_operations, &nodejs_operations, &jvm_operations, &php_operations
+    /* as dotnet is the slowest, let's keep it last :) */
+    &python_operations, &nodejs_operations, &jvm_operations, &php_operations, &dotnet_operations
 };
 
 extern char **environ;
