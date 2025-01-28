@@ -2,9 +2,9 @@
 #define _GNU_SOURCE
 #include <link.h>
 
+#include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <assert.h>
 #include <string.h>
 
 #include <dd/languages.h>
@@ -15,12 +15,11 @@
 #define DL_ITERATE_PHDR_STOP 1
 #define DL_ITERATE_PHDR_CONTINUE 0
 
-
 typedef struct dotnet_signature {
-    char signature[sizeof(bundleHeaderPlaceholder)];
-    char padding[8];
-    char *version;
-}dotnet_signature_t;
+  char signature[sizeof(bundleHeaderPlaceholder)];
+  char padding[8];
+  char *version;
+} dotnet_signature_t;
 
 dotnet_signature_t *dotnet_signature;
 
@@ -28,26 +27,34 @@ dotnet_signature_t *dotnet_signature;
 
 static int find_signature_in_buffer(void *buffer, size_t buffer_len) {
   // we don't want to do this parsing again
-  dotnet_signature = memmem(buffer, buffer_len, &bundleHeaderPlaceholder, sizeof(bundleHeaderPlaceholder));
+  dotnet_signature =
+      memmem(buffer, buffer_len, &bundleHeaderPlaceholder, sizeof(bundleHeaderPlaceholder));
   return dotnet_signature == NULL ? 0 : 1;
 }
 
-int sections_cb(struct dl_phdr_info *info, __attribute__((unused)) size_t size, __attribute__((unused)) void *data) {
-   // make sure we only process the data section of the executed binary (it's name would be empty)
-  if (info->dlpi_name[0] != '\0') return DL_ITERATE_PHDR_CONTINUE;
+int sections_cb(
+    struct dl_phdr_info *info,
+    __attribute__((unused)) size_t size,
+    __attribute__((unused)) void *data
+) {
+  // make sure we only process the data section of the executed binary (it's name would be empty)
+  if (info->dlpi_name[0] != '\0')
+    return DL_ITERATE_PHDR_CONTINUE;
 
   for (size_t i = 0; i < info->dlpi_phnum; i++) {
-      // find the a data section (Writable, Readable, NOT eXectuable, and PT_LOAD)
-    if ( ((uintmax_t) info->dlpi_phdr[i].p_flags & (PF_R | PF_W)) != (PF_R | PF_W)) {
-        continue;
+    // find the a data section (Writable, Readable, NOT eXectuable, and PT_LOAD)
+    if (((uintmax_t)info->dlpi_phdr[i].p_flags & (PF_R | PF_W)) != (PF_R | PF_W)) {
+      continue;
     }
 
     if (info->dlpi_phdr[i].p_type != PT_LOAD) {
-        continue;
+      continue;
     }
 
     // we do p_filesz to make sure we dont waste time on parsing bss
-    *((int *)data) = find_signature_in_buffer((void *)(info->dlpi_addr + info->dlpi_phdr[i].p_vaddr), info->dlpi_phdr[i].p_filesz);
+    *((int *)data) = find_signature_in_buffer(
+        (void *)(info->dlpi_addr + info->dlpi_phdr[i].p_vaddr), info->dlpi_phdr[i].p_filesz
+    );
     if (*((int *)data) == 1) {
       return DL_ITERATE_PHDR_STOP;
     }
@@ -88,7 +95,7 @@ inline int dotnet_get_version(__attribute__((unused)) semver_t *dotnet_version_o
   return res;
 }
 
-int dotnet_get_version_string(char* out, size_t out_max_len) {
+int dotnet_get_version_string(char *out, size_t out_max_len) {
   semver_t dotnet_version;
 
   if (out_max_len < 1 || !out || !dotnet_get_version(&dotnet_version)) {
@@ -99,8 +106,8 @@ int dotnet_get_version_string(char* out, size_t out_max_len) {
 }
 
 language_operations const dotnet_operations = {
-  .codename = "dotnet",
-  .get_version_semver = dotnet_get_version,
-  .get_version_string = dotnet_get_version_string,
-  .is_match = dotnet_match
+    .codename = "dotnet",
+    .get_version_semver = dotnet_get_version,
+    .get_version_string = dotnet_get_version_string,
+    .is_match = dotnet_match
 };
