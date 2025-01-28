@@ -12,8 +12,13 @@ def dotnet_build_artifacts(artifacts, sdk_ver):
     build_artfiacts = "\n".join(
         f"""
         WORKDIR /{artifact["bin"]}
+        ARG TARGETPLATFORM
         RUN dotnet new console --no-restore --output /{artifact["bin"]}
-        RUN dotnet publish -c Release {artifact["extra_params"]} -o ./ 
+        RUN echo "TARGETPLATFORM: '$TARGETPLATFORM'"
+        # On the 3.1 dotnet sdk compalins:
+        # error NETSDK1097: It is not supported to publish an application to a single-file without specifying a RuntimeIdentifier. You must either specify a RuntimeIdentifier or set PublishSingleFile to false. 
+        # The cut,sed recipe is to get the second part of the target platform (linux/<arch>)
+        RUN dotnet publish -c Release {artifact["extra_params"]} -o ./ -r linux-`echo $TARGETPLATFORM | cut -d "/" -f 2 | sed 's/amd64/x64/g'`
         """ for artifact in artifacts
     )
     return f"""
@@ -262,7 +267,11 @@ DOTNET_ARTIFACTS = [{"bin":"FrameworkDependent", "extra_params": ""},
 
 @pytest.mark.parametrize(
     "library_dockerfile", 
-    [dotnet_build_artifacts(DOTNET_ARTIFACTS, "8.0"), dotnet_build_artifacts(DOTNET_ARTIFACTS, "9.0")],
+    [dotnet_build_artifacts(DOTNET_ARTIFACTS, "3.1"), 
+     dotnet_build_artifacts(DOTNET_ARTIFACTS, "6.0"), 
+     dotnet_build_artifacts(DOTNET_ARTIFACTS, "7.0"), 
+     dotnet_build_artifacts(DOTNET_ARTIFACTS, "8.0"), 
+     dotnet_build_artifacts(DOTNET_ARTIFACTS, "9.0")],
     ids=parse_docker_base_image,
 )
 @pytest.mark.parametrize("artifact", DOTNET_ARTIFACTS)
