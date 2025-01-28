@@ -271,7 +271,7 @@ def test_dotnet_detection(build_library_image, library_dockerfile, tmp_path_fact
         [
             "bash",
             "-c",
-            f"ls -al /opt/datadog/apm/inject/ ; export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; export DD_APM_INSTRUMENTATION_DEBUG=true; /{artifact["bin"]}/{artifact["bin"]}",
+            f"export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; export DD_APM_INSTRUMENTATION_DEBUG=true; /{artifact['bin']}/{artifact['bin']}",
         ]
     )
     assert "Detected languge: dotnet" in stderr
