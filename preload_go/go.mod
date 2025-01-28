@@ -4,7 +4,7 @@ go 1.23.5
 
 require (
 	github.com/bmatcuk/doublestar/v4 v4.6.1
-	github.com/docker/docker v23.0.15+incompatible
+	github.com/docker/docker v24.0.9+incompatible
 	github.com/google/go-cmp v0.6.0
 	github.com/google/uuid v1.6.0
 	github.com/hashicorp/go-version v1.2.0
