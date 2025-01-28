@@ -13,11 +13,11 @@
 #include <wait.h>
 
 #include "dd/inject.h"
+#include "lang/dotnet/dotnet.h"
 #include "lang/jvm/jvm.h"
 #include "lang/nodejs/nodejs.h"
 #include "lang/php/php.h"
 #include "lang/python/python.h"
-#include "lang/dotnet/dotnet.h"
 /*
  # Datadog LD_PRELOAD hook:
 
@@ -419,7 +419,7 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
 
   for (size_t ix = 0; ix < ARRAY_LENGTH(languages); ix++) {
     if (!languages[ix]->is_match()) {
-        continue;
+      continue;
     }
 
     debug_println(ctx, "Detected languge: %s", languages[ix]->codename);
