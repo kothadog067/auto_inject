@@ -303,6 +303,7 @@ def test_restrict_unknown_symbols(build_base):
 __errno_location
 close
 confstr
+dl_iterate_phdr
 dup2
 environ
 execv
@@ -315,6 +316,7 @@ free
 fwrite
 getenv
 getpid
+memmem
 memset
 open
 pipe
@@ -324,6 +326,7 @@ setenv
 snprintf
 sprintf
 stderr
+strchr
 strcmp
 strdup
 strerror

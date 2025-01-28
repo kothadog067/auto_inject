@@ -44,7 +44,6 @@ static inline int parse_semver_string(char *str, semver_t *out) {
   if (!str || !out) {
     return 0;
   }
-
   get_next_ver(out->major, str);
 
   get_next_ver(out->minor, str);
