@@ -1,0 +1,4 @@
+---
+security:
+  - |
+    Resolves CVEs discovered in golang 1.22.3 by upgrading to golang 1.23.5.
