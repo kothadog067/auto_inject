@@ -41,8 +41,6 @@
 #include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
-#include <limits.h>
-#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -53,6 +51,7 @@
 
 #include "dd/inject.h"
 #include "dd/memfd.h"
+
 #include "lang/dotnet/dotnet.h"
 #include "lang/jvm/jvm.h"
 #include "lang/nodejs/nodejs.h"
@@ -87,7 +86,7 @@
 #define DD_FORCE_EXECV_ENVAR "DD_INTERNAL_FORCE_EXECV"
 #define PROC_FS_EXE "/proc/self/exe"
 
-#define MEMFD_LANGUAGE_DETECT_FILENAME "dd_language"
+#define MEMFD_LANGUAGE_DETECT_FILENAME "dd_language_detected"
 
 #define BACKUP_ENVIRON(orig, bkp)                                                                  \
   { bkp = orig; }
@@ -208,8 +207,7 @@ static void debug_print_args(ctx_t *ctx) {
 
 static void publish_language_to_memfd(ctx_t *ctx, const char *language) {
   if (write_data_to_memfd(MEMFD_LANGUAGE_DETECT_FILENAME, language) < 0) {
-    ctx->is_error = 1;
-    ctx->error = "failed to write language to memfd";
+    debug_println(ctx, "error writing language to memfd")
   }
 }
 
@@ -447,10 +445,10 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
     }
 
     debug_println(ctx, "Detected languge: %s", languages[ix]->codename);
-    publish_language_to_memfd(ctx, languages[ix]->codename);
     if (languages[ix]->get_version_string((char *)&version, sizeof(version))) {
       debug_println(ctx, "%s version: %s", languages[ix]->codename, version);
       language = languages[ix]->codename;
+      publish_language_to_memfd(ctx, language);
       break;
     }
   }
@@ -578,6 +576,7 @@ static int parse_and_set_envs(ctx_t *ctx, buf_t buf) {
   if (ctx->is_error) {
     return 0;
   }
+
   for (u_int64_t i = 0; i < array_len; i++) {
     buf_t key_buf = {0};
     buf_t value_buf = {0};
@@ -696,7 +695,7 @@ static void __attribute__((constructor)) init_datadog(void) {
         return;
       }
     } else {
-      debug_println(&ctx, "we couldn't get the original envp pointer, so we skip re-exec ourself");
+      debug_println(&ctx, "we couldn't get the original envp pointer, skip re-exec");
     }
   }
 }
