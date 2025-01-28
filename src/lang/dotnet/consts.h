@@ -1,7 +1,5 @@
 #pragma once
 
-#define MAX_BYTES_TO_SEARCH 0x900
-
 // as appears in
 // https://github.com/dotnet/runtime/blob/main/src/installer/managed/Microsoft.NET.HostModel/AppHost/HostWriter.cs#L216C1-L225C15
 char bundleHeaderPlaceholder[] = {

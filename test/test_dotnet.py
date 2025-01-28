@@ -268,13 +268,14 @@ DOTNET_ARTIFACTS = [{"bin":"FrameworkDependent", "extra_params": ""},
 @pytest.mark.parametrize(
     "library_dockerfile", 
     [dotnet_build_artifacts(DOTNET_ARTIFACTS, "3.1"), 
+     dotnet_build_artifacts(DOTNET_ARTIFACTS, "5.0"), 
      dotnet_build_artifacts(DOTNET_ARTIFACTS, "6.0"), 
      dotnet_build_artifacts(DOTNET_ARTIFACTS, "7.0"), 
      dotnet_build_artifacts(DOTNET_ARTIFACTS, "8.0"), 
      dotnet_build_artifacts(DOTNET_ARTIFACTS, "9.0")],
     ids=parse_docker_base_image,
 )
-@pytest.mark.parametrize("artifact", DOTNET_ARTIFACTS)
+@pytest.mark.parametrize("artifact", DOTNET_ARTIFACTS, ids=[artifact['bin'] for artifact in DOTNET_ARTIFACTS])
 def test_dotnet_detection(build_library_image, library_dockerfile, tmp_path_factory, artifact):
     stdout, stderr = build_library_image.run(
         [
