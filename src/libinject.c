@@ -7,10 +7,8 @@
  *
  * ## 1. Sybmol visibility:
  *
- * Since we are using LD_PRELOAD, any visible symbol will overwrite a similarly
- * named sybmol in the customer application.
- *
- * - All functions defined should be marked as static.
+ * Since we are using LD_PRELOAD, we need to make sure the flag `-fvisibility=hidden` is set in the Makefile - this will ensure no exported symbols will 'hijack' other symbols.
+ * In case we do want to hijack\hook a symbol we can explicitly change the symbol's visibility to `default` by adding the following `__attribute__((visibility("default")))` 
  *
  * ## 2. Memory Safety:
  *
