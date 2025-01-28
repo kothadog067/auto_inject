@@ -7,6 +7,11 @@ if [ -z "${ARCH}" ]; then
   exit 1
 fi
 
+if [ "$OS" != "linux" ]; then
+  echo "Only linux packages are supported. Exiting"
+  exit 0
+fi
+
 export INJECT_VERSION=$(<../version)
 
 export BASE_APM_PATH="/opt/datadog-packages/datadog-apm-inject/$INJECT_VERSION"
