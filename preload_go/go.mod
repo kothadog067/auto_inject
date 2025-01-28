@@ -1,6 +1,6 @@
 module github.com/datadog/preload_go
 
-go 1.21
+go 1.23.5
 
 require (
 	github.com/bmatcuk/doublestar/v4 v4.6.1
