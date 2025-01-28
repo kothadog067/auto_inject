@@ -7,6 +7,20 @@ from .common import (
 )
 
 
+
+def dotnet_build_artifacts(artifacts, sdk_ver):
+    build_artfiacts = "\n".join(
+        f"""
+        WORKDIR /{artifact["bin"]}
+        RUN dotnet new console --no-restore --output /{artifact["bin"]}
+        RUN dotnet publish -c Release {artifact["extra_params"]} -o ./ 
+        """ for artifact in artifacts
+    )
+    return f"""
+FROM mcr.microsoft.com/dotnet/sdk:{sdk_ver} AS build-env
+{build_artfiacts}
+"""
+
 def dotnet_image():
     return f"""
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build-env
@@ -238,3 +252,26 @@ def test_dotnet_execv_includes_arguments(
     else:
         expected = test.replace(" ", "\n") + "\n"
     assert expected == logs
+
+
+DOTNET_ARTIFACTS = [{"bin":"FrameworkDependent", "extra_params": ""},
+                    {"bin":"FrameworkDependentSingleFile", "extra_params": "-p:PublishSingleFile=true --self-contained false"},
+                    {"bin":"SelfContained", "extra_params": "-p:PublishSingleFile=false --self-contained true"},
+                    {"bin":"SelfContainedSingleFile", "extra_params": "-p:PublishSingleFile=true --self-contained true"},
+                    ]
+
+@pytest.mark.parametrize(
+    "library_dockerfile", 
+    [dotnet_build_artifacts(DOTNET_ARTIFACTS, "8.0"), dotnet_build_artifacts(DOTNET_ARTIFACTS, "9.0")],
+    ids=parse_docker_base_image,
+)
+@pytest.mark.parametrize("artifact", DOTNET_ARTIFACTS)
+def test_dotnet_detection(build_library_image, library_dockerfile, tmp_path_factory, artifact):
+    stdout, stderr = build_library_image.run(
+        [
+            "bash",
+            "-c",
+            f"ls -al /opt/datadog/apm/inject/ ; export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; export DD_APM_INSTRUMENTATION_DEBUG=true; /{artifact["bin"]}/{artifact["bin"]}",
+        ]
+    )
+    assert "Detected languge: dotnet" in stderr
