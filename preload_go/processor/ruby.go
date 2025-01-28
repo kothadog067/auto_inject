@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/datadog/preload_go/env"
 	"github.com/datadog/preload_go/inject"
@@ -29,12 +28,7 @@ func (Ruby) Name() string {
 }
 
 func (r Ruby) Match(exeFile string) bool {
-	baseName := filepath.Base(exeFile)
-	if strings.HasPrefix(baseName, "ruby") {
-		suffix := baseName[4:]
-		return validVersion(suffix)
-	}
-	return false
+	return true
 }
 
 func (Ruby) Ignore(args []string, envs []string) IgnoreType {
