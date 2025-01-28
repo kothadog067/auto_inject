@@ -1,10 +1,10 @@
 #define _GNU_SOURCE
 
-#include <unistd.h>
 #include <fcntl.h>
+#include <string.h>
 #include <sys/mman.h>
 #include <sys/syscall.h>
-#include <string.h>
+#include <unistd.h>
 
 #include "attrs.h"
 #include "memfd.h"
