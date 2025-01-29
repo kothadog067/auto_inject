@@ -487,6 +487,7 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
     // If we reach there we failed the execve.
     exit(1);
   }
+
   spawn_do_parent(ctx, process_out, pipes, child_pid);
 }
 

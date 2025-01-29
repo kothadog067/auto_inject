@@ -46,8 +46,8 @@ EXTERN_WEAK int memfd_create(const char *name, unsigned int flags) {
   return (int)(syscall(SYS_memfd_create, name, flags));
 }
 
-int write_data_to_memfd(const char *name, const char *data) {
-  int fd = memfd_create(name, MFD_ALLOW_SEALING | MFD_CLOEXEC);
+int write_data_to_memfd(const char *memfd_file_name, const char *data) {
+  int fd = memfd_create(memfd_file_name, MFD_ALLOW_SEALING | MFD_CLOEXEC);
   if (fd < 0) {
     return -1;
   }
