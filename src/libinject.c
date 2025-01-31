@@ -59,6 +59,7 @@
 #include "lang/nodejs/nodejs.h"
 #include "lang/php/php.h"
 #include "lang/python/python.h"
+#include "lang/ruby/ruby.h"
 
 #define debug_print_pre(ctx)                                                                       \
   { debug_print(ctx, "[datadog_preload_hook] "); }
@@ -99,6 +100,7 @@ const language_operations *languages[] = {
     &nodejs_operations,
     &jvm_operations,
     &php_operations,
+    &ruby_operations,
     &dotnet_operations // as dotnet is the slowest, let's keep it last :)
 };
 // clang-format on
