@@ -210,6 +210,8 @@ static void debug_print_args(ctx_t *ctx) {
 static void publish_language_to_memfd(ctx_t *ctx, const char *language) {
   if (write_data_to_memfd(MEMFD_LANGUAGE_DETECT_FILENAME, language) < 0) {
     debug_println(ctx, "error writing language to memfd")
+  } else {
+    debug_println(ctx, "wrote language to memfd file");
   }
 }
 

@@ -62,6 +62,5 @@ int write_data_to_memfd(const char *memfd_file_name, const char *data) {
     return -1;
   }
 
-  close(fd);
   return 0;
 }

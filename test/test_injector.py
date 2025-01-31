@@ -691,11 +691,8 @@ def _ignore_envs(e):
     ids=lambda test: test["name"],
 )
 def test_injection(
-    build_print_env,
     build_library_image,
-    library_dockerfile,
     test,
-    test_agent,
     assert_apm_telemetry,
 ):
     # Run the command and capture the output
@@ -712,6 +709,39 @@ def test_injection(
     if "expected_apm_metrics" in test:
         assert_apm_telemetry(test["expected_apm_metrics"])
 
+def php7():
+    return f"""
+    FROM php:7
+
+    {DATADOG_INSTALLER_UBUNTU}
+    {oci_package_language("apm-library-php-package", "latest")}
+
+    COPY ./test/scripts/memfd_check.php memfd_check.php
+    """
+
+@pytest.mark.parametrize("library_dockerfile", [php7()], ids=["php7"])
+def test_memfd_file_written_php(build_library_image):
+    logs, stderr = build_library_image.run(["bash", "-c", "php memfd_check.php"])
+    assert stderr == ""
+    assert logs.strip() == "php"
+
+
+def node22():
+    return f"""
+    FROM node:22
+
+    {DATADOG_INSTALLER_UBUNTU}
+    {oci_package_language("apm-library-js-package", "latest")}
+
+    COPY ./test/scripts/memfd_check.js memfd_check.js
+    """
+
+@pytest.mark.parametrize("library_dockerfile", [node22()], ids=["node22"])
+def test_memfd_file_written_node(build_library_image):
+    logs, stderr = build_library_image.run(["bash", "-c", "node memfd_check.js"])
+    assert stderr == ""
+    assert logs.strip() == "nodejs"
+
 
 @pytest.mark.parametrize("library_dockerfile", [ubuntu_config_image()], ids=["ubuntu"])
 @pytest.mark.parametrize(
@@ -719,7 +749,7 @@ def test_injection(
     ["abcd", "אבּגּדשׁשׂ", "日本語", "with a space"],
 )
 def test_utf8_handling(
-    build_print_env, build_library_image, library_dockerfile, test_env
+    build_library_image, test_env
 ):
     """
     Test that non ascii values are correctly handled
