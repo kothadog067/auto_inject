@@ -71,6 +71,10 @@ func NewCommandLineEvaluator(ic inject.Config, cl inject.CmdlineLanguage) Comman
 		interpretors = []processor.Processor{
 			dotnet,
 		}
+	case "ruby":
+		interpretors = []processor.Processor{
+			processor.AlreadyMatched(ruby),
+		}
 	default:
 		interpretors = []processor.Processor{
 			ruby,
