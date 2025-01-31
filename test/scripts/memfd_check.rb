@@ -1,4 +1,4 @@
-if ENV['DD_INJECTION_ENABLED'] != 'tracer' then
+if ENV['DD_INJECTION_ENABLED'] != 'tracer'
   puts "missing-env"
   exit
 end
