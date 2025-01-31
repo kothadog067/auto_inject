@@ -513,55 +513,6 @@ func Test_mergedEnvVars(t *testing.T) {
 	}
 }
 
-func TestRuby_Match(t *testing.T) {
-	data := []struct {
-		name     string
-		execName string
-		args     []string
-		envs     []string
-		result   bool
-	}{
-		{
-			name:     "ruby",
-			execName: "ruby",
-			result:   true,
-		},
-		{
-			name:     "not ruby",
-			execName: "python",
-			result:   false,
-		},
-		{
-			name:     "ruby full path",
-			execName: "/usr/bin/ruby",
-			result:   true,
-		},
-		{
-			name:     "ruby full path with major",
-			execName: "/usr/bin/ruby2",
-			result:   true,
-		},
-		{
-			name:     "ruby full path with major/minor",
-			execName: "/usr/bin/ruby2.6",
-			result:   true,
-		},
-		{
-			name:     "ruby postfix",
-			execName: "/usr/bin/something_ruby",
-			result:   false,
-		},
-	}
-	for _, d := range data {
-		t.Run(d.name, func(t *testing.T) {
-			result := Ruby{}.Match(d.execName)
-			if result != d.result {
-				t.Error("expected", d.result, "got", result)
-			}
-		})
-	}
-}
-
 func TestPHP_Match(t *testing.T) {
 	data := []struct {
 		name     string
