@@ -573,27 +573,6 @@ def _ignore_envs(e):
             ],
         },
         {
-            "name": "php_default_config",
-            "cmd": "php app.php",
-            "expected_env": LIBRARY_DEFAULT_ENVS
-            + [
-                "PHP_INI_SCAN_DIR=:/opt/datadog-packages/datadog-apm-library-php/stable/linux-gnu/loader",
-                "DD_LOADER_PACKAGE_PATH=/opt/datadog-packages/datadog-apm-library-php/stable",
-                "DD_INJECTION_ENABLED=tracer",
-            ],
-            "expected_apm_metrics": [
-                metric("inject.latency.baseline", omitted=True),
-                metric(
-                    "inject.success",
-                    tags=[
-                        "language_name:php",
-                        "injector_version:unknown",
-                        "platform:host",
-                    ],
-                ),
-            ],
-        },
-        {
             "name": "mvn_not_instrumented",
             "cmd": "mvn",
             "expected_env": [],

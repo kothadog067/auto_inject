@@ -109,6 +109,16 @@ RUN apt update && apt install --yes php8.4-cli
 """
 
 
+def apache():
+    return f"""
+FROM ubuntu:24.04
+
+RUN apt update && apt install --yes apache2
+
+{DATADOG_INSTALLER_UBUNTU}
+{oci_package_language("apm-library-php-package", "latest")}
+"""
+
 @pytest.mark.parametrize(
     "library_dockerfile",
     [php54(), php55(), php56()],
@@ -131,7 +141,7 @@ def test_php5_is_not_injected(
 
     assert "Detected languge: php" in stderr
     assert "php version: 5" in stderr
-    assert "skip injection: PHP 5 is not supported" in stderr
+    assert "skip injection: php5 is not supported" in stderr
 
     assert_apm_telemetry(
         [
@@ -166,7 +176,7 @@ def test_php7_is_injected(
 
     assert "Detected languge: php" in stderr
     assert "php version: 7" in stderr
-    assert "skip injection: PHP 5 is not supported" not in stderr
+    assert "skip injection:" not in stderr
     assert (
         "DD_LOADER_PACKAGE_PATH=/opt/datadog-packages/datadog-apm-library-php/"
         in stderr
@@ -204,7 +214,41 @@ def test_php8_is_injected(
 
     assert "Detected languge: php" in stderr
     assert "php version: 8" in stderr
-    assert "skip injection: PHP 5 is not supported" not in stderr
+    assert "skip injection:" not in stderr
+    assert (
+        "DD_LOADER_PACKAGE_PATH=/opt/datadog-packages/datadog-apm-library-php/"
+        in stderr
+    )
+
+    assert_apm_telemetry(
+        [
+            {
+                "name": "inject.success",
+                "tags": [
+                    "language_name:php",
+                ],
+            },
+        ]
+    )
+
+
+@pytest.mark.parametrize(
+    "library_dockerfile", [apache()], ids=["apache"]
+)
+def test_php_apache(
+    build_library_image, library_dockerfile, request, assert_apm_telemetry
+):
+    stdout, stderr = build_library_image.run(
+        [
+            "bash",
+            "-c",
+            "export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; export DD_APM_INSTRUMENTATION_DEBUG=true; apache2 -v",
+        ]
+    )
+
+    assert "Detected languge: php" in stderr
+    assert "php version: 0" in stderr
+    assert "The process potentially uses PHP (e.g. apache2)" in stderr
     assert (
         "DD_LOADER_PACKAGE_PATH=/opt/datadog-packages/datadog-apm-library-php/"
         in stderr

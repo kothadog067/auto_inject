@@ -74,7 +74,6 @@ func NewCommandLineEvaluator(ic inject.Config, cl inject.CmdlineLanguage) Comman
 	default:
 		interpretors = []processor.Processor{
 			ruby,
-			php, // PHP Match() function covers case that are not detected in the preload library
 			dotnet,
 		}
 	}
