@@ -718,7 +718,7 @@ def memfd_test_image(image, lang):
     {DATADOG_INSTALLER_UBUNTU}
     {language_package}
 
-    COPY ./test/scripts/memfd_check.{lang} memfd_check.{lang}
+    COPY ./test/scripts/memfd_check.* .
     """
 
 
@@ -727,10 +727,13 @@ def memfd_test_image(image, lang):
     [
         (memfd_test_image("node:22", "js"), "node memfd_check.js", "nodejs"),
         (memfd_test_image("php:7", "php"), "php memfd_check.php", "php"),
+        (memfd_test_image("ruby:3", "ruby"), "ruby memfd_check.rb", "ruby"),
     ],
-    ids=["node", "php"],
+    ids=["node", "php", "ruby"],
 )
 def test_memfd_file_written(build_library_image, cmd, expected):
+    pytest.skip("not-implemented") if expected == "ruby" else ""
+
     logs, stderr = build_library_image.run(["bash", "-c", cmd])
     assert stderr == ""
     assert logs.strip() == expected
