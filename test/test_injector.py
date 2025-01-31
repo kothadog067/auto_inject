@@ -732,7 +732,6 @@ def memfd_test_image(image, lang):
     ids=["node", "php", "ruby"],
 )
 def test_memfd_file_written(build_library_image, cmd, expected):
-    pytest.skip("not-implemented") if expected == "ruby" else ""
     logs, stderr = build_library_image.run(["bash", "-c", cmd])
     assert stderr == ""
     assert logs.strip() == expected
