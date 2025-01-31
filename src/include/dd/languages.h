@@ -65,7 +65,7 @@ typedef struct language_operations {
   int (*is_match)(void);
   int (*get_version_semver)(semver_t *);
   // get_version_string must copy the version string into the char* of size size_t
-  int (*get_version_string)(char *, size_t);
+  int (*get_version_string)(char *out, size_t out_len);
   const char *codename;  // Static string containing the language name: "jvm",
                          // "php", "nodejs", "dotnet", "python"
 } language_operations;
