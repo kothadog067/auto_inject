@@ -5,12 +5,8 @@ end
 
 pid = Process.pid
 Dir.glob("/proc/#{pid}/fd/*").each do |f|
-  if !File.symlink?(f) then
-    return
-  end
-  if !File.readlink(f).include?("memfd:dd_language_detected") then
-    return
-  end
+  next if !File.symlink?(f)
+  next if !File.readlink(f).include?("memfd:dd_language_detected")
   puts File.read(f)
 end
 
