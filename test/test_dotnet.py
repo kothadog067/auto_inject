@@ -7,7 +7,6 @@ from .common import (
 )
 
 
-
 def dotnet_build_artifacts(artifacts, sdk_ver):
     build_artfiacts = "\n".join(
         f"""
@@ -19,12 +18,14 @@ def dotnet_build_artifacts(artifacts, sdk_ver):
         # error NETSDK1097: It is not supported to publish an application to a single-file without specifying a RuntimeIdentifier. You must either specify a RuntimeIdentifier or set PublishSingleFile to false. 
         # The cut,sed recipe is to get the second part of the target platform (linux/<arch>)
         RUN dotnet publish -c Release {artifact["extra_params"]} -o ./ -r linux-`echo $TARGETPLATFORM | cut -d "/" -f 2 | sed 's/amd64/x64/g'`
-        """ for artifact in artifacts
+        """
+        for artifact in artifacts
     )
     return f"""
 FROM mcr.microsoft.com/dotnet/sdk:{sdk_ver} AS build-env
 {build_artfiacts}
 """
+
 
 def dotnet_image():
     return f"""
@@ -259,24 +260,41 @@ def test_dotnet_execv_includes_arguments(
     assert expected == logs
 
 
-DOTNET_ARTIFACTS = [{"bin":"FrameworkDependent", "extra_params": ""},
-                    {"bin":"FrameworkDependentSingleFile", "extra_params": "-p:PublishSingleFile=true --self-contained false"},
-                    {"bin":"SelfContained", "extra_params": "-p:PublishSingleFile=false --self-contained true"},
-                    {"bin":"SelfContainedSingleFile", "extra_params": "-p:PublishSingleFile=true --self-contained true"},
-                    ]
+DOTNET_ARTIFACTS = [
+    {"bin": "FrameworkDependent", "extra_params": ""},
+    {
+        "bin": "FrameworkDependentSingleFile",
+        "extra_params": "-p:PublishSingleFile=true --self-contained false",
+    },
+    {
+        "bin": "SelfContained",
+        "extra_params": "-p:PublishSingleFile=false --self-contained true",
+    },
+    {
+        "bin": "SelfContainedSingleFile",
+        "extra_params": "-p:PublishSingleFile=true --self-contained true",
+    },
+]
+
 
 @pytest.mark.parametrize(
-    "library_dockerfile", 
-    [dotnet_build_artifacts(DOTNET_ARTIFACTS, "3.1"), 
-     dotnet_build_artifacts(DOTNET_ARTIFACTS, "5.0"), 
-     dotnet_build_artifacts(DOTNET_ARTIFACTS, "6.0"), 
-     dotnet_build_artifacts(DOTNET_ARTIFACTS, "7.0"), 
-     dotnet_build_artifacts(DOTNET_ARTIFACTS, "8.0"), 
-     dotnet_build_artifacts(DOTNET_ARTIFACTS, "9.0")],
+    "library_dockerfile",
+    [
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, "3.1"),
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, "5.0"),
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, "6.0"),
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, "7.0"),
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, "8.0"),
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, "9.0"),
+    ],
     ids=parse_docker_base_image,
 )
-@pytest.mark.parametrize("artifact", DOTNET_ARTIFACTS, ids=[artifact['bin'] for artifact in DOTNET_ARTIFACTS])
-def test_dotnet_detection(build_library_image, library_dockerfile, tmp_path_factory, artifact):
+@pytest.mark.parametrize(
+    "artifact", DOTNET_ARTIFACTS, ids=[artifact["bin"] for artifact in DOTNET_ARTIFACTS]
+)
+def test_dotnet_detection(
+    build_library_image, library_dockerfile, tmp_path_factory, artifact
+):
     stdout, stderr = build_library_image.run(
         [
             "bash",
