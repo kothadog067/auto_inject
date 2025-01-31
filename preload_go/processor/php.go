@@ -2,11 +2,7 @@ package processor
 
 import (
 	"fmt"
-	"path/filepath"
 	"runtime"
-	"strings"
-
-	"github.com/hashicorp/go-version"
 
 	"github.com/datadog/preload_go/env"
 	"github.com/datadog/preload_go/inject"
@@ -31,13 +27,8 @@ func (p *PHP) Version() string {
 }
 
 func (p PHP) Match(exeFile string) bool {
-	baseName := filepath.Base(exeFile)
-	for _, s := range []string{"apache", "apache2", "httpd", "frankenphp"} {
-		if s == baseName {
-			return true
-		}
-	}
-	return strings.HasPrefix(baseName, "php")
+	// match done in C
+	return true
 }
 
 func (*PHP) Ignore(args []string, envs []string) IgnoreType {
@@ -57,8 +48,14 @@ func (p *PHP) InstallationLocation() string {
 
 func (p PHP) LanguageSupport(pi inject.Process) ([]env.Var, error) {
 	if pi.CmdlineLanguage.Version != nil {
-		if pi.CmdlineLanguage.Version.LessThan(version.Must(version.NewVersion("7.0.0"))) {
-			return nil, SkipLanguageSupportError{ReasonTag: "php5", Reason: "PHP 5 is not supported"}
+		if segments := pi.CmdlineLanguage.Version.Segments(); len(segments) > 0 {
+			majorVersion := segments[0]
+			if majorVersion == 0 {
+				p.Config.Logger.Debug("The process potentially uses PHP (e.g. apache2)")
+			} else if majorVersion < 7 {
+				lang := fmt.Sprintf("php%d", majorVersion)
+				return nil, SkipLanguageSupportError{ReasonTag: lang, Reason: lang + " is not supported"}
+			}
 		}
 	}
 
