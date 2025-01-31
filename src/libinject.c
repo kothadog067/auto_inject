@@ -81,7 +81,8 @@
 
 const language_operations *languages[] = {
     /* as dotnet is the slowest, let's keep it last :) */
-    &python_operations, &nodejs_operations, &jvm_operations, &php_operations, &ruby_operations, &dotnet_operations
+    &python_operations, &nodejs_operations, &jvm_operations,
+    &php_operations,    &ruby_operations,   &dotnet_operations
 };
 
 extern char **environ;
