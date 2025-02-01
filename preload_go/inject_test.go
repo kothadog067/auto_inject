@@ -11,7 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/zap"
 
-	"github.com/datadog/preload_go/libraryrequirements"
+	"github.com/datadog/preload_go/env"
+	"github.com/datadog/preload_go/inject"
 )
 
 /*
@@ -129,33 +130,33 @@ func Test_InjectCmdAgentURL(t *testing.T) {
 func Test_InjectCmd(t *testing.T) {
 	data := []struct {
 		name            string
-		process         Process
+		process         inject.Process
 		expected        []string
-		cmdlineLanguage CmdlineLanguage
+		cmdlineLanguage inject.CmdlineLanguage
 		err             error
 	}{
 		{
 			name:    "empty command",
-			process: Process{},
+			process: inject.Process{},
 			err:     fmt.Errorf("invalid empty cmd"),
 		},
 
 		{
 			name: "ok path",
-			process: Process{
-				exe:  "/bin/ls",
-				libc: libraryrequirements.LibC("musl:"),
+			process: inject.Process{
+				FileName: "/bin/ls",
+				Libc:     inject.LibC("musl:"),
 			},
 			err: nil,
 		},
 		{
 			name: "ok path args",
-			process: Process{
-				exe:  "/bin/ls",
-				args: []string{"ls", "-lah", "/tmp"},
-				libc: libraryrequirements.LibC("musl:"),
+			process: inject.Process{
+				FileName: "/bin/ls",
+				Args:     []string{"ls", "-lah", "/tmp"},
+				Libc:     inject.LibC("musl:"),
 			},
-			cmdlineLanguage: CmdlineLanguage{Language: ""},
+			cmdlineLanguage: inject.CmdlineLanguage{Language: ""},
 			err:             nil,
 		},
 	}
@@ -169,18 +170,17 @@ func Test_InjectCmd(t *testing.T) {
 			}
 		})
 	}
-
 }
 
 func Test_writeFile(t *testing.T) {
 	data := []struct {
 		name        string
-		outEnvp     []EnvVar
+		outEnvp     []env.Var
 		expectedOut string
 	}{
 		{
 			name:        "all_fields",
-			outEnvp:     []EnvVar{{Key: "x", Value: "y"}, {Key: "r", Value: "w"}},
+			outEnvp:     []env.Var{{Key: "x", Value: "y"}, {Key: "r", Value: "w"}},
 			expectedOut: "\x00\x00\x00\x00\x00\x00\x00\x02\x00\x00\x00\x00\x00\x00\x00\x02x\x00\x00\x00\x00\x00\x00\x00\x00\x02y\x00\x00\x00\x00\x00\x00\x00\x00\x02r\x00\x00\x00\x00\x00\x00\x00\x00\x02w\x00",
 		},
 		{
@@ -217,5 +217,4 @@ func TestParseNullSeparatedBytes(t *testing.T) {
 	for _, test := range testCases {
 		assert.Equal(t, test.expected, parseNullSeparatedBytes(test.input))
 	}
-
 }

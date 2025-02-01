@@ -1,19 +1,19 @@
-package preload_go
+package processor
 
 import (
 	"fmt"
-	"path/filepath"
 	"runtime"
-	"strings"
 
-	"github.com/hashicorp/go-version"
-
-	"go.uber.org/zap"
+	"github.com/datadog/preload_go/env"
+	"github.com/datadog/preload_go/inject"
 )
 
+func NewPHP(ic inject.Config) *PHP {
+	return &PHP{Config: ic}
+}
+
 type PHP struct {
-	logger *zap.Logger
-	ic     InjectConfig
+	Config inject.Config
 
 	location *string
 }
@@ -23,17 +23,12 @@ func (PHP) Name() string {
 }
 
 func (p *PHP) Version() string {
-	return versionForLocation(p.InstallationLocation(), p.logger)
+	return versionForLocation(p.InstallationLocation(), p.Config.Logger)
 }
 
 func (p PHP) Match(exeFile string) bool {
-	baseName := filepath.Base(exeFile)
-	for _, s := range []string{"apache", "apache2", "httpd", "frankenphp"} {
-		if s == baseName {
-			return true
-		}
-	}
-	return strings.HasPrefix(baseName, "php")
+	// match done in C
+	return true
 }
 
 func (*PHP) Ignore(args []string, envs []string) IgnoreType {
@@ -43,8 +38,7 @@ func (*PHP) Ignore(args []string, envs []string) IgnoreType {
 // InstallationLocation returns the location where the tracer library is installed on the host file system
 func (p *PHP) InstallationLocation() string {
 	if p.location == nil {
-		p.location = ptr(p.ic.findInstallationLocation(
-			p.logger,
+		p.location = ptr(p.Config.FindInstallationLocation(
 			"datadog-apm-library-php", "version",
 			"php",
 		))
@@ -52,10 +46,16 @@ func (p *PHP) InstallationLocation() string {
 	return *p.location
 }
 
-func (p PHP) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
+func (p PHP) LanguageSupport(pi inject.Process) ([]env.Var, error) {
 	if pi.CmdlineLanguage.Version != nil {
-		if pi.CmdlineLanguage.Version.LessThan(version.Must(version.NewVersion("7.0.0"))) {
-			return nil, SkipLanguageSupportError{ReasonTag: "php5", Reason: "PHP 5 is not supported"}
+		if segments := pi.CmdlineLanguage.Version.Segments(); len(segments) > 0 {
+			majorVersion := segments[0]
+			if majorVersion == 0 {
+				p.Config.Logger.Debug("The process potentially uses PHP (e.g. apache2)")
+			} else if majorVersion < 7 {
+				lang := fmt.Sprintf("php%d", majorVersion)
+				return nil, SkipLanguageSupportError{ReasonTag: lang, Reason: lang + " is not supported"}
+			}
 		}
 	}
 
@@ -77,7 +77,7 @@ func (p PHP) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 
 	iniScanDirPath += "/loader"
 
-	mergedVars, err := mergedEnvVars(pi.Envs, []envValMerge{
+	mergedVars, err := env.Merged(pi.Envs, []env.ValMerge{
 		{
 			Name: "PHP_INI_SCAN_DIR",
 			Val:  iniScanDirSeparator + iniScanDirPath,
@@ -87,5 +87,5 @@ func (p PHP) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 		return nil, err
 	}
 
-	return append(mergedVars, EnvVar{Key: "DD_LOADER_PACKAGE_PATH", Value: pkgRoot}), nil
+	return append(mergedVars, env.Var{Key: "DD_LOADER_PACKAGE_PATH", Value: pkgRoot}), nil
 }

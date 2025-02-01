@@ -4,236 +4,94 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/url"
 	"os"
-	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
 
-	"github.com/hashicorp/go-version"
-
+	"github.com/datadog/preload_go/env"
+	"github.com/datadog/preload_go/inject"
 	"github.com/datadog/preload_go/k8s"
 	"github.com/datadog/preload_go/libraryrequirements"
+	"github.com/datadog/preload_go/processor"
 	"github.com/datadog/preload_go/telemetry"
 
 	"go.uber.org/zap"
 )
 
-type ProcessInfo struct {
-	FileName        string
-	Libc            libraryrequirements.LibC
-	Args            []string
-	Envs            []string
-	CmdlineLanguage CmdlineLanguage
-}
+type (
+	ProcessInfo = inject.Process
+)
 
 type ProcessInfoResult struct {
 	Found         bool
-	EnvsToUpdate  []EnvVar
+	EnvsToUpdate  []env.Var
 	TelemetryTags []string
 	SendTelemetry func()
 }
 
-type NoLanguageDetectedError struct {
-	Language string
-}
-
-func (nlde NoLanguageDetectedError) Error() string {
-	return "no language detected"
-}
-
-type MissingLanguageError struct {
-	Language string
-}
-
-func (mle MissingLanguageError) Error() string {
-	return fmt.Sprintf("%s: no language support found", mle.Language)
-}
-
-type SkipLanguageSupportError struct {
-	ReasonTag string
-	Reason    string
-}
-
-func (e SkipLanguageSupportError) Error() string {
-	return fmt.Sprintf("skip injection: %s", e.Reason)
-}
-
-type LanguageSupportError struct {
-	Reason error
-}
-
-func (lse LanguageSupportError) Error() string {
-	return fmt.Sprintf("error generating language support: %v", lse.Reason)
-}
-
-func (lse LanguageSupportError) Unwrap() error {
-	return lse.Reason
-}
-
-type IgnoreType int
-
-const (
-	IgnoreTypeNone IgnoreType = iota
-	IgnoreTypeNotInstalled
-	IgnoreTypeBuiltin
-	IgnoreTypeBuiltinProc
-	IgnoreTypeAlreadyInstrumented
-	IgnoreTypeNotService
-	IgnoreTypeBuiltinArg
-	IgnoreTypeLibraryRequirementsHost
-	IgnoreTypeLibraryRequirementsDeny
-)
-
-func (i IgnoreType) Reason() string {
-	return ignoreTypeReason[i]
-}
-
-func ToSnakeCase(s string) string {
-	return strings.ReplaceAll(strings.ToLower(s), " ", "_")
-}
-
-type IgnoreError struct {
-	Language string
-	Type     IgnoreType
-	Rule     string
-}
-
-type CmdlineLanguage struct {
-	Language string
-	Version  *version.Version
-}
-
-var (
-	ignoreTypeReason = map[IgnoreType]string{
-		IgnoreTypeNone:                    "",
-		IgnoreTypeNotInstalled:            "Not installed",
-		IgnoreTypeBuiltinArg:              "Argument on builtin ignore list",
-		IgnoreTypeBuiltin:                 "Builtin function",
-		IgnoreTypeBuiltinProc:             "Builtin function",
-		IgnoreTypeAlreadyInstrumented:     "Service is already instrumented",
-		IgnoreTypeNotService:              "Not a service",
-		IgnoreTypeLibraryRequirementsHost: "Unsupported host architecture combination",
-		IgnoreTypeLibraryRequirementsDeny: "Unsupported command env argument",
-	}
-
-	ignoreTypeNoTelemetry = map[IgnoreType]bool{
-		IgnoreTypeBuiltin:     true,
-		IgnoreTypeBuiltinProc: true,
-		IgnoreTypeBuiltinArg:  true,
-	}
-)
-
-func (ie IgnoreError) Error() string {
-	ignoreReason := ie.Type.Reason()
-	if ignoreReason != "" {
-		ignoreReason = ": " + ignoreReason
-	}
-	return fmt.Sprintf("skipping due to ignore rules for language %s%s", ie.Language, ignoreReason)
-}
-
 type CommandLineEvaluator struct {
-	Logger                 *zap.Logger
-	LangInterpretors       []LangProcessor
-	BinaryMatcher          LangProcessor
-	IC                     InjectConfig
-	AgentLanguagesDetected *AgentLanguagesDetected
+	LangInterpretors       []processor.Processor
+	BinaryMatcher          processor.Processor
+	IC                     inject.Config
+	AgentLanguagesDetected *k8s.AgentLanguagesDetected
 
 	tc telemetry.Client
 }
 
-type InjectConfig struct {
-	InstallerPackagePath     string
-	DebRpmPackagePath        string
-	ImmediateTelemetry       bool
-	TelemetryURL             *url.URL
-	Platform                 Platform
-	ShortcutDefaultDenyLists bool
-}
-
-func (ic InjectConfig) findInstallationLocation(
-	logger *zap.Logger,
-	pkgName, fileName string,
-	debPackageDirs ...string,
-) string {
-	path, err := findUpdaterInstallationLocation(
-		ic.InstallerPackagePath,
-		pkgName,
-		fileName,
+func NewCommandLineEvaluator(ic inject.Config, cl inject.CmdlineLanguage) CommandLineEvaluator {
+	var (
+		python = processor.NewPython(ic)
+		nodejs = processor.NewNode(ic)
+		java   = processor.NewJava(ic)
+		php    = processor.NewPHP(ic)
+		ruby   = processor.NewRuby(ic)
+		dotnet = processor.NewDotNet(ic)
 	)
-	if err == nil {
-		logger.Debug("using oci path", zap.String("path", path))
-		return path
-	}
 
-	if !os.IsNotExist(err) {
-		logger.Debug("error evaluating oci path", zap.Error(err))
-	}
-
-	for _, packagePath := range debPackageDirs {
-		path = filepath.Join(ic.DebRpmPackagePath, packagePath)
-		_, err := os.Stat(path)
-		if err == nil {
-			logger.Debug("using deb/rpm path", zap.String("path", path))
-			return path
-		}
-	}
-
-	return path
-}
-
-func (ic InjectConfig) TelemetryClientConfig(logger *zap.Logger) telemetry.ClientConfig {
-	url := ic.TelemetryURL
-	if url == nil {
-		url = agentURLFromEnv(logger)
-	}
-	switch url.Scheme {
-	case "unix":
-		socketPath := url.Path
-		cleanPath := fmt.Sprintf("UDS_%s", strings.NewReplacer(":", "_", "/", "_", `\`, "_").Replace(socketPath))
-		return telemetry.ClientConfig{
-			URL:                  "http://" + cleanPath + "/telemetry/proxy/api/v2/apmtelemetry",
-			UnixDomainSocketPath: socketPath,
-		}
-	default:
-		return telemetry.ClientConfig{
-			URL: url.String() + "/telemetry/proxy/api/v2/apmtelemetry",
-		}
-	}
-}
-
-func NewCommandLineEvaluator(logger *zap.Logger, ic InjectConfig, cl CmdlineLanguage) CommandLineEvaluator {
-	tc := NewTelemetryClient(logger)
-	var interpretors []LangProcessor
+	var interpretors []processor.Processor
 	switch cl.Language {
 	case "python":
-		interpretors = []LangProcessor{&Python{logger, ic, nil}}
+		interpretors = []processor.Processor{
+			python,
+		}
 	case "nodejs":
-		interpretors = []LangProcessor{&Node{logger, ic, nil}}
+		interpretors = []processor.Processor{
+			nodejs,
+		}
 	case "jvm":
-		interpretors = []LangProcessor{&Java{logger, ic, nil}}
+		interpretors = []processor.Processor{
+			java,
+		}
 	case "php":
-		interpretors = []LangProcessor{&PHP{logger, ic, nil}}
+		interpretors = []processor.Processor{
+			php,
+		}
+	case "dotnet":
+		interpretors = []processor.Processor{
+			dotnet,
+		}
+	case "ruby":
+		interpretors = []processor.Processor{
+			processor.AlreadyMatched(ruby),
+		}
 	default:
-		interpretors = []LangProcessor{
-			&Ruby{logger, ic, nil},
-			&PHP{logger, ic, nil}, // PHP Match() function covers case that are not detected in the preload library
-			&DotNet{logger, ic, nil},
+		interpretors = []processor.Processor{
+			ruby,
+			dotnet,
 		}
 	}
 
 	return CommandLineEvaluator{
-		Logger:                 logger,
 		LangInterpretors:       interpretors,
-		BinaryMatcher:          &DotNetBinary{&DotNet{logger, ic, nil}},
-		tc:                     tc,
+		BinaryMatcher:          &processor.DotNetBinary{DotNet: dotnet},
+		tc:                     telemetry.NewDefaultClient(ic.Logger),
 		IC:                     ic,
-		AgentLanguagesDetected: GetAgentLanguagesDetectedFromEnv(logger),
+		AgentLanguagesDetected: k8s.GetAgentLanguagesDetectedFromEnv(ic.Logger),
 	}
 }
 
-func (cle CommandLineEvaluator) matchLanguage(exeFile string) (LangProcessor, bool) {
+func (cle CommandLineEvaluator) matchLanguage(exeFile string) (processor.Processor, bool) {
 	if lp, ok := cle.matchInterpretor(exeFile); ok {
 		return lp, true
 	}
@@ -243,7 +101,7 @@ func (cle CommandLineEvaluator) matchLanguage(exeFile string) (LangProcessor, bo
 	return nil, false
 }
 
-func (cle CommandLineEvaluator) matchInterpretor(exeFile string) (LangProcessor, bool) {
+func (cle CommandLineEvaluator) matchInterpretor(exeFile string) (processor.Processor, bool) {
 	for _, lp := range cle.LangInterpretors {
 		if lp.Match(exeFile) {
 			return lp, true
@@ -254,7 +112,7 @@ func (cle CommandLineEvaluator) matchInterpretor(exeFile string) (LangProcessor,
 
 func (cle CommandLineEvaluator) FlushTelemetry(ctx context.Context) {
 	if err := cle.tc.Flush(ctx); err != nil {
-		cle.Logger.Error("error flushing telemetry", zap.Error(err))
+		cle.IC.Logger.Error("error flushing telemetry", zap.Error(err))
 	}
 }
 
@@ -263,17 +121,33 @@ func (cle CommandLineEvaluator) languageTelemetryMetrics() []telemetry.Series {
 }
 
 func (cle CommandLineEvaluator) k8sStartupTimeMetrics() []telemetry.Series {
-	if PlatformFromEnv() != PlatformK8s {
+	if telemetry.PlatformFromEnv() != telemetry.PlatformK8s {
 		return nil
 	}
 
-	cle.Logger.Debug("getting pod startup metrics")
+	cle.IC.Logger.Debug("getting pod startup metrics")
 	times, err := k8s.GetPodStartupTimes(k8s.Options{
 		EnvVarName: "DD_INJECT_START_TIME",
 		Dir:        "/opt/datadog-packages/datadog-apm-inject",
+		Logger:     cle.IC.Logger,
+
+		// RequireExclusive will make sure that we MUST have an
+		// exclusive lock on the file before we are able to send startup latencies...
+		//
+		// We are waiting to turn this on because we only have a RO fs until
+		// https://github.com/DataDog/datadog-agent/pull/32828
+		// goes out.
+		//
+		// And we need substantial coverage before this is meaningful.
+		RequireExclusive: false,
 	})
 	if err != nil {
-		cle.Logger.Debug("error getting pod startup times", zap.Error(err))
+		cle.IC.Logger.Debug("error getting pod startup times", zap.Error(err))
+		return nil
+	}
+
+	if times == nil {
+		cle.IC.Logger.Debug("no startup latency telemetry to send")
 		return nil
 	}
 
@@ -285,8 +159,8 @@ func (cle CommandLineEvaluator) processTelemetryMetrics(res ProcessInfoResult, e
 		return telemetry.Inc("inject.success", res.TelemetryTags...), true
 	}
 
-	if e := (IgnoreError{}); errors.As(err, &e) {
-		if ignoreTypeNoTelemetry[e.Type] {
+	if e := (processor.IgnoreError{}); errors.As(err, &e) {
+		if processor.IgnoreTypeNoTelemetry[e.Type] {
 			return telemetry.Series{}, false
 		}
 
@@ -299,16 +173,16 @@ func (cle CommandLineEvaluator) processTelemetryMetrics(res ProcessInfoResult, e
 		return telemetry.Inc("inject.skip", tags...), true
 	}
 
-	if e := (NoLanguageDetectedError{}); errors.As(err, &e) {
+	if e := (processor.NoLanguageDetectedError{}); errors.As(err, &e) {
 		return telemetry.Inc("inject.skip", "reason:unknown_language"), true
 	}
 
-	if e := (MissingLanguageError{}); errors.As(err, &e) {
+	if e := (processor.MissingLanguageError{}); errors.As(err, &e) {
 		return telemetry.Inc("inject.skip", "reason:library_not_installed"), true
 	}
 
-	if e := (LanguageSupportError{}); errors.As(err, &e) {
-		if real := (SkipLanguageSupportError{}); errors.As(e, &real) {
+	if e := (processor.LanguageSupportError{}); errors.As(err, &e) {
+		if real := (processor.SkipLanguageSupportError{}); errors.As(e, &real) {
 			return telemetry.Inc("inject.skip", "reason:unsupported_"+ToSnakeCase(real.ReasonTag)), true
 		} else {
 			return telemetry.Inc("inject.error", "reason:error_language_support_"+ToSnakeCase(e.Reason.Error())), true
@@ -343,30 +217,31 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 		}
 	}()
 
-	var lp LangProcessor
+	var lp processor.Processor
 	if pi.CmdlineLanguage.Language != "" && len(cle.LangInterpretors) == 1 {
-		cle.Logger.Debug("Language already known, skipping detection")
+		cle.IC.Logger.Debug("Language already known, skipping detection")
 		lp = cle.LangInterpretors[0]
 	} else {
 		detected, ok := cle.matchLanguage(pi.FileName)
 		if !ok {
-			cle.Logger.Debug("cannot detect language")
-			return ProcessInfoResult{}, NoLanguageDetectedError{}
+			cle.IC.Logger.Debug("cannot detect language")
+			return ProcessInfoResult{}, processor.NoLanguageDetectedError{}
 		}
 		lp = detected
 	}
 
-	cle.Logger.Debug(fmt.Sprintf("%v processor matched", lp.Name()))
+	cle.IC.Logger.Debug(fmt.Sprintf("%v processor matched", lp.Name()))
 	info.Language = lp.Name()
 	info.TracerVersion = lp.Version()
 
 	if !IsInstalled(lp.InstallationLocation()) {
-		return ProcessInfoResult{}, MissingLanguageError{Language: lp.Name()}
+		return ProcessInfoResult{}, processor.MissingLanguageError{Language: lp.Name()}
 	}
 
 	// Check if the process should be ignored based on libraryrequirements
 	var successTags []string
-	requirements := libraryrequirements.ParseRequirementsForInstallationLocation(lp.InstallationLocation(), cle.Logger)
+	requirements := libraryrequirements.ParseRequirementsForInstallationLocation(
+		lp.InstallationLocation(), cle.IC.Logger)
 	requireArgs := libraryrequirements.RequirementArgs{
 		FileName: pi.FileName,
 		Args:     pi.Args,
@@ -375,7 +250,11 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 	}
 	if requirements != nil {
 		if supported, rule := requirements.SupportedHost(requireArgs.Os); !supported {
-			return ProcessInfoResult{}, IgnoreError{Language: info.Language, Type: IgnoreTypeLibraryRequirementsHost, Rule: rule}
+			return ProcessInfoResult{}, processor.IgnoreError{
+				Language: info.Language,
+				Type:     processor.IgnoreTypeLibraryRequirementsHost,
+				Rule:     rule,
+			}
 		}
 	}
 
@@ -389,25 +268,34 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 					// and add the following tags to the inject telemetry (assuming we get that far)
 					successTags = []string{
 						"injection_forced:true",
-						"reason:" + ToSnakeCase(IgnoreTypeLibraryRequirementsDeny.Reason()),
+						"reason:" + ToSnakeCase(processor.IgnoreTypeLibraryRequirementsDeny.Reason()),
 						"rule:" + ToSnakeCase(rule),
 					}
 				} else {
-					return ProcessInfoResult{}, IgnoreError{Language: info.Language, Type: IgnoreTypeLibraryRequirementsDeny, Rule: rule}
+					return ProcessInfoResult{}, processor.IgnoreError{
+						Language: info.Language,
+						Type:     processor.IgnoreTypeLibraryRequirementsDeny,
+						Rule:     rule,
+					}
 				}
 			}
 		}
 	}
 
 	// Check if the process should be ignored
-	if ignoreType := lp.Ignore(pi.Args, pi.Envs); ignoreType != IgnoreTypeNone {
-		return ProcessInfoResult{}, IgnoreError{Language: info.Language, Type: ignoreType}
+	if ignoreType := lp.Ignore(pi.Args, pi.Envs); ignoreType != processor.IgnoreTypeNone {
+		return ProcessInfoResult{}, processor.IgnoreError{
+			Language: info.Language,
+			Type:     ignoreType,
+		}
 	}
 
 	cfgNewEnvs := config.Envs()
 	runtimeEnvs, err := lp.LanguageSupport(pi)
 	if err != nil {
-		return ProcessInfoResult{}, LanguageSupportError{Reason: err}
+		return ProcessInfoResult{}, processor.LanguageSupportError{
+			Reason: err,
+		}
 	}
 	return ProcessInfoResult{
 		Found:         true,
@@ -416,27 +304,12 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 	}, nil
 }
 
-// EnvVar is a key value pair for an environment variable
-type EnvVar struct {
-	Key   string
-	Value string
-}
-
-// EnvVarsToString converts a slice of EnvVar structs into a slice of strings in the format "key=value".
-func EnvVarsToString(envVars []EnvVar) []string {
-	result := make([]string, 0, len(envVars))
-	for _, envVar := range envVars {
-		result = append(result, fmt.Sprintf("%s=%s", envVar.Key, envVar.Value))
-	}
-	return result
-}
-
-func (cle CommandLineEvaluator) buildOutEnvp(processEnvs []string, cfgEnvs []EnvVar, runtimeInjectEnvs []EnvVar) []EnvVar {
-	outEnvp := make([]EnvVar, 0, len(processEnvs)+len(cfgEnvs)+len(runtimeInjectEnvs)+3)
+func (cle CommandLineEvaluator) buildOutEnvp(processEnvs []string, cfgEnvs []env.Var, runtimeInjectEnvs []env.Var) []env.Var {
+	outEnvp := make([]env.Var, 0, len(processEnvs)+len(cfgEnvs)+len(runtimeInjectEnvs)+3)
 	outEnvp = append(outEnvp, runtimeInjectEnvs...)
-	outEnvp = append(outEnvp, EnvVar{Key: "DD_INJECTION_ENABLED", Value: "tracer"})
-	outEnvp = append(outEnvp, EnvVar{Key: "DD_TELEMETRY_FORWARDER_PATH", Value: os.Args[0]})
-	ddTags := EnvVar{Key: "DD_TAGS", Value: fmt.Sprintf("_dd.injection.mode:%s", cle.IC.Platform)}
+	outEnvp = append(outEnvp, env.Var{Key: "DD_INJECTION_ENABLED", Value: "tracer"})
+	outEnvp = append(outEnvp, env.Var{Key: "DD_TELEMETRY_FORWARDER_PATH", Value: os.Args[0]})
+	ddTags := env.Var{Key: "DD_TAGS", Value: fmt.Sprintf("_dd.injection.mode:%s", cle.IC.Platform)}
 	for _, v := range processEnvs {
 		if !strings.HasPrefix(v, "DD_TAGS=") {
 			continue
@@ -479,13 +352,8 @@ func mergeTags(tagsA, tagsB string) string {
 }
 
 func IsInstalled(location string) bool {
-	// check to see if path exists
-	// (or at least there is no error when stating it).
-	if _, err := os.Stat(location); err == nil {
-		return true
-	}
-
-	return false
+	_, err := os.Stat(location)
+	return err == nil || !errors.Is(err, os.ErrNotExist)
 }
 
 func overrideAndForceInjection(envars []string) bool {
@@ -495,4 +363,8 @@ func overrideAndForceInjection(envars []string) bool {
 		}
 	}
 	return false
+}
+
+func ToSnakeCase(s string) string {
+	return strings.ReplaceAll(strings.ToLower(s), " ", "_")
 }

@@ -5,12 +5,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	"go.uber.org/zap"
-
 	"github.com/google/uuid"
-
 	"github.com/hashicorp/go-version"
 	"github.com/stretchr/testify/assert"
+	"go.uber.org/zap"
+
+	"github.com/datadog/preload_go/inject"
 )
 
 type OSArch struct {
@@ -195,7 +195,8 @@ func Test_ParseRequirements_Success(t *testing.T) {
 					MuslSupport: []MuslSupport{
 						{"x64", true},
 						{"arm64", true},
-					}},
+					},
+				},
 				DenyList: []DenyList{},
 			},
 		},
@@ -298,7 +299,8 @@ func Test_ParseRequirements_Success(t *testing.T) {
 					MuslSupport: []MuslSupport{
 						{"x64", true},
 						{"arm64", false},
-					}},
+					},
+				},
 				DenyList: []DenyList{
 					{
 						Id:            "sqlserver",
@@ -401,11 +403,11 @@ func Test_ParseRequirementsForInstallationLocation(t *testing.T) {
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			installDir := filepath.Join(os.TempDir(), uuid.New().String())
-			err := os.MkdirAll(installDir, 0777)
+			err := os.MkdirAll(installDir, 0o777)
 			assert.Nil(t, err)
 			jsonPath := filepath.Join(installDir, "requirements.json")
 			contents := []byte(d.contents)
-			err = os.WriteFile(jsonPath, contents, 0644)
+			err = os.WriteFile(jsonPath, contents, 0o644)
 			assert.Nil(t, err)
 
 			deny := ParseRequirementsForInstallationLocation(installDir, logger)
@@ -421,61 +423,61 @@ func Test_GlibcSupport_isSupported(t *testing.T) {
 
 	data := []struct {
 		name    string
-		libc    LibC
+		libc    inject.LibC
 		support GlibcSupport
 		res     bool
 	}{
 		{
 			name:    "Not supported",
-			libc:    LibC("glibc:2.22"),
+			libc:    inject.LibC("glibc:2.22"),
 			support: GlibcSupport{arch, false, nil},
 			res:     false,
 		},
 		{
 			name:    "Not supported glibc version",
-			libc:    LibC("glibc:2.22"),
+			libc:    inject.LibC("glibc:2.22"),
 			support: GlibcSupport{arch, true, &RequiredVersion{Version: *v223}},
 			res:     false,
 		},
 		{
 			name:    "glibc greater than required, 2 part",
-			libc:    LibC("glibc:2.24"),
+			libc:    inject.LibC("glibc:2.24"),
 			support: GlibcSupport{arch, true, &RequiredVersion{Version: *v223}},
 			res:     true,
 		},
 		{
 			name:    "glibc greater than required, 3 part",
-			libc:    LibC("glibc:2.18"),
+			libc:    inject.LibC("glibc:2.18"),
 			support: GlibcSupport{arch, true, &RequiredVersion{Version: *v2170}},
 			res:     true,
 		},
 		{
 			name:    "glibc same as required, 2 part",
-			libc:    LibC("glibc:2.23"),
+			libc:    inject.LibC("glibc:2.23"),
 			support: GlibcSupport{arch, true, &RequiredVersion{Version: *v223}},
 			res:     true,
 		},
 		{
 			name:    "glibc same as required, 3 part",
-			libc:    LibC("glibc:2.17"),
+			libc:    inject.LibC("glibc:2.17"),
 			support: GlibcSupport{arch, true, &RequiredVersion{Version: *v2170}},
 			res:     true,
 		},
 		{
 			name:    "glibc lower than required, 2 part",
-			libc:    LibC("glibc:2.16"),
+			libc:    inject.LibC("glibc:2.16"),
 			support: GlibcSupport{arch, true, &RequiredVersion{Version: *v2170}},
 			res:     false,
 		},
 		{
 			name:    "glibc lower than required, 3 part",
-			libc:    LibC("glibc:2.22"),
+			libc:    inject.LibC("glibc:2.22"),
 			support: GlibcSupport{arch, true, &RequiredVersion{Version: *v223}},
 			res:     false,
 		},
 		{
 			name:    "glibc no min",
-			libc:    LibC("glibc:2.22"),
+			libc:    inject.LibC("glibc:2.22"),
 			support: GlibcSupport{arch, true, nil},
 			res:     true,
 		},
@@ -494,31 +496,31 @@ func Test_MuslSupport_isSupported(t *testing.T) {
 
 	data := []struct {
 		name    string
-		libc    LibC
+		libc    inject.LibC
 		support MuslSupport
 		res     bool
 	}{
 		{
 			name:    "Not supported",
-			libc:    LibC("musl:1.2.2"),
+			libc:    inject.LibC("musl:1.2.2"),
 			support: MuslSupport{arch, false},
 			res:     false,
 		},
 		{
 			name:    "Not supported, no version extracted",
-			libc:    LibC("musl:"),
+			libc:    inject.LibC("musl:"),
 			support: MuslSupport{arch, false},
 			res:     false,
 		},
 		{
 			name:    "Supported",
-			libc:    LibC("musl:1.2.2"),
+			libc:    inject.LibC("musl:1.2.2"),
 			support: MuslSupport{arch, true},
 			res:     true,
 		},
 		{
 			name:    "Supported, no version extracted",
-			libc:    LibC("musl:"),
+			libc:    inject.LibC("musl:"),
 			support: MuslSupport{arch, true},
 			res:     true,
 		},
@@ -545,7 +547,7 @@ func Test_SupportedHost_DefaultSupported(t *testing.T) {
 			info := OsInfo{
 				OS:   os_arch.OS,
 				Arch: os_arch.Arch,
-				Libc: LibC("glibc:2.17"),
+				Libc: inject.LibC("glibc:2.17"),
 			}
 			res, err := lib.SupportedHost(info)
 
@@ -556,13 +558,13 @@ func Test_SupportedHost_DefaultSupported(t *testing.T) {
 }
 
 func Test_SupportedHost_Linux(t *testing.T) {
-	glibc := LibC("glibc:2.17")
-	musl := LibC("musl:")
-	unknown := LibC("other:1.2.3")
+	glibc := inject.LibC("glibc:2.17")
+	musl := inject.LibC("musl:")
+	unknown := inject.LibC("other:1.2.3")
 	data := []struct {
 		name string
 		arch string // GOARCH values
-		libc LibC
+		libc inject.LibC
 		lib  Requirements
 		res  bool
 		err  string
@@ -618,7 +620,8 @@ func Test_SupportedHost_Linux(t *testing.T) {
 			lib: Requirements{NativeDeps: NativeDeps{
 				GlibcSupport: []GlibcSupport{
 					{Arch: "x64", IsSupported: true, RequiredMinimumVersion: &RequiredVersion{*version.Must(version.NewVersion("2.23"))}},
-				}}},
+				},
+			}},
 			res: false,
 			err: "glibc_version_not_supported",
 		},
@@ -1269,7 +1272,7 @@ func Test_isArgsMatch(t *testing.T) {
 }
 
 func Test_IgnoreCommand(t *testing.T) {
-	linux := OsInfo{OS: "linux", Arch: "arm64", Libc: LibC("glibc:2.17")}
+	linux := OsInfo{OS: "linux", Arch: "arm64", Libc: inject.LibC("glibc:2.17")}
 	windows := OsInfo{OS: "windows", Arch: "amd64"}
 
 	data := []struct {

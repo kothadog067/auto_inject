@@ -1,0 +1,7 @@
+---
+fixes:
+  - |
+    Fixes an issue where we could be using an old version of the js
+    library. Instead of requiring a missing file, we check to see if
+    it is present and if not, fallback to the old behavior loading
+    init.js insead.

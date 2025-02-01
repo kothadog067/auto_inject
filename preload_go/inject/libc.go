@@ -1,10 +1,18 @@
-package libraryrequirements
+package inject
 
 import (
 	"strings"
 
 	"github.com/hashicorp/go-version"
 )
+
+func LibCFromString(libcVersion string) LibC {
+	if libcVersion == "musl" {
+		return LibC("musl:")
+	}
+
+	return LibC(strings.Replace(libcVersion, " ", ":", 1))
+}
 
 type LibC string
 

@@ -1,4 +1,4 @@
-package preload_go
+package k8s
 
 import (
 	"os"
@@ -8,12 +8,16 @@ import (
 
 	"go.uber.org/zap"
 
+	"github.com/datadog/preload_go/common"
+	"github.com/datadog/preload_go/processor"
 	"github.com/datadog/preload_go/telemetry/series"
 )
 
 const (
 	envKeyLanguagesDetected                 = "DD_INSTRUMENTATION_LANGUAGES_DETECTED"
 	envKeyLanguageDetectionInjectionEnabled = "DD_INSTRUMENTATION_LANGUAGE_DETECTION_INJECTION_ENABLED"
+
+	languageDetectionMetricName = "inject.language_detection"
 )
 
 // envLookupFunc is the signature of os.LookupEnv,
@@ -36,21 +40,21 @@ func (e *AgentLanguagesDetected) TelemetryMetrics() []series.Series {
 		return nil
 	}
 
-	enabled := strconv.FormatBool(e.Injected)
-	ss := make([]series.Series, len(e.Languages))
-	for i, lang := range e.Languages {
-		ss[i] = series.New("inject.language_detection",
-			series.WithCount(),
-			series.WithTags(
-				"agent_detected_language:"+lang,
-				"agent_language_detection_injection_enabled:"+enabled,
-			))
-	}
+	var (
+		langs   = strings.Join(e.Languages, "-")
+		enabled = strconv.FormatBool(e.Injected)
+		tags    = series.WithTags(
+			"agent_detected_language:"+langs,
+			"agent_language_detection_injection_enabled:"+enabled,
+		)
+	)
 
-	return ss
+	return []series.Series{
+		series.New(languageDetectionMetricName, series.WithCount(), tags),
+	}
 }
 
-// GetAgentLanguagesDetectedFromEnv gets langauge detection data
+// GetAgentLanguagesDetectedFromEnv gets language detection data
 // that is propagated via environment variables to the injector.
 //
 // See: https://datadoghq.atlassian.net/browse/APMON-1364
@@ -127,12 +131,12 @@ func getAgentLanguagesDetected(lookupEnv envLookupFunc, logger *zap.Logger) *Age
 	if remaining == "" {
 		return &AgentLanguagesDetected{
 			Languages: []string{"unknown"},
-			Injected:  !FalseFlags[injectionEnabled],
+			Injected:  !common.FalseFlags[injectionEnabled],
 		}
 	}
 
 	for {
-		if len(seenLangs) > len(allLangProcessors) {
+		if len(seenLangs) > len(processor.All) {
 			logger.Debug("aborting lang-detection, too many langs detected")
 			return nil
 		}
@@ -158,6 +162,8 @@ func getAgentLanguagesDetected(lookupEnv envLookupFunc, logger *zap.Logger) *Age
 			break
 		}
 	}
+
+	slices.Sort(seenLangs)
 
 	return &AgentLanguagesDetected{
 		Languages: seenLangs,

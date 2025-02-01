@@ -1,17 +1,17 @@
-package preload_go
+package k8s
 
 import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-
 	"go.uber.org/zap"
+
+	"github.com/datadog/preload_go/processor"
 )
 
 func TestLanguageNamesAreValid(t *testing.T) {
-
 	names := map[string]struct{}{}
-	for _, i := range allLangProcessors {
+	for _, i := range processor.All {
 		name := i.Name()
 		_, ok := supportedLangNames[name]
 		assert.True(t, ok, "%v langProcessor must should have a valid name", i)
@@ -110,7 +110,7 @@ func TestAgentLanguagesDetected(t *testing.T) {
 			langs:    mockEnvVar{true, "js,php,dotnet"},
 			injected: mockEnvVar{true, "true"},
 			expected: &AgentLanguagesDetected{
-				Languages: []string{"nodejs", "php", "dotnet"},
+				Languages: []string{"dotnet", "nodejs", "php"},
 				Injected:  true,
 			},
 		},
@@ -143,5 +143,4 @@ func TestAgentLanguagesDetected(t *testing.T) {
 			assert.Equal(t, tt.expected, detected)
 		})
 	}
-
 }

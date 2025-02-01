@@ -1,4 +1,4 @@
-package preload_go
+package common
 
 import (
 	"testing"

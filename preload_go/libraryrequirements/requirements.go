@@ -12,12 +12,14 @@ import (
 	"github.com/bmatcuk/doublestar/v4"
 	"github.com/hashicorp/go-version"
 	"go.uber.org/zap"
+
+	"github.com/datadog/preload_go/inject"
 )
 
 type OsInfo struct {
 	OS   string // the GOOS value
 	Arch string // the GOARCH value
-	Libc LibC
+	Libc inject.LibC
 }
 
 type RequirementArgs struct {
@@ -119,7 +121,7 @@ func ParseRequirementsForInstallationLocation(installationLocation string, logge
 	return deny
 }
 
-func (g GlibcSupport) isSupported(libc LibC) bool {
+func (g GlibcSupport) isSupported(libc inject.LibC) bool {
 	if !g.IsSupported || !libc.IsGlibc() {
 		return false
 	}
@@ -131,7 +133,7 @@ func (g GlibcSupport) isSupported(libc LibC) bool {
 	return libc.AtLeastVersionByVersion(&g.RequiredMinimumVersion.Version)
 }
 
-func (g MuslSupport) isSupported(libc LibC) bool {
+func (g MuslSupport) isSupported(libc inject.LibC) bool {
 	return g.IsSupported && libc.IsMusl()
 }
 
@@ -422,7 +424,6 @@ func (d Requirements) SupportedHost(info OsInfo) (bool, string) {
 }
 
 func (d Requirements) IgnoreCommand(info RequirementArgs) (bool, string) {
-
 	caseSensitiveComparison := info.Os.OS != "windows"
 
 	// check deny list

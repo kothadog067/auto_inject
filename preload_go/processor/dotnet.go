@@ -1,4 +1,4 @@
-package preload_go
+package processor
 
 import (
 	"errors"
@@ -9,20 +9,23 @@ import (
 
 	"github.com/hashicorp/go-version"
 
-	"go.uber.org/zap"
-
+	"github.com/datadog/preload_go/env"
+	"github.com/datadog/preload_go/inject"
 	"github.com/datadog/preload_go/reader"
 )
 
+func NewDotNet(ic inject.Config) *DotNet {
+	return &DotNet{Config: ic}
+}
+
 type DotNet struct {
-	logger *zap.Logger
-	ic     InjectConfig
+	Config inject.Config
 
 	location *string
 }
 
 func (d *DotNet) Version() string {
-	return versionForLocation(d.InstallationLocation(), d.logger)
+	return versionForLocation(d.InstallationLocation(), d.Config.Logger)
 }
 
 func (DotNet) Name() string {
@@ -131,8 +134,7 @@ const dotnetSO = "Datadog.Trace.ClrProfiler.Native.so"
 // library is installed on the host file system.
 func (d *DotNet) InstallationLocation() string {
 	if d.location == nil {
-		d.location = ptr(d.ic.findInstallationLocation(
-			d.logger,
+		d.location = ptr(d.Config.FindInstallationLocation(
 			"datadog-apm-library-dotnet", dotnetSO,
 			"dotnet",
 		))
@@ -229,7 +231,7 @@ func dotNetCoreLdPreloadPath(env DotNetCoreEnvironmentInfo) string {
 	return filepath.Join(env.InstallationLocation, "continuousprofiler", "Datadog.Linux.ApiWrapper.x64.so")
 }
 
-func (d *DotNet) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
+func (d *DotNet) LanguageSupport(pi inject.Process) ([]env.Var, error) {
 	libc := "glibc"
 	if pi.Libc.IsMusl() {
 		libc = "musl"
@@ -255,7 +257,7 @@ func (d *DotNet) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 		return nil, err
 	}
 
-	envVars := []EnvVar{
+	envVars := []env.Var{
 		{Key: "DD_DOTNET_TRACER_HOME", Value: location},
 		{Key: "CORECLR_ENABLE_PROFILING", Value: "1"},
 		{Key: "CORECLR_PROFILER", Value: "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}"},
@@ -269,7 +271,7 @@ func (d *DotNet) LanguageSupport(pi ProcessInfo) ([]EnvVar, error) {
 		return envVars, nil
 	}
 
-	merged, err := mergedEnvVars(pi.Envs, []envValMerge{
+	merged, err := env.Merged(pi.Envs, []env.ValMerge{
 		{
 			Name:   "LD_PRELOAD",
 			Val:    ldPreloadPath,

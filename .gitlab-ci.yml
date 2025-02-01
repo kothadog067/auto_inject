@@ -31,8 +31,8 @@ build-image:
         BUILD_NAME: [ rpm-arm64 ]
   script:
     - >
-      docker buildx build 
-      --tag $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$CI_PIPELINE_ID 
+      docker buildx build
+      --tag $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$CI_PIPELINE_ID
       --platform linux/$ARCH
       --push
       --file .gitlab/Dockerfile.$BUILD_NAME
@@ -79,8 +79,8 @@ build-library:
     - export INJECT_VERSION=$(<version)
     - make
     - mkdir -p $ARCH/preload_go
-    - cp preload_go/process $ARCH/preload_go/
-    - cp preload_go/auto_inject_runc $ARCH/preload_go/
+    - cp preload_go/bin/process $ARCH/preload_go/
+    - cp preload_go/bin/auto_inject_runc $ARCH/preload_go/
     - cp src/*.so $ARCH/preload_go/
   artifacts:
     paths:
@@ -97,7 +97,7 @@ package-oci:
 # as the injector is version-dependent & and needs a build arg
 create-arch-specific-lib-injection-image:
   script:
-    - datadog-package decompose --single-manifest-image packaging/*${ARCH}*.tar scripts/lib-injection/decomposed
+    - datadog-package decompose --single-manifest-image packaging/*linux*${ARCH}*.tar scripts/lib-injection/decomposed
     - export INJECT_VERSION=$(<scripts/lib-injection/decomposed/contents/version)
     - >
       docker buildx build
@@ -110,6 +110,11 @@ create-arch-specific-lib-injection-image:
 
 # Disable the deploy to reliability env job as it's unrelated to the injector
 deploy_to_reliability_env:
+  rules:
+    - when: never
+
+# disable requirements_json_test because its only defined for client libs
+requirements_json_test:
   rules:
     - when: never
 

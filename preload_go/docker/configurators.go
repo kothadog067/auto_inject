@@ -11,19 +11,21 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go"
+	"github.com/datadog/preload_go/common"
+	"github.com/datadog/preload_go/telemetry"
 )
 
 var (
 	agentSocketDirMount = specs.Mount{
-		Destination: preload_go.SocketDirectory,
+		Destination: common.SocketDirectory,
 		Type:        "none",
-		Source:      preload_go.SocketDirectory,
+		Source:      common.SocketDirectory,
 		Options:     []string{"bind"},
 	}
 	ldSoPreloadMount = specs.Mount{
 		Destination: "/etc/ld.so.preload",
 		Type:        "none",
-		Source:      preload_go.BinaryInstallPath + "/ld.so.preload",
+		Source:      common.BinaryInstallPath + "/ld.so.preload",
 		Options:     []string{"bind", "ro"},
 	}
 )
@@ -79,8 +81,8 @@ func (d DefaultConfigurator) addInjectionToContainer(envVars []string) (ConfigUp
 	additionalEnvs = append(additionalEnvs, prepareLDPreloadVar(envVars))
 
 	// add a mount for the installer libraries if they exist
-	if d.existsNoOpening(preload_go.DatadogInstallerBase) {
-		injectMounts = append(injectMounts, mkMount(preload_go.DatadogInstallerBase))
+	if d.existsNoOpening(common.DatadogInstallerBase) {
+		injectMounts = append(injectMounts, mkMount(common.DatadogInstallerBase))
 	}
 	// add a mount for the unix domain socket directory if it exists
 	if d.existsNoOpening(agentSocketDirMount.Source) {
@@ -94,7 +96,7 @@ func (d DefaultConfigurator) addInjectionToContainer(envVars []string) (ConfigUp
 	}
 	additionalEnvs = append(additionalEnvs, []string{
 		// make sure that the host injector labels this as docker, since it's in a container
-		fmt.Sprintf("DD_INJECT_SENDER_TYPE=%s", preload_go.PlatformDocker),
+		fmt.Sprintf("DD_INJECT_SENDER_TYPE=%s", telemetry.PlatformDocker),
 		fmt.Sprintf("DD_APM_INSTRUMENTATION_DEBUG=%v", strings.EqualFold(d.Cfg.LogLevel, "debug")),
 		fmt.Sprintf("DD_APM_INSTRUMENTATION_OUTPUT_PATHS=%s", strings.Join(d.Cfg.OutputPaths, ",")),
 	}...)
@@ -124,7 +126,7 @@ func getLDPreloadVar(vars []string) (string, bool) {
 }
 
 func prepareLDPreloadVar(vars []string) string {
-	launcherPath := filepath.Join(preload_go.BinaryInstallPath, "launcher.preload.so")
+	launcherPath := filepath.Join(common.BinaryInstallPath, "launcher.preload.so")
 	ldPreloadVar, found := getLDPreloadVar(vars)
 	if !found {
 		return fmt.Sprintf("LD_PRELOAD=%s", launcherPath)
@@ -133,7 +135,6 @@ func prepareLDPreloadVar(vars []string) string {
 }
 
 func (d DefaultConfigurator) readEtcEnv() string {
-
 	content, err := os.ReadFile("/etc/environment")
 	if err != nil {
 		d.Logger.Debug("Couldn't open /etc/environment", zap.Error(err))
@@ -144,7 +145,6 @@ func (d DefaultConfigurator) readEtcEnv() string {
 }
 
 func maybeAddOtherProductVars(etcEnvVarContent string, vars []string) []string {
-
 	allLines := strings.Split(string(etcEnvVarContent), "\n")
 
 	var out []string

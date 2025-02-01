@@ -10,7 +10,10 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go"
+	"github.com/datadog/preload_go/common"
 	"github.com/datadog/preload_go/configurablepolicies"
+	"github.com/datadog/preload_go/forwarder"
+	"github.com/datadog/preload_go/telemetry"
 )
 
 const (
@@ -70,7 +73,7 @@ func main() {
 	// if the debug, output paths or ignored processes environment variables are set (most likely
 	// because we are running inside a docker container), override what's in the config.
 	if val, ok := os.LookupEnv(debug); ok {
-		if !preload_go.FalseFlags[val] {
+		if !common.FalseFlags[val] {
 			cfg.LogLevel = "debug"
 		}
 	}
@@ -118,8 +121,8 @@ func main() {
 	case LibraryEntrypoint:
 		// If the executable name is library_entrypoint_forwarder then our job is to forward the given telemetry encoded in
 		// json and passed via arg[2] or stdin.
-		tc := preload_go.NewTelemetryClient(logger)
-		err = preload_go.HandleEntryPointTelemetry(logger, tc, os.Args, bufio.NewReader(os.Stdin))
+		tc := telemetry.NewDefaultClient(logger)
+		err = forwarder.HandleEntryPointTelemetry(logger, tc, os.Args, bufio.NewReader(os.Stdin))
 		if err != nil {
 			logger.Error("error handling entrypoint telemetry", zap.Error(err))
 			exitCode = 1
