@@ -119,6 +119,7 @@ RUN apt update && apt install --yes apache2
 {oci_package_language("apm-library-php-package", "latest")}
 """
 
+
 @pytest.mark.parametrize(
     "library_dockerfile",
     [php54(), php55(), php56()],
@@ -232,9 +233,7 @@ def test_php8_is_injected(
     )
 
 
-@pytest.mark.parametrize(
-    "library_dockerfile", [apache()], ids=["apache"]
-)
+@pytest.mark.parametrize("library_dockerfile", [apache()], ids=["apache"])
 def test_php_apache(
     build_library_image, library_dockerfile, request, assert_apm_telemetry
 ):

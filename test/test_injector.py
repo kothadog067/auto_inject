@@ -308,6 +308,7 @@ dup2
 environ
 execv
 exit
+fcntl
 fork
 fprintf
 fputc
@@ -330,10 +331,13 @@ strchr
 strcmp
 strdup
 strerror
+strlen
 strtol
+syscall
 sysconf
 unsetenv
 waitpid
+write
 """
     )
 
@@ -687,11 +691,8 @@ def _ignore_envs(e):
     ids=lambda test: test["name"],
 )
 def test_injection(
-    build_print_env,
     build_library_image,
-    library_dockerfile,
     test,
-    test_agent,
     assert_apm_telemetry,
 ):
     # Run the command and capture the output
@@ -709,14 +710,50 @@ def test_injection(
         assert_apm_telemetry(test["expected_apm_metrics"])
 
 
+def memfd_test_image(image, lang):
+    language_package = oci_package_language(f"apm-library-{lang}-package", "latest")
+    return f"""
+    FROM {image}
+
+    {DATADOG_INSTALLER_UBUNTU}
+    {language_package}
+
+    ENV MEMFD_LANGUAGE_DETECT_FILENAME "/memfd:dd_language_detected"
+
+    WORKDIR /test_case
+    COPY ./test/scripts/memfd_check.* .
+    """
+
+
+@pytest.mark.parametrize(
+    "library_dockerfile,cmd,expected",
+    [
+        (memfd_test_image("node:22", "js"), "node memfd_check.js", "nodejs"),
+        (memfd_test_image("php:7", "php"), "php memfd_check.php", "php"),
+        (memfd_test_image("ruby:3", "ruby"), "ruby memfd_check.rb", "ruby"),
+        (memfd_test_image("python:3", "python"), "python3 memfd_check.py", "python"),
+        # N.B. java will output lots of warnings about stuff being wired up and we don't care,
+        # but we want to see compile errors.
+        (
+            memfd_test_image("openjdk:23-slim-bullseye", "java"),
+            "javac memfd_check.java && java -cp . memfd_check 2>/dev/null",
+            "jvm",
+        ),
+    ],
+    ids=["node", "php", "ruby", "python", "java"],
+)
+def test_memfd_file_written(build_library_image, cmd, expected):
+    logs, stderr = build_library_image.run(["bash", "-c", cmd])
+    assert stderr == ""
+    assert logs.strip() == expected
+
+
 @pytest.mark.parametrize("library_dockerfile", [ubuntu_config_image()], ids=["ubuntu"])
 @pytest.mark.parametrize(
     "test_env",
     ["abcd", "אבּגּדשׁשׂ", "日本語", "with a space"],
 )
-def test_utf8_handling(
-    build_print_env, build_library_image, library_dockerfile, test_env
-):
+def test_utf8_handling(build_library_image, test_env):
     """
     Test that non ascii values are correctly handled
     """

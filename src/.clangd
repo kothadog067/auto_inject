@@ -1,0 +1,5 @@
+CompileFlags:
+  Add:
+  - -I./include/
+  - -DINSTALL_PATH="/opt/datadog-packages/datadog-apm-inject/unknown
+
