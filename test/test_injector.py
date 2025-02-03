@@ -724,14 +724,17 @@ def memfd_test_image(image, lang):
     """
 
 
+
+# TODO: add tests for dotnet and java to match these.
 @pytest.mark.parametrize(
     "library_dockerfile,cmd,expected",
     [
         (memfd_test_image("node:22", "js"), "node memfd_check.js", "nodejs"),
         (memfd_test_image("php:7", "php"), "php memfd_check.php", "php"),
         (memfd_test_image("ruby:3", "ruby"), "ruby memfd_check.rb", "ruby"),
+        (memfd_test_image("python:3", "python"), "python3 memfd_check.py", "python"),
     ],
-    ids=["node", "php", "ruby"],
+    ids=["node", "php", "ruby", "python"],
 )
 def test_memfd_file_written(build_library_image, cmd, expected):
     logs, stderr = build_library_image.run(["bash", "-c", cmd])
