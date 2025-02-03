@@ -89,8 +89,6 @@
 #define DD_FORCE_EXECV_ENVAR "DD_INTERNAL_FORCE_EXECV"
 #define PROC_FS_EXE "/proc/self/exe"
 
-#define MEMFD_LANGUAGE_DETECT_FILENAME "dd_language_detected"
-
 #define BACKUP_ENVIRON(orig, bkp)                                                                  \
   { bkp = orig; }
 
