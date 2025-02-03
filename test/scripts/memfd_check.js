@@ -15,10 +15,10 @@ try {
         try {
             linkName = fs.readlinkSync(fname);
         } catch {
-            // skipping because this is not a symlink
+            continue; // skipping because this is not a symlink
         }
 
-        if (linkName.indexOf("memfd:dd_language_detected") === -1) {
+        if (linkName.indexOf(process.env.MEMFD_LANGUAGE_DETECT_FILENAME) === -1) {
             continue;
         }
 

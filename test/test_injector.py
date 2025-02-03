@@ -718,6 +718,8 @@ def memfd_test_image(image, lang):
     {DATADOG_INSTALLER_UBUNTU}
     {language_package}
 
+    ENV MEMFD_LANGUAGE_DETECT_FILENAME "memfd:dd_language_detected"
+
     COPY ./test/scripts/memfd_check.* .
     """
 
