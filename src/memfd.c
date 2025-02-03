@@ -6,8 +6,8 @@
 #include <sys/syscall.h>
 #include <unistd.h>
 
-#include "attrs.h"
-#include "memfd.h"
+#include <dd/attrs.h>
+#include <dd/memfd.h>
 
 #ifndef MFD_CLOEXEC
 #define MFD_CLOEXEC 0x0001U

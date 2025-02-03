@@ -51,8 +51,8 @@
 #include <unistd.h>
 #include <wait.h>
 
-#include "dd/inject.h"
-#include "dd/memfd.h"
+#include <dd/inject.h>
+#include <dd/memfd.h>
 
 #include "lang/dotnet/dotnet.h"
 #include "lang/jvm/jvm.h"
