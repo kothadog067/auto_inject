@@ -718,14 +718,13 @@ def memfd_test_image(image, lang):
     {DATADOG_INSTALLER_UBUNTU}
     {language_package}
 
-    ENV MEMFD_LANGUAGE_DETECT_FILENAME "memfd:dd_language_detected"
+    ENV MEMFD_LANGUAGE_DETECT_FILENAME "/memfd:dd_language_detected"
 
+    WORKDIR /test_case
     COPY ./test/scripts/memfd_check.* .
     """
 
 
-
-# TODO: add tests for dotnet and java to match these.
 @pytest.mark.parametrize(
     "library_dockerfile,cmd,expected",
     [
@@ -733,8 +732,15 @@ def memfd_test_image(image, lang):
         (memfd_test_image("php:7", "php"), "php memfd_check.php", "php"),
         (memfd_test_image("ruby:3", "ruby"), "ruby memfd_check.rb", "ruby"),
         (memfd_test_image("python:3", "python"), "python3 memfd_check.py", "python"),
+        # N.B. java will output lots of warnings about stuff being wired up and we don't care,
+        # but we want to see compile errors.
+        (
+            memfd_test_image("openjdk:23-slim-bullseye", "java"),
+            "javac memfd_check.java && java -cp . memfd_check 2>/dev/null",
+            "jvm",
+        ),
     ],
-    ids=["node", "php", "ruby", "python"],
+    ids=["node", "php", "ruby", "python", "java"],
 )
 def test_memfd_file_written(build_library_image, cmd, expected):
     logs, stderr = build_library_image.run(["bash", "-c", cmd])

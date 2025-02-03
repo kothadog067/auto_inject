@@ -13,7 +13,7 @@ foreach ($files as $file) {
     }
 
     $name = readlink($file);
-    if (!strpos($name, $_ENV["MEMFD_LANGUAGE_DETECT_FILENAME"]) !== false) {
+    if (strpos($name, $_ENV["MEMFD_LANGUAGE_DETECT_FILENAME"]) !== 0) {
         continue;
     }
 
