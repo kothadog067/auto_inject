@@ -207,14 +207,6 @@ static void debug_print_args(ctx_t *ctx) {
   }
 }
 
-static void publish_language_to_memfd(ctx_t *ctx, const char *language) {
-  if (write_data_to_memfd(MEMFD_LANGUAGE_DETECT_FILENAME, language) < 0) {
-    debug_println(ctx, "error writing language to memfd")
-  } else {
-    debug_println(ctx, "wrote language to memfd file");
-  }
-}
-
 // str should be null terminated
 static int is_falsy(const char *str) {
   return strcmp(str, "false") == 0 || strcmp(str, "FALSE") == 0 || strcmp(str, "0") == 0 ||
@@ -452,7 +444,11 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
     if (languages[ix]->get_version_string((char *)&version, sizeof(version))) {
       debug_println(ctx, "%s version: %s", languages[ix]->codename, version);
       language = languages[ix]->codename;
-      publish_language_to_memfd(ctx, language);
+      if (write_data_to_memfd(MEMFD_LANGUAGE_DETECT_FILENAME, language) < 0) {
+        debug_println(ctx, "error writing language to memfd")
+      } else {
+        debug_println(ctx, "wrote language to memfd file");
+      }
       break;
     }
   }
