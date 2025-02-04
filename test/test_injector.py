@@ -1291,8 +1291,6 @@ def test_library_requirements_valid_json_skips_injection(
 
 unsent_latency_metrics_and_success = [
     metric("inject.success"),
-    metric("inject.latency.end_to_end", omitted=True),
-    metric("inject.latency.baseline", omitted=True),
     metric("inject.latency.init_container", omitted=True),
 ]
 
@@ -1331,12 +1329,6 @@ def image_with_timing_data(inject_start_time="", read_only=False, **kwargs):
                 "name": "injector-only",
                 "expected_apm_metrics": [
                     metric("inject.success"),
-                    distribution(
-                        "inject.latency.end_to_end", tags=["num_init_containers:1"]
-                    ),
-                    distribution(
-                        "inject.latency.baseline", tags=["num_init_containers:1"]
-                    ),
                     distribution(
                         "inject.latency.init_container",
                         values=[1000],
@@ -1380,12 +1372,6 @@ def image_with_timing_data(inject_start_time="", read_only=False, **kwargs):
                 "expected_apm_metrics": [
                     metric("inject.success"),
                     distribution(
-                        "inject.latency.end_to_end", tags=["num_init_containers:1"]
-                    ),
-                    distribution(
-                        "inject.latency.baseline", tags=["num_init_containers:1"]
-                    ),
-                    distribution(
                         "inject.latency.init_container",
                         values=[1000],
                         tags=["container_name:init_apm_inject"],
@@ -1401,20 +1387,6 @@ def image_with_timing_data(inject_start_time="", read_only=False, **kwargs):
                 "name": "injector-and-ruby",
                 "expected_apm_metrics": [
                     metric("inject.success"),
-                    distribution(
-                        "inject.latency.end_to_end",
-                        tags=[
-                            "num_init_containers:2",
-                            "platform:k8s",
-                        ],
-                    ),
-                    distribution(
-                        "inject.latency.baseline",
-                        tags=[
-                            "num_init_containers:2",
-                            "platform:k8s",
-                        ],
-                    ),
                     distribution(
                         "inject.latency.init_container",
                         values=[1000],
