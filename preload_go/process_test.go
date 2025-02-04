@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"testing"
 
 	"go.uber.org/zap"
@@ -475,10 +474,6 @@ func TestProcessor_Java(t *testing.T) {
 		if failed {
 			break
 		}
-		if d.testName == "dotnet" && runtime.GOOS != "linux" {
-			t.Skip("skipping .NET test on non-linux platform; TODO we should test the error")
-			continue
-		}
 		t.Run(d.testName, func(t *testing.T) {
 			result, err := cle.Process(context.Background(), d.pi, LibraryConfig{})
 			if len(d.errMsg) > 0 {
@@ -508,7 +503,7 @@ func TestProcessor(t *testing.T) {
 		InstallerPackagePath: resolvedTempDir,
 		Logger:               logger,
 	}
-	cle := NewCommandLineEvaluator(ic, inject.CmdlineLanguage{})
+	cle := NewCommandLineEvaluator(ic, inject.CmdlineLanguage{Language: "dotnet"})
 	data := []struct {
 		testName   string
 		pi         ProcessInfo
@@ -555,7 +550,7 @@ func TestProcessor(t *testing.T) {
 		if failed {
 			break
 		}
-		if strings.HasPrefix(d.testName, "dotnet") && runtime.GOOS != "linux" {
+		if runtime.GOOS != "linux" {
 			t.Skip("skipping .NET test on non-linux platform; TODO we should test the error")
 			continue
 		}

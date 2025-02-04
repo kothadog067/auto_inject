@@ -11,6 +11,8 @@ from .common import (
     DATADOG_INSTALLER_UBUNTU,
     oci_package_language,
     parse_docker_base_image,
+    DOTNET_PRINT_ENV_BUILD,
+    DOTNET_PRINT_ENV_COPY,
 )
 from .test_python import ubuntu_python_image
 
@@ -467,22 +469,19 @@ def ubuntu_config_image():
     """
     return f"""
 FROM dd-inject-print-env AS print-env
+{DOTNET_PRINT_ENV_BUILD}
 
 FROM ubuntu:22.04
 RUN apt-get update && apt-get install -y curl
+
+{DOTNET_PRINT_ENV_COPY}
 {DATADOG_INSTALLER_UBUNTU}
 
-{oci_package_language("apm-library-python-package", "2.12.2")}
-{oci_package_language("apm-library-java-package", "1.35.0")}
-{oci_package_language("apm-library-dotnet-package", "3.2.0")}
-{oci_package_language("apm-library-js-package", "5.22.0")}
+{oci_package_language("apm-library-dotnet-package", "3.9.1-1")}
 {oci_package_language("apm-library-ruby-package", "2.3.0")}
 
-COPY --from=print-env /src/print_env /usr/bin/java
 COPY --from=print-env /src/print_env /usr/bin/mvn
-COPY --from=print-env /src/print_env /usr/bin/dotnet
 COPY --from=print-env /src/print_env /usr/bin/ruby
-COPY --from=print-env /src/print_env /usr/bin/php
 COPY --from=print-env /src/print_env /usr/bin/print-env
 
 RUN mkdir -p /opt/datadog-packages/datadog-apm-inject
@@ -524,14 +523,14 @@ def _ignore_envs(e):
     [
         {
             "name": "dotnet_default_config",
-            "cmd": "dotnet app",
+            "cmd": "dotnet-printenv",
             "expected_env": LIBRARY_DEFAULT_ENVS
             + [
                 "CORECLR_ENABLE_PROFILING=1",
                 "CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
-                "CORECLR_PROFILER_PATH=/opt/datadog-packages/datadog-apm-library-dotnet/3.2.0/Datadog.Trace.ClrProfiler.Native.so",
-                "DD_DOTNET_TRACER_HOME=/opt/datadog-packages/datadog-apm-library-dotnet/3.2.0",
-                "LD_PRELOAD=/opt/datadog-packages/datadog-apm-library-dotnet/3.2.0/continuousprofiler/Datadog.Linux.ApiWrapper.x64.so",
+                "CORECLR_PROFILER_PATH=/opt/datadog-packages/datadog-apm-library-dotnet/3.9.1/Datadog.Trace.ClrProfiler.Native.so",
+                "DD_DOTNET_TRACER_HOME=/opt/datadog-packages/datadog-apm-library-dotnet/3.9.1",
+                "LD_PRELOAD=/opt/datadog-packages/datadog-apm-library-dotnet/3.9.1/continuousprofiler/Datadog.Linux.ApiWrapper.x64.so",
                 "DD_INJECTION_ENABLED=tracer",
             ]
             + [  # crash tracking variables
@@ -551,11 +550,6 @@ def _ignore_envs(e):
                     ],
                 ),
             ],
-        },
-        {
-            "name": "dotnet_not_instrumented",
-            "cmd": "dotnet",
-            "expected_env": [],
         },
         {
             "name": "ruby_default_config",
@@ -932,22 +926,16 @@ def test_injection_output_parsing(
 
 def ubuntu_requirements_image(requirements_json):
     """
-    Create an image with a bunch of phony executables that look like user applications but really just
-    run env and return.
     """
     return f"""
-FROM dd-inject-print-env AS print-env
 FROM ubuntu:22.04
-RUN apt-get update && apt-get install -y curl
 {DATADOG_INSTALLER_UBUNTU}
-{oci_package_language("apm-library-dotnet-package", "latest")}
+RUN apt-get update && apt-get install -y python3
+{oci_package_language("apm-library-python-package", "2.20.0")}
 
-COPY --from=print-env /src/print_env /usr/bin/dotnet
+RUN echo 'import os; [print(k + "=" + v) for k, v in os.environ.items()]' > /app
 
-RUN mkdir -p /etc/datadog-agent/inject
-
-# Put this in the deb install path
-RUN echo '{requirements_json}' > /opt/datadog-packages/datadog-apm-library-dotnet/stable/requirements.json
+RUN echo '{requirements_json}' > /opt/datadog-packages/datadog-apm-library-python/stable/requirements.json
 """
 
 
@@ -972,14 +960,9 @@ RUN echo '{requirements_json}' > /opt/datadog-packages/datadog-apm-library-dotne
     "test",
     [
         {
-            "name": "dotnet_default_config",
-            "cmd": "dotnet app",
+            "name": "python_default_config",
+            "cmd": "python3 /app",
             "success": True,
-        },
-        {
-            "name": "dotnet_not_instrumented",
-            "cmd": "dotnet",
-            "success": False,
         },
     ],
     ids=lambda test: test["name"],
@@ -1003,23 +986,18 @@ def test_library_requirements_invalid_json(
     out, _ = build_library_image.run(cmd, env=env)
     out = out.strip()
 
-    if test["success"]:
-        assert_apm_telemetry(
-            [
-                metric(
-                    "inject.success",
-                    tags=[
-                        "language_name:dotnet",
-                        "injector_version:unknown",
-                        "platform:host",
-                    ],
-                ),
-            ]
-        )
-    else:
-        # Sort the envs to make the diff more stable and easier to read
-        actual_envs = sorted([e for e in out.split("\n") if not _ignore_envs(e)])
-        assert actual_envs == []
+    assert_apm_telemetry(
+        [
+            metric(
+                "inject.success",
+                tags=[
+                    "language_name:python",
+                    "injector_version:unknown",
+                    "platform:host",
+                ],
+            ),
+        ]
+    )
 
 
 def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
@@ -1078,7 +1056,7 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
                     deny="""{
       "id": "deny_rule",
       "os": null,
-      "cmds": ["**/dotnet"],
+      "cmds": ["**/python*"],
       "args": [],
       "envars": null
     }"""
@@ -1092,7 +1070,7 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
                     deny="""{
       "id": "deny_rule",
       "os": null,
-      "cmds": ["/usr/bin/dotnet"],
+      "cmds": ["/usr/bin/python*"],
       "args": [],
       "envars": null
     }"""
@@ -1244,7 +1222,7 @@ def test_library_requirements_valid_json_skips_injection(
     """
     # Configure the test for the test agent
     env = ["DD_APM_RECEIVER_SOCKET=/var/run/datadog/apm.socket", "DUMMY_VAR=1"]
-    cmd = ["dotnet", "app"]
+    cmd = ["python3", "app"]
 
     if override_skip:
         env.append("DD_INJECT_FORCE=1")
@@ -1253,7 +1231,8 @@ def test_library_requirements_valid_json_skips_injection(
     print(library_dockerfile)
 
     # Run the command and capture the output
-    logs, _ = build_library_image.run(cmd, env=env)
+    logs, stderr = build_library_image.run(cmd, env=env)
+    assert stderr == ""
 
     # Sort the envs to make the diff more stable and easier to read
     actual_envs = sorted([e for e in logs.strip().split("\n") if not _ignore_envs(e)])
@@ -1272,7 +1251,7 @@ def test_library_requirements_valid_json_skips_injection(
                 metric(
                     "inject.success",
                     tags=[
-                        "language_name:dotnet",
+                        "language_name:python",
                         "injector_version:unknown",
                         "platform:host",
                         "injection_forced:true",
@@ -1284,7 +1263,7 @@ def test_library_requirements_valid_json_skips_injection(
         )
     else:
         # Should not have injected
-        expected_envs = ["DUMMY_VAR=1"]
+        expected_envs = ["DUMMY_VAR=1", "LC_CTYPE=C.UTF-8"]
         if override_skip:
             expected_envs.append("DD_INJECT_FORCE=1")
 
@@ -1297,7 +1276,7 @@ def test_library_requirements_valid_json_skips_injection(
                 metric(
                     "inject.skip",
                     tags=[
-                        "language_name:dotnet",
+                        "language_name:python",
                         "injector_version:unknown",
                         "platform:host",
                         "reason:" + reason,
@@ -1508,7 +1487,7 @@ def test_pod_startup_time_metrics(
                 deny="""{
       "id": "deny_rule",
       "os": null,
-      "cmds": ["dotnet"],
+      "cmds": ["python3"],
       "args": [],
       "envars": null
     }"""
@@ -1604,7 +1583,7 @@ def test_library_requirements_valid_json_allows_injection(
     """
     # Configure the test for the test agent
     env = ["DUMMY_VAR=1"]
-    cmd = ["dotnet", "app"]
+    cmd = ["python3", "app"]
 
     # Run the command
     build_library_image.run(cmd, env=env)
@@ -1615,7 +1594,7 @@ def test_library_requirements_valid_json_allows_injection(
             metric(
                 "inject.success",
                 tags=[
-                    "language_name:dotnet",
+                    "language_name:python",
                     "injector_version:unknown",
                     "platform:host",
                 ],

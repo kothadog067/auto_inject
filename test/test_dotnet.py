@@ -4,6 +4,8 @@ from .common import (
     parse_docker_base_image,
     oci_package_language,
     DATADOG_INSTALLER_UBUNTU,
+    DOTNET_PRINT_ENV_COPY,
+    DOTNET_PRINT_ENV_BUILD,
 )
 
 
@@ -64,17 +66,16 @@ RUN dotnet new console
 RUN dotnet publish -c Release -o /out
 
 FROM dd-inject-print-env AS print-env
+{DOTNET_PRINT_ENV_BUILD}
 # ubuntu:22.04 based image
 FROM mcr.microsoft.com/dotnet/runtime:8.0-jammy
 RUN apt-get update && apt-get install -y curl
 {DATADOG_INSTALLER_UBUNTU}
+{DOTNET_PRINT_ENV_COPY}
 
-# Cheeky work-around since the installer requires systemctl
-COPY --from=print-env /src/print_env /usr/bin/systemctl
-RUN datadog-installer install oci://gcr.io/datadoghq/apm-inject-package:latest
-RUN datadog-installer install oci://gcr.io/datadoghq/apm-library-dotnet-package:{tracer_version}
+RUN datadog-installer install oci://install.datadoghq/apm-inject-package:latest
+RUN datadog-installer install oci://install.datadoghq/apm-library-dotnet-package:{tracer_version}
 
-COPY --from=print-env /src/print_env /usr/bin/dotnet
 RUN mkdir -p /etc/datadog-agent/inject
 
 # Enable the profiler, which is used as a proxy for whether LD_PRELOAD is set correctly
@@ -182,7 +183,7 @@ def test_dotnet_ld_preload_set_correctly_for_new_versions(
 
 @pytest.mark.parametrize(
     "library_dockerfile",
-    [oci_profiling_enabled_image("3.2", runtime_cmds="ENV LD_PRELOAD=/some/ld/path")],
+    [oci_profiling_enabled_image("3.9.1-1", runtime_cmds="ENV LD_PRELOAD=/lib/x86_64-linux-gnu/libm.so.6")],
     ids=parse_docker_base_image,
 )
 def test_dotnet_ld_preload_prepends_values(
@@ -190,15 +191,13 @@ def test_dotnet_ld_preload_prepends_values(
 ):
     logs, stderr = build_library_image.run(
         [
-            "bash",
-            "-c",
-            "/usr/bin/dotnet",
+            "/usr/local/bin/dotnet-printenv",
         ]
     )
 
     # If we prepended to LD_PRELOAD correctly, we should still have the original LD_PRELOAD as a suffix
     assert (
-        "LD_PRELOAD=/opt/datadog-packages/datadog-apm-library-dotnet/3.2.0/continuousprofiler/Datadog.Linux.ApiWrapper.x64.so /some/ld/path\n"
+        "LD_PRELOAD=/opt/datadog-packages/datadog-apm-library-dotnet/3.9.1/continuousprofiler/Datadog.Linux.ApiWrapper.x64.so /lib/x86_64-linux-gnu/libm.so.6\n"
         in logs
     )
 
