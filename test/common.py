@@ -32,6 +32,11 @@ COPY --from=dotnet-printenv-build /app/bin/project /usr/local/bin/dotnet-printen
 RUN chmod +x /usr/local/bin/dotnet-printenv
 """
 
+RUBY_PRINT_ENV = """
+RUN apt-get install -y ruby
+RUN echo 'ENV.each { |k, v| puts "#{k}=#{v}" }'> /usr/local/bin/ruby-printenv
+"""
+
 def oci_package_language(package: str, tag: str):
     if re.fullmatch(r"\d+(\.\d+){2}", tag):
         tag += "-1"

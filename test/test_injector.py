@@ -13,6 +13,7 @@ from .common import (
     parse_docker_base_image,
     DOTNET_PRINT_ENV_BUILD,
     DOTNET_PRINT_ENV_COPY,
+    RUBY_PRINT_ENV,
 )
 from .test_python import ubuntu_python_image
 
@@ -475,13 +476,13 @@ FROM ubuntu:22.04
 RUN apt-get update && apt-get install -y curl
 
 {DOTNET_PRINT_ENV_COPY}
+{RUBY_PRINT_ENV}
 {DATADOG_INSTALLER_UBUNTU}
 
 {oci_package_language("apm-library-dotnet-package", "3.9.1-1")}
 {oci_package_language("apm-library-ruby-package", "2.3.0")}
 
 COPY --from=print-env /src/print_env /usr/bin/mvn
-COPY --from=print-env /src/print_env /usr/bin/ruby
 COPY --from=print-env /src/print_env /usr/bin/print-env
 
 RUN mkdir -p /opt/datadog-packages/datadog-apm-inject
@@ -553,11 +554,12 @@ def _ignore_envs(e):
         },
         {
             "name": "ruby_default_config",
-            "cmd": "ruby app.rb",
+            "cmd": "ruby /usr/local/bin/ruby-printenv",
             "expected_env": LIBRARY_DEFAULT_ENVS
             + [
                 "RUBYOPT=-r/opt/datadog-packages/datadog-apm-library-ruby/2.3.0/auto_inject",
                 "DD_INJECTION_ENABLED=tracer",
+                "DD_TRACE_SKIP_LIB_INJECTION=true", # this is set by the ruby tracer
             ],
             "expected_apm_metrics": [
                 metric(
@@ -600,7 +602,7 @@ def _ignore_envs(e):
         },
         {
             "name": "language_detection_match_ruby",
-            "cmd": "ruby app.rb",
+            "cmd": "ruby /usr/local/bin/ruby-printenv",
             "input_env": [
                 "DD_INSTRUMENTATION_LANGUAGES_DETECTED=ruby",
                 "DD_INSTRUMENTATION_LANGUAGE_DETECTION_INJECTION_ENABLED=true",
@@ -623,7 +625,7 @@ def _ignore_envs(e):
         },
         {
             "name": "language_detection_mismatch_ruby",
-            "cmd": "ruby app.rb",
+            "cmd": "ruby /usr/local/bin/ruby-printenv",
             "input_env": [
                 "DD_INSTRUMENTATION_LANGUAGES_DETECTED=java",
                 "DD_INSTRUMENTATION_LANGUAGE_DETECTION_INJECTION_ENABLED=false",
@@ -646,7 +648,7 @@ def _ignore_envs(e):
         },
         {
             "name": "language_detection_mismatch_ruby_injection_enabled",
-            "cmd": "ruby app.rb",
+            "cmd": "ruby /usr/local/bin/ruby-printenv",
             "input_env": [
                 "DD_INSTRUMENTATION_LANGUAGES_DETECTED=js",
                 "DD_INSTRUMENTATION_LANGUAGE_DETECTION_INJECTION_ENABLED=true",
@@ -669,7 +671,7 @@ def _ignore_envs(e):
         },
         {
             "name": "language_detection_invalid_input",
-            "cmd": "ruby app.rb",
+            "cmd": "ruby /usr/local/bin/ruby-printenv",
             "input_env": [
                 "DD_INSTRUMENTATION_LANGUAGES_DETECTED=banana",
                 "DD_INSTRUMENTATION_LANGUAGE_DETECTION_INJECTION_ENABLED=true",
@@ -758,7 +760,7 @@ def test_utf8_handling(build_library_image, test_env):
             f"""
             mkdir -p /etc/datadog-agent/inject
             echo "additional_environment_variables:\n  - key: DD_TEST\n    value: {test_env}" > /etc/datadog-agent/inject/tracer.yaml
-            ruby -c ''
+            ruby /usr/local/bin/ruby-printenv
             """,
         ],
         env={
