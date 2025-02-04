@@ -50,16 +50,6 @@ func TestGetPodStartTimes(t *testing.T) {
 					Tags:     []string{"container_name:inject"},
 					Duration: time.Second,
 				},
-				{
-					Name:     "inject.latency.end_to_end",
-					Tags:     []string{"num_init_containers:1"},
-					Duration: time.Minute,
-				},
-				{
-					Name:     "inject.latency.baseline",
-					Tags:     []string{"num_init_containers:1"},
-					Duration: time.Minute - time.Second,
-				},
 			},
 		},
 		{
@@ -84,16 +74,6 @@ func TestGetPodStartTimes(t *testing.T) {
 					Name:     "inject.latency.init_container",
 					Tags:     []string{"container_name:second"},
 					Duration: time.Second,
-				},
-				{
-					Name:     "inject.latency.end_to_end",
-					Tags:     []string{"num_init_containers:2"},
-					Duration: time.Minute,
-				},
-				{
-					Name:     "inject.latency.baseline",
-					Tags:     []string{"num_init_containers:2"},
-					Duration: time.Minute - 2*time.Second,
 				},
 			},
 		},
