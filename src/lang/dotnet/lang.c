@@ -23,12 +23,13 @@ typedef struct dotnet_signature {
 
 dotnet_signature_t *dotnet_signature;
 
-// search through for bundleHeaderPlaceholder
-
 static int find_signature_in_buffer(void *buffer, size_t buffer_len) {
-  // we don't want to do this parsing again
   dotnet_signature =
       memmem(buffer, buffer_len, &bundleHeaderPlaceholder, sizeof(bundleHeaderPlaceholder));
+
+  if (dotnet_signature == NULL) {
+    dotnet_signature = memmem(buffer, buffer_len, &testVarPlaceholder, sizeof(testVarPlaceholder));
+  }
   return dotnet_signature == NULL ? 0 : 1;
 }
 

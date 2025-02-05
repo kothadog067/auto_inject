@@ -101,20 +101,6 @@ def test_dotnet_injected(build_print_env, build_library_image, library_dockerfil
 
 
 @pytest.mark.parametrize(
-    "library_dockerfile", [injector_oci_dotnet_migration()], ids=parse_docker_base_image
-)
-def test_dotnet_oci_migration(build_print_env, build_library_image, library_dockerfile):
-    logs, stderr = build_library_image.run(
-        [
-            "bash",
-            "-c",
-            "/App/bin/Debug/net8.0/App && cat /var/log/datadog/dotnet/*",
-        ]
-    )
-    assert "Datadog.Trace.dll" in logs
-
-
-@pytest.mark.parametrize(
     "library_dockerfile",
     [oci_profiling_enabled_image("2")],
     ids=parse_docker_base_image,
@@ -298,7 +284,7 @@ def test_dotnet_detection(
         [
             "bash",
             "-c",
-            f"export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; export DD_APM_INSTRUMENTATION_DEBUG=true; /{artifact['bin']}/{artifact['bin']}",
+            f"export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; export DD_APM_INSTRUMENTATION_DEBUG=true; /{artifact['bin']}/{artifact['bin']}; dotnet -version",
         ]
     )
-    assert "Detected languge: dotnet" in stderr
+    assert stderr.count("Detected languge: dotnet") == 2

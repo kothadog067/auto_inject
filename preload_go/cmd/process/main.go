@@ -99,19 +99,19 @@ func main() {
 
 	switch cmd {
 	case Inject:
-		if len(os.Args) < 3 {
-			logger.Error("inject should have at least 1 arg (libc_version); exiting")
-			exitCode = 1
-			return
-		}
-		libcVersion := os.Args[2]
 		var language, version string
 
-		// trying to find lang <lang> [version]
-		if len(os.Args) == 5 {
+		switch len(os.Args) {
+		case 4:
+			language = os.Args[3]
+		case 5:
 			language = os.Args[3]
 			version = os.Args[4]
+		default:
+			logger.Error("inject should have at least libc_version and language; exiting")
+			os.Exit(1)
 		}
+		libcVersion := os.Args[2]
 
 		err = preload_go.InjectFromParentProcess(cfg, logger, outputWritten, libcVersion, language, version)
 		if err != nil {

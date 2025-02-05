@@ -32,7 +32,6 @@ type ProcessInfoResult struct {
 
 type CommandLineEvaluator struct {
 	LangInterpretors       []processor.Processor
-	BinaryMatcher          processor.Processor
 	IC                     inject.Config
 	AgentLanguagesDetected *k8s.AgentLanguagesDetected
 
@@ -81,7 +80,6 @@ func NewCommandLineEvaluator(ic inject.Config, cl inject.CmdlineLanguage) Comman
 
 	return CommandLineEvaluator{
 		LangInterpretors:       interpretors,
-		BinaryMatcher:          &processor.DotNetBinary{DotNet: dotnet},
 		tc:                     telemetry.NewDefaultClient(ic.Logger),
 		IC:                     ic,
 		AgentLanguagesDetected: k8s.GetAgentLanguagesDetectedFromEnv(ic.Logger),
@@ -91,9 +89,6 @@ func NewCommandLineEvaluator(ic inject.Config, cl inject.CmdlineLanguage) Comman
 func (cle CommandLineEvaluator) matchLanguage(exeFile string) (processor.Processor, bool) {
 	if lp, ok := cle.matchInterpretor(exeFile); ok {
 		return lp, true
-	}
-	if cle.BinaryMatcher.Match(exeFile) {
-		return cle.BinaryMatcher, true
 	}
 	return nil, false
 }

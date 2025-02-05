@@ -76,30 +76,6 @@ func TestIgnoreJava(t *testing.T) {
 	}
 }
 
-func TestMatchDotNetBinary(t *testing.T) {
-	bpj := DotNetBinary{}
-	data := []struct {
-		name        string
-		file        string
-		fileContent string
-		result      bool
-	}{
-		{name: "is_dot_net", file: "is_dot_net", fileContent: "aaaDOTNET_ROOTbbb", result: true},
-		{name: "is_not_dot_net", file: "is_not_dot_net", fileContent: "not_dotnet", result: false},
-	}
-	testDir := t.TempDir()
-	for _, d := range data {
-		t.Run(d.name, func(t *testing.T) {
-			file := filepath.Join(testDir, d.file)
-			err := os.WriteFile(file, []byte(d.fileContent), 0o644)
-			require.NoError(t, err)
-
-			result := bpj.Match(file)
-			assert.Equal(t, d.result, result)
-		})
-	}
-}
-
 func TestIgnoreDotnet(t *testing.T) {
 	bpj := DotNet{
 		Config: inject.Config{
