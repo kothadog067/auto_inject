@@ -167,7 +167,7 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 		t.Run(d.name, func(t *testing.T) {
 			tc := TestTelemetryClient{}
 			cle := CommandLineEvaluator{
-				LangInterpretors: d.processors,
+				LangInterpretor: d.processors[0],
 				IC: inject.Config{
 					ImmediateTelemetry: true,
 					Logger:             zap.NewNop(),
@@ -246,7 +246,8 @@ func TestProcessor_Node(t *testing.T) {
 		InstallerPackagePath: resolvedTempDir,
 		Logger:               logger,
 	}
-	cle := NewCommandLineEvaluator(ic, inject.CmdlineLanguage{Language: "nodejs"})
+	cle, matched := NewCommandLineEvaluator(ic, inject.CmdlineLanguage{Language: "nodejs"})
+	require.True(t, matched)
 	data := []struct {
 		testName   string
 		pi         ProcessInfo
@@ -347,7 +348,8 @@ func TestProcessor_Java(t *testing.T) {
 		DebRpmPackagePath:    tempDir,
 		Logger:               logger,
 	}
-	cle := NewCommandLineEvaluator(ic, inject.CmdlineLanguage{Language: "jvm"})
+	cle, matched := NewCommandLineEvaluator(ic, inject.CmdlineLanguage{Language: "jvm"})
+	require.True(t, matched)
 	data := []struct {
 		testName   string
 		pi         ProcessInfo
@@ -503,7 +505,8 @@ func TestProcessor(t *testing.T) {
 		InstallerPackagePath: resolvedTempDir,
 		Logger:               logger,
 	}
-	cle := NewCommandLineEvaluator(ic, inject.CmdlineLanguage{Language: "dotnet"})
+	cle, matched := NewCommandLineEvaluator(ic, inject.CmdlineLanguage{Language: "dotnet"})
+	require.True(t, matched)
 	data := []struct {
 		testName   string
 		pi         ProcessInfo

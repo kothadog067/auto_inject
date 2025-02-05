@@ -27,10 +27,6 @@ func (Java) Name() string {
 	return "jvm"
 }
 
-func (j Java) Match(exeFile string) bool {
-	return true
-}
-
 func (Java) Ignore(args []string, envs []string) IgnoreType {
 	ignoreArgs := map[string]bool{
 		"-version":     true,

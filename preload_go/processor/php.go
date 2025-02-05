@@ -26,11 +26,6 @@ func (p *PHP) Version() string {
 	return versionForLocation(p.InstallationLocation(), p.Config.Logger)
 }
 
-func (p PHP) Match(exeFile string) bool {
-	// match done in C
-	return true
-}
-
 func (*PHP) Ignore(args []string, envs []string) IgnoreType {
 	return IgnoreTypeNone
 }

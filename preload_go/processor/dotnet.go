@@ -32,10 +32,6 @@ func (DotNet) Name() string {
 	return "dotnet"
 }
 
-func (d DotNet) Match(exeFile string) bool {
-	return filepath.Base(exeFile) == "dotnet"
-}
-
 const datadogDotNetInstrumented = "Datadog.Trace.ClrProfiler.Native"
 
 func (d DotNet) Ignore(args []string, envs []string) IgnoreType {

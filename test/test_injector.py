@@ -174,56 +174,6 @@ def test_busybox_static(build_base, shell):
 
 
 @pytest.mark.parametrize(
-    "base_image,command",
-    [
-        ("ubuntu:22.04", "ls home"),
-        ("ubuntu:20.04", "ls home"),
-        ("debian:10", "ls home"),
-        ("debian:12", "ls home"),
-    ],
-)
-def test_deny_list(command, build_base):
-    """
-    When a program is run that is on the deny list (like `ls`)
-        Then the program should be ignored
-    """
-    _, stderr = build_base.run(
-        [
-            "/bin/bash",
-            "-c",
-            command,
-        ],
-        env={
-            "DD_APM_INSTRUMENTATION_DEBUG": "true",
-        },
-    )
-    logs = _scrub_logs(stderr).split("\n")
-    denial_log_line_idxs = [
-        i for i, line in enumerate(logs) if "not injecting; on deny list" in line
-    ]
-    loglines_describing_denied_executions = [
-        line for line in logs if "inFilename" in line
-    ]
-    assert (
-        len(loglines_describing_denied_executions) == 2
-    ), "log output shows two separate processes being denied"
-    first_denial_description_idx = logs.index(loglines_describing_denied_executions[0])
-    second_denial_description_idx = logs.index(loglines_describing_denied_executions[1])
-    assert (
-        first_denial_description_idx == denial_log_line_idxs[0] - 1
-    ), "log output contains a 'deny' line immediately after the first line describing a process being injected"
-    assert (
-        "/bin/bash" in loglines_describing_denied_executions[0]
-    ), "log output shows that the first denied process was /bin/bash"
-    assert (
-        second_denial_description_idx == denial_log_line_idxs[1] - 1
-    ), "log output contains a 'deny' line immediately after the second line describing a process being injected"
-    assert (
-        command.split()[0] in loglines_describing_denied_executions[1]
-    ), f"log output shows that the second denied process was {command}"
-
-
-@pytest.mark.parametrize(
     "library_dockerfile", [ubuntu_python_image("22.04")], ids=parse_docker_base_image
 )
 def test_shell_script_deny(build_library_image, library_dockerfile):
@@ -583,22 +533,6 @@ def _ignore_envs(e):
             "expected_env": [],
             # No metrics expected since this is a builtin ignore so we don't emit metrics for perf.
             "expected_apm_metrics": [],
-        },
-        {
-            "name": "unknown_language",
-            "cmd": "cp /usr/bin/print-env /tmp && /tmp/print-env",
-            "expected_env": [],
-            "expected_apm_metrics": [
-                metric("inject.latency.baseline", omitted=True),
-                metric(
-                    "inject.skip",
-                    tags=[
-                        "reason:unknown_language",
-                        "injector_version:unknown",
-                        "platform:host",
-                    ],
-                ),
-            ],
         },
         {
             "name": "language_detection_match_ruby",

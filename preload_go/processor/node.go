@@ -34,11 +34,6 @@ func (Node) Name() string {
 	return "nodejs"
 }
 
-func (n Node) Match(_ string) bool {
-	// match done in C
-	return true
-}
-
 func (n Node) Ignore(args []string, envs []string) IgnoreType {
 	logger := n.Config.Logger
 	// check package.json, see if it has dd-trace in it.

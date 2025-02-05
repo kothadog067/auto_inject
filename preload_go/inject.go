@@ -83,7 +83,7 @@ func InjectCmd(process inject.Process, cfg InjectionConfig, logger *zap.Logger, 
 		DebRpmPackagePath:    common.DebRPMLibraryPath,
 		Logger:               logger,
 	}
-	cle := NewCommandLineEvaluator(injectConfig, cmdlineLanguage)
+	cle, langMatched := NewCommandLineEvaluator(injectConfig, cmdlineLanguage)
 
 	switch decision {
 	case configurablepolicies.Default:
@@ -94,13 +94,16 @@ func InjectCmd(process inject.Process, cfg InjectionConfig, logger *zap.Logger, 
 			zap.Strings("envs", security.FilterEnvs(process.Envs)),
 		)
 		// check to see if the inFilename is on the deny list
-		if denied, outputEnvs := processDenied(logger, cle, process); denied {
+		if denied, outputEnvs := processDenied(logger, langMatched, process); denied {
 			return writeProcessOutput(processOutputWriter, outputEnvs, outputWritten)
 		}
 	case configurablepolicies.Deny:
 		return writeProcessOutput(processOutputWriter, nil, outputWritten)
 	case configurablepolicies.Allow:
 		cle.IC.ShortcutDefaultDenyLists = true
+	}
+	if !langMatched {
+		return writeProcessOutput(processOutputWriter, nil, outputWritten)
 	}
 
 	updates, err := cle.Process(ctx, process, cfg.LibraryConfig)
@@ -133,11 +136,11 @@ func InjectCmd(process inject.Process, cfg InjectionConfig, logger *zap.Logger, 
 	return nil
 }
 
-func processDenied(logger *zap.Logger, cle CommandLineEvaluator, process inject.Process) (bool, []env.Var) {
+func processDenied(logger *zap.Logger, langMatched bool, process inject.Process) (bool, []env.Var) {
 	if overrideAndForceInjection(process.Envs) {
 		return false, nil
 	}
-	denyInfo := Deny(cle, process.FileName, process.Args)
+	denyInfo := Deny(langMatched, process.FileName, process.Args)
 	if !denyInfo.Deny {
 		return false, nil
 	}
