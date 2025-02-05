@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/user"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -81,7 +83,8 @@ func getProcInfos(logger *zap.Logger, pid int, startOffset, clkTck int64) (procI
 	if err != nil {
 		return
 	}
-	procInfo.CommandLine = parseNullSeparatedList(rawCmdLine)
+	procInfo.CommandLine = scrubSecrets(logger, parseNullSeparatedList(rawCmdLine))
+
 	var stats []string
 	stats, err = getStats(pid)
 	if err != nil {
@@ -178,6 +181,56 @@ func bestEffortParentID() (uint64, error) {
 	return uint64(gppid), nil
 }
 
+const UnixDomainSocketPath = "/var/run/datadog/apm.socket"
+
+func agentURLFromEnv(logger *zap.Logger) *url.URL {
+	if agentURL := os.Getenv("DD_TRACE_AGENT_URL"); agentURL != "" {
+		logger.Debug("url", zap.String("url", agentURL))
+		u, err := url.Parse(agentURL)
+		if err != nil {
+			logger.Warn("Failed to parse DD_TRACE_AGENT_URL", zap.Error(err))
+		} else {
+			switch u.Scheme {
+			case "unix", "http", "https":
+				return u
+			default:
+				logger.Warn("Unsupported protocol in Agent URL. Must be one of: http, https, unix.",
+					zap.String("protocol", u.Scheme),
+					zap.String("url", agentURL))
+			}
+		}
+	}
+
+	host, providedHost := os.LookupEnv("DD_AGENT_HOST")
+	port, providedPort := os.LookupEnv("DD_TRACE_AGENT_PORT")
+	if host == "" {
+		// We treat set but empty the same as unset
+		providedHost = false
+		host = "localhost"
+	}
+	if port == "" {
+		// We treat set but empty the same as unset
+		providedPort = false
+		port = "8126"
+	}
+	httpURL := &url.URL{
+		Scheme: "http",
+		Host:   net.JoinHostPort(host, port),
+	}
+	if providedHost || providedPort {
+		return httpURL
+	}
+
+	if _, err := os.Stat(UnixDomainSocketPath); err == nil {
+		return &url.URL{
+			Scheme: "unix",
+			Path:   UnixDomainSocketPath,
+		}
+	}
+
+	return httpURL
+}
+
 func TraceCmd(args []string, logger *zap.Logger) error {
 	logger.Debug("env", zap.Any("env", security.FilterEnvs(os.Environ())))
 	traceId, err := getUint64FromEnv("DD_TRACE_ID")
@@ -209,7 +262,7 @@ func TraceCmd(args []string, logger *zap.Logger) error {
 		TraceID:  traceId,
 		ParentID: parentId,
 		SpanID:   uint64(procInfo.Pid),
-		Service:  procInfo.FileName,
+		Service:  "process_tracing",
 		Name:     procInfo.FileName,
 		Resource: procInfo.FileName,
 		Start:    procInfo.StartTimeNs,
@@ -272,4 +325,125 @@ func sendToUnixSocket(socketPath string, traceBytes []byte) error {
 	}
 	defer resp.Body.Close()
 	return nil
+}
+
+func scrubSecrets(logger *zap.Logger, commandLine []string) []string {
+	patterns := CompileStringsToRegex(logger, defaultSensitiveWords)
+
+	newCmdline := commandLine
+	rawCmdline := strings.Join(commandLine, " ")
+	lowerCaseCmdline := strings.ToLower(rawCmdline)
+
+	changed := false
+	for _, pattern := range patterns {
+		// fast check with direct pattern
+		if !strings.Contains(lowerCaseCmdline, pattern.FastCheck) {
+			continue
+		}
+
+		if pattern.Re.MatchString(rawCmdline) {
+			changed = true
+			rawCmdline = pattern.Re.ReplaceAllString(rawCmdline, "${key}${delimiter}********")
+		}
+	}
+
+	if changed {
+		newCmdline = strings.Split(rawCmdline, " ")
+	}
+	return newCmdline
+}
+
+// Below code is copied from datadog process-agent
+var (
+	defaultSensitiveWords = []string{
+		"*password*", "*passwd*", "*mysql_pwd*",
+		"*access_token*", "*auth_token*", "*token*",
+		"*api_key*", "*apikey*",
+		"*secret*", "*credentials*", "stripetoken",
+	}
+
+	forbiddenSymbolsRegex = "[^a-zA-Z0-9_*]"
+)
+
+type DataScrubberPattern struct {
+	FastCheck string
+	Re        *regexp.Regexp
+}
+
+// CompileStringsToRegex compile each word in the slice into a regex pattern to match
+// against the cmdline arguments
+// The word must contain only word characters ([a-zA-z0-9_]) or wildcards *
+func CompileStringsToRegex(logger *zap.Logger, words []string) []DataScrubberPattern {
+	compiledRegexps := make([]DataScrubberPattern, 0, len(words))
+
+	// forbiddenSymbolsRegex defined in `data_scrubber_<platform>.go` because it's platform dependent
+	forbiddenSymbols := regexp.MustCompile(forbiddenSymbolsRegex)
+
+	for _, word := range words {
+		if forbiddenSymbols.MatchString(word) {
+			logger.Warn(fmt.Sprintf("data scrubber: %s skipped. The sensitive word must "+
+				"contain only alphanumeric characters, underscores or wildcards ('*')", word))
+			continue
+		}
+
+		if word == "*" {
+			logger.Warn("data scrubber: ignoring wildcard-only ('*') sensitive word as it is not supported")
+			continue
+		}
+
+		originalRunes := []rune(word)
+		var enhancedWord bytes.Buffer
+		valid := true
+		for i, rune := range originalRunes {
+			if rune == '*' {
+				if i == len(originalRunes)-1 {
+					enhancedWord.WriteString("[^ =:]*")
+				} else if originalRunes[i+1] == '*' {
+					logger.Warn(fmt.Sprintf("data scrubber: %s skipped. The sensitive word "+
+						"must not contain two consecutives '*'", word))
+					valid = false
+					break
+				} else {
+					enhancedWord.WriteString("[^\\s=:$/]*")
+				}
+			} else {
+				enhancedWord.WriteString(string(rune))
+			}
+		}
+
+		if !valid {
+			continue
+		}
+
+		pattern := "(?P<key>( +| -{1,2})(?i)" + enhancedWord.String() + ")(?P<delimiter> +|=|:)(?P<value>(\"([^\"]*)\")|('([^']*)')|[^\\s]*)"
+		r, err := regexp.Compile(pattern)
+		if err == nil {
+			compiledRegexps = append(compiledRegexps, DataScrubberPattern{
+				FastCheck: wordToFastChecker(word),
+				Re:        r,
+			})
+		} else {
+			logger.Warn(fmt.Sprintf("data scrubber: %s skipped. It couldn't be compiled into a regex expression", word))
+		}
+	}
+
+	return compiledRegexps
+}
+
+// wordToFastChecker returns a string that can be used to do a first fast lookup before doing the full
+// regex search
+// for example `wordToFastChecker("*aa*bbb*") = "bbb"`
+// if no string is found, it returns ""
+func wordToFastChecker(word string) string {
+	bestLen := 0
+	best := ""
+
+	for _, sub := range strings.Split(word, "*") {
+		if len(sub) > bestLen {
+			bestLen = len(sub)
+			best = sub
+		}
+	}
+
+	return strings.ToLower(best)
 }
