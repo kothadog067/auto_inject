@@ -149,11 +149,6 @@ static int is_environ_original_envp(void) {
   return environ_p > fp && environ_p - fp < MAX_ENVP_STACK_DIFFERENCE;
 }
 
-static int is_trace_enabled(void) {
-  const char *enabled_env = getenv("DD_TRACE_PROCESS");
-  return enabled_env != NULL && !is_falsy(enabled_env);
-}
-
 static void populate_args(ctx_t *ctx) {
   /**
    * According to the
@@ -234,6 +229,11 @@ static int is_debug(void) {
 static int is_enabled(void) {
   const char *enabled_env = getenv("DD_INSTRUMENT_SERVICE_WITH_APM");
   return enabled_env == NULL || !is_falsy(enabled_env);
+}
+
+static int is_trace_enabled(void) {
+  const char *enabled_env = getenv("DD_TRACE_PROCESS");
+  return enabled_env != NULL && !is_falsy(enabled_env);
 }
 
 static void setup_child_process_std_fds(ctx_t *ctx, int stdout_pipes[2]) {
