@@ -1,0 +1,9 @@
+---
+features:
+  - |
+    Add the `DD_NODEJS_EXPERIMENTAL_ESM` environment variable to
+    enable tracer injection using an ES module.
+issues:
+  - |
+    Restore the default behavior of injecting the tracer using the
+    `--require` option.

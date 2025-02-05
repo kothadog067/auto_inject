@@ -18,7 +18,7 @@ then
 fi
 
 # Check if they added a new file to releasenotes/notes
-if git diff --name-only --diff-filter=A "origin/${BASE_REF}" | grep releasenotes/notes;
+if git diff --name-only --diff-filter=A "origin/${BASE_REF}" | grep '^releasenotes/notes';
 then
     echo "New release note found, success"
     exit 0

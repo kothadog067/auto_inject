@@ -1,25 +1,29 @@
 package preload_go
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
-	"strings"
 	"sync/atomic"
 
 	"go.uber.org/zap"
 
-	"github.com/datadog/preload_go/libraryrequirements"
+	"github.com/hashicorp/go-version"
+
+	"github.com/datadog/preload_go/common"
+	"github.com/datadog/preload_go/configurablepolicies"
+	"github.com/datadog/preload_go/env"
+	"github.com/datadog/preload_go/inject"
+	"github.com/datadog/preload_go/processor"
 	"github.com/datadog/preload_go/security"
+	"github.com/datadog/preload_go/telemetry"
 )
 
-func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool) error {
+func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool, libcVersion string, language string, languageVersion string) error {
 	ppid := os.Getppid()
 	parentCmd, err := GetParentCmd(ppid)
 	if err != nil {
@@ -33,85 +37,84 @@ func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWrit
 	if err != nil {
 		return fmt.Errorf("failed to get parent envs: %w", err)
 	}
-	libc, err := GetLibcVersion(ppid)
-	if err != nil {
-		return fmt.Errorf("failed to get libc version: %w", err)
+	libc := inject.LibCFromString(libcVersion)
+	var cmdlineLanguage inject.CmdlineLanguage
+	version, err := version.NewVersion(languageVersion)
+	if err == nil {
+		cmdlineLanguage = inject.CmdlineLanguage{Language: language, Version: version}
+	} else {
+		cmdlineLanguage = inject.CmdlineLanguage{Language: language}
 	}
 
-	return InjectCmd(Process{
-		libc: libc,
-		cmd:  parentCmd,
-		args: parentArgs,
-		envs: parentEnvs,
-	}, cfg, logger, outputWritten)
+	return InjectCmd(inject.Process{
+		Libc:            libc,
+		FileName:        parentCmd,
+		Args:            parentArgs,
+		Envs:            parentEnvs,
+		CmdlineLanguage: cmdlineLanguage,
+	}, cfg, logger, outputWritten, cmdlineLanguage)
 }
 
-type Process struct {
-	libc libraryrequirements.LibC
-	cmd  string
-	args []string
-	envs []string
-}
-
-func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool) error {
+func InjectCmd(process inject.Process, cfg InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool, cmdlineLanguage inject.CmdlineLanguage) error {
 	ctx := context.Background()
 	processOutputWriter := os.Stdout
-	if process.cmd == "" {
+	if process.FileName == "" {
 		return fmt.Errorf("invalid empty cmd")
 	}
 
-	logger.Debug("arguments", zap.String("inFilename", process.cmd), zap.String("libc", string(process.libc)), zap.Strings("envs", security.FilterEnvs(process.envs)))
-	// check to see if the inFilename is on the deny list
-	if Deny(process.cmd, process.args) {
-		logger.Debug("not injecting; on deny list")
-		// write output file and exit
-		err := writeProcessOutput(processOutputWriter, nil, outputWritten)
+	decision := configurablepolicies.Default
+	policies, err := configurablepolicies.ReadPolicies()
+	if err != nil {
+		logger.Error("failed to read enablement rules", zap.Error(err))
+	} else {
+		decision, err = configurablepolicies.MatchPolicies(policies, &configurablepolicies.ProcessProperties{
+			Exe:  process.FileName,
+			Args: process.Args,
+		})
 		if err != nil {
-			return fmt.Errorf("error when writing file: %w", err)
+			logger.Error("failed to enablement match rules", zap.Error(err))
 		}
-		return nil
 	}
 
-	// check to see if the inFilename and args comply with the user deny list patterns
-	if UserIgnoredProcesses(logger, process.cmd, cfg.IgnoredProcesses) {
-		logger.Debug("not injecting; on user deny list")
-		// write output file and exit
-		err := writeProcessOutput(processOutputWriter, nil, outputWritten)
-		if err != nil {
-			return fmt.Errorf("error when writing file: %w", err)
-		}
-		return nil
-	}
-
-	injectConfig := InjectConfig{
-		TelemetryURL:         agentURLFromEnv(logger),
+	injectConfig := inject.Config{
 		ImmediateTelemetry:   false,
-		Platform:             PlatformFromEnv(),
-		IgnoredArguments:     cfg.IgnoredArguments,
-		InstallerPackagePath: DatadogInstallerBase,
-		DebRpmPackagePath:    DebRPMLibraryPath,
+		Platform:             telemetry.PlatformFromEnv(),
+		InstallerPackagePath: common.DatadogInstallerBase,
+		DebRpmPackagePath:    common.DebRPMLibraryPath,
+		Logger:               logger,
+	}
+	cle, langMatched := NewCommandLineEvaluator(injectConfig, cmdlineLanguage)
+
+	switch decision {
+	case configurablepolicies.Default:
+		logger.Debug("arguments",
+			zap.String("inFilename", process.FileName),
+			zap.String("libc", string(process.Libc)),
+			zap.Strings("args", process.Args),
+			zap.Strings("envs", security.FilterEnvs(process.Envs)),
+		)
+		// check to see if the inFilename is on the deny list
+		if denied, outputEnvs := processDenied(logger, langMatched, process); denied {
+			return writeProcessOutput(processOutputWriter, outputEnvs, outputWritten)
+		}
+	case configurablepolicies.Deny:
+		return writeProcessOutput(processOutputWriter, nil, outputWritten)
+	case configurablepolicies.Allow:
+		cle.IC.ShortcutDefaultDenyLists = true
+	}
+	if !langMatched {
+		return writeProcessOutput(processOutputWriter, nil, outputWritten)
 	}
 
-	cle := NewCommandLineEvaluator(logger, injectConfig)
+	updates, err := cle.Process(ctx, process, cfg.LibraryConfig)
 
-	p := Processor{
-		Logger: logger,
-		Config: cfg.LibraryConfig,
-		CLE:    cle,
-		ConfigPropsFinder: USMConfigPropsFinder{
-			Logger:            logger,
-			Env:               cfg.Env,
-			GenerateDDService: cfg.GenerateDDService,
-		},
-	}
-	updates, err := p.Parser(ctx, ProcessInfo{Libc: process.libc, FileName: process.cmd, Args: process.args, Envs: process.envs})
 	defer func() {
 		if updates.SendTelemetry != nil {
 			updates.SendTelemetry()
 		}
 	}()
 	if err != nil {
-		if e := (IgnoreError{}); errors.As(err, &e) {
+		if e := (processor.IgnoreError{}); errors.As(err, &e) {
 			logger.Debug("skipping", zap.Error(err))
 		} else {
 			logger.Error("error when parsing", zap.Error(err))
@@ -123,7 +126,7 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 		}
 		return fmt.Errorf("error when parsing: %v", err)
 	}
-	logger.Debug("results", zap.Strings("envs", security.FilterEnvs(EnvVarsToString(updates.EnvsToUpdate))))
+	logger.Debug("results", zap.Strings("envs", security.FilterEnvs(env.ToString(updates.EnvsToUpdate))))
 
 	// write output file
 	err = writeProcessOutput(processOutputWriter, updates.EnvsToUpdate, outputWritten)
@@ -133,7 +136,26 @@ func InjectCmd(process Process, cfg InjectionConfig, logger *zap.Logger, outputW
 	return nil
 }
 
-func encodeEnvVars(envVars []EnvVar) []byte {
+func processDenied(logger *zap.Logger, langMatched bool, process inject.Process) (bool, []env.Var) {
+	if overrideAndForceInjection(process.Envs) {
+		return false, nil
+	}
+	denyInfo := Deny(langMatched, process.FileName, process.Args)
+	if !denyInfo.Deny {
+		return false, nil
+	}
+	logger.Debug("not injecting; on deny list", zap.String("reason", string(denyInfo.Reason)), zap.String("match", denyInfo.Match))
+	var injectedEnvVariables []env.Var
+	if denyInfo.BlockChildren {
+		injectedEnvVariables = append(injectedEnvVariables, env.Var{
+			Key:   "DD_INSTRUMENT_SERVICE_WITH_APM",
+			Value: "false",
+		})
+	}
+	return true, injectedEnvVariables
+}
+
+func encodeEnvVars(envVars []env.Var) []byte {
 	output := []byte{}
 	output = encodeLength(output, len(envVars))
 	for _, envVar := range envVars {
@@ -155,7 +177,7 @@ func encodeLength(buf []byte, len int) []byte {
 	return binary.BigEndian.AppendUint64(buf, uint64(len))
 }
 
-func writeProcessOutput(w io.Writer, envs []EnvVar, outputWritten *atomic.Bool) error {
+func writeProcessOutput(w io.Writer, envs []env.Var, outputWritten *atomic.Bool) error {
 	output := encodeEnvVars(envs)
 	_, err := w.Write(output)
 	if err != nil {
@@ -163,35 +185,6 @@ func writeProcessOutput(w io.Writer, envs []EnvVar, outputWritten *atomic.Bool) 
 	}
 	outputWritten.Store(true)
 	return nil
-}
-
-func getLibcVersion(fs fs.FS, ppid int) (libraryrequirements.LibC, error) {
-	f, err := fs.Open(fmt.Sprintf("proc/%d/maps", ppid))
-	if err != nil {
-		return "", err
-	}
-	defer f.Close()
-	scanner := bufio.NewScanner(f)
-	for scanner.Scan() {
-		line := scanner.Text()
-		if strings.Contains(line, "libc.so.6") || strings.Contains(line, "/libc-2.") || strings.Contains(line, "linux-gnu/libc") {
-			// TODO: properly get the glibc version
-			// It's hard to do without performance consequences, but the version is written as a string inside the file.
-			// We could read it and cache the result on disk for subsequent runs.
-			// Hardcoding to 2.17 is a good enough solution for now, as it's the default libc of the oldest supported OS
-			// (CentOS 7) and as the only language depending on it, PHP, requires at least glibc 2.17.
-			return libraryrequirements.LibC("glibc:2.17"), nil
-		}
-	}
-	if err := scanner.Err(); err != nil {
-		return "", err
-	}
-	return libraryrequirements.LibC("musl:"), nil // Default to musl
-
-}
-
-func GetLibcVersion(ppid int) (libraryrequirements.LibC, error) {
-	return getLibcVersion(os.DirFS("/"), ppid)
 }
 
 func GetParentCmd(ppid int) (string, error) {

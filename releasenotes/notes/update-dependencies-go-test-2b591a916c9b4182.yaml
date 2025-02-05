@@ -1,0 +1,4 @@
+---
+security:
+  - |
+    - Updates go dependencies docker/docker to v24 golang.org/x/sys to 0.28.

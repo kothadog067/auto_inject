@@ -1,0 +1,45 @@
+syntax = "proto3";
+
+enum Match {
+  MatchUnknown = 0;
+  Exact = 1;
+  Prefix = 2;
+}
+
+message BytesList {
+  repeated bytes entry = 1;
+}
+
+message Property {
+  oneof property {
+    bytes Executable = 1;
+    BytesList CommandLine = 2;
+  }
+}
+
+message ProcessMatcher {
+  Property property = 1;
+  Match match = 2;
+}
+
+message ProcessMatcherList {
+  repeated ProcessMatcher match = 1;
+}
+
+message V1Policies {
+  bool instrument_default_supported_processes = 1;
+  ProcessMatcherList instrument = 2;
+  ProcessMatcherList deny = 3;
+}
+
+enum Version {
+  UnknownVersion = 0;
+  VersionV1 = 1;
+}
+
+message Policies {
+  Version version = 1;
+  oneof policies {
+    V1Policies v1_policies = 2;
+  }
+}

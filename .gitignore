@@ -6,7 +6,6 @@ launcher.iml
 *.class
 *.so
 ddog
-inject
 packaging/generated
 *.rpm
 *.deb
@@ -15,3 +14,4 @@ target
 .venv
 *.pyc
 /venv
+src/tests/test_bin

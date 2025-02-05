@@ -1,13 +1,12 @@
-aiohttp==3.9.3
+aiohttp==3.10.2
 aiosignal==1.3.1
 attrs==23.2.0
 black==24.1.1
 certifi==2024.2.2
 charset-normalizer==3.3.2
 click==8.1.7
-ddapm-test-agent @ git+https://github.com/Datadog/dd-apm-test-agent@f5759876a48fba618659ce45fe7f812dd525eb4b
+ddapm-test-agent==1.20.0
 ddsketch==2.0.4
-docker==7.0.0
 execnet==2.0.2
 frozenlist==1.4.1
 idna==3.6
@@ -28,4 +27,5 @@ six==1.16.0
 typing_extensions==4.9.0
 urllib3==2.2.0
 yarl==1.9.4
+httpx==0.27.2
 ruff==0.6.4

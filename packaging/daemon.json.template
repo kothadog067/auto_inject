@@ -1,9 +1,0 @@
-{
-  "default-runtime": "dd-shim",
-  "runtimes": {
-    "dd-shim": {
-      "path": "BINARY_INSTALL_PATH_PLACEHOLDER/auto_inject_runc"
-    }
-  }
-}
-

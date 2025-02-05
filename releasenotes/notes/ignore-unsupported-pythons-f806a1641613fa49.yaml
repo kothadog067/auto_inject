@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    The injector will not explicitly ignore unsupported Python binaries by name, e.g. ``/usr/bin/python2.7``.
+    The currently supported Python versions are 3.7+

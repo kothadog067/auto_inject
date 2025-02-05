@@ -1,8 +1,5 @@
 {
-  "type": [
-    "object",
-    "null"
-  ],
+  "type": "object",
   "properties": {
     "version": {
       "type": "integer",
@@ -22,7 +19,7 @@
             "$ref": "#/$defs/string1"
           },
           "os": {
-            "$ref": "#/$defs/string2"
+            "$ref": "#/$defs/os"
           },
           "cmds": {
             "$ref": "#/$defs/arrayOfString"
@@ -42,30 +39,26 @@
         ]
       }
     },
-    "host": {
+    "native_deps": {
       "type": "object",
       "properties": {
-        "windows": {
-          "$ref": "#/$defs/windows"
+        "glibc": {
+          "$ref": "#/$defs/arrayOfGlibc"
         },
-        "linux": {
-          "$ref": "#/$defs/linux"
-        },
-        "macos": {
-          "$ref": "#/$defs/macos"
+        "musl": {
+          "$ref": "#/$defs/arrayOfMusl"
         }
       },
       "required": [
-        "windows",
-        "linux",
-        "macos"
+        "glibc",
+        "musl"
       ]
     }
   },
   "required": [
     "version",
     "deny",
-    "host"
+    "native_deps"
   ],
   "title": "requirements",
   "description": "The requirements JSON, as defined in the specification",
@@ -82,10 +75,12 @@
       ],
       "description": "An optional description of the rule. For JSON maintainer purposes only"
     },
-    "string2": {
-      "type": [
-        "string",
-        "null"
+    "os": {
+      "enum": [
+        "windows",
+        "linux",
+        "darwin",
+        null
       ],
       "description": "If specified, the deny object only applies on the specified os. null means it applies to all"
     },
@@ -147,139 +142,92 @@
       },
       "description": "An optional hashmap of environment variables to compare against the command. If ALL the variables match, the envars property is a match"
     },
-    "windows": {
-      "type": "object",
-      "properties": {
-        "x64": {
-          "$ref": "#/$defs/windowsArch"
+    "arrayOfGlibc": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "supported": {
+            "$ref": "#/$defs/boolean"
+          },
+          "arch": {
+            "$ref": "#/$defs/arch"
+          },
+          "description": {
+            "$ref": "#/$defs/string2"
+          },
+          "min": {
+            "$ref": "#/$defs/string3"
+          }
         },
-        "x86": {
-          "$ref": "#/$defs/windowsArch"
-        },
-        "arm64": {
-          "$ref": "#/$defs/windowsArch"
-        }
+        "required": [
+          "supported",
+          "arch"
+        ],
+        "description": "Specifies support for glibc on linux for various processor architectures"
       },
-      "required": [
-        "x64",
-        "x86",
-        "arm64"
-      ]
-    },
-    "windowsArch": {
-      "type": "object",
-      "properties": {
-        "supported": {
-          "$ref": "#/$defs/boolean"
-        }
-      },
-      "required": [
-        "supported"
-      ]
+      "description": "Specifies support for glibc on linux for various processor architectures"
     },
     "boolean": {
       "type": "boolean",
-      "description": "If true, injection is supported on this architecture. If false, injection will never be attempted"
+      "description": "If false, injection for this libc will never be attempted on the given architecture"
     },
-    "linux": {
-      "type": "object",
-      "properties": {
-        "x64": {
-          "$ref": "#/$defs/linuxArch"
-        },
-        "x86": {
-          "$ref": "#/$defs/linuxArch"
-        },
-        "arm64": {
-          "$ref": "#/$defs/linuxArch"
-        }
-      },
-      "required": [
-        "x64",
+    "arch": {
+      "enum": [
         "x86",
-        "arm64"
-      ]
+        "x64",
+        "arm",
+        "arm64",
+        "loong64",
+        "mips",
+        "mips64",
+        "mips64le",
+        "mipsle",
+        "ppc64",
+        "ppc64le",
+        "riscv64",
+        "s390x",
+        "sparc64"
+      ],
+      "description": "The architecture for which this requirement/support applies. Must be one of x86, x64, arm, arm64, loong64, mips, mips64, mips64le, mipsle, ppc64, ppc64le, riscv64, s390x, sparc64"
     },
-    "linuxArch": {
-      "type": "object",
-      "properties": {
-        "supported": {
-          "$ref": "#/$defs/boolean"
-        },
-        "glibc": {
-          "$ref": "#/$defs/libc"
-        },
-        "musl": {
-          "$ref": "#/$defs/libc"
-        }
-      },
-      "required": [
-        "supported",
-        "glibc",
-        "musl"
-      ]
-    },
-    "libc": {
-      "type": "object",
-      "properties": {
-        "supported": {
-          "$ref": "#/$defs/boolean1"
-        },
-        "description": {
-          "$ref": "#/$defs/string3"
-        },
-        "min": {
-          "$ref": "#/$defs/string4"
-        }
-      },
-      "required": [
-        "supported"
-      ]
-    },
-    "boolean1": {
-      "type": "boolean",
-      "description": "If false, injection for this libc will never be attempted on the given platform and architecture"
-    },
-    "string3": {
+    "string2": {
       "type": [
         "string",
         "null"
       ],
       "description": "An optional description of the requirement. For JSON maintainer purposes only"
     },
-    "string4": {
+    "string3": {
       "type": [
         "string",
         "null"
       ],
       "pattern": "^\\d\u002B\\.\\d\u002B(\\.\\d\u002B)?$",
-      "description": "The minimum version of the libc required for injection to be attempted. Ignored if supported is false, If null or missing, no minimum version is required"
+      "description": "The minimum version of glibc required for injection to be attempted. Ignored if supported is false, If null or missing, no minimum version is required"
     },
-    "macos": {
-      "type": "object",
-      "properties": {
-        "x64": {
-          "$ref": "#/$defs/macosArch"
+    "arrayOfMusl": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "supported": {
+            "$ref": "#/$defs/boolean"
+          },
+          "arch": {
+            "$ref": "#/$defs/arch"
+          },
+          "description": {
+            "$ref": "#/$defs/string2"
+          }
         },
-        "arm64": {
-          "$ref": "#/$defs/macosArch"
-        }
+        "required": [
+          "supported",
+          "arch"
+        ],
+        "description": "Specifies support for musl on linux for various processor architectures"
       },
-      "required": [
-        "x64",
-        "arm64"
-      ]
-    },
-    "macosArch": {
-      "type": "object",
-      "properties": {
-        "supported": {
-          "$ref": "#/$defs/boolean"
-        }
-      },
-      "required": [
-        "supported"
-      ]
+      "description": "Specifies support for musl on linux for various processor architectures"
     }
   }
 }

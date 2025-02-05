@@ -1,0 +1,4 @@
+---
+features:
+  - |
+    Update the shell-based denylist to restore HBase and Hive entries.

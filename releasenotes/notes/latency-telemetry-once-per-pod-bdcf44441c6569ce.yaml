@@ -1,0 +1,5 @@
+---
+fixes:
+  - |
+    Sends latency telemetry once per pod when a lockfile mechanism is available
+    instead of once per process.

@@ -1,0 +1,4 @@
+---
+fixes:
+  - |
+    Default service naming for Docker is no longer handled by the injector. Default naming is now managed by the tracing library.

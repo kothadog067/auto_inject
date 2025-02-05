@@ -1,0 +1,4 @@
+---
+features:
+  - |
+    Detect the PHP (major) version in the preload library.

@@ -4,27 +4,21 @@ import (
 	"bufio"
 	"fmt"
 	"os"
-	"strconv"
-	"strings"
 	"sync/atomic"
 	"time"
 
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go"
+	"github.com/datadog/preload_go/common"
+	"github.com/datadog/preload_go/configurablepolicies"
+	"github.com/datadog/preload_go/forwarder"
+	"github.com/datadog/preload_go/telemetry"
 )
 
 const (
-	debug             = "DD_APM_INSTRUMENTATION_DEBUG"
-	outputPaths       = "DD_APM_INSTRUMENTATION_OUTPUT_PATHS"
-	ignoredProcesses  = "DD_IGNORED_PROCESSES"
-	javaIgnoredArgs   = "DD_JAVA_IGNORED_ARGS"
-	dotnetIgnoredArgs = "DD_DOTNET_IGNORED_ARGS"
-	nodeIgnoredArgs   = "DD_NODE_IGNORED_ARGS"
-	rubyIgnoredArgs   = "DD_RUBY_IGNORED_ARGS"
-	pythonIgnoredArgs = "DD_PYTHON_IGNORED_ARGS"
-	phpIgnoredArgs    = "DD_PHP_IGNORED_ARGS"
-	generateDDService = "DD_GENERATE_DD_SERVICE"
+	debug       = "DD_APM_INSTRUMENTATION_DEBUG"
+	outputPaths = "DD_APM_INSTRUMENTATION_OUTPUT_PATHS"
 )
 
 const processMaxRunTime = time.Second * 1
@@ -34,6 +28,14 @@ const processMaxRunTime = time.Second * 1
 // of the range are taken.
 const cmdTimeoutExitCode = 52
 
+type SubCommand string
+
+const (
+	Inject            SubCommand = "inject"
+	LibraryEntrypoint SubCommand = "library_entrypoint"
+	ApplyConfig       SubCommand = "apply-config"
+)
+
 //go:generate go run ../deny_builder
 
 func main() {
@@ -41,19 +43,7 @@ func main() {
 		exitCode int
 		logger   *zap.Logger
 	)
-
-	outputWritten := &atomic.Bool{}
-	go func() {
-		// Inconditionnaly exit after running in order to not block new processes from spawning
-		time.Sleep(processMaxRunTime)
-		if outputWritten.Load() {
-			os.Exit(cmdTimeoutExitCode)
-		} else {
-			os.Exit(1)
-		}
-	}()
-
-	defer os.Exit(exitCode) // runs last
+	defer func() { os.Exit(exitCode) }() // runs last
 	defer func() {
 		if err := recover(); err != nil {
 			exitCode = 1
@@ -65,45 +55,31 @@ func main() {
 		}
 	}()
 
+	if len(os.Args) < 2 {
+		logger.Error("should have at least 1 arg (subcommand); exiting")
+		exitCode = 1
+		return
+	}
+	cmd := SubCommand(os.Args[1])
+
+	outputWritten := &atomic.Bool{}
+	switch cmd {
+	case Inject, LibraryEntrypoint:
+		setupExitTimeout(outputWritten, processMaxRunTime)
+	}
+
 	cfg := preload_go.GetConfig("/etc/datadog-agent/inject/host_config.yaml")
 
 	// if the debug, output paths or ignored processes environment variables are set (most likely
 	// because we are running inside a docker container), override what's in the config.
 	if val, ok := os.LookupEnv(debug); ok {
-		if !preload_go.FalseFlags[val] {
+		if !common.FalseFlags[val] {
 			cfg.LogLevel = "debug"
 		}
 	}
 	if val, ok := os.LookupEnv(outputPaths); ok {
 		cfg.OutputPaths = []string{val}
 	}
-	if val, ok := os.LookupEnv(ignoredProcesses); ok {
-		cfg.IgnoredProcesses = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(javaIgnoredArgs); ok {
-		cfg.IgnoredArguments.Java = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(dotnetIgnoredArgs); ok {
-		cfg.IgnoredArguments.DotNet = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(nodeIgnoredArgs); ok {
-		cfg.IgnoredArguments.Node = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(rubyIgnoredArgs); ok {
-		cfg.IgnoredArguments.Ruby = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(pythonIgnoredArgs); ok {
-		cfg.IgnoredArguments.Python = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(phpIgnoredArgs); ok {
-		cfg.IgnoredArguments.PHP = strings.Split(val, ",")
-	}
-	if val, ok := os.LookupEnv(generateDDService); ok {
-		if generate, err := strconv.ParseBool(val); err == nil {
-			cfg.GenerateDDService = generate
-		}
-	}
-
 	logger, err := preload_go.ConfigureLogger(cfg)
 	if err != nil {
 		// logger isn't set up yet, just kill the process
@@ -121,24 +97,32 @@ func main() {
 	// load the legacy library configuration, if used
 	cfg.LibraryConfig = preload_go.GetLegacyLibraryConfig(logger)
 
-	if len(os.Args) < 2 {
-		logger.Error("should have at least 1 arg (subcommand); exiting")
-		exitCode = 1
-		return
-	}
-	cmd := os.Args[1]
 	switch cmd {
-	case "inject":
-		err = preload_go.InjectFromParentProcess(cfg, logger, outputWritten)
+	case Inject:
+		var language, version string
+
+		switch len(os.Args) {
+		case 4:
+			language = os.Args[3]
+		case 5:
+			language = os.Args[3]
+			version = os.Args[4]
+		default:
+			logger.Error("inject should have at least libc_version and language; exiting")
+			os.Exit(1)
+		}
+		libcVersion := os.Args[2]
+
+		err = preload_go.InjectFromParentProcess(cfg, logger, outputWritten, libcVersion, language, version)
 		if err != nil {
 			logger.Error("error injecting", zap.Error(err))
 			exitCode = 1
 		}
-	case "library_entrypoint":
+	case LibraryEntrypoint:
 		// If the executable name is library_entrypoint_forwarder then our job is to forward the given telemetry encoded in
 		// json and passed via arg[2] or stdin.
-		tc := preload_go.NewTelemetryClient(logger)
-		err = preload_go.HandleEntryPointTelemetry(logger, tc, os.Args, bufio.NewReader(os.Stdin))
+		tc := telemetry.NewDefaultClient(logger)
+		err = forwarder.HandleEntryPointTelemetry(logger, tc, os.Args, bufio.NewReader(os.Stdin))
 		if err != nil {
 			logger.Error("error handling entrypoint telemetry", zap.Error(err))
 			exitCode = 1
@@ -147,9 +131,26 @@ func main() {
 		err := preload_go.TraceCmd(os.Args, logger)
 		if err != nil {
 			logger.Error("error tracing processes", zap.Error(err))
+		}
+	case ApplyConfig:
+		err = configurablepolicies.CompilePolicies()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "error validating and applying the injection configuration: %v", err)
 			exitCode = 1
 		}
 	default:
-		logger.Error("unknown subcommand", zap.String("cmd", cmd))
+		logger.Error("unknown subcommand", zap.String("cmd", string(cmd)))
 	}
+}
+
+func setupExitTimeout(outputWritten *atomic.Bool, timeout time.Duration) {
+	go func() {
+		// Inconditionnaly exit after running in order to not block new processes from spawning
+		time.Sleep(timeout)
+		if outputWritten.Load() {
+			os.Exit(cmdTimeoutExitCode)
+		} else {
+			os.Exit(1)
+		}
+	}()
 }

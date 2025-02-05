@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    Add a new deny list for bash scripts.
+    This deny list will block all child process after blocking inejction of the bash script itself.

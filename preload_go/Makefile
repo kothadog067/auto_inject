@@ -1,28 +1,18 @@
 .DEFAULT_GOAL := build
 
+INJECT_VERSION ?= unknown
+INSTALL_PATH := $(if $(INSTALL_PATH),$(INSTALL_PATH),"/opt/datadog-packages/datadog-apm-inject/$(INJECT_VERSION)")
+GO_BUILD_OPTIONS := -ldflags="-X 'github.com/datadog/preload_go/common.BaseApmPath=$(INSTALL_PATH)' -X 'github.com/datadog/preload_go/telemetry.InjectorVersion=$(INJECT_VERSION)'"
+
 .PHONY: build generate vet test clean fmt
 
-build: build-go build-c
+build:
+	mkdir -p bin
+	CGO_ENABLED=0 go build $(GO_BUILD_OPTIONS) -o bin/process ./cmd/process
+	CGO_ENABLED=0 go build $(GO_BUILD_OPTIONS) -o bin/auto_inject_runc ./cmd/auto_inject_runc
 
-build-go: install generate test
-	./make.sh build_go
-
-build-go-linux-x64: install generate test
-	GOOS=linux GOARCH=amd64 ./make.sh build_go
-
-build-go-linux-arm64: install generate test
-	GOOS=linux GOARCH=arm64 ./make.sh build_go
-
-build-c:
-	./make.sh build_c
-
-test: generate fmt vet
+test:
 	go test ./... -cover
-
-test_minio:
-	./tests/scripts/start-minio.sh
-	go test -tags minio
-	./tests/scripts/stop-minio.sh
 
 vet:
 	go vet ./...
@@ -34,17 +24,13 @@ fmt:
 
 clean:
 	go clean
+	rm -rf bin
 
 generate:
-	go generate ./cmd/process
+	go generate ./...
+	make fmt
 
 install:
 	go install golang.org/x/tools/cmd/goimports@latest
 	go install honnef.co/go/tools/cmd/staticcheck@latest
-
-deny_list:
-	go run cmd/deny_builder/deny_list/main.go -file cmd/deny_builder/deny_list/deny.txt
-
-fmt_python:
-	ruff format ./..
-	ruff check ./..
+	go install github.com/matryer/moq@latest

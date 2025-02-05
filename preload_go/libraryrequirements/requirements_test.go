@@ -5,13 +5,73 @@ import (
 	"path/filepath"
 	"testing"
 
-	"go.uber.org/zap"
-
 	"github.com/google/uuid"
-
 	"github.com/hashicorp/go-version"
 	"github.com/stretchr/testify/assert"
+	"go.uber.org/zap"
+
+	"github.com/datadog/preload_go/inject"
 )
+
+type OSArch struct {
+	OS   string
+	Arch string
+}
+
+// based on https://pkg.go.dev/internal/platform#pkg-variables
+var AllOsArch = []OSArch{
+	{"aix", "ppc64"},
+	{"android", "386"},
+	{"android", "amd64"},
+	{"android", "arm"},
+	{"android", "arm64"},
+	{"darwin", "amd64"},
+	{"darwin", "arm64"},
+	{"dragonfly", "amd64"},
+	{"freebsd", "386"},
+	{"freebsd", "amd64"},
+	{"freebsd", "arm"},
+	{"freebsd", "arm64"},
+	{"freebsd", "riscv64"},
+	{"illumos", "amd64"},
+	{"ios", "amd64"},
+	{"ios", "arm64"},
+	{"js", "wasm"},
+	{"linux", "386"},
+	{"linux", "amd64"},
+	{"linux", "arm"},
+	{"linux", "arm64"},
+	{"linux", "loong64"},
+	{"linux", "mips"},
+	{"linux", "mips64"},
+	{"linux", "mips64le"},
+	{"linux", "mipsle"},
+	{"linux", "ppc64"},
+	{"linux", "ppc64le"},
+	{"linux", "riscv64"},
+	{"linux", "s390x"},
+	{"linux", "sparc64"},
+	{"netbsd", "386"},
+	{"netbsd", "amd64"},
+	{"netbsd", "arm"},
+	{"netbsd", "arm64"},
+	{"openbsd", "386"},
+	{"openbsd", "amd64"},
+	{"openbsd", "arm"},
+	{"openbsd", "arm64"},
+	{"openbsd", "mips64"},
+	{"openbsd", "ppc64"},
+	{"openbsd", "riscv64"},
+	{"plan9", "386"},
+	{"plan9", "amd64"},
+	{"plan9", "arm"},
+	{"solaris", "amd64"},
+	{"wasip1", "wasm"},
+	{"windows", "386"},
+	{"windows", "amd64"},
+	{"windows", "arm"},
+	{"windows", "arm64"},
+}
 
 func Test_ParseRequirements_Errors(t *testing.T) {
 	data := []struct {
@@ -57,7 +117,6 @@ func Test_ParseRequirements_Errors(t *testing.T) {
 
 func Test_ParseRequirements_Success(t *testing.T) {
 	glibc217, _ := version.NewVersion("2.17.0")
-	musl122, _ := version.NewVersion("1.2.2")
 	glibc223, _ := version.NewVersion("2.23")
 
 	data := []struct {
@@ -71,97 +130,71 @@ func Test_ParseRequirements_Success(t *testing.T) {
 			res:  Requirements{SchemaVersion: 1},
 		},
 		{
-			name: "Host Windows X64 supported",
-			json: `{ "version": 1, "host": { "windows": { "x64": { "supported":  true} } } }`,
+			name: "No native deps",
+			json: `{ "version": 1, "native_deps": { "glibc": [], "musl": [] } }`,
 			res: Requirements{
 				SchemaVersion: 1,
-				Host:          Host{Windows: WindowsHost{X64: ArchSupport{IsSupported: true}}},
+				NativeDeps:    NativeDeps{GlibcSupport: []GlibcSupport{}, MuslSupport: []MuslSupport{}},
 				DenyList:      nil,
 			},
 		},
 		{
-			name: "Host Windows And macOS supported",
-			json: `{ "version": 1, "host": { "windows": { "x64": { "supported":  true} }, "macos": { "arm64": { "supported":  true} } } }`,
+			name: "Host linux X64 no minimum glibc",
+			json: `{ "version": 1, "native_deps": { "glibc": [{ "arch": "x64", "supported":  true }] } }`,
 			res: Requirements{
 				SchemaVersion: 1,
-				Host: Host{
-					Windows: WindowsHost{X64: ArchSupport{IsSupported: true}},
-					MacOs:   MacOsHost{Arm64: ArchSupport{IsSupported: true}},
-				},
+				NativeDeps:    NativeDeps{GlibcSupport: []GlibcSupport{{Arch: "x64", IsSupported: true}}},
+				DenyList:      nil,
+			},
+		},
+		{
+			name: "Host linux X64 minimum and arm64 minimum glibc",
+			json: `{ "version": 1, "native_deps": { "glibc": [{ "arch": "x64", "supported":  true, "min": "2.17.0" }, { "arch": "arm64", "supported":  true, "min": "2.23" }] } }`,
+			res: Requirements{
+				SchemaVersion: 1,
+				NativeDeps: NativeDeps{GlibcSupport: []GlibcSupport{
+					{"x64", true, &RequiredVersion{*glibc217}},
+					{"arm64", true, &RequiredVersion{*glibc223}},
+				}},
 				DenyList: nil,
 			},
 		},
 		{
-			name: "Host linux no minimum glibc",
-			json: `{ "version": 1, "host": { "linux": { "x64": { "supported":  true, "glibc": { "supported": true, "min": null } } } } }`,
-			res: Requirements{
-				SchemaVersion: 1,
-				Host:          Host{Linux: LinuxHost{X64: LinuxArchSupport{IsSupported: true, Glibc: NativeDependency{IsSupported: true}}}},
-				DenyList:      nil,
-			},
-		},
-		{
-			name: "All hosts supported, empty denylist",
+			name: "Linux glibc and musl",
 			json: `{
   "version": 1,
-  "deny": [],
-  "host": {
-    "windows": {
-      "x64": { "supported": true },
-      "x86": { "supported": true },
-      "arm64": { "supported": true }
+  "native_deps": {
+    "glibc": [{
+      "arch": "x64",
+      "supported": true,
+      "min": "2.17.0"
     },
-    "linux": {
-      "x64": {
-        "supported": true,
-        "glibc": { "supported": true },
-        "musl": { "supported": true }
-      },
-      "x86": {
-        "supported": true,
-        "glibc": { "supported": true },
-        "musl": { "supported": true }
-      },
-      "arm64": {
-        "supported": true,
-        "glibc": { "supported": true },
-        "musl": { "supported": true }
-      }
+    {
+      "arch": "arm64",
+      "supported": true,
+      "min": "2.23"
+    }],
+    "musl": [{
+      "arch": "x64",
+      "supported": true
     },
-    "macos": {
-      "x64": { "supported": true },
-      "arm64": { "supported": true }
-    }
-  }
+    {
+      "arch": "arm64",
+      "supported": true
+    }]
+  },
+  "deny" : []
 }`,
 			res: Requirements{
 				SchemaVersion: 1,
-				Host: Host{
-					Windows: WindowsHost{
-						X64:   ArchSupport{IsSupported: true},
-						X86:   ArchSupport{IsSupported: true},
-						Arm64: ArchSupport{IsSupported: true},
+				NativeDeps: NativeDeps{
+					GlibcSupport: []GlibcSupport{
+						{"x64", true, &RequiredVersion{*glibc217}},
+						{"arm64", true, &RequiredVersion{*glibc223}},
 					},
-					Linux: LinuxHost{
-						X64: LinuxArchSupport{
-							IsSupported: true,
-							Glibc:       NativeDependency{IsSupported: true},
-							Musl:        NativeDependency{IsSupported: true},
-						},
-						X86: LinuxArchSupport{
-							IsSupported: true,
-							Glibc:       NativeDependency{IsSupported: true},
-							Musl:        NativeDependency{IsSupported: true},
-						},
-						Arm64: LinuxArchSupport{
-							IsSupported: true,
-							Glibc:       NativeDependency{IsSupported: true},
-							Musl:        NativeDependency{IsSupported: true},
-						},
-					},
-					MacOs: MacOsHost{
-						X64:   ArchSupport{IsSupported: true},
-						Arm64: ArchSupport{IsSupported: true},
+					MuslSupport: []MuslSupport{
+						{"x64", true},
+						{"arm64", true},
 					},
 				},
 				DenyList: []DenyList{},
@@ -171,37 +204,28 @@ func Test_ParseRequirements_Success(t *testing.T) {
 			name: "Full example",
 			json: `{
   "version": 1,
-  "host": {
-    "windows": {
-      "x64": { "supported": true },
-      "x86": { "supported": false },
-      "arm64": { "supported": false }
+  "native_deps": {
+    "glibc": [{
+      "arch": "x64",
+      "supported": true,
+      "description": "From centOS 7",
+      "min": "2.17.0"
     },
-    "linux": {
-      "x64": {
-		"supported": true,
-        "glibc": {
-	  	  "supported": true,
-          "description": "From centOS 7",
-          "min": "2.17.0"
-        },
-        "musl": {
-		  "supported": true,
-          "description": "From alpine 2.14",
-          "min": "1.2.2"
-        }
-      },
-      "arm64": {
-		"supported": true,
-        "glibc": {
-	      "supported": true,
-          "description": "From debian buster",
-          "min": "2.23"
-        },
-        "musl": { "supported": false }
-      }
+    {
+      "arch": "arm64",
+      "supported": true,
+      "description": "From debian buster",
+      "min": "2.23"
+    }],
+    "musl": [{
+      "arch": "x64",
+      "supported": true,
+      "description": "From alpine 2.14"
     },
-    "macos": null
+    {
+      "arch": "arm64",
+      "supported": false
+    }]
   },
   "deny" : [{
     "id": "sqlserver",
@@ -267,37 +291,14 @@ func Test_ParseRequirements_Success(t *testing.T) {
 }`,
 			res: Requirements{
 				SchemaVersion: 1,
-				Host: Host{
-					Windows: WindowsHost{
-						X64:   ArchSupport{IsSupported: true},
-						X86:   ArchSupport{IsSupported: false},
-						Arm64: ArchSupport{IsSupported: false},
+				NativeDeps: NativeDeps{
+					GlibcSupport: []GlibcSupport{
+						{"x64", true, &RequiredVersion{*glibc217}},
+						{"arm64", true, &RequiredVersion{*glibc223}},
 					},
-					MacOs: MacOsHost{Arm64: ArchSupport{IsSupported: false}},
-					Linux: LinuxHost{
-						X64: LinuxArchSupport{
-							IsSupported: true,
-							Glibc: NativeDependency{
-								IsSupported:            true,
-								RequiredMinimumVersion: &RequiredVersion{*glibc217},
-							},
-							Musl: NativeDependency{
-								IsSupported:            true,
-								RequiredMinimumVersion: &RequiredVersion{*musl122},
-							},
-						},
-						Arm64: LinuxArchSupport{
-							IsSupported: true,
-							Glibc: NativeDependency{
-								IsSupported:            true,
-								RequiredMinimumVersion: &RequiredVersion{*glibc223},
-							},
-							Musl: NativeDependency{
-								IsSupported:            false,
-								RequiredMinimumVersion: nil,
-							},
-						},
-						X86: LinuxArchSupport{IsSupported: false},
+					MuslSupport: []MuslSupport{
+						{"x64", true},
+						{"arm64", false},
 					},
 				},
 				DenyList: []DenyList{
@@ -402,11 +403,11 @@ func Test_ParseRequirementsForInstallationLocation(t *testing.T) {
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			installDir := filepath.Join(os.TempDir(), uuid.New().String())
-			err := os.MkdirAll(installDir, 0777)
+			err := os.MkdirAll(installDir, 0o777)
 			assert.Nil(t, err)
 			jsonPath := filepath.Join(installDir, "requirements.json")
 			contents := []byte(d.contents)
-			err = os.WriteFile(jsonPath, contents, 0644)
+			err = os.WriteFile(jsonPath, contents, 0o644)
 			assert.Nil(t, err)
 
 			deny := ParseRequirementsForInstallationLocation(installDir, logger)
@@ -415,290 +416,271 @@ func Test_ParseRequirementsForInstallationLocation(t *testing.T) {
 	}
 }
 
-func Test_isSupported(t *testing.T) {
+func Test_GlibcSupport_isSupported(t *testing.T) {
 	v2170, _ := version.NewVersion("2.17.0")
-	v122, _ := version.NewVersion("1.2.2")
 	v223, _ := version.NewVersion("2.23")
+	arch := "x64" // We don't consider arch in this test
 
 	data := []struct {
-		name        string
-		libc        LibC
-		archSupport LinuxArchSupport
-		res         bool
+		name    string
+		libc    inject.LibC
+		support GlibcSupport
+		res     bool
 	}{
 		{
-			name:        "Not supported",
-			libc:        LibC("glibc:2.22"),
-			archSupport: LinuxArchSupport{},
-			res:         false,
+			name:    "Not supported",
+			libc:    inject.LibC("glibc:2.22"),
+			support: GlibcSupport{arch, false, nil},
+			res:     false,
 		},
 		{
-			name: "Not supported glibc version",
-			libc: LibC("glibc:2.22"),
-			archSupport: LinuxArchSupport{
-				IsSupported: true,
-				Musl:        NativeDependency{true, &RequiredVersion{Version: *v122}},
-			},
-			res: false,
+			name:    "Not supported glibc version",
+			libc:    inject.LibC("glibc:2.22"),
+			support: GlibcSupport{arch, true, &RequiredVersion{Version: *v223}},
+			res:     false,
 		},
 		{
-			name: "Not supported musl version",
-			libc: LibC("musl:2.22"),
-			archSupport: LinuxArchSupport{
-				IsSupported: true,
-				Glibc:       NativeDependency{true, &RequiredVersion{Version: *v122}},
-			},
-			res: false,
+			name:    "glibc greater than required, 2 part",
+			libc:    inject.LibC("glibc:2.24"),
+			support: GlibcSupport{arch, true, &RequiredVersion{Version: *v223}},
+			res:     true,
 		},
 		{
-			name: "Supported musl version, but top-level not supported",
-			libc: LibC("musl:2.22"),
-			archSupport: LinuxArchSupport{
-				IsSupported: false,
-				Glibc:       NativeDependency{true, &RequiredVersion{Version: *v122}},
-			},
-			res: false,
+			name:    "glibc greater than required, 3 part",
+			libc:    inject.LibC("glibc:2.18"),
+			support: GlibcSupport{arch, true, &RequiredVersion{Version: *v2170}},
+			res:     true,
 		},
 		{
-			name: "glibc greater than required, 2 part",
-			libc: LibC("glibc:2.24"),
-			archSupport: LinuxArchSupport{
-				IsSupported: true,
-				Glibc:       NativeDependency{true, &RequiredVersion{Version: *v223}},
-			},
-			res: true,
+			name:    "glibc same as required, 2 part",
+			libc:    inject.LibC("glibc:2.23"),
+			support: GlibcSupport{arch, true, &RequiredVersion{Version: *v223}},
+			res:     true,
 		},
 		{
-			name: "glibc greater than required, 3 part",
-			libc: LibC("glibc:2.18"),
-			archSupport: LinuxArchSupport{
-				IsSupported: true,
-				Glibc:       NativeDependency{true, &RequiredVersion{Version: *v2170}},
-			},
-			res: true,
+			name:    "glibc same as required, 3 part",
+			libc:    inject.LibC("glibc:2.17"),
+			support: GlibcSupport{arch, true, &RequiredVersion{Version: *v2170}},
+			res:     true,
 		},
 		{
-			name: "glibc same as required, 2 part",
-			libc: LibC("glibc:2.23"),
-			archSupport: LinuxArchSupport{
-				IsSupported: true,
-				Glibc:       NativeDependency{true, &RequiredVersion{Version: *v223}},
-			},
-			res: true,
+			name:    "glibc lower than required, 2 part",
+			libc:    inject.LibC("glibc:2.16"),
+			support: GlibcSupport{arch, true, &RequiredVersion{Version: *v2170}},
+			res:     false,
 		},
 		{
-			name: "glibc same as required, 3 part",
-			libc: LibC("glibc:2.17"),
-			archSupport: LinuxArchSupport{
-				IsSupported: true,
-				Glibc:       NativeDependency{true, &RequiredVersion{Version: *v2170}},
-			},
-			res: true,
+			name:    "glibc lower than required, 3 part",
+			libc:    inject.LibC("glibc:2.22"),
+			support: GlibcSupport{arch, true, &RequiredVersion{Version: *v223}},
+			res:     false,
 		},
 		{
-			name: "glibc lower than required, 2 part",
-			libc: LibC("glibc:2.16"),
-			archSupport: LinuxArchSupport{
-				IsSupported: true,
-				Glibc:       NativeDependency{true, &RequiredVersion{Version: *v2170}},
-			},
-			res: false,
-		},
-		{
-			name: "glibc lower than required, 3 part",
-			libc: LibC("glibc:2.22"),
-			archSupport: LinuxArchSupport{
-				IsSupported: true,
-				Glibc:       NativeDependency{true, &RequiredVersion{Version: *v223}},
-			},
-			res: false,
-		},
-		{
-			name: "glibc no min",
-			libc: LibC("glibc:2.22"),
-			archSupport: LinuxArchSupport{
-				IsSupported: true,
-				Glibc:       NativeDependency{true, nil},
-			},
-			res: true,
-		},
-		{
-			name: "musl greater than required, 2 part",
-			libc: LibC("musl:2.24"),
-			archSupport: LinuxArchSupport{
-				IsSupported: true,
-				Musl:        NativeDependency{true, &RequiredVersion{Version: *v223}},
-			},
-			res: true,
-		},
-		{
-			name: "musl greater than required, 3 part",
-			libc: LibC("musl:2.18"),
-			archSupport: LinuxArchSupport{
-				IsSupported: true,
-				Musl:        NativeDependency{true, &RequiredVersion{Version: *v2170}},
-			},
-			res: true,
-		},
-		{
-			name: "musl same as required, 2 part",
-			libc: LibC("musl:2.23"),
-			archSupport: LinuxArchSupport{
-				IsSupported: true,
-				Musl:        NativeDependency{true, &RequiredVersion{Version: *v223}},
-			},
-			res: true,
-		},
-		{
-			name: "musl same as required, 3 part",
-			libc: LibC("musl:2.17"),
-			archSupport: LinuxArchSupport{
-				IsSupported: true,
-				Musl:        NativeDependency{true, &RequiredVersion{Version: *v2170}},
-			},
-			res: true,
-		},
-		{
-			name: "musl lower than required, 2 part",
-			libc: LibC("musl:2.16"),
-			archSupport: LinuxArchSupport{
-				IsSupported: true,
-				Musl:        NativeDependency{true, &RequiredVersion{Version: *v2170}},
-			},
-			res: false,
-		},
-		{
-			name: "musl lower than required, 3 part",
-			libc: LibC("musl:2.22"),
-			archSupport: LinuxArchSupport{
-				IsSupported: true,
-				Musl:        NativeDependency{true, &RequiredVersion{Version: *v223}},
-			},
-			res: false,
-		},
-		{
-			name: "musl no min",
-			libc: LibC("musl:2.22"),
-			archSupport: LinuxArchSupport{
-				IsSupported: true,
-				Musl:        NativeDependency{true, nil},
-			},
-			res: true,
+			name:    "glibc no min",
+			libc:    inject.LibC("glibc:2.22"),
+			support: GlibcSupport{arch, true, nil},
+			res:     true,
 		},
 	}
 
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			res := d.archSupport.isSupported(d.libc)
+			res := d.support.isSupported(d.libc)
 			assert.Equal(t, d.res, res)
 		})
 	}
 }
 
-func Test_SupportedHost_DefaultUnsupported(t *testing.T) {
-	archValues := []string{"386", "amd64", "amd64p32", "arm", "arm64", "arm64be", "armbe", "loong64", "mips", "mips64", "mips64le", "mips64p32", "mips64p32le", "mipsle", "ppc", "ppc64", "ppc64le", "riscv", "riscv64", "s390", "s390x", "sparc", "sparc64", "wasm"}
-	osValues := []string{"aix", "android", "darwin", "dragonfly", "freebsd", "illumos", "ios", "js", "linux", "netbsd", "openbsd", "plan9", "solaris", "wasip1", "windows"}
+func Test_MuslSupport_isSupported(t *testing.T) {
+	arch := "x64" // We don't consider arch in this test
 
-	for _, arch := range archValues {
-		for _, os := range osValues {
-			t.Run(os+"/"+arch, func(t *testing.T) {
-				lib := Requirements{}
-				info := OsInfo{
-					OS:   os,
-					Arch: arch,
-					Libc: LibC("glibc:2.17"),
-				}
-				res := lib.SupportedHost(info)
-
-				assert.False(t, res)
-			})
-		}
-	}
-}
-
-func Test_SupportedHost(t *testing.T) {
 	data := []struct {
-		name string
-		os   string
-		arch string
-		lib  Requirements
-		res  bool
+		name    string
+		libc    inject.LibC
+		support MuslSupport
+		res     bool
 	}{
 		{
-			name: "Windows x64",
-			os:   "windows",
-			arch: "amd64",
-			lib:  Requirements{Host: Host{Windows: WindowsHost{X64: ArchSupport{IsSupported: true}}}},
+			name:    "Not supported",
+			libc:    inject.LibC("musl:1.2.2"),
+			support: MuslSupport{arch, false},
+			res:     false,
 		},
 		{
-			name: "Windows x86",
-			os:   "windows",
-			arch: "386",
-			lib:  Requirements{Host: Host{Windows: WindowsHost{X86: ArchSupport{IsSupported: true}}}},
+			name:    "Not supported, no version extracted",
+			libc:    inject.LibC("musl:"),
+			support: MuslSupport{arch, false},
+			res:     false,
 		},
 		{
-			name: "Windows arm6",
-			os:   "windows",
-			arch: "arm64",
-			lib:  Requirements{Host: Host{Windows: WindowsHost{Arm64: ArchSupport{IsSupported: true}}}},
+			name:    "Supported",
+			libc:    inject.LibC("musl:1.2.2"),
+			support: MuslSupport{arch, true},
+			res:     true,
 		},
 		{
-			name: "MacOS x64",
-			os:   "darwin",
-			arch: "x64",
-			lib:  Requirements{Host: Host{MacOs: MacOsHost{X64: ArchSupport{IsSupported: true}}}},
-		},
-		{
-			name: "MacOS arm64",
-			os:   "darwin",
-			arch: "arm64",
-			lib:  Requirements{Host: Host{MacOs: MacOsHost{Arm64: ArchSupport{IsSupported: true}}}},
-		},
-		{
-			name: "Linux x64",
-			os:   "linux",
-			arch: "amd64",
-			lib:  Requirements{Host: Host{Linux: LinuxHost{X64: LinuxArchSupport{IsSupported: true, Glibc: NativeDependency{IsSupported: true}}}}},
-		},
-		{
-			name: "Linux x86",
-			os:   "linux",
-			arch: "386",
-			lib:  Requirements{Host: Host{Linux: LinuxHost{X86: LinuxArchSupport{IsSupported: true, Glibc: NativeDependency{IsSupported: true}}}}},
-		},
-		{
-			name: "Linux arm64",
-			os:   "linux",
-			arch: "arm64",
-			lib:  Requirements{Host: Host{Linux: LinuxHost{Arm64: LinuxArchSupport{IsSupported: true, Glibc: NativeDependency{IsSupported: true}}}}},
+			name:    "Supported, no version extracted",
+			libc:    inject.LibC("musl:"),
+			support: MuslSupport{arch, true},
+			res:     true,
 		},
 	}
 
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			archValues := []string{"386", "amd64", "amd64p32", "arm", "arm64", "arm64be", "armbe", "loong64", "mips", "mips64", "mips64le", "mips64p32", "mips64p32le", "mipsle", "ppc", "ppc64", "ppc64le", "riscv", "riscv64", "s390", "s390x", "sparc", "sparc64", "wasm"}
-			osValues := []string{"aix", "android", "darwin", "dragonfly", "freebsd", "illumos", "ios", "js", "linux", "netbsd", "openbsd", "plan9", "solaris", "wasip1", "windows"}
+			res := d.support.isSupported(d.libc)
+			assert.Equal(t, d.res, res)
+		})
+	}
+}
 
-			for _, arch := range archValues {
-				for _, os := range osValues {
-					info := OsInfo{
-						OS:   os,
-						Arch: arch,
-						Libc: LibC("glibc:2.17"),
-					}
-
-					if arch == d.arch && os == d.os {
-						// supported
-						res := d.lib.SupportedHost(info)
-						assert.True(t, res)
-						continue
-					} else {
-						// not supported
-						res := Requirements{}.SupportedHost(info)
-						assert.False(t, res)
-					}
-				}
+func Test_SupportedHost_DefaultSupported(t *testing.T) {
+	// all arch and os values are supported by default
+	// as they depend on packages being available
+	// only linux (currently) has any additional requirements
+	for _, os_arch := range AllOsArch {
+		if os_arch.OS == "linux" {
+			continue
+		}
+		t.Run(os_arch.OS+"/"+os_arch.Arch, func(t *testing.T) {
+			lib := Requirements{}
+			info := OsInfo{
+				OS:   os_arch.OS,
+				Arch: os_arch.Arch,
+				Libc: inject.LibC("glibc:2.17"),
 			}
+			res, err := lib.SupportedHost(info)
+
+			assert.True(t, res)
+			assert.Equal(t, err, "")
+		})
+	}
+}
+
+func Test_SupportedHost_Linux(t *testing.T) {
+	glibc := inject.LibC("glibc:2.17")
+	musl := inject.LibC("musl:")
+	unknown := inject.LibC("other:1.2.3")
+	data := []struct {
+		name string
+		arch string // GOARCH values
+		libc inject.LibC
+		lib  Requirements
+		res  bool
+		err  string
+	}{
+		{
+			name: "glibc supported x64",
+			arch: "amd64",
+			libc: glibc,
+			lib:  Requirements{NativeDeps: NativeDeps{GlibcSupport: []GlibcSupport{{Arch: "x64", IsSupported: true}}}},
+			res:  true,
+		},
+		{
+			name: "glibc supported x86",
+			arch: "386",
+			libc: glibc,
+			lib:  Requirements{NativeDeps: NativeDeps{GlibcSupport: []GlibcSupport{{Arch: "x86", IsSupported: true}}}},
+			res:  true,
+		},
+		{
+			name: "glibc supported arm64",
+			arch: "arm64",
+			libc: glibc,
+			lib:  Requirements{NativeDeps: NativeDeps{GlibcSupport: []GlibcSupport{{Arch: "arm64", IsSupported: true}}}},
+			res:  true,
+		},
+		{
+			name: "musl supported",
+			arch: "amd64",
+			libc: musl,
+			lib:  Requirements{NativeDeps: NativeDeps{MuslSupport: []MuslSupport{{Arch: "x64", IsSupported: true}}}},
+			res:  true,
+		},
+		{
+			name: "glibc not supported",
+			arch: "amd64",
+			libc: glibc,
+			lib:  Requirements{NativeDeps: NativeDeps{MuslSupport: []MuslSupport{{Arch: "x64", IsSupported: true}}}},
+			res:  false,
+			err:  "glibc_version_not_supported",
+		},
+		{
+			name: "musl not supported",
+			arch: "amd64",
+			libc: musl,
+			lib:  Requirements{NativeDeps: NativeDeps{GlibcSupport: []GlibcSupport{{Arch: "x64", IsSupported: true}}}},
+			res:  false,
+			err:  "musl_not_supported",
+		},
+		{
+			name: "glibc too low not supported",
+			arch: "amd64",
+			libc: glibc,
+			lib: Requirements{NativeDeps: NativeDeps{
+				GlibcSupport: []GlibcSupport{
+					{Arch: "x64", IsSupported: true, RequiredMinimumVersion: &RequiredVersion{*version.Must(version.NewVersion("2.23"))}},
+				},
+			}},
+			res: false,
+			err: "glibc_version_not_supported",
+		},
+		{
+			name: "Explicit musl not supported",
+			arch: "amd64",
+			libc: musl,
+			lib:  Requirements{NativeDeps: NativeDeps{MuslSupport: []MuslSupport{{Arch: "x64", IsSupported: false}}}},
+			res:  false,
+			err:  "musl_not_supported",
+		},
+		{
+			name: "Explicit glibc not supported",
+			arch: "amd64",
+			libc: glibc,
+			lib:  Requirements{NativeDeps: NativeDeps{GlibcSupport: []GlibcSupport{{Arch: "x64", IsSupported: false}}}},
+			res:  false,
+			err:  "glibc_version_not_supported",
+		},
+		{
+			name: "glibc wrong arch not supported",
+			arch: "arm64",
+			libc: glibc,
+			lib:  Requirements{NativeDeps: NativeDeps{GlibcSupport: []GlibcSupport{{Arch: "x64", IsSupported: true}}}},
+			res:  false,
+			err:  "glibc_version_not_supported",
+		},
+		{
+			name: "musl wrong arch not supported",
+			arch: "386",
+			libc: musl,
+			lib:  Requirements{NativeDeps: NativeDeps{MuslSupport: []MuslSupport{{Arch: "x64", IsSupported: true}}}},
+			res:  false,
+			err:  "musl_not_supported",
+		},
+		{
+			name: "unknown libc",
+			arch: "amd64",
+			libc: unknown,
+			lib: Requirements{NativeDeps: NativeDeps{
+				GlibcSupport: []GlibcSupport{{Arch: "x64", IsSupported: true}},
+				MuslSupport:  []MuslSupport{{Arch: "x64", IsSupported: true}},
+			}},
+			res: false,
+			err: "unknown_libc",
+		},
+	}
+
+	for _, d := range data {
+		t.Run(d.name, func(t *testing.T) {
+			info := OsInfo{
+				OS:   "linux",
+				Arch: d.arch,
+				Libc: d.libc,
+			}
+
+			res, err := d.lib.SupportedHost(info)
+			assert.Equal(t, d.res, res)
+			assert.Equal(t, d.err, err)
 		})
 	}
 }
@@ -1290,7 +1272,7 @@ func Test_isArgsMatch(t *testing.T) {
 }
 
 func Test_IgnoreCommand(t *testing.T) {
-	linux := OsInfo{OS: "linux", Arch: "arm64", Libc: LibC("glibc:2.17")}
+	linux := OsInfo{OS: "linux", Arch: "arm64", Libc: inject.LibC("glibc:2.17")}
 	windows := OsInfo{OS: "windows", Arch: "amd64"}
 
 	data := []struct {

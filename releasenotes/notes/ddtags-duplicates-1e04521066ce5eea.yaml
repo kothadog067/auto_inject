@@ -1,0 +1,4 @@
+---
+fixes:
+  - |
+    Fixes a bug where duplicate tags were appended to DD_TAGS during each child process injection.

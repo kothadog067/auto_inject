@@ -7,7 +7,7 @@ import uuid
 
 import pytest
 
-from ddapm_test_agent.client import TestAgentClient
+from .client import TestAgentClient, TestAgentConnectionError
 from .docker import get_platform, docker_build, docker_run
 
 
@@ -45,29 +45,56 @@ def testagent_port(available_port):
 
 
 @pytest.fixture(scope="session")
-def _test_agent(docker_network, testagent_port, apm_socket_uds_dir):
+def apm_socket_docker_volume(apm_socket_uds_dir):
+    return f"{apm_socket_uds_dir}:/var/run/datadog/"
+
+
+@pytest.fixture(scope="session")
+def _test_agent(docker_network, testagent_port, apm_socket_docker_volume):
     """
     Run a test agent for the duration of the test session.
+
+    The test agent listens on both a TCP port and a UDS socket so both can be tested.
+
+    A client is returned to interact with the test agent.
     """
-    c = docker_run(
+    docker_args = dict(
         image="ghcr.io/datadog/dd-apm-test-agent/ddapm-test-agent:v1.17.0",
         environment={
             "DD_APM_RECEIVER_SOCKET": "/var/run/datadog/apm.socket",
-            # Still use the network port to communicate with the test suite.
             "PORT": testagent_port,
         },
-        volumes=[f"{apm_socket_uds_dir}:/var/run/datadog/"],
+        volumes=[apm_socket_docker_volume],
         ports={testagent_port: testagent_port},
         network=docker_network,
-        detach=True,
     )
-    agent = TestAgentClient(base_url=f"http://localhost:{testagent_port}")
+
+    c = docker_run(**docker_args, detach=True)
     try:
-        agent.wait_to_start()
-    except Exception:
-        raise AssertionError(c.logs(stdout=True, stderr=True).decode())
-    yield agent
-    c.kill()
+        agent = TestAgentClient(
+            base_url="", uds_path="", container_id=c.container_id, port=testagent_port
+        )
+        try:
+            # Wait for the agent to start
+            agent.wait_to_start(num_tries=10, delay=0.1)
+        except TestAgentConnectionError as e:
+            # If the container did start but the agent isn't working then get the logs and reraise.
+            if c.is_running():
+                raise Exception(
+                    f"test agent container started but agent not responsive:\n\n{e}"
+                ) from None
+
+            # If the container didn't start then likely there was a bad test agent config in which case
+            # we can try to run the container synchronously to get the logs.
+            stdout, stderr = docker_run(**docker_args, detach=False)
+            raise Exception(
+                f"test agent container failed to start, container stderr:\n\n{stderr.decode()}"
+            ) from None
+
+        yield agent
+    finally:
+        if c.is_running():
+            c.kill()
 
 
 @pytest.fixture(scope="session")
@@ -81,7 +108,7 @@ RUN apt-get update && apt-get install -y \
     musl-dev \
     musl-tools \
     uuid-dev
-RUN curl -L -o go.tgz https://golang.org/dl/go1.21.7.linux-{platform}.tar.gz
+RUN curl -L -o go.tgz https://golang.org/dl/go1.23.5.linux-{platform}.tar.gz
 RUN tar -C /usr/local -xzf go.tgz
 ENV PATH="/usr/local/go/bin:/root/go/bin/:$PATH"
 
@@ -89,14 +116,13 @@ ENV PATH="/usr/local/go/bin:/root/go/bin/:$PATH"
 WORKDIR /src/preload_go
 ADD ./preload_go/go.mod ./preload_go/go.sum /src/preload_go/
 ADD ./preload_go/Makefile /src/preload_go/
-ADD ./preload_go/make.sh /src/preload_go/
 RUN go mod download
 RUN make install
 
 # Only copy the source code to cache
 ADD ./preload_go /src/preload_go
 ENV INSTALL_PATH=/opt/datadog/apm
-RUN make build-go
+RUN make build
 """
     dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
     dockerfile_path.write_text(dockerfile)
@@ -116,12 +142,12 @@ RUN apt-get update && apt-get install -y gcc build-essential
 
 # Add only required files to improve caching
 ADD ./preload_go/Makefile /src/preload_go/
-ADD ./preload_go/make.sh /src/preload_go/
-ADD *.c /src
+ADD ./src /src/src
 
-WORKDIR /src/preload_go
+WORKDIR /src/src
 ENV INSTALL_PATH=/opt/datadog/apm
-RUN make build-c
+RUN pwd
+RUN make build
 
 RUN cp ./launcher.preload.so /launcher.preload.so
 """
@@ -137,6 +163,7 @@ def build_inject_image(
     tmp_path_factory,
     docker_network,
     apm_socket_uds_dir,
+    build_print_env,
     _test_agent,
 ):
     def _build_wrapper_inject_image(image, image_contents, log_file_name=None):
@@ -149,7 +176,7 @@ FROM {build_inject_c.image} AS base-c
 
 {image_contents}
 
-COPY --from=base /src/preload_go/process /opt/datadog/apm/inject/process
+COPY --from=base /src/preload_go/bin/process /opt/datadog/apm/inject/process
 COPY --from=base-c /launcher.preload.so /opt/datadog/apm/inject/launcher.preload.so
 RUN echo "/opt/datadog/apm/inject/launcher.preload.so" >> /etc/ld.so.preload
 """
@@ -164,10 +191,17 @@ RUN echo "/opt/datadog/apm/inject/launcher.preload.so" >> /etc/ld.so.preload
                 self.image = i
 
             def run(self, *args, **kwargs):
-                out = self.image.run(*args, **kwargs)
-                if log_file and not kwargs.get("detach"):
-                    log_file.write(out)
-                return out
+                detach = kwargs.get("detach", False)
+                if not detach:
+                    out, err = self.image.run(*args, **kwargs)
+                    if log_file and not kwargs.get("detach"):
+                        log_file.write(out)
+                    if isinstance(out, bytes):
+                        out = out.decode()
+                    if isinstance(err, bytes):
+                        err = err.decode()
+                    return out, err
+                return self.image.run(*args, **kwargs)
 
         return _DockerImage(
             docker_build(
@@ -206,7 +240,7 @@ def base_inject_image(build_inject_image):
 
 @pytest.fixture(scope="session")
 def test_agent_ensure_uds(_test_agent, base_inject_image):
-    logs = base_inject_image.run(
+    out, _ = base_inject_image.run(
         [
             "bash",
             "-c",
@@ -214,7 +248,7 @@ def test_agent_ensure_uds(_test_agent, base_inject_image):
         ],
         detach=False,
     )
-    assert logs == b"apm.socket\n"
+    assert "apm.socket\n" in out
 
 
 @pytest.fixture(scope="function")
@@ -223,21 +257,22 @@ def test_agent(_test_agent, test_agent_ensure_uds):
     We run the test agent once for the entirety of the test suite. So in order to not have conflicts between test cases
     the test agent state is cleared between runs.
     """
+    _test_agent.clear()
     yield _test_agent
     _test_agent.clear()
 
 
-@pytest.fixture
+@pytest.fixture(scope="function")
 def base_image():
     return "ubuntu:22.04"
 
 
-@pytest.fixture
+@pytest.fixture(scope="function")
 def base_image_dockerfile():
     return ""
 
 
-@pytest.fixture
+@pytest.fixture(scope="function")
 def build_base(build_inject_image, base_image, base_image_dockerfile):
     return build_inject_image(
         f"inject-base-{base_image}",
@@ -248,12 +283,12 @@ FROM {base_image}
     )
 
 
-@pytest.fixture
+@pytest.fixture(scope="function")
 def library_dockerfile():
     return "FROM ubuntu:22.04\n"
 
 
-@pytest.fixture
+@pytest.fixture(scope="function")
 def build_library_image(request, build_inject_image, library_dockerfile, log_dir):
     dockerfile_hash = hashlib.md5(library_dockerfile.encode()).hexdigest()[0:8]
     image_name = f"inject-base-library-{dockerfile_hash}"
@@ -295,6 +330,68 @@ RUN gcc -static -o fake_injector fake_injector.c
 
 @pytest.fixture(scope="function")
 def assert_apm_telemetry(test_agent):
+    def _find_series_and_event_for_metric(events, metric_name):
+        series = []
+        event = None
+        for e in events:
+            for s in e["payload"]["series"]:
+                if s["metric"] == metric_name:
+                    series.append(s)
+                    event = e
+
+        return (series, event)
+
+    # For each expected metric we look through metrics/payloads to find
+    # the right series and event that has that series. We might be
+    # sending more than one metric series per payload because batching
+    # is good.
+    def _assert_series_matches_metric(events, m):
+        (series_list, event) = _find_series_and_event_for_metric(events, m["name"])
+        if m.get("omitted", False):
+            assert (
+                len(series_list) == 0
+            ), f"Expected metric {m['name']} to not be in telemetry, but it was"
+            return
+
+        assert (
+            len(series_list) > 0
+        ), f"Expected metric {m['name']} not found in telemetry, got {events}"
+
+        # Check the service info
+        if "application" in m:
+            assert event["application"] == m["application"]
+
+        # Check the host info
+        if "host" in m:
+            assert event["host"] == m["host"]
+
+        series = series_list[m.get("series_at_idx", 0)]
+
+        if "type" in m:
+            assert series["type"] == m["type"], f"Epxected metric type {m['type']}"
+        else:
+            assert series["type"] == "count"
+
+        if "values" in m:
+            for idx, value in enumerate(m["values"]):
+                assert series["points"][idx][1] == value
+        elif series["type"] == "count":
+            assert series["points"][0][1] == 1
+
+        tags = {}
+        for tag in series["tags"] or []:
+            tags[tag] = True
+
+        # Check the tags
+        for t in m.get("tags", []):
+            if t.startswith("language_name:"):
+                assert event["application"]["language_name"] == t.split(":")[1]
+                continue
+
+            assert (
+                t in tags
+            ), f"Expected tag '{t}' not found in telemetry, got tags {tags}"
+
     def _assert_apm_telemetry(expected_apm_metrics):
         try:
             test_agent.wait_for_telemetry_event("generate-metrics")
@@ -303,39 +400,12 @@ def assert_apm_telemetry(test_agent):
                 # If no metrics are expected, we should not have received any telemetry
                 return
             raise
+
         events = [
             e for e in test_agent.telemetry() if e["request_type"] == "generate-metrics"
         ]
+
         for m in expected_apm_metrics:
-            e = next(
-                (e for e in events if e["payload"]["series"][0]["metric"] == m["name"]),
-                None,
-            )
-            assert (
-                e is not None
-            ), f"Expected metric {m['name']} not found in telemetry, got {events}"
-
-            # Check the service info
-            if "application" in m:
-                assert e["application"] == m["application"]
-
-            # Check the host info
-            if "host" in m:
-                assert e["host"] == m["host"]
-
-            # Assert that metric is a count of 1
-            assert len(e["payload"]["series"]) == 1
-            assert e["payload"]["series"][0]["points"][0][1] == 1
-            assert e["payload"]["series"][0]["type"] == "count"
-
-            # Check the tags
-            for t in m["tags"]:
-                if t.startswith("language_name:"):
-                    assert e["application"]["language_name"] == t.split(":")[1]
-                    continue
-
-                assert any(
-                    t == s for s in e["payload"]["series"][0]["tags"]
-                ), f"Expected tag '{t}' not found in telemetry, got tags {e['payload']['series'][0]['tags']}"
+            _assert_series_matches_metric(events, m)
 
     yield _assert_apm_telemetry

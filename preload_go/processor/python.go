@@ -1,0 +1,72 @@
+package processor
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/hashicorp/go-version"
+
+	"github.com/datadog/preload_go/env"
+	"github.com/datadog/preload_go/inject"
+)
+
+func NewPython(ic inject.Config) *Python {
+	return &Python{Config: ic}
+}
+
+type Python struct {
+	Config inject.Config
+
+	location *string
+}
+
+func (p *Python) Version() string {
+	return versionForLocation(p.InstallationLocation(), p.Config.Logger)
+}
+
+func (Python) Name() string {
+	return "python"
+}
+
+func (Python) Ignore(args []string, envs []string) IgnoreType {
+	// check the command line for .py, see if it contains AnsiballZ
+	for _, v := range args {
+		if strings.HasSuffix(v, ".py") && strings.Contains(v, "AnsiballZ") {
+			return IgnoreTypeNotService
+		}
+	}
+	return IgnoreTypeNone
+}
+
+func (p *Python) InstallationLocation() string {
+	if p.location == nil {
+		p.location = ptr(p.Config.FindInstallationLocation(
+			"datadog-apm-library-python", "version",
+			"python",
+		))
+	}
+
+	return *p.location
+}
+
+// LanguageSupport sets up the environment to make the datadog python library available
+func (p *Python) LanguageSupport(pi inject.Process) ([]env.Var, error) {
+	if pi.CmdlineLanguage.Version == nil {
+		return nil, SkipLanguageSupportError{ReasonTag: "not_python3", Reason: "not Python 3"}
+	}
+
+	if pi.CmdlineLanguage.Version.LessThan(version.Must(version.NewVersion("3.7.0"))) {
+		return nil, SkipLanguageSupportError{
+			ReasonTag: "python_" + pi.CmdlineLanguage.Version.String(),
+			Reason:    fmt.Sprintf("python version %s not supported, must be >= 3.7.0", pi.CmdlineLanguage.Version),
+		}
+	}
+
+	return env.Merged(pi.Envs, []env.ValMerge{
+		{
+			Name: "PYTHONPATH",
+			Val:  p.InstallationLocation(),
+			Sep:  ":",
+		},
+	})
+}

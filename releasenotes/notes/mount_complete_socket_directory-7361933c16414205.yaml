@@ -1,0 +1,7 @@
+---
+fixes:
+  - |
+    Mount the full /var/run/datadog instead of just the sockets,
+    since this causes race conditions if the agent hasn't started yet
+    or they have been deleted for whatever reason.
+    This is in line with datadogs documentation for manual instrumentation apps in docker containers.
