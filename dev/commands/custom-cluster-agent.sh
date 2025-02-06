@@ -12,7 +12,6 @@ CONFIG_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && cd ../configs && pwd)"
 devcontainer up --workspace-folder "${GOPATH}/src/github.com/DataDog/datadog-agent" --skip-post-create
 docker exec -i -u root ${DEV_CONTAINER_NAME} chmod 666 /var/run/docker.sock
 docker exec -i ${DEV_CONTAINER_NAME} /bin/bash -c "git config --global --add safe.directory /workspaces/datadog-agent"
-
 docker exec -i ${DEV_CONTAINER_NAME} /bin/bash -c "invoke cluster-agent.hacky-dev-image-build --target-image=${CONTAINER_IMAGE}"
 docker stop ${DEV_CONTAINER_NAME}
 minikube image load ${CONTAINER_IMAGE}

@@ -10,7 +10,7 @@ CONTAINER_CHECK_IMAGE="${CONTAINER_NAME}-check:${CONTAINER_TAG}"
 # Build and push the operator.
 pushd "${GOPATH}/src/github.com/DataDog/datadog-operator"
 make IMG="${CONTAINER_IMAGE}" IMG_CHECK="${CONTAINER_CHECK_IMAGE}" docker-build
+make IMG="${CONTAINER_IMAGE}" IMG_CHECK="${CONTAINER_CHECK_IMAGE}" deploy 
 minikube image load "${CONTAINER_IMAGE}"
 minikube image load "${CONTAINER_CHECK_IMAGE}"
-make IMG="${CONTAINER_IMAGE}" IMG_CHECK="${CONTAINER_CHECK_IMAGE}" deploy 
 popd

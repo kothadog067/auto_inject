@@ -1,8 +1,5 @@
 datadog:
   apiKeyExistingSecret: datadog-secret
-  apm:
-    instrumentation:
-      enabled: true
   env:
     - name: DD_HOSTNAME
       valueFrom:
