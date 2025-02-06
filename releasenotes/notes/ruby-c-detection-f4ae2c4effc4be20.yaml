@@ -1,0 +1,4 @@
+---
+other:
+  - |
+    Move Ruby detection into C and disable Ruby detection in Go.

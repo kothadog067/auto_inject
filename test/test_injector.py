@@ -11,6 +11,9 @@ from .common import (
     DATADOG_INSTALLER_UBUNTU,
     oci_package_language,
     parse_docker_base_image,
+    DOTNET_PRINT_ENV_BUILD,
+    DOTNET_PRINT_ENV_COPY,
+    RUBY_PRINT_ENV,
 )
 from .test_python import ubuntu_python_image
 
@@ -171,56 +174,6 @@ def test_busybox_static(build_base, shell):
 
 
 @pytest.mark.parametrize(
-    "base_image,command",
-    [
-        ("ubuntu:22.04", "ls home"),
-        ("ubuntu:20.04", "ls home"),
-        ("debian:10", "ls home"),
-        ("debian:12", "ls home"),
-    ],
-)
-def test_deny_list(command, build_base):
-    """
-    When a program is run that is on the deny list (like `ls`)
-        Then the program should be ignored
-    """
-    _, stderr = build_base.run(
-        [
-            "/bin/bash",
-            "-c",
-            command,
-        ],
-        env={
-            "DD_APM_INSTRUMENTATION_DEBUG": "true",
-        },
-    )
-    logs = _scrub_logs(stderr).split("\n")
-    denial_log_line_idxs = [
-        i for i, line in enumerate(logs) if "not injecting; on deny list" in line
-    ]
-    loglines_describing_denied_executions = [
-        line for line in logs if "inFilename" in line
-    ]
-    assert (
-        len(loglines_describing_denied_executions) == 2
-    ), "log output shows two separate processes being denied"
-    first_denial_description_idx = logs.index(loglines_describing_denied_executions[0])
-    second_denial_description_idx = logs.index(loglines_describing_denied_executions[1])
-    assert (
-        first_denial_description_idx == denial_log_line_idxs[0] - 1
-    ), "log output contains a 'deny' line immediately after the first line describing a process being injected"
-    assert (
-        "/bin/bash" in loglines_describing_denied_executions[0]
-    ), "log output shows that the first denied process was /bin/bash"
-    assert (
-        second_denial_description_idx == denial_log_line_idxs[1] - 1
-    ), "log output contains a 'deny' line immediately after the second line describing a process being injected"
-    assert (
-        command.split()[0] in loglines_describing_denied_executions[1]
-    ), f"log output shows that the second denied process was {command}"
-
-
-@pytest.mark.parametrize(
     "library_dockerfile", [ubuntu_python_image("22.04")], ids=parse_docker_base_image
 )
 def test_shell_script_deny(build_library_image, library_dockerfile):
@@ -308,6 +261,7 @@ dup2
 environ
 execv
 exit
+fcntl
 fork
 fprintf
 fputc
@@ -330,10 +284,13 @@ strchr
 strcmp
 strdup
 strerror
+strlen
 strtol
+syscall
 sysconf
 unsetenv
 waitpid
+write
 """
     )
 
@@ -463,22 +420,19 @@ def ubuntu_config_image():
     """
     return f"""
 FROM dd-inject-print-env AS print-env
+{DOTNET_PRINT_ENV_BUILD}
 
 FROM ubuntu:22.04
 RUN apt-get update && apt-get install -y curl
+
+{DOTNET_PRINT_ENV_COPY}
+{RUBY_PRINT_ENV}
 {DATADOG_INSTALLER_UBUNTU}
 
-{oci_package_language("apm-library-python-package", "2.12.2")}
-{oci_package_language("apm-library-java-package", "1.35.0")}
-{oci_package_language("apm-library-dotnet-package", "3.2.0")}
-{oci_package_language("apm-library-js-package", "5.22.0")}
+{oci_package_language("apm-library-dotnet-package", "3.9.1-1")}
 {oci_package_language("apm-library-ruby-package", "2.3.0")}
 
-COPY --from=print-env /src/print_env /usr/bin/java
 COPY --from=print-env /src/print_env /usr/bin/mvn
-COPY --from=print-env /src/print_env /usr/bin/dotnet
-COPY --from=print-env /src/print_env /usr/bin/ruby
-COPY --from=print-env /src/print_env /usr/bin/php
 COPY --from=print-env /src/print_env /usr/bin/print-env
 
 RUN mkdir -p /opt/datadog-packages/datadog-apm-inject
@@ -520,14 +474,14 @@ def _ignore_envs(e):
     [
         {
             "name": "dotnet_default_config",
-            "cmd": "dotnet app",
+            "cmd": "dotnet-printenv",
             "expected_env": LIBRARY_DEFAULT_ENVS
             + [
                 "CORECLR_ENABLE_PROFILING=1",
                 "CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
-                "CORECLR_PROFILER_PATH=/opt/datadog-packages/datadog-apm-library-dotnet/3.2.0/Datadog.Trace.ClrProfiler.Native.so",
-                "DD_DOTNET_TRACER_HOME=/opt/datadog-packages/datadog-apm-library-dotnet/3.2.0",
-                "LD_PRELOAD=/opt/datadog-packages/datadog-apm-library-dotnet/3.2.0/continuousprofiler/Datadog.Linux.ApiWrapper.x64.so",
+                "CORECLR_PROFILER_PATH=/opt/datadog-packages/datadog-apm-library-dotnet/3.9.1/Datadog.Trace.ClrProfiler.Native.so",
+                "DD_DOTNET_TRACER_HOME=/opt/datadog-packages/datadog-apm-library-dotnet/3.9.1",
+                "LD_PRELOAD=/opt/datadog-packages/datadog-apm-library-dotnet/3.9.1/continuousprofiler/Datadog.Linux.ApiWrapper.x64.so",
                 "DD_INJECTION_ENABLED=tracer",
             ]
             + [  # crash tracking variables
@@ -549,44 +503,19 @@ def _ignore_envs(e):
             ],
         },
         {
-            "name": "dotnet_not_instrumented",
-            "cmd": "dotnet",
-            "expected_env": [],
-        },
-        {
             "name": "ruby_default_config",
-            "cmd": "ruby app.rb",
+            "cmd": "ruby /usr/local/bin/ruby-printenv",
             "expected_env": LIBRARY_DEFAULT_ENVS
             + [
                 "RUBYOPT=-r/opt/datadog-packages/datadog-apm-library-ruby/2.3.0/auto_inject",
                 "DD_INJECTION_ENABLED=tracer",
+                "DD_TRACE_SKIP_LIB_INJECTION=true", # this is set by the ruby tracer
             ],
             "expected_apm_metrics": [
                 metric(
                     "inject.success",
                     tags=[
                         "language_name:ruby",
-                        "injector_version:unknown",
-                        "platform:host",
-                    ],
-                ),
-            ],
-        },
-        {
-            "name": "php_default_config",
-            "cmd": "php app.php",
-            "expected_env": LIBRARY_DEFAULT_ENVS
-            + [
-                "PHP_INI_SCAN_DIR=:/opt/datadog-packages/datadog-apm-library-php/stable/linux-gnu/loader",
-                "DD_LOADER_PACKAGE_PATH=/opt/datadog-packages/datadog-apm-library-php/stable",
-                "DD_INJECTION_ENABLED=tracer",
-            ],
-            "expected_apm_metrics": [
-                metric("inject.latency.baseline", omitted=True),
-                metric(
-                    "inject.success",
-                    tags=[
-                        "language_name:php",
                         "injector_version:unknown",
                         "platform:host",
                     ],
@@ -606,24 +535,8 @@ def _ignore_envs(e):
             "expected_apm_metrics": [],
         },
         {
-            "name": "unknown_language",
-            "cmd": "cp /usr/bin/print-env /tmp && /tmp/print-env",
-            "expected_env": [],
-            "expected_apm_metrics": [
-                metric("inject.latency.baseline", omitted=True),
-                metric(
-                    "inject.skip",
-                    tags=[
-                        "reason:unknown_language",
-                        "injector_version:unknown",
-                        "platform:host",
-                    ],
-                ),
-            ],
-        },
-        {
             "name": "language_detection_match_ruby",
-            "cmd": "ruby app.rb",
+            "cmd": "ruby /usr/local/bin/ruby-printenv",
             "input_env": [
                 "DD_INSTRUMENTATION_LANGUAGES_DETECTED=ruby",
                 "DD_INSTRUMENTATION_LANGUAGE_DETECTION_INJECTION_ENABLED=true",
@@ -646,7 +559,7 @@ def _ignore_envs(e):
         },
         {
             "name": "language_detection_mismatch_ruby",
-            "cmd": "ruby app.rb",
+            "cmd": "ruby /usr/local/bin/ruby-printenv",
             "input_env": [
                 "DD_INSTRUMENTATION_LANGUAGES_DETECTED=java",
                 "DD_INSTRUMENTATION_LANGUAGE_DETECTION_INJECTION_ENABLED=false",
@@ -669,7 +582,7 @@ def _ignore_envs(e):
         },
         {
             "name": "language_detection_mismatch_ruby_injection_enabled",
-            "cmd": "ruby app.rb",
+            "cmd": "ruby /usr/local/bin/ruby-printenv",
             "input_env": [
                 "DD_INSTRUMENTATION_LANGUAGES_DETECTED=js",
                 "DD_INSTRUMENTATION_LANGUAGE_DETECTION_INJECTION_ENABLED=true",
@@ -692,7 +605,7 @@ def _ignore_envs(e):
         },
         {
             "name": "language_detection_invalid_input",
-            "cmd": "ruby app.rb",
+            "cmd": "ruby /usr/local/bin/ruby-printenv",
             "input_env": [
                 "DD_INSTRUMENTATION_LANGUAGES_DETECTED=banana",
                 "DD_INSTRUMENTATION_LANGUAGE_DETECTION_INJECTION_ENABLED=true",
@@ -708,11 +621,8 @@ def _ignore_envs(e):
     ids=lambda test: test["name"],
 )
 def test_injection(
-    build_print_env,
     build_library_image,
-    library_dockerfile,
     test,
-    test_agent,
     assert_apm_telemetry,
 ):
     # Run the command and capture the output
@@ -730,14 +640,50 @@ def test_injection(
         assert_apm_telemetry(test["expected_apm_metrics"])
 
 
+def memfd_test_image(image, lang):
+    language_package = oci_package_language(f"apm-library-{lang}-package", "latest")
+    return f"""
+    FROM {image}
+
+    {DATADOG_INSTALLER_UBUNTU}
+    {language_package}
+
+    ENV MEMFD_LANGUAGE_DETECT_FILENAME "/memfd:dd_language_detected"
+
+    WORKDIR /test_case
+    COPY ./test/scripts/memfd_check.* .
+    """
+
+
+@pytest.mark.parametrize(
+    "library_dockerfile,cmd,expected",
+    [
+        (memfd_test_image("node:22", "js"), "node memfd_check.js", "nodejs"),
+        (memfd_test_image("php:7", "php"), "php memfd_check.php", "php"),
+        (memfd_test_image("ruby:3", "ruby"), "ruby memfd_check.rb", "ruby"),
+        (memfd_test_image("python:3", "python"), "python3 memfd_check.py", "python"),
+        # N.B. java will output lots of warnings about stuff being wired up and we don't care,
+        # but we want to see compile errors.
+        (
+            memfd_test_image("openjdk:23-slim-bullseye", "java"),
+            "javac memfd_check.java && java -cp . memfd_check 2>/dev/null",
+            "jvm",
+        ),
+    ],
+    ids=["node", "php", "ruby", "python", "java"],
+)
+def test_memfd_file_written(build_library_image, cmd, expected):
+    logs, stderr = build_library_image.run(["bash", "-c", cmd])
+    assert stderr == ""
+    assert logs.strip() == expected
+
+
 @pytest.mark.parametrize("library_dockerfile", [ubuntu_config_image()], ids=["ubuntu"])
 @pytest.mark.parametrize(
     "test_env",
     ["abcd", "אבּגּדשׁשׂ", "日本語", "with a space"],
 )
-def test_utf8_handling(
-    build_print_env, build_library_image, library_dockerfile, test_env
-):
+def test_utf8_handling(build_library_image, test_env):
     """
     Test that non ascii values are correctly handled
     """
@@ -748,7 +694,7 @@ def test_utf8_handling(
             f"""
             mkdir -p /etc/datadog-agent/inject
             echo "additional_environment_variables:\n  - key: DD_TEST\n    value: {test_env}" > /etc/datadog-agent/inject/tracer.yaml
-            ruby -c ''
+            ruby /usr/local/bin/ruby-printenv
             """,
         ],
         env={
@@ -916,22 +862,16 @@ def test_injection_output_parsing(
 
 def ubuntu_requirements_image(requirements_json):
     """
-    Create an image with a bunch of phony executables that look like user applications but really just
-    run env and return.
     """
     return f"""
-FROM dd-inject-print-env AS print-env
 FROM ubuntu:22.04
-RUN apt-get update && apt-get install -y curl
 {DATADOG_INSTALLER_UBUNTU}
-{oci_package_language("apm-library-dotnet-package", "latest")}
+RUN apt-get update && apt-get install -y python3
+{oci_package_language("apm-library-python-package", "2.20.0")}
 
-COPY --from=print-env /src/print_env /usr/bin/dotnet
+RUN echo 'import os; [print(k + "=" + v) for k, v in os.environ.items()]' > /app
 
-RUN mkdir -p /etc/datadog-agent/inject
-
-# Put this in the deb install path
-RUN echo '{requirements_json}' > /opt/datadog-packages/datadog-apm-library-dotnet/stable/requirements.json
+RUN echo '{requirements_json}' > /opt/datadog-packages/datadog-apm-library-python/stable/requirements.json
 """
 
 
@@ -956,14 +896,9 @@ RUN echo '{requirements_json}' > /opt/datadog-packages/datadog-apm-library-dotne
     "test",
     [
         {
-            "name": "dotnet_default_config",
-            "cmd": "dotnet app",
+            "name": "python_default_config",
+            "cmd": "python3 /app",
             "success": True,
-        },
-        {
-            "name": "dotnet_not_instrumented",
-            "cmd": "dotnet",
-            "success": False,
         },
     ],
     ids=lambda test: test["name"],
@@ -987,23 +922,18 @@ def test_library_requirements_invalid_json(
     out, _ = build_library_image.run(cmd, env=env)
     out = out.strip()
 
-    if test["success"]:
-        assert_apm_telemetry(
-            [
-                metric(
-                    "inject.success",
-                    tags=[
-                        "language_name:dotnet",
-                        "injector_version:unknown",
-                        "platform:host",
-                    ],
-                ),
-            ]
-        )
-    else:
-        # Sort the envs to make the diff more stable and easier to read
-        actual_envs = sorted([e for e in out.split("\n") if not _ignore_envs(e)])
-        assert actual_envs == []
+    assert_apm_telemetry(
+        [
+            metric(
+                "inject.success",
+                tags=[
+                    "language_name:python",
+                    "injector_version:unknown",
+                    "platform:host",
+                ],
+            ),
+        ]
+    )
 
 
 def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
@@ -1062,7 +992,7 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
                     deny="""{
       "id": "deny_rule",
       "os": null,
-      "cmds": ["**/dotnet"],
+      "cmds": ["**/python*"],
       "args": [],
       "envars": null
     }"""
@@ -1076,7 +1006,7 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
                     deny="""{
       "id": "deny_rule",
       "os": null,
-      "cmds": ["/usr/bin/dotnet"],
+      "cmds": ["/usr/bin/python*"],
       "args": [],
       "envars": null
     }"""
@@ -1228,7 +1158,7 @@ def test_library_requirements_valid_json_skips_injection(
     """
     # Configure the test for the test agent
     env = ["DD_APM_RECEIVER_SOCKET=/var/run/datadog/apm.socket", "DUMMY_VAR=1"]
-    cmd = ["dotnet", "app"]
+    cmd = ["python3", "app"]
 
     if override_skip:
         env.append("DD_INJECT_FORCE=1")
@@ -1237,7 +1167,8 @@ def test_library_requirements_valid_json_skips_injection(
     print(library_dockerfile)
 
     # Run the command and capture the output
-    logs, _ = build_library_image.run(cmd, env=env)
+    logs, stderr = build_library_image.run(cmd, env=env)
+    assert stderr == ""
 
     # Sort the envs to make the diff more stable and easier to read
     actual_envs = sorted([e for e in logs.strip().split("\n") if not _ignore_envs(e)])
@@ -1256,7 +1187,7 @@ def test_library_requirements_valid_json_skips_injection(
                 metric(
                     "inject.success",
                     tags=[
-                        "language_name:dotnet",
+                        "language_name:python",
                         "injector_version:unknown",
                         "platform:host",
                         "injection_forced:true",
@@ -1268,7 +1199,7 @@ def test_library_requirements_valid_json_skips_injection(
         )
     else:
         # Should not have injected
-        expected_envs = ["DUMMY_VAR=1"]
+        expected_envs = ["DUMMY_VAR=1", "LC_CTYPE=C.UTF-8"]
         if override_skip:
             expected_envs.append("DD_INJECT_FORCE=1")
 
@@ -1281,7 +1212,7 @@ def test_library_requirements_valid_json_skips_injection(
                 metric(
                     "inject.skip",
                     tags=[
-                        "language_name:dotnet",
+                        "language_name:python",
                         "injector_version:unknown",
                         "platform:host",
                         "reason:" + reason,
@@ -1294,8 +1225,6 @@ def test_library_requirements_valid_json_skips_injection(
 
 unsent_latency_metrics_and_success = [
     metric("inject.success"),
-    metric("inject.latency.end_to_end", omitted=True),
-    metric("inject.latency.baseline", omitted=True),
     metric("inject.latency.init_container", omitted=True),
 ]
 
@@ -1334,12 +1263,6 @@ def image_with_timing_data(inject_start_time="", read_only=False, **kwargs):
                 "name": "injector-only",
                 "expected_apm_metrics": [
                     metric("inject.success"),
-                    distribution(
-                        "inject.latency.end_to_end", tags=["num_init_containers:1"]
-                    ),
-                    distribution(
-                        "inject.latency.baseline", tags=["num_init_containers:1"]
-                    ),
                     distribution(
                         "inject.latency.init_container",
                         values=[1000],
@@ -1383,12 +1306,6 @@ def image_with_timing_data(inject_start_time="", read_only=False, **kwargs):
                 "expected_apm_metrics": [
                     metric("inject.success"),
                     distribution(
-                        "inject.latency.end_to_end", tags=["num_init_containers:1"]
-                    ),
-                    distribution(
-                        "inject.latency.baseline", tags=["num_init_containers:1"]
-                    ),
-                    distribution(
                         "inject.latency.init_container",
                         values=[1000],
                         tags=["container_name:init_apm_inject"],
@@ -1404,20 +1321,6 @@ def image_with_timing_data(inject_start_time="", read_only=False, **kwargs):
                 "name": "injector-and-ruby",
                 "expected_apm_metrics": [
                     metric("inject.success"),
-                    distribution(
-                        "inject.latency.end_to_end",
-                        tags=[
-                            "num_init_containers:2",
-                            "platform:k8s",
-                        ],
-                    ),
-                    distribution(
-                        "inject.latency.baseline",
-                        tags=[
-                            "num_init_containers:2",
-                            "platform:k8s",
-                        ],
-                    ),
                     distribution(
                         "inject.latency.init_container",
                         values=[1000],
@@ -1492,7 +1395,7 @@ def test_pod_startup_time_metrics(
                 deny="""{
       "id": "deny_rule",
       "os": null,
-      "cmds": ["dotnet"],
+      "cmds": ["python3"],
       "args": [],
       "envars": null
     }"""
@@ -1588,7 +1491,7 @@ def test_library_requirements_valid_json_allows_injection(
     """
     # Configure the test for the test agent
     env = ["DUMMY_VAR=1"]
-    cmd = ["dotnet", "app"]
+    cmd = ["python3", "app"]
 
     # Run the command
     build_library_image.run(cmd, env=env)
@@ -1599,7 +1502,7 @@ def test_library_requirements_valid_json_allows_injection(
             metric(
                 "inject.success",
                 tags=[
-                    "language_name:dotnet",
+                    "language_name:python",
                     "injector_version:unknown",
                     "platform:host",
                 ],

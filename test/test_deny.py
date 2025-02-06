@@ -22,7 +22,7 @@ def matched(language, paths, stderr):
 
 def denied(file_type, paths, stderr):
     split_stderr = stderr.splitlines()
-    deny_msg = "{} in system dir".format(file_type)
+    deny_msg = "{}".format(file_type)
     for i, line in enumerate(split_stderr):
         if deny_msg not in line:
             continue
@@ -56,7 +56,7 @@ def test_deny_debian_bin(build_library_image, library_dockerfile):
         "/usr/sbin/useradd",
         "/usr/bin/whoami",
     ]
-    denied("executable", paths, stderr)
+    denied("no language matched", paths, stderr)
 
 
 @pytest.mark.parametrize(

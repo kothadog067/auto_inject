@@ -32,10 +32,6 @@ func (DotNet) Name() string {
 	return "dotnet"
 }
 
-func (d DotNet) Match(exeFile string) bool {
-	return filepath.Base(exeFile) == "dotnet"
-}
-
 const datadogDotNetInstrumented = "Datadog.Trace.ClrProfiler.Native"
 
 func (d DotNet) Ignore(args []string, envs []string) IgnoreType {
@@ -286,20 +282,4 @@ func (d *DotNet) LanguageSupport(pi inject.Process) ([]env.Var, error) {
 	}
 
 	return append(envVars, merged...), nil
-}
-
-type DotNetBinary struct {
-	*DotNet
-}
-
-func (DotNetBinary) Match(exeFile string) bool {
-	f, err := os.Open(exeFile)
-	if err != nil {
-		return false
-	}
-	defer f.Close()
-	// scan the binary to see if it's a .net binary
-	// as far as I know, all .net binaries have the string "DOTNET_ROOT" in them
-	offset, err := reader.Index(f, "DOTNET_ROOT")
-	return offset > -1 && err == nil
 }

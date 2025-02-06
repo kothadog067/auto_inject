@@ -4,8 +4,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
-	"unicode"
 
 	"github.com/datadog/preload_go/env"
 	"github.com/datadog/preload_go/inject"
@@ -30,30 +28,11 @@ type Processor interface {
 	// Name returns the name of the processor used for telemetry, identification, etc.
 	Name() string
 
-	// Returns true if the process is a match for this language
-	Match(exeFile string) bool
-
 	// InstallationLocation returns the location where the tracer library is
 	// installed on the host file system.
 	InstallationLocation() string
 	Version() string
 	Ignore(args []string, envs []string) IgnoreType
-}
-
-func validVersion(str string) bool {
-	if len(str) == 0 {
-		return true
-	}
-	parts := strings.Split(str, ".")
-	for _, v := range parts {
-		for _, c := range v {
-			if !unicode.IsNumber(c) {
-				return false
-			}
-		}
-	}
-
-	return true
 }
 
 func versionForLocation(location string, logger *zap.Logger) string {

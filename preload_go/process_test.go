@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"testing"
 
 	"go.uber.org/zap"
@@ -168,7 +167,7 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 		t.Run(d.name, func(t *testing.T) {
 			tc := TestTelemetryClient{}
 			cle := CommandLineEvaluator{
-				LangInterpretors: d.processors,
+				LangInterpretor: d.processors[0],
 				IC: inject.Config{
 					ImmediateTelemetry: true,
 					Logger:             zap.NewNop(),
@@ -247,7 +246,8 @@ func TestProcessor_Node(t *testing.T) {
 		InstallerPackagePath: resolvedTempDir,
 		Logger:               logger,
 	}
-	cle := NewCommandLineEvaluator(ic, inject.CmdlineLanguage{Language: "nodejs"})
+	cle, matched := NewCommandLineEvaluator(ic, inject.CmdlineLanguage{Language: "nodejs"})
+	require.True(t, matched)
 	data := []struct {
 		testName   string
 		pi         ProcessInfo
@@ -348,7 +348,8 @@ func TestProcessor_Java(t *testing.T) {
 		DebRpmPackagePath:    tempDir,
 		Logger:               logger,
 	}
-	cle := NewCommandLineEvaluator(ic, inject.CmdlineLanguage{Language: "jvm"})
+	cle, matched := NewCommandLineEvaluator(ic, inject.CmdlineLanguage{Language: "jvm"})
+	require.True(t, matched)
 	data := []struct {
 		testName   string
 		pi         ProcessInfo
@@ -475,10 +476,6 @@ func TestProcessor_Java(t *testing.T) {
 		if failed {
 			break
 		}
-		if d.testName == "dotnet" && runtime.GOOS != "linux" {
-			t.Skip("skipping .NET test on non-linux platform; TODO we should test the error")
-			continue
-		}
 		t.Run(d.testName, func(t *testing.T) {
 			result, err := cle.Process(context.Background(), d.pi, LibraryConfig{})
 			if len(d.errMsg) > 0 {
@@ -508,7 +505,8 @@ func TestProcessor(t *testing.T) {
 		InstallerPackagePath: resolvedTempDir,
 		Logger:               logger,
 	}
-	cle := NewCommandLineEvaluator(ic, inject.CmdlineLanguage{})
+	cle, matched := NewCommandLineEvaluator(ic, inject.CmdlineLanguage{Language: "dotnet"})
+	require.True(t, matched)
 	data := []struct {
 		testName   string
 		pi         ProcessInfo
@@ -555,7 +553,7 @@ func TestProcessor(t *testing.T) {
 		if failed {
 			break
 		}
-		if strings.HasPrefix(d.testName, "dotnet") && runtime.GOOS != "linux" {
+		if runtime.GOOS != "linux" {
 			t.Skip("skipping .NET test on non-linux platform; TODO we should test the error")
 			continue
 		}

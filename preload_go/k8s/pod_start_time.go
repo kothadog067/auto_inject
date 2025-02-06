@@ -170,44 +170,26 @@ func GetPodStartupTimes(o Options) (*PodStartupTimes, error) {
 //
 //   - inject.latency.init_container
 //     is the time it takes for the init container to finish.
-//   - inject.latency.end_to_end
-//     is "now" - InjectStartTime
-//   - inject.latency.baseline
-//     is end to end time subtracting how much time we spent in the init containers
 //
 // Metrics are defined here:
 // https://github.com/DataDog/dd-go/blob/prod/trace/apps/tracer-telemetry-intake/telemetry-metrics/static/common_metrics.json#L437C10-L484
 func (ts *PodStartupTimes) Series(now time.Time) []series.Series {
 	var (
 		numContainers = len(ts.ContainerEndTimes)
-		ss            = make([]series.Series, numContainers+2)
-		endToEnd      = now.Sub(ts.InjectStartTime)
-		containersTag = series.WithTags(
-			fmt.Sprintf("num_init_containers:%d", numContainers),
-		)
+		ss            = make([]series.Series, numContainers)
 
-		lastTime           = ts.InjectStartTime
-		totalContainerTime time.Duration
+		lastTime = ts.InjectStartTime
 	)
 
 	for i, c := range ts.ContainerEndTimes {
 		duration := c.Time.Sub(lastTime)
+		lastTime = c.Time
+
 		ss[i] = series.New("inject.latency.init_container",
 			series.WithDuration(duration),
 			series.WithTags("container_name:"+c.Name),
 		)
-
-		totalContainerTime = totalContainerTime + duration
-		lastTime = c.Time
 	}
-
-	ss[numContainers] = series.New("inject.latency.end_to_end",
-		series.WithDuration(endToEnd),
-		containersTag)
-
-	ss[numContainers+1] = series.New("inject.latency.baseline",
-		series.WithDuration(endToEnd-totalContainerTime),
-		containersTag)
 
 	return ss
 }

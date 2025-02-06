@@ -5,10 +5,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include <dd/attrs.h>
 #include <dd/version.h>
-
-#define EXTERN_WEAK extern __attribute__((weak))
-#define UNUSED __attribute__((unused))
 
 // Implements a shim for strncpy_s which is C11
 // This function aways terminates dst with a null char.
@@ -34,13 +32,13 @@ static inline void strncpy_s(char *dst, const char *src, size_t n) {
 #define get_next_ver(ver_pos, char_ptr)                                                            \
   do {                                                                                             \
     errno = 0;                                                                                     \
-    ver_pos = strtol(char_ptr, &char_ptr, SEMVER_NUM_BASE);                                        \
+    ver_pos = strtol(char_ptr, (char **)&char_ptr, SEMVER_NUM_BASE);                               \
     if (!char_ptr++ || errno) {                                                                    \
       return 0;                                                                                    \
     }                                                                                              \
   } while (0)
 
-static inline int parse_semver_string(char *str, semver_t *out) {
+static inline int parse_semver_string(const char *str, semver_t *out) {
   if (!str || !out) {
     return 0;
   }
@@ -64,7 +62,8 @@ static inline int semver_to_string(char *out, size_t out_max_len, const semver_t
 typedef struct language_operations {
   int (*is_match)(void);
   int (*get_version_semver)(semver_t *);
-  int (*get_version_string)(char *, size_t);
+  // get_version_string must copy the version string into the char* of size size_t
+  int (*get_version_string)(char *out, size_t out_len);
   const char *codename;  // Static string containing the language name: "jvm",
                          // "php", "nodejs", "dotnet", "python"
 } language_operations;
