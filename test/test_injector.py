@@ -292,7 +292,6 @@ getsockopt
 gettimeofday
 gmtime_r
 htons
-if_nametoindex
 inet_ntop
 inet_pton
 malloc
