@@ -38,6 +38,7 @@
  */
 
 #define _GNU_SOURCE
+#include <curl/curl.h>
 #include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -50,7 +51,6 @@
 #include <sys/types.h>
 #include <unistd.h>
 #include <wait.h>
-#include <curl/curl.h>
 
 #include <dd/inject.h>
 #include <dd/memfd.h>
@@ -639,13 +639,12 @@ static void execv_self(ctx_t *ctx, char *pid) {
 }
 
 // from: https://curl.se/libcurl/c/simple.html
-int curl_test(void)
-{
+int curl_test(void) {
   CURL *curl;
   CURLcode res;
 
   curl = curl_easy_init();
-  if(curl) {
+  if (curl) {
     curl_easy_setopt(curl, CURLOPT_URL, "http://example.com");
     /* example.com is redirected, so we tell libcurl to follow redirection */
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
@@ -653,9 +652,8 @@ int curl_test(void)
     /* Perform the request, res gets the return code */
     res = curl_easy_perform(curl);
     /* Check for errors */
-    if(res != CURLE_OK)
-      fprintf(stderr, "curl_easy_perform() failed: %s\n",
-              curl_easy_strerror(res));
+    if (res != CURLE_OK)
+      fprintf(stderr, "curl_easy_perform() failed: %s\n", curl_easy_strerror(res));
 
     /* always cleanup */
     curl_easy_cleanup(curl);
