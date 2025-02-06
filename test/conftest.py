@@ -138,7 +138,7 @@ FROM ubuntu:16.04
 
 WORKDIR /src
 
-RUN apt-get update && apt-get install -y gcc build-essential
+RUN apt-get update && apt-get install -y gcc build-essential curl
 
 # Add only required files to improve caching
 ADD ./preload_go/Makefile /src/preload_go/

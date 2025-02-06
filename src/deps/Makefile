@@ -30,7 +30,7 @@ curl_configure_flags= --disable-shared --enable-static \
 	--without-libidn2 --without-nghttp2 --without-ngtcp2 \
 	--without-openssl-quic --without-nghttp3 --without-quiche \
 	--without-msh3 --without-libuv
-curl_CFLAGS=-fPIC
+curl_CFLAGS=-fPIC -O0
 
 $(curl_tarball):
 	curl -L -O https://curl.se/download/curl-$(libcurl_version).tar.gz

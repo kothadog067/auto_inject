@@ -680,8 +680,6 @@ static void __attribute__((constructor)) init_datadog(void) {
     return;
   }
 
-  curl_test();
-
   // If we have to re-execute with execv, then we set this variable
   // to the pid of the current process. Check here to avoid recursion
   char pid[8];
