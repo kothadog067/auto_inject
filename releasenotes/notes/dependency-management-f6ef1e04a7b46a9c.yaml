@@ -1,0 +1,4 @@
+---
+other:
+  - |
+    Introduce libcurl and a dependency management scheme for C.
