@@ -34,6 +34,7 @@ const (
 	Inject            SubCommand = "inject"
 	LibraryEntrypoint SubCommand = "library_entrypoint"
 	ApplyConfig       SubCommand = "apply-config"
+	Version           SubCommand = "version"
 )
 
 //go:generate go run ../deny_builder
@@ -56,7 +57,7 @@ func main() {
 	}()
 
 	if len(os.Args) < 2 {
-		logger.Error("should have at least 1 arg (subcommand); exiting")
+		fmt.Fprintln(os.Stderr, "should have at least 1 arg (subcommand); exiting")
 		exitCode = 1
 		return
 	}
@@ -133,6 +134,8 @@ func main() {
 			fmt.Fprintf(os.Stderr, "error validating and applying the injection configuration: %v", err)
 			exitCode = 1
 		}
+	case Version:
+		fmt.Printf("Injector version %s\n", telemetry.InjectorVersion)
 	default:
 		logger.Error("unknown subcommand", zap.String("cmd", string(cmd)))
 	}
