@@ -79,7 +79,7 @@ build-windows:
       -e AWS_NETWORKING=true
       -e SIGN_WINDOWS_DD_WCS=true
       registry.ddbuild.io/ci/datadog-agent-buildimages/windows_ltsc2022_x64:latest
-      msbuild c:\mnt\windowsinjection/inj.sln /p:Configuration=Debug /p:Platform="x64"
+      cmd.exe /c c:\mnt\windowsinjection\buildci.bat
 
 build-library:
   stage: build
