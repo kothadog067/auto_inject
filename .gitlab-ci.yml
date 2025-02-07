@@ -61,6 +61,26 @@ calculate-version:
     paths:
       - version
 
+build-windows:
+  stage: build
+  needs: [ calculate-version]
+  tags: ["runner:windows-docker", "windowsversion:2022"]
+  image: registry.ddbuild.io/ci/datadog-agent-buildimages/windows_ltsc2022_x64:latest
+  script:
+    - >
+      docker run --rm
+      -m 8192M
+      -v "$(Get-Location):c:\mnt"
+      -e CI_JOB_ID=${CI_JOB_ID}
+      -e CI_PIPELINE_ID=${CI_PIPELINE_ID}
+      -e CI_PROJECT_NAME=${CI_PROJECT_NAME}
+      -e CI_COMMIT_BRANCH=${CI_COMMIT_BRANCH}
+      -e WINDOWS_BUILDER=true
+      -e AWS_NETWORKING=true
+      -e SIGN_WINDOWS_DD_WCS=true
+      registry.ddbuild.io/ci/datadog-agent-buildimages/windows_ltsc2022_x64:latest
+      msbuild c:\mnt\windowsinjection/inj.sln /p:Configuration=Debug /p:Platform="x64"
+
 build-library:
   stage: build
   needs: [ calculate-version ]
@@ -90,6 +110,7 @@ build-library:
 package-oci:
   needs:
     - build-library
+    - build-windows
     - calculate-version
 
 # Override the one pipeline job to change the Dockerfile & build tag
