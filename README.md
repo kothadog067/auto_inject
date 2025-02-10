@@ -1,36 +1,50 @@
 # Auto-injection
 
-This repo is dedicated to inject tracers in new processes runtime on linux hosts.
+This repo is dedicated to inject tracers in new processes runtime on linux hosts, docker containers and kubernetes containers.
 
 ## Setup
 
-### With datadog-installer
+### Install artifacts
 
-Install on linux
 ```bash
 # setup datadog-installer
-DD_NO_AGENT_INSTALL=true DD_INSTALLER=true DD_API_KEY=deadbeef DD_SITE="datadoghq.com"  bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script_agent7.sh)" 
+DD_NO_AGENT_INSTALL=true DD_INSTALLER=true DD_API_KEY=deadbeef DD_SITE="datadoghq.com"  bash -c "$(curl -L https://install.datadoghq.com/scripts/install_script_agent7.sh)" 
 # install datadog-agent (required)
-sudo datadog-installer install "oci://gcr.io/datadoghq/agent-package:latest"
+sudo datadog-installer install "oci://install.datadoghq/agent-package:latest"
 # install and injector instruments host and docker by default
-sudo datadog-installer install "oci://gcr.io/datadoghq/apm-inject-package:latest"
+sudo datadog-installer install "oci://install.datadoghq/apm-inject-package:latest"
 # install java tracer
-sudo datadog-installer install "oci://gcr.io/datadoghq/apm-library-java-package:latest"
+sudo datadog-installer install "oci://install.datadoghq/apm-library-java-package:latest"
+```
+
+Artifacts are spread accross multiple repositories and can be downloaded with the following syntax
+```bash
+sudo datadog-installer install "oci://{$REPOSITORY}/{$PACKAGE}:{LABEL}
 ```
 
 | Variable       | Context             | Values                                                                                     |
 |----------------|---------------------|--------------------------------------------------------------------------------------------|
 | `$PACKAGE`     | prod release        | agent-package, apm-inject-package, apm-library-java-package, apm-library-dotnet-package,   |
 |                |                     | apm-library-ruby-package, apm-library-python-package, apm-library-js-package               |
-| `$PACKAGE`     | staging release     | installer-package-dev                                                                      |
-| `$REPOSITORY`  | public              | public.ecr.aws/datadog, docker.io/datadog, gcr.io/datadoghq                                |
-| `$REPOSITORY`  | internal            | registry.ddbuild.io/ci/remote-updates, 669783387624.dkr.ecr.us-east-1.amazonaws.com        |
+| `$REPOSITORY`  | testing              | installtesting.datad0g.com                                |
+|   | staging            | install.datad0g.com        |
+|   | prod            | install.datadoghq.com, gcr.io/datadoghq, public.ecr.aws/datadog, docker.io/datadog |
 
 Discover available packages on a repository
 ```bash
 # install crane with `brew install crane`
 # crane ls $REPOSITORY:$PACKAGE
 crane ls gcr.io/datadoghq/apm-inject-package
+```
+
+### Install test artifacts
+
+Install artifacts from any gitlab pipeline for 7 days!
+```bash
+# target with a commit hash
+sudo datadog-installer install "oci://installtesting.datadog/apm-inject-package:{COMMIT_HASH}"
+# target with a pipeline id
+sudo datadog-installer install "oci://install.datadoghq/apm-library-java-package:pipeline-{GITLAB_PIPELINE_ID}"
 ```
 
 Download an OCI on your machine
@@ -49,21 +63,6 @@ Usage:
 Available Commands:
   instrument   Instrument APM auto-injection for a host or docker. Defaults to both.
   uninstrument Uninstrument APM auto-injection for a host or docker. Defaults to both.
-```
-
-### With DEB/RPM packages
-
-```bash
-# install deb/rpm gpg signing keys, agent (required) and injector instruments execve and docker
-DD_APM_INSTRUMENTATION_ENABLED=all DD_API_KEY=deadbeef DD_SITE="datadoghq.com" bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script_agent7.sh)" 
-
-# install tracers (deb)
-sudo apt-get install -y datadog-apm-library-java
-# sudo apt-get install -y datadog-apm-library-(java|js|python|dotnet|ruby) 
-
-# install tracers (rpm)
-# sudo yum -y install datadog-apm-library-java
-# sudo yum -y install datadog-apm-library-(java|js|python|dotnet|ruby) 
 ```
 
 ## Building locally
