@@ -4,6 +4,12 @@ destdir=$(shell pwd)/artifacts
 artifacts:
 	mkdir artifacts
 
+NO_OUTLINE_ATOMICS := $(shell if echo "" | gcc -mno-outline-atomics -x c -c -o /dev/null - 2>/dev/null; then \
+    echo "-mno-outline-atomics"; \
+  else \
+    echo ""; \
+  fi)
+
 ## libcurl
 libcurl_version=8.11.1
 curl_tarball=curl-$(libcurl_version).tar.gz
@@ -30,7 +36,8 @@ curl_configure_flags= --disable-shared --enable-static \
 	--without-libidn2 --without-nghttp2 --without-ngtcp2 \
 	--without-openssl-quic --without-nghttp3 --without-quiche \
 	--without-msh3 --without-libuv
-curl_CFLAGS=-fPIC -O0
+
+curl_CFLAGS=-std=c99 -fPIC -O0 $(NO_OUTLINE_ATOMICS)
 
 $(curl_tarball):
 	curl -L -O https://curl.se/download/curl-$(libcurl_version).tar.gz
@@ -41,8 +48,8 @@ $(curl_src): $(curl_tarball)
 
 artifacts/usr/lib/libcurl.a: $(curl_src)
 	cd $(curl_src) && CFLAGS="$(curl_CFLAGS)" ./configure $(curl_configure_flags)
-	cd $(curl_src) && make install DESTDIR=$(destdir)
+	cd $(curl_src) && make -j$(nproc) install DESTDIR=$(destdir)
 
 clean:
 	rm -Rf artifacts
-	rm -Rf $(curl_src)
+	cd $(curl_src) && make distclean; cd -
