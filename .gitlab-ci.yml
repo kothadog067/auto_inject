@@ -80,6 +80,9 @@ build-windows:
       -e SIGN_WINDOWS_DD_WCS=true
       registry.ddbuild.io/ci/datadog-agent-buildimages/windows_ltsc2022_x64:latest
       cmd.exe /c c:\mnt\windowsinjection\buildci.bat
+  artifacts:
+    paths:
+      - windowsinjection\bin\x64\Debug\
 
 build-library:
   stage: build
