@@ -35,7 +35,8 @@ curl_configure_flags= --disable-shared --enable-static \
 	--without-librtmp --without-winidn --without-apple-idn \
 	--without-libidn2 --without-nghttp2 --without-ngtcp2 \
 	--without-openssl-quic --without-nghttp3 --without-quiche \
-	--without-msh3 --without-libuv
+	--without-msh3 --without-libuv \
+	--disable-versioned-symbols
 
 curl_CFLAGS=-std=c99 -fPIC -O0 $(NO_OUTLINE_ATOMICS)
 
