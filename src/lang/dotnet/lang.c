@@ -96,7 +96,7 @@ inline int dotnet_get_version(__attribute__((unused)) semver_t *dotnet_version_o
   return res;
 }
 
-int dotnet_get_version_string(char *out, size_t out_max_len) {
+static int dotnet_get_version_string(char *out, size_t out_max_len) {
   semver_t dotnet_version;
 
   if (out_max_len < 1 || !out || !dotnet_get_version(&dotnet_version)) {
