@@ -60,6 +60,7 @@ static inline int semver_to_string(char *out, size_t out_max_len, const semver_t
 }
 
 typedef struct language_operations {
+  int (*entry_point_path_exists)(void); // check if the language specific entry point file exists on disk (if not bail injection)
   int (*is_match)(void);
   int (*get_version_semver)(semver_t *);
   // get_version_string must copy the version string into the char* of size size_t
