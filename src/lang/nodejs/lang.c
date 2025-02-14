@@ -56,8 +56,17 @@ int nodejs_get_version_string(char *out, size_t out_max_len) {
   return semver_to_string(out, out_max_len, &node_version);
 }
 
+int nodejs_entry_point_path_exists(void) {
+  if (is_k8s()) {
+    return verify_any_files_exist(nodejs_entry_point_k8s, nodejs_entry_point_k8s_count);
+  } else {
+    return verify_any_files_exist(nodejs_entry_point_other, nodejs_entry_point_other_count);
+  }
+}
+
 language_operations const nodejs_operations = {
     .codename = "nodejs",
+    .entry_point_path_exists = nodejs_entry_point_path_exists,
     .get_version_semver = nodejs_get_version,
     .get_version_string = nodejs_get_version_string,
     .is_match = nodejs_match

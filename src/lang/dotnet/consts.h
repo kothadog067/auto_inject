@@ -1,5 +1,7 @@
 #pragma once
 
+#include <dd/platform.h>
+
 // as appears in
 // https://github.com/dotnet/runtime/blob/main/src/installer/managed/Microsoft.NET.HostModel/AppHost/HostWriter.cs#L216C1-L225C15
 char bundleHeaderPlaceholder[] = {
@@ -39,3 +41,12 @@ char testVarPlaceholder[] = {
  * 6D 79 2D 73 65 72 76 65  72 2E 64 6C 6C 00 00 00  my-server.dll...
  *
  */
+
+#define DOTNET_STABLE_DIR                                                                          \
+  "datadog-apm-library-dotnet/"                                                                    \
+  "stable/"
+
+const char *dotnet_entry_point_k8s =
+    PREFIX_K8S DOTNET_STABLE_DIR "Datadog.Trace.ClrProfiler.Native.so";
+const char *dotnet_entry_point_other =
+    PREFIX_OTHER DOTNET_STABLE_DIR "Datadog.Trace.ClrProfiler.Native.so";

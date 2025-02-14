@@ -249,8 +249,7 @@ func (d *DotNet) LanguageSupport(pi inject.Process) ([]env.Var, error) {
 		Arch:                 arch,
 	}
 	coreCLRProfilerPath, err := dotNetCoreCLRProfilerPath(envInfo)
-	if err != nil || !fileExists(coreCLRProfilerPath) {
-		logger.Debug("file " + coreCLRProfilerPath + " does not exist", zap.String("path", coreCLRProfilerPath))
+	if err != nil {
 		return nil, err
 	}
 

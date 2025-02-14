@@ -8,6 +8,7 @@
 
 #include <dd/languages.h>
 
+#include "consts.h"
 #include "php.h"
 
 // Since at least PHP 4.0
@@ -42,8 +43,17 @@ int php_get_version_string(char *out, size_t out_max_len) {
   return 1;
 }
 
+int php_entry_point_path_exists(void) {
+  if (is_k8s()) {
+    return is_directory_exists(is_musl() ? php_entry_point_k8s_musl : php_entry_point_k8s_gnu);
+  } else {
+    return is_directory_exists(is_musl() ? php_entry_point_other_musl : php_entry_point_other_gnu);
+  }
+}
+
 language_operations const php_operations = {
     .codename = "php",
+    .entry_point_path_exists = php_entry_point_path_exists,
     .get_version_string = php_get_version_string,
     .is_match = php_match
 };

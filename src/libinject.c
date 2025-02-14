@@ -53,6 +53,7 @@
 
 #include <dd/inject.h>
 #include <dd/memfd.h>
+#include <dd/platform.h>
 
 #include "lang/dotnet/dotnet.h"
 #include "lang/jvm/jvm.h"
@@ -60,6 +61,13 @@
 #include "lang/php/php.h"
 #include "lang/python/python.h"
 #include "lang/ruby/ruby.h"
+
+#ifndef INSTALL_PATH
+#error "INSTALL_PATH is not set."
+#endif
+
+#define PROCESS_PATH INSTALL_PATH "/inject/process"
+#define INJECT_PROCESS_CMD "inject"
 
 #define debug_print_pre(ctx)                                                                       \
   { debug_print(ctx, "[datadog_preload_hook] "); }
@@ -399,23 +407,6 @@ static void spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t 
   }
 }
 
-#ifndef INSTALL_PATH
-#error "INSTALL_PATH is not set."
-#endif
-
-#define PROCESS_PATH INSTALL_PATH "/inject/process"
-#define INJECT_PROCESS_CMD "inject"
-#define MUSL_LIBC "musl"
-
-#define BUF_LIBC_VERSION 32
-static const char *get_libc_version(void) {
-  static char buffer[BUF_LIBC_VERSION];
-  if (confstr(_CS_GNU_LIBC_VERSION, buffer, sizeof(buffer)) > 0) {
-    return buffer;
-  }
-  return MUSL_LIBC;
-}
-
 static inline void print_cmdline(ctx_t *ctx, size_t argc, char **argv) {
   debug_print_pre(ctx);
   debug_print(ctx, "executing: '");
@@ -440,10 +431,15 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
       continue;
     }
 
+    if (!languages[ix]->entry_point_path_exists()) {
+      debug_println(ctx, "entry point for %s does not exist, aborting!\n", languages[ix]->codename);
+      return;
+    }
+
     debug_println(ctx, "Detected languge: %s", languages[ix]->codename);
     language = languages[ix]->codename;
     if (write_data_to_memfd(MEMFD_LANGUAGE_DETECT_FILENAME, language) < 0) {
-      debug_println(ctx, "error writing language to memfd")
+      debug_println(ctx, "error writing language to memfd");
     } else {
       debug_println(ctx, "wrote language to memfd file");
     }

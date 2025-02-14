@@ -8,6 +8,7 @@
 
 #include <dd/languages.h>
 
+#include "consts.h"
 #include "python.h"
 
 /*
@@ -87,8 +88,17 @@ int python_get_version_string(char *out, size_t out_max_len) {
   return semver_to_string(out, out_max_len, &python_version);
 }
 
+int python_entry_point_path_exists(void) {
+  if (is_k8s()) {
+    return verify_file_exist(python_entry_point_k8s);
+  } else {
+    return verify_file_exist(python_entry_point_other);
+  }
+}
+
 language_operations const python_operations = {
     .codename = "python",
+    .entry_point_path_exists = python_entry_point_path_exists,
     .get_version_semver = python_get_version,
     .get_version_string = python_get_version_string,
     .is_match = python_match

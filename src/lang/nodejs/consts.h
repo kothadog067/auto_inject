@@ -2,6 +2,8 @@
 
 #include <stdint.h>
 
+#include <dd/platform.h>
+
 // as appears in
 // https://nodejs.org/api/n-api.html#napi_status:~:text=Node%2DAPI%20calls.-,napi_status,-%23
 typedef enum {
@@ -39,3 +41,20 @@ typedef struct {
   uint32_t patch;
   const char *release;
 } napi_node_version;
+
+#define NODEJS_STABLE_DIR                                                                          \
+  "datadog-apm-library-js/"                                                                        \
+  "stable/"
+#define K8S_PATH PREFIX_K8S NODEJS_STABLE_DIR
+#define OTHER_PATH PREFIX_OTHER NODEJS_STABLE_DIR
+
+#define NODEJS_PATHS(prefix)                                                                       \
+  prefix "node_modules/dd-trace/init.js", prefix "node_modules/dd-trace/initialize.mjs"
+
+const char *nodejs_entry_point_k8s[] = {NODEJS_PATHS(K8S_PATH)};
+size_t nodejs_entry_point_k8s_count =
+    sizeof(nodejs_entry_point_k8s) / sizeof(nodejs_entry_point_k8s[0]);
+
+const char *nodejs_entry_point_other[] = {NODEJS_PATHS(OTHER_PATH)};
+size_t nodejs_entry_point_other_count =
+    sizeof(nodejs_entry_point_other) / sizeof(nodejs_entry_point_other[0]);

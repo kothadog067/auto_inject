@@ -63,21 +63,17 @@ int sections_cb(
   return DL_ITERATE_PHDR_STOP;
 }
 
-static int find_signature_in_data_sections() {
+/**
+ * @brief Try to exploit the linker\loader to find a symbol that is
+ * 'unique[ish]' to dotnet
+ */
+int find_signature_in_data_sections() {
   int result;
   dl_iterate_phdr(sections_cb, &result);
   return result;
 }
 
-/**
- * @brief Try to exploit the linker\loader to find a symbol that is
- * 'unique[ish]' to dotnet
- */
-inline int dotnet_match() {
-  return find_signature_in_data_sections();
-}
-
-inline int dotnet_get_version(__attribute__((unused)) semver_t *dotnet_version_out) {
+static inline int dotnet_get_version(__attribute__((unused)) semver_t *dotnet_version_out) {
   if (!dotnet_version_out) {
     return 0;
   }
@@ -96,7 +92,7 @@ inline int dotnet_get_version(__attribute__((unused)) semver_t *dotnet_version_o
   return res;
 }
 
-static int dotnet_get_version_string(char *out, size_t out_max_len) {
+int dotnet_get_version_string(char *out, size_t out_max_len) {
   semver_t dotnet_version;
 
   if (out_max_len < 1 || !out || !dotnet_get_version(&dotnet_version)) {
@@ -106,9 +102,18 @@ static int dotnet_get_version_string(char *out, size_t out_max_len) {
   return semver_to_string(out, out_max_len, &dotnet_version);
 }
 
+int dotnet_entry_point_path_exists(void) {
+  if (is_k8s()) {
+    return verify_file_exist(dotnet_entry_point_k8s);
+  } else {
+    return verify_file_exist(dotnet_entry_point_other);
+  }
+}
+
 language_operations const dotnet_operations = {
     .codename = "dotnet",
+    .entry_point_path_exists = dotnet_entry_point_path_exists,
     .get_version_semver = dotnet_get_version,
     .get_version_string = dotnet_get_version_string,
-    .is_match = dotnet_match
+    .is_match = find_signature_in_data_sections
 };
