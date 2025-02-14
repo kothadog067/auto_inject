@@ -11,7 +11,6 @@ import (
 type DenyReason string
 
 const (
-	FullPathmatch         DenyReason = "executable full path match"
 	FilenameMatch         DenyReason = "executable filename match"
 	WildcardMatch         DenyReason = "executable wilcard match"
 	ShellScriptMatch      DenyReason = "shell script argument filename match"
@@ -64,15 +63,6 @@ func Deny(langMatched bool, executablePath string, args []string) DenyInfo {
 
 	if denyInfo, ok := denyParentDir(executablePath); ok {
 		return denyInfo
-	}
-
-	if denyFullPath[executablePath] {
-		return DenyInfo{
-			Deny:          true,
-			BlockChildren: false,
-			Reason:        FullPathmatch,
-			Match:         executablePath,
-		}
 	}
 
 	if denyCmds[executableName] {
