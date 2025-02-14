@@ -91,15 +91,9 @@ func (d DotNet) Ignore(args []string, envs []string) IgnoreType {
 	}
 
 	if len(args) >= 1 {
-		dir := filepath.Dir(args[0])
-		// does the application folder contain the file Datadog.Trace.dll (this should cover "classic" deployments)
-		// if so, it's already instrumented with Datadog, ignore the process
-		if _, err := os.Stat(filepath.Join(dir, "Datadog.Trace.dll")); err == nil {
-			return IgnoreTypeAlreadyInstrumented
-		}
-
 		// does the binary contain the string Datadog.Trace.ClrProfiler.Native (this should cover all single-file deployments)
-		// if so, it's already instrumented with Datadog, ignore the process
+		// if so, it's already instrumented with Datadog, and it is likely to be a trimmed application (which are
+		// generally dangerous for us to instrument) so ignore the process
 		if f, err := os.Open(args[0]); err == nil {
 			defer f.Close()
 			offset, err := reader.Index(f, datadogDotNetInstrumented)
@@ -110,7 +104,8 @@ func (d DotNet) Ignore(args []string, envs []string) IgnoreType {
 
 		// check if there's a .dll in the directory with the same name as the binary used to launch it
 		// if so, check if it has the Datadog.Trace.ClrProfiler.Native string
-		// if so, it's already instrumented with Datadog, ignore the process
+		// if so, it's already instrumented with Datadog, and it is likely to be a trimmed application (which are
+		// generally dangerous for us to instrument) so ignore the process
 		if f, err := os.Open(args[0] + ".dll"); err == nil {
 			defer f.Close()
 			offset, err := reader.Index(f, datadogDotNetInstrumented)
