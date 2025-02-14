@@ -12,6 +12,6 @@ kubectl -n system create secret generic datadog-secret --from-literal api-key=${
 helm install -n system datadog-agent -f "${CONFIG_DIR}/datadog-values.yaml" datadog/datadog
 
 # Install app.
-pushd "${GOPATH}/src/github.com/DataDog/k8s-ssi-v2-testing"
+pushd "${INJECTOR_DEV_ROOT}/k8s-ssi-v2-testing"
 sh run-app.sh apps/python.yaml
 popd
