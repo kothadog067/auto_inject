@@ -45,16 +45,16 @@ typedef struct {
 #define NODEJS_STABLE_DIR                                                                          \
   "datadog-apm-library-js/"                                                                        \
   "stable/"
-#define K8S_PATH PREFIX_OLD_PKG_PATH NODEJS_STABLE_DIR
-#define OTHER_PATH PREFIX_OCI_PKG_PATH NODEJS_STABLE_DIR
+#define OLD_PKG_PATH PREFIX_OLD_PKG_PATH NODEJS_STABLE_DIR
+#define OCI_PKG_PATH_PATH PREFIX_OCI_PKG_PATH NODEJS_STABLE_DIR
 
 #define NODEJS_PATHS(prefix)                                                                       \
   prefix "node_modules/dd-trace/init.js", prefix "node_modules/dd-trace/initialize.mjs"
 
-const char *nodejs_entry_point_old_path[] = {NODEJS_PATHS(K8S_PATH)};
+const char *nodejs_entry_point_old_path[] = {NODEJS_PATHS(OLD_PKG_PATH)};
 size_t nodejs_entry_point_old_path_count =
     sizeof(nodejs_entry_point_old_path) / sizeof(nodejs_entry_point_old_path[0]);
 
-const char *nodejs_entry_point_oci_path[] = {NODEJS_PATHS(OTHER_PATH)};
+const char *nodejs_entry_point_oci_path[] = {NODEJS_PATHS(OCI_PKG_PATH_PATH)};
 size_t nodejs_entry_point_oci_path_count =
     sizeof(nodejs_entry_point_oci_path) / sizeof(nodejs_entry_point_oci_path[0]);
