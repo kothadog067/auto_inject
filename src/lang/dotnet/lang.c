@@ -103,11 +103,7 @@ int dotnet_get_version_string(char *out, size_t out_max_len) {
 }
 
 int dotnet_entry_point_path_exists(void) {
-  if (is_k8s()) {
-    return verify_file_exist(dotnet_entry_point_k8s);
-  } else {
-    return verify_file_exist(dotnet_entry_point_other);
-  }
+  return verify_file_exist(dotnet_entry_point_k8s) || verify_file_exist(dotnet_entry_point_other);
 }
 
 language_operations const dotnet_operations = {

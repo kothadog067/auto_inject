@@ -17,11 +17,7 @@ int jvm_get_version_string(UNUSED char *out, UNUSED size_t out_max_len) {
 }
 
 int java_entry_point_path_exists(void) {
-  if (is_k8s()) {
-    return verify_file_exist(java_entry_point_k8s);
-  } else {
-    return verify_file_exist(java_entry_point_other);
-  }
+  return verify_file_exist(java_entry_point_k8s) || verify_file_exist(java_entry_point_other);
 }
 
 language_operations const jvm_operations = {

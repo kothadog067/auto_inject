@@ -36,11 +36,7 @@ int ruby_match(void) {
 }
 
 int ruby_entry_point_path_exists(void) {
-  if (is_k8s()) {
-    return verify_file_exist(ruby_entry_point_k8s);
-  } else {
-    return verify_file_exist(ruby_entry_point_other);
-  }
+  return verify_file_exist(ruby_entry_point_k8s) || verify_file_exist(ruby_entry_point_other);
 }
 
 language_operations const ruby_operations = {
