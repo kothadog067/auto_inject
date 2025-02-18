@@ -57,8 +57,10 @@ int nodejs_get_version_string(char *out, size_t out_max_len) {
 }
 
 int nodejs_entry_point_path_exists(void) {
-  return verify_any_files_exist(nodejs_entry_point_k8s, nodejs_entry_point_k8s_count) ||
-         verify_any_files_exist(nodejs_entry_point_other, nodejs_entry_point_other_count);
+  return (directory_exists(PREFIX_OCI_PKG_PATH) &&
+          any_files_exist(nodejs_entry_point_oci_path, nodejs_entry_point_oci_path_count)) ||
+         (directory_exists(PREFIX_OLD_PKG_PATH) &&
+          any_files_exist(nodejs_entry_point_old_path, nodejs_entry_point_old_path_count));
 }
 
 language_operations const nodejs_operations = {

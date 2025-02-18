@@ -44,8 +44,10 @@ int php_get_version_string(char *out, size_t out_max_len) {
 }
 
 int php_entry_point_path_exists(void) {
-  return is_directory_exists(is_musl() ? php_entry_point_k8s_musl : php_entry_point_k8s_gnu) ||
-         is_directory_exists(is_musl() ? php_entry_point_other_musl : php_entry_point_other_gnu);
+  return directory_exists(
+             is_musl() ? php_entry_point_oci_path_musl : php_entry_point_oci_path_gnu
+         ) ||
+         directory_exists(is_musl() ? php_entry_point_old_path_musl : php_entry_point_old_path_gnu);
 }
 
 language_operations const php_operations = {

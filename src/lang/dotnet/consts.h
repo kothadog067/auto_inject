@@ -46,7 +46,7 @@ char testVarPlaceholder[] = {
   "datadog-apm-library-dotnet/"                                                                    \
   "stable/"
 
-const char *dotnet_entry_point_k8s =
-    PREFIX_K8S DOTNET_STABLE_DIR "Datadog.Trace.ClrProfiler.Native.so";
-const char *dotnet_entry_point_other =
-    PREFIX_OTHER DOTNET_STABLE_DIR "Datadog.Trace.ClrProfiler.Native.so";
+const char *dotnet_entry_point_old_path =
+    PREFIX_OLD_PKG_PATH DOTNET_STABLE_DIR "Datadog.Trace.ClrProfiler.Native.so";
+const char *dotnet_entry_point_oci_path =
+    PREFIX_OCI_PKG_PATH DOTNET_STABLE_DIR "Datadog.Trace.ClrProfiler.Native.so";
