@@ -254,6 +254,8 @@ def test_restrict_unknown_symbols(build_base):
         logs
         == """__environ
 __errno_location
+__xstat
+access
 close
 confstr
 dl_iterate_phdr
@@ -285,6 +287,7 @@ strcmp
 strdup
 strerror
 strlen
+strncmp
 strtol
 syscall
 sysconf
