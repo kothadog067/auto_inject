@@ -431,18 +431,20 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
       continue;
     }
 
-    if (!languages[ix]->entry_point_path_exists()) {
-      debug_println(ctx, "entry point for %s does not exist, aborting!\n", languages[ix]->codename);
-      return;
-    }
-
     debug_println(ctx, "Detected languge: %s", languages[ix]->codename);
+
     language = languages[ix]->codename;
     if (write_data_to_memfd(MEMFD_LANGUAGE_DETECT_FILENAME, language) < 0) {
       debug_println(ctx, "error writing language to memfd");
     } else {
       debug_println(ctx, "wrote language to memfd file");
     }
+
+    if (!languages[ix]->entry_point_path_exists()) {
+      debug_println(ctx, "entry point for %s does not exist, aborting!\n", languages[ix]->codename);
+      return;
+    }
+
     if (languages[ix]->get_version_string((char *)&version, sizeof(version))) {
       debug_println(ctx, "%s version: %s", languages[ix]->codename, version);
       break;
