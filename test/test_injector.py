@@ -403,7 +403,7 @@ def test_no_installation(build_library_image, library_dockerfile, test):
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
         },
     )
-    assert "no language support found" in stderr
+    assert "entry point for " in stderr and "does not exist, aborting!" in stderr
 
     event = _get_logged_telemetry_event(stderr)
     assert event is not None
