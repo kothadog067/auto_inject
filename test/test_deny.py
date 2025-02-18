@@ -1,6 +1,9 @@
 import pytest
 
-from .common import parse_docker_base_image
+from .common import (
+    parse_docker_base_image,
+    oci_package_language
+)
 
 
 def matched(language, paths, stderr):
@@ -34,9 +37,11 @@ def denied(file_type, paths, stderr):
 
 
 def debian_multi():
-    return """
+    return f"""
 FROM debian:12.8
 RUN apt-get update && apt-get install -y ruby python3
+{oci_package_language("apm-library-ruby-package", "latest")}
+{oci_package_language("apm-library-python-package", "latest")}
 """
 
 
@@ -78,10 +83,12 @@ def test_deny_debian_shebang(build_library_image, library_dockerfile):
 
 
 def alpine_dont_ignore():
-    return """
+    return f"""
 FROM alpine:3.20
 RUN apk add py3-gunicorn py3-flask py3-django uvicorn py3-celery
 RUN apk add py3-scrapy --repository https://dl-cdn.alpinelinux.org/alpine/edge/testing/
+{oci_package_language("apm-library-ruby-package", "latest")}
+{oci_package_language("apm-library-python-package", "latest")}
 """
 
 
@@ -108,10 +115,11 @@ def test_deny_python_allowed_shebang(build_library_image, library_dockerfile):
 
 
 def ubuntu_ruby_dont_ignore():
-    return """
+    return f"""
 FROM ubuntu:24.10
 RUN apt-get update
 RUN apt-get install -y ruby-bundler puma unicorn rainbows thin ruby-sidekiq passenger
+{oci_package_language("apm-library-ruby-package", "latest")}
 """
 
 
@@ -141,8 +149,9 @@ def test_deny_ruby_allowed_shebang(build_library_image, library_dockerfile):
 
 
 def centos_yum():
-    return """
+    return f"""
 FROM centos:latest
+{oci_package_language("apm-library-python-package", "latest")}
 """
 
 
