@@ -121,10 +121,10 @@ func TestIgnoreDotnet(t *testing.T) {
 			result: IgnoreTypeAlreadyInstrumented,
 		},
 		{
-			name:   "ignore_binary_dll_instrumented_dd",
+			name:   "no_ignore_binary_dll_instrumented_dd",
 			cmd:    "is_dot_net",
 			args:   []string{"testdata/dotnettest/binary_dll_instrumented_dd/is_dot_net"},
-			result: IgnoreTypeAlreadyInstrumented,
+			result: IgnoreTypeNone,
 		},
 		{
 			name:   "no_ignore_binary_only",
