@@ -405,15 +405,16 @@ def test_no_installation(build_library_image, library_dockerfile, test):
     )
     assert "entry point for " in stderr and "does not exist, aborting!" in stderr
 
-    event = _get_logged_telemetry_event(stderr)
-    assert event is not None
-    assert event["application"]["language_name"] == lang_tag, event["application"]
-    assert event["payload"]["series"][0]["metric"] == "inject.skip"
-    assert event["payload"]["series"][0]["tags"] == [
-        "reason:library_not_installed",
-        "injector_version:unknown",
-        "platform:host",
-    ]
+    # TODO: enable this once telemetry is done through the shared library!
+    # event = _get_logged_telemetry_event(stderr)
+    # assert event is not None
+    # assert event["application"]["language_name"] == lang_tag, event["application"]
+    # assert event["payload"]["series"][0]["metric"] == "inject.skip"
+    # assert event["payload"]["series"][0]["tags"] == [
+    #     "reason:library_not_installed",
+    #     "injector_version:unknown",
+    #     "platform:host",
+    # ]
 
 
 def ubuntu_config_image():
