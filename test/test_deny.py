@@ -39,7 +39,7 @@ def denied(file_type, paths, stderr):
 def debian_multi():
     return f"""
 FROM debian:12.8
-RUN apt-get update && apt-get install -y ruby python3
+RUN apt-get update && apt-get install -y ruby python3 curl
 RUN DD_INSTALLER=true DD_NO_AGENT_INSTALL=true bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script_agent7.sh)"
 {oci_package_language("apm-library-ruby-package", "latest")}
 {oci_package_language("apm-library-python-package", "latest")}
