@@ -430,6 +430,7 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
     if (!languages[ix]->is_match()) {
       continue;
     }
+    debug_println(ctx, "libc variant\\version: %s", get_libc_version());
 
     debug_println(ctx, "Detected languge: %s", languages[ix]->codename);
 

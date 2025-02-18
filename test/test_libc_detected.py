@@ -48,4 +48,4 @@ def test_musl_detected(build_library_image, library_dockerfile):
             "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
         },
     )
-    assert "musl:" in stderr
+    assert "libc variant\\version: musl" in stderr
