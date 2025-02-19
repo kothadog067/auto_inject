@@ -2,6 +2,7 @@ RED="\033[0;31m"
 GREEN="\033[0;32m"
 NC="\033[0m" # No Color
 
+LIBC := libc.so.6
 SO_FILENAME := launcher.preload.so
 INJECT_VERSION ?= unknown
 INSTALL_PATH := $(if $(INSTALL_PATH),$(INSTALL_PATH),"/opt/datadog-packages/datadog-apm-inject/$(INJECT_VERSION)")
@@ -71,6 +72,7 @@ build: $(LIB_SRC) $(LIB_ENTRYPOINT)
 	@echo ""
 	@echo -n "[i] compiling into $(SO_FILENAME): "
 	@gcc -shared -o $(SO_FILENAME) $^ $(CFLAGS) $(C_BUILD_OPTIONS)
+	@patchelf --replace-needed $(shell ldd $(SO_FILENAME) | grep -o 'libc\.musl-[^ ]*') $LIBC $(SO_FILENAME)
 	@echo ${GREEN}DONE$(NC)
 ifneq ($(OUT_DIR),)
 	@mkdir -p $(OUT_DIR)
