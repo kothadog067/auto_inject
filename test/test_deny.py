@@ -36,7 +36,8 @@ def denied(file_type, paths, stderr):
 def debian_multi():
     return f"""
 FROM debian:12.8
-RUN apt-get update && apt-get install -y ruby python3 curl
+RUN apt-get update && apt-get install -y ruby python3 python3-pip curl 
+RUN apt install -y gunicorn3 python3-flask uvicorn python3-django celery python3-scrapy
 RUN DD_INSTALLER=true DD_NO_AGENT_INSTALL=true bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script_agent7.sh)"
 {oci_package_language("apm-library-ruby-package", "latest")}
 {oci_package_language("apm-library-python-package", "latest")}
@@ -88,7 +89,7 @@ def test_deny_debian_shebang(build_library_image, library_dockerfile):
 def test_deny_python_allowed_shebang(build_library_image, library_dockerfile):
     _, stderr = build_library_image.run(
         [
-            "ash",
+            "bash",
             "-c",
             "export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; export DD_APM_INSTRUMENTATION_DEBUG=true; flask; gunicorn; uvicorn; django-admin; celery; scrapy",
         ]
