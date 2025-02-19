@@ -34,7 +34,7 @@ build-image:
       --tag $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$CI_PIPELINE_ID
       --platform linux/$ARCH
       --push
-      --file .gitlab/Dockerfile.$BUILD_NAME
+      --file .gitlab/Dockerfile
       .
 
 promote-image:
