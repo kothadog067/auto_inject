@@ -72,7 +72,7 @@ build: $(LIB_SRC) $(LIB_ENTRYPOINT)
 	@echo ""
 	@echo -n "[i] compiling into $(SO_FILENAME): "
 	@gcc -shared -o $(SO_FILENAME) $^ $(CFLAGS) $(C_BUILD_OPTIONS)
-	@patchelf --replace-needed $(shell ldd $(SO_FILENAME) | grep -o 'libc\.musl-[^ ]*') $LIBC $(SO_FILENAME)
+	@patchelf --replace-needed $$(ldd "$(SO_FILENAME)" | grep -o 'libc\.musl-[^ ]*') $(LIBC) $(SO_FILENAME)
 	@echo ${GREEN}DONE$(NC)
 ifneq ($(OUT_DIR),)
 	@mkdir -p $(OUT_DIR)
