@@ -1,9 +1,6 @@
 import pytest
 
-from .common import (
-    parse_docker_base_image,
-    oci_package_language
-)
+from .common import parse_docker_base_image, oci_package_language
 
 
 def matched(language, paths, stderr):

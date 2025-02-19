@@ -442,14 +442,20 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
     }
 
     if (!languages[ix]->entry_point_path_exists()) {
-      debug_println(ctx, "entry point for %s does not exist, aborting!\n", languages[ix]->codename);
+      debug_println(ctx, "entry point for %s does not exist, aborting!", languages[ix]->codename);
       return;
     }
 
     if (languages[ix]->get_version_string((char *)&version, sizeof(version))) {
       debug_println(ctx, "%s version: %s", languages[ix]->codename, version);
+      // we can stop now, we got language, published it to memfd, got version
       break;
     }
+  }
+
+  // make sure we actually detected something or publish and bail
+  if (strncmp(language, "", 1) == 0) {
+    debug_println(ctx, "Could not detect a known language!");
   }
 
   char *args[6] = {
