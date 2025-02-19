@@ -83,19 +83,10 @@ def test_deny_debian_shebang(build_library_image, library_dockerfile):
     denied("shebang", paths, stderr)
 
 
-def alpine_dont_ignore():
-    return f"""
-FROM alpine:3.20
-RUN apk add py3-gunicorn py3-flask py3-django uvicorn py3-celery
-RUN apk add py3-scrapy --repository https://dl-cdn.alpinelinux.org/alpine/edge/testing/
-RUN DD_INSTALLER=true DD_NO_AGENT_INSTALL=true bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script_agent7.sh)"
-{oci_package_language("apm-library-ruby-package", "latest")}
-{oci_package_language("apm-library-python-package", "latest")}
-"""
 
 
 @pytest.mark.parametrize(
-    "library_dockerfile", [alpine_dont_ignore()], ids=parse_docker_base_image
+    "library_dockerfile", [debian_multi()], ids=parse_docker_base_image
 )
 def test_deny_python_allowed_shebang(build_library_image, library_dockerfile):
     _, stderr = build_library_image.run(
