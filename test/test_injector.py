@@ -509,7 +509,7 @@ def _ignore_envs(e):
             + [
                 "RUBYOPT=-r/opt/datadog-packages/datadog-apm-library-ruby/2.3.0/auto_inject",
                 "DD_INJECTION_ENABLED=tracer",
-                "DD_TRACE_SKIP_LIB_INJECTION=true", # this is set by the ruby tracer
+                "DD_TRACE_SKIP_LIB_INJECTION=true",  # this is set by the ruby tracer
             ],
             "expected_apm_metrics": [
                 metric(
@@ -861,8 +861,7 @@ def test_injection_output_parsing(
 
 
 def ubuntu_requirements_image(requirements_json):
-    """
-    """
+    """ """
     return f"""
 FROM ubuntu:22.04
 {DATADOG_INSTALLER_UBUNTU}

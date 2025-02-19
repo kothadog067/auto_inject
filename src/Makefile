@@ -43,9 +43,10 @@ TEST_BIN = ./tests/test_bin
 LIB_ENTRYPOINT = ./libinject.c
 LIB_SRC = $(filter-out  $(TESTS_SRC) $(LIB_ENTRYPOINT),$(shell find . -type f -name '*.c'))
 
-.PHONY: diagnostics all build test list-tests fmt fmt-check
+PHONY_TARGETS := diagnostics all build test list-tests fmt fmt-check
+.PHONY: $(PHONY_TARGETS)
 
-all: diagnostics test build
+all: test build
 
 $(TEST_BIN): $(TESTS_SRC) $(LIB_SRC)
 	@echo "[i] compiling tests into $@"
@@ -68,11 +69,11 @@ diagnostics:
 	@echo "[i] INSTALL_PATH: $(INSTALL_PATH)"
 	@echo "[i] C_BUILD_OPTIONS: $(C_BUILD_OPTIONS)"
 
-build: $(LIB_SRC) $(LIB_ENTRYPOINT)
+build: $(LIB_SRC) $(LIB_ENTRYPOINT) diagnostics
 	@echo ""
 	@echo -n "[i] compiling into $(SO_FILENAME): "
-	@gcc -shared -o $(SO_FILENAME) $^ $(CFLAGS) $(C_BUILD_OPTIONS)
-	@patchelf --replace-needed $(shell ldd $(SO_FILENAME) | grep -o 'libc\.musl-[^ ]*') $LIBC $(SO_FILENAME)
+	@gcc -shared -o $(SO_FILENAME) $(filter-out $(PHONY_TARGETS), $^) $(CFLAGS) $(C_BUILD_OPTIONS)
+	@patchelf --replace-needed $$(ldd "$(SO_FILENAME)" | grep -o 'libc\.musl-[^ ]*') $(LIBC) $(SO_FILENAME)
 	@echo ${GREEN}DONE$(NC)
 ifneq ($(OUT_DIR),)
 	@mkdir -p $(OUT_DIR)
