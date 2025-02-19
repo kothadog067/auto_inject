@@ -3,6 +3,7 @@ package processor
 import (
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -491,6 +492,18 @@ func Test_mergedEnvVars(t *testing.T) {
 
 func Test_JavaLanguageSupport(t *testing.T) {
 	ic := inject.Config{DebRpmPackagePath: os.TempDir(), Logger: zap.NewNop()}
+
+	// The java processor detects the presence of the jar file
+	// before setting the tool options. We create a fake jar to
+	// trick the processor into injecting for the test.
+	javadir := path.Join(ic.DebRpmPackagePath, "java")
+	err := os.MkdirAll(javadir, 0770)
+	require.NoError(t, err)
+	defer os.RemoveAll(javadir)
+	f, err := os.Create(path.Join(javadir, "dd-java-agent.jar"))
+	require.NoError(t, err)
+	f.Close()
+
 	j := Java{Config: ic}
 	agentOpt := fmt.Sprintf(
 		"-javaagent:%s/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %%p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %%p\"",
@@ -527,6 +540,7 @@ func Test_JavaLanguageSupport(t *testing.T) {
 			err: fmt.Errorf("skip injection: env var JAVA_TOOL_OPTIONS is too long to merge"),
 		},
 	}
+
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
 			result, err := j.LanguageSupport(inject.Process{Envs: d.env})
@@ -538,6 +552,14 @@ func Test_JavaLanguageSupport(t *testing.T) {
 			assert.ElementsMatch(t, d.out, result)
 		})
 	}
+}
+
+func Test_JavaMissingJAR(t *testing.T) {
+	ic := inject.Config{DebRpmPackagePath: os.TempDir(), Logger: zap.NewNop()}
+	j := Java{Config: ic}
+	_, err := j.LanguageSupport(inject.Process{})
+	assert.Error(t, err)
+	assert.Equal(t, "skip injection: stat /tmp/java/dd-java-agent.jar: no such file or directory", err.Error())
 }
 
 func Test_PythonLanguageSupport(t *testing.T) {
