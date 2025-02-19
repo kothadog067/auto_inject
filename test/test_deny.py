@@ -120,7 +120,8 @@ def ubuntu_ruby_dont_ignore():
     return f"""
 FROM ubuntu:24.10
 RUN apt-get update
-RUN apt-get install -y ruby-bundler puma unicorn rainbows thin ruby-sidekiq passenger
+RUN apt-get install -y ruby-bundler puma unicorn rainbows thin ruby-sidekiq passenger curl
+RUN DD_INSTALLER=true DD_NO_AGENT_INSTALL=true bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script_agent7.sh)"
 {oci_package_language("apm-library-ruby-package", "latest")}
 """
 
