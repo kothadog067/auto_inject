@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"go.uber.org/zap"
@@ -117,7 +118,7 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 				TestLangProcessor{
 					IgnoreType: processor.IgnoreTypeNone,
 					MatchFlag:  true,
-					Location:   "not_installed",
+					Location:   t.TempDir() + "/not_installed",
 				},
 			},
 			err: processor.MissingLanguageError{Language: "test"},
@@ -165,6 +166,12 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 	}
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
+			if p, ok := d.processors[0].(TestLangProcessor); ok {
+				if !strings.HasSuffix(p.Location, "not_installed") {
+					require.NoError(t, os.MkdirAll(filepath.Join(p.Location, "version"), 0o755))
+				}
+			}
+
 			tc := TestTelemetryClient{}
 			cle := CommandLineEvaluator{
 				LangInterpretor: d.processors[0],
@@ -239,6 +246,7 @@ func TestProcessor_Node(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, os.MkdirAll(filepath.Join(resolvedTempDir, "datadog-apm-library-js", "experiment", "node_modules", "dd-trace", "init.js"), 0o755))
 	require.NoError(t, os.MkdirAll(filepath.Join(resolvedTempDir, "datadog-apm-library-js", "experiment", "node_modules", "dd-trace", "initialize.mjs"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(resolvedTempDir, "datadog-apm-library-js", "experiment", "version"), 0o755))
 
 	ic := inject.Config{
 		ImmediateTelemetry:   true,
@@ -340,6 +348,7 @@ func TestProcessor_Java(t *testing.T) {
 	require.NoError(t, err)
 	javaPath := filepath.Join(resolvedTempDir, "datadog-apm-library-java", "experiment", "dd-java-agent.jar")
 	require.NoError(t, os.MkdirAll(javaPath, 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(resolvedTempDir, "datadog-apm-library-java", "experiment", "version"), 0o755))
 
 	ic := inject.Config{
 		ImmediateTelemetry:   true,
@@ -497,8 +506,11 @@ func TestProcessor(t *testing.T) {
 	javaPath := filepath.Join(resolvedTempDir, "datadog-apm-library-java", "experiment", "dd-java-agent.jar")
 	dotnetPath := filepath.Join(resolvedTempDir, "datadog-apm-library-dotnet", "experiment", "Datadog.Trace.ClrProfiler.Native.so")
 	dotnetHome := filepath.Join(resolvedTempDir, "datadog-apm-library-dotnet", "experiment")
+
 	require.NoError(t, os.MkdirAll(javaPath, 0o755))
 	require.NoError(t, os.MkdirAll(dotnetPath, 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(resolvedTempDir, "datadog-apm-library-java", "experiment", "version"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(resolvedTempDir, "datadog-apm-library-dotnet", "experiment", "version"), 0o755))
 	ic := inject.Config{
 		ImmediateTelemetry:   true,
 		Platform:             telemetry.PlatformDocker,

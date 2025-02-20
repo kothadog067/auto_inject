@@ -178,7 +178,9 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 	info.Language = lp.Name()
 	info.TracerVersion = lp.Version()
 
-	if !IsInstalled(lp.InstallationLocation()) {
+	// Check that the language support package is installed and not empty (packages should always contain a 'version' file)
+	// Since https://github.com/DataDog/libdatadog-build/pull/68/files the directory can exist but remain empty.
+	if !IsInstalled(lp.InstallationLocation() + "/version") {
 		return ProcessInfoResult{}, processor.MissingLanguageError{Language: lp.Name()}
 	}
 
