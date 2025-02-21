@@ -23,7 +23,7 @@ import (
 	"github.com/datadog/preload_go/telemetry"
 )
 
-func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool, libcVersion string, language string, languageVersion string) error {
+func InjectFromParentProcess(ctx context.Context, cfg InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool, libcVersion string, language string, languageVersion string) error {
 	ppid := os.Getppid()
 	parentCmd, err := GetParentCmd(ppid)
 	if err != nil {
@@ -46,7 +46,7 @@ func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWrit
 		cmdlineLanguage = inject.CmdlineLanguage{Language: language}
 	}
 
-	return InjectCmd(inject.Process{
+	return InjectCmd(ctx, inject.Process{
 		Libc:            libc,
 		FileName:        parentCmd,
 		Args:            parentArgs,
@@ -55,8 +55,7 @@ func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWrit
 	}, cfg, logger, outputWritten, cmdlineLanguage)
 }
 
-func InjectCmd(process inject.Process, cfg InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool, cmdlineLanguage inject.CmdlineLanguage) error {
-	ctx := context.Background()
+func InjectCmd(ctx context.Context, process inject.Process, cfg InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool, cmdlineLanguage inject.CmdlineLanguage) error {
 	processOutputWriter := os.Stdout
 	if process.FileName == "" {
 		return fmt.Errorf("invalid empty cmd")
