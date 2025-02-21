@@ -4,15 +4,17 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"time"
 
 	"go.uber.org/zap"
 )
 
-const telemetryURLPath = "/telemetry/proxy/api/v2/apmtelemetry"
-
-var (
-	InjectorVersion = "unknown"
+const (
+	telemetryURLPath  = "/telemetry/proxy/api/v2/apmtelemetry"
+	httpClientTimeout = 200 * time.Millisecond
 )
+
+var InjectorVersion = "unknown"
 
 func NewDefaultClient(logger *zap.Logger) Client {
 	return NewClient(
@@ -34,12 +36,14 @@ func NewDefaultConfig(logger *zap.Logger, url *url.URL) ClientConfig {
 		socketPath := url.Path
 		cleanPath := fmt.Sprintf("UDS_%s", strings.NewReplacer(":", "_", "/", "_", `\`, "_").Replace(socketPath))
 		return ClientConfig{
+			Timeout:              httpClientTimeout,
 			URL:                  "http://" + cleanPath + telemetryURLPath,
 			UnixDomainSocketPath: socketPath,
 		}
 	default:
 		return ClientConfig{
-			URL: url.String() + telemetryURLPath,
+			Timeout: httpClientTimeout,
+			URL:     url.String() + telemetryURLPath,
 		}
 	}
 }

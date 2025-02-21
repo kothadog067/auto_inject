@@ -27,6 +27,7 @@ import (
 type Series = message.Series
 
 type ClientConfig struct {
+	Timeout              time.Duration
 	URL                  string
 	UnixDomainSocketPath string
 }
