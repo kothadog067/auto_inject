@@ -2,7 +2,6 @@ package main
 
 import (
 	"bufio"
-	"context"
 	"fmt"
 	"os"
 	"sync/atomic"
@@ -63,12 +62,11 @@ func main() {
 		return
 	}
 	cmd := SubCommand(os.Args[1])
-	ctx, cancel := context.WithCancel(context.Background())
 
 	outputWritten := &atomic.Bool{}
 	switch cmd {
 	case Inject, LibraryEntrypoint:
-		setupExitTimeout(cancel, outputWritten, processMaxRunTime)
+		setupExitTimeout(outputWritten, processMaxRunTime)
 	}
 
 	cfg := preload_go.GetConfig("/etc/datadog-agent/inject/host_config.yaml")
@@ -116,7 +114,7 @@ func main() {
 		}
 		libcVersion := os.Args[2]
 
-		err = preload_go.InjectFromParentProcess(ctx, cfg, logger, outputWritten, libcVersion, language, version)
+		err = preload_go.InjectFromParentProcess(cfg, logger, outputWritten, libcVersion, language, version)
 		if err != nil {
 			logger.Error("error injecting", zap.Error(err))
 			exitCode = 1
@@ -143,12 +141,11 @@ func main() {
 	}
 }
 
-func setupExitTimeout(cancel context.CancelFunc, outputWritten *atomic.Bool, timeout time.Duration) {
+func setupExitTimeout(outputWritten *atomic.Bool, timeout time.Duration) {
 	go func() {
 		// Inconditionnaly exit after running in order
 		// to not block new processes from spawning
 		time.Sleep(timeout)
-		cancel()
 		if outputWritten.Load() {
 			os.Exit(cmdTimeoutExitCode)
 		} else {

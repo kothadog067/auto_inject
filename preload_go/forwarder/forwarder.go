@@ -34,11 +34,13 @@ type PayloadPoints struct {
 }
 
 func HandleEntryPointTelemetry(logger *zap.Logger, tc telemetry.Client, args []string, stdin io.Reader) (err error) {
+	ctx := context.Background()
+
 	var payload LibraryEntryPointTelemetry
 	var decoder *json.Decoder
 
 	defer func() {
-		err = tc.Flush(context.Background())
+		err = tc.Flush(ctx)
 		if err != nil {
 			logger.Error("error sending entrypoint telemetry", zap.Error(err))
 		}
@@ -81,7 +83,7 @@ func HandleEntryPointTelemetry(logger *zap.Logger, tc telemetry.Client, args []s
 
 	tc.Incr(ti, ss...)
 
-	err = tc.Flush(context.Background())
+	err = tc.Flush(ctx)
 	if err != nil {
 		logger.Error("error sending entrypoint telemetry", zap.Error(err))
 		return err
