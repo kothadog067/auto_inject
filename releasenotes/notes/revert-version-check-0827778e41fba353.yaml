@@ -1,0 +1,4 @@
+---
+fixes:
+  - |
+    (Revert) Check that the language support package is installed and not empty.
