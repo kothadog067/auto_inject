@@ -22,6 +22,15 @@ fmt:
 	go fmt ./...
 	goimports -w -l -local github.com/datadog/preload_go .
 
+fmt-check:
+	@files=$$(gofmt -l .); \
+	if [ -z "$$files" ]; then \
+		echo "Format check passed"; \
+	else \
+		echo "Format check failed"; \
+		exit 1; \
+	fi
+
 clean:
 	go clean
 	rm -rf bin

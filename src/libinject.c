@@ -62,7 +62,9 @@
 #include "lang/ruby/ruby.h"
 
 #define debug_print_pre(ctx)                                                                       \
-  { debug_print(ctx, "[datadog_preload_hook] "); }
+  {                                                                                                \
+    debug_print(ctx, "[datadog_preload_hook] ");                                                   \
+  }
 
 #define debug_print(ctx, ...)                                                                      \
   {                                                                                                \
@@ -90,7 +92,9 @@
 #define PROC_FS_EXE "/proc/self/exe"
 
 #define BACKUP_ENVIRON(orig, bkp)                                                                  \
-  { bkp = orig; }
+  {                                                                                                \
+    bkp = orig;                                                                                    \
+  }
 
 // clang-format off
 const language_operations *languages[] = {
@@ -186,7 +190,7 @@ static void populate_args(ctx_t *ctx) {
    * We also ensure that the number of pointers in the array is less than the maximum supported
    * argument count.
    */
-  while ((size_t) * (search_ptr) > argc_max && argv_count < argc_max) {
+  while ((size_t)*(search_ptr) > argc_max && argv_count < argc_max) {
     search_ptr--;
     argv_count++;
   }

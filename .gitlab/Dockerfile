@@ -1,6 +1,6 @@
 FROM alpine
 
-RUN apk add musl-dev gcc make python3 patchelf bash
+RUN apk add musl-dev gcc make python3 patchelf bash clang19-extra-tools ruff
 ARG TARGETPLATFORM
 RUN echo "TARGETPLATFORM: '$TARGETPLATFORM'"
 RUN echo `echo $TARGETPLATFORM | cut -d "/" -f 2 `
@@ -15,6 +15,9 @@ RUN go install golang.org/x/tools/cmd/goimports@latest
 RUN go install honnef.co/go/tools/cmd/staticcheck@latest
 RUN go install github.com/matryer/moq@latest
 
+
+
 # TODO: copy .mod file and install dependencies
 COPY ../preload_go/go.mod ../preload_go/go.sum ./
 RUN go mod download
+ENV PATH="$PATH:/root/go/bin/"
