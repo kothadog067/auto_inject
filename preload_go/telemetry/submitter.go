@@ -41,10 +41,7 @@ func newHTTPSubmitter(config ClientConfig, logger *zap.Logger) *httpSubmitter {
 			Transport: &http.Transport{
 				Proxy: http.ProxyFromEnvironment,
 				DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
-					d := &net.Dialer{
-						Timeout:   30 * time.Second,
-						KeepAlive: 30 * time.Second,
-					}
+					d := &net.Dialer{}
 
 					// if socket path is set and the file exists we use that.
 					if config.UnixDomainSocketPath != "" {
@@ -55,12 +52,9 @@ func newHTTPSubmitter(config ClientConfig, logger *zap.Logger) *httpSubmitter {
 
 					return d.DialContext(ctx, network, address)
 				},
-				MaxIdleConns:          100,
-				IdleConnTimeout:       90 * time.Second,
-				TLSHandshakeTimeout:   10 * time.Second,
-				ExpectContinueTimeout: 1 * time.Second,
+				MaxIdleConns: 100,
 			},
-			Timeout: 5 * time.Second,
+			Timeout: 200 * time.Millisecond,
 		},
 	}
 }

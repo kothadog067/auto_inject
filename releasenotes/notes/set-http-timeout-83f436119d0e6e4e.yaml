@@ -1,0 +1,4 @@
+---
+fixes:
+  - |
+    Add a timeout to the HTTP client for telemetry of 200 milliseconds.
