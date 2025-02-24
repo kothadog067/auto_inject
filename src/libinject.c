@@ -132,23 +132,18 @@ void ctx_set_errno(ctx_t *ctx) {
 // of environ. If environ is at a higher adress than the frame pointer, within 8Mib (the default
 // stack size) we consider that it is very likely the original one.
 //
-// In practice, if the env variables are changed, a new env char is allocated, and the heap is placed
-// at a lower adress than the stacks.
-static int is_environ_original_envp(void)
-{
-    memory_region_t stack = {
-        .low = 0,
-        .high = 0,
-        .name = "[stack]"
-    };
+// In practice, if the env variables are changed, a new env char is allocated, and the heap is
+// placed at a lower adress than the stacks.
+static int is_environ_original_envp(void) {
+  memory_region_t stack = {.low = 0, .high = 0, .name = "[stack]"};
 
-    // get stack memory region from /proc/self/maps
-    // check if environ is in that area (=original environ)
-    // or if it's outisde (=environ was modified and reallocated on the heap)
-    if (populate_regions_from_self_maps(&stack)) {
-        return (uintptr_t)environ_bkp >= stack.low &&  (uintptr_t)environ_bkp <= stack.high;
-    }
-    return 0;
+  // get stack memory region from /proc/self/maps
+  // check if environ is in that area (=original environ)
+  // or if it's outisde (=environ was modified and reallocated on the heap)
+  if (populate_regions_from_self_maps(&stack)) {
+    return (uintptr_t)environ_bkp >= stack.low && (uintptr_t)environ_bkp <= stack.high;
+  }
+  return 0;
 }
 
 static void populate_args(ctx_t *ctx) {
