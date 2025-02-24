@@ -10,4 +10,4 @@ typedef struct memory_region {
 } memory_region_t;
 
 
-extern int populate_regions_from_self_maps(memory_region_t *region);
+int populate_regions_from_self_maps(memory_region_t *region);
