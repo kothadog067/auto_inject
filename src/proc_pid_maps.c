@@ -12,6 +12,7 @@ int populate_regions_from_self_maps(memory_region_t *region) {
   char line[256];
   FILE *f;
   int res = 0;
+  int found = 0;
 
   f = fopen(SELF_MAPS, "r");
   if (!f) {
@@ -26,11 +27,11 @@ int populate_regions_from_self_maps(memory_region_t *region) {
     if (strstr(line, region->name)) {
       region->low = stack_start;
       region->high = stack_end - 1;
-      res = 1;
+      found = 1;
       break;
     }
   }
 
   fclose(f);
-  return res == 1;
+  return found;
 }
