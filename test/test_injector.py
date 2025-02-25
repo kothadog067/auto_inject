@@ -254,7 +254,6 @@ def test_restrict_unknown_symbols(build_base):
         logs
         == """__environ
 __errno_location
-__isoc99_sscanf
 close
 confstr
 dl_iterate_phdr
@@ -283,6 +282,7 @@ readlink
 setenv
 snprintf
 sprintf
+sscanf
 stderr
 strchr
 strcmp
