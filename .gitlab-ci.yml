@@ -46,7 +46,7 @@ promote-image:
     matrix:
       - BUILD_NAME: [ rpm-x64, rpm-arm64 ]
   script:
-    ->
+    - >
       docker buildx imagetools create
       $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$CI_PIPELINE_ID
       --tag current $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:current
