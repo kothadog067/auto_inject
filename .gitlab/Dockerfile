@@ -1,6 +1,8 @@
 FROM alpine:3.21
 
 RUN apk update && apk add musl-dev gcc make python3 patchelf bash clang18-extra-tools ruff
+# for some reason clang-format installation dir is not included in PATH
+ENV PATH="$PATH:/usr/lib/llvm18/bin/"
 ARG TARGETPLATFORM
 RUN echo "TARGETPLATFORM: '$TARGETPLATFORM'"
 RUN echo `echo $TARGETPLATFORM | cut -d "/" -f 2 `
