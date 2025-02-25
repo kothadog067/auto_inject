@@ -152,6 +152,40 @@ There is a main pipeline (.gitlab-ci.yml) that compute the actions that the CI s
 The script ".gitlab/compute_gitlab_build_jobs.sh" will check the source of the event and generate the second pipeline that will be fired.
 This script ".gitlab/compute_gitlab_build_jobs.sh" the actions needed for the current event in the gitlab pipeline.
 
+### Update the build container
+1. Make your changes :)
+2. Test them locally.
+3. Commit the changes and push.
+4. Within the PR, locate the pipeline:
+   1. Choose any of the GitLab tasks (for example `dd-gitlab/integration-test`) and click on **Details**.
+   2. On the task page in GitLab, look for **Pipeline #<pipeline id>** and click on the `<pipeline id>`.
+5. Locate the manual task `build-image`, click on it, and then click `▶️` on every image you want to build (usually, you will want to click both).
+6. Once it has completed successfully, you can test your new container.
+
+```
+Remember your <pipeline id>!
+```
+
+### Testing your new build container
+1. Open [`.gitlab-ci.yml`](https://github.com/DataDog/auto_inject/blob/b6fad63904e73b996853f66d2113ae3ac9ccc305/.gitlab-ci.yml#L8).
+2. Change `PROMOTION_TAG` from `current` to `<pipeline id>`.
+3. Commit and push.
+4. Now your pipeline (on this branch you are working on) will use this new container.
+
+```
+Make sure you repeat steps 2-3 every time you modify your Dockerfile.
+``` 
+
+### Promoting your new build container to be the new `current`
+1. Once you're done testing and everything works, commit and merge your PR back to `main`.
+   1. This is a good opportunity to let others know you're merging this significant change :)
+2. Similar to previous steps, locate your old pipeline.
+3. Locate the manual task `promote-image`, click on it, and then click `▶️` on every image you want to promote.
+4. Once the task is done, open [`.gitlab-ci.yml`](https://github.com/DataDog/auto_inject/blob/b6fad63904e73b996853f66d2113ae3ac9ccc305/.gitlab-ci.yml#L8).
+5. Change `PROMOTION_TAG` from `<pipeline id>` to `current`.
+6. Approve this PR and merge it into `main`.
+7. 🤞🤞🤞 Your new container is now `current`.
+
 
 ## Release notes
 This project follows semver. Bug fixes, breaking changes, new features, etc must be accompanied by a release note. To generate a release note:
