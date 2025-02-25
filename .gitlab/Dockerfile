@@ -1,6 +1,6 @@
-FROM alpine
+FROM alpine:3.21
 
-RUN apk add musl-dev gcc make python3 patchelf bash clang19-extra-tools ruff
+RUN apk update && apk add musl-dev gcc make python3 patchelf bash clang18-extra-tools ruff
 ARG TARGETPLATFORM
 RUN echo "TARGETPLATFORM: '$TARGETPLATFORM'"
 RUN echo `echo $TARGETPLATFORM | cut -d "/" -f 2 `
