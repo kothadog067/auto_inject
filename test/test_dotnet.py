@@ -169,7 +169,11 @@ def test_dotnet_ld_preload_set_correctly_for_new_versions(
 
 @pytest.mark.parametrize(
     "library_dockerfile",
-    [oci_profiling_enabled_image("3.9.1-1", runtime_cmds="ENV LD_PRELOAD=/lib/x86_64-linux-gnu/libm.so.6")],
+    [
+        oci_profiling_enabled_image(
+            "3.9.1-1", runtime_cmds="ENV LD_PRELOAD=/lib/x86_64-linux-gnu/libm.so.6"
+        )
+    ],
     ids=parse_docker_base_image,
 )
 def test_dotnet_ld_preload_prepends_values(

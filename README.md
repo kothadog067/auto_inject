@@ -123,7 +123,7 @@ deactivate && source .venv/bin/activate
 
 ```bash
 source .venv/bin/activate
-make fmt_python
+make fmt-python
 ```
 
 ### Running the tests

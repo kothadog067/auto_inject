@@ -5,7 +5,7 @@ include:
 variables:
   DOCKER_REGISTRY: registry.ddbuild.io
   CI_DOCKER_IMAGE_BASE: $DOCKER_REGISTRY/ci/auto_inject
-  PROMOTION_TAG: current
+  PROMOTION_TAG: 56906776
   OCI_PACKAGE_NAME: datadog-apm-inject
   OCI_AGENT_REGISTRY_PACKAGE_NAME: apm-inject-package
   AGENT_REPO_PRODUCT_NAME: auto_inject
@@ -35,7 +35,7 @@ build-image:
       --tag $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$CI_PIPELINE_ID
       --platform linux/$ARCH
       --push
-      --file .gitlab/Dockerfile.$BUILD_NAME
+      --file .gitlab/Dockerfile
       .
 
 promote-image:
