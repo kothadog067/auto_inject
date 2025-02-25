@@ -254,6 +254,7 @@ def test_restrict_unknown_symbols(build_base):
         logs
         == """__environ
 __errno_location
+__isoc99_sscanf
 close
 confstr
 dl_iterate_phdr
@@ -261,7 +262,10 @@ dup2
 environ
 execv
 exit
+fclose
 fcntl
+fgets
+fopen
 fork
 fprintf
 fputc
@@ -285,6 +289,7 @@ strcmp
 strdup
 strerror
 strlen
+strstr
 strtol
 syscall
 sysconf

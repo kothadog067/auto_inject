@@ -53,6 +53,7 @@
 
 #include <dd/inject.h>
 #include <dd/memfd.h>
+#include <dd/proc_pid_maps.h>
 
 #include "lang/dotnet/dotnet.h"
 #include "lang/jvm/jvm.h"
@@ -134,11 +135,15 @@ void ctx_set_errno(ctx_t *ctx) {
 // In practice, if the env variables are changed, a new env char is allocated, and the heap is
 // placed at a lower adress than the stacks.
 static int is_environ_original_envp(void) {
-  size_t fp = (size_t)__builtin_frame_address(0);
-  size_t environ_p = (size_t)environ_bkp;
-  // if environ points to a lower adress than the current stack frame or more than 8Mib before
-  // consider it no longer points to the original envp array
-  return environ_p > fp && environ_p - fp < MAX_ENVP_STACK_DIFFERENCE;
+  memory_region_t stack = {.low = 0, .high = 0, .name = "[stack]"};
+
+  // get stack memory region from /proc/self/maps
+  // check if environ is in that area (=original environ)
+  // or if it's outisde (=environ was modified and reallocated on the heap)
+  if (populate_regions_from_self_maps(&stack)) {
+    return (uintptr_t)environ_bkp >= stack.low && (uintptr_t)environ_bkp <= stack.high;
+  }
+  return 0;
 }
 
 static void populate_args(ctx_t *ctx) {
