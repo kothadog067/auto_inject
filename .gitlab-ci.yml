@@ -10,6 +10,7 @@ variables:
   OCI_AGENT_REGISTRY_PACKAGE_NAME: apm-inject-package
   AGENT_REPO_PRODUCT_NAME: auto_inject
   LIB_INJECTION_NAME: apm-inject
+  REPO_NOTIFICATION_CHANNEL: "#support-injection-platform"
 
 stages:
   - manual-images
