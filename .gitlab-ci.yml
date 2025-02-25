@@ -5,7 +5,7 @@ include:
 variables:
   DOCKER_REGISTRY: registry.ddbuild.io
   CI_DOCKER_IMAGE_BASE: $DOCKER_REGISTRY/ci/auto_inject
-  PROMOTION_TAG: 56906776
+  PROMOTION_TAG: current
   OCI_PACKAGE_NAME: datadog-apm-inject
   OCI_AGENT_REGISTRY_PACKAGE_NAME: apm-inject-package
   AGENT_REPO_PRODUCT_NAME: auto_inject
