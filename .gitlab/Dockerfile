@@ -79,3 +79,4 @@ RUN cd $CURL_SRC_FILE && ./configure $CURL_CONFIGURE_FLAGS CFLAGS="$CURL_CFLAGS"
 # libcurl.a should now be located at /usr/lib/libcurl.a 
 # verify libcurl installed succesfully (othwerwise the docker build will fail)
 RUN ls -al /usr/lib/libcurl.a
+ENV LIBS_BASE_PATH="/usr/lib/"
