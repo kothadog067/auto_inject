@@ -79,8 +79,7 @@ diagnostics:
 build: $(LIB_SRC) $(LIB_ENTRYPOINT) diagnostics
 	@echo ""
 	@echo -n "[i] compiling into $(SO_FILENAME): "
-	@printenv
-	gcc -shared -o $(SO_FILENAME) $(filter-out $(PHONY_TARGETS), $^) $(CFLAGS) $(DEPFLAGS) $(C_BUILD_OPTIONS)
+	@gcc -shared -o $(SO_FILENAME) $(filter-out $(PHONY_TARGETS), $^) $(CFLAGS) $(DEPFLAGS) $(C_BUILD_OPTIONS)
 	@patchelf --replace-needed $$(ldd "$(SO_FILENAME)" | grep -o 'libc\.musl-[^ ]*') $(LIBC) $(SO_FILENAME)
 	@echo ${GREEN}DONE$(NC)
 ifneq ($(OUT_DIR),)
