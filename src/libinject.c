@@ -55,7 +55,6 @@
 #include <dd/memfd.h>
 #include <dd/proc_pid_maps.h>
 #include <dd/sigsetjmp.h>
-#include <dd/telemetry.h>
 
 #include "lang/dotnet/dotnet.h"
 #include "lang/jvm/jvm.h"
