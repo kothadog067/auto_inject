@@ -1,4 +1,4 @@
-IN_DOCKER := $(shell if [ -f /.dockerenv ] || \
+IN_DOCKER ?= $(shell if [ -f /.dockerenv ] || \
 					 	grep -q docker /proc/1/cgroup 2>/dev/null || \
 						[ "$(KUBERNETES_SERVICE_PORT_HTTPS)" ]; then echo "true"; \
 						else echo "false"; fi)
@@ -9,16 +9,21 @@ DOCKER_TAG		  := 1
 DOCKER_IMAGE      := injector-build-container:$(DOCKER_TAG)
 DOCKER_CONTAINER  := run --rm -t --platform $(DOCKER_PLATFORM)
 DOCKER_WORKDIR    := -v $(CURDIR):/work -w /work
-DOCKER_EXTRA_OPTS := 
+DOCKER_EXTRA_OPTS :=
 DOCKER_ENVARS     := -e INSTALL_PATH=$$INSTALL_PATH
-DOCKER_CMD		  := $(DOCKER_WORKDIR) $(DOCKER_EXTRA_OPTS) $(DOCKER_ENVARS) $(DOCKER_IMAGE)
+ifeq ($(shell uname -s),Linux)
+  DOCKER_EXTRA_OS := --user "$(shell id -u):$(shell id -g)" -e GOPATH=/work/.docker/go/path -e GOCACHE=/work/.docker/go/cache
+else
+  DOCKER_EXTRA_OS :=
+endif
+DOCKER_CMD		  := $(DOCKER_EXTRA_OS) $(DOCKER_WORKDIR) $(DOCKER_EXTRA_OPTS) $(DOCKER_ENVARS) $(DOCKER_IMAGE)
 
 ifeq ($(IN_DOCKER),false)
 DOCKER_RUN        := docker $(DOCKER_CONTAINER) $(DOCKER_CMD)
 DOCKER_RUN_I	  := docker $(DOCKER_CONTAINER) -i $(DOCKER_CMD)
 else
-DOCKER_RUN		  := 
-DOCKER_RUN_I	  := 
+DOCKER_RUN		  :=
+DOCKER_RUN_I	  :=
 endif
 
 .PHONY: check_docker

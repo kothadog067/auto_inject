@@ -2,7 +2,7 @@ SHELL := /bin/bash
 
 include Makefile.docker
 
-.PHONY: all build build-container fmt-python test 
+.PHONY: all build build-container fmt-python test
 
 all: build
 

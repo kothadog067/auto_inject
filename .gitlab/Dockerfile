@@ -13,13 +13,15 @@ ENV PATH="$PATH:/usr/local/go/bin"
 RUN go version
 
 # Install go
+ENV GOPATH=/go/path GOCACHE=/go/cache GOBIN=/go/bin
 RUN go install golang.org/x/tools/cmd/goimports@latest
 RUN go install honnef.co/go/tools/cmd/staticcheck@latest
 RUN go install github.com/matryer/moq@latest
 
-
-
 # TODO: copy .mod file and install dependencies
 COPY ../preload_go/go.mod ../preload_go/go.sum ./
 RUN go mod download
-ENV PATH="$PATH:/root/go/bin/"
+ENV PATH="$PATH:/go/bin/"
+
+# Make sure all "make" commands won't try to run a new Docker container
+ENV IN_DOCKER=true
