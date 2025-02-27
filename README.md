@@ -78,6 +78,19 @@ export INJECT_VERSION="1.2.3-dev"
 make
 ```
 
+### Build container shell
+To drop into a shell of the latest container build:
+```bash
+make shell
+```
+Once you have a working recipe of what you want to do you can copy it to [Dockerfile](https://github.com/DataDog/auto_inject/blob/c467fa9e7abc2a81e5caaad8169bb82283a23fe5/.gitlab/Dockerfile),
+and initiate a container build.
+
+To manually initiate a container build:
+```bash
+make build-container
+```
+
 ## Unit Tests
 
 There are unit tests in `./preload_go` for the go portion of the injector and unit tests in `./src` for the C portion.
@@ -153,7 +166,7 @@ The script ".gitlab/compute_gitlab_build_jobs.sh" will check the source of the e
 This script ".gitlab/compute_gitlab_build_jobs.sh" the actions needed for the current event in the gitlab pipeline.
 
 ### Update the build container
-1. Make your changes :)
+1. Make your changes :) (see [Build container shell](#user-content-build-container-shell) )
 2. Test them locally.
 3. Commit the changes and push.
 4. Within the PR, locate the pipeline:
