@@ -1,8 +1,8 @@
 #pragma once
 #include <stddef.h>
 typedef enum {
-    TELEMETRY_JSON = 0,
-    TELEMETRY_STRING = 1,
+  TELEMETRY_JSON = 0,
+  TELEMETRY_STRING = 1,
 } telemetry_type_t;
 
 typedef struct telemetry_config {
