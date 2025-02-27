@@ -79,6 +79,7 @@ make
 ```
 
 ### Build container shell
+
 To drop into a shell of the latest container build:
 ```bash
 make shell
