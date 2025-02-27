@@ -57,7 +57,7 @@ all: test build
 
 $(TEST_BIN): $(TESTS_SRC) $(LIB_SRC)
 	@echo "[i] compiling tests into $@"
-	@gcc -o $@ $^ $(CFLAGS) $(C_BUILD_OPTIONS)
+	@gcc -o $@ $^ $(CFLAGS) $(DEPFLAGS) $(C_BUILD_OPTIONS)
 
 test: $(TEST_BIN)
 	@echo "Running tests"
