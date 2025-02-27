@@ -71,7 +71,6 @@ ARG CURL_CONFIGURE_FLAGS="--disable-shared --enable-static \
 ARG CURL_CFLAGS="-std=c99 -fPIC -O0"
 WORKDIR /tmp
 RUN wget $CURL_DOWNLOAD_URL
-RUN ls -al
 RUN tar -xvf $CURL_TARBALL
     
 RUN cd $CURL_SRC_FILE && ./configure $CURL_CONFIGURE_FLAGS CFLAGS="$CURL_CFLAGS" && \
@@ -82,7 +81,4 @@ RUN cd $CURL_SRC_FILE && ./configure $CURL_CONFIGURE_FLAGS CFLAGS="$CURL_CFLAGS"
 # libcurl.a should now be located at /usr/lib/libcurl.a 
 # verify libcurl installed succesfully (othwerwise the docker build will fail)
 RUN ls -al /usr/lib/libcurl.a
-<<<<<<< HEAD
 ENV LIBS_BASE_PATH="/usr/lib/"
-=======
->>>>>>> bac95500 (Update Dockerfile to include libcurl)
