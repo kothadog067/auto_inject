@@ -1,0 +1,10 @@
+---
+features:
+  - |
+    New build container, now building on Alpine (with musl-libc).
+    Versionless symbols are now supported in the build process.
+    The build process now uses a new build container based on Alpine Linux for both amd64 and arm64 architectures.
+    The build container is used now on local and remote (gitlab/github runners) builds. 
+other:
+  - |
+    Added documentation for the updating the build container.

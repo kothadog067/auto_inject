@@ -2,6 +2,7 @@ RED="\033[0;31m"
 GREEN="\033[0;32m"
 NC="\033[0m" # No Color
 
+LIBC := libc.so.6
 SO_FILENAME := launcher.preload.so
 INJECT_VERSION ?= unknown
 INSTALL_PATH := $(if $(INSTALL_PATH),$(INSTALL_PATH),"/opt/datadog-packages/datadog-apm-inject/$(INJECT_VERSION)")
@@ -9,6 +10,7 @@ C_BUILD_OPTIONS := $(if $(C_BUILD_OPTIONS), $(C_BUILD_OPTIONS) , "-DINSTALL_PATH
 
 INCLUDE_PATH := $(shell pwd)/include/
 UNAME_S := $(shell uname -s)
+LIBS_BASE_PATH ?= $(shell pwd)/deps/artifacts/
 
 CFLAGS = \
 	-std=c99 \
@@ -30,7 +32,13 @@ CFLAGS = \
 	-Wwrite-strings \
 	-Wshadow \
 	-Wparentheses \
-	-I$(INCLUDE_PATH)
+	-I$(INCLUDE_PATH) \
+	-I$(shell pwd)/include/ \
+	-I$(LIBS_BASE_PATH)/include/ \
+	-L$(LIBS_BASE_PATH)/lib/
+
+DEPFLAGS = -lcurl
+# DEPFILES = $(shell find $(LIBS_BASE_PATH)/lib/ -type f)
 
 ifeq ($(UNAME_S),Darwin)
 CFLAGS += -undefined dynamic_lookup
@@ -42,13 +50,14 @@ TEST_BIN = ./tests/test_bin
 LIB_ENTRYPOINT = ./libinject.c
 LIB_SRC = $(filter-out  $(TESTS_SRC) $(LIB_ENTRYPOINT),$(shell find . -type f -name '*.c'))
 
-.PHONY: diagnostics all build test list-tests fmt fmt-check
+PHONY_TARGETS := diagnostics all build test list-tests fmt fmt-check
+.PHONY: $(PHONY_TARGETS)
 
-all: diagnostics test build
+all: test build
 
 $(TEST_BIN): $(TESTS_SRC) $(LIB_SRC)
 	@echo "[i] compiling tests into $@"
-	@gcc -o $@ $^ $(CFLAGS) $(C_BUILD_OPTIONS)
+	@gcc -o $@ $^ $(CFLAGS) $(DEPFLAGS) $(C_BUILD_OPTIONS)
 
 test: $(TEST_BIN)
 	@echo "Running tests"
@@ -67,10 +76,11 @@ diagnostics:
 	@echo "[i] INSTALL_PATH: $(INSTALL_PATH)"
 	@echo "[i] C_BUILD_OPTIONS: $(C_BUILD_OPTIONS)"
 
-build: $(LIB_SRC) $(LIB_ENTRYPOINT)
+build: $(LIB_SRC) $(LIB_ENTRYPOINT) diagnostics
 	@echo ""
 	@echo -n "[i] compiling into $(SO_FILENAME): "
-	@gcc -shared -o $(SO_FILENAME) $^ $(CFLAGS) $(C_BUILD_OPTIONS)
+	@gcc -shared -o $(SO_FILENAME) $(filter-out $(PHONY_TARGETS), $^) $(CFLAGS) $(DEPFLAGS) $(C_BUILD_OPTIONS)
+	@patchelf --replace-needed $$(ldd "$(SO_FILENAME)" | grep -o 'libc\.musl-[^ ]*') $(LIBC) $(SO_FILENAME)
 	@echo ${GREEN}DONE$(NC)
 ifneq ($(OUT_DIR),)
 	@mkdir -p $(OUT_DIR)

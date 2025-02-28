@@ -1,5 +1,3 @@
-
-
 def test_injector_version(
     build_library_image,
 ):

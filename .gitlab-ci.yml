@@ -5,11 +5,12 @@ include:
 variables:
   DOCKER_REGISTRY: registry.ddbuild.io
   CI_DOCKER_IMAGE_BASE: $DOCKER_REGISTRY/ci/auto_inject
-  PROMOTION_TAG: current
+  PROMOTION_TAG: 57272491
   OCI_PACKAGE_NAME: datadog-apm-inject
   OCI_AGENT_REGISTRY_PACKAGE_NAME: apm-inject-package
   AGENT_REPO_PRODUCT_NAME: auto_inject
   LIB_INJECTION_NAME: apm-inject
+  REPO_NOTIFICATION_CHANNEL: "#support-injection-platform"
 
 stages:
   - manual-images
@@ -34,7 +35,7 @@ build-image:
       --tag $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$CI_PIPELINE_ID
       --platform linux/$ARCH
       --push
-      --file .gitlab/Dockerfile.$BUILD_NAME
+      --file .gitlab/Dockerfile
       .
 
 promote-image:
@@ -46,7 +47,7 @@ promote-image:
     matrix:
       - BUILD_NAME: [ rpm-x64, rpm-arm64 ]
   script:
-    ->
+    - >
       docker buildx imagetools create
       $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$CI_PIPELINE_ID
       --tag current $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:current
@@ -101,6 +102,8 @@ create-arch-specific-lib-injection-image:
     - >
       docker buildx build
       --tag ${GHCR_BASE}/${LIB_INJECTION_NAME}:$CI_COMMIT_SHA-${ARCH}
+      --tag ${GHCR_BASE}/${LIB_INJECTION_NAME}:glci${CI_PIPELINE_ID}-${ARCH}
+      --tag ${GHCR_BASE}/${LIB_INJECTION_NAME}:glci${CI_PIPELINE_ID}-g${CI_COMMIT_SHA}-${ARCH}
       --platform $DOCKER_PLATFORM
       --push
       --file ./packaging/lib-init.Dockerfile

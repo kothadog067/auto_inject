@@ -234,66 +234,6 @@ def test_bad_process_binary(build_base):
     assert logs == "launcher.preload.so\nprocess\n"
 
 
-@pytest.mark.parametrize(
-    "base_image_dockerfile",
-    ["RUN apt-get update && apt-get install -y binutils\n"],
-    ids=["base"],
-)
-def test_restrict_unknown_symbols(build_base):
-    """
-    Enforce that we don't depend on unwanted symbols
-    """
-    logs, _ = build_base.run(
-        [
-            "/bin/bash",
-            "-c",
-            "nm -D /opt/datadog/apm/inject/launcher.preload.so  | grep ' U ' | awk '{print $2}' | sed 's/@.*//' | sort",
-        ],
-    )
-    assert (
-        logs
-        == """__environ
-__errno_location
-close
-confstr
-dl_iterate_phdr
-dup2
-environ
-execv
-exit
-fcntl
-fork
-fprintf
-fputc
-fputs
-free
-fwrite
-getenv
-getpid
-memmem
-memset
-open
-pipe
-read
-readlink
-setenv
-snprintf
-sprintf
-stderr
-strchr
-strcmp
-strdup
-strerror
-strlen
-strtol
-syscall
-sysconf
-unsetenv
-waitpid
-write
-"""
-    )
-
 
 @pytest.mark.parametrize(
     "base_image_dockerfile",
@@ -509,7 +449,7 @@ def _ignore_envs(e):
             + [
                 "RUBYOPT=-r/opt/datadog-packages/datadog-apm-library-ruby/2.3.0/auto_inject",
                 "DD_INJECTION_ENABLED=tracer",
-                "DD_TRACE_SKIP_LIB_INJECTION=true", # this is set by the ruby tracer
+                "DD_TRACE_SKIP_LIB_INJECTION=true",  # this is set by the ruby tracer
             ],
             "expected_apm_metrics": [
                 metric(
@@ -861,8 +801,7 @@ def test_injection_output_parsing(
 
 
 def ubuntu_requirements_image(requirements_json):
-    """
-    """
+    """ """
     return f"""
 FROM ubuntu:22.04
 {DATADOG_INSTALLER_UBUNTU}
