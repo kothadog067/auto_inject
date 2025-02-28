@@ -31,9 +31,6 @@ ENV PATH="$PATH:/go/bin/"
 # Make sure all "make" commands won't try to run a new Docker container
 ENV IN_DOCKER=true
 
-# Make sure all "make" commands won't try to run a new Docker container
-ENV IN_DOCKER=true
-
 # Add libcurl
 ARG CURL_SRC_FILE=curl-$LIBCURL_VER
 ARG CURL_TARBALL=$CURL_SRC_FILE.tar.gz
