@@ -38,10 +38,6 @@ int sections_cb(
     __attribute__((unused)) size_t size,
     __attribute__((unused)) void *data
 ) {
-  // make sure we only process the data section of the executed binary (it's name would be empty)
-  if (info->dlpi_name[0] != '\0')
-    return DL_ITERATE_PHDR_CONTINUE;
-
   for (size_t i = 0; i < info->dlpi_phnum; i++) {
     // find the a data section (Writable, Readable, NOT eXectuable, and PT_LOAD)
     if (((uintmax_t)info->dlpi_phdr[i].p_flags & (PF_R | PF_W)) != (PF_R | PF_W)) {
