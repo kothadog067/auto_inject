@@ -273,7 +273,7 @@ static void setup_child_process_std_fds(ctx_t *ctx, int stdout_pipes[2]) {
   // If we are not in debug mode, drop STDERR by directing it to /dev/null
   if (!ctx->is_debug) {
     printf("ctx is debug\n");
-    int devnull_fd = open("/dev/null", O_RDONLY);
+    int devnull_fd = open("/dev/null", O_WRONLY);
     if (devnull_fd < 0) {
       printf("no devnull\n");
       // ctx_set_errno(ctx);
