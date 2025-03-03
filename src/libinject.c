@@ -64,7 +64,7 @@
 #include "lang/ruby/ruby.h"
 
 #define debug_print_pre(ctx)                                                                       \
-  { debug_print(ctx, "[datadog_preload_hook] "); }
+  { debug_print(ctx, "[datadog_preload_hook][%d] ", getpid()); }
 
 #define debug_print(ctx, ...)                                                                      \
   {                                                                                                \
@@ -495,7 +495,7 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
     // If we reach there we failed the execve.
     exit(1);
   }
-
+  debug_println(ctx, "spawned the go process with pid: %d", child_pid);
   spawn_do_parent(ctx, process_out, pipes, child_pid);
 }
 
