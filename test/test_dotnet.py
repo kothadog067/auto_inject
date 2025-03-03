@@ -10,16 +10,17 @@ from .common import (
 
 
 def dotnet_build_artifacts(artifacts, sdk_ver):
+    libc = "musl" if "alpine" in sdk_ver else "glibc"
     build_artfiacts = "\n".join(
         f"""
-        WORKDIR /{artifact["bin"]}
+        WORKDIR /{artifact["bin"]}-{libc}
         ARG TARGETPLATFORM
-        RUN dotnet new console --no-restore --output /{artifact["bin"]}
+        RUN dotnet new console --no-restore --output /{artifact["bin"]}-{libc}
         RUN echo "TARGETPLATFORM: '$TARGETPLATFORM'"
         # On the 3.1 dotnet sdk compalins:
         # error NETSDK1097: It is not supported to publish an application to a single-file without specifying a RuntimeIdentifier. You must either specify a RuntimeIdentifier or set PublishSingleFile to false. 
         # The cut,sed recipe is to get the second part of the target platform (linux/<arch>)
-        RUN dotnet publish -c Release {artifact["extra_params"]} -o ./ -r linux-`echo $TARGETPLATFORM | cut -d "/" -f 2 | sed 's/amd64/x64/g'`
+        RUN dotnet publish --force -c Release {artifact["extra_params"]} -o ./ -r linux-{libc + "-" if "musl" in libc else ""}`echo $TARGETPLATFORM | cut -d "/" -f 2 | sed 's/amd64/x64/g'`
         """
         for artifact in artifacts
     )
@@ -269,12 +270,16 @@ DOTNET_ARTIFACTS = [
 @pytest.mark.parametrize(
     "library_dockerfile",
     [
-        dotnet_build_artifacts(DOTNET_ARTIFACTS, "3.1"),
-        dotnet_build_artifacts(DOTNET_ARTIFACTS, "5.0"),
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, "3.1"), # no 3.1-alpine
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, "5.0"), # no 5.0-alpine
         dotnet_build_artifacts(DOTNET_ARTIFACTS, "6.0"),
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, "6.0-alpine"),
         dotnet_build_artifacts(DOTNET_ARTIFACTS, "7.0"),
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, "7.0-alpine"),
         dotnet_build_artifacts(DOTNET_ARTIFACTS, "8.0"),
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, "8.0-alpine"),
         dotnet_build_artifacts(DOTNET_ARTIFACTS, "9.0"),
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, "9.0-alpine"),
     ],
     ids=parse_docker_base_image,
 )
@@ -282,13 +287,15 @@ DOTNET_ARTIFACTS = [
     "artifact", DOTNET_ARTIFACTS, ids=[artifact["bin"] for artifact in DOTNET_ARTIFACTS]
 )
 def test_dotnet_detection(
-    build_library_image, library_dockerfile, tmp_path_factory, artifact
+    build_library_image, library_dockerfile, tmp_path_factory, artifact, request
 ):
+    musl = "alpine" in request.node.name # get the test name to check if it's alpine
+    libc = "musl" if musl else "glibc"
     stdout, stderr = build_library_image.run(
         [
-            "bash",
+            "sh" if musl else "bash",
             "-c",
-            f"export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; export DD_APM_INSTRUMENTATION_DEBUG=true; /{artifact['bin']}/{artifact['bin']}; dotnet -version",
+            f"cat /etc/os-release ; export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; export DD_APM_INSTRUMENTATION_DEBUG=true; /{artifact['bin']}-{libc}/{artifact['bin']}-{libc}; dotnet -version",
         ]
     )
     assert stderr.count("Detected languge: dotnet") == 2
