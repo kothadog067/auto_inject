@@ -1,0 +1,6 @@
+---
+fixes:
+  - |
+    Fixes a bug we had when trying to detect the .NET runtime on musl-based systems and we failed to detect it.
+    This was due to the fact that musl-libc would include the main executable path in the file mappings where gnu-libc wouldn't - and we used that to optimize our detection mechanism.
+
