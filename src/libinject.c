@@ -409,6 +409,10 @@ static void spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t 
 #error "INSTALL_PATH is not set."
 #endif
 
+#ifndef INJECT_VERSION
+#error "INJECT_VERSION is not set."
+#endif
+
 #define PROCESS_PATH INSTALL_PATH "/inject/process"
 #define INJECT_PROCESS_CMD "inject"
 #define MUSL_LIBC "musl"
@@ -653,6 +657,8 @@ static void __attribute__((constructor)) init_datadog(void) {
   BACKUP_ENVIRON(environ, environ_bkp);
 
   ctx.is_debug = is_debug();
+  debug_println(&ctx, "injector version: %s\n", INJECT_VERSION);
+  debug_println(&ctx, "GO Process path: %s\n", PROCESS_PATH);
   debug_println(&ctx, "debug flag set, running injection");
 
   if (!is_enabled()) {
