@@ -68,7 +68,7 @@
 
 #define debug_print(ctx, ...)                                                                      \
   {                                                                                                \
-    if ((ctx)->is_debug) {                                                                         \
+    if (1) {                                                                                       \
       fprintf(stderr, __VA_ARGS__);                                                                \
     }                                                                                              \
   }
@@ -272,14 +272,18 @@ static void setup_child_process_std_fds(ctx_t *ctx, int stdout_pipes[2]) {
 
   // If we are not in debug mode, drop STDERR by directing it to /dev/null
   if (!ctx->is_debug) {
+    printf("ctx is debug\n");
     int devnull_fd = open("/dev/null", O_RDONLY);
     if (devnull_fd < 0) {
-      ctx_set_errno(ctx);
+      printf("no devnull\n");
+      // ctx_set_errno(ctx);
       return;
     }
+
     res = dup2(devnull_fd, STDERR_FILENO);
     if (res < 0) {
-      ctx_set_errno(ctx);
+      printf("bad dup2 /dev/null");
+      // ctx_set_errno(ctx);
       return;
     }
   }
