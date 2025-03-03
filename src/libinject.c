@@ -397,6 +397,7 @@ static void spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t 
       }
       return;
     }
+    debug_println(ctx, "go process exit_status: %d", exit_status);
   } else if (WIFSIGNALED(fork_status)) {
     debug_println(ctx, "inject process killed by signal %d", WTERMSIG(fork_status));
     ctx->is_error = 1;
