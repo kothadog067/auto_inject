@@ -68,7 +68,7 @@
 
 #define debug_print(ctx, ...)                                                                      \
   {                                                                                                \
-    if (1) {                                                                                       \
+    if (1 || (ctx)->is_debug) {                                                                    \
       fprintf(stderr, __VA_ARGS__);                                                                \
     }                                                                                              \
   }
