@@ -659,9 +659,9 @@ static void __attribute__((constructor)) init_datadog(void) {
 
   ctx.is_debug = is_debug();
   populate_main_exec_path(&ctx);
-  debug_println(&ctx, "injector version: '%s'\n", INJECT_VERSION);
-  debug_println(&ctx, "GO Process path: '%s'\n", PROCESS_PATH);
-  debug_println(&ctx, "Main executable path: '%s'\n", main_exec_path);
+  debug_println(&ctx, "injector version: '%s'", INJECT_VERSION);
+  debug_println(&ctx, "GO Process path: '%s'", PROCESS_PATH);
+  debug_println(&ctx, "Main executable path: '%s'", main_exec_path);
   debug_println(&ctx, "debug flag set, running injection");
 
   if (!is_enabled()) {
