@@ -1,5 +1,6 @@
 include:
-  - remote: https://gitlab-templates.ddbuild.io/libdatadog/include/one-pipeline.yml
+  #- remote: https://gitlab-templates.ddbuild.io/libdatadog/include/one-pipeline.yml
+  - remote: https://gitlab-templates.ddbuild.io/libdatadog/include-wip/robertomonteromiguel/new_ssi_gilab_ci/one-pipeline.yml
   - local: ".gitlab/template/onboarding-tests.yml"
 
 variables:

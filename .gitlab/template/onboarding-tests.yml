@@ -88,3 +88,21 @@ onboarding_tests_installer:
 onboarding_tests_k8s_injection:
   rules:
     - when: never
+
+compute_ssi_tests_pipeline:
+  extends: .compute_ssi_tests_pipeline
+  variables:
+    SYSTEM_SCENARIO_GROUPS: "simple_onboarding,docker-ssi,lib-injection"
+    #TEST3
+
+execute_ssi_tests_pipeline:
+  stage: shared-pipeline
+  needs: ["compute_ssi_tests_pipeline"]
+  allow_failure: true
+  variables:
+    PARENT_PIPELINE_SOURCE: $CI_PIPELINE_SOURCE
+  trigger:
+    include:
+      - artifact: ssi_tests_pipeline.yml
+        job: compute_ssi_tests_pipeline
+    strategy: depend
