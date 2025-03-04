@@ -37,6 +37,7 @@ func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWrit
 	if err != nil {
 		return fmt.Errorf("failed to get parent envs: %w", err)
 	}
+
 	libc := inject.LibCFromString(libcVersion)
 	var cmdlineLanguage inject.CmdlineLanguage
 	version, err := version.NewVersion(languageVersion)
@@ -65,14 +66,14 @@ func InjectCmd(process inject.Process, cfg InjectionConfig, logger *zap.Logger, 
 	decision := configurablepolicies.Default
 	policies, err := configurablepolicies.ReadPolicies()
 	if err != nil {
-		logger.Error("failed to read enablement rules", zap.Error(err))
+		logger.Debug("failed to read enablement rules", zap.Error(err))
 	} else {
 		decision, err = configurablepolicies.MatchPolicies(policies, &configurablepolicies.ProcessProperties{
 			Exe:  process.FileName,
 			Args: process.Args,
 		})
 		if err != nil {
-			logger.Error("failed to enablement match rules", zap.Error(err))
+			logger.Debug("failed to enablement match rules", zap.Error(err))
 		}
 	}
 
@@ -107,25 +108,26 @@ func InjectCmd(process inject.Process, cfg InjectionConfig, logger *zap.Logger, 
 	}
 
 	updates, err := cle.Process(ctx, process, cfg.LibraryConfig)
-
 	defer func() {
 		if updates.SendTelemetry != nil {
 			updates.SendTelemetry()
 		}
 	}()
+
 	if err != nil {
 		if e := (processor.IgnoreError{}); errors.As(err, &e) {
 			logger.Debug("skipping", zap.Error(err))
 		} else {
-			logger.Error("error when parsing", zap.Error(err))
+			logger.Debug("error when parsing", zap.Error(err))
 		}
 		// write output file and exit
 		e := writeProcessOutput(processOutputWriter, nil, outputWritten)
 		if e != nil {
-			logger.Error("error when writing file", zap.Error(e))
+			logger.Debug("error when writing file", zap.Error(e))
 		}
 		return fmt.Errorf("error when parsing: %v", err)
 	}
+
 	logger.Debug("results", zap.Strings("envs", security.FilterEnvs(env.ToString(updates.EnvsToUpdate))))
 
 	// write output file
@@ -133,6 +135,7 @@ func InjectCmd(process inject.Process, cfg InjectionConfig, logger *zap.Logger, 
 	if err != nil {
 		return fmt.Errorf("error when writing result: %w", err)
 	}
+
 	return nil
 }
 

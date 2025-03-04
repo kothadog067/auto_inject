@@ -92,8 +92,9 @@ func main() {
 	defer func() {
 		_ = logger.Sync() // flushes buffer, if any
 	}()
-	logger.Debug("starting process")
-	defer logger.Debug("exiting process")
+
+	logger.Debug("starting process", zap.String("cmd", string(cmd)))
+	defer logger.Debug("exiting process", zap.String("cmd", string(cmd)))
 
 	// load the legacy library configuration, if used
 	cfg.LibraryConfig = preload_go.GetLegacyLibraryConfig(logger)
@@ -116,7 +117,7 @@ func main() {
 
 		err = preload_go.InjectFromParentProcess(cfg, logger, outputWritten, libcVersion, language, version)
 		if err != nil {
-			logger.Error("error injecting", zap.Error(err))
+			logger.Debug("error injecting", zap.Error(err))
 			exitCode = 1
 		}
 	case LibraryEntrypoint:
@@ -125,7 +126,7 @@ func main() {
 		tc := telemetry.NewDefaultClient(logger)
 		err = forwarder.HandleEntryPointTelemetry(logger, tc, os.Args, bufio.NewReader(os.Stdin))
 		if err != nil {
-			logger.Error("error handling entrypoint telemetry", zap.Error(err))
+			logger.Debug("error handling entrypoint telemetry", zap.Error(err))
 			exitCode = 1
 		}
 	case ApplyConfig:
