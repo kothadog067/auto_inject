@@ -1,0 +1,4 @@
+---
+other:
+  - |
+    Added some more debug logs (injector version, pid, etc) to help with debugging.

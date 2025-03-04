@@ -64,7 +64,7 @@
 #include "lang/ruby/ruby.h"
 
 #define debug_print_pre(ctx)                                                                       \
-  { debug_print(ctx, "[datadog_preload_hook] "); }
+  { debug_print(ctx, "[datadog_preload_hook][%d] ", getpid()); }
 
 #define debug_print(ctx, ...)                                                                      \
   {                                                                                                \
@@ -90,6 +90,7 @@
 
 #define DD_FORCE_EXECV_ENVAR "DD_INTERNAL_FORCE_EXECV"
 #define PROC_FS_EXE "/proc/self/exe"
+char main_exec_path[PATH_MAX];
 
 #define BACKUP_ENVIRON(orig, bkp)                                                                  \
   { bkp = orig; }
@@ -127,6 +128,20 @@ void ctx_set_errno(ctx_t *ctx) {
   ctx->error = strerror(errno);
 }
 
+void populate_main_exec_path(ctx_t *ctx) {
+  // Read the executable path
+  ssize_t len = readlink(PROC_FS_EXE, main_exec_path, sizeof(main_exec_path) - 1);
+  if (len == -1) {
+    ctx_set_errno(ctx);
+    debug_println(ctx, "could not read " PROC_FS_EXE);
+    return;
+  } else if (len == 0) {
+    ctx->is_error = 1;
+    ctx->error = "the path of the current executable is of length zero";
+    return;
+  }
+  main_exec_path[len] = '\0';
+}
 // Checks that original envrion pointer points to the original envp array.
 //
 // This arrays is at the base of the stack, so we compare the current frame pointer with the value
@@ -397,6 +412,7 @@ static void spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t 
       }
       return;
     }
+    debug_println(ctx, "go process exit status: %d", exit_status);
   } else if (WIFSIGNALED(fork_status)) {
     debug_println(ctx, "inject process killed by signal %d", WTERMSIG(fork_status));
     ctx->is_error = 1;
@@ -407,6 +423,10 @@ static void spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t 
 
 #ifndef INSTALL_PATH
 #error "INSTALL_PATH is not set."
+#endif
+
+#ifndef INJECT_VERSION
+#error "INJECT_VERSION is not set."
 #endif
 
 #define PROCESS_PATH INSTALL_PATH "/inject/process"
@@ -491,7 +511,7 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
     // If we reach there we failed the execve.
     exit(1);
   }
-
+  debug_println(ctx, "spawned the go process with pid: %d", child_pid);
   spawn_do_parent(ctx, process_out, pipes, child_pid);
 }
 
@@ -620,23 +640,8 @@ static void execv_self(ctx_t *ctx, char *pid) {
 
   setenv(DD_FORCE_EXECV_ENVAR, pid, 1);
 
-  char path[PATH_MAX];
-
-  // Read the executable path
-  ssize_t len = readlink(PROC_FS_EXE, path, sizeof(path) - 1);
-  if (len == -1) {
-    ctx_set_errno(ctx);
-    debug_println(ctx, "could not read " PROC_FS_EXE);
-    return;
-  } else if (len == 0) {
-    ctx->is_error = 1;
-    ctx->error = "the path of the current executable is of length zero";
-    return;
-  }
-  path[len] = '\0';
-
   // Run the rexec
-  execv(path, ctx_args.argv);
+  execv(main_exec_path, ctx_args.argv);
 
   // If execv returns, there was an error
   ctx->is_error = 1;
@@ -653,6 +658,10 @@ static void __attribute__((constructor)) init_datadog(void) {
   BACKUP_ENVIRON(environ, environ_bkp);
 
   ctx.is_debug = is_debug();
+  populate_main_exec_path(&ctx);
+  debug_println(&ctx, "injector version: '%s'", INJECT_VERSION);
+  debug_println(&ctx, "GO Process path: '%s'", PROCESS_PATH);
+  debug_println(&ctx, "Main executable path: '%s'", main_exec_path);
   debug_println(&ctx, "debug flag set, running injection");
 
   if (!is_enabled()) {
