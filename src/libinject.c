@@ -224,7 +224,7 @@ static void populate_args(ctx_t *ctx) {
 
 static void debug_print_args(ctx_t *ctx) {
   for (size_t i = 0; i < ctx_args.argc; i++) {
-    debug_println(ctx, "argv[%lu]: '%s'\n", i, ctx_args.argv[i]);
+    debug_println(ctx, "argv[%lu]: '%s'", i, ctx_args.argv[i]);
   }
 }
 
@@ -430,13 +430,13 @@ static const char *get_libc_version(void) {
 
 static inline void print_cmdline(ctx_t *ctx, size_t argc, char **argv) {
   debug_print_pre(ctx);
-  debug_print(ctx, "executing: '");
+  debug_print(ctx, "executing: ");
   for (size_t i = 0; i < argc; i++) {
     if (argv[i]) {
       debug_print(ctx, "%s ", argv[i]);
     }
   }
-  debug_print(ctx, "'\n");
+  debug_print(ctx, "\n");
 }
 
 #define VERSION_STRING_PATTERN "MMM.mmm.ppp"
