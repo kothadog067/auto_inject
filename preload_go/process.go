@@ -67,7 +67,7 @@ func NewCommandLineEvaluator(ic inject.Config, cl inject.CmdlineLanguage) (Comma
 
 func (cle CommandLineEvaluator) FlushTelemetry(ctx context.Context) {
 	if err := cle.tc.Flush(ctx); err != nil {
-		cle.IC.Logger.Debug("error flushing telemetry", zap.Error(err))
+		cle.IC.Logger.Error("error flushing telemetry", zap.Error(err))
 	}
 }
 
