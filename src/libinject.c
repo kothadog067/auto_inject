@@ -648,6 +648,15 @@ static void execv_self(ctx_t *ctx, char *pid) {
   ctx->error = "returned from execv re-execution";
 }
 
+static int injection_safe(ctx_t *ctx) {
+  if (strstr(main_exec_path, "/ksh9")) {
+    debug_println(ctx, "unsafe executable detected: ksh");
+    return 0;
+  }
+
+  return 1;
+}
+
 static void __attribute__((constructor)) init_datadog(void) {
   ctx_t ctx = {
       .is_debug = 0,
@@ -666,6 +675,11 @@ static void __attribute__((constructor)) init_datadog(void) {
 
   if (!is_enabled()) {
     debug_println(&ctx, "disabled flag set, not injecting");
+    return;
+  }
+
+  if (!injection_safe(&ctx)) {
+    debug_println(&ctx, "injection is unsafe, aborting");
     return;
   }
 

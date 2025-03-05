@@ -205,6 +205,31 @@ ModuleNotFoundError: No module named 'ddtrace'
     )
 
 
+@pytest.mark.parametrize(
+    "base_image_dockerfile",
+    ["RUN apt-get update && apt-get install -y ksh\n"],
+    ids=["base"],
+)
+def test_abort_if_ksh_detected(build_base):
+    """
+    ksh triggers a crash because it overloads setenv.
+    Abort if it's detected.
+    """
+    stdout, stderr = build_base.run(
+        [
+            "ksh",
+            "-c",
+            "pwd",
+        ],
+        env={
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+        },
+    )
+    assert "unsafe executable detected: ksh" in stderr
+    assert "injection is unsafe, aborting" in stderr
+    assert stdout == "/\n"
+
+
 def test_no_process_binary(build_base):
     """
     When the process binary does not exist
