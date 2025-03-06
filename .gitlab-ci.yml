@@ -1,7 +1,7 @@
 include:
   #- remote: https://gitlab-templates.ddbuild.io/libdatadog/include/one-pipeline.yml
   - remote: https://gitlab-templates.ddbuild.io/libdatadog/include-wip/robertomonteromiguel/new_ssi_gilab_ci/one-pipeline.yml
-  - local: ".gitlab/template/onboarding-tests.yml"
+  - remote: https://gitlab-templates.ddbuild.io/libdatadog/include/single-step-instrumentation-tests.yml
 
 variables:
   DOCKER_REGISTRY: registry.ddbuild.io
@@ -130,3 +130,11 @@ integration-test:
     - python3 -m venv venv && source venv/bin/activate
     - python3 -m pip install -r requirements.txt 1> /dev/null
     - make integration_test
+
+onboarding_tests_k8s_injection:
+  rules:
+    - when: never
+
+configure_system_tests:
+  variables:
+    SYSTEM_TESTS_SCENARIOS_GROUPS: "simple_onboarding,docker-ssi,lib-injection"
