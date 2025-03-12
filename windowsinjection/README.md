@@ -35,6 +35,7 @@ Before you can see the logs, you need to set the following registry key:
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Debug Print Filter" /v DEFAULT /t REG_DWORD /d 0xFFFFFFFF
 ```
 
+
 [wdk]: <https://docs.microsoft.com/en-us/windows-hardware/drivers/download-the-wdk>
 [injdrv]: <https://github.com/wbenny/injdrv>
 [debugview]: <https://docs.microsoft.com/en-us/sysinternals/downloads/debugview>
