@@ -126,7 +126,6 @@ var shellDenyScripts = map[string]bool{
 	"sstableutil":                           true,
 	"sstableverify":                         true,
 	"trogdor.sh":                            true,
-	"yarn":                                  true,
 	"zkCleanup.sh":                          true,
 	"zkCli.sh":                              true,
 	"zkServer.sh":                           true,

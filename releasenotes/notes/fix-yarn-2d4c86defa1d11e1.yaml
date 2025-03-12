@@ -1,0 +1,4 @@
+---
+fixes:
+  - |
+    Spark applications launched by yarn are now instrumented.

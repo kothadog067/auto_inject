@@ -10,7 +10,7 @@ DOCKER_IMAGE      := injector-build-container:$(DOCKER_TAG)
 DOCKER_CONTAINER  := run --rm -t --platform $(DOCKER_PLATFORM)
 DOCKER_WORKDIR    := -v $(CURDIR):/work -w /work
 DOCKER_EXTRA_OPTS :=
-DOCKER_ENVARS     := -e INSTALL_PATH=$$INSTALL_PATH
+DOCKER_ENVARS     := -e INSTALL_PATH=$$INSTALL_PATH -e INJECT_VERSION=$$INJECT_VERSION
 ifeq ($(shell uname -s),Linux)
   DOCKER_EXTRA_OS := --user "$(shell id -u):$(shell id -g)" -e GOPATH=/work/.docker/go/path -e GOCACHE=/work/.docker/go/cache
 else

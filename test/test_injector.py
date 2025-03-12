@@ -194,14 +194,40 @@ def test_shell_script_deny(build_library_image, library_dockerfile):
         },
     )
     assert '"reason":"shell script argument filename match"' in stderr
+    expected_logs = re.sub(r"\[datadog_preload_hook\]", r"\[datadog_preload_hook\]\[\\d+\]", """[datadog_preload_hook] debug flag set, running injection
+[datadog_preload_hook] disabled flag set, not injecting""")
+    assert re.search(expected_logs, stderr)
     assert stderr.endswith(
-        """[datadog_preload_hook] debug flag set, running injection
-[datadog_preload_hook] disabled flag set, not injecting
-Traceback (most recent call last):
+        """Traceback (most recent call last):
   File "<string>", line 1, in <module>
 ModuleNotFoundError: No module named 'ddtrace'
 """
     )
+
+
+@pytest.mark.parametrize(
+    "base_image_dockerfile",
+    ["RUN apt-get update && apt-get install -y ksh\n"],
+    ids=["base"],
+)
+def test_abort_if_ksh_detected(build_base):
+    """
+    ksh triggers a crash because it overloads setenv.
+    Abort if it's detected.
+    """
+    stdout, stderr = build_base.run(
+        [
+            "ksh",
+            "-c",
+            "pwd",
+        ],
+        env={
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+        },
+    )
+    assert "unsafe executable detected: ksh" in stderr
+    assert "injection is unsafe, aborting" in stderr
+    assert stdout == "/\n"
 
 
 def test_no_process_binary(build_base):
@@ -703,6 +729,7 @@ def output_injection_image():
             "id": "empty_response",
             "output": b"",
             "logs": """[datadog_preload_hook] done waiting!
+[datadog_preload_hook] go process exit status: 0
 [datadog_preload_hook] error while setting envs
 [datadog_preload_hook] out of bound buffer slice
 """,
@@ -711,6 +738,7 @@ def output_injection_image():
             "id": "truncated_response",
             "output": b"\0",
             "logs": """[datadog_preload_hook] done waiting!
+[datadog_preload_hook] go process exit status: 0
 [datadog_preload_hook] error while setting envs
 [datadog_preload_hook] out of bound buffer slice
 """,
@@ -725,6 +753,7 @@ def output_injection_image():
             "id": "missing_env_value",
             "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\1\0",
             "logs": """[datadog_preload_hook] done waiting!
+[datadog_preload_hook] go process exit status: 0
 [datadog_preload_hook] error while setting envs
 [datadog_preload_hook] out of bound buffer slice
 """,
@@ -733,6 +762,7 @@ def output_injection_image():
             "id": "non_zero_terminated_string",
             "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\2ab",
             "logs": """[datadog_preload_hook] done waiting!
+[datadog_preload_hook] go process exit status: 0
 [datadog_preload_hook] error while setting envs
 [datadog_preload_hook] tried to deserialize invalid string not null-terminated
 """,
@@ -741,6 +771,7 @@ def output_injection_image():
             "id": "truncated_string",
             "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\25ab",
             "logs": """[datadog_preload_hook] done waiting!
+[datadog_preload_hook] go process exit status: 0
 [datadog_preload_hook] error while setting envs
 [datadog_preload_hook] out of bound buffer slice
 """,
@@ -794,7 +825,9 @@ def test_injection_output_parsing(
         },
         volumes=[],
     )
-    assert stderr.endswith(test["logs"])
+    # accomodate the pid in the logs
+    expected_logs = re.sub(r"\[datadog_preload_hook\]", r"\[datadog_preload_hook\]\[\\d+\]", test["logs"])
+    assert re.search(expected_logs, stderr)
     if "envs" in test:
         for e in test["envs"]:
             assert e in stdout

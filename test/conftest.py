@@ -103,7 +103,9 @@ def build_inject(tmp_path_factory, platform):
     dockerfile = f"""
 # Cache dependencies to speed up builds
 {base}
-ADD ./ /auto_inject/
+COPY ./src /auto_inject/src
+COPY ./preload_go /auto_inject/preload_go
+COPY ./Makefile* /auto_inject/
 WORKDIR /auto_inject
 ENV INSTALL_PATH=/opt/datadog/apm
 RUN pwd
