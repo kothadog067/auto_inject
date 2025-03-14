@@ -115,7 +115,7 @@ FROM build-lib-init-assets AS lib-init-assets
 ARG INJECT_VERSION
 RUN test -n "$INJECT_VERSION" || (echo "INJECT_VERSION not set" && false)
 
-WORKDIR /opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}
+WORKDIR /opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}/inject
 RUN cp -r /out/* ./
 
 WORKDIR /
