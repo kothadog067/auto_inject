@@ -17,7 +17,6 @@ sstableutil
 sstableverify
 
 # Apache Hadoop
-hadoop
 hdfs
 mapred
 rcc
