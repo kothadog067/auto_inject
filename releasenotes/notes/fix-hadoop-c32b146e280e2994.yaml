@@ -1,0 +1,4 @@
+---
+fixes:
+  - |
+    Spark applications launched by hadoop are now instrumented.
