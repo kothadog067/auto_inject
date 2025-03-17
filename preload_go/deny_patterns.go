@@ -83,7 +83,6 @@ var shellDenyScripts = map[string]bool{
 	"elasticsearch-syskeygen":               true,
 	"elasticsearch-translog":                true,
 	"elasticsearch-users":                   true,
-	"hadoop":                                true,
 	"hbase":                                 true,
 	"hdfs":                                  true,
 	"hive":                                  true,
