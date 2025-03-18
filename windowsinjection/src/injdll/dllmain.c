@@ -3,7 +3,6 @@
 #include <Windows.h>
 #include <stdlib.h>
 #include <winternl.h>
-#include "debug.h"
 #include "dotnet.h"
 
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserved) {
@@ -14,11 +13,11 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
 
       switch (appType) {
         case AppTypeNative:
-          OutputDebugString_Nt(L"process is a native app\n");
+          OutputDebugStringW(L"process is a native app\n");
           break;
         case AppTypeCore:
         case AppTypeFramework:
-          OutputDebugString_Nt(L"process is a .net app\n");
+          OutputDebugStringW(L"process is a .net app\n");
           _putenv_s("TEST_VARIABLE", "TEST_SUCCESS");
           break;
       }
@@ -31,8 +30,4 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
       break;
   }
   return TRUE;
-}
-
-__declspec(dllexport) void Dummy() {
-
 }

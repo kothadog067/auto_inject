@@ -27,36 +27,18 @@ char testVarPlaceholder[] = {
 
 const char RDATA_SECTION_NAME[] = ".rdata";
 
-BOOLEAN CompareStrings(const char *str1, size_t str1Cap, const char *str2, size_t str2Cap) {
-  size_t shortestStringLength = min(str1Cap, str2Cap);
-  SIZE_T matchingCharacters = RtlCompareMemory(str1, str2, shortestStringLength);
+AppType CheckIfDotnet(PVOID imageBaseAddress, UNICODE_STRING *pImageFilename);
+BOOLEAN StringsEqual(const char *str1, size_t str1Cap, const char *str2, size_t str2Cap);
+BOOLEAN SearchMemory(const BYTE *data, size_t dataSize, const char *sequence, size_t sequenceSize);
 
-  if (matchingCharacters > 0 && matchingCharacters < shortestStringLength) {
-    // If the first byte mismatch is after a null-terminator it means both strings are equal.
-    return str1[matchingCharacters - 1] == '\0';
-  }
+/// Determines the app type of the current process: what type of .NET application is it if any.
+AppType ProcessAppType() {
+  PEB_UNDOC *pPEB = (PEB_UNDOC *)NtCurrentTeb()->ProcessEnvironmentBlock;
 
-  // If all the characters match up to the shortest capacity, we need to make sure the other string
-  // terminates at that point, otherwise they're not equal.
-  return matchingCharacters == shortestStringLength &&
-         ((str1Cap == str2Cap) ||
-          (shortestStringLength < str1Cap && str1[shortestStringLength] == '\0') ||
-          (shortestStringLength < str2Cap && str2[shortestStringLength] == '\0'));
-}
+  PVOID imageBaseAddress = pPEB->ImageBaseAddress;
+  UNICODE_STRING *pImageFileName = &pPEB->ProcessParameters->ImagePathName;
 
-BOOLEAN FindPattern(const BYTE *data, size_t dataSize, const char *pattern, size_t patternSize) {
-  const BYTE *last = data + dataSize - patternSize;
-
-  while (data <= last) {
-    SIZE_T matchingBytes = RtlCompareMemory(data, pattern, patternSize);
-    if (matchingBytes == patternSize) {
-      return TRUE;
-    }
-
-    data += max(1, matchingBytes);
-  }
-
-  return FALSE;
+  return CheckIfDotnet(imageBaseAddress, pImageFileName);
 }
 
 AppType CheckIfDotnet(PVOID imageBaseAddress, UNICODE_STRING *pImageFilename) {
@@ -102,23 +84,23 @@ AppType CheckIfDotnet(PVOID imageBaseAddress, UNICODE_STRING *pImageFilename) {
   int sizeofPattern = sizeof(L"dotnet.exe");
   BYTE *pDotnetStart =
       (BYTE *)pImageFilename->Buffer + pImageFilename->MaximumLength - sizeofPattern - 2;
-  if (FindPattern(pDotnetStart, pImageFilename->Length, (char *)L"dotnet.exe", sizeofPattern)) {
+  if (SearchMemory(pDotnetStart, pImageFilename->Length, (char *)L"dotnet.exe", sizeofPattern)) {
     return AppTypeCore;
   }
 
   // access the address of the .rdata section based on pOptionalHeader
   IMAGE_SECTION_HEADER *pSectionHeader = IMAGE_FIRST_SECTION(pNtHeaders);
   for (int i = 0; i < pNtHeaders->FileHeader.NumberOfSections; i++) {
-    if (CompareStrings(
+    if (StringsEqual(
             (char *)pSectionHeader->Name, sizeof(pSectionHeader->Name), RDATA_SECTION_NAME,
             sizeof(RDATA_SECTION_NAME)
         )) {
       BYTE *pRdata = (BYTE *)imageBaseAddress + pSectionHeader->VirtualAddress;
-      if (FindPattern(
+      if (SearchMemory(
               pRdata, pSectionHeader->SizeOfRawData, bundleHeaderPlaceholder,
               sizeof(bundleHeaderPlaceholder)
           ) ||
-          FindPattern(
+          SearchMemory(
               pRdata, pSectionHeader->SizeOfRawData, testVarPlaceholder, sizeof(testVarPlaceholder)
           )) {
         return AppTypeCore;
@@ -130,11 +112,39 @@ AppType CheckIfDotnet(PVOID imageBaseAddress, UNICODE_STRING *pImageFilename) {
   return AppTypeNative;
 }
 
-AppType ProcessAppType() {
-  PEB_UNDOC *pPEB = (PEB_UNDOC *)NtCurrentTeb()->ProcessEnvironmentBlock;
+/// Returns true if the two strings are equal.
+///
+/// str1Cap and str2Cap are the capacities of the respective strings to avoid a read access
+/// violation for strings that are not null-terminated.
+BOOLEAN StringsEqual(const char *str1, size_t str1Cap, const char *str2, size_t str2Cap) {
+  size_t shortestStringLength = min(str1Cap, str2Cap);
+  SIZE_T matchingCharacters = RtlCompareMemory(str1, str2, shortestStringLength);
 
-  PVOID imageBaseAddress = pPEB->ImageBaseAddress;
-  UNICODE_STRING *pImageFileName = &pPEB->ProcessParameters->ImagePathName;
+  if (matchingCharacters > 0 && matchingCharacters < shortestStringLength) {
+    // If the first byte mismatch is after a null-terminator it means both strings are equal.
+    return str1[matchingCharacters - 1] == '\0';
+  }
 
-  return CheckIfDotnet(imageBaseAddress, pImageFileName);
+  // If all the characters match up to the shortest capacity, we need to make sure the other string
+  // terminates at that point, otherwise they're not equal.
+  return matchingCharacters == shortestStringLength &&
+         ((str1Cap == str2Cap) ||
+          (shortestStringLength < str1Cap && str1[shortestStringLength] == '\0') ||
+          (shortestStringLength < str2Cap && str2[shortestStringLength] == '\0'));
+}
+
+/// Returns whether the given byte sequence exists in the memory pointed to by the data parameter.
+BOOLEAN SearchMemory(const BYTE *data, size_t dataSize, const char *sequence, size_t sequenceSize) {
+  const BYTE *last = data + dataSize - sequenceSize;
+
+  while (data <= last) {
+    SIZE_T matchingBytes = RtlCompareMemory(data, sequence, sequenceSize);
+    if (matchingBytes == sequenceSize) {
+      return TRUE;
+    }
+
+    data += max(1, matchingBytes);
+  }
+
+  return FALSE;
 }
