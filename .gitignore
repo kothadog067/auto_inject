@@ -15,3 +15,9 @@ target
 *.pyc
 /venv
 src/tests/test_bin
+bin/
+obj/
+x64/
+.vs/
+.vscode/
+*.vcxproj.user
