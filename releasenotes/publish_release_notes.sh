@@ -1,6 +1,6 @@
 #!/bin/bash
 
-versions=($(gh release ls --json "name" --template '{{range .}}{{.name}}{{"\n"}}{{end}}' | grep -E '^(v|0)'))
+versions=($(gh release ls --json "name" --template '{{range .}}{{.name}}{{"\n"}}{{end}}' | grep -E '^(v|0)' | tac))
 target="DataDog/dd-auto-inject"
 for version in "${versions[@]}"; do
   # Fetch release notes for the version
