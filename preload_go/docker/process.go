@@ -9,7 +9,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/docker/docker/api/types"
+	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/filters"
 	"github.com/docker/docker/client"
 	"github.com/opencontainers/runtime-spec/specs-go"
@@ -261,16 +261,16 @@ type ConfigPropsFinder struct {
 	ContainerLoader ContainerLoader
 }
 
-type ContainerLoader func(ctx context.Context, containerID string, host string) ([]types.Container, error)
+type ContainerLoader func(ctx context.Context, containerID string, host string) ([]container.Summary, error)
 
-func DockerLoadContainer(ctx context.Context, containerID string, host string) ([]types.Container, error) {
+func DockerLoadContainer(ctx context.Context, containerID string, host string) ([]container.Summary, error) {
 	cli, err := client.NewClientWithOpts(client.WithAPIVersionNegotiation(), client.WithHost(host))
 	if err != nil {
 		return nil, err
 	}
 	defer cli.Close()
 
-	containers, err := cli.ContainerList(ctx, types.ContainerListOptions{
+	containers, err := cli.ContainerList(ctx, container.ListOptions{
 		All:     true,
 		Filters: filters.NewArgs(filters.KeyValuePair{Key: "id", Value: containerID}),
 	})
