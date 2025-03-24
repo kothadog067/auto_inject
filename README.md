@@ -213,7 +213,8 @@ Document the changes in the generated file, remove the irrelevant sections and c
 
 ### Publish release notes on dd-auto-inject
 Once the release is out you can run the script in `releasenotes`:
-```
+
+```sh
 ./releasenotes/publish_release_notes.sh
 ```
-this will copy (& update if needed) the release notes from the `auto_inject` private repository into the public `dd-auto-inject` repository.
+this will copy (& update if needed) the release notes from the `auto_inject` private repository into the public `dd-apm-inject` repository.

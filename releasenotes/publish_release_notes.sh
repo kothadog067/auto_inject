@@ -1,7 +1,7 @@
 #!/bin/bash
 
 versions=($(gh release ls --json "name" --template '{{range .}}{{.name}}{{"\n"}}{{end}}' | grep -E '^(v|0)' | tac))
-target="DataDog/dd-auto-inject"
+target="DataDog/dd-apm-inject"
 for version in "${versions[@]}"; do
   # Fetch release notes for the version
   release_notes=$(gh release view "$version" --json body --template '{{.body}}' | sed -E 's|(in )?https://github\.com/DataDog/auto_inject[^ ]*||g')
