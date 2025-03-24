@@ -37,7 +37,7 @@ CFLAGS = \
 	-I$(LIBS_BASE_PATH)/include/ \
 	-L$(LIBS_BASE_PATH)/lib/
 
-DEPFLAGS = -lcurl
+DEPFLAGS = -lcurl -lmjson
 # DEPFILES = $(shell find $(LIBS_BASE_PATH)/lib/ -type f)
 
 ifeq ($(UNAME_S),Darwin)
@@ -48,7 +48,7 @@ TESTS_SRC = $(wildcard ./tests/*.c)
 TEST_BIN = ./tests/test_bin
 
 LIB_ENTRYPOINT = ./libinject.c
-LIB_SRC = $(filter-out  $(TESTS_SRC) $(LIB_ENTRYPOINT),$(shell find . -type f -name '*.c'))
+LIB_SRC = $(filter-out $(TESTS_SRC) $(LIB_ENTRYPOINT),$(shell find . -type f -name '*.c'))
 
 PHONY_TARGETS := diagnostics all build test list-tests fmt fmt-check
 .PHONY: $(PHONY_TARGETS)
@@ -96,8 +96,10 @@ clean:
 install:
 	@echo "nothing to install for C"
 
+FILES_TO_FORMAT=$(shell find . -type f \( -name "*.c" -o -name "*.h" \) -not \( -path "./deps/*" \))
+
 fmt:
-	@clang-format -i $(shell find . -type f -name '*.c') $(shell find . -type f -name '*.h')
+	@clang-format -i $(FILES_TO_FORMAT)
 
 fmt-check:
-	@clang-format --dry-run --Werror $(shell find . -type f -name '*.c') $(shell find . -type f -name '*.h')
+	@clang-format --dry-run --Werror $(FILES_TO_FORMAT)
