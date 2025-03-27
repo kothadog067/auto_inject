@@ -1,5 +1,7 @@
 #pragma once
 
+#include <unistd.h>
+
 #define ARRAY_LENGTH(a) (sizeof(a) / sizeof(a[0]))
 
 #define debug_print_pre(ctx)                                                                       \

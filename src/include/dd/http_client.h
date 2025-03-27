@@ -2,6 +2,8 @@
 
 #include <stdint.h>
 
+#include <curl/curl.h>
+
 #include <dd/inject.h>
 
 typedef struct {
@@ -18,10 +20,9 @@ typedef struct {
 
 typedef struct http_client_t dd_http_client;
 
-dd_http_client *http_client_new();
+dd_http_client *
+http_client_new(ctx_t *ctx, CURLU *base_url, long connect_timeout_ms, long timeout_ms);
 void http_client_release(dd_http_client *client);
-void http_client_configure_transport_uds(dd_http_client *client, const char *socket_path);
-void http_client_configure_transport_tcp(dd_http_client *client, const char *host, uint16_t port);
 int http_client_send(
     ctx_t *ctx,
     dd_http_client *client,

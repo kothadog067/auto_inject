@@ -29,6 +29,7 @@ typedef struct {
   long connect_timeout_ms;
   long timeout_ms;
   CURL *curl;
+  CURLU *base_url;
 } http_client_t;
 
 #define CLIENT(client) ((http_client_t *)(client))

@@ -11,12 +11,13 @@
 
 #include "telemetry.h"
 
-#define AGENT_DEFAULT_PORT 8126
-#define AGENT_DEFAULT_HOST "127.0.0.1"
-#define AGENT_UNIX_DOMAIN_SOCKET_PATH "/var/run/datadog/apm.socket"
+#define AGENT_DEFAULT_HOST "localhost"
+#define TRACE_AGENT_DEFAULT_PORT 8126
+#define TRACE_AGENT_UNIX_DOMAIN_SOCKET_PATH "/var/run/datadog/apm.socket"
 
-#define AGENT_PORT_ENV_VAR "DD_AGENT_PORT"
 #define AGENT_HOST_ENV_VAR "DD_AGENT_HOST"
+#define TRACE_AGENT_URL_ENV_VAR "DD_TRACE_AGENT_URL"
+#define TRACE_AGENT_PORT_ENV_VAR "DD_TRACE_AGENT_PORT"
 
 #define TELEMETRY_CLIENT_CONNECT_TIMEOUT_MS 1000
 #define TELEMETRY_CLIENT_TIMEOUT_MS 1000
@@ -25,33 +26,113 @@
 
 #define API_VERSION "v2"
 
+#define STRINGIFY(x) #x
+#define TOSTRING(x) STRINGIFY(x)
+
 telemetry_client_t global_client = {0};
 
-static dd_http_client *initialize_http_client(ctx_t *ctx) {
-  dd_http_client *http_client =
-      http_client_new(TELEMETRY_CLIENT_CONNECT_TIMEOUT_MS, TELEMETRY_CLIENT_TIMEOUT_MS);
-  if (!http_client) {
-    debug_println(ctx, "failed to create HTTP client");
+static CURLU *get_agent_url(ctx_t *ctx) {
+  CURLU *url = curl_url();
+  if (!url) {
+    debug_println(ctx, "failed to init curl url");
     return NULL;
   }
 
-  if (access(AGENT_UNIX_DOMAIN_SOCKET_PATH, F_OK) == 0) {
-    debug_println(ctx, "connect telemetry client using UDS %s", AGENT_UNIX_DOMAIN_SOCKET_PATH);
-    http_client_configure_transport_uds(http_client, AGENT_UNIX_DOMAIN_SOCKET_PATH);
-  } else {
-    uint16_t port = AGENT_DEFAULT_PORT;
-    const char *host = AGENT_DEFAULT_HOST;
-
-    const char *env;
-    if ((env = getenv(AGENT_PORT_ENV_VAR))) {
-      port = (uint16_t)atoi(env);
-    }
-    if ((env = getenv(AGENT_HOST_ENV_VAR))) {
-      host = env;
+  const char *url_str = getenv(TRACE_AGENT_URL_ENV_VAR);
+  if (url_str) {
+    if (curl_url_set(url, CURLUPART_URL, url_str, CURLU_NON_SUPPORT_SCHEME) != CURLUE_OK) {
+      debug_println(ctx, "invalid DD_TRACE_AGENT_URL '%s'", url_str);
+      goto error;
     }
 
-    debug_println(ctx, "connect telemetry client using TCP on %s:%d", host, port);
-    http_client_configure_transport_tcp(http_client, host, port);
+    char *scheme;
+    CURLUcode rc = curl_url_get(url, CURLUPART_SCHEME, &scheme, 0);
+    if (rc != CURLUE_OK || (strcmp(scheme, "unix") != 0 && strcmp(scheme, "http") != 0 &&
+                            strcmp(scheme, "https") != 0)) {
+      if (rc == CURLUE_OK) {
+        curl_free(scheme);
+      }
+      debug_println(ctx, "invalid scheme in DD_TRACE_AGENT_URL '%s'", url_str);
+      goto error;
+    }
+    curl_free(scheme);
+
+    return url;
+  }
+
+  const char *host_str = getenv(AGENT_HOST_ENV_VAR);
+  const char *port_str = getenv(TRACE_AGENT_PORT_ENV_VAR);
+  if (host_str || port_str) {
+    const char *host = host_str ? host_str : AGENT_DEFAULT_HOST;
+    uint16_t port = port_str ? (uint16_t)atoi(port_str) : TRACE_AGENT_DEFAULT_PORT;
+
+    if (curl_url_set(url, CURLUPART_SCHEME, "http", 0) != CURLUE_OK) {
+      debug_println(ctx, "invalid agent scheme 'http'");
+      goto error;
+    }
+    if (curl_url_set(url, CURLUPART_HOST, host, 0) != CURLUE_OK) {
+      debug_println(ctx, "invalid agent host '%s'", host);
+      goto error;
+    }
+    if (curl_url_set(url, CURLUPART_PORT, port_str, 0) != CURLUE_OK) {
+      debug_println(ctx, "invalid trace agent port '%d'", port);
+      goto error;
+    }
+
+    return url;
+  }
+
+  if (access(TRACE_AGENT_UNIX_DOMAIN_SOCKET_PATH, F_OK) == 0) {
+    if (curl_url_set(
+            url, CURLUPART_URL, "unix://" TRACE_AGENT_UNIX_DOMAIN_SOCKET_PATH,
+            CURLU_NON_SUPPORT_SCHEME
+        ) != CURLUE_OK) {
+      debug_println(ctx, "failed to set URL from UDS path %s", TRACE_AGENT_UNIX_DOMAIN_SOCKET_PATH);
+      goto error;
+    }
+
+    return url;
+  }
+
+  if (curl_url_set(
+          url, CURLUPART_URL, "http://" AGENT_DEFAULT_HOST ":" TOSTRING(TRACE_AGENT_DEFAULT_PORT), 0
+      ) != CURLUE_OK) {
+    debug_println(
+        ctx,
+        "failed to set default URL: "
+        "http://" AGENT_DEFAULT_HOST ":" TOSTRING(TRACE_AGENT_DEFAULT_PORT)
+    );
+    goto error;
+  }
+
+  return url;
+
+error:
+  curl_url_cleanup(url);
+  return NULL;
+}
+
+static dd_http_client *initialize_http_client(ctx_t *ctx) {
+  CURLU *url = get_agent_url(ctx);
+  if (!url) {
+    debug_println(ctx, "failed to get agent URL");
+    return NULL;
+  }
+
+  if (ctx->is_debug) {
+    char *url_str;
+    if (curl_url_get(url, CURLUPART_URL, &url_str, 0) == CURLUE_OK) {
+      debug_println(ctx, "using agent URL: %s", url_str);
+      curl_free(url_str);
+    }
+  }
+
+  dd_http_client *http_client =
+      http_client_new(ctx, url, TELEMETRY_CLIENT_CONNECT_TIMEOUT_MS, TELEMETRY_CLIENT_TIMEOUT_MS);
+  if (!http_client) {
+    curl_url_cleanup(url);
+    debug_println(ctx, "failed to create HTTP client");
+    return NULL;
   }
 
   return http_client;
@@ -67,6 +148,18 @@ static void initialize_telemetry(ctx_t *ctx, telemetry_client_t *client) {
 
   client->http_client = http_client;
   client->status = TELEMETRY_STATUS_OK;
+
+  client->base_tags[0] = "injector_version:" INJECT_VERSION;
+  client->base_tags[1] = "platform:host";
+
+  const char *platform = getenv("DD_INJECT_SENDER_TYPE");
+  if (platform) {
+    if (strcmp(platform, "docker") == 0) {
+      client->base_tags[1] = "platform:docker";
+    } else if (strcmp(platform, "k8s") == 0) {
+      client->base_tags[1] = "platform:k8s";
+    }
+  }
 }
 
 void telemetry_client_release() {
@@ -93,16 +186,21 @@ void telemetry_incr(ctx_t *ctx, dd_telemetry_metric metric) {
 }
 
 static int mjson_tags_printer(mjson_print_fn_t fn, void *fndata, va_list *ap) {
-  const char **tags = va_arg(*ap, const char **);
-  if (!tags) {
+  combined_tags_t tags = va_arg(*ap, combined_tags_t);
+  if (!tags.base_tags[0] && !tags.tags) {
     return mjson_printf(fn, fndata, "[]");
   }
 
+  int tag_count = 0;
   int count = 0;
   count += mjson_printf(fn, fndata, "[");
-  for (int i = 0; tags[i] != NULL; i++) {
-    const char *fmt = (tags[i + 1] != NULL) ? "%Q," : "%Q";
-    count += mjson_printf(fn, fndata, fmt, tags[i]);
+  for (int i = 0; tags.base_tags[i] != NULL; i++) {
+    const char *fmt = (tag_count++) ? ",%Q" : "%Q";
+    count += mjson_printf(fn, fndata, fmt, tags.base_tags[i]);
+  }
+  for (int i = 0; tags.tags[i] != NULL; i++) {
+    const char *fmt = (tag_count++) ? ",%Q" : "%Q";
+    count += mjson_printf(fn, fndata, fmt, tags.tags[i]);
   }
   count += mjson_printf(fn, fndata, "]");
 
@@ -111,6 +209,8 @@ static int mjson_tags_printer(mjson_print_fn_t fn, void *fndata, va_list *ap) {
 
 int telemetry_client_incr(ctx_t *ctx, telemetry_client_t *client, dd_telemetry_metric metric) {
   time_t now = time(NULL);
+
+  combined_tags_t combined_tags = {.tags = metric.tags, .base_tags = client->base_tags};
 
   char content[TELEMETRY_BODY_BUF_SIZE];
   int content_len = mjson_snprintf(
@@ -149,7 +249,7 @@ int telemetry_client_incr(ctx_t *ctx, telemetry_client_t *client, dd_telemetry_m
       "        \"hostname\": \"unknown\"\n"
       "    }\n"
       "}",
-      now, metric.name, mjson_tags_printer, metric.tags, now
+      now, metric.name, mjson_tags_printer, combined_tags, now
   );
 
   const char *headers[] = {

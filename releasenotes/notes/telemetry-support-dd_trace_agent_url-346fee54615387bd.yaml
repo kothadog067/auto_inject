@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    [libinject] Add support for `DD_TRACE_AGENT_URL` to configure the agent URL.
+    Also add `injector_version` and `platform` tags.
