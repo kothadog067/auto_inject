@@ -23,10 +23,11 @@ const (
 
 const processMaxRunTime = time.Second * 1
 
-// Arbitrary return code used to signal that this command timed out.
+// Arbitrary return codes used to signal that this command timed out.
 // return codes on linux should be between 1 and 127, and both extremities
 // of the range are taken.
-const cmdTimeoutExitCode = 52
+const cmdTimeoutExitCodeOutputWritten = 52    // Output was written, injection can continue
+const cmdTimeoutExitCodeOutputNotWritten = 53 // Output was not written, injection should stop
 
 type SubCommand string
 
@@ -146,9 +147,9 @@ func setupExitTimeout(outputWritten *atomic.Bool, timeout time.Duration) {
 		// Inconditionnaly exit after running in order to not block new processes from spawning
 		time.Sleep(timeout)
 		if outputWritten.Load() {
-			os.Exit(cmdTimeoutExitCode)
+			os.Exit(cmdTimeoutExitCodeOutputWritten)
 		} else {
-			os.Exit(1)
+			os.Exit(cmdTimeoutExitCodeOutputNotWritten)
 		}
 	}()
 }

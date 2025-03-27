@@ -68,7 +68,8 @@
 // 64KiB
 #define PROCESSING_OUT_BUF_SIZE 65536
 
-#define PROCESS_CMD_TIMEOUT_EXIT_CODE 52
+#define PROCESS_CMD_TIMEOUT_EXIT_CODE_OUTPUT_WRITTEN 52
+#define PROCESS_CMD_TIMEOUT_EXIT_CODE_OUTPUT_NOT_WRITTEN 53
 
 // 8Mib
 #define MAX_ENVP_STACK_DIFFERENCE 8388608
@@ -386,9 +387,10 @@ static void spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t 
       // injection commands properly, before hitting the timeout.
       // So we just log the error without bubbling it up, and will try to parse the output of the
       // inject process.
-      if (exit_status != PROCESS_CMD_TIMEOUT_EXIT_CODE) {
-        ctx->is_error = 1;
-        ctx->error = "inject process error";
+      if (exit_status == PROCESS_CMD_TIMEOUT_EXIT_CODE_OUTPUT_NOT_WRITTEN) {
+        ctx_set_error(ctx, "inject process timeout");
+      } else if (exit_status != PROCESS_CMD_TIMEOUT_EXIT_CODE_OUTPUT_WRITTEN) {
+        ctx_set_error(ctx, "inject process error");
       }
       return;
     }

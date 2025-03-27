@@ -1558,6 +1558,39 @@ ModuleNotFoundError: No module named 'ddtrace'
     "base_image",
     [
         "ubuntu:20.04",
+    ],
+)
+def test_preload_telemetry_processor_timeout(
+    base_image, build_base, assert_apm_telemetry
+):
+    """
+    When the go processor timeout
+        Then the log should contain "inject process timeout"
+    """
+    _, stderr = build_base.run(
+        [
+            "/bin/sh",
+            "-c",
+            """
+            DD_INSTRUMENT_SERVICE_WITH_APM=false printf "#!/bin/sh\\nexit 53\\n" > /opt/datadog/apm/inject/process
+            DD_INSTRUMENT_SERVICE_WITH_APM=false chmod +x /opt/datadog/apm/inject/process
+            DD_APM_INSTRUMENTATION_DEBUG=true ls
+            """,
+        ],
+        env={
+            # Required for Alpine containers
+            "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
+        },
+    )
+
+    assert "inject process exited with error 53" in stderr
+    assert "inject process timeout" in stderr
+
+
+@pytest.mark.parametrize(
+    "base_image",
+    [
+        "ubuntu:20.04",
         "ubuntu:22.04",
         "centos:8",
         "debian:10",
