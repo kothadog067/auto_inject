@@ -72,7 +72,7 @@ def _test_agent(docker_network, testagent_port, apm_socket_docker_volume):
     c = docker_run(**docker_args, detach=True)
     try:
         agent = TestAgentClient(
-            base_url="", uds_path="", container_id=c.container_id, port=testagent_port
+            base_url="", uds_path="", container_id=c.container_id, port=testagent_port, ip=c.ip()
         )
         try:
             # Wait for the agent to start

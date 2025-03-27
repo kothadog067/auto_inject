@@ -69,13 +69,24 @@ ARG CURL_CFLAGS="-std=c99 -fPIC -O0"
 WORKDIR /tmp
 RUN wget $CURL_DOWNLOAD_URL
 RUN tar -xvf $CURL_TARBALL
-    
+
 RUN cd $CURL_SRC_FILE && ./configure $CURL_CONFIGURE_FLAGS CFLAGS="$CURL_CFLAGS" && \
     make -j$(nproc) && \
     make install && \
     cd .. && rm -rf $CURL_SRC_FILE $CURL_TARBALL
 
-# libcurl.a should now be located at /usr/lib/libcurl.a 
+# libcurl.a should now be located at /usr/lib/libcurl.a
 # verify libcurl installed succesfully (othwerwise the docker build will fail)
 RUN ls -al /usr/lib/libcurl.a
 ENV LIBS_BASE_PATH="/usr/lib/"
+
+## Add mjson
+ARG MJSON_VERSION=1.2.7
+ARG MJSON_CFLAGS="-std=c99 -fPIC -O0 -include alloca.h -fvisibility=hidden"
+RUN wget https://github.com/cesanta/mjson/archive/refs/tags/${MJSON_VERSION}.tar.gz
+RUN tar -xvf ${MJSON_VERSION}.tar.gz
+RUN cd mjson-${MJSON_VERSION}/src \
+	&& gcc -c mjson.c -o mjson.o ${MJSON_CFLAGS} \
+	&& ar rcs libmjson.a mjson.o \
+	&& cp libmjson.a /usr/lib/ \
+	&& cp mjson.h /usr/include/

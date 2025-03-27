@@ -2,6 +2,7 @@ import dataclasses
 import platform
 import shutil
 import subprocess
+import json
 from typing import Dict
 from typing import List
 from typing import Literal
@@ -74,8 +75,9 @@ def docker_build(
 
 
 class DockerContainer:
-    def __init__(self, container_id):
+    def __init__(self, container_id, network):
         self.container_id = container_id
+        self.network = network
 
     def kill(self):
         subprocess.run(
@@ -104,6 +106,21 @@ class DockerContainer:
             return result.stdout.strip() == "true"
         except subprocess.CalledProcessError as e:
             print(f"Error checking container status: {e.stderr}")
+            return False
+
+    def ip(self):
+        try:
+            result = subprocess.run(
+                ["docker", "inspect", self.container_id],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            data = json.loads(result.stdout)
+            ip_address = data[0]["NetworkSettings"]["Networks"][self.network]["IPAddress"]
+            return ip_address.strip()
+        except subprocess.CalledProcessError as e:
+            print(f"Error checking container IP: {e.stderr}")
             return False
 
     def logs(self, stdout=True, stderr=False) -> str:
@@ -164,7 +181,7 @@ def docker_run(
         # text=True
     )
     if detach:
-        return DockerContainer(container_id=p.stdout.decode().strip())
+        return DockerContainer(container_id=p.stdout.decode().strip(), network=network)
     return p.stdout, p.stderr
 
 

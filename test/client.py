@@ -77,7 +77,9 @@ class TestAgentClientConnectorDocker:
 class TestAgentClient:
     __test__ = False
 
-    def __init__(self, base_url: str, uds_path: str, container_id: str, port: str):
+    def __init__(self, base_url: str, uds_path: str, container_id: str, port: str, ip: str):
+        self.ip = ip
+        self.port = port
         if container_id and port:
             self._conn = TestAgentClientConnectorDocker(container_id, port)
         else:

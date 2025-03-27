@@ -1,0 +1,4 @@
+---
+security:
+  - |
+    Update Go dependencies to the latest versions.

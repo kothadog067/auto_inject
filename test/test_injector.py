@@ -260,7 +260,6 @@ def test_bad_process_binary(build_base):
     assert logs == "launcher.preload.so\nprocess\n"
 
 
-
 @pytest.mark.parametrize(
     "base_image_dockerfile",
     ["RUN apt-get update && apt-get install -y binutils\n"],
@@ -1553,3 +1552,156 @@ mkdir -p /etc/datadog-agent/inject
   File "<string>", line 1, in <module>
 ModuleNotFoundError: No module named 'ddtrace'
 """)
+
+
+@pytest.mark.parametrize(
+    "base_image",
+    [
+        "ubuntu:20.04",
+        "ubuntu:22.04",
+        "centos:8",
+        "debian:10",
+        "debian:12",
+        "fedora:37",
+        "fedora:40",
+        "alpine:3.20",
+    ],
+)
+def test_preload_telemetry_processor_not_executable(
+    base_image, build_base, assert_apm_telemetry
+):
+    """
+    When the go processor cannot be executed
+        Then a metric "inject.error" with tag "reason:spawn_processor" must be sent
+    """
+    _, stderr = build_base.run(
+        [
+            "/bin/sh",
+            "-c",
+            """
+            DD_INSTRUMENT_SERVICE_WITH_APM=false rm -f /opt/datadog/apm/inject/process
+            DD_APM_INSTRUMENTATION_DEBUG=true ls
+            """,
+        ],
+        env={
+            # Required for Alpine containers
+            "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
+        },
+    )
+
+    assert "executing the inject process failed" in stderr
+    assert "inject process exited with error 127" in stderr
+    assert "connect telemetry client using UDS " in stderr
+
+    assert_apm_telemetry(
+        [
+            {
+                "name": "inject.error",
+                "tags": [
+                    "reason:spawn_processor",
+                ],
+            },
+        ]
+    )
+
+
+@pytest.mark.parametrize(
+    "base_image",
+    [
+        "ubuntu:20.04",
+        "ubuntu:22.04",
+        "centos:8",
+        "debian:10",
+        "debian:12",
+        "fedora:37",
+        "fedora:40",
+        "alpine:3.20",
+    ],
+)
+def test_preload_telemetry_processor_invalid_envs(
+    base_image, build_base, assert_apm_telemetry
+):
+    """
+    When the go processor returns envs that cannot be parsed
+        Then a metric "inject.error" with tag "reason:parse_envs" must be sent
+    """
+    _, stderr = build_base.run(
+        [
+            "/bin/sh",
+            "-c",
+            """
+            DD_INSTRUMENT_SERVICE_WITH_APM=false printf "#!/bin/sh\\nprintf '_invalid_'\\n" > /opt/datadog/apm/inject/process
+            DD_INSTRUMENT_SERVICE_WITH_APM=false chmod +x /opt/datadog/apm/inject/process
+            DD_APM_INSTRUMENTATION_DEBUG=true ls
+            """,
+        ],
+        env={
+            # Required for Alpine containers
+            "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
+        },
+    )
+
+    assert "error while setting envs" in stderr
+    assert "connect telemetry client using UDS " in stderr
+
+    assert_apm_telemetry(
+        [
+            {
+                "name": "inject.error",
+                "tags": [
+                    "reason:parse_envs",
+                ],
+            },
+        ]
+    )
+
+
+@pytest.mark.parametrize(
+    "base_image",
+    [
+        "ubuntu:20.04",
+        "ubuntu:22.04",
+        "centos:8",
+        "debian:10",
+        "debian:12",
+        "fedora:37",
+        "fedora:40",
+        "alpine:3.20",
+    ],
+)
+def test_preload_telemetry_tcp(
+    base_image, build_base, test_agent, assert_apm_telemetry
+):
+    """
+    Test the telemetry through TCP when the Unix Domain Socket is not available
+    """
+    stdout, stderr = build_base.run(
+        [
+            "/bin/sh",
+            "-c",
+            """
+            DD_INSTRUMENT_SERVICE_WITH_APM=false rm -f /opt/datadog/apm/inject/process
+            DD_INSTRUMENT_SERVICE_WITH_APM=false mv /var/run /var/run_foo
+            DD_APM_INSTRUMENTATION_DEBUG=true ls
+            """,
+        ],
+        env={
+            # Required for Alpine containers
+            "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
+            "DD_AGENT_HOST": test_agent.ip,
+            "DD_AGENT_PORT": test_agent.port,
+        },
+    )
+
+    assert "connect telemetry client using TCP on" in stderr
+
+    assert_apm_telemetry(
+        [
+            {
+                "name": "inject.error",
+                "tags": [
+                    "reason:spawn_processor",
+                ],
+            },
+        ]
+    )

@@ -56,29 +56,14 @@
 #include <dd/proc_pid_maps.h>
 #include <dd/sigsetjmp.h>
 
+#include "dd/telemetry.h"
+
 #include "lang/dotnet/dotnet.h"
 #include "lang/jvm/jvm.h"
 #include "lang/nodejs/nodejs.h"
 #include "lang/php/php.h"
 #include "lang/python/python.h"
 #include "lang/ruby/ruby.h"
-
-#define debug_print_pre(ctx)                                                                       \
-  { debug_print(ctx, "[datadog_preload_hook][%d] ", getpid()); }
-
-#define debug_print(ctx, ...)                                                                      \
-  {                                                                                                \
-    if ((ctx)->is_debug) {                                                                         \
-      fprintf(stderr, __VA_ARGS__);                                                                \
-    }                                                                                              \
-  }
-
-#define debug_println(ctx, ...)                                                                    \
-  {                                                                                                \
-    debug_print_pre(ctx);                                                                          \
-    debug_print(ctx, __VA_ARGS__);                                                                 \
-    debug_print(ctx, "\n");                                                                        \
-  }
 
 // 64KiB
 #define PROCESSING_OUT_BUF_SIZE 65536
@@ -109,12 +94,6 @@ const language_operations *languages[] = {
 extern char **environ;
 char **environ_bkp;
 
-typedef struct ctx_t {
-  int is_debug;       // debug flag
-  int is_error;       // error flag, not zero if we encountered an error
-  const char *error;  // a static string describing the error
-} ctx_t;
-
 typedef struct args {
   size_t argc;
   char **argv;
@@ -142,6 +121,7 @@ void populate_main_exec_path(ctx_t *ctx) {
   }
   main_exec_path[len] = '\0';
 }
+
 // Checks that original envrion pointer points to the original envp array.
 //
 // This arrays is at the base of the stack, so we compare the current frame pointer with the value
@@ -509,7 +489,9 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
     // We are the child
     spawn_do_child(ctx, path, args, pipes);
     // If we reach there we failed the execve.
-    exit(1);
+    // TODO: We assume exit code 127 (command not found) as the most likely reason,
+    // but we should verify the execve result.
+    exit(127);
   }
   debug_println(ctx, "spawned the go process with pid: %d", child_pid);
   spawn_do_parent(ctx, process_out, pipes, child_pid);
@@ -658,11 +640,7 @@ static int injection_safe(ctx_t *ctx) {
 }
 
 static void __attribute__((constructor)) init_datadog(void) {
-  ctx_t ctx = {
-      .is_debug = 0,
-      .is_error = 0,
-      .error = NULL,
-  };
+  ctx_t ctx = {.is_debug = 0, .is_error = 0, .error = NULL};
 
   BACKUP_ENVIRON(environ, environ_bkp);
 
@@ -705,7 +683,9 @@ static void __attribute__((constructor)) init_datadog(void) {
   if (ctx.is_error) {
     debug_println(&ctx, "error while running inject process");
     debug_println(&ctx, "%s", ctx.error ? ctx.error : "error is missing");
-    return;
+
+    TELEMETRY_INCR("inject.error", "reason:spawn_processor");
+    goto cleanup;
   }
 
   int need_execv = parse_and_set_envs(&ctx, processing_out);
@@ -713,7 +693,9 @@ static void __attribute__((constructor)) init_datadog(void) {
   if (ctx.is_error) {
     debug_println(&ctx, "error while setting envs");
     debug_println(&ctx, "%s", ctx.error ? ctx.error : "error is missing");
-    return;
+
+    TELEMETRY_INCR("inject.error", "reason:parse_envs");
+    goto cleanup;
   }
 
   if (need_execv == 1) {
@@ -722,10 +704,16 @@ static void __attribute__((constructor)) init_datadog(void) {
       if (ctx.is_error) {
         debug_println(&ctx, "error while re-executing with execv");
         debug_println(&ctx, "%s", ctx.error ? ctx.error : "error is missing");
-        return;
+
+        TELEMETRY_INCR("inject.error", "reason:reexec");
+        goto cleanup;
       }
     } else {
       debug_println(&ctx, "we couldn't get the original envp pointer, skip re-exec");
     }
   }
+
+  // Cleanup cannot be done in a lib destructor because it's not always called
+cleanup:
+  telemetry_client_release();
 }
