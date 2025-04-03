@@ -69,15 +69,18 @@ func MatchPolicies(policies ProtobufPolicies, properties *ProcessProperties) (De
 	version := pb.Version_UnknownVersion
 	v1Policies := []byte{}
 
+	// Decode Policies message
+	const VersionFieldNum = 1
+	const PoliciesFieldNum = 2
 	err := molecule.MessageEach(&buf, func(fieldNum int32, value molecule.Value) (shouldContinue bool, err error) {
 		switch fieldNum {
-		case 1:
+		case VersionFieldNum:
 			versionValue, err := value.AsInt32()
 			if err != nil {
 				return false, err
 			}
 			version = pb.Version(versionValue)
-		case 2:
+		case PoliciesFieldNum:
 			v1Policies, err = value.AsBytesUnsafe()
 			if err != nil {
 				return false, err
@@ -102,19 +105,23 @@ func MatchPoliciesV1(policies []byte, properties *ProcessProperties) (Decision, 
 	buf := codec.Buffer{}
 	buf.Reset(policies)
 
+	// Decode PoliciesV1 message
+	const InstrumentDefaultSupportedProcessesFieldNum = 1
+	const AllowFieldNum = 2
+	const DenyFieldNum = 3
 	err := molecule.MessageEach(&buf, func(fieldNum int32, value molecule.Value) (shouldContinue bool, err error) {
 		switch fieldNum {
-		case 1:
+		case InstrumentDefaultSupportedProcessesFieldNum:
 			instrumentDefaultSupportedProcesses, err = value.AsBool()
 			if err != nil {
 				return false, err
 			}
-		case 2:
+		case AllowFieldNum:
 			allow, err = value.AsBytesUnsafe()
 			if err != nil {
 				return false, err
 			}
-		case 3:
+		case DenyFieldNum:
 			deny, err = value.AsBytesUnsafe()
 			if err != nil {
 				return false, err
@@ -155,8 +162,10 @@ func matchProcessMatcherList(list []byte, properties *ProcessProperties) (bool, 
 	buf.Reset(list)
 	var matches bool
 
+	// Decode ProcessMatcherList message
+	const ProcessMatcherFieldNum = 1 // repeated field
 	err := molecule.MessageEach(&buf, func(fieldNum int32, value molecule.Value) (shouldContinue bool, err error) {
-		if fieldNum != 1 {
+		if fieldNum != ProcessMatcherFieldNum {
 			return false, fmt.Errorf("unrecognized field num in list")
 		}
 		entry, err := value.AsBytesUnsafe()
@@ -191,9 +200,13 @@ func matchProcess(processMatcherBytes []byte, properties *ProcessProperties) (ma
 	)
 	buf := codec.Buffer{}
 	buf.Reset(processMatcherBytes)
+
+	// Decode ProcessMatcher message
+	const PropertyFieldNum = 1
+	const MatchFieldNum = 2
 	err = molecule.MessageEach(&buf, func(fieldNum int32, pbValue molecule.Value) (shouldContinue bool, err error) {
 		switch fieldNum {
-		case 1:
+		case PropertyFieldNum:
 			propertyUnion, err := pbValue.AsBytesUnsafe()
 			if err != nil {
 				return false, err
@@ -202,7 +215,7 @@ func matchProcess(processMatcherBytes []byte, properties *ProcessProperties) (ma
 			if err != nil {
 				return false, err
 			}
-		case 2:
+		case MatchFieldNum:
 			matchPb, err := pbValue.AsInt32()
 			if err != nil {
 				return false, err
@@ -232,13 +245,16 @@ func matchBytesList(propertyValues []string, propertyMatcherBytes []byte, match 
 
 	var i int
 	var propertyValue string
+
+	// Decode BytesList message and perform matching at the same time
+	const EntryFieldNum = 1
 	for i, propertyValue = range propertyValues {
 		propertyValueBytes := unsafe.Slice(unsafe.StringData(propertyValue), len(propertyValue))
 		fieldNum, err := molecule.Next(&buf, &value)
 		if err != nil {
 			return false, err
 		}
-		if fieldNum != 1 {
+		if fieldNum != EntryFieldNum {
 			return false, fmt.Errorf("unrecognized field in match bytes list")
 		}
 		propertyMatcherBytes, err := value.AsBytesUnsafe()
@@ -281,6 +297,10 @@ func deserializeProperty(propertyUnionBytes []byte) (ty PropertyType, propertyBy
 	buf.Reset(propertyUnionBytes)
 
 	value := molecule.Value{}
+
+	// Decode Property oneof message
+	const ExecutableFieldNum = 1
+	const CommandLineFieldNum = 2
 	fieldNum, err := molecule.Next(&buf, &value)
 	if err != nil {
 		return UnknownPropertyType, nil, err
@@ -290,9 +310,9 @@ func deserializeProperty(propertyUnionBytes []byte) (ty PropertyType, propertyBy
 		return UnknownPropertyType, nil, err
 	}
 	switch fieldNum {
-	case 1:
+	case ExecutableFieldNum:
 		return Executable, propertyBytes, nil
-	case 2:
+	case CommandLineFieldNum:
 		return Command, propertyBytes, nil
 	}
 	return UnknownPropertyType, nil, nil
