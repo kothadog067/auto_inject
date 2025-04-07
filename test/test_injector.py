@@ -1624,7 +1624,9 @@ def test_preload_telemetry_processor_not_executable(
 
     assert "executing the inject process failed" in stderr
     assert "inject process exited with error 127" in stderr
-    assert "using agent URL: unix://var/run/datadog/apm.socket" in stderr
+    assert "using agent URL: unix:///var/run/datadog/apm.socket" in stderr
+    assert "using UDS path '/var/run/datadog/apm.socket" in stderr
+    assert "sending request to 'http://UDS/telemetry/proxy/api/v2/apmtelemetry'" in stderr
 
     assert_apm_telemetry(
         [
@@ -1675,7 +1677,9 @@ def test_preload_telemetry_processor_invalid_envs(
     )
 
     assert "error while setting envs" in stderr
-    assert "using agent URL: unix://var/run/datadog/apm.socket" in stderr
+    assert "using agent URL: unix:///var/run/datadog/apm.socket" in stderr
+    assert "using UDS path '/var/run/datadog/apm.socket" in stderr
+    assert "sending request to 'http://UDS/telemetry/proxy/api/v2/apmtelemetry'" in stderr
 
     assert_apm_telemetry(
         [
@@ -1727,7 +1731,8 @@ def test_preload_telemetry_tcp_agent_host_and_port(
         },
     )
 
-    assert "using agent URL: http://" in stderr
+    assert f"using agent URL: http://{test_agent.ip}:{test_agent.port}" in stderr
+    assert f"sending request to 'http://{test_agent.ip}:{test_agent.port}/telemetry/proxy/api/v2/apmtelemetry'" in stderr
 
     assert_apm_telemetry(
         [
@@ -1778,7 +1783,60 @@ def test_preload_telemetry_tcp_agent_url(
         },
     )
 
-    assert "using agent URL: http://" in stderr
+    assert f"using agent URL: http://{test_agent.ip}:{test_agent.port}" in stderr
+    assert f"sending request to 'http://{test_agent.ip}:{test_agent.port}/telemetry/proxy/api/v2/apmtelemetry'" in stderr
+
+    assert_apm_telemetry(
+        [
+            {
+                "name": "inject.error",
+                "tags": [
+                    "reason:spawn_processor",
+                    "injector_version:unknown",
+                    "platform:host"
+                ],
+            },
+        ]
+    )
+
+@pytest.mark.parametrize(
+    "base_image",
+    [
+        "ubuntu:20.04",
+        "ubuntu:22.04",
+        "centos:8",
+        "debian:10",
+        "debian:12",
+        "fedora:37",
+        "fedora:40",
+        "alpine:3.20",
+    ],
+)
+def test_preload_telemetry_uds_agent_url(
+    base_image, build_base, test_agent, assert_apm_telemetry
+):
+    """
+    Test the telemetry through TCP when the Unix Domain Socket is not available
+    """
+    _, stderr = build_base.run(
+        [
+            "/bin/sh",
+            "-c",
+            """
+            DD_INSTRUMENT_SERVICE_WITH_APM=false rm -f /opt/datadog/apm/inject/process
+            DD_APM_INSTRUMENTATION_DEBUG=true ls
+            """,
+        ],
+        env={
+            # Required for Alpine containers
+            "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
+            "DD_TRACE_AGENT_URL": "unix:///var/run/datadog/apm.socket",
+        },
+    )
+
+    assert "using agent URL: unix:///var/run/datadog/apm.socket" in stderr
+    assert "using UDS path '/var/run/datadog/apm.socket" in stderr
+    assert "sending request to 'http://UDS/telemetry/proxy/api/v2/apmtelemetry'" in stderr
 
     assert_apm_telemetry(
         [

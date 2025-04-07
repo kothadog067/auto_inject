@@ -1,5 +1,6 @@
 // need to add copyright header!
-
+#define _GNU_SOURCE
+#include <stdbool.h>
 #include <stdio.h>
 #include <sys/time.h>
 #include <time.h>
@@ -22,6 +23,7 @@
 #define TELEMETRY_CLIENT_CONNECT_TIMEOUT_MS 1000
 #define TELEMETRY_CLIENT_TIMEOUT_MS 1000
 
+#define TELEMETRY_URL_BUF_SIZE 1024
 #define TELEMETRY_BODY_BUF_SIZE 2048
 
 #define API_VERSION "v2"
@@ -31,33 +33,31 @@
 
 telemetry_client_t global_client = {0};
 
-static CURLU *get_agent_url(ctx_t *ctx) {
-  CURLU *url = curl_url();
-  if (!url) {
-    debug_println(ctx, "failed to init curl url");
-    return NULL;
-  }
+__attribute__((format(printf, 3, 4))) static bool
+snprintf_safe(char *buf, size_t buf_size, const char *format, ...) {
+  va_list args;
+  va_start(args, format);
+  int written = vsnprintf(buf, buf_size, format, args);
+  va_end(args);
 
+  return (written >= 0 && (size_t)written < buf_size) ? true : false;
+}
+
+static bool strncpy_safer(char *dest, const char *src, size_t dest_size) {
+  size_t src_len = strnlen(src, dest_size);
+  if (src_len + 1 > dest_size) {
+    return false;
+  }
+  strncpy(dest, src, dest_size);
+  dest[dest_size - 1] = '\0';
+
+  return true;
+}
+
+static bool get_agent_url(char *url_buf, size_t url_buf_size) {
   const char *url_str = getenv(TRACE_AGENT_URL_ENV_VAR);
   if (url_str) {
-    if (curl_url_set(url, CURLUPART_URL, url_str, CURLU_NON_SUPPORT_SCHEME) != CURLUE_OK) {
-      debug_println(ctx, "invalid DD_TRACE_AGENT_URL '%s'", url_str);
-      goto error;
-    }
-
-    char *scheme;
-    CURLUcode rc = curl_url_get(url, CURLUPART_SCHEME, &scheme, 0);
-    if (rc != CURLUE_OK || (strcmp(scheme, "unix") != 0 && strcmp(scheme, "http") != 0 &&
-                            strcmp(scheme, "https") != 0)) {
-      if (rc == CURLUE_OK) {
-        curl_free(scheme);
-      }
-      debug_println(ctx, "invalid scheme in DD_TRACE_AGENT_URL '%s'", url_str);
-      goto error;
-    }
-    curl_free(scheme);
-
-    return url;
+    return strncpy_safer(url_buf, url_str, url_buf_size);
   }
 
   const char *host_str = getenv(AGENT_HOST_ENV_VAR);
@@ -66,71 +66,31 @@ static CURLU *get_agent_url(ctx_t *ctx) {
     const char *host = host_str ? host_str : AGENT_DEFAULT_HOST;
     uint16_t port = port_str ? (uint16_t)atoi(port_str) : TRACE_AGENT_DEFAULT_PORT;
 
-    if (curl_url_set(url, CURLUPART_SCHEME, "http", 0) != CURLUE_OK) {
-      debug_println(ctx, "invalid agent scheme 'http'");
-      goto error;
-    }
-    if (curl_url_set(url, CURLUPART_HOST, host, 0) != CURLUE_OK) {
-      debug_println(ctx, "invalid agent host '%s'", host);
-      goto error;
-    }
-    if (curl_url_set(url, CURLUPART_PORT, port_str, 0) != CURLUE_OK) {
-      debug_println(ctx, "invalid trace agent port '%d'", port);
-      goto error;
-    }
-
-    return url;
+    return snprintf_safe(url_buf, url_buf_size, "http://%s:%d", host, port);
   }
 
   if (access(TRACE_AGENT_UNIX_DOMAIN_SOCKET_PATH, F_OK) == 0) {
-    if (curl_url_set(
-            url, CURLUPART_URL, "unix://" TRACE_AGENT_UNIX_DOMAIN_SOCKET_PATH,
-            CURLU_NON_SUPPORT_SCHEME
-        ) != CURLUE_OK) {
-      debug_println(ctx, "failed to set URL from UDS path %s", TRACE_AGENT_UNIX_DOMAIN_SOCKET_PATH);
-      goto error;
-    }
-
-    return url;
+    return strncpy_safer(url_buf, "unix://" TRACE_AGENT_UNIX_DOMAIN_SOCKET_PATH, url_buf_size);
   }
 
-  if (curl_url_set(
-          url, CURLUPART_URL, "http://" AGENT_DEFAULT_HOST ":" TOSTRING(TRACE_AGENT_DEFAULT_PORT), 0
-      ) != CURLUE_OK) {
-    debug_println(
-        ctx,
-        "failed to set default URL: "
-        "http://" AGENT_DEFAULT_HOST ":" TOSTRING(TRACE_AGENT_DEFAULT_PORT)
-    );
-    goto error;
-  }
-
-  return url;
-
-error:
-  curl_url_cleanup(url);
-  return NULL;
+  return strncpy_safer(
+      url_buf, "http://" AGENT_DEFAULT_HOST ":" TOSTRING(TRACE_AGENT_DEFAULT_PORT), url_buf_size
+  );
 }
 
 static dd_http_client *initialize_http_client(ctx_t *ctx) {
-  CURLU *url = get_agent_url(ctx);
-  if (!url) {
-    debug_println(ctx, "failed to get agent URL");
+  char url_buf[TELEMETRY_URL_BUF_SIZE];
+  if (!get_agent_url(url_buf, sizeof(url_buf))) {
+    debug_println(ctx, "failed to get agent URL, the URL buffer is too small");
     return NULL;
   }
 
-  if (ctx->is_debug) {
-    char *url_str;
-    if (curl_url_get(url, CURLUPART_URL, &url_str, 0) == CURLUE_OK) {
-      debug_println(ctx, "using agent URL: %s", url_str);
-      curl_free(url_str);
-    }
-  }
+  debug_println(ctx, "using agent URL: %s", url_buf);
 
-  dd_http_client *http_client =
-      http_client_new(ctx, url, TELEMETRY_CLIENT_CONNECT_TIMEOUT_MS, TELEMETRY_CLIENT_TIMEOUT_MS);
+  dd_http_client *http_client = http_client_new(
+      ctx, url_buf, TELEMETRY_CLIENT_CONNECT_TIMEOUT_MS, TELEMETRY_CLIENT_TIMEOUT_MS
+  );
   if (!http_client) {
-    curl_url_cleanup(url);
     debug_println(ctx, "failed to create HTTP client");
     return NULL;
   }

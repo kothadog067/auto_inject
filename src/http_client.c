@@ -14,7 +14,7 @@ static size_t telemetry_curl_write_callback(char *ptr, size_t size, size_t nmemb
 }
 
 dd_http_client *
-http_client_new(ctx_t *ctx, CURLU *base_url, long connect_timeout_ms, long timeout_ms) {
+http_client_new(ctx_t *ctx, const char *url_str, long connect_timeout_ms, long timeout_ms) {
   http_client_t *client = calloc(1, sizeof(http_client_t));
   if (!client) {
     return NULL;
@@ -22,36 +22,43 @@ http_client_new(ctx_t *ctx, CURLU *base_url, long connect_timeout_ms, long timeo
 
   client->curl = curl_easy_init();
   if (!client->curl) {
-    free(client);
-    return NULL;
+    debug_println(ctx, "failed to init curl handle");
+    goto error;
   }
 
-  char *scheme;
-  CURLUcode rc = curl_url_get(base_url, CURLUPART_SCHEME, &scheme, 0);
-  if (rc != CURLUE_OK) {
-    free(client);
-    debug_println(ctx, "cannot read the scheme of the URL");
-    return NULL;
+  client->base_url = curl_url();
+  if (!client->base_url) {
+    debug_println(ctx, "failed to init curl URL");
+    goto error;
   }
 
-  if (strcmp(scheme, "unix") == 0) {
-    char *uds_path;
-    if (curl_url_get(base_url, CURLUPART_PATH, &uds_path, 0) == CURLUE_OK) {
-      curl_easy_setopt(client->curl, CURLOPT_UNIX_SOCKET_PATH, uds_path);
-      curl_free(uds_path);
+  if (strncmp(url_str, "unix://", sizeof("unix://") - 1) == 0) {
+    if (curl_url_set(client->base_url, CURLUPART_URL, "http://UDS", 0) != CURLUE_OK) {
+      debug_println(ctx, "failed to set URL using '%s'", url_str);
+      goto error;
     }
-    curl_url_set(base_url, CURLUPART_SCHEME, "http", 0);
-    curl_url_set(base_url, CURLUPART_HOST, "UDS", 0);
+    curl_easy_setopt(client->curl, CURLOPT_UNIX_SOCKET_PATH, url_str + sizeof("unix://") - 1);
+    debug_println(ctx, "using UDS path '%s'", url_str + sizeof("unix://") - 1);
+  } else if (strncmp(url_str, "http://", sizeof("http://") - 1) == 0 ||
+             strncmp(url_str, "https://", sizeof("https://") - 1) == 0) {
+    if (curl_url_set(client->base_url, CURLUPART_URL, url_str, 0) != CURLUE_OK) {
+      debug_println(ctx, "failed to set URL using '%s'", url_str);
+      goto error;
+    }
+  } else {
+    debug_println(ctx, "invalid URL '%s'", url_str);
+    goto error;
   }
-  curl_free(scheme);
-
-  client->base_url = base_url;
 
   curl_easy_setopt(client->curl, CURLOPT_WRITEFUNCTION, telemetry_curl_write_callback);
   curl_easy_setopt(client->curl, CURLOPT_CONNECTTIMEOUT_MS, connect_timeout_ms);
   curl_easy_setopt(client->curl, CURLOPT_TIMEOUT_MS, timeout_ms);
 
   return (dd_http_client *)client;
+
+error:
+  http_client_release((dd_http_client *)client);
+  return NULL;
 }
 
 void http_client_release(dd_http_client *client) {
@@ -77,6 +84,14 @@ int http_client_send(
 
   curl_url_set(url, CURLUPART_PATH, request->path, 0);
   curl_easy_setopt(curl, CURLOPT_CURLU, url);
+
+  if (ctx->is_debug) {
+    char *url_str;
+    if (curl_url_get(url, CURLUPART_URL, &url_str, 0) == CURLUE_OK) {
+      debug_println(ctx, "sending request to '%s'", url_str);
+      curl_free(url_str);
+    }
+  }
 
   curl_easy_setopt(curl, CURLOPT_POSTFIELDS, request->content);
   curl_easy_setopt(curl, CURLOPT_CUSTOMREQUEST, request->method);
