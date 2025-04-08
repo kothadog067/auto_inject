@@ -1,0 +1,4 @@
+---
+features:
+  - |
+    Make the telemetry more precise in case of errors in the preload library.

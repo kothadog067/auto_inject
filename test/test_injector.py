@@ -729,6 +729,7 @@ def output_injection_image():
             "output": b"",
             "logs": """[datadog_preload_hook] done waiting!
 [datadog_preload_hook] go process exit status: 0
+.*
 [datadog_preload_hook] error while setting envs
 [datadog_preload_hook] out of bound buffer slice
 """,
@@ -738,6 +739,7 @@ def output_injection_image():
             "output": b"\0",
             "logs": """[datadog_preload_hook] done waiting!
 [datadog_preload_hook] go process exit status: 0
+.*
 [datadog_preload_hook] error while setting envs
 [datadog_preload_hook] out of bound buffer slice
 """,
@@ -753,6 +755,7 @@ def output_injection_image():
             "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\1\0",
             "logs": """[datadog_preload_hook] done waiting!
 [datadog_preload_hook] go process exit status: 0
+.*
 [datadog_preload_hook] error while setting envs
 [datadog_preload_hook] out of bound buffer slice
 """,
@@ -762,6 +765,7 @@ def output_injection_image():
             "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\2ab",
             "logs": """[datadog_preload_hook] done waiting!
 [datadog_preload_hook] go process exit status: 0
+.*
 [datadog_preload_hook] error while setting envs
 [datadog_preload_hook] tried to deserialize invalid string not null-terminated
 """,
@@ -771,6 +775,7 @@ def output_injection_image():
             "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\25ab",
             "logs": """[datadog_preload_hook] done waiting!
 [datadog_preload_hook] go process exit status: 0
+.*
 [datadog_preload_hook] error while setting envs
 [datadog_preload_hook] out of bound buffer slice
 """,
@@ -799,8 +804,9 @@ def output_injection_image():
             + bytes(200_000 + 1),
             "logs": """[datadog_preload_hook] done waiting!
 [datadog_preload_hook] inject process killed by signal 13
+.*
 [datadog_preload_hook] error while running inject process
-[datadog_preload_hook] inject process error
+[datadog_preload_hook] inject process killed by signal
 """,
         },
     ],
@@ -826,7 +832,7 @@ def test_injection_output_parsing(
     )
     # accomodate the pid in the logs
     expected_logs = re.sub(r"\[datadog_preload_hook\]", r"\[datadog_preload_hook\]\[\\d+\]", test["logs"])
-    assert re.search(expected_logs, stderr)
+    assert re.search(expected_logs, stderr, re.DOTALL)
     if "envs" in test:
         for e in test["envs"]:
             assert e in stdout
@@ -1633,7 +1639,7 @@ def test_preload_telemetry_processor_not_executable(
             {
                 "name": "inject.error",
                 "tags": [
-                    "reason:spawn_processor",
+                    "reason:process_exit_127",
                 ],
             },
         ]
@@ -1686,7 +1692,7 @@ def test_preload_telemetry_processor_invalid_envs(
             {
                 "name": "inject.error",
                 "tags": [
-                    "reason:parse_envs",
+                    "reason:parse_envs_read_key",
                 ],
             },
         ]
@@ -1739,7 +1745,7 @@ def test_preload_telemetry_tcp_agent_host_and_port(
             {
                 "name": "inject.error",
                 "tags": [
-                    "reason:spawn_processor",
+                    "reason:process_exit_127",
                     "injector_version:unknown",
                     "platform:k8s"
                 ],
@@ -1791,7 +1797,7 @@ def test_preload_telemetry_tcp_agent_url(
             {
                 "name": "inject.error",
                 "tags": [
-                    "reason:spawn_processor",
+                    "reason:process_exit_127",
                     "injector_version:unknown",
                     "platform:host"
                 ],
@@ -1843,7 +1849,7 @@ def test_preload_telemetry_uds_agent_url(
             {
                 "name": "inject.error",
                 "tags": [
-                    "reason:spawn_processor",
+                    "reason:process_exit_127",
                     "injector_version:unknown",
                     "platform:host"
                 ],

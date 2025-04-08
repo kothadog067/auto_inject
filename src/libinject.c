@@ -116,8 +116,7 @@ void populate_main_exec_path(ctx_t *ctx) {
     debug_println(ctx, "could not read " PROC_FS_EXE);
     return;
   } else if (len == 0) {
-    ctx->is_error = 1;
-    ctx->error = "the path of the current executable is of length zero";
+    ctx_set_error(ctx, "the path of the current executable is of length zero");
     return;
   }
   main_exec_path[len] = '\0';
@@ -194,10 +193,11 @@ static void populate_args(ctx_t *ctx) {
   }
   ctx_args.argc = *((int *)search_ptr);
   if ((size_t)argv_count != ctx_args.argc) {
-    ctx->error =
+    ctx_set_error(
+        ctx,
         "Something bad happened while trying to parse argc & argv,\n \
-            argc doesn't agree with the difference between **environ and **search_ptr";
-    ctx->is_error = 1;
+            argc doesn't agree with the difference between **environ and **search_ptr"
+    );
     return;
   }
   ctx_args.argv = ((char **)search_ptr + 1);
@@ -293,8 +293,7 @@ typedef struct buf_t {
 
 static char buf_get(ctx_t *ctx, buf_t buf, size_t idx) {
   if (idx >= buf.len) {
-    ctx->is_error = 1;
-    ctx->error = "out of bound buffer access";
+    ctx_set_error(ctx, "out of bound buffer access");
     return 0;
   }
   return buf.data[idx];
@@ -302,8 +301,7 @@ static char buf_get(ctx_t *ctx, buf_t buf, size_t idx) {
 
 static char *buf_slice(ctx_t *ctx, buf_t buf, size_t idx, size_t slice_len) {
   if (idx + slice_len > buf.len) {
-    ctx->is_error = 1;
-    ctx->error = "out of bound buffer slice";
+    ctx_set_error(ctx, "out of bound buffer slice");
     return NULL;
   }
   return &buf.data[idx];
@@ -355,6 +353,7 @@ static void spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t 
   res = close(pipe_writer);
   if (res < 0) {
     ctx_set_errno(ctx);
+    TELEMETRY_INCR(ctx, "inject.error", "reason:process_close_pipe_writer");
     close(pipe_reader);
     return;
   }
@@ -364,16 +363,16 @@ static void spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t 
 
   res = close(pipe_reader);
   if (res < 0) {
-    debug_println(ctx, "failed to close read end of the pipe");
-    ctx->is_error = 1;
+    ctx_set_error(ctx, "failed to close read end of the pipe");
+    TELEMETRY_INCR(ctx, "inject.error", "reason:process_close_pipe_reader");
     return;
   }
 
   int fork_status = 0;
   res = waitpid(child_pid, &fork_status, 0);
   if (res < 0) {
-    debug_println(ctx, "failed to wait on inject process");
-    ctx->is_error = 1;
+    ctx_set_error(ctx, "failed to wait on inject process");
+    TELEMETRY_INCR(ctx, "inject.error", "reason:process_wait");
     return;
   }
   if (WIFEXITED(fork_status)) {
@@ -389,16 +388,22 @@ static void spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t 
       // inject process.
       if (exit_status == PROCESS_CMD_TIMEOUT_EXIT_CODE_OUTPUT_NOT_WRITTEN) {
         ctx_set_error(ctx, "inject process timeout");
+        TELEMETRY_INCR(ctx, "inject.error", "reason:process_inject_process_timeout");
       } else if (exit_status != PROCESS_CMD_TIMEOUT_EXIT_CODE_OUTPUT_WRITTEN) {
         ctx_set_error(ctx, "inject process error");
+
+        TELEMETRY_TAG(tag_reason, "reason:process_exit_%d", exit_status);
+        TELEMETRY_INCR(ctx, "inject.error", tag_reason);
       }
       return;
     }
     debug_println(ctx, "go process exit status: %d", exit_status);
   } else if (WIFSIGNALED(fork_status)) {
     debug_println(ctx, "inject process killed by signal %d", WTERMSIG(fork_status));
-    ctx->is_error = 1;
-    ctx->error = "inject process error";
+    ctx_set_error(ctx, "inject process killed by signal");
+
+    TELEMETRY_TAG(tag_reason, "reason:process_signal_%d", WTERMSIG(fork_status));
+    TELEMETRY_INCR(ctx, "inject.error", tag_reason);
     return;
   }
 }
@@ -475,6 +480,7 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
   res = pipe(pipes);
   if (res < 0) {
     ctx_set_errno(ctx);
+    TELEMETRY_INCR(ctx, "inject.error", "reason:proces_pipe_creation_failed");
     return;
   }
 
@@ -485,6 +491,7 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
   pid_t child_pid = fork();
   if (child_pid < 0) {
     ctx_set_errno(ctx);
+    TELEMETRY_INCR(ctx, "inject.error", "reason:process_fork_failed");
     return;
   }
   if (child_pid == 0) {
@@ -535,8 +542,7 @@ static u_int64_t read_null_terminated_str(ctx_t *ctx, buf_t buf, u_int64_t offse
       .len = str_len,
   };
   if (str_len == 0) {
-    ctx->is_error = 1;
-    ctx->error = "tried to deserialize invalid string with length zero";
+    ctx_set_error(ctx, "tried to deserialize invalid string with length zero");
     return 0;
   }
   char last_byte = buf_get(ctx, str_buf, str_len - 1);
@@ -544,8 +550,7 @@ static u_int64_t read_null_terminated_str(ctx_t *ctx, buf_t buf, u_int64_t offse
     return 0;
   }
   if (last_byte != '\0') {
-    ctx->is_error = 1;
-    ctx->error = "tried to deserialize invalid string not null-terminated";
+    ctx_set_error(ctx, "tried to deserialize invalid string not null-terminated");
     return 0;
   }
   *out_str = str_buf;
@@ -585,6 +590,7 @@ static int parse_and_set_envs(ctx_t *ctx, buf_t buf) {
   // Read the number of envs in the list
   offset = decode_u64(ctx, buf, offset, &array_len);
   if (ctx->is_error) {
+    TELEMETRY_INCR(ctx, "inject.error", "reason:parse_envs_decode_u64");
     return 0;
   }
 
@@ -593,10 +599,12 @@ static int parse_and_set_envs(ctx_t *ctx, buf_t buf) {
     buf_t value_buf = {0};
     offset = read_null_terminated_str(ctx, buf, offset, &key_buf);
     if (ctx->is_error) {
+      TELEMETRY_INCR(ctx, "inject.error", "reason:parse_envs_read_key");
       return 0;
     }
     offset = read_null_terminated_str(ctx, buf, offset, &value_buf);
     if (ctx->is_error) {
+      TELEMETRY_INCR(ctx, "inject.error", "reason:parse_envs_read_value");
       return 0;
     }
 
@@ -618,6 +626,7 @@ static void execv_self(ctx_t *ctx, char *pid) {
   populate_args(ctx);
   if (ctx->is_error) {
     debug_println(ctx, "failed populating args");
+    TELEMETRY_INCR(ctx, "inject.error", "reason:execv_self_populate_args");
     return;
   }
   debug_print_args(ctx);
@@ -628,8 +637,8 @@ static void execv_self(ctx_t *ctx, char *pid) {
   execv(main_exec_path, ctx_args.argv);
 
   // If execv returns, there was an error
-  ctx->is_error = 1;
-  ctx->error = "returned from execv re-execution";
+  ctx_set_error(ctx, "returned from execv re-execution");
+  TELEMETRY_INCR(ctx, "inject.error", "reason:execv_self_execv");
 }
 
 static int injection_safe(ctx_t *ctx) {
@@ -642,24 +651,25 @@ static int injection_safe(ctx_t *ctx) {
 }
 
 static void __attribute__((constructor)) init_datadog(void) {
-  ctx_t ctx = {.is_debug = 0, .is_error = 0, .error = NULL};
+  ctx_t main_ctx = {.is_debug = 0, .is_error = 0, .error = NULL};
+  ctx_t *ctx = &main_ctx;
 
   BACKUP_ENVIRON(environ, environ_bkp);
 
-  ctx.is_debug = is_debug();
-  populate_main_exec_path(&ctx);
-  debug_println(&ctx, "injector version: '%s'", INJECT_VERSION);
-  debug_println(&ctx, "GO Process path: '%s'", PROCESS_PATH);
-  debug_println(&ctx, "Main executable path: '%s'", main_exec_path);
-  debug_println(&ctx, "debug flag set, running injection");
+  ctx->is_debug = is_debug();
+  populate_main_exec_path(ctx);
+  debug_println(ctx, "injector version: '%s'", INJECT_VERSION);
+  debug_println(ctx, "GO Process path: '%s'", PROCESS_PATH);
+  debug_println(ctx, "Main executable path: '%s'", main_exec_path);
+  debug_println(ctx, "debug flag set, running injection");
 
   if (!is_enabled()) {
-    debug_println(&ctx, "disabled flag set, not injecting");
+    debug_println(ctx, "disabled flag set, not injecting");
     return;
   }
 
-  if (!injection_safe(&ctx)) {
-    debug_println(&ctx, "injection is unsafe, aborting");
+  if (!injection_safe(ctx)) {
+    debug_println(ctx, "injection is unsafe, aborting");
     return;
   }
 
@@ -670,7 +680,7 @@ static void __attribute__((constructor)) init_datadog(void) {
   const char *force_exec_env = getenv(DD_FORCE_EXECV_ENVAR);
 
   if (force_exec_env != NULL && strcmp(force_exec_env, pid) == 0) {
-    debug_println(&ctx, "re-execution of library, not re-injecting");
+    debug_println(ctx, "re-execution of library, not re-injecting");
     unsetenv(DD_FORCE_EXECV_ENVAR);
     return;
   }
@@ -681,37 +691,33 @@ static void __attribute__((constructor)) init_datadog(void) {
       .len = PROCESSING_OUT_BUF_SIZE,
   };
 
-  spawn_with_stdout(&ctx, &processing_out);
-  if (ctx.is_error) {
-    debug_println(&ctx, "error while running inject process");
-    debug_println(&ctx, "%s", ctx.error ? ctx.error : "error is missing");
-
-    TELEMETRY_INCR("inject.error", "reason:spawn_processor");
+  spawn_with_stdout(ctx, &processing_out);
+  if (ctx->is_error) {
+    debug_println(ctx, "error while running inject process");
+    debug_println(ctx, "%s", ctx->error ? ctx->error : "error is missing");
     goto cleanup;
   }
 
-  int need_execv = parse_and_set_envs(&ctx, processing_out);
-
-  if (ctx.is_error) {
-    debug_println(&ctx, "error while setting envs");
-    debug_println(&ctx, "%s", ctx.error ? ctx.error : "error is missing");
-
-    TELEMETRY_INCR("inject.error", "reason:parse_envs");
+  int need_execv = parse_and_set_envs(ctx, processing_out);
+  if (ctx->is_error) {
+    debug_println(ctx, "error while setting envs");
+    debug_println(ctx, "%s", ctx->error ? ctx->error : "error is missing");
     goto cleanup;
   }
 
   if (need_execv == 1) {
     if (is_environ_original_envp()) {
-      execv_self(&ctx, pid);
-      if (ctx.is_error) {
-        debug_println(&ctx, "error while re-executing with execv");
-        debug_println(&ctx, "%s", ctx.error ? ctx.error : "error is missing");
+      execv_self(ctx, pid);
+      if (ctx->is_error) {
+        debug_println(ctx, "error while re-executing with execv");
+        debug_println(ctx, "%s", ctx->error ? ctx->error : "error is missing");
 
-        TELEMETRY_INCR("inject.error", "reason:reexec");
+        TELEMETRY_INCR(ctx, "inject.error", "reason:reexec");
         goto cleanup;
       }
     } else {
-      debug_println(&ctx, "we couldn't get the original envp pointer, skip re-exec");
+      debug_println(ctx, "we couldn't get the original envp pointer, skip re-exec");
+      TELEMETRY_INCR(ctx, "inject.error", "reason:reexec_failed_original_envp_pointer");
     }
   }
 

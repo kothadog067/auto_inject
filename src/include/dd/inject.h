@@ -27,6 +27,11 @@
     ctx->error = error_msg;                                                                        \
   }
 
+#define SUB_CTX(parent_ctx)                                                                        \
+  (ctx_t) {                                                                                        \
+    .is_debug = parent_ctx->is_debug, .is_error = 0, .error = NULL,                                \
+  }
+
 typedef struct ctx_t {
   int is_debug;       // debug flag
   int is_error;       // error flag, not zero if we encountered an error
