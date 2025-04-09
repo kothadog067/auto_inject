@@ -194,6 +194,32 @@ def test_php7_is_injected(
         ]
     )
 
+@pytest.mark.parametrize(
+    "library_dockerfile", [php74()], ids=["PHP 7.4"]
+)
+def test_php7_works_with_broken_library(
+    build_library_image, library_dockerfile, request, assert_apm_telemetry
+):
+    stdout, stderr = build_library_image.run(
+        [
+            "bash",
+            "-c",
+            """
+    export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; 
+    
+    set -xe 
+    find /opt/datadog-packages/datadog-apm-library-php/stable/ | xargs rm -rf
+    
+    php -v && echo test_clean_exit
+""",
+        ]
+    )
+
+    php_version = re.escape(request.node.callspec.id)
+    pattern = f"{php_version}\\.[0-9a-z.+-]+ \\(cli\\)"
+    assert re.match(pattern, stdout) is not None
+
+    assert "test_clean_exit" in stdout
 
 @pytest.mark.parametrize(
     "library_dockerfile", [php80(), php84()], ids=["PHP 8.0", "PHP 8.4"]
