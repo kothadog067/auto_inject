@@ -80,40 +80,37 @@ static bool get_agent_url(char *url_buf, size_t url_buf_size) {
   );
 }
 
-static dd_http_client *initialize_http_client(ctx_t *ctx) {
+static dd_http_client *initialize_http_client() {
   char url_buf[TELEMETRY_URL_BUF_SIZE];
   if (!get_agent_url(url_buf, sizeof(url_buf))) {
-    debug_println(ctx, "failed to get agent URL, the URL buffer is too small");
+    debug_println("failed to get agent URL, the URL buffer is too small");
     return NULL;
   }
 
-  debug_println(ctx, "using agent URL: %s", url_buf);
+  debug_println("using agent URL: %s", url_buf);
 
-  dd_http_client *http_client = http_client_new(
-      ctx, url_buf, TELEMETRY_CLIENT_CONNECT_TIMEOUT_MS, TELEMETRY_CLIENT_TIMEOUT_MS
-  );
+  dd_http_client *http_client =
+      http_client_new(url_buf, TELEMETRY_CLIENT_CONNECT_TIMEOUT_MS, TELEMETRY_CLIENT_TIMEOUT_MS);
   if (!http_client) {
-    debug_println(ctx, "failed to create HTTP client");
+    debug_println("failed to create HTTP client");
     return NULL;
   }
 
   return http_client;
 }
 
-static void initialize_telemetry(ctx_t *ctx, telemetry_client_t *client) {
-  const char *telemetry_flag = getenv("DD_INSTRUMENTATION_TELEMETRY_ENABLED");
-  if (telemetry_flag && is_falsy(telemetry_flag)) {
+static void initialize_telemetry(telemetry_client_t *client) {
+  if (!config_telemetry_is_enabled()) {
     client->status = TELEMETRY_STATUS_DISABLED;
     debug_println(
-        ctx, "telemetry is disabled by environment variable DD_INSTRUMENTATION_TELEMETRY_ENABLED"
+        "telemetry is disabled by environment variable DD_INSTRUMENTATION_TELEMETRY_ENABLED"
     );
     return;
   }
-
-  dd_http_client *http_client = initialize_http_client(ctx);
+  dd_http_client *http_client = initialize_http_client();
   if (!http_client) {
     client->status = TELEMETRY_STATUS_ERROR;
-    debug_println(ctx, "failed to initialize telemetry HTTP client");
+    debug_println("failed to initialize telemetry HTTP client");
     return;
   }
 
@@ -142,7 +139,7 @@ void telemetry_client_release() {
 
 void telemetry_send(ctx_t *ctx, dd_telemetry_metric metric) {
   if (global_client.status == TELEMETRY_STATUS_UNINITIALIZED) {
-    initialize_telemetry(ctx, &global_client);
+    initialize_telemetry(&global_client);
   }
 
   // Don't try to send telemetry again if an issue was encountered previously
@@ -153,7 +150,7 @@ void telemetry_send(ctx_t *ctx, dd_telemetry_metric metric) {
 
   if (!telemetry_client_send(ctx, &global_client, metric)) {
     global_client.status = TELEMETRY_STATUS_ERROR;
-    debug_println(ctx, "unable to increment the telemetry metric '%s'", metric.name);
+    debug_println("unable to increment the telemetry metric '%s'", metric.name);
   }
 }
 
@@ -253,12 +250,12 @@ int telemetry_client_send(ctx_t *ctx, telemetry_client_t *client, dd_telemetry_m
   dd_http_client_response response = {0};
 
   if (!http_client_send(ctx, client->http_client, &request, &response)) {
-    debug_println(ctx, "unable to send the HTTP telemetry request: %s", ctx->error);
+    debug_println("unable to send the HTTP telemetry request: %s", ctx->error);
     return 0;
   }
 
   if (response.status_code < 200 || response.status_code >= 300) {
-    debug_println(ctx, "invalid status code received: %d", response.status_code);
+    debug_println("invalid status code received: %d", response.status_code);
     return 0;
   }
 

@@ -20,8 +20,7 @@ UTEST(telemetry, counter) {
 
   ctx_t ctx = {0};
   telemetry_client_t client = {0};
-  client.http_client =
-      http_client_new(&ctx, "http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
+  client.http_client = http_client_new("http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
 
   client.base_tags[0] = "global_foo:bar";
 
@@ -85,8 +84,7 @@ UTEST(telemetry, distribution) {
 
   ctx_t ctx = {0};
   telemetry_client_t client = {0};
-  client.http_client =
-      http_client_new(&ctx, "http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
+  client.http_client = http_client_new("http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
 
   client.base_tags[0] = "global_foo:bar";
 
