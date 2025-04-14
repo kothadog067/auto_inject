@@ -10,12 +10,6 @@ typedef struct config {
 
 config cfg;
 
-// str should be null terminated
-static int is_falsy(const char *str) {
-  return strcmp(str, "false") == 0 || strcmp(str, "FALSE") == 0 || strcmp(str, "0") == 0 ||
-         strcmp(str, "n") == 0 || strcmp(str, "N") == 0;
-}
-
 void config_init() {
   set_is_debug();
   set_is_enabled();
@@ -39,4 +33,10 @@ static void set_is_debug() {
 static void set_is_enabled() {
   const char *enabled_env = getenv("DD_INSTRUMENT_SERVICE_WITH_APM");
   cfg.is_enabled = enabled_env == NULL || !is_falsy(enabled_env);
+}
+
+// str should be null terminated
+static int is_falsy(const char *str) {
+  return strcmp(str, "false") == 0 || strcmp(str, "FALSE") == 0 || strcmp(str, "0") == 0 ||
+         strcmp(str, "n") == 0 || strcmp(str, "N") == 0;
 }
