@@ -103,7 +103,7 @@ typedef struct args {
 
 args_t ctx_args = {0};
 
-error error_from_errno() {
+error error_from_errno(void) {
   return (error) {
     .error = strerror(errno),
   };
@@ -119,7 +119,7 @@ error error_msg(const char *msg) {
   };
 }
 
-error populate_main_exec_path() {
+error populate_main_exec_path(void) {
   // Read the executable path
   ssize_t len = readlink(PROC_FS_EXE, main_exec_path, sizeof(main_exec_path) - 1);
   if (len == -1) {
@@ -152,7 +152,7 @@ static int is_environ_original_envp(void) {
   return 0;
 }
 
-static error populate_args() {
+static error populate_args(void) {
   /**
    * According to the
    *  - kernel source (https://elixir.bootlin.com/linux/v5.19.17/source/fs/binfmt_elf.c#L325)
@@ -209,7 +209,7 @@ static error populate_args() {
   return (error){0};
 }
 
-static void debug_print_args() {
+static void debug_print_args(void) {
   for (size_t i = 0; i < ctx_args.argc; i++) {
     debug_println("argv[%lu]: '%s'\n", i, ctx_args.argv[i]);
   }
@@ -323,11 +323,11 @@ static void read_to_end(int reader_fd, buf_t *process_out) {
   return;
 }
 
-static void spawn_do_child(ctx_t *ctx, char *file, char **args, int pipes[2]) {
+static void spawn_do_child(char *file, char **args, int pipes[2]) {
   error err = setup_and_execv_go_bin(file, args, pipes);
   debug_println("executing the inject process failed");
   if (is_error(err)) {
-    debug_println("error: %s", ctx->error ? ctx->error : "error is missing");
+    debug_println("error: %s", err.error ? err.error : "error is missing");
   } else {
     debug_println("no error flag set ???");
   }
@@ -339,7 +339,7 @@ static error spawn_do_parent(buf_t *process_out, int pipes[2], pid_t child_pid) 
   int pipe_reader = pipes[0], pipe_writer = pipes[1];
   res = close(pipe_writer);
   if (res < 0) {
-    TELEMETRY_INCR(ctx, "inject.error", "reason:process_close_pipe_writer");
+    TELEMETRY_INCR("inject.error", "reason:process_close_pipe_writer");
     close(pipe_reader);
     return error_from_errno();
   }
@@ -349,14 +349,14 @@ static error spawn_do_parent(buf_t *process_out, int pipes[2], pid_t child_pid) 
 
   res = close(pipe_reader);
   if (res < 0) {
-    TELEMETRY_INCR(ctx, "inject.error", "reason:process_close_pipe_reader");
+    TELEMETRY_INCR("inject.error", "reason:process_close_pipe_reader");
     return error_msg("failed to close read end of the pipe");
   }
 
   int fork_status = 0;
   res = waitpid(child_pid, &fork_status, 0);
   if (res < 0) {
-    TELEMETRY_INCR(ctx, "inject.error", "reason:process_wait");
+    TELEMETRY_INCR("inject.error", "reason:process_wait");
     return error_msg("failed to wait on inject process");
   }
   if (WIFEXITED(fork_status)) {
@@ -371,21 +371,21 @@ static error spawn_do_parent(buf_t *process_out, int pipes[2], pid_t child_pid) 
       // So we just log the error without bubbling it up, and will try to parse the output of the
       // inject process.
       if (exit_status == PROCESS_CMD_TIMEOUT_EXIT_CODE_OUTPUT_NOT_WRITTEN) {
-        TELEMETRY_INCR(ctx, "inject.error", "reason:process_inject_process_timeout");
+        TELEMETRY_INCR("inject.error", "reason:process_inject_process_timeout");
 	return error_msg("inject process timeout");
       } else if (exit_status == PROCESS_CMD_TIMEOUT_EXIT_CODE_OUTPUT_WRITTEN) {
 	// We timed out, but the output was successfully written. No error.
 	return error_ok;
       }
       TELEMETRY_TAG(tag_reason, "reason:process_exit_%d", exit_status);
-      TELEMETRY_INCR(ctx, "inject.error", tag_reason);
+      TELEMETRY_INCR("inject.error", tag_reason);
       return error_msg("inject process error");
     }
     debug_println("go process exit status: %d", exit_status);
   } else if (WIFSIGNALED(fork_status)) {
     debug_println("inject process killed by signal %d", WTERMSIG(fork_status));
     TELEMETRY_TAG(tag_reason, "reason:process_signal_%d", WTERMSIG(fork_status));
-    TELEMETRY_INCR(ctx, "inject.error", tag_reason);
+    TELEMETRY_INCR("inject.error", tag_reason);
     return error_msg("inject process killed by signal");
   }
   return error_ok;
@@ -425,7 +425,7 @@ static inline void print_cmdline(size_t argc, char **argv) {
 
 #define VERSION_STRING_PATTERN "MMM.mmm.ppp"
 
-static error spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
+static error spawn_with_stdout(buf_t *process_out) {
   char *path = (char *)PROCESS_PATH;
   const char *language = "";  // Static language string
   char version[sizeof(VERSION_STRING_PATTERN)] = {0};
@@ -462,7 +462,7 @@ static error spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
   int pipes[2] = {0};
   res = pipe(pipes);
   if (res < 0) {
-    TELEMETRY_INCR(ctx, "inject.error", "reason:proces_pipe_creation_failed");
+    TELEMETRY_INCR("inject.error", "reason:proces_pipe_creation_failed");
     return error_from_errno();
   }
 
@@ -472,12 +472,12 @@ static error spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
 
   pid_t child_pid = fork();
   if (child_pid < 0) {
-    TELEMETRY_INCR(ctx, "inject.error", "reason:process_fork_failed");
+    TELEMETRY_INCR("inject.error", "reason:process_fork_failed");
     return error_from_errno();
   }
   if (child_pid == 0) {
     // We are the child
-    spawn_do_child(ctx, path, args, pipes);
+    spawn_do_child(path, args, pipes);
     // If we reach there we failed the execve.
     // TODO: We assume exit code 127 (command not found) as the most likely reason,
     // but we should verify the execve result.
@@ -573,7 +573,7 @@ static error parse_and_set_envs(buf_t buf, int *out_execv) {
   // Read the number of envs in the list
   error err = decode_u64(buf, offset, &offset, &array_len);
   if (is_error(err)) {
-    TELEMETRY_INCR(ctx, "inject.error", "reason:parse_envs_decode_u64");
+    TELEMETRY_INCR("inject.error", "reason:parse_envs_decode_u64");
     return err;
   }
 
@@ -582,12 +582,12 @@ static error parse_and_set_envs(buf_t buf, int *out_execv) {
     buf_t value_buf = {0};
     err = read_null_terminated_str(buf, offset, &offset, &key_buf);
     if (is_error(err)) {
-      TELEMETRY_INCR(ctx, "inject.error", "reason:parse_envs_read_key");
+      TELEMETRY_INCR("inject.error", "reason:parse_envs_read_key");
       return err;
     }
     err = read_null_terminated_str(buf, offset, &offset, &value_buf);
     if (is_error(err)) {
-      TELEMETRY_INCR(ctx, "inject.error", "reason:parse_envs_read_value");
+      TELEMETRY_INCR("inject.error", "reason:parse_envs_read_value");
       return err;
     }
 
@@ -602,14 +602,14 @@ static error parse_and_set_envs(buf_t buf, int *out_execv) {
   return error_ok;
 }
 
-static void execv_self(ctx_t *ctx, char *pid) {
+static error execv_self(char *pid) {
   debug_println("re-exec required");
 
-  populate_args(ctx);
-  if (ctx->is_error) {
+  error err = populate_args();
+  if (is_error(err)) {
     debug_println("failed populating args");
-    TELEMETRY_INCR(ctx, "inject.error", "reason:execv_self_populate_args");
-    return;
+    TELEMETRY_INCR("inject.error", "reason:execv_self_populate_args");
+    return err;
   }
   debug_print_args();
 
@@ -619,11 +619,11 @@ static void execv_self(ctx_t *ctx, char *pid) {
   execv(main_exec_path, ctx_args.argv);
 
   // If execv returns, there was an error
-  ctx_set_error(ctx, "returned from execv re-execution");
-  TELEMETRY_INCR(ctx, "inject.error", "reason:execv_self_execv");
+  TELEMETRY_INCR("inject.error", "reason:execv_self_execv");
+  return error_msg("returned from execv re-execution");
 }
 
-static int injection_safe() {
+static int injection_safe(void) {
   if (strstr(main_exec_path, "/ksh9")) {
     debug_println("unsafe executable detected: ksh");
     return 0;
@@ -633,13 +633,11 @@ static int injection_safe() {
 }
 
 static void __attribute__((constructor)) init_datadog(void) {
-  ctx_t main_ctx = {.is_error = 0, .error = NULL};
-  ctx_t *ctx = &main_ctx;
-
   BACKUP_ENVIRON(environ, environ_bkp);
 
   config_init();
-  populate_main_exec_path(ctx);
+  error err = populate_main_exec_path();
+  //TODO: Error handling? What?
   debug_println("injector version: '%s'", INJECT_VERSION);
   debug_println("GO Process path: '%s'", PROCESS_PATH);
   debug_println("Main executable path: '%s'", main_exec_path);
@@ -650,7 +648,7 @@ static void __attribute__((constructor)) init_datadog(void) {
     return;
   }
 
-  if (!injection_safe(ctx)) {
+  if (!injection_safe()) {
     debug_println("injection is unsafe, aborting");
     return;
   }
@@ -673,15 +671,15 @@ static void __attribute__((constructor)) init_datadog(void) {
       .len = PROCESSING_OUT_BUF_SIZE,
   };
 
-  spawn_with_stdout(ctx, &processing_out);
-  if (ctx->is_error) {
+  err = spawn_with_stdout(&processing_out);
+  if (is_error(err)) {
     debug_println("error while running inject process");
-    debug_println("%s", ctx->error ? ctx->error : "error is missing");
+    debug_println("%s", err.error ? err.error : "error is missing");
     goto cleanup;
   }
 
   int need_execv;
-  error err = parse_and_set_envs(processing_out, &need_execv);
+  err = parse_and_set_envs(processing_out, &need_execv);
   if (is_error(err)) {
     debug_println("error while setting envs");
     debug_println("%s", err.error ? err.error : "error is missing");
@@ -690,17 +688,17 @@ static void __attribute__((constructor)) init_datadog(void) {
 
   if (need_execv == 1) {
     if (is_environ_original_envp()) {
-      execv_self(ctx, pid);
-      if (ctx->is_error) {
+      err = execv_self(pid);
+      if (is_error(err)) {
         debug_println("error while re-executing with execv");
-        debug_println("%s", ctx->error ? ctx->error : "error is missing");
+        debug_println("%s", err.error ? err.error : "error is missing");
 
-        TELEMETRY_INCR(ctx, "inject.error", "reason:reexec");
+        TELEMETRY_INCR("inject.error", "reason:reexec");
         goto cleanup;
       }
     } else {
       debug_println("we couldn't get the original envp pointer, skip re-exec");
-      TELEMETRY_INCR(ctx, "inject.error", "reason:reexec_failed_original_envp_pointer");
+      TELEMETRY_INCR("inject.error", "reason:reexec_failed_original_envp_pointer");
     }
   }
 

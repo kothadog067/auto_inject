@@ -4,7 +4,7 @@
 #include <stdbool.h>
 #include <stdio.h>
 
-void debug_print_pre() {
+void debug_print_pre(void) {
   debug_print("[datadog_preload_hook][%d] ", getpid());
 }
 

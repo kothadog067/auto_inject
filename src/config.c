@@ -10,27 +10,27 @@ typedef struct config {
 
 config cfg;
 
-void config_init() {
+void config_init(void) {
   set_is_debug();
   set_is_enabled();
 }
 
 // get_is_debug returns true when the user has configured debug mode.
-bool config_is_debug() {
+bool config_is_debug(void) {
   return cfg.is_debug;
 }
 
 // get_is_enabled returns true when the injector is configured to attempt injection.
-bool config_is_enabled() {
+bool config_is_enabled(void) {
   return cfg.is_enabled;
 }
 
-static void set_is_debug() {
+static void set_is_debug(void) {
   const char *debug_env = getenv("DD_APM_INSTRUMENTATION_DEBUG");
   cfg.is_debug = debug_env != NULL && !is_falsy(debug_env);
 }
 
-static void set_is_enabled() {
+static void set_is_enabled(void) {
   const char *enabled_env = getenv("DD_INSTRUMENT_SERVICE_WITH_APM");
   cfg.is_enabled = enabled_env == NULL || !is_falsy(enabled_env);
 }

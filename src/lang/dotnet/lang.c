@@ -59,7 +59,7 @@ int sections_cb(
   return DL_ITERATE_PHDR_STOP;
 }
 
-static int find_signature_in_data_sections() {
+static int find_signature_in_data_sections(void) {
   int result;
   dl_iterate_phdr(sections_cb, &result);
   return result;
@@ -69,7 +69,7 @@ static int find_signature_in_data_sections() {
  * @brief Try to exploit the linker\loader to find a symbol that is
  * 'unique[ish]' to dotnet
  */
-inline int dotnet_match() {
+inline int dotnet_match(void) {
   return find_signature_in_data_sections();
 }
 

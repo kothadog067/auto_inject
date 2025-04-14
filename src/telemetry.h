@@ -24,4 +24,4 @@ typedef struct {
   const char **base_tags;
 } combined_tags_t;
 
-int telemetry_client_incr(ctx_t *ctx, telemetry_client_t *client, dd_telemetry_metric metric);
+int telemetry_client_incr(telemetry_client_t *client, dd_telemetry_metric metric);

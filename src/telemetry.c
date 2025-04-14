@@ -78,7 +78,7 @@ static bool get_agent_url(char *url_buf, size_t url_buf_size) {
   );
 }
 
-static dd_http_client *initialize_http_client() {
+static dd_http_client *initialize_http_client(void) {
   char url_buf[TELEMETRY_URL_BUF_SIZE];
   if (!get_agent_url(url_buf, sizeof(url_buf))) {
     debug_println("failed to get agent URL, the URL buffer is too small");
@@ -121,14 +121,14 @@ static void initialize_telemetry(telemetry_client_t *client) {
   }
 }
 
-void telemetry_client_release() {
+void telemetry_client_release(void) {
   if (global_client.http_client) {
     http_client_release(global_client.http_client);
   }
   global_client.status = TELEMETRY_STATUS_UNINITIALIZED;
 }
 
-void telemetry_incr(ctx_t *ctx, dd_telemetry_metric metric) {
+void telemetry_incr(dd_telemetry_metric metric) {
   if (global_client.status == TELEMETRY_STATUS_UNINITIALIZED) {
     initialize_telemetry(&global_client);
   }
@@ -138,7 +138,7 @@ void telemetry_incr(ctx_t *ctx, dd_telemetry_metric metric) {
     return;
   }
 
-  if (!telemetry_client_incr(ctx, &global_client, metric)) {
+  if (!telemetry_client_incr(&global_client, metric)) {
     global_client.status = TELEMETRY_STATUS_ERROR;
     debug_println("unable to increment the telemetry metric '%s'", metric.name);
   }
@@ -166,7 +166,7 @@ static int mjson_tags_printer(mjson_print_fn_t fn, void *fndata, va_list *ap) {
   return count;
 }
 
-int telemetry_client_incr(ctx_t *ctx, telemetry_client_t *client, dd_telemetry_metric metric) {
+int telemetry_client_incr(telemetry_client_t *client, dd_telemetry_metric metric) {
   time_t now = time(NULL);
 
   combined_tags_t combined_tags = {.tags = metric.tags, .base_tags = client->base_tags};
@@ -225,8 +225,9 @@ int telemetry_client_incr(ctx_t *ctx, telemetry_client_t *client, dd_telemetry_m
   };
   dd_http_client_response response = {0};
 
-  if (!http_client_send(ctx, client->http_client, &request, &response)) {
-    debug_println("unable to send the HTTP telemetry request: %s", ctx->error);
+  error err = http_client_send(client->http_client, &request, &response);
+  if (is_error(err)) {
+    debug_println("unable to send the HTTP telemetry request: %s", err.error);
     return 0;
   }
 
