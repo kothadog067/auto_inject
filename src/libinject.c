@@ -236,7 +236,7 @@ static void setup_child_process_std_fds(ctx_t *ctx, int stdout_pipes[2]) {
   }
 
   // If we are not in debug mode, drop STDERR by directing it to /dev/null
-  if (!cfg.is_debug) {
+  if (!config_is_debug()) {
     int devnull_fd = open("/dev/null", O_RDONLY);
     if (devnull_fd < 0) {
       ctx_set_errno(ctx);
@@ -468,7 +468,7 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
     return;
   }
 
-  if (cfg.is_debug) {
+  if (config_is_debug()) {
     print_cmdline(ARRAY_LENGTH(args), args);
   }
 
@@ -647,7 +647,7 @@ static void __attribute__((constructor)) init_datadog(void) {
   debug_println("Main executable path: '%s'", main_exec_path);
   debug_println("debug flag set, running injection");
 
-  if (cfg.is_enabled) {
+  if (!config_is_enabled()) {
     debug_println("disabled flag set, not injecting");
     return;
   }

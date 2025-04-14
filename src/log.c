@@ -11,7 +11,7 @@ void debug_print_pre() {
 
 __attribute__((format(printf, 1, 2)))
 void debug_print(const char *format, ...) {
-  if(!cfg.is_debug) {
+  if(!config_is_debug()) {
     return;
   }
   va_list args;
@@ -27,7 +27,7 @@ void debug_print(const char *format, ...) {
 
 __attribute__((format(printf, 1, 2)))
 void debug_println(const char *format, ...) {
-  if(!cfg.is_debug) {
+  if(!config_is_debug()) {
     return;
   }
   va_list args;

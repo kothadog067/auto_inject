@@ -1,14 +1,13 @@
 #pragma once
 
 #include <stdbool.h>
-
-typedef struct config {
-  bool is_debug; // true when the user has configured debug mode
-  bool is_enabled;
-} config; 
-
-extern config cfg;
+#include <dd/config.h>
 
 // Perform the global config initialization.
 void config_init();
 
+// get_is_debug returns true when the user has configured debug mode.
+bool config_is_debug();
+
+// get_is_enabled returns true when the injector is configured to attempt injection.
+bool config_is_enabled();
