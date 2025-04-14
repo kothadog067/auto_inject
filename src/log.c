@@ -1,17 +1,15 @@
-#include <stdbool.h>
-#include <stdarg.h>
-#include <stdio.h>
-#include <dd/inject.h>
 #include <dd/config.h>
-
+#include <dd/inject.h>
+#include <stdarg.h>
+#include <stdbool.h>
+#include <stdio.h>
 
 void debug_print_pre() {
   debug_print("[datadog_preload_hook][%d] ", getpid());
 }
 
-__attribute__((format(printf, 1, 2)))
-void debug_print(const char *format, ...) {
-  if(!config_is_debug()) {
+__attribute__((format(printf, 1, 2))) void debug_print(const char *format, ...) {
+  if (!config_is_debug()) {
     return;
   }
   va_list args;
@@ -24,10 +22,8 @@ void debug_print(const char *format, ...) {
   va_end(args);
 }
 
-
-__attribute__((format(printf, 1, 2)))
-void debug_println(const char *format, ...) {
-  if(!config_is_debug()) {
+__attribute__((format(printf, 1, 2))) void debug_println(const char *format, ...) {
+  if (!config_is_debug()) {
     return;
   }
   va_list args;
@@ -41,5 +37,3 @@ void debug_println(const char *format, ...) {
 #pragma GCC diagnostic pop
   va_end(args);
 }
-
-

@@ -51,11 +51,11 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <dd/config.h>
 #include <dd/inject.h>
 #include <dd/memfd.h>
 #include <dd/proc_pid_maps.h>
 #include <dd/sigsetjmp.h>
-#include <dd/config.h>
 #include <dd/telemetry.h>
 
 #include "lang/dotnet/dotnet.h"

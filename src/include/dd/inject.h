@@ -1,17 +1,15 @@
 #pragma once
 
-#include <unistd.h>
 #include <stdbool.h>
+#include <unistd.h>
 
 #define ARRAY_LENGTH(a) (sizeof(a) / sizeof(a[0]))
 
 void debug_print_pre();
 
-__attribute__((format(printf, 1, 2)))
-void debug_print(const char *format, ...);
+__attribute__((format(printf, 1, 2))) void debug_print(const char *format, ...);
 
-__attribute__((format(printf, 1, 2)))
-void debug_println(const char *format, ...);
+__attribute__((format(printf, 1, 2))) void debug_println(const char *format, ...);
 
 #define ctx_set_error(ctx, error_msg)                                                              \
   {                                                                                                \
@@ -21,9 +19,8 @@ void debug_println(const char *format, ...);
 
 #define SUB_CTX(parent_ctx)                                                                        \
   (ctx_t) {                                                                                        \
-    .is_error = 0, .error = NULL,                                \
+    .is_error = 0, .error = NULL,                                                                  \
   }
-
 
 typedef struct ctx_t {
   int is_error;       // error flag, not zero if we encountered an error

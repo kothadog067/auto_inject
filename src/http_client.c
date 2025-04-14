@@ -1,10 +1,10 @@
 // need to add copyright header!
 
 #include <curl/curl.h>
+#include <dd/config.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/time.h>
-#include <dd/config.h>
 
 #include "http_client.h"
 
@@ -14,8 +14,7 @@ static size_t telemetry_curl_write_callback(char *ptr, size_t size, size_t nmemb
   return size * nmemb;
 }
 
-dd_http_client *
-http_client_new(const char *url_str, long connect_timeout_ms, long timeout_ms) {
+dd_http_client *http_client_new(const char *url_str, long connect_timeout_ms, long timeout_ms) {
   http_client_t *client = calloc(1, sizeof(http_client_t));
   if (!client) {
     return NULL;

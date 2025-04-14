@@ -1,12 +1,12 @@
+#include "config.h"
+#include <dd/config.h>
 #include <stdlib.h>
 #include <string.h>
-#include <dd/config.h>
-#include "config.h"
 
 typedef struct config {
-  bool is_debug; 
+  bool is_debug;
   bool is_enabled;
-} config; 
+} config;
 
 config cfg;
 

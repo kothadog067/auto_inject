@@ -1,7 +1,7 @@
 #pragma once
 
-#include <stdbool.h>
 #include <dd/config.h>
+#include <stdbool.h>
 
 // Perform the global config initialization.
 void config_init();

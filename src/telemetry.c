@@ -87,9 +87,8 @@ static dd_http_client *initialize_http_client() {
 
   debug_println("using agent URL: %s", url_buf);
 
-  dd_http_client *http_client = http_client_new(
-      url_buf, TELEMETRY_CLIENT_CONNECT_TIMEOUT_MS, TELEMETRY_CLIENT_TIMEOUT_MS
-  );
+  dd_http_client *http_client =
+      http_client_new(url_buf, TELEMETRY_CLIENT_CONNECT_TIMEOUT_MS, TELEMETRY_CLIENT_TIMEOUT_MS);
   if (!http_client) {
     debug_println("failed to create HTTP client");
     return NULL;
