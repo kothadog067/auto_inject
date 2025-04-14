@@ -1,25 +1,17 @@
 #pragma once
 
 #include <unistd.h>
+#include <stdbool.h>
 
 #define ARRAY_LENGTH(a) (sizeof(a) / sizeof(a[0]))
 
-#define debug_print_pre(ctx)                                                                       \
-  { debug_print(ctx, "[datadog_preload_hook][%d] ", getpid()); }
+void debug_print_pre();
 
-#define debug_print(ctx, ...)                                                                      \
-  {                                                                                                \
-    if ((ctx)->is_debug) {                                                                         \
-      fprintf(stderr, __VA_ARGS__);                                                                \
-    }                                                                                              \
-  }
+__attribute__((format(printf, 1, 2)))
+void debug_print(const char *format, ...);
 
-#define debug_println(ctx, ...)                                                                    \
-  {                                                                                                \
-    debug_print_pre(ctx);                                                                          \
-    debug_print(ctx, __VA_ARGS__);                                                                 \
-    debug_print(ctx, "\n");                                                                        \
-  }
+__attribute__((format(printf, 1, 2)))
+void debug_println(const char *format, ...);
 
 #define ctx_set_error(ctx, error_msg)                                                              \
   {                                                                                                \
@@ -29,11 +21,11 @@
 
 #define SUB_CTX(parent_ctx)                                                                        \
   (ctx_t) {                                                                                        \
-    .is_debug = parent_ctx->is_debug, .is_error = 0, .error = NULL,                                \
+    .is_error = 0, .error = NULL,                                \
   }
 
+
 typedef struct ctx_t {
-  int is_debug;       // debug flag
   int is_error;       // error flag, not zero if we encountered an error
   const char *error;  // a static string describing the error
 } ctx_t;

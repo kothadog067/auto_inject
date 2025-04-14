@@ -1,0 +1,45 @@
+#include <stdbool.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <dd/inject.h>
+#include <dd/config.h>
+
+
+void debug_print_pre() {
+  debug_print("[datadog_preload_hook][%d] ", getpid());
+}
+
+__attribute__((format(printf, 1, 2)))
+void debug_print(const char *format, ...) {
+  if(!cfg.is_debug) {
+    return;
+  }
+  va_list args;
+  va_start(args, format);
+  // Need these pragmas to avoid a non-literal format string error.
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wformat-nonliteral"
+  fprintf(stderr, format, args);
+#pragma GCC diagnostic pop
+  va_end(args);
+}
+
+
+__attribute__((format(printf, 1, 2)))
+void debug_println(const char *format, ...) {
+  if(!cfg.is_debug) {
+    return;
+  }
+  va_list args;
+  va_start(args, format);
+  // Need these pragmas to avoid a non-literal format string error.
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wformat-nonliteral"
+  debug_print("[datadog_preload_hook][%d] ", getpid());
+  debug_print(format, args);
+  debug_print("\n");
+#pragma GCC diagnostic pop
+  va_end(args);
+}
+
+
