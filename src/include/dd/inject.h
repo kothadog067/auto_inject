@@ -26,3 +26,14 @@ typedef struct ctx_t {
   int is_error;       // error flag, not zero if we encountered an error
   const char *error;  // a static string describing the error
 } ctx_t;
+
+
+typedef struct error {
+  const char *error;
+} error;
+
+error error_from_errno();
+error error_msg(const char*);
+bool is_error(error);
+#define error_ok (error){0};
+
