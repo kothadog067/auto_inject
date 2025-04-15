@@ -8,6 +8,7 @@
 
 #include <mjson.h>
 
+#include <dd/configuration.h>
 #include <dd/http_client.h>
 
 #include "telemetry.h"
@@ -99,10 +100,19 @@ static dd_http_client *initialize_http_client(ctx_t *ctx) {
 }
 
 static void initialize_telemetry(ctx_t *ctx, telemetry_client_t *client) {
+  const char *telemetry_flag = getenv("DD_INSTRUMENTATION_TELEMETRY_ENABLED");
+  if (telemetry_flag && is_falsy(telemetry_flag)) {
+    client->status = TELEMETRY_STATUS_DISABLED;
+    debug_println(
+        ctx, "telemetry is disabled by environment variable DD_INSTRUMENTATION_TELEMETRY_ENABLED"
+    );
+    return;
+  }
+
   dd_http_client *http_client = initialize_http_client(ctx);
   if (!http_client) {
     client->status = TELEMETRY_STATUS_ERROR;
-    debug_println(ctx, "Failed to initialize telemetry HTTP client");
+    debug_println(ctx, "failed to initialize telemetry HTTP client");
     return;
   }
 
@@ -135,7 +145,8 @@ void telemetry_incr(ctx_t *ctx, dd_telemetry_metric metric) {
   }
 
   // Don't try to send telemetry again if an issue was encountered previously
-  if (global_client.status == TELEMETRY_STATUS_ERROR) {
+  if (global_client.status == TELEMETRY_STATUS_ERROR ||
+      global_client.status == TELEMETRY_STATUS_DISABLED) {
     return;
   }
 

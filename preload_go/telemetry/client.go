@@ -45,7 +45,7 @@ func WithDefaultTags(tags []string) ClientOption {
 	}
 }
 
-func NewClient(config ClientConfig, logger *zap.Logger, opts ...ClientOption) Client {
+func NewBufferedClient(config ClientConfig, logger *zap.Logger, opts ...ClientOption) *bufferedClient {
 	cl := &bufferedClient{
 		seqID:     0,
 		submitter: newHTTPSubmitter(config, logger),
@@ -138,6 +138,20 @@ func (c *bufferedClient) newRequest(ti Meta, payload any) *message.Request {
 		},
 		Payload: payload,
 	}
+}
+
+type noopClient struct{}
+
+func NewNoopClient() *noopClient {
+	return &noopClient{}
+}
+
+func (c *noopClient) Incr(ti Meta, series ...Series) {}
+
+func (c *noopClient) AddDefaultMetricTags(tags []string) {}
+
+func (c *noopClient) Flush(ctx context.Context) error {
+	return nil
 }
 
 type Meta struct {

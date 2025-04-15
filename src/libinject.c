@@ -51,6 +51,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <dd/configuration.h>
 #include <dd/inject.h>
 #include <dd/memfd.h>
 #include <dd/proc_pid_maps.h>
@@ -207,12 +208,6 @@ static void debug_print_args(ctx_t *ctx) {
   for (size_t i = 0; i < ctx_args.argc; i++) {
     debug_println(ctx, "argv[%lu]: '%s'\n", i, ctx_args.argv[i]);
   }
-}
-
-// str should be null terminated
-static int is_falsy(const char *str) {
-  return strcmp(str, "false") == 0 || strcmp(str, "FALSE") == 0 || strcmp(str, "0") == 0 ||
-         strcmp(str, "n") == 0 || strcmp(str, "N") == 0;
 }
 
 static int is_debug(void) {

@@ -1,0 +1,4 @@
+---
+features:
+  - |
+    Honor the `DD_INSTRUMENTATION_TELEMETRY_ENABLED` environment variable to disable telemetry.

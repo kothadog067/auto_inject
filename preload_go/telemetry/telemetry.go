@@ -3,6 +3,8 @@ package telemetry
 import (
 	"fmt"
 	"net/url"
+	"os"
+	"strconv"
 	"strings"
 
 	"go.uber.org/zap"
@@ -15,7 +17,14 @@ var (
 )
 
 func NewDefaultClient(logger *zap.Logger) Client {
-	return NewClient(
+	if telemetryFlag, found := os.LookupEnv("DD_INSTRUMENTATION_TELEMETRY_ENABLED"); found {
+		if enabled, err := strconv.ParseBool(telemetryFlag); err == nil && !enabled {
+			logger.Info("telemetry is disabled by environment variable DD_INSTRUMENTATION_TELEMETRY_ENABLED")
+			return NewNoopClient()
+		}
+	}
+
+	return NewBufferedClient(
 		NewDefaultConfig(logger, nil),
 		logger,
 		WithDefaultTags([]string{

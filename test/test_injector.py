@@ -378,6 +378,27 @@ def test_no_installation(build_library_image, library_dockerfile, test):
     ]
 
 
+@pytest.mark.parametrize(
+    "library_dockerfile", [ubuntu_no_library_installed()], ids=parse_docker_base_image
+)
+def test_process_telemetry_disabled(build_library_image, library_dockerfile):
+    """
+    Ensure that when the telemetry is disabled, the process does not send telemetry
+    """
+    _, stderr = build_library_image.run(
+        [
+            "bash",
+            "-c",
+            "python3 --version",
+        ],
+        env={
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+            "DD_INSTRUMENTATION_TELEMETRY_ENABLED": "false",
+        },
+    )
+    assert "telemetry is disabled by environment variable DD_INSTRUMENTATION_TELEMETRY_ENABLED" in stderr
+
+
 def ubuntu_config_image():
     """
     Create an image with a bunch of phony executables that look like user applications but really just
@@ -1753,6 +1774,7 @@ def test_preload_telemetry_tcp_agent_host_and_port(
         ]
     )
 
+
 @pytest.mark.parametrize(
     "base_image",
     [
@@ -1805,6 +1827,7 @@ def test_preload_telemetry_tcp_agent_url(
         ]
     )
 
+
 @pytest.mark.parametrize(
     "base_image",
     [
@@ -1856,3 +1879,35 @@ def test_preload_telemetry_uds_agent_url(
             },
         ]
     )
+
+
+@pytest.mark.parametrize(
+    "base_image",
+    [
+        "ubuntu:20.04",
+        "alpine:3.20",
+    ],
+)
+def test_preload_telemetry_disabled(
+    base_image, build_base,
+):
+    """
+    Test the telemetry when it is disabled by the environment variable
+    """
+    _, stderr = build_base.run(
+        [
+            "/bin/sh",
+            "-c",
+            """
+            DD_INSTRUMENT_SERVICE_WITH_APM=false rm -f /opt/datadog/apm/inject/process
+            DD_APM_INSTRUMENTATION_DEBUG=true ls
+            """,
+        ],
+        env={
+            # Required for Alpine containers
+            "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
+            "DD_INSTRUMENTATION_TELEMETRY_ENABLED": "false",
+        },
+    )
+
+    assert "telemetry is disabled by environment variable DD_INSTRUMENTATION_TELEMETRY_ENABLED" in stderr
