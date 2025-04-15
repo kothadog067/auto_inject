@@ -54,8 +54,11 @@ bool log_term();
  */
 #define __LOG_EMIT_STREAM(stream, level, file, line, fmt, ...)                                     \
   do {                                                                                             \
-    fprintf(stream, "[%s] [%s:%d] ", log_level_to_string(level), file, line);                      \
-    fprintf(stream, fmt __VA_OPT__(,) ##__VA_ARGS__);                                                           \
+    fprintf(                                                                                       \
+        stream, "[%s][%d][%s] [%s:%d] ", get_log_syslog_ident(), getpid(),                         \
+        log_level_to_string(level), file, line                                                     \
+    );                                                                                             \
+    fprintf(stream, fmt __VA_OPT__(, )##__VA_ARGS__);                                              \
     fputc('\n', stream);                                                                           \
   } while (0)
 
