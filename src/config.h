@@ -6,3 +6,6 @@ static void set_is_enabled();
 
 // str should be null terminated
 static int is_falsy(const char *str);
+static void set_log_sinks();
+static void set_log_syslog_ident();
+static void set_log_level();
