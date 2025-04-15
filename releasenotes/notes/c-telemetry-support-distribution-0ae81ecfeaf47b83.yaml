@@ -1,0 +1,4 @@
+---
+features:
+  - |
+    Add support for distribution metrics in the C telemetry client.

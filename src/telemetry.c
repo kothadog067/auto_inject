@@ -8,6 +8,7 @@
 
 #include <mjson.h>
 
+#include <dd/attrs.h>
 #include <dd/configuration.h>
 #include <dd/http_client.h>
 
@@ -139,7 +140,7 @@ void telemetry_client_release() {
   global_client.status = TELEMETRY_STATUS_UNINITIALIZED;
 }
 
-void telemetry_incr(ctx_t *ctx, dd_telemetry_metric metric) {
+void telemetry_send(ctx_t *ctx, dd_telemetry_metric metric) {
   if (global_client.status == TELEMETRY_STATUS_UNINITIALIZED) {
     initialize_telemetry(ctx, &global_client);
   }
@@ -150,7 +151,7 @@ void telemetry_incr(ctx_t *ctx, dd_telemetry_metric metric) {
     return;
   }
 
-  if (!telemetry_client_incr(ctx, &global_client, metric)) {
+  if (!telemetry_client_send(ctx, &global_client, metric)) {
     global_client.status = TELEMETRY_STATUS_ERROR;
     debug_println(ctx, "unable to increment the telemetry metric '%s'", metric.name);
   }
@@ -178,7 +179,25 @@ static int mjson_tags_printer(mjson_print_fn_t fn, void *fndata, va_list *ap) {
   return count;
 }
 
-int telemetry_client_incr(ctx_t *ctx, telemetry_client_t *client, dd_telemetry_metric metric) {
+static int mjson_points_printer(mjson_print_fn_t fn, void *fndata, UNUSED va_list *ap) {
+  const dd_telemetry_metric_point **points = va_arg(*ap, const dd_telemetry_metric_point **);
+  if (!points) {
+    return mjson_printf(fn, fndata, "[]");
+  }
+
+  int count = 0;
+  count += mjson_printf(fn, fndata, "[");
+  for (int i = 0; points[i] != NULL; i++) {
+    const char *fmt = i ? ",[%ld, %.*g]" : "[%ld, %.*g]";
+    count +=
+        mjson_printf(fn, fndata, fmt, points[i]->timestamp, 6 /* precision */, points[i]->value);
+  }
+  count += mjson_printf(fn, fndata, "]");
+
+  return count;
+}
+
+int telemetry_client_send(ctx_t *ctx, telemetry_client_t *client, dd_telemetry_metric metric) {
   time_t now = time(NULL);
 
   combined_tags_t combined_tags = {.tags = metric.tags, .base_tags = client->base_tags};
@@ -199,14 +218,9 @@ int telemetry_client_incr(ctx_t *ctx, telemetry_client_t *client, dd_telemetry_m
       "            {\n"
       "                \"metric\": %Q,\n"
       "                \"tags\": %M,\n"
-      "                \"points\": [\n"
-      "                    [\n"
-      "                        %ld,\n"
-      "                        1\n"
-      "                    ]\n"
-      "                ],\n"
-      "                \"type\": \"count\",\n"
-      "                \"common\": true\n"
+      "                \"points\": %M,\n"
+      "                \"type\": %Q,\n"
+      "                \"common\": %B\n"
       "            }\n"
       "        ]\n"
       "    },\n"
@@ -219,8 +233,9 @@ int telemetry_client_incr(ctx_t *ctx, telemetry_client_t *client, dd_telemetry_m
       "    \"host\": {\n"
       "        \"hostname\": \"unknown\"\n"
       "    }\n"
-      "}",
-      now, metric.name, mjson_tags_printer, combined_tags, now
+      "}\n",
+      now, metric.name, mjson_tags_printer, combined_tags, mjson_points_printer, metric.points,
+      metric.type == METRIC_TYPE_COUNTER ? "count" : "distribution", metric.common
   );
 
   const char *headers[] = {

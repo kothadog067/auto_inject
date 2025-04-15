@@ -44,7 +44,7 @@ ifeq ($(UNAME_S),Darwin)
 CFLAGS += -undefined dynamic_lookup
 endif
 
-TESTS_SRC = $(wildcard ./tests/*.c)
+TESTS_SRC = $(shell find ./tests -type f -name '*.c')
 TEST_BIN = ./tests/test_bin
 
 LIB_ENTRYPOINT = ./libinject.c
