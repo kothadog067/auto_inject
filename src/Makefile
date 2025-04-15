@@ -13,7 +13,7 @@ UNAME_S := $(shell uname -s)
 LIBS_BASE_PATH ?= $(shell pwd)/deps/artifacts/
 
 CFLAGS = \
-	-std=c99 \
+	-std=c23 \
 	-fPIC \
 	-fvisibility=hidden \
 	-pedantic-errors \
