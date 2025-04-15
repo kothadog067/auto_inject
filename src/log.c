@@ -1,15 +1,13 @@
 
-#include <dd/log.h>
-#include <dd/inject.h>
 #include <dd/config.h>
+#include <dd/inject.h>
+#include <dd/log.h>
 
-#include <stdio.h>
-#include <stdarg.h>
-#include <time.h>
-#include <syslog.h>
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stdio.h>
+#include <syslog.h>
+#include <time.h>
 
 void debug_print_pre() {
   debug_print("[datadog_preload_hook][%d] ", getpid());
@@ -46,19 +44,19 @@ __attribute__((format(printf, 1, 2))) void debug_println(const char *format, ...
 }
 
 bool log_init() {
-    // Enable syslog if configured
-    if (get_log_sinks() & LOG_SINK_SYSLOG) {
-        openlog(get_log_syslog_ident(), LOG_PID | LOG_NDELAY, LOG_USER);  // or LOG_DAEMON, etc.
-    }
+  // Enable syslog if configured
+  if (get_log_sinks() & LOG_SINK_SYSLOG) {
+    openlog(get_log_syslog_ident(), LOG_PID | LOG_NDELAY, LOG_USER);  // or LOG_DAEMON, etc.
+  }
 
-    return true;
+  return true;
 }
 
 bool log_term() {
-    // Close syslog if it was opened
-    if (get_log_sinks() & LOG_SINK_SYSLOG) {
-        closelog();
-    }
+  // Close syslog if it was opened
+  if (get_log_sinks() & LOG_SINK_SYSLOG) {
+    closelog();
+  }
 
-    return true;
+  return true;
 }

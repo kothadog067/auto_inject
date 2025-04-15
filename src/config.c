@@ -2,7 +2,6 @@
 #include <dd/config.h>
 #include <stdlib.h>
 #include <string.h>
-#include <dd/config.h>
 
 #include "envar.h"
 
@@ -37,7 +36,7 @@ bool config_is_enabled() {
 }
 
 static void set_is_debug() {
-    GET_ENVAR_BOOL_OR_DEFAULT(cfg.is_debug, IS_DEBUG_ENV, false);
+  GET_ENVAR_BOOL_OR_DEFAULT(cfg.is_debug, IS_DEBUG_ENV, false);
 }
 
 static void set_is_enabled() {
@@ -64,21 +63,21 @@ static void set_log_sinks() {
 }
 
 static void set_log_level() {
-    const char* log_level;
-    // if debug is enabled (backward compatability
-    if (cfg.is_debug) {
-        GET_ENVAR_STRING_OR_DEFAULT(log_level, LOG_LEVEL_ENV, "");
-    } else {
-        GET_ENVAR_STRING_OR_DEFAULT(log_level, LOG_LEVEL_ENV, "");
-    }
+  const char *log_level;
+  // if debug is enabled (backward compatability
+  if (cfg.is_debug) {
+    GET_ENVAR_STRING_OR_DEFAULT(log_level, LOG_LEVEL_ENV, "");
+  } else {
+    GET_ENVAR_STRING_OR_DEFAULT(log_level, LOG_LEVEL_ENV, "");
+  }
 
-    cfg.log_level = log_level_from_string(log_level);
+  cfg.log_level = log_level_from_string(log_level);
 }
 
 unsigned int get_log_sinks() {
-    return cfg.log_sinks;
+  return cfg.log_sinks;
 }
 
 log_level_t get_log_level() {
-    return cfg.log_level;
+  return cfg.log_level;
 }
