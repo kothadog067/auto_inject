@@ -62,8 +62,8 @@ void syslog(int priority, const char *fmt, ...) {
   last_syslog_priority = priority;
 }
 
-void set_config(log_level_t level, log_sink_t sinks) {
-  SET_log_level_t(level);
+void set_config(log_level level, log_sink sinks) {
+  SET_log_level(level);
   SET_SINK(sinks);
   config_init();
 }

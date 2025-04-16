@@ -13,7 +13,7 @@
     setenv(LOG_SINKS_ENV, buffer, 1);                                                              \
   } while (0)
 
-#define SET_log_level_t(level)                                                                     \
+#define SET_log_level(level)                                                                     \
   do {                                                                                             \
-    setenv(LOG_LEVEL_ENV, log_level_to_string(level), 1);                                          \
+    setenv(LOG_LEVEL_ENV, log_levelo_string(level), 1);                                          \
   } while (0)

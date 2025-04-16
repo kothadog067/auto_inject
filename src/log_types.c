@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-const char *log_level_to_string(log_level_t level) {
+const char *log_levelo_string(log_level level) {
   switch (level) {
     case LOG_ERR:
       return "ERROR";
@@ -17,7 +17,7 @@ const char *log_level_to_string(log_level_t level) {
   }
 }
 
-log_level_t log_level_from_string(const char *level) {
+log_level log_level_from_string(const char *level) {
   if (strncmp(level, "ERROR", 5) == 0) {
     return LOG_ERR;
   } else if (strncmp(level, "WARNING", 7) == 0) {

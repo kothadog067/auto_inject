@@ -21,7 +21,7 @@ bool log_init();
  * @return true
  * @return false
  */
-bool log_term();
+bool log_close();
 
 /**
  * @brief Emit a log message to the syslog.
@@ -55,8 +55,8 @@ bool log_term();
 #define __LOG_EMIT_STREAM(stream, level, file, line, fmt, ...)                                     \
   do {                                                                                             \
     fprintf(                                                                                       \
-        stream, "[%s][%d][%s] [%s:%d] ", get_log_syslog_ident(), getpid(),                         \
-        log_level_to_string(level), file, line                                                     \
+        stream, "[%s][%d][%s] [%s:%d] ", config_log_syslog_ident(), getpid(),                         \
+        log_levelo_string(level), file, line                                                     \
     );                                                                                             \
     fprintf(stream, fmt __VA_OPT__(, )##__VA_ARGS__);                                              \
     fputc('\n', stream);                                                                           \
@@ -78,12 +78,12 @@ bool log_term();
  */
 #define __LOG_INTERNAL(lvl, fmt, ...)                                                              \
   do {                                                                                             \
-    if ((lvl) <= get_log_level()) {                                                                \
-      if (get_log_sinks() & LOG_SINK_STDERR)                                                       \
+    if ((lvl) <= config_log_level()) {                                                                \
+      if (config_log_sinks() & LOG_SINK_STDERR)                                                       \
         __LOG_EMIT_STREAM(stderr, lvl, __FILE__, __LINE__, fmt, ##__VA_ARGS__);                    \
-      if (get_log_sinks() & LOG_SINK_STDOUT)                                                       \
+      if (config_log_sinks() & LOG_SINK_STDOUT)                                                       \
         __LOG_EMIT_STREAM(stdout, lvl, __FILE__, __LINE__, fmt, ##__VA_ARGS__);                    \
-      if (get_log_sinks() & LOG_SINK_SYSLOG)                                                       \
+      if (config_log_sinks() & LOG_SINK_SYSLOG)                                                       \
         __LOG_EMIT_SYSLOG(lvl, fmt, ##__VA_ARGS__);                                                \
     }                                                                                              \
   } while (0)

@@ -22,7 +22,7 @@ typedef enum {
 #define LOG_SINK_DEFAULT (LOG_SINK_STDERR | LOG_SINK_SYSLOG)
 
 // type alias for log sink
-typedef unsigned int log_sink_t;
+typedef unsigned int log_sink;
 
 // defaults
 #define LOG_SINK_DEFAULT (LOG_SINK_STDERR | LOG_SINK_SYSLOG)
@@ -31,10 +31,12 @@ typedef unsigned int log_sink_t;
 #define LOG_SYSLOG_IDENT_DEFAULT "dd_inject"
 #define LOG_SYSLOG_IDENT_ENV "DD_LOG_SYSLOG_IDENT"
 
-#define LOG_SINKS_ENV "DD_LOG_SINKS"
-#define LOG_LEVEL_ENV "DD_LOG_LEVEL"
+#define LOG_SINKS_ENV "DD_APM_LOG_SINKS"
+#define LOG_LEVEL_ENV "DD_APM_LOG_LEVEL"
 
-typedef size_t log_level_t;
+#define LOG_SINK_PATH "DD_APM_INSTRUMENTATION_OUTPUT_PATHS"
+
+typedef size_t log_level;
 
 /**
  * @brief Get the string representation of a log level.
@@ -42,12 +44,12 @@ typedef size_t log_level_t;
  * @param level The log level to convert.
  * @return const char* The string representation of the log level.
  */
-const char *log_level_to_string(log_level_t level);
+const char *log_levelo_string(log_level level);
 
 /**
  * @brief Convert a string to a log level.
  *
  * @param level The string representation of the log level.
- * @return log_level_t The corresponding log level.
+ * @return log_level The corresponding log level.
  */
-log_level_t log_level_from_string(const char *level);
+log_level log_level_from_string(const char *level);

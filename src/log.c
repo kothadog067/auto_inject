@@ -45,16 +45,16 @@ __attribute__((format(printf, 1, 2))) void debug_println(const char *format, ...
 
 bool log_init() {
   // Enable syslog if configured
-  if (get_log_sinks() & LOG_SINK_SYSLOG) {
-    openlog(get_log_syslog_ident(), LOG_PID | LOG_NDELAY, LOG_USER);  // or LOG_DAEMON, etc.
+  if (config_log_sinks() & LOG_SINK_SYSLOG) {
+    openlog(config_log_syslog_ident(), LOG_PID | LOG_NDELAY, LOG_USER);  // or LOG_DAEMON, etc.
   }
 
   return true;
 }
 
-bool log_term() {
+bool log_close() {
   // Close syslog if it was opened
-  if (get_log_sinks() & LOG_SINK_SYSLOG) {
+  if (config_log_sinks() & LOG_SINK_SYSLOG) {
     closelog();
   }
 

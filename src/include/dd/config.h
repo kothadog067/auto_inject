@@ -13,8 +13,11 @@ bool config_is_debug();
 // get_is_enabled returns true when the injector is configured to attempt injection.
 bool config_is_enabled();
 
-const char *get_log_syslog_ident();
-log_sink_t get_log_sinks();
-log_level_t get_log_level();
+// config_log_syslog_ident returns the syslog identifier.
+const char *config_log_syslog_ident();
 
-#define IS_DEBUG_ENV "DD_APM_INSTRUMENTATION_DEBUG"
+// config_log_sinks returns the configured log sinks.
+log_sink config_log_sinks();
+
+// config_log_level returns the configured log level.
+log_level config_log_level();

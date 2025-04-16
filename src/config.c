@@ -11,8 +11,8 @@ typedef struct config {
   bool is_debug;
   bool is_enabled;
   const char *log_syslog_ident;
-  log_sink_t log_sinks;
-  log_level_t log_level;
+  log_sink log_sinks;
+  log_level log_level;
 } config;
 
 config cfg;
@@ -54,7 +54,7 @@ static void set_log_syslog_ident() {
   GET_ENVAR_STRING_OR_DEFAULT(cfg.log_syslog_ident, LOG_SYSLOG_IDENT_ENV, LOG_SYSLOG_IDENT_DEFAULT);
 }
 
-const char *get_log_syslog_ident() {
+const char *config_log_syslog_ident() {
   return cfg.log_syslog_ident;
 }
 
@@ -63,21 +63,21 @@ static void set_log_sinks() {
 }
 
 static void set_log_level() {
-  const char *log_level;
-  // if debug is enabled (backward compatability
+  const char *loglevel;
+  // if debug is enabled (backward compatability)
   if (cfg.is_debug) {
-    GET_ENVAR_STRING_OR_DEFAULT(log_level, LOG_LEVEL_ENV, "");
+    GET_ENVAR_STRING_OR_DEFAULT(loglevel, LOG_LEVEL_ENV, "");
   } else {
-    GET_ENVAR_STRING_OR_DEFAULT(log_level, LOG_LEVEL_ENV, "");
+    GET_ENVAR_STRING_OR_DEFAULT(loglevel, LOG_LEVEL_ENV, "");
   }
 
-  cfg.log_level = log_level_from_string(log_level);
+  cfg.log_level = log_level_from_string(loglevel);
 }
 
-unsigned int get_log_sinks() {
+log_sink config_log_sinks() {
   return cfg.log_sinks;
 }
 
-log_level_t get_log_level() {
+log_level config_log_level() {
   return cfg.log_level;
 }
