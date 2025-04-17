@@ -32,6 +32,7 @@ CFLAGS = \
 	-Wwrite-strings \
 	-Wshadow \
 	-Wparentheses \
+	-Wsign-conversion \
 	-I$(INCLUDE_PATH) \
 	-I$(shell pwd)/include/ \
 	-I$(LIBS_BASE_PATH)/include/ \
@@ -57,7 +58,7 @@ all: test build
 
 $(TEST_BIN): $(TESTS_SRC) $(LIB_SRC)
 	@echo "[i] compiling tests into $@"
-	@gcc -o $@ $^ $(CFLAGS) $(DEPFLAGS) $(C_BUILD_OPTIONS)
+	@gcc -o $@ $^ -ggdb $(CFLAGS) $(DEPFLAGS) $(C_BUILD_OPTIONS)
 
 test: $(TEST_BIN)
 	@echo "Running tests"

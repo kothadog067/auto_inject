@@ -66,6 +66,8 @@
 #include "lang/python/python.h"
 #include "lang/ruby/ruby.h"
 
+#include "process.h"
+
 // 64KiB
 #define PROCESSING_OUT_BUF_SIZE 65536
 
@@ -95,14 +97,6 @@ const language_operations *languages[] = {
 
 extern char **environ;
 char **environ_bkp;
-
-typedef struct args {
-  size_t argc;
-  char **argv;
-  char **envp;
-} args_t;
-
-args_t ctx_args = {0};
 
 void ctx_set_errno(ctx_t *ctx) {
   ctx->is_error = 1;
@@ -143,7 +137,7 @@ static int is_environ_original_envp(void) {
   return 0;
 }
 
-static void populate_args(ctx_t *ctx) {
+static void populate_args(ctx_t *ctx, args_t *args) {
   /**
    * According to the
    *  - kernel source (https://elixir.bootlin.com/linux/v5.19.17/source/fs/binfmt_elf.c#L325)
@@ -164,7 +158,7 @@ static void populate_args(ctx_t *ctx) {
 
   // we want search_ptr to point to the latest char* in argv, it is guarenteed to have at least one
   // ptr in argv to represent the executed file.
-  size_t **search_ptr = (size_t **)environ_bkp - 2;
+  void **search_ptr = (void **)environ_bkp - 2;
 
   ssize_t argc_max_res = sysconf(_SC_ARG_MAX);
   // According to https://man7.org/linux/man-pages/man3/sysconf.3.html#RETURN_VALUE this happens in
@@ -175,38 +169,12 @@ static void populate_args(ctx_t *ctx) {
     ctx_set_errno(ctx);
     return;
   }
-  size_t argc_max = argc_max_res;
-
-  size_t argv_count = 0;
-
-  /**
-   * We are tracing back `argv` (an array of `char*`) all the way back to `argc`.
-   * To ensure we don't accidentally trace too far, we limit it to known values:
-   * `(size_t)*(search_ptr)` should eventually point to `argc`,
-   * so we make sure that at any given point, the value we get after dereferencing the
-   * pointer is below the maximum argument count the system supports (`_SC_ARG_MAX`).
-   * We also ensure that the number of pointers in the array is less than the maximum supported
-   * argument count.
-   */
-  while ((size_t) * (search_ptr) > argc_max && argv_count < argc_max) {
-    search_ptr--;
-    argv_count++;
-  }
-  ctx_args.argc = *((int *)search_ptr);
-  if ((size_t)argv_count != ctx_args.argc) {
-    ctx_set_error(
-        ctx,
-        "Something bad happened while trying to parse argc & argv,\n \
-            argc doesn't agree with the difference between **environ and **search_ptr"
-    );
-    return;
-  }
-  ctx_args.argv = ((char **)search_ptr + 1);
+  read_args(ctx, args, search_ptr, (int)argc_max_res);
 }
 
-static void debug_print_args(ctx_t *ctx) {
-  for (size_t i = 0; i < ctx_args.argc; i++) {
-    debug_println(ctx, "argv[%lu]: '%s'\n", i, ctx_args.argv[i]);
+static void debug_print_args(ctx_t *ctx, args_t *args) {
+  for (int i = 0; i < args->argc; i++) {
+    debug_println(ctx, "argv[%d]: '%s'\n", i, args->argv[i]);
   }
 }
 
@@ -320,7 +288,7 @@ static void read_to_end(int reader_fd, buf_t *process_out) {
       // Either we received an error while reading or we hit EOF
       break;
     }
-    buf_len += bytes_read;
+    buf_len += (size_t)bytes_read;  // safe cast, bytes_read > 0
     if (buf_capacity == buf_len) {
       // We have reached max capacity
       break;
@@ -618,18 +586,19 @@ static int parse_and_set_envs(ctx_t *ctx, buf_t buf) {
 static void execv_self(ctx_t *ctx, char *pid) {
   debug_println(ctx, "re-exec required");
 
-  populate_args(ctx);
+  args_t args;
+  populate_args(ctx, &args);
   if (ctx->is_error) {
     debug_println(ctx, "failed populating args");
     TELEMETRY_INCR(ctx, "inject.error", "reason:execv_self_populate_args");
     return;
   }
-  debug_print_args(ctx);
+  debug_print_args(ctx, &args);
 
   setenv(DD_FORCE_EXECV_ENVAR, pid, 1);
 
   // Run the rexec
-  execv(main_exec_path, ctx_args.argv);
+  execv(main_exec_path, args.argv);
 
   // If execv returns, there was an error
   ctx_set_error(ctx, "returned from execv re-execution");

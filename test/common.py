@@ -33,6 +33,7 @@ RUN chmod +x /usr/local/bin/dotnet-printenv
 """
 
 RUBY_PRINT_ENV = """
+RUN apt-get update
 RUN apt-get install -y ruby
 RUN echo 'ENV.each { |k, v| puts "#{k}=#{v}" }'> /usr/local/bin/ruby-printenv
 """
