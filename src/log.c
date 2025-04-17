@@ -20,7 +20,7 @@ __attribute__((format(printf, 1, 2))) void debug_print(const char *format, ...) 
   // Need these pragmas to avoid a non-literal format string error.
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wformat-nonliteral"
-  fprintf(stderr, format, args);
+  vfprintf(stderr, format, args);
 #pragma GCC diagnostic pop
   va_end(args);
 }
