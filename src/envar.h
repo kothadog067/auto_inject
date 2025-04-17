@@ -34,6 +34,8 @@
     }                                                                                              \
   } while (0)
 
+#define GET_ENVAR_BOOL(var, envar) GET_ENVAR_BOOL_OR_DEFAULT(var, envar, var)
+
 /**
  * @brief Reads a string from an environment variable and assigns it to `var`.
  * If the variable is not set, assigns the provided default string.
@@ -47,6 +49,8 @@
     const char *_env = getenv(envar);                                                              \
     (var) = (_env != NULL ? _env : (default_val));                                                 \
   } while (0)
+
+#define GET_ENVAR_STRING(var, envar) GET_ENVAR_STRING_OR_DEFAULT(var, envar, var)
 
 /**
  * @brief Reads an unsigned integer from an environment variable and assigns it to `var`.
@@ -72,3 +76,5 @@
       (var) = (default_val);                                                                       \
     }                                                                                              \
   } while (0)
+
+#define GET_ENVAR_UINT(var, envar) GET_ENVAR_UINT_OR_DEFAULT(var, envar, var)

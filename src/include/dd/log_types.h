@@ -8,7 +8,7 @@
 
 // Sink types as enum
 typedef enum {
-  LOG_SING_TYPE_UNKNOWN = 0,
+  LOG_SINK_TYPE_UNKNOWN = 0,
   LOG_SINK_TYPE_STDOUT,
   LOG_SINK_TYPE_STDERR,
   LOG_SINK_TYPE_SYSLOG,
@@ -58,12 +58,12 @@ const char *log_levelo_string(log_level level);
 log_level log_level_from_string(const char *level);
 
 /**
- * @brief Convert a string to a log sink.
- *
+ * @brief Convert an environment variable string to a log sink.
+ * the string can be a bitmask of sinks or a string representation of a SINGLE sink.
  * @param sink
  * @return log_sink
  */
-log_sink log_sink_from_string(const char *sink);
+log_sink log_sink_from_environment_variable(const char *envar_sinks);
 
 /**
  * @brief Convert a log sink to a string representation.

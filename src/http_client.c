@@ -2,6 +2,7 @@
 
 #include <curl/curl.h>
 #include <dd/config.h>
+#include <dd/log.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/time.h>
@@ -85,12 +86,10 @@ int http_client_send(
   curl_url_set(url, CURLUPART_PATH, request->path, 0);
   curl_easy_setopt(curl, CURLOPT_CURLU, url);
 
-  if (config_is_debug()) {
-    char *url_str;
-    if (curl_url_get(url, CURLUPART_URL, &url_str, 0) == CURLUE_OK) {
-      debug_println("sending request to '%s'", url_str);
-      curl_free(url_str);
-    }
+  char *url_str;
+  if (curl_url_get(url, CURLUPART_URL, &url_str, 0) == CURLUE_OK) {
+    DD_LOG_INFO("sending request to '%s'", url_str);
+    curl_free(url_str);
   }
 
   curl_easy_setopt(curl, CURLOPT_POSTFIELDS, request->content);

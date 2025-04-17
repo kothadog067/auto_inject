@@ -8,7 +8,6 @@
 #include <stdbool.h>
 
 typedef struct config {
-  bool is_debug;
   bool is_enabled;
   const char *log_syslog_ident;
   log_sink log_sinks;
@@ -22,25 +21,16 @@ config cfg = {
 };
 
 void config_init() {
-  set_is_debug();
   set_is_enabled();
   set_log_level();
   set_log_sinks();
   set_log_syslog_ident();
 }
 
-// get_is_debug returns true when the user has configured debug mode.
-bool config_is_debug() {
-  return cfg.is_debug;
-}
 
 // get_is_enabled returns true when the injector is configured to attempt injection.
 bool config_is_enabled() {
   return cfg.is_enabled;
-}
-
-static void set_is_debug() {
-  GET_ENVAR_BOOL_OR_DEFAULT(cfg.is_debug, IS_DEBUG_ENV, false);
 }
 
 static void set_is_enabled() {
@@ -70,32 +60,66 @@ const char *config_log_syslog_ident() {
  *
  */
 static void set_log_sinks() {
-  const char *log_output_path_compat;
-  GET_ENVAR_STRING_OR_DEFAULT(
-      log_output_path_compat, LOG_SINK_PATH, NULL
-  );
-  log_sink logsinks = 0;
+  log_sink sinks = LOG_SINK_UNKNOWN;
+  // first check if the user has explicitly set log sinks
+  const char *log_output_path_compat = NULL;
+  GET_ENVAR_STRING(log_output_path_compat, LOG_SINKS_ENV);
+
   if (log_output_path_compat) {
-    logsinks |= log_sink_from_string(log_output_path_compat);
-  } else {
-    log_sink logsink = 0;
-    GET_ENVAR_UINT_OR_DEFAULT(logsink, LOG_SINKS_ENV, LOG_SINK_DEFAULT);
-    logsinks |= logsink;
+    // if the user has set a log output path, we will use it
+    sinks = log_sink_from_environment_variable(log_output_path_compat);
   }
 
-  
+  if (sinks != LOG_SINK_UNKNOWN) {
+    cfg.log_sinks = sinks;
+    return;
+  }
+
+  // next if they didn't set or it's corrupted (UNKNOWN) we'll try to pickup from the fallback
+  //
+  GET_ENVAR_STRING_OR_DEFAULT(log_output_path_compat, LOG_SINK_PATH, NULL);
+  if (log_output_path_compat) {
+    sinks = log_sink_from_environment_variable(log_output_path_compat);
+    return;
+  }
+
+  if (sinks != LOG_SINK_UNKNOWN) {
+    cfg.log_sinks = sinks;
+    return;
+  }
+
+  // we will now try to see if the user has set a log level
+  // using the old environment variable "DD_APM_INSTRUMENTATION_DEBUG"
+  bool is_debug;
+  GET_ENVAR_BOOL_OR_DEFAULT(is_debug, IS_DEBUG_ENV, false);
+  if (is_debug) {
+    cfg.log_sinks = LOG_SINK_STDERR;
+    return;
+  }
+  // otherwise, use the default log sink (no-op)
 }
 
 static void set_log_level() {
-  const char *loglevel;
-  // if debug is enabled (backward compatability)
-  if (cfg.is_debug) {
-    GET_ENVAR_STRING_OR_DEFAULT(loglevel, LOG_LEVEL_ENV, "");
-  } else {
-    GET_ENVAR_STRING_OR_DEFAULT(loglevel, LOG_LEVEL_ENV, "");
+  // first check if the user has explicitly set a log level
+  const char *loglevel = NULL;
+  GET_ENVAR_STRING(loglevel, LOG_LEVEL_ENV);
+  if (loglevel) {
+    cfg.log_level = log_level_from_string(loglevel);
+    return;
   }
 
-  cfg.log_level = log_level_from_string(loglevel);
+  // if the user has not set a log level, check if debug is enabled
+  // for backward compatibility, check if the user has set a log level
+  // using the old environment variable "DD_APM_INSTRUMENTATION_DEBUG"
+  // if old environment variable is enabled, we will use the DEBUG log level
+  bool is_debug;
+  GET_ENVAR_BOOL_OR_DEFAULT(is_debug, IS_DEBUG_ENV, false);
+  if (is_debug) {
+    cfg.log_level = LOG_DEBUG;
+    return;
+  }
+
+  // otherwise, use the default log level (no-op)
 }
 
 log_sink config_log_sinks() {

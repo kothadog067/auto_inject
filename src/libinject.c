@@ -236,17 +236,15 @@ static void setup_child_process_std_fds(ctx_t *ctx, int stdout_pipes[2]) {
   }
 
   // If we are not in debug mode, drop STDERR by directing it to /dev/null
-  if (!config_is_debug()) {
-    int devnull_fd = open("/dev/null", O_RDONLY);
-    if (devnull_fd < 0) {
-      ctx_set_errno(ctx);
-      return;
-    }
-    res = dup2(devnull_fd, STDERR_FILENO);
-    if (res < 0) {
-      ctx_set_errno(ctx);
-      return;
-    }
+  int devnull_fd = open("/dev/null", O_RDONLY);
+  if (devnull_fd < 0) {
+    ctx_set_errno(ctx);
+    return;
+  }
+  res = dup2(devnull_fd, STDERR_FILENO);
+  if (res < 0) {
+    ctx_set_errno(ctx);
+    return;
   }
 }
 
@@ -424,7 +422,7 @@ static inline void print_cmdline(size_t argc, char **argv) {
   debug_print("'\n");
 }
 
-#define VERSION_STRING_PATTERN "MMM.mmm.ppp"
+#define VERSION_STRING_PATTERN "MMM.bbb.ppp"
 
 static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
   char *path = (char *)PROCESS_PATH;
@@ -468,9 +466,7 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
     return;
   }
 
-  if (config_is_debug()) {
-    print_cmdline(ARRAY_LENGTH(args), args);
-  }
+  print_cmdline(ARRAY_LENGTH(args), args);
 
   pid_t child_pid = fork();
   if (child_pid < 0) {

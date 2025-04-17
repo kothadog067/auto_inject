@@ -14,9 +14,7 @@ void debug_print_pre() {
 }
 
 __attribute__((format(printf, 1, 2))) void debug_print(const char *format, ...) {
-  if (!config_is_debug()) {
-    return;
-  }
+
   va_list args;
   va_start(args, format);
   // Need these pragmas to avoid a non-literal format string error.
@@ -28,9 +26,7 @@ __attribute__((format(printf, 1, 2))) void debug_print(const char *format, ...) 
 }
 
 __attribute__((format(printf, 1, 2))) void debug_println(const char *format, ...) {
-  if (!config_is_debug()) {
-    return;
-  }
+
   va_list args;
   va_start(args, format);
   // Need these pragmas to avoid a non-literal format string error.

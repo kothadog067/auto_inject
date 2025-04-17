@@ -5,13 +5,13 @@
 #include <dd/config.h>
 
 UTEST(config, parse_correct_log_level) {
-  SET_log_level(LOG_INFO);
+  SET_LOG_LEVEL(LOG_INFO);
   config_init();
   ASSERT_EQ(config_log_level(), (size_t)LOG_INFO);
 }
 
 UTEST(config, parse_correct_log_level_err) {
-  SET_log_level(LOG_ERR);
+  SET_LOG_LEVEL(LOG_ERR);
   config_init();
   ASSERT_EQ(config_log_level(), (size_t)LOG_ERR);
 }
