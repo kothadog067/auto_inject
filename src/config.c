@@ -15,7 +15,11 @@ typedef struct config {
   log_level log_level;
 } config;
 
-config cfg;
+config cfg = {
+    .log_sinks = LOG_SINK_DEFAULT,
+    .log_level = LOG_LEVEL_DEFAULT,
+    .log_syslog_ident = LOG_SYSLOG_IDENT_DEFAULT,
+};
 
 void config_init() {
   set_is_debug();
@@ -58,8 +62,28 @@ const char *config_log_syslog_ident() {
   return cfg.log_syslog_ident;
 }
 
+/**
+ * @brief Set the log sinks object
+ *
+ * if LOG_SINK_PATH is set we will use it.
+ * Otherwise we will use LOG_SINKS_ENV - which supports multiple sinks using bitwise flags.
+ *
+ */
 static void set_log_sinks() {
-  GET_ENVAR_UINT_OR_DEFAULT(cfg.log_sinks, LOG_SINKS_ENV, LOG_SINK_DEFAULT);
+  const char *log_output_path_compat;
+  GET_ENVAR_STRING_OR_DEFAULT(
+      log_output_path_compat, LOG_SINK_PATH, NULL
+  );
+  log_sink logsinks = 0;
+  if (log_output_path_compat) {
+    logsinks |= log_sink_from_string(log_output_path_compat);
+  } else {
+    log_sink logsink = 0;
+    GET_ENVAR_UINT_OR_DEFAULT(logsink, LOG_SINKS_ENV, LOG_SINK_DEFAULT);
+    logsinks |= logsink;
+  }
+
+  
 }
 
 static void set_log_level() {
