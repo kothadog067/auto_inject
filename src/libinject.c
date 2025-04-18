@@ -54,6 +54,7 @@
 #include <dd/config.h>
 #include <dd/inject.h>
 #include <dd/memfd.h>
+#include <dd/platform.h>
 #include <dd/proc_pid_maps.h>
 #include <dd/sigsetjmp.h>
 #include <dd/telemetry.h>
