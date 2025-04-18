@@ -76,14 +76,12 @@ void set_config(log_level level, log_sink sinks) {
 //
 struct logging {
     char c;
-    int i;
-    float f;
-  };
+};
 
 UTEST_F_SETUP(logging) {
     (void)utest_result;  // suppress unused warning
     (void)utest_fixture;  // suppress unused warning
-
+    platform_init();
 }
 
 UTEST_F_TEARDOWN(logging) {

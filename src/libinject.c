@@ -636,7 +636,9 @@ static void __attribute__((constructor)) init_datadog(void) {
 
   BACKUP_ENVIRON(environ, environ_bkp);
 
+  // TODO: verify these initialize succesfully!
   config_init();
+  platform_init();
   populate_main_exec_path(ctx);
   debug_println("injector version: '%s'", INJECT_VERSION);
   debug_println("GO Process path: '%s'", PROCESS_PATH);

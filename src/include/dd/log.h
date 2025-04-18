@@ -2,8 +2,10 @@
 
 #include <dd/config.h>
 #include <dd/log_types.h>
-
+#include <dd/platform.h>
 #include <stdbool.h>
+#include <unistd.h>
+#include <time.h>
 
 /**
  * @brief Initialize the log system.
@@ -55,8 +57,8 @@ bool log_close();
 #define __LOG_EMIT_STREAM(stream, level, file, line, fmt, ...)                                     \
   do {                                                                                             \
     fprintf(                                                                                       \
-        stream, "[%s][%d][%s] [%s:%d] ", config_log_syslog_ident(), getpid(),                         \
-        log_levelo_string(level), file, line                                                     \
+        stream, "<%s>%lu %s %s[%d]: [%s:%d] ", log_levelo_string(level), time(NULL),                   \
+        platform_hostname(), config_log_syslog_ident(), getpid(), file, line                     \
     );                                                                                             \
     fprintf(stream, fmt __VA_OPT__(, )##__VA_ARGS__);                                              \
     fputc('\n', stream);                                                                           \
