@@ -1,5 +1,7 @@
 #pragma once
 
+#include <errno.h>
+#include <string.h>
 #include <unistd.h>
 
 #define ARRAY_LENGTH(a) (sizeof(a) / sizeof(a[0]))
@@ -30,6 +32,12 @@
 #define SUB_CTX(parent_ctx)                                                                        \
   (ctx_t) {                                                                                        \
     .is_debug = parent_ctx->is_debug, .is_error = 0, .error = NULL,                                \
+  }
+
+#define ctx_set_errno(ctx)                                                                         \
+  {                                                                                                \
+    ctx->is_error = 1;                                                                             \
+    ctx->error = strerror(errno);                                                                  \
   }
 
 typedef struct ctx_t {

@@ -1,4 +1,52 @@
 #include "process.h"
+#include <dd/proc_pid_maps.h>
+#include <dd/process.h>
+
+extern char **environ;
+static char **environ_bkp;
+
+#define BACKUP_ENVIRON(orig, bkp)                                                                  \
+  { bkp = orig; }
+
+void init_process(ctx_t *ctx) {
+  (void)ctx;
+  BACKUP_ENVIRON(environ, environ_bkp);
+}
+
+void populate_args(ctx_t *ctx, args_t *args) {
+  /**
+   * According to the
+   *  - kernel source (https://elixir.bootlin.com/linux/v5.19.17/source/fs/binfmt_elf.c#L325)
+   *  - musl (https://elixir.bootlin.com/musl/v1.2.5/source/src/env/__libc_start_main.c#L75)
+   *  - glibc (https://elixir.bootlin.com/glibc/glibc-2.40.9000/source/sysdeps/x86_64/start.S#L46)
+   *
+   * argc, argv, and envp have the following layout:
+   *
+   *  ??                ????
+   *  sp                argc   // a small number (under ARG_MAX)
+   *  sp + 1            argv
+   *  sp + 1 + argc     NULL (0)
+   *  sp + 1 + argc + 1 envp
+   *
+   * We have a pointer to envp (extern char** envp) so all we're left to do is trace back:
+   *
+   */
+
+  // we want search_ptr to point to the latest char* in argv, it is guarenteed to have at least one
+  // ptr in argv to represent the executed file.
+  void **search_ptr = (void **)environ_bkp - 2;
+
+  ssize_t argc_max_res = sysconf(_SC_ARG_MAX);
+  // According to https://man7.org/linux/man-pages/man3/sysconf.3.html#RETURN_VALUE this happens in
+  // two cases Either there is an error, in which case ERRNO is non zero Or if the limit is
+  // indererminate, in which case ERRNO is unchanged In practice the second case shoulnd't happen
+  // because the specs requires that ARG_MAX is smaller than 1/4 of the stack size
+  if (argc_max_res == -1) {
+    ctx_set_errno(ctx);
+    return;
+  }
+  read_args(ctx, args, search_ptr, (int)argc_max_res);
+}
 
 void read_args(ctx_t *ctx, args_t *args, void **end_of_argv, int argc_max) {
   int argv_count = 0;
@@ -42,4 +90,24 @@ void read_args(ctx_t *ctx, args_t *args, void **end_of_argv, int argc_max) {
     return;
   }
   args->argv = ((char **)search_ptr + 1);
+}
+
+// Checks that original envrion pointer points to the original envp array.
+//
+// This arrays is at the base of the stack, so we compare the current frame pointer with the value
+// of environ. If environ is at a higher adress than the frame pointer, within 8Mib (the default
+// stack size) we consider that it is very likely the original one.
+//
+// In practice, if the env variables are changed, a new env char is allocated, and the heap is
+// placed at a lower adress than the stacks.
+int is_environ_original_envp(void) {
+  memory_region_t stack = {.low = 0, .high = 0, .name = "[stack]"};
+
+  // get stack memory region from /proc/self/maps
+  // check if environ is in that area (=original environ)
+  // or if it's outisde (=environ was modified and reallocated on the heap)
+  if (populate_regions_from_self_maps(&stack)) {
+    return (uintptr_t)environ_bkp >= stack.low && (uintptr_t)environ_bkp <= stack.high;
+  }
+  return 0;
 }

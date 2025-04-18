@@ -1,6 +1,7 @@
 #include "test.h"
 
 #include <dd/inject.h>
+#include <dd/process.h>
 #include <dd/version.h>
 #include "../process.h"
 
