@@ -10,14 +10,15 @@ typedef struct args {
 } args_t;
 
 /**
- * @brief populate 'args' with the program's argv and argc.
- * This function examines the process's stack and attempts to find argv and argc.
+ * @brief process_get_args retrieves the program's argv and argc.
+ * The function examines the process's stack and attempts to find argv and argc.
  *
- * @param ctx will contain an error if populate_args is unable to confidently identify argv or argc.
- * @param args points to an args_t instance which will be filled in by populate_args if it finds
+ * @param ctx will contain an error if process_get_args is unable to confidently identify argv or
+ * argc.
+ * @param args points to an args_t instance which will be filled in by process_get_args if it finds
  * argv and argc.
  */
-void populate_args(ctx_t *ctx, args_t *args);
+void process_get_args(ctx_t *ctx, args_t *args);
 
 /**
  * @brief is_environ_original_envp reports whether we have access to the process's original envp

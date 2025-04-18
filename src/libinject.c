@@ -519,7 +519,7 @@ static void execv_self(ctx_t *ctx, char *pid) {
   debug_println(ctx, "re-exec required");
 
   args_t args;
-  populate_args(ctx, &args);
+  process_get_args(ctx, &args);
   if (ctx->is_error) {
     debug_println(ctx, "failed populating args");
     TELEMETRY_INCR(ctx, "inject.error", "reason:execv_self_populate_args");

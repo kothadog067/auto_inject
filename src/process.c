@@ -13,7 +13,7 @@ void init_process(ctx_t *ctx) {
   BACKUP_ENVIRON(environ, environ_bkp);
 }
 
-void populate_args(ctx_t *ctx, args_t *args) {
+void process_get_args(ctx_t *ctx, args_t *args) {
   /**
    * According to the
    *  - kernel source (https://elixir.bootlin.com/linux/v5.19.17/source/fs/binfmt_elf.c#L325)
