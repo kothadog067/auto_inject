@@ -80,12 +80,12 @@ bool log_close();
  */
 #define __LOG_INTERNAL(lvl, fmt, ...)                                                              \
   do {                                                                                             \
-    if ((lvl) <= config_log_level()) {                                                                \
-      if (config_log_sinks() & LOG_SINK_STDERR)                                                       \
+    if ((lvl) <= config_log_level()) {                                                             \
+      if (config_log_sinks() & LOG_SINK_STDERR)                                                    \
         __LOG_EMIT_STREAM(stderr, lvl, __FILE__, __LINE__, fmt, ##__VA_ARGS__);                    \
-      if (config_log_sinks() & LOG_SINK_STDOUT)                                                       \
+      if (config_log_sinks() & LOG_SINK_STDOUT)                                                    \
         __LOG_EMIT_STREAM(stdout, lvl, __FILE__, __LINE__, fmt, ##__VA_ARGS__);                    \
-      if (config_log_sinks() & LOG_SINK_SYSLOG)                                                       \
+      if (config_log_sinks() & LOG_SINK_SYSLOG)                                                    \
         __LOG_EMIT_SYSLOG(lvl, fmt, ##__VA_ARGS__);                                                \
     }                                                                                              \
   } while (0)
