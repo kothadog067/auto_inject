@@ -18,10 +18,6 @@ jobs:
         run: |
           make docker-run "make -C preload_go generate"
           git diff --exit-code
-      - uses: actions/setup-python@v4
-        with:
-          python-version: '3.11'
-          cache: 'pip' # caching pip dependencies
       - name: python fmt diff check
         run: |
           make fmt-python
