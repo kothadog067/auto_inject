@@ -109,11 +109,35 @@ $(function(){initNavTree('group__modules.html',''); initResizable(true); });
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="files" name="files"></a>
 Files</h2></td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">file &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="attrs_8h.html">attrs.h</a></td></tr>
+<tr class="memdesc:attrs_8h"><td class="mdescLeft">&#160;</td><td class="mdescRight">[REFACTOR] The attrs module defines some macros that allow us to weakly link against certain things. This is useful for language detection and should be merged into that module. <br /></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">file &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="configuration_8h.html">configuration.h</a></td></tr>
+<tr class="memdesc:configuration_8h"><td class="mdescLeft">&#160;</td><td class="mdescRight">The configuration module provides access to global configuration for the injector. <br /></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">file &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="include_2dd_2http__client_8h.html">http_client.h</a></td></tr>
+<tr class="memdesc:include_2dd_2http__client_8h"><td class="mdescLeft">&#160;</td><td class="mdescRight">The http_client module provides an http client, primarily used for communication with the agent such as telemetry. <br /></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">file &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="inject_8h.html">inject.h</a></td></tr>
+<tr class="memdesc:inject_8h"><td class="mdescLeft">&#160;</td><td class="mdescRight">[REFACTOR] The inject module contains junk that didn't fit elsewhere. It should be refactored away. <br /></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">file &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="languages_8h.html">languages.h</a></td></tr>
+<tr class="memdesc:languages_8h"><td class="mdescLeft">&#160;</td><td class="mdescRight">The languages module contains all the relevent tools to perform language detection. <br /></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">file &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="memfd_8h.html">memfd.h</a></td></tr>
+<tr class="memdesc:memfd_8h"><td class="mdescLeft">&#160;</td><td class="mdescRight">[REFACTOR] The memfd module is here purely to support the use of an memfd file which contains metadata about the process. This should likely be merged into the process module. <br /></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">file &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="proc__pid__maps_8h.html">proc_pid_maps.h</a></td></tr>
+<tr class="memdesc:proc__pid__maps_8h"><td class="mdescLeft">&#160;</td><td class="mdescRight">[REFACTOR] proc_pid_maps should be merged into the process module. <br /></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">file &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="sigsetjmp_8h.html">sigsetjmp.h</a></td></tr>
+<tr class="memdesc:sigsetjmp_8h"><td class="mdescLeft">&#160;</td><td class="mdescRight">[REFACTOR] It's not totally clear where this belongs, but it is not a module. It is a workaround for a difference between glibc and musl. See: <a href="https://stackoverflow.com/a/15310563/29147358">https://stackoverflow.com/a/15310563/29147358</a> <br /></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">file &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="include_2dd_2telemetry_8h.html">telemetry.h</a></td></tr>
-<tr class="memdesc:include_2dd_2telemetry_8h"><td class="mdescLeft">&#160;</td><td class="mdescRight">The telemetry module enables the injector to submit telemetry events to the agent. The primary usage should be through the macro TELEMETRY_INCR. <br /></td></tr>
+<tr class="memdesc:include_2dd_2telemetry_8h"><td class="mdescLeft">&#160;</td><td class="mdescRight">The telemetry module enables the injector to submit telemetry events to the agent. The primary usage should be through the macros TELEMETRY_INCR, TELEMETRY_DISTRIBUTION, and TELEMETRY_TAG. <br /></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">file &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="version_8h.html">version.h</a></td></tr>
-<tr class="memdesc:version_8h"><td class="mdescLeft">&#160;</td><td class="mdescRight">The version module provides basic semantic version utilities to enable language version detection. <br /></td></tr>
+<tr class="memdesc:version_8h"><td class="mdescLeft">&#160;</td><td class="mdescRight">[REFACTOR] The version module provides basic semantic version utilities to enable language version detection. This should be merged into the languages module. <br /></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>

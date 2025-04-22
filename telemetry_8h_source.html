@@ -103,10 +103,10 @@ $(function(){initNavTree('telemetry_8h_source.html',''); initResizable(true); })
 <div class="contents">
 <div class="fragment"><div class="line"><a id="l00001" name="l00001"></a><span class="lineno">    1</span><span class="preprocessor">#pragma once</span></div>
 <div class="line"><a id="l00002" name="l00002"></a><span class="lineno">    2</span> </div>
-<div class="line"><a id="l00003" name="l00003"></a><span class="lineno">    3</span><span class="preprocessor">#include &lt;dd/inject.h&gt;</span></div>
+<div class="line"><a id="l00003" name="l00003"></a><span class="lineno">    3</span><span class="preprocessor">#include &lt;<a class="code" href="inject_8h.html">dd/inject.h</a>&gt;</span></div>
 <div class="line"><a id="l00004" name="l00004"></a><span class="lineno">    4</span><span class="preprocessor">#include &lt;<a class="code" href="include_2dd_2telemetry_8h.html">dd/telemetry.h</a>&gt;</span></div>
 <div class="line"><a id="l00005" name="l00005"></a><span class="lineno">    5</span> </div>
-<div class="line"><a id="l00006" name="l00006"></a><span class="lineno">    6</span><span class="preprocessor">#include &lt;dd/http_client.h&gt;</span></div>
+<div class="line"><a id="l00006" name="l00006"></a><span class="lineno">    6</span><span class="preprocessor">#include &lt;<a class="code" href="include_2dd_2http__client_8h.html">dd/http_client.h</a>&gt;</span></div>
 <div class="line"><a id="l00007" name="l00007"></a><span class="lineno">    7</span> </div>
 <div class="line"><a id="l00008" name="l00008"></a><span class="lineno">    8</span><span class="keyword">typedef</span> <span class="keyword">enum</span> {</div>
 <div class="line"><a id="l00009" name="l00009"></a><span class="lineno">    9</span>  TELEMETRY_STATUS_UNINITIALIZED,</div>
@@ -133,9 +133,11 @@ $(function(){initNavTree('telemetry_8h_source.html',''); initResizable(true); })
 </div>
 <div class="line"><a id="l00027" name="l00027"></a><span class="lineno">   27</span> </div>
 <div class="line"><a id="l00028" name="l00028"></a><span class="lineno">   28</span><span class="keywordtype">int</span> telemetry_client_send(<a class="code hl_struct" href="structctx__t.html">ctx_t</a> *ctx, <a class="code hl_struct" href="structtelemetry__client__t.html">telemetry_client_t</a> *client, <a class="code hl_struct" href="structdd__telemetry__metric.html">dd_telemetry_metric</a> metric);</div>
+<div class="ttc" id="ainclude_2dd_2http__client_8h_html"><div class="ttname"><a href="include_2dd_2http__client_8h.html">http_client.h</a></div><div class="ttdoc">The http_client module provides an http client, primarily used for communication with the agent such ...</div></div>
 <div class="ttc" id="ainclude_2dd_2telemetry_8h_html"><div class="ttname"><a href="include_2dd_2telemetry_8h.html">telemetry.h</a></div><div class="ttdoc">The telemetry module enables the injector to submit telemetry events to the agent....</div></div>
+<div class="ttc" id="ainject_8h_html"><div class="ttname"><a href="inject_8h.html">inject.h</a></div><div class="ttdoc">[REFACTOR] The inject module contains junk that didn't fit elsewhere. It should be refactored away.</div></div>
 <div class="ttc" id="astructcombined__tags__t_html"><div class="ttname"><a href="structcombined__tags__t.html">combined_tags_t</a></div><div class="ttdef"><b>Definition</b> telemetry.h:23</div></div>
-<div class="ttc" id="astructctx__t_html"><div class="ttname"><a href="structctx__t.html">ctx_t</a></div><div class="ttdef"><b>Definition</b> inject.h:35</div></div>
+<div class="ttc" id="astructctx__t_html"><div class="ttname"><a href="structctx__t.html">ctx_t</a></div><div class="ttdef"><b>Definition</b> inject.h:41</div></div>
 <div class="ttc" id="astructdd__telemetry__metric_html"><div class="ttname"><a href="structdd__telemetry__metric.html">dd_telemetry_metric</a></div><div class="ttdef"><b>Definition</b> telemetry.h:55</div></div>
 <div class="ttc" id="astructhttp__client__t_html"><div class="ttname"><a href="structhttp__client__t.html">http_client_t</a></div><div class="ttdef"><b>Definition</b> http_client.h:23</div></div>
 <div class="ttc" id="astructtelemetry__client__t_html"><div class="ttname"><a href="structtelemetry__client__t.html">telemetry_client_t</a></div><div class="ttdef"><b>Definition</b> telemetry.h:17</div></div>

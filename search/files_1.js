@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['version_2eh_0',['version.h',['../version_8h.html',1,'']]]
+  ['configuration_2eh_0',['configuration.h',['../configuration_8h.html',1,'']]]
 ];

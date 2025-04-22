@@ -107,7 +107,7 @@ $(function(){initNavTree('version_8h.html',''); initResizable(true); });
 </div><!--header-->
 <div class="contents">
 
-<p>The version module provides basic semantic version utilities to enable language version detection.  
+<p>[REFACTOR] The version module provides basic semantic version utilities to enable language version detection. This should be merged into the languages module.  
 <a href="#details">More...</a></p>
 
 <p><a href="version_8h_source.html">Go to the source code of this file.</a></p>
@@ -135,13 +135,13 @@ Functions</h2></td></tr>
 <tr class="memitem:a4ac74cb8d127c54c7666cc21f0392946" id="r_a4ac74cb8d127c54c7666cc21f0392946"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4ac74cb8d127c54c7666cc21f0392946">semver_compare</a> (const <a class="el" href="#a3004c9678356945cfe759227bde797ab">semver_t</a> *a, <a class="el" href="#a3004c9678356945cfe759227bde797ab">semver_t</a> *b)</td></tr>
 <tr class="memdesc:a4ac74cb8d127c54c7666cc21f0392946"><td class="mdescLeft">&#160;</td><td class="mdescRight">Will compare two semver_t versions.  <br /></td></tr>
 <tr class="separator:a4ac74cb8d127c54c7666cc21f0392946"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a5b09ec1539add7e4070126a280f7418f" id="r_a5b09ec1539add7e4070126a280f7418f"><td class="memItemLeft" align="right" valign="top"><a id="a5b09ec1539add7e4070126a280f7418f" name="a5b09ec1539add7e4070126a280f7418f"></a>
-static int&#160;</td><td class="memItemRight" valign="bottom"><b>compare_semver_Mmp</b> (const <a class="el" href="#a3004c9678356945cfe759227bde797ab">semver_t</a> *a, long int M, long int m, long int p)</td></tr>
+<tr class="memitem:a5b09ec1539add7e4070126a280f7418f" id="r_a5b09ec1539add7e4070126a280f7418f"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a5b09ec1539add7e4070126a280f7418f">compare_semver_Mmp</a> (const <a class="el" href="#a3004c9678356945cfe759227bde797ab">semver_t</a> *a, long int M, long int m, long int p)</td></tr>
+<tr class="memdesc:a5b09ec1539add7e4070126a280f7418f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Like <a class="el" href="#a4ac74cb8d127c54c7666cc21f0392946">semver_compare</a>, but useful for comparing against static versions without having to create a <a class="el" href="#a3004c9678356945cfe759227bde797ab">semver_t</a> object.  <br /></td></tr>
 <tr class="separator:a5b09ec1539add7e4070126a280f7418f"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
-<div class="textblock"><p>The version module provides basic semantic version utilities to enable language version detection. </p>
-<p>The primary struct for version comparison is semver_t, which should be contstructed with major, minor, and patch version numbers. These can then be compared using <a class="el" href="#a4ac74cb8d127c54c7666cc21f0392946">semver_compare</a> </p>
+<div class="textblock"><p>[REFACTOR] The version module provides basic semantic version utilities to enable language version detection. This should be merged into the languages module. </p>
+<p>The primary struct for version comparison is semver_t, which should be contstructed with major, minor, and patch version numbers. These can then be compared using <a class="el" href="#a4ac74cb8d127c54c7666cc21f0392946">semver_compare</a> or <a class="el" href="#a5b09ec1539add7e4070126a280f7418f">compare_semver_Mmp</a> </p>
 </div><h2 class="groupheader">Macro Definition Documentation</h2>
 <a id="a39251b7c838666b4fe11c94e7e2340bc" name="a39251b7c838666b4fe11c94e7e2340bc"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a39251b7c838666b4fe11c94e7e2340bc">&#9670;&#160;</a></span>INIT_VERSION_TO_ZERO</h2>
@@ -162,6 +162,57 @@ static int&#160;</td><td class="memItemRight" valign="bottom"><b>compare_semver_
 </div>
 </div>
 <h2 class="groupheader">Function Documentation</h2>
+<a id="a5b09ec1539add7e4070126a280f7418f" name="a5b09ec1539add7e4070126a280f7418f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5b09ec1539add7e4070126a280f7418f">&#9670;&#160;</a></span>compare_semver_Mmp()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">static int compare_semver_Mmp </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="#a3004c9678356945cfe759227bde797ab">semver_t</a> *</td>          <td class="paramname"><span class="paramname"><em>a</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">long int</td>          <td class="paramname"><span class="paramname"><em>M</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">long int</td>          <td class="paramname"><span class="paramname"><em>m</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">long int</td>          <td class="paramname"><span class="paramname"><em>p</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span><span class="mlabel">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Like <a class="el" href="#a4ac74cb8d127c54c7666cc21f0392946">semver_compare</a>, but useful for comparing against static versions without having to create a <a class="el" href="#a3004c9678356945cfe759227bde797ab">semver_t</a> object. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">a</td><td>semver to compare </td></tr>
+    <tr><td class="paramname">M</td><td>major version to compare a against </td></tr>
+    <tr><td class="paramname">m</td><td>minor version to compare a against </td></tr>
+    <tr><td class="paramname">p</td><td>patch version to compare a against </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>semver_compare(a, semver_t{M, m, p}) </dd></dl>
+
+</div>
+</div>
 <a id="a4ac74cb8d127c54c7666cc21f0392946" name="a4ac74cb8d127c54c7666cc21f0392946"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a4ac74cb8d127c54c7666cc21f0392946">&#9670;&#160;</a></span>semver_compare()</h2>
 
