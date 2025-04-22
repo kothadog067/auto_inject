@@ -521,8 +521,8 @@ static void execv_self(ctx_t *ctx, char *pid) {
   args_t args;
   process_get_args(ctx, &args);
   if (ctx->is_error) {
-    debug_println(ctx, "failed populating args");
-    TELEMETRY_INCR(ctx, "inject.error", "reason:execv_self_populate_args");
+    debug_println(ctx, "failed to identify process args");
+    TELEMETRY_INCR(ctx, "inject.error", "reason:failed_to_find_argv");
     return;
   }
   debug_print_args(ctx, &args);

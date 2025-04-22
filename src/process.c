@@ -2,15 +2,18 @@
 #include <dd/proc_pid_maps.h>
 #include <dd/process.h>
 
+// environ is a pointer to the process's environment.
 extern char **environ;
+// environ_bkp is a copy of the process's original environment.
+// Changes to the process environment using e.g. setenv can result in
+// a new environ pointer, meaning we can no longer use it to find argv.
+// We backup the original environment pointer early in the init procedure
+// in order to ensure we can find argv when we need to.
 static char **environ_bkp;
-
-#define BACKUP_ENVIRON(orig, bkp)                                                                  \
-  { bkp = orig; }
 
 void init_process(ctx_t *ctx) {
   (void)ctx;
-  BACKUP_ENVIRON(environ, environ_bkp);
+  environ_bkp = environ;
 }
 
 void process_get_args(ctx_t *ctx, args_t *args) {
