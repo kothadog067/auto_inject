@@ -4,7 +4,7 @@ FROM alpine:3.21
 ARG GO_VER="1.24.0"
 ARG LIBCURL_VER="8.11.1"
 
-RUN apk update && apk add musl-dev gcc make python3 patchelf bash clang18-extra-tools ruff
+RUN apk update && apk add musl-dev gcc make python3 patchelf bash clang18-extra-tools ruff doxygen git
 # for some reason clang-format installation dir is not included in PATH
 ENV PATH="$PATH:/usr/lib/llvm18/bin/"
 ARG TARGETPLATFORM

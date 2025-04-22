@@ -1,3 +1,10 @@
+/** @ingroup modules
+ * @file
+ * @brief [REFACTOR] The memfd module is here purely to support the use of an memfd file
+ *   which contains metadata about the process. This should likely be merged into the 
+ *   process module.
+ */
+
 #pragma once
 
 #define MEMFD_LANGUAGE_DETECT_FILENAME "dd_language_detected"

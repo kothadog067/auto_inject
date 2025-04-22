@@ -1,3 +1,9 @@
+/** @ingroup modules
+ * @file
+ * @brief [REFACTOR] The inject module contains junk that didn't fit elsewhere. It should
+ *   be refactored away.
+ */
+
 #pragma once
 
 #include <unistd.h>

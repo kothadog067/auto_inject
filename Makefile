@@ -14,8 +14,11 @@ build-go:
 
 build: build-container build-c build-go
 
-shell:
+shell: build-container
 	DOCKER_EXTRA_OPTS=-i; $(DOCKER_RUN_I) sh
+
+docs: build-container
+	$(DOCKER_RUN) doxygen
 
 test-c: build-container
 	$(DOCKER_RUN) make -C src test

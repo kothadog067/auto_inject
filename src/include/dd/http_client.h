@@ -1,3 +1,9 @@
+/** @ingroup modules
+ * @file
+ * @brief The http_client module provides an http client, primarily used for
+ *   communication with the agent such as telemetry.
+ */
+
 #pragma once
 
 #include <stdint.h>

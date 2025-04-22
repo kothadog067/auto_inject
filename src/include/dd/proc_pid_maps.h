@@ -1,3 +1,8 @@
+/** @ingroup modules
+ * @file
+ * @brief [REFACTOR] proc_pid_maps should be merged into the process module.
+ */
+
 #pragma once
 
 #include <stdint.h>

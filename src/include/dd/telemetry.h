@@ -1,3 +1,13 @@
+/** @ingroup modules
+ * @file
+ * @brief The telemetry module enables the injector to submit telemetry events to the agent.
+ *   The primary usage should be through the macros \ref TELEMETRY_INCR, \ref TELEMETRY_DISTRIBUTION, and \ref TELEMETRY_TAG.
+ *
+ * <<MORE DETAILED DOCUMENTATION>>
+ */
+
+
+
 #pragma once
 
 #include <dd/inject.h>

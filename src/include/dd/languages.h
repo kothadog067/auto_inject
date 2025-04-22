@@ -1,3 +1,8 @@
+/** @ingroup modules
+ * @file
+ * @brief The languages module contains all the relevent tools to perform language
+ *   detection. 
+ */
 #pragma once
 
 #include <errno.h>

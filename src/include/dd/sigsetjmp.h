@@ -1,3 +1,9 @@
+/** @ingroup modules
+ * @file
+ * @brief [REFACTOR] It's not totally clear where this belongs, but it is not a module.
+ *  It is a workaround for a difference between glibc and musl.
+ *  See: https://stackoverflow.com/a/15310563/29147358
+ */
 #pragma once
 
 // workaround for glibc missing sigsetjmp but musl does
