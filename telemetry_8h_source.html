@@ -91,7 +91,7 @@ $(function(){ initResizable(false); });
 <div class="fragment"><div class="line"><a id="l00001" name="l00001"></a><span class="lineno">    1</span><span class="preprocessor">#pragma once</span></div>
 <div class="line"><a id="l00002" name="l00002"></a><span class="lineno">    2</span> </div>
 <div class="line"><a id="l00003" name="l00003"></a><span class="lineno">    3</span><span class="preprocessor">#include &lt;dd/inject.h&gt;</span></div>
-<div class="line"><a id="l00004" name="l00004"></a><span class="lineno">    4</span><span class="preprocessor">#include &lt;dd/telemetry.h&gt;</span></div>
+<div class="line"><a id="l00004" name="l00004"></a><span class="lineno">    4</span><span class="preprocessor">#include &lt;<a class="code" href="include_2dd_2telemetry_8h.html">dd/telemetry.h</a>&gt;</span></div>
 <div class="line"><a id="l00005" name="l00005"></a><span class="lineno">    5</span> </div>
 <div class="line"><a id="l00006" name="l00006"></a><span class="lineno">    6</span><span class="preprocessor">#include &lt;dd/http_client.h&gt;</span></div>
 <div class="line"><a id="l00007" name="l00007"></a><span class="lineno">    7</span> </div>
@@ -107,7 +107,7 @@ $(function(){ initResizable(false); });
 <div class="foldopen" id="foldopen00017" data-start="{" data-end="};">
 <div class="line"><a id="l00017" name="l00017"></a><span class="lineno"><a class="line" href="structtelemetry__client__t.html">   17</a></span><span class="keyword">typedef</span> <span class="keyword">struct </span>{</div>
 <div class="line"><a id="l00018" name="l00018"></a><span class="lineno">   18</span>  telemetry_status_t status;</div>
-<div class="line"><a id="l00019" name="l00019"></a><span class="lineno">   19</span>  dd_http_client *http_client;</div>
+<div class="line"><a id="l00019" name="l00019"></a><span class="lineno">   19</span>  <a class="code hl_struct" href="structhttp__client__t.html">dd_http_client</a> *http_client;</div>
 <div class="line"><a id="l00020" name="l00020"></a><span class="lineno">   20</span>  <span class="keyword">const</span> <span class="keywordtype">char</span> *base_tags[MAX_BASE_TAGS];  <span class="comment">// NULL terminated array of base tags</span></div>
 <div class="line"><a id="l00021" name="l00021"></a><span class="lineno">   21</span>} <a class="code hl_struct" href="structtelemetry__client__t.html">telemetry_client_t</a>;</div>
 </div>
@@ -119,8 +119,12 @@ $(function(){ initResizable(false); });
 <div class="line"><a id="l00026" name="l00026"></a><span class="lineno">   26</span>} <a class="code hl_struct" href="structcombined__tags__t.html">combined_tags_t</a>;</div>
 </div>
 <div class="line"><a id="l00027" name="l00027"></a><span class="lineno">   27</span> </div>
-<div class="line"><a id="l00028" name="l00028"></a><span class="lineno">   28</span><span class="keywordtype">int</span> telemetry_client_send(ctx_t *ctx, <a class="code hl_struct" href="structtelemetry__client__t.html">telemetry_client_t</a> *client, dd_telemetry_metric metric);</div>
+<div class="line"><a id="l00028" name="l00028"></a><span class="lineno">   28</span><span class="keywordtype">int</span> telemetry_client_send(<a class="code hl_struct" href="structctx__t.html">ctx_t</a> *ctx, <a class="code hl_struct" href="structtelemetry__client__t.html">telemetry_client_t</a> *client, <a class="code hl_struct" href="structdd__telemetry__metric.html">dd_telemetry_metric</a> metric);</div>
+<div class="ttc" id="ainclude_2dd_2telemetry_8h_html"><div class="ttname"><a href="include_2dd_2telemetry_8h.html">telemetry.h</a></div><div class="ttdoc">The telemetry module enables the injector to submit telemetry events to the agent....</div></div>
 <div class="ttc" id="astructcombined__tags__t_html"><div class="ttname"><a href="structcombined__tags__t.html">combined_tags_t</a></div><div class="ttdef"><b>Definition</b> telemetry.h:23</div></div>
+<div class="ttc" id="astructctx__t_html"><div class="ttname"><a href="structctx__t.html">ctx_t</a></div><div class="ttdef"><b>Definition</b> inject.h:35</div></div>
+<div class="ttc" id="astructdd__telemetry__metric_html"><div class="ttname"><a href="structdd__telemetry__metric.html">dd_telemetry_metric</a></div><div class="ttdef"><b>Definition</b> telemetry.h:55</div></div>
+<div class="ttc" id="astructhttp__client__t_html"><div class="ttname"><a href="structhttp__client__t.html">http_client_t</a></div><div class="ttdef"><b>Definition</b> http_client.h:23</div></div>
 <div class="ttc" id="astructtelemetry__client__t_html"><div class="ttname"><a href="structtelemetry__client__t.html">telemetry_client_t</a></div><div class="ttdef"><b>Definition</b> telemetry.h:17</div></div>
 </div><!-- fragment --></div><!-- contents -->
 <!-- start footer part -->

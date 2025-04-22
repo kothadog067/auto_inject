@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['memory_20safety_3a_0',['2. Memory Safety:',['../libinject_8c.html#autotoc_md1',1,'']]]
+  ['error_20handling_3a_0',['3. Error Handling:',['../libinject_8c.html#autotoc_md2',1,'']]]
 ];

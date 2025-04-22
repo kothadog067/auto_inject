@@ -1,4 +1,5 @@
 var searchData=
 [
-  ['buf_5ft_0',['buf_t',['../structbuf__t.html',1,'']]]
+  ['args_0',['args',['../structargs.html',1,'']]],
+  ['auto_5finject_1',['auto_inject',['../index.html',1,'']]]
 ];

@@ -1,7 +1,8 @@
 var searchData=
 [
-  ['handling_3a_0',['3. Error Handling:',['../libinject_8c.html#autotoc_md2',1,'']]],
-  ['http_5fclient_5ft_1',['http_client_t',['../structhttp__client__t.html',1,'']]],
-  ['http_5ftransport_5ftcp_5ft_2',['http_transport_tcp_t',['../structhttp__transport__tcp__t.html',1,'']]],
-  ['http_5ftransport_5fuds_5ft_3',['http_transport_uds_t',['../structhttp__transport__uds__t.html',1,'']]]
+  ['dd_5fhttp_5fclient_5frequest_0',['dd_http_client_request',['../structdd__http__client__request.html',1,'']]],
+  ['dd_5fhttp_5fclient_5fresponse_1',['dd_http_client_response',['../structdd__http__client__response.html',1,'']]],
+  ['dd_5ftelemetry_5fmetric_2',['dd_telemetry_metric',['../structdd__telemetry__metric.html',1,'']]],
+  ['dd_5ftelemetry_5fmetric_5fpoint_3',['dd_telemetry_metric_point',['../structdd__telemetry__metric__point.html',1,'']]],
+  ['dotnet_5fsignature_4',['dotnet_signature',['../structdotnet__signature.html',1,'']]]
 ];
