@@ -138,15 +138,17 @@ static void setup_child_process_std_fds(ctx_t *ctx, int stdout_pipes[2]) {
   }
 
   // If we are not in debug mode, drop STDERR by directing it to /dev/null
-  int devnull_fd = open("/dev/null", O_RDONLY);
-  if (devnull_fd < 0) {
-    ctx_set_errno(ctx);
-    return;
-  }
-  res = dup2(devnull_fd, STDERR_FILENO);
-  if (res < 0) {
-    ctx_set_errno(ctx);
-    return;
+  if (config_log_level() != LOG_DEBUG || config_log_sinks() != LOG_SINK_STDERR) {
+    int devnull_fd = open("/dev/null", O_RDONLY);
+    if (devnull_fd < 0) {
+      ctx_set_errno(ctx);
+      return;
+    }
+    res = dup2(devnull_fd, STDERR_FILENO);
+    if (res < 0) {
+      ctx_set_errno(ctx);
+      return;
+    }
   }
 }
 
