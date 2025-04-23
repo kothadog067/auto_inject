@@ -56,6 +56,7 @@ PHONY_TARGETS := diagnostics all build test list-tests fmt fmt-check
 
 all: test build
 
+.PHONY: $(TEST_BIN)
 $(TEST_BIN): $(TESTS_SRC) $(LIB_SRC)
 	@echo "[i] compiling tests into $@"
 	@gcc -o $@ $^ -ggdb $(CFLAGS) $(DEPFLAGS) $(C_BUILD_OPTIONS)
