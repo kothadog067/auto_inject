@@ -80,7 +80,7 @@ static bool get_agent_url(char *url_buf, size_t url_buf_size) {
   );
 }
 
-static dd_http_client *initialize_http_client() {
+static dd_http_client *initialize_http_client(void) {
   char url_buf[TELEMETRY_URL_BUF_SIZE];
   if (!get_agent_url(url_buf, sizeof(url_buf))) {
     debug_println("failed to get agent URL, the URL buffer is too small");
