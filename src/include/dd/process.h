@@ -2,7 +2,7 @@
 
 #include <dd/inject.h>
 
-void init_process(ctx_t *ctx);
+error init_process();
 
 typedef struct args {
   int argc;
@@ -18,7 +18,7 @@ typedef struct args {
  * @param args points to an args_t instance which will be filled in by process_get_args if it finds
  * argv and argc.
  */
-void process_get_args(ctx_t *ctx, args_t *args);
+error process_get_args(args_t *args);
 
 /**
  * @brief is_environ_original_envp reports whether we have access to the process's original envp
@@ -29,4 +29,4 @@ void process_get_args(ctx_t *ctx, args_t *args);
  * TODO: This should be encapsulated within the process module, and should disappear from
  * the public interface as we move more functionality into the process module.
  */
-int is_environ_original_envp(void);
+int is_environ_original_envp();

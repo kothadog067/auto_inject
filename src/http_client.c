@@ -73,8 +73,7 @@ void http_client_release(dd_http_client *client) {
   free(client);
 }
 
-int http_client_send(
-    ctx_t *ctx,
+error http_client_send(
     dd_http_client *client,
     dd_http_client_request *request,
     dd_http_client_response *response
@@ -114,9 +113,8 @@ int http_client_send(
   }
 
   if (res != CURLE_OK) {
-    ctx_set_error(ctx, curl_easy_strerror(res));
-    return 0;
+    return error_msg(curl_easy_strerror(res));
   }
 
-  return 1;
+  return error_ok;
 }

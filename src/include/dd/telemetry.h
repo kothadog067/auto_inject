@@ -4,14 +4,13 @@
 #include <stdbool.h>
 #include <time.h>
 
-#define TELEMETRY_SEND(cur_ctx, metric_name, metric_type, val, ...)                                \
+#define TELEMETRY_SEND(metric_name, metric_type, val, ...)                                \
   do {                                                                                             \
-    ctx_t sub_ctx = SUB_CTX(cur_ctx);                                                              \
     const char *tags[] = {__VA_ARGS__, NULL};                                                      \
     dd_telemetry_metric_point telemetry_point = {.timestamp = time(NULL), .value = val};           \
     telemetry_send(                                                                                \
-        &sub_ctx, (dd_telemetry_metric                                                             \
-                  ){.name = metric_name,                                                           \
+		   (dd_telemetry_metric){                                                          \
+                    .name = metric_name,                                                           \
                     .type = metric_type,                                                           \
                     .common = true,                                                                \
                     .points = (const dd_telemetry_metric_point *[]){&telemetry_point, NULL},       \
@@ -20,11 +19,11 @@
   } while (0)
 
 #define TELEMETRY_INCR_DEFAULT 1
-#define TELEMETRY_INCR(cur_ctx, metric_name, ...)                                                  \
-  TELEMETRY_SEND(cur_ctx, metric_name, METRIC_TYPE_COUNTER, TELEMETRY_INCR_DEFAULT, __VA_ARGS__)
+#define TELEMETRY_INCR(metric_name, ...)                                                  \
+  TELEMETRY_SEND(metric_name, METRIC_TYPE_COUNTER, TELEMETRY_INCR_DEFAULT, __VA_ARGS__)
 
-#define TELEMETRY_DISTRIBUTION(cur_ctx, metric_name, val, ...)                                     \
-  TELEMETRY_SEND(cur_ctx, metric_name, METRIC_TYPE_DISTRIBUTION, val, __VA_ARGS__)
+#define TELEMETRY_DISTRIBUTION(metric_name, val, ...)                                     \
+  TELEMETRY_SEND(metric_name, METRIC_TYPE_DISTRIBUTION, val, __VA_ARGS__)
 
 #define MAX_TAG_SIZE 256
 
@@ -50,5 +49,5 @@ typedef struct {
   bool common;
 } dd_telemetry_metric;
 
-void telemetry_send(ctx_t *ctx, dd_telemetry_metric metric);
+void telemetry_send(dd_telemetry_metric metric);
 void telemetry_client_release();

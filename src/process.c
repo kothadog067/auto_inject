@@ -11,12 +11,12 @@ extern char **environ;
 // in order to ensure we can find argv when we need to.
 static char **environ_bkp;
 
-void init_process(ctx_t *ctx) {
-  (void)ctx;
+error init_process() {
   environ_bkp = environ;
+  return error_ok;
 }
 
-void process_get_args(ctx_t *ctx, args_t *args) {
+error process_get_args(args_t *args) {
   /**
    * According to the
    *  - kernel source (https://elixir.bootlin.com/linux/v5.19.17/source/fs/binfmt_elf.c#L325)
@@ -45,13 +45,12 @@ void process_get_args(ctx_t *ctx, args_t *args) {
   // indererminate, in which case ERRNO is unchanged In practice the second case shoulnd't happen
   // because the specs requires that ARG_MAX is smaller than 1/4 of the stack size
   if (argc_max_res == -1) {
-    ctx_set_errno(ctx);
-    return;
+    return error_from_errno();
   }
-  read_args(ctx, args, search_ptr, (int)argc_max_res);
+  return read_args(args, search_ptr, (int)argc_max_res);
 }
 
-void read_args(ctx_t *ctx, args_t *args, void **end_of_argv, int argc_max) {
+error read_args(args_t *args, void **end_of_argv, int argc_max) {
   int argv_count = 0;
   void **search_ptr = end_of_argv;
 
@@ -85,14 +84,11 @@ void read_args(ctx_t *ctx, args_t *args, void **end_of_argv, int argc_max) {
   }
   args->argc = *((int *)search_ptr);
   if (argv_count != args->argc) {
-    ctx_set_error(
-        ctx,
-        "Something bad happened while trying to parse argc & argv,\n \
-            argc doesn't agree with the difference between **environ and **search_ptr"
-    );
-    return;
+    return error_msg("Something bad happened while trying to parse argc & argv,\n \
+            argc doesn't agree with the difference between **environ and **search_ptr");
   }
   args->argv = ((char **)search_ptr + 1);
+  return error_ok;
 }
 
 // Checks that original envrion pointer points to the original envp array.

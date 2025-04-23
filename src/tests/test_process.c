@@ -19,10 +19,9 @@ UTEST(args, expected) {
   argc_argv[3] = "another";
 
   // Assert we get the expected values.
-  ctx_t ctx = {0};
   args_t args = {0};
-  read_args(&ctx, &args, (void **)(argc_argv + 3), 100);
-  ASSERT_FALSE_MSG(ctx.is_error, ctx.error);
+  error err = read_args(&args, (void **)(argc_argv + 3), 100);
+  ASSERT_FALSE_MSG(is_error(err), err.msg);
   ASSERT_EQ(3, args.argc);
   ASSERT_EQ((char *)(argc_argv + 1), (char *)args.argv);
 }
@@ -41,10 +40,9 @@ UTEST(args, wrong_argc) {
   argc_argv[3] = "another";
 
   // Assert the reader catches the mistake.
-  ctx_t ctx = {0};
   args_t args = {0};
-  read_args(&ctx, &args, (void **)(argc_argv + 3), 100);
-  ASSERT_TRUE_MSG(ctx.is_error, "expected read_args to fail with an error, but got none.");
+  error err =read_args(&args, (void **)(argc_argv + 3), 100);
+  ASSERT_TRUE_MSG(is_error(err), "expected read_args to fail with an error, but got none.");
 }
 
 UTEST(args, badlayout) {
@@ -58,10 +56,9 @@ UTEST(args, badlayout) {
   argc_argv[3] = "another";
 
   // Assert the reader catches the mistake.
-  ctx_t ctx = {0};
   args_t args = {0};
-  read_args(&ctx, &args, (void **)(argc_argv + 3), 100);
-  ASSERT_TRUE_MSG(ctx.is_error, "expected read_args to fail with an error, but got none.");
+  error err = read_args(&args, (void **)(argc_argv + 3), 100);
+  ASSERT_TRUE_MSG(is_error(err), "expected read_args to fail with an error, but got none.");
 }
 
 UTEST(args, unfortunate_layout) {
@@ -87,11 +84,10 @@ UTEST(args, unfortunate_layout) {
   argc_argv[7] = "another";
 
   // Assert we get the expected values.
-  ctx_t ctx = {0};
   args_t args = {0};
-  read_args(&ctx, &args, (void **)(argc_argv + 7), 100);
+  error err = read_args(&args, (void **)(argc_argv + 7), 100);
   // In reality, this location was not correct, but the layout validated.
-  ASSERT_FALSE_MSG(ctx.is_error, ctx.error);
+  ASSERT_FALSE_MSG(is_error(err), err.msg);
   ASSERT_EQ(7, args.argc);
   ASSERT_EQ((char *)(argc_argv + 1), (char *)args.argv);
 }
