@@ -3,10 +3,9 @@
 
 #include <dd/configuration.h>
 #include <dd/log.h>
+#include "../configuration.h"
 #include "test.h"
 #include "utils.h"
-#include "../configuration.h"
-
 
 #include <fcntl.h>
 #include <stdarg.h>
@@ -75,22 +74,22 @@ void set_config(log_level level, log_sink sinks) {
 // Test fixtures
 //
 struct logging {
-    char c;
+  char c;
 };
 
 UTEST_F_SETUP(logging) {
-    (void)utest_result;  // suppress unused warning
-    (void)utest_fixture;  // suppress unused warning
-    platform_init();
+  (void)utest_result;   // suppress unused warning
+  (void)utest_fixture;  // suppress unused warning
+  platform_init();
 }
 
 UTEST_F_TEARDOWN(logging) {
-    (void)utest_result;  // suppress unused warning
-    (void)utest_fixture;  // suppress unused warning
-    unsetenv(LOG_LEVEL_ENV);
-    unsetenv(LOG_SINKS_ENV);
-    unsetenv(LOG_SYSLOG_IDENT_ENV);
-    unsetenv(IS_DEBUG_ENV);
+  (void)utest_result;   // suppress unused warning
+  (void)utest_fixture;  // suppress unused warning
+  unsetenv(LOG_LEVEL_ENV);
+  unsetenv(LOG_SINKS_ENV);
+  unsetenv(LOG_SYSLOG_IDENT_ENV);
+  unsetenv(IS_DEBUG_ENV);
 }
 
 // ----------------------------
@@ -98,8 +97,8 @@ UTEST_F_TEARDOWN(logging) {
 // ----------------------------
 
 UTEST_F(logging, writes_to_stdout) {
-    (void)utest_result;  // suppress unused warning
-    (void)utest_fixture;  // suppress unused warning
+  (void)utest_result;   // suppress unused warning
+  (void)utest_fixture;  // suppress unused warning
   set_config(LOG_INFO, LOG_SINK_STDOUT);
 
   const char *temp_path = "stdout_capture.txt";
@@ -118,8 +117,8 @@ UTEST_F(logging, writes_to_stdout) {
 }
 
 UTEST_F(logging, writes_to_stderr) {
-    (void)utest_result;  // suppress unused warning
-    (void)utest_fixture;  // suppress unused warning
+  (void)utest_result;   // suppress unused warning
+  (void)utest_fixture;  // suppress unused warning
   set_config(LOG_ERR, LOG_SINK_STDERR);
 
   const char *temp_path = "stderr_capture.txt";
@@ -137,8 +136,8 @@ UTEST_F(logging, writes_to_stderr) {
 }
 
 UTEST_F(logging, respects_log_level) {
-    (void)utest_result;  // suppress unused warning
-    (void)utest_fixture;  // suppress unused warning
+  (void)utest_result;   // suppress unused warning
+  (void)utest_fixture;  // suppress unused warning
   set_config(LOG_WARNING, LOG_SINK_STDOUT);
 
   const char *temp_path = "log_level.txt";
@@ -156,8 +155,8 @@ UTEST_F(logging, respects_log_level) {
 }
 
 UTEST_F(logging, sends_to_syslog) {
-    (void)utest_result;  // suppress unused warning
-    (void)utest_fixture;  // suppress unused warning
+  (void)utest_result;   // suppress unused warning
+  (void)utest_fixture;  // suppress unused warning
   set_config(LOG_INFO, LOG_SINK_SYSLOG);
 
   DD_LOG_INFO("disk usage at %d%%", 95);

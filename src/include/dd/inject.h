@@ -7,9 +7,7 @@
 #define ARRAY_LENGTH(a) (sizeof(a) / sizeof(a[0]))
 
 #define debug_print_pre(...)                                                                       \
-  {                                                                                                \
-    debug_print("[datadog_preload_hook][%d] ", getpid());                                          \
-  }
+  { debug_print("[datadog_preload_hook][%d] ", getpid()); }
 
 #define debug_print(...)                                                                           \
   {                                                                                                \

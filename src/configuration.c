@@ -1,14 +1,13 @@
 // need to add copyright header!
 #define _GNU_SOURCE
+#include "configuration.h"
 #include <dd/configuration.h>
 #include <dd/log_types.h>
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
-#include "configuration.h"
 #include "envar.h"
-
 
 // Setters used by init to configure the global config object.
 static void set_is_enabled();
@@ -35,7 +34,7 @@ config cfg;
 
 void config_init() {
   set_is_enabled();
-  set_telemetry_is_enabled();  
+  set_telemetry_is_enabled();
   set_log_level();
   set_log_sinks();
   set_log_syslog_ident();
