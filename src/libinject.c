@@ -55,9 +55,9 @@
 #include <dd/inject.h>
 #include <dd/memfd.h>
 #include <dd/proc_pid_maps.h>
+#include <dd/process.h>
 #include <dd/sigsetjmp.h>
-
-#include "dd/telemetry.h"
+#include <dd/telemetry.h>
 
 #include "lang/dotnet/dotnet.h"
 #include "lang/jvm/jvm.h"
@@ -79,9 +79,6 @@
 #define PROC_FS_EXE "/proc/self/exe"
 char main_exec_path[PATH_MAX];
 
-#define BACKUP_ENVIRON(orig, bkp)                                                                  \
-  { bkp = orig; }
-
 // clang-format off
 const language_operations *languages[] = {
     &python_operations,
@@ -92,22 +89,6 @@ const language_operations *languages[] = {
     &dotnet_operations // as dotnet is the slowest, let's keep it last :)
 };
 // clang-format on
-
-extern char **environ;
-char **environ_bkp;
-
-typedef struct args {
-  size_t argc;
-  char **argv;
-  char **envp;
-} args_t;
-
-args_t ctx_args = {0};
-
-void ctx_set_errno(ctx_t *ctx) {
-  ctx->is_error = 1;
-  ctx->error = strerror(errno);
-}
 
 void populate_main_exec_path(ctx_t *ctx) {
   // Read the executable path
@@ -123,90 +104,9 @@ void populate_main_exec_path(ctx_t *ctx) {
   main_exec_path[len] = '\0';
 }
 
-// Checks that original envrion pointer points to the original envp array.
-//
-// This arrays is at the base of the stack, so we compare the current frame pointer with the value
-// of environ. If environ is at a higher adress than the frame pointer, within 8Mib (the default
-// stack size) we consider that it is very likely the original one.
-//
-// In practice, if the env variables are changed, a new env char is allocated, and the heap is
-// placed at a lower adress than the stacks.
-static int is_environ_original_envp(void) {
-  memory_region_t stack = {.low = 0, .high = 0, .name = "[stack]"};
-
-  // get stack memory region from /proc/self/maps
-  // check if environ is in that area (=original environ)
-  // or if it's outisde (=environ was modified and reallocated on the heap)
-  if (populate_regions_from_self_maps(&stack)) {
-    return (uintptr_t)environ_bkp >= stack.low && (uintptr_t)environ_bkp <= stack.high;
-  }
-  return 0;
-}
-
-static void populate_args(ctx_t *ctx) {
-  /**
-   * According to the
-   *  - kernel source (https://elixir.bootlin.com/linux/v5.19.17/source/fs/binfmt_elf.c#L325)
-   *  - musl (https://elixir.bootlin.com/musl/v1.2.5/source/src/env/__libc_start_main.c#L75)
-   *  - glibc (https://elixir.bootlin.com/glibc/glibc-2.40.9000/source/sysdeps/x86_64/start.S#L46)
-   *
-   * argc, argv, and envp have the following layout:
-   *
-   *  ??                ????
-   *  sp                argc   // a small number (under ARG_MAX)
-   *  sp + 1            argv
-   *  sp + 1 + argc     NULL (0)
-   *  sp + 1 + argc + 1 envp
-   *
-   * We have a pointer to envp (extern char** envp) so all we're left to do is trace back:
-   *
-   */
-
-  // we want search_ptr to point to the latest char* in argv, it is guarenteed to have at least one
-  // ptr in argv to represent the executed file.
-  size_t **search_ptr = (size_t **)environ_bkp - 2;
-
-  ssize_t argc_max_res = sysconf(_SC_ARG_MAX);
-  // According to https://man7.org/linux/man-pages/man3/sysconf.3.html#RETURN_VALUE this happens in
-  // two cases Either there is an error, in which case ERRNO is non zero Or if the limit is
-  // indererminate, in which case ERRNO is unchanged In practice the second case shoulnd't happen
-  // because the specs requires that ARG_MAX is smaller than 1/4 of the stack size
-  if (argc_max_res == -1) {
-    ctx_set_errno(ctx);
-    return;
-  }
-  size_t argc_max = argc_max_res;
-
-  size_t argv_count = 0;
-
-  /**
-   * We are tracing back `argv` (an array of `char*`) all the way back to `argc`.
-   * To ensure we don't accidentally trace too far, we limit it to known values:
-   * `(size_t)*(search_ptr)` should eventually point to `argc`,
-   * so we make sure that at any given point, the value we get after dereferencing the
-   * pointer is below the maximum argument count the system supports (`_SC_ARG_MAX`).
-   * We also ensure that the number of pointers in the array is less than the maximum supported
-   * argument count.
-   */
-  while ((size_t) * (search_ptr) > argc_max && argv_count < argc_max) {
-    search_ptr--;
-    argv_count++;
-  }
-  ctx_args.argc = *((int *)search_ptr);
-  if ((size_t)argv_count != ctx_args.argc) {
-    ctx_set_error(
-        ctx,
-        "Something bad happened while trying to parse argc & argv,\n \
-            argc doesn't agree with the difference between **environ and **search_ptr"
-    );
-    return;
-  }
-  ctx_args.argv = ((char **)search_ptr + 1);
-}
-
-static void debug_print_args(ctx_t *ctx) {
-  for (size_t i = 0; i < ctx_args.argc; i++) {
-    debug_println(ctx, "argv[%lu]: '%s'\n", i, ctx_args.argv[i]);
+static void debug_print_args(ctx_t *ctx, args_t *args) {
+  for (int i = 0; i < args->argc; i++) {
+    debug_println(ctx, "argv[%d]: '%s'\n", i, args->argv[i]);
   }
 }
 
@@ -320,7 +220,7 @@ static void read_to_end(int reader_fd, buf_t *process_out) {
       // Either we received an error while reading or we hit EOF
       break;
     }
-    buf_len += bytes_read;
+    buf_len += (size_t)bytes_read;  // safe cast, bytes_read > 0
     if (buf_capacity == buf_len) {
       // We have reached max capacity
       break;
@@ -618,18 +518,19 @@ static int parse_and_set_envs(ctx_t *ctx, buf_t buf) {
 static void execv_self(ctx_t *ctx, char *pid) {
   debug_println(ctx, "re-exec required");
 
-  populate_args(ctx);
+  args_t args;
+  process_get_args(ctx, &args);
   if (ctx->is_error) {
-    debug_println(ctx, "failed populating args");
-    TELEMETRY_INCR(ctx, "inject.error", "reason:execv_self_populate_args");
+    debug_println(ctx, "failed to identify process args");
+    TELEMETRY_INCR(ctx, "inject.error", "reason:failed_to_find_argv");
     return;
   }
-  debug_print_args(ctx);
+  debug_print_args(ctx, &args);
 
   setenv(DD_FORCE_EXECV_ENVAR, pid, 1);
 
   // Run the rexec
-  execv(main_exec_path, ctx_args.argv);
+  execv(main_exec_path, args.argv);
 
   // If execv returns, there was an error
   ctx_set_error(ctx, "returned from execv re-execution");
@@ -649,8 +550,6 @@ static void __attribute__((constructor)) init_datadog(void) {
   ctx_t main_ctx = {.is_debug = 0, .is_error = 0, .error = NULL};
   ctx_t *ctx = &main_ctx;
 
-  BACKUP_ENVIRON(environ, environ_bkp);
-
   ctx->is_debug = is_debug();
   populate_main_exec_path(ctx);
   debug_println(ctx, "injector version: '%s'", INJECT_VERSION);
@@ -666,6 +565,13 @@ static void __attribute__((constructor)) init_datadog(void) {
   if (!injection_safe(ctx)) {
     debug_println(ctx, "injection is unsafe, aborting");
     return;
+  }
+
+  init_process(ctx);
+  if (ctx->is_error) {
+    debug_print(ctx, "failed to initialize process module: ");
+    debug_println(ctx, "%s", ctx->error ? ctx->error : "error is missing");
+    goto cleanup;
   }
 
   // If we have to re-execute with execv, then we set this variable
