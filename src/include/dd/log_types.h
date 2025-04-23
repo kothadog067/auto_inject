@@ -37,7 +37,7 @@ typedef unsigned int log_sink;
 #define LOG_SINKS_ENV "DD_APM_LOG_SINKS"
 #define LOG_LEVEL_ENV "DD_APM_LOG_LEVEL"
 
-#define LOG_SINK_PATH "DD_APM_INSTRUMENTATION_OUTPUT_PATHS"
+#define LOG_SINK_PATH_ENV "DD_APM_INSTRUMENTATION_OUTPUT_PATHS"
 
 typedef size_t log_level;
 
@@ -47,7 +47,7 @@ typedef size_t log_level;
  * @param level The log level to convert.
  * @return const char* The string representation of the log level.
  */
-const char *log_levelo_string(log_level level);
+const char *log_level_to_string(log_level level);
 
 /**
  * @brief Convert a string to a log level.

@@ -63,7 +63,7 @@ const char *config_log_syslog_ident() {
 /**
  * @brief Set the log sinks object
  *
- * if LOG_SINK_PATH is set we will use it.
+ * if LOG_SINK_PATH_ENV is set we will use it.
  * Otherwise we will use LOG_SINKS_ENV - which supports multiple sinks using bitwise flags.
  *
  */
@@ -85,7 +85,7 @@ static void set_log_sinks() {
 
   // next if they didn't set or it's corrupted (UNKNOWN) we'll try to pickup from the fallback
   //
-  GET_ENVAR_STRING_OR_DEFAULT(log_output_path_compat, LOG_SINK_PATH, NULL);
+  GET_ENVAR_STRING_OR_DEFAULT(log_output_path_compat, LOG_SINK_PATH_ENV, NULL);
   if (log_output_path_compat) {
     sinks = log_sink_from_environment_variable(log_output_path_compat);
     return;

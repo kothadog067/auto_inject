@@ -6,7 +6,7 @@
 #include <string.h>
 #include <strings.h>
 
-const char *log_levelo_string(log_level level) {
+const char *log_level_to_string(log_level level) {
   switch (level) {
     case LOG_ERR:
       return "ERROR";
