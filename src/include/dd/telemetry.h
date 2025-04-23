@@ -4,25 +4,23 @@
 #include <stdbool.h>
 #include <time.h>
 
-#define TELEMETRY_SEND(metric_name, metric_type, val, ...)                                \
+#define TELEMETRY_SEND(metric_name, metric_type, val, ...)                                         \
   do {                                                                                             \
     const char *tags[] = {__VA_ARGS__, NULL};                                                      \
     dd_telemetry_metric_point telemetry_point = {.timestamp = time(NULL), .value = val};           \
-    telemetry_send(                                                                                \
-		   (dd_telemetry_metric){                                                          \
-                    .name = metric_name,                                                           \
-                    .type = metric_type,                                                           \
-                    .common = true,                                                                \
-                    .points = (const dd_telemetry_metric_point *[]){&telemetry_point, NULL},       \
-                    .tags = tags}                                                                  \
-    );                                                                                             \
+    telemetry_send((dd_telemetry_metric                                                            \
+    ){.name = metric_name,                                                                         \
+      .type = metric_type,                                                                         \
+      .common = true,                                                                              \
+      .points = (const dd_telemetry_metric_point *[]){&telemetry_point, NULL},                     \
+      .tags = tags});                                                                              \
   } while (0)
 
 #define TELEMETRY_INCR_DEFAULT 1
-#define TELEMETRY_INCR(metric_name, ...)                                                  \
+#define TELEMETRY_INCR(metric_name, ...)                                                           \
   TELEMETRY_SEND(metric_name, METRIC_TYPE_COUNTER, TELEMETRY_INCR_DEFAULT, __VA_ARGS__)
 
-#define TELEMETRY_DISTRIBUTION(metric_name, val, ...)                                     \
+#define TELEMETRY_DISTRIBUTION(metric_name, val, ...)                                              \
   TELEMETRY_SEND(metric_name, METRIC_TYPE_DISTRIBUTION, val, __VA_ARGS__)
 
 #define MAX_TAG_SIZE 256

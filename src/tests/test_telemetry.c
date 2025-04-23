@@ -26,13 +26,12 @@ UTEST(telemetry, counter) {
   dd_telemetry_metric_point telemetry_point = {.timestamp = 1744364680, .value = 1};
   const char *tags[] = {"tag1:bim", "tag2:bam", NULL};
   telemetry_client_send(
-      &client,
-      (dd_telemetry_metric
-      ){.name = "my_counter_metric",
-        .type = METRIC_TYPE_COUNTER,
-        .common = true,
-        .points = (const dd_telemetry_metric_point *[]){&telemetry_point, NULL},
-        .tags = tags}
+      &client, (dd_telemetry_metric
+               ){.name = "my_counter_metric",
+                 .type = METRIC_TYPE_COUNTER,
+                 .common = true,
+                 .points = (const dd_telemetry_metric_point *[]){&telemetry_point, NULL},
+                 .tags = tags}
   );
 
   http_server_stop_thread();
@@ -89,13 +88,12 @@ UTEST(telemetry, distribution) {
   dd_telemetry_metric_point telemetry_point = {.timestamp = 1744364680, .value = 6.42};
   const char *tags[] = {"tag1:bim", "tag2:bam", NULL};
   telemetry_client_send(
-      &client,
-      (dd_telemetry_metric
-      ){.name = "my_distribution_metric",
-        .type = METRIC_TYPE_DISTRIBUTION,
-        .common = true,
-        .points = (const dd_telemetry_metric_point *[]){&telemetry_point, NULL},
-        .tags = tags}
+      &client, (dd_telemetry_metric
+               ){.name = "my_distribution_metric",
+                 .type = METRIC_TYPE_DISTRIBUTION,
+                 .common = true,
+                 .points = (const dd_telemetry_metric_point *[]){&telemetry_point, NULL},
+                 .tags = tags}
   );
 
   http_server_stop_thread();

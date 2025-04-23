@@ -1,9 +1,9 @@
 #pragma once
 
 #include <errno.h>
+#include <stdbool.h>
 #include <string.h>
 #include <unistd.h>
-#include <stdbool.h>
 
 #define ARRAY_LENGTH(a) (sizeof(a) / sizeof(a[0]))
 
@@ -30,7 +30,7 @@
  *   a non-error value.
  */
 typedef struct error {
-  const char *msg; // a message describing the error
+  const char *msg;  // a message describing the error
 } error;
 
 /**
@@ -38,9 +38,9 @@ typedef struct error {
  *   if errno == 0 (no error), then is_error() will return false for the
  *   error.
  */
-static inline error error_from_errno(void)  {
-  return (error) {
-    .msg = strerror(errno),
+static inline error error_from_errno(void) {
+  return (error){
+      .msg = strerror(errno),
   };
 }
 
@@ -49,8 +49,8 @@ static inline error error_from_errno(void)  {
  *   be a static string, as error messages are not freed.
  */
 static inline error error_msg(const char *msg) {
-  return (error) {
-    .msg = msg,
+  return (error){
+      .msg = msg,
   };
 }
 
@@ -69,4 +69,3 @@ static inline bool is_error(error err) {
  *  type.
  */
 #define error_ok (error){0};
-

@@ -41,7 +41,7 @@ UTEST(args, wrong_argc) {
 
   // Assert the reader catches the mistake.
   args_t args = {0};
-  error err =read_args(&args, (void **)(argc_argv + 3), 100);
+  error err = read_args(&args, (void **)(argc_argv + 3), 100);
   ASSERT_TRUE_MSG(is_error(err), "expected read_args to fail with an error, but got none.");
 }
 

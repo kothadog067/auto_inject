@@ -266,10 +266,10 @@ static error spawn_do_parent(buf_t *process_out, int pipes[2], pid_t child_pid) 
       // inject process.
       if (exit_status == PROCESS_CMD_TIMEOUT_EXIT_CODE_OUTPUT_NOT_WRITTEN) {
         TELEMETRY_INCR("inject.error", "reason:process_inject_process_timeout");
-	return error_msg("inject process timeout");
+        return error_msg("inject process timeout");
       } else if (exit_status == PROCESS_CMD_TIMEOUT_EXIT_CODE_OUTPUT_WRITTEN) {
-	// We timed out, but the output was successfully written. No error.
-	return error_ok;
+        // We timed out, but the output was successfully written. No error.
+        return error_ok;
       }
       TELEMETRY_TAG(tag_reason, "reason:process_exit_%d", exit_status);
       TELEMETRY_INCR("inject.error", tag_reason);

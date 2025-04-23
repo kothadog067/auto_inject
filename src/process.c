@@ -84,8 +84,10 @@ error read_args(args_t *args, void **end_of_argv, int argc_max) {
   }
   args->argc = *((int *)search_ptr);
   if (argv_count != args->argc) {
-    return error_msg("Something bad happened while trying to parse argc & argv,\n \
-            argc doesn't agree with the difference between **environ and **search_ptr");
+    return error_msg(
+        "Something bad happened while trying to parse argc & argv,\n \
+            argc doesn't agree with the difference between **environ and **search_ptr"
+    );
   }
   args->argv = ((char **)search_ptr + 1);
   return error_ok;
