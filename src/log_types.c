@@ -36,11 +36,11 @@ log_level log_level_from_string(const char *level) {
 }
 
 log_sink log_sink_from_string(const char *sink) {
-  if (strncasecmp(sink, "stdout", 6) == 0) {
+  if (strncasecmp(sink, "stdout", 6) == 0 && sink[6] == '\0') {
     return LOG_SINK_STDOUT;
-  } else if (strncasecmp(sink, "stderr", 6) == 0) {
+  } else if (strncasecmp(sink, "stderr", 6) == 0 && sink[6] == '\0') {
     return LOG_SINK_STDERR;
-  } else if (strncasecmp(sink, "syslog", 6) == 0) {
+  } else if (strncasecmp(sink, "syslog", 6) == 0 && sink[6] == '\0') {
     return LOG_SINK_SYSLOG;
   } else {
     return LOG_SINK_TYPE_UNKNOWN;  // unknown

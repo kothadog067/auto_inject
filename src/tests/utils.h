@@ -17,3 +17,9 @@
   do {                                                                                             \
     setenv(LOG_LEVEL_ENV, log_levelo_string(level), 1);                                            \
   } while (0)
+
+#define SUPRESS_UNUSED_WARNING()                                                                   \
+  do {                                                                                             \
+    (void)utest_result;  /* suppress unused warning */                                             \
+    (void)utest_fixture; /* suppress unused warning */                                             \
+  } while (0)

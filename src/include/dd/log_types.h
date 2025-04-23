@@ -72,3 +72,11 @@ log_sink log_sink_from_environment_variable(const char *envar_sinks);
  * @return const char* The string representation of the log sink.
  */
 const char *log_sink_to_string(log_sink sink);
+
+/**
+ * @brief Convert a string to a log sink.
+ *
+ * @param sink The string representation of the log sink.
+ * @return log_sink The corresponding log sink.
+ */
+log_sink log_sink_from_string(const char *sink);

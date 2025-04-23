@@ -14,6 +14,7 @@
 #include <string.h>
 #include <syslog.h>
 #include <unistd.h>
+
 // ----------------------------
 // Helpers for stdio capture
 // ----------------------------
@@ -78,14 +79,12 @@ struct logging {
 };
 
 UTEST_F_SETUP(logging) {
-  (void)utest_result;   // suppress unused warning
-  (void)utest_fixture;  // suppress unused warning
+  SUPRESS_UNUSED_WARNING();
   platform_init();
 }
 
 UTEST_F_TEARDOWN(logging) {
-  (void)utest_result;   // suppress unused warning
-  (void)utest_fixture;  // suppress unused warning
+  SUPRESS_UNUSED_WARNING();
   unsetenv(LOG_LEVEL_ENV);
   unsetenv(LOG_SINKS_ENV);
   unsetenv(LOG_SYSLOG_IDENT_ENV);
@@ -97,8 +96,7 @@ UTEST_F_TEARDOWN(logging) {
 // ----------------------------
 
 UTEST_F(logging, writes_to_stdout) {
-  (void)utest_result;   // suppress unused warning
-  (void)utest_fixture;  // suppress unused warning
+  SUPRESS_UNUSED_WARNING();
   set_config(LOG_INFO, LOG_SINK_STDOUT);
 
   const char *temp_path = "stdout_capture.txt";
@@ -117,8 +115,7 @@ UTEST_F(logging, writes_to_stdout) {
 }
 
 UTEST_F(logging, writes_to_stderr) {
-  (void)utest_result;   // suppress unused warning
-  (void)utest_fixture;  // suppress unused warning
+  SUPRESS_UNUSED_WARNING();
   set_config(LOG_ERR, LOG_SINK_STDERR);
 
   const char *temp_path = "stderr_capture.txt";
@@ -136,8 +133,7 @@ UTEST_F(logging, writes_to_stderr) {
 }
 
 UTEST_F(logging, respects_log_level) {
-  (void)utest_result;   // suppress unused warning
-  (void)utest_fixture;  // suppress unused warning
+  SUPRESS_UNUSED_WARNING();
   set_config(LOG_WARNING, LOG_SINK_STDOUT);
 
   const char *temp_path = "log_level.txt";
@@ -155,12 +151,22 @@ UTEST_F(logging, respects_log_level) {
 }
 
 UTEST_F(logging, sends_to_syslog) {
-  (void)utest_result;   // suppress unused warning
-  (void)utest_fixture;  // suppress unused warning
+  SUPRESS_UNUSED_WARNING();
   set_config(LOG_INFO, LOG_SINK_SYSLOG);
 
   DD_LOG_INFO("disk usage at %d%%", 95);
 
   ASSERT_EQ(last_syslog_priority, (int)LOG_INFO);
   ASSERT_TRUE(strstr(last_syslog_buf, "disk usage at 95%") != NULL);
+}
+
+UTEST_F(logging, sinks_from_string) {
+  SUPRESS_UNUSED_WARNING();
+  log_sink s;
+
+  s = log_sink_from_string("stdout");
+  ASSERT_EQ(LOG_SINK_STDOUT, (int)s);
+
+  s = log_sink_from_string("stdoutgarbage");
+  ASSERT_EQ(LOG_SINK_TYPE_UNKNOWN, (int)s);  // <- It thinks this should be LOG_SINK_STDOUT
 }
