@@ -2,7 +2,7 @@
 #include "test.h"
 #include "utils.h"
 
-#include <dd/config.h>
+#include <dd/configuration.h>
 
 UTEST(config, parse_correct_log_level) {
   SET_LOG_LEVEL(LOG_INFO);

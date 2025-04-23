@@ -2,7 +2,6 @@
 
 #include <curl/curl.h>
 #include <dd/configuration.h>
-#include <dd/config.h>
 #include <dd/log.h>
 #include <stdlib.h>
 #include <string.h>

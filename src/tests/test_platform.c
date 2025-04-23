@@ -1,7 +1,7 @@
 #define _GNU_SOURCE
 #define RUNNING_TESTS
 
-#include <dd/config.h>
+#include <dd/configuration.h>
 #include <dd/log.h>
 #include "test.h"
 #include "utils.h"

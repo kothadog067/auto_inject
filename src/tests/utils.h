@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include <dd/config.h>
+#include <dd/configuration.h>
 #include <stdio.h>
 #include <stdlib.h>
 

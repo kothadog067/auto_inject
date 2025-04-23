@@ -1,6 +1,6 @@
 #pragma once
 
-#include <dd/config.h>
+#include <dd/configuration.h>
 #include <dd/log_types.h>
 #include <dd/platform.h>
 #include <stdbool.h>

@@ -127,28 +127,6 @@ UTEST(envar, get_envar_uint_or_default) {
   // EXPECT_EQ(x, (char)123);
 }
 
-UTEST(configuration, is_debug) {
-  // true
-  setenv("DD_APM_INSTRUMENTATION_DEBUG", "true", 1);
-  config_init();
-  EXPECT_TRUE(config_is_debug());
-
-  // false
-  setenv("DD_APM_INSTRUMENTATION_DEBUG", "false", 1);
-  config_init();
-  EXPECT_FALSE(config_is_debug());
-
-  // invalid
-  setenv("DD_APM_INSTRUMENTATION_DEBUG", "invalid", 1);
-  config_init();
-  EXPECT_FALSE(config_is_debug());
-
-  // unset
-  unsetenv("DD_APM_INSTRUMENTATION_DEBUG");
-  config_init();
-  EXPECT_FALSE(config_is_debug());
-}
-
 UTEST(configuration, is_enabled) {
   // true
   setenv("DD_INSTRUMENT_SERVICE_WITH_APM", "true", 1);

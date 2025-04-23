@@ -1,12 +1,12 @@
 #define _GNU_SOURCE
 #define RUNNING_TESTS
 
-#include <dd/config.h>
+#include <dd/configuration.h>
 #include <dd/log.h>
 #include "test.h"
 #include "utils.h"
+#include "../configuration.h"
 
-#include "../config.h"
 
 #include <fcntl.h>
 #include <stdarg.h>
@@ -28,8 +28,8 @@ char *read_file_to_string(const char *path) {
   long size = ftell(f);
   rewind(f);
 
-  char *buf = malloc(size + 1);
-  fread(buf, 1, size, f);
+  char *buf = malloc((size_t)(size + 1));
+  fread(buf, 1, (size_t)size, f);
   buf[size] = '\0';
 
   fclose(f);
