@@ -1,7 +1,7 @@
 #pragma once
 
-#include <string.h>
 #include <errno.h>
+#include <string.h>
 #include <unistd.h>
 
 #define ARRAY_LENGTH(a) (sizeof(a) / sizeof(a[0]))
