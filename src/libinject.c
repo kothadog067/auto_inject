@@ -94,8 +94,9 @@ error populate_main_exec_path() {
   // Read the executable path
   ssize_t len = readlink(PROC_FS_EXE, main_exec_path, sizeof(main_exec_path) - 1);
   if (len == -1) {
+    error err = error_from_errno();
     debug_println("could not read " PROC_FS_EXE);
-    return error_from_errno();
+    return err;
   } else if (len == 0) {
     return error_msg("the path of the current executable is of length zero");
   }
