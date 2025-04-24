@@ -6,7 +6,7 @@
 
 UTEST(config, parse_correct_log_level) {
   setenv(LOG_LEVEL_ENV, log_level_to_string(LOG_INFO), 1);
-  
+
   config_init();
   ASSERT_EQ(config_log_level(), (size_t)LOG_INFO);
 }

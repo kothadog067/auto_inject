@@ -80,7 +80,7 @@ log_sink log_sink_from_string(const char *sink) {
 
   if (STRNCASECMPNULL(sink, "syslog")) {
     return LOG_SINK_SYSLOG;
-  } 
+  }
 
   return LOG_SINK_TYPE_UNKNOWN;  // unknown
 }

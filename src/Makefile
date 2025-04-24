@@ -7,7 +7,8 @@ SO_FILENAME := launcher.preload.so
 INJECT_VERSION ?= unknown
 INSTALL_PATH := $(if $(INSTALL_PATH),$(INSTALL_PATH),"/opt/datadog-packages/datadog-apm-inject/$(INJECT_VERSION)")
 LOG_SYSLOG_IDENT ?= datadog_preload_hook
-C_BUILD_OPTIONS := $(if $(C_BUILD_OPTIONS), $(C_BUILD_OPTIONS) , "-DINSTALL_PATH=\"$(INSTALL_PATH)\"" "-DINJECT_VERSION=\"$(INJECT_VERSION)\"" "-DLOG_SYSLOG_IDENT=\"$(LOG_SYSLOG_IDENT)\"")
+TESTS_TEMP_DIR ?= $(shell pwd)/test-temp/
+C_BUILD_OPTIONS := $(if $(C_BUILD_OPTIONS), $(C_BUILD_OPTIONS) , "-DINSTALL_PATH=\"$(INSTALL_PATH)\"" "-DINJECT_VERSION=\"$(INJECT_VERSION)\"" "-DLOG_SYSLOG_IDENT=\"$(LOG_SYSLOG_IDENT)\"" "-DTESTS_TEMP_DIR=\"$(TESTS_TEMP_DIR)\"")
 
 INCLUDE_PATH := $(shell pwd)/include/
 UNAME_S := $(shell uname -s)
@@ -63,6 +64,7 @@ $(TEST_BIN): $(TESTS_SRC) $(LIB_SRC)
 	@gcc -o $@ $^ -ggdb $(CFLAGS) $(DEPFLAGS) $(C_BUILD_OPTIONS)
 
 test: $(TEST_BIN)
+	mkdir -p $(TESTS_TEMP_DIR)
 	@echo "Running tests"
 ifneq ($(TEST_FILTER),)
 	@./$< --filter=$(TEST_FILTER)
@@ -94,6 +96,7 @@ endif
 clean:
 	@rm -rf ./$(SO_FILENAME)
 	@rm -rf $(TEST_BIN)
+	@rm -rf $(TESTS_TEMP_DIR)
 	@echo [i] done cleaning
 
 install:

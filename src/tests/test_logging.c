@@ -39,7 +39,9 @@ char *read_file_to_string(const char *path) {
 #define REDIRECT_STDIO_TO(path, stream, orig_fd)                                                   \
   do {                                                                                             \
     orig_fd = dup(fileno(stream));                                                                 \
-    freopen(path, "w", stream);                                                                    \
+    char *tmp_path = malloc(strlen(TESTS_TEMP_DIR) + strlen(path) + 2);                            \
+    sprintf(tmp_path, "%s/%s", TESTS_TEMP_DIR, path);                                              \
+    freopen(tmp_path, "w", stream);                                                                \
   } while (0)
 
 #define RESTORE_STDIO_FROM(orig_fd, stream)                                                        \
@@ -170,7 +172,6 @@ UTEST_F(logging, sinks_from_string) {
   ASSERT_EQ(LOG_SINK_TYPE_UNKNOWN, (int)s);  // <- It thinks this should be LOG_SINK_STDOUT
 }
 
-
 UTEST_F(logging, log_levels_from_string) {
   SUPRESS_UNUSED_WARNING();
   log_level l;
@@ -207,8 +208,6 @@ UTEST_F(logging, log_levels_from_string) {
   ASSERT_EQ(LOG_NONE, (int)l);
 }
 
-
-
 UTEST_F(logging, is_number) {
   SUPRESS_UNUSED_WARNING();
   ASSERT_TRUE(string_represents_number("1"));
@@ -216,7 +215,7 @@ UTEST_F(logging, is_number) {
   ASSERT_FALSE(string_represents_number("a"));
   ASSERT_FALSE(string_represents_number("abcd"));
   ASSERT_FALSE(string_represents_number("a123"));
-  ASSERT_FALSE(string_represents_number("123a"));  
+  ASSERT_FALSE(string_represents_number("123a"));
   ASSERT_FALSE(string_represents_number(NULL));
   ASSERT_FALSE(string_represents_number(""));
-}  
+}

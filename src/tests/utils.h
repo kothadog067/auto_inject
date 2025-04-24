@@ -18,3 +18,9 @@
     (void)utest_result;  /* suppress unused warning */                                             \
     (void)utest_fixture; /* suppress unused warning */                                             \
   } while (0)
+
+#ifndef TESTS_TEMP_DIR
+#define TESTS_TEMP_DIR "../"
+#endif
+
+#pragma message "TESTS_TEMP_DIR is set to '" TESTS_TEMP_DIR "'"
