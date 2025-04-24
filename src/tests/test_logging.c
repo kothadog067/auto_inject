@@ -169,3 +169,39 @@ UTEST_F(logging, sinks_from_string) {
   s = log_sink_from_string("stdoutgarbage");
   ASSERT_EQ(LOG_SINK_TYPE_UNKNOWN, (int)s);  // <- It thinks this should be LOG_SINK_STDOUT
 }
+
+UTEST_F(logging, log_levels_from_string) {
+  SUPRESS_UNUSED_WARNING();
+  log_level l;
+
+  l = log_level_from_string("ERROR");
+  ASSERT_EQ(LOG_ERR, (int)l);
+
+  // verify case insensitivity (once)
+  l = log_level_from_string("errOR");
+  ASSERT_EQ(LOG_ERR, (int)l);
+
+  l = log_level_from_string("INFO");
+  ASSERT_EQ(LOG_INFO, (int)l);
+
+  l = log_level_from_string("WARNING");
+  ASSERT_EQ(LOG_WARNING, (int)l);
+
+  l = log_level_from_string("WARN");
+  ASSERT_EQ(LOG_WARNING, (int)l);
+
+  l = log_level_from_string("CRITICAL");
+  ASSERT_EQ(LOG_CRIT, (int)l);
+
+  l = log_level_from_string("DEBUG");
+  ASSERT_EQ(LOG_DEBUG, (int)l);
+
+  l = log_level_from_string("TRACE");
+  ASSERT_EQ(LOG_DEBUG, (int)l);
+
+  l = log_level_from_string("OFF");
+  ASSERT_EQ(LOG_NONE, (int)l);
+
+  l = log_level_from_string("sadfasdfasd");
+  ASSERT_EQ(LOG_NONE, (int)l);
+}

@@ -16,6 +16,10 @@ const char *log_level_to_string(log_level level) {
       return "INFO";
     case LOG_DEBUG:
       return "DEBUG";
+    case LOG_CRIT:
+      return "CRITICAL";
+    case LOG_NONE:
+      return "OFF";
     default:
       return "UNKNOWN";
   }
@@ -44,15 +48,25 @@ static inline bool strncasecmpnull(const char *s1, const char *s2, size_t n) {
 log_level log_level_from_string(const char *level) {
   if (STRNCASECMPNULL(level, "ERROR")) {
     return LOG_ERR;
-  } else if (STRNCASECMPNULL(level, "WARNING")) {
-    return LOG_WARNING;
-  } else if (STRNCASECMPNULL(level, "INFO")) {
-    return LOG_INFO;
-  } else if (STRNCASECMPNULL(level, "DEBUG")) {
-    return LOG_DEBUG;
-  } else {
-    return LOG_NONE;
   }
+
+  if (STRNCASECMPNULL(level, "WARNING") || STRNCASECMPNULL(level, "WARN")) {
+    return LOG_WARNING;
+  }
+
+  if (STRNCASECMPNULL(level, "INFO")) {
+    return LOG_INFO;
+  }
+
+  if (STRNCASECMPNULL(level, "DEBUG") || STRNCASECMPNULL(level, "TRACE")) {
+    return LOG_DEBUG;
+  }
+
+  if (STRNCASECMPNULL(level, "CRITICAL")) {
+    return LOG_CRIT;
+  }
+
+  return LOG_NONE;  // OFF will be treated as LOG_NONE
 }
 
 log_sink log_sink_from_string(const char *sink) {
