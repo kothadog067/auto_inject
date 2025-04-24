@@ -22,5 +22,3 @@
 #ifndef TESTS_TEMP_DIR
 #define TESTS_TEMP_DIR "../"
 #endif
-
-#pragma message "TESTS_TEMP_DIR is set to '" TESTS_TEMP_DIR "'"

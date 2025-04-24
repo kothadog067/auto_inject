@@ -7,7 +7,7 @@ SO_FILENAME := launcher.preload.so
 INJECT_VERSION ?= unknown
 INSTALL_PATH := $(if $(INSTALL_PATH),$(INSTALL_PATH),"/opt/datadog-packages/datadog-apm-inject/$(INJECT_VERSION)")
 LOG_SYSLOG_IDENT ?= datadog_preload_hook
-TESTS_TEMP_DIR ?= $(shell pwd)/test-temp/
+TESTS_TEMP_DIR ?= $(shell pwd)/../test-temp/
 C_BUILD_OPTIONS := $(if $(C_BUILD_OPTIONS), $(C_BUILD_OPTIONS) , "-DINSTALL_PATH=\"$(INSTALL_PATH)\"" "-DINJECT_VERSION=\"$(INJECT_VERSION)\"" "-DLOG_SYSLOG_IDENT=\"$(LOG_SYSLOG_IDENT)\"" "-DTESTS_TEMP_DIR=\"$(TESTS_TEMP_DIR)\"")
 
 INCLUDE_PATH := $(shell pwd)/include/
@@ -58,13 +58,17 @@ PHONY_TARGETS := diagnostics all build test list-tests fmt fmt-check
 
 all: test build
 
-.PHONY: $(TEST_BIN)
+.PHONY: $(TEST_BIN) test-clean
 $(TEST_BIN): $(TESTS_SRC) $(LIB_SRC)
 	@echo "[i] compiling tests into $@"
 	@gcc -o $@ $^ -ggdb $(CFLAGS) $(DEPFLAGS) $(C_BUILD_OPTIONS)
 
-test: $(TEST_BIN)
-	mkdir -p $(TESTS_TEMP_DIR)
+test-clean:
+	@rm -rf $(TESTS_TEMP_DIR)
+
+test: $(TEST_BIN) test-clean 
+	@echo "Creating temp directory for tests: $(TESTS_TEMP_DIR)"
+	@mkdir -p $(TESTS_TEMP_DIR)
 	@echo "Running tests"
 ifneq ($(TEST_FILTER),)
 	@./$< --filter=$(TEST_FILTER)
@@ -93,10 +97,9 @@ ifneq ($(OUT_DIR),)
 	@echo $(GREEN)[i] Overriding output directory to: $(OUT_DIR)/$(SO_FILENAME)$(NC)
 endif
 
-clean:
+clean: test-clean
 	@rm -rf ./$(SO_FILENAME)
 	@rm -rf $(TEST_BIN)
-	@rm -rf $(TESTS_TEMP_DIR)
 	@echo [i] done cleaning
 
 install:
