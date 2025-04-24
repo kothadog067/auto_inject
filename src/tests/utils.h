@@ -15,7 +15,7 @@
 
 #define SET_LOG_LEVEL(level)                                                                       \
   do {                                                                                             \
-    setenv(LOG_LEVEL_ENV, log_level_to_string(level), 1);                                            \
+    setenv(LOG_LEVEL_ENV, log_level_to_string(level), 1);                                          \
   } while (0)
 
 #define SUPRESS_UNUSED_WARNING()                                                                   \

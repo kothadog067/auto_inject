@@ -23,13 +23,13 @@ const char *log_level_to_string(log_level level) {
 
 /**
  * @brief a safer strncasecmp that checks for null terminator
- * 
- * @param s1 a constant string 
+ *
+ * @param s1 a constant string
  * @param s2 a string literal string to compare with
  * @param n the length of s2
- * @return true 
- * @return false 
- * 
+ * @return true
+ * @return false
+ *
  * @note s2 must be a string literal to avoid undefined behavior
  */
 static inline bool strncasecmpnull(const char *s1, const char *s2, size_t n) {

@@ -32,7 +32,7 @@
 #define __LOG_EMIT_STREAM(stream, level, file, line, fmt, ...)                                     \
   do {                                                                                             \
     fprintf(                                                                                       \
-        stream, "<%s>%lu %s %s[%d]: [%s:%d] ", log_level_to_string(level), time(NULL),               \
+        stream, "<%s>%lu %s %s[%d]: [%s:%d] ", log_level_to_string(level), time(NULL),             \
         platform_hostname(), config_log_syslog_ident(), getpid(), file, line                       \
     );                                                                                             \
     fprintf(stream, fmt __VA_OPT__(, )##__VA_ARGS__);                                              \

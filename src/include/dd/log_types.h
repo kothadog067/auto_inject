@@ -34,7 +34,8 @@ typedef unsigned int log_sink;
 #ifdef LOG_SYSLOG_IDENT
 #define LOG_SYSLOG_IDENT_DEFAULT LOG_SYSLOG_IDENT
 #else
-#pragma message "LOG_SYSLOG_IDENT is undefined, using '" LOG_SYSLOG_IDENT_DEFAULT "' as syslog ident"
+#pragma message "LOG_SYSLOG_IDENT is undefined, using '" LOG_SYSLOG_IDENT_DEFAULT                  \
+                "' as syslog ident"
 #define LOG_SYSLOG_IDENT_DEFAULT "datadog_preload_hook"
 #endif
 
