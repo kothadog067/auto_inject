@@ -20,8 +20,8 @@
 // ----------------------------
 
 char *read_file_to_string(const char *path) {
-  char *tmp_path = malloc(strlen(TESTS_TEMP_DIR) + strlen(path) + 2);                            \
-  sprintf(tmp_path, "%s/%s", TESTS_TEMP_DIR, path);                                              \
+  char *tmp_path = malloc(strlen(TESTS_TEMP_DIR) + strlen(path) + 2);
+  sprintf(tmp_path, "%s/%s", TESTS_TEMP_DIR, path);
   FILE *f = fopen(tmp_path, "rb");
   if (!f)
     return NULL;
