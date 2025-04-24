@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <syslog.h>
 
@@ -85,3 +86,11 @@ const char *log_sink_to_string(log_sink sink);
  * @return log_sink The corresponding log sink.
  */
 log_sink log_sink_from_string(const char *sink);
+
+/**
+ * @brief test if a string represents a number.
+ *
+ * @param str The string to test.
+ * @return true if the string represents a number, false otherwise.
+ */
+bool string_represents_number(const char *str);

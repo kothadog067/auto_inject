@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 
 #include <limits.h>
@@ -14,7 +15,8 @@ platform plat = {0};
 
 static void set_hostname() {
   if (gethostname(plat.hostname, sizeof(plat.hostname)) != 0) {
-    snprintf(plat.hostname, sizeof(plat.hostname), "unknown");
+    strncpy(plat.hostname, "unknown", sizeof(plat.hostname) - 1);
+    plat.hostname[sizeof(plat.hostname) - 1] = '\0';
   }
 }
 

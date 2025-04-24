@@ -66,7 +66,7 @@ void syslog(int priority, const char *fmt, ...) {
 }
 
 void set_config(log_level level, log_sink sinks) {
-  SET_LOG_LEVEL(level);
+  setenv(LOG_LEVEL_ENV, log_level_to_string(level), 1);
   SET_SINK(sinks);
   config_init();
 }
@@ -170,6 +170,7 @@ UTEST_F(logging, sinks_from_string) {
   ASSERT_EQ(LOG_SINK_TYPE_UNKNOWN, (int)s);  // <- It thinks this should be LOG_SINK_STDOUT
 }
 
+
 UTEST_F(logging, log_levels_from_string) {
   SUPRESS_UNUSED_WARNING();
   log_level l;
@@ -205,3 +206,17 @@ UTEST_F(logging, log_levels_from_string) {
   l = log_level_from_string("sadfasdfasd");
   ASSERT_EQ(LOG_NONE, (int)l);
 }
+
+
+
+UTEST_F(logging, is_number) {
+  SUPRESS_UNUSED_WARNING();
+  ASSERT_TRUE(string_represents_number("1"));
+  ASSERT_TRUE(string_represents_number("1234"));
+  ASSERT_FALSE(string_represents_number("a"));
+  ASSERT_FALSE(string_represents_number("abcd"));
+  ASSERT_FALSE(string_represents_number("a123"));
+  ASSERT_FALSE(string_represents_number("123a"));  
+  ASSERT_FALSE(string_represents_number(NULL));
+  ASSERT_FALSE(string_represents_number(""));
+}  

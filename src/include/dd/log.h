@@ -10,24 +10,6 @@
 #include "../log.h"
 
 /**
- * @brief Initialize the log system.
- * This will get configuration from the config module as opposed to using the default values.
- *
- * @return true
- * @return false
- */
-bool log_init();
-
-/**
- * @brief Terminate the log system.
- * This will close any open log files or connections.
- *
- * @return true
- * @return false
- */
-bool log_close();
-
-/**
  * @brief Log a message to the configured log sinks.
  *
  * @param level The log level.
