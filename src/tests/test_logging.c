@@ -87,7 +87,6 @@ UTEST_F_TEARDOWN(logging) {
   SUPRESS_UNUSED_WARNING();
   unsetenv(LOG_LEVEL_ENV);
   unsetenv(LOG_SINKS_ENV);
-  unsetenv(LOG_SYSLOG_IDENT_ENV);
   unsetenv(IS_DEBUG_ENV);
 }
 

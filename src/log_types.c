@@ -21,14 +21,34 @@ const char *log_level_to_string(log_level level) {
   }
 }
 
+/**
+ * @brief a safer strncasecmp that checks for null terminator
+ * 
+ * @param s1 a constant string 
+ * @param s2 a string literal string to compare with
+ * @param n the length of s2
+ * @return true 
+ * @return false 
+ * 
+ * @note s2 must be a string literal to avoid undefined behavior
+ */
+static inline bool strncasecmpnull(const char *s1, const char *s2, size_t n) {
+  if (s1 == NULL || s2 == NULL) {
+    return false;
+  }
+  return strncasecmp(s1, s2, n) == 0 && s1[n] == '\0';
+}
+
+#define STRNCASECMPNULL(s1, s2) strncasecmpnull(s1, s2, sizeof(s2) - 1)
+
 log_level log_level_from_string(const char *level) {
-  if (strncmp(level, "ERROR", 5) == 0) {
+  if (STRNCASECMPNULL(level, "ERROR")) {
     return LOG_ERR;
-  } else if (strncmp(level, "WARNING", 7) == 0) {
+  } else if (STRNCASECMPNULL(level, "WARNING")) {
     return LOG_WARNING;
-  } else if (strncmp(level, "INFO", 4) == 0) {
+  } else if (STRNCASECMPNULL(level, "INFO")) {
     return LOG_INFO;
-  } else if (strncmp(level, "DEBUG", 5) == 0) {
+  } else if (STRNCASECMPNULL(level, "DEBUG")) {
     return LOG_DEBUG;
   } else {
     return LOG_NONE;

@@ -14,7 +14,6 @@ static void set_is_enabled();
 static void set_telemetry_is_enabled();
 static void set_log_level();
 static void set_log_sinks();
-static void set_log_syslog_ident();
 
 typedef struct config {
   bool is_enabled;
@@ -37,7 +36,6 @@ void config_init() {
   set_telemetry_is_enabled();
   set_log_level();
   set_log_sinks();
-  set_log_syslog_ident();
 }
 
 bool config_telemetry_is_enabled() {
@@ -50,10 +48,6 @@ static void set_is_enabled() {
 
 static void set_telemetry_is_enabled() {
   GET_ENVAR_BOOL_OR_DEFAULT(cfg.is_telemetry_enabled, "DD_INSTRUMENTATION_TELEMETRY_ENABLED", true);
-}
-
-static void set_log_syslog_ident() {
-  GET_ENVAR_STRING_OR_DEFAULT(cfg.log_syslog_ident, LOG_SYSLOG_IDENT_ENV, LOG_SYSLOG_IDENT_DEFAULT);
 }
 
 const char *config_log_syslog_ident() {
