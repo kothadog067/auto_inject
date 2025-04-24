@@ -51,4 +51,4 @@ typedef struct {
 } dd_telemetry_metric;
 
 void telemetry_send(ctx_t *ctx, dd_telemetry_metric metric);
-void telemetry_client_release();
+void telemetry_client_release(void);

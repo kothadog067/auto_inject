@@ -109,7 +109,7 @@ void http_server_run_thread(uint16_t port) {
   pthread_mutex_unlock(&server_args.mutex);
 }
 
-void http_server_stop_thread() {
+void http_server_stop_thread(void) {
   if (!thread_active) {
     return;
   }
@@ -127,6 +127,6 @@ void http_server_stop_thread() {
   thread_active = false;
 }
 
-const char *http_server_get_last_request() {
+const char *http_server_get_last_request(void) {
   return last_http_request;
 }

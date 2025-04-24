@@ -33,6 +33,7 @@ CFLAGS = \
 	-Wshadow \
 	-Wparentheses \
 	-Wsign-conversion \
+	-Wstrict-prototypes \
 	-I$(INCLUDE_PATH) \
 	-I$(shell pwd)/include/ \
 	-I$(LIBS_BASE_PATH)/include/ \

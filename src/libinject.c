@@ -526,7 +526,7 @@ static void execv_self(ctx_t *ctx, char *pid) {
   TELEMETRY_INCR(ctx, "inject.error", "reason:execv_self_execv");
 }
 
-static int injection_safe() {
+static int injection_safe(void) {
   if (strstr(main_exec_path, "/ksh9")) {
     debug_println("unsafe executable detected: ksh");
     return 0;
@@ -551,7 +551,7 @@ static void __attribute__((constructor)) init_datadog(void) {
     return;
   }
 
-  if (!injection_safe(ctx)) {
+  if (!injection_safe()) {
     debug_println("injection is unsafe, aborting");
     return;
   }
