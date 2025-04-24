@@ -59,7 +59,7 @@ int sections_cb(
   return DL_ITERATE_PHDR_STOP;
 }
 
-static int find_signature_in_data_sections(void) {
+static int find_signature_in_data_sections() {
   int result;
   dl_iterate_phdr(sections_cb, &result);
   return result;
