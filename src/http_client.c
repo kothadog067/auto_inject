@@ -86,7 +86,7 @@ int http_client_send(
   curl_url_set(url, CURLUPART_PATH, request->path, 0);
   curl_easy_setopt(curl, CURLOPT_CURLU, url);
 
-  if (config_log_level() != LOG_DEBUG || config_log_sinks() != LOG_SINK_STDERR) {
+  if (config_log_level() == LOG_DEBUG && (config_log_sinks() & LOG_SINK_STDERR)) {
     char *url_str;
     if (curl_url_get(url, CURLUPART_URL, &url_str, 0) == CURLUE_OK) {
       debug_println("sending request to '%s'", url_str);
