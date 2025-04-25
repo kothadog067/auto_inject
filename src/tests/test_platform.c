@@ -14,14 +14,12 @@ struct platform {
 };
 
 UTEST_F_SETUP(platform) {
-  (void)utest_result;   // suppress unused warning
-  (void)utest_fixture;  // suppress unused warning
+  SUPRESS_UNUSED_WARNING();
   config_init();
 }
 
 UTEST_F_TEARDOWN(platform) {
-  (void)utest_result;   // suppress unused warning
-  (void)utest_fixture;  // suppress unused warning
+  SUPRESS_UNUSED_WARNING();
 }
 
 // ----------------------------
