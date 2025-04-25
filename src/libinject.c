@@ -551,7 +551,7 @@ static void __attribute__((constructor)) init_datadog(void) {
     return;
   }
 
-  if (!injection_safe(ctx)) {
+  if (!injection_safe()) {
     debug_println("injection is unsafe, aborting");
     return;
   }
