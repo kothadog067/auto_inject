@@ -37,6 +37,15 @@
   } while (0)
 
 /**
+ * @brief Reads a boolean value from an environment variable and assigns it to `var`.
+ * If the environment variable is not set, keeps the original value of var.
+ *
+ * @param var         The variable to assign the result to (int or _Bool).
+ * @param envar       The name of the environment variable.
+ */
+#define GET_ENVAR_BOOL(var, envar) GET_ENVAR_BOOL_OR_DEFAULT(var, envar, var)
+
+/**
  * @brief Reads a string from an environment variable and assigns it to `var`.
  * If the variable is not set, assigns the provided default string.
  *
@@ -49,6 +58,15 @@
     const char *_env = getenv(envar);                                                              \
     (var) = (_env != NULL ? _env : (default_val));                                                 \
   } while (0)
+
+/**
+ * @brief Reads a string from an environment variable and assigns it to `var`.
+ * If the environment variable is not set, keeps the original value of var.
+ *
+ * @param var         The variable to assign the result to (const char*).
+ * @param envar       The name of the environment variable.
+ */
+#define GET_ENVAR_STRING(var, envar) GET_ENVAR_STRING_OR_DEFAULT(var, envar, var)
 
 /**
  * @brief Reads an unsigned integer from an environment variable and assigns it to `var`.
@@ -74,3 +92,12 @@
       (var) = (default_val);                                                                       \
     }                                                                                              \
   } while (0)
+
+/**
+ * @brief Reads an unsigned integer from an environment variable and assigns it to `var`.
+ * If the environment variable is not set, keeps the original value of var.
+ *
+ * @param var         The variable to assign the result to (unsigned int).
+ * @param envar       The name of the environment variable.
+ */
+#define GET_ENVAR_UINT(var, envar) GET_ENVAR_UINT_OR_DEFAULT(var, envar, var)

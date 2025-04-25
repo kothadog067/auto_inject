@@ -11,7 +11,7 @@
 
 #define debug_print(...)                                                                           \
   {                                                                                                \
-    if (config_is_debug()) {                                                                       \
+    if (config_log_level() == LOG_DEBUG && config_log_sinks() == LOG_SINK_STDERR) {                \
       fprintf(stderr, __VA_ARGS__);                                                                \
     }                                                                                              \
   }

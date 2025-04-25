@@ -16,3 +16,4 @@ target
 *.pyc
 /venv
 src/tests/test_bin
+test-temp/
