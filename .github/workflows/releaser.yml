@@ -1,0 +1,16 @@
+name: Releaser
+on: [ push ]
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v2
+        with:
+          repository: 'DataDog/auto_inject'
+      - name: Checkout Go
+        uses: actions/setup-go@v3
+        with:
+          go-version: '1.23.5'
+      - name: Run releaser unit tests
+        run: cd releaser && make test
