@@ -35,6 +35,11 @@ const (
 	ResultClassAlreadyInstrumented ResultClass = "already_instrumented"
 	// ResultClassIncompatible indicates that we could not detect a supported language in the process.
 	ResultClassLanguageUnknown ResultClass = "language_unknown"
+	// ResultClassIncompatibleRuntime indicates that the process was not compatible with the tracer.
+	ResultClassIncompatibleRuntime ResultClass = "incompatible_runtime"
+	// ResultClassMissingDependency indicates that the process was compatible with the tracer but we could not inject
+	// the tracer due to a missing dependency (e.g., the ddtrace package was not present).
+	ResultClassMissingDependency ResultClass = "missing_dependency"
 )
 
 // ComponentType is the type of the component that performed the injection. It can be set by the injector, tracers, or
@@ -42,12 +47,12 @@ const (
 type ComponentType string
 
 const (
-	// ComponentTypeTracer is a language SDK tracer (e.g., python, ruby, etc.).
+	// ComponentTypeTracer represents a language SDK tracer (e.g., python, ruby, etc.).
 	ComponentTypeTracer ComponentType = "tracer"
-	// ComponentTypeInjector is the injector itself.
+	// ComponentTypeInjector represents the injector itself.
 	ComponentTypeInjector ComponentType = "injector"
-	// ComponentTypeAgent is
-	ComponentTypeAgent ComponentType = "agent"
+	// ComponentTypeInstaller represents a component that sets up the injector (e.g., cluster-agent).
+	ComponentTypeInstaller ComponentType = "installer"
 )
 
 // InjectionMetadata is used to collect metadata about the results of the injection. It's sent both from the injector
