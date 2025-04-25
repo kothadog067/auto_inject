@@ -19,13 +19,16 @@ type LibraryEntryPointTelemetry struct {
 }
 
 type PayloadMetadata struct {
-	LanguageName    string `json:"language_name"`
-	LanguageVersion string `json:"language_version"`
-	RuntimeName     string `json:"runtime_name"`
-	RuntimeVersion  string `json:"runtime_version"`
-	TracerName      string `json:"tracer_name"`
-	TracerVersion   string `json:"tracer_version"`
-	Pid             int    `json:"pid"`
+	LanguageName       string `json:"language_name"`
+	LanguageVersion    string `json:"language_version"`
+	RuntimeName        string `json:"runtime_name"`
+	RuntimeVersion     string `json:"runtime_version"`
+	TracerName         string `json:"tracer_name"`
+	TracerVersion      string `json:"tracer_version"`
+	Pid                int32  `json:"pid"`
+	InjectResult       string `json:"inject_result"`
+	InjectResultReason string `json:"inject_result_reason"`
+	InjectResultClass  string `json:"inject_result_class"`
 }
 
 type PayloadPoints struct {
@@ -80,6 +83,16 @@ func HandleEntryPointTelemetry(logger *zap.Logger, tc telemetry.Client, args []s
 	}
 
 	tc.Incr(ti, ss...)
+
+	tc.SetInjectionMetadata(
+		ti,
+		telemetry.NewTracerMetadata(payload.Metadata.Pid).
+			WithComponent(payload.Metadata.LanguageName).
+			WithComponentVersion(payload.Metadata.LanguageVersion).
+			WithResult(payload.Metadata.InjectResult).
+			WithResultReason(payload.Metadata.InjectResultReason).
+			WithResultClass(payload.Metadata.InjectResultClass),
+	)
 
 	err = tc.Flush(context.Background())
 	if err != nil {

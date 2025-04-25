@@ -35,6 +35,7 @@ type Client interface {
 	Incr(ti Meta, series ...Series)
 	Flush(ctx context.Context) error
 	AddDefaultMetricTags([]string)
+	SetInjectionMetadata(ti Meta, meta *InjectionMetadata)
 }
 
 type ClientOption func(Client)
@@ -64,6 +65,7 @@ type bufferedClient struct {
 	submitter Submitter
 	seqID     int64
 	reqs      []*message.Request
+	metaSet   bool
 
 	defaultMetricTags []string
 }
@@ -72,6 +74,18 @@ func (c *bufferedClient) Incr(ti Meta, series ...Series) {
 	c.reqs = append(c.reqs, c.newMetricsRequest(
 		ti.Normalized(unknownValue),
 		series,
+	))
+}
+
+func (c *bufferedClient) SetInjectionMetadata(ti Meta, meta *InjectionMetadata) {
+	if c.metaSet {
+		return
+	}
+
+	c.reqs = append(c.reqs, c.newRequest(
+		message.RequestTypeInjectionMetadata,
+		ti,
+		meta,
 	))
 }
 
@@ -93,7 +107,7 @@ func (c *bufferedClient) Flush(ctx context.Context) error {
 
 // newMetricsRequests constructs a telemetry request with a Series payload.
 func (c *bufferedClient) newMetricsRequest(ti Meta, ss []Series) *message.Request {
-	return c.newRequest(ti, &message.Metrics{
+	return c.newRequest(message.RequestTypeGenerateMetrics, ti, &message.Metrics{
 		Namespace:   "tracers",
 		LibLanguage: ti.Language,
 		LibVersion:  ti.TracerVersion,
@@ -113,12 +127,12 @@ func (c *bufferedClient) withDefaultTags(ss []Series) []Series {
 
 // newRequests populates a request with the common fields shared by all requests
 // sent through this BufferedTelemetryClient
-func (c *bufferedClient) newRequest(ti Meta, payload any) *message.Request {
+func (c *bufferedClient) newRequest(requestType message.RequestType, ti Meta, payload any) *message.Request {
 	seqID := atomic.AddInt64(&c.seqID, 1)
 	hostname, _ := os.Hostname()
 	return &message.Request{
 		APIVersion:  "v1",
-		RequestType: message.RequestTypeGenerateMetrics,
+		RequestType: requestType,
 		TracerTime:  time.Now().Unix(),
 		RuntimeID:   uuid.New().String(),
 		SeqID:       seqID,
@@ -153,6 +167,8 @@ func (c *noopClient) AddDefaultMetricTags(tags []string) {}
 func (c *noopClient) Flush(ctx context.Context) error {
 	return nil
 }
+
+func (c *noopClient) SetInjectionMetadata(ti Meta, meta *InjectionMetadata) {}
 
 type Meta struct {
 	Language        string
