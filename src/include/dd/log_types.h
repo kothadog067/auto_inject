@@ -32,14 +32,6 @@ typedef unsigned int log_sink;
 #define LOG_SINK_DEFAULT (LOG_SINK_STDERR | LOG_SINK_SYSLOG)
 #define LOG_LEVEL_DEFAULT LOG_NONE
 
-#ifdef LOG_SYSLOG_IDENT
-#define LOG_SYSLOG_IDENT_DEFAULT LOG_SYSLOG_IDENT
-#else
-#pragma message "LOG_SYSLOG_IDENT is undefined, using '" LOG_SYSLOG_IDENT_DEFAULT                  \
-                "' as syslog ident"
-#define LOG_SYSLOG_IDENT_DEFAULT "datadog_preload_hook"
-#endif
-
 #define LOG_SINKS_ENV "DD_INJECT_LOG_SINKS"
 #define LOG_LEVEL_ENV "DD_INJECT_LOG_LEVEL"
 

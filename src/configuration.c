@@ -26,7 +26,7 @@ typedef struct config {
 config cfg = {
     .log_sinks = LOG_SINK_DEFAULT,
     .log_level = LOG_LEVEL_DEFAULT,
-    .log_syslog_ident = LOG_SYSLOG_IDENT_DEFAULT,
+    .log_syslog_ident = LOG_SYSLOG_IDENT, /* this is set in the Makefile */
 };
 
 config cfg;
