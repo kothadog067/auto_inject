@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    Added a new target to the Makefile `release-notes` that generates release notes
+    for the current version.
