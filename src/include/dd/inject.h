@@ -6,8 +6,6 @@
 
 #define ARRAY_LENGTH(a) (sizeof(a) / sizeof(a[0]))
 
-
-
 #define ctx_set_error(ctx, error_msg)                                                              \
   {                                                                                                \
     ctx->is_error = 1;                                                                             \

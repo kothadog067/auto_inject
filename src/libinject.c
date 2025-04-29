@@ -97,7 +97,8 @@ void populate_main_exec_path(ctx_t *ctx) {
   ssize_t len = readlink(PROC_FS_EXE, main_exec_path, sizeof(main_exec_path) - 1);
   if (len == -1) {
     ctx_set_errno(ctx);
-    // TODO: implement a solution that does not rely solely on procfs (as it might be inaccessible/absent)
+    // TODO: implement a solution that does not rely solely on procfs (as it might be
+    // inaccessible/absent)
     DD_LOG_ERROR("could not read " PROC_FS_EXE);
     return;
   } else if (len == 0) {
@@ -226,7 +227,9 @@ static void read_to_end(int reader_fd, buf_t *process_out) {
 
 static void spawn_do_child(ctx_t *ctx, char *file, char **args, int pipes[2]) {
   setup_and_execv_go_bin(ctx, file, args, pipes);
-  DD_LOG_ERROR("executing the inject process failed:%s", ctx->error ? ctx->error : "error is missing");
+  DD_LOG_ERROR(
+      "executing the inject process failed:%s", ctx->error ? ctx->error : "error is missing"
+  );
 }
 
 static void spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t child_pid) {
@@ -313,7 +316,6 @@ static const char *get_libc_version(void) {
 }
 
 static inline void print_cmdline(size_t argc, char **argv) {
-
   DD_LOG_DEBUG("executing: '");
   for (size_t i = 0; i < argc; i++) {
     if (argv[i]) {
@@ -554,7 +556,9 @@ static void __attribute__((constructor)) init_datadog(void) {
 
   init_process(ctx);
   if (ctx->is_error) {
-    DD_LOG_ERROR("failed to initialize process module: %s", ctx->error ? ctx->error : "error is missing");
+    DD_LOG_ERROR(
+        "failed to initialize process module: %s", ctx->error ? ctx->error : "error is missing"
+    );
     goto cleanup;
   }
 
@@ -578,7 +582,9 @@ static void __attribute__((constructor)) init_datadog(void) {
 
   spawn_with_stdout(ctx, &processing_out);
   if (ctx->is_error) {
-    DD_LOG_ERROR("error while running inject process: %s", ctx->error ? ctx->error : "error is missing");
+    DD_LOG_ERROR(
+        "error while running inject process: %s", ctx->error ? ctx->error : "error is missing"
+    );
     goto cleanup;
   }
 
@@ -592,7 +598,9 @@ static void __attribute__((constructor)) init_datadog(void) {
     if (is_environ_original_envp()) {
       execv_self(ctx, pid);
       if (ctx->is_error) {
-        DD_LOG_ERROR("error while re-executing with execv: %s", ctx->error ? ctx->error : "error is missing");
+        DD_LOG_ERROR(
+            "error while re-executing with execv: %s", ctx->error ? ctx->error : "error is missing"
+        );
 
         TELEMETRY_INCR(ctx, "inject.error", "reason:reexec");
         goto cleanup;
