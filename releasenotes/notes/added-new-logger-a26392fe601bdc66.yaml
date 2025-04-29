@@ -1,0 +1,8 @@
+---
+features:
+  - |
+    Switched to using the new logger for all logging. The new logger is
+    designed to be more efficient and flexible, allowing for better
+    performance and easier integration with other logging systems. 
+    The new logger supports different log levels as well as different log sinks (stdout, stderr, syslog).
+
