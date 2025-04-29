@@ -285,7 +285,7 @@ static void spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t 
     }
     DD_LOG_DEBUG("go process exit status: %d", exit_status);
   } else if (WIFSIGNALED(fork_status)) {
-    DD_LOG_WARNING("inject process killed by signal %d", WTERMSIG(fork_status));
+    DD_LOG_ERROR("inject process killed by signal %d", WTERMSIG(fork_status));
     ctx_set_error(ctx, "inject process killed by signal");
 
     TELEMETRY_TAG(tag_reason, "reason:process_signal_%d", WTERMSIG(fork_status));

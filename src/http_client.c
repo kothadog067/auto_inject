@@ -39,7 +39,7 @@ dd_http_client *http_client_new(const char *url_str, long connect_timeout_ms, lo
       goto error;
     }
     curl_easy_setopt(client->curl, CURLOPT_UNIX_SOCKET_PATH, url_str + sizeof("unix://") - 1);
-    DD_LOG_ERROR("using UDS path '%s'", url_str + sizeof("unix://") - 1);
+    DD_LOG_DEBUG("using UDS path '%s'", url_str + sizeof("unix://") - 1);
   } else if (strncmp(url_str, "http://", sizeof("http://") - 1) == 0 ||
              strncmp(url_str, "https://", sizeof("https://") - 1) == 0) {
     if (curl_url_set(client->base_url, CURLUPART_URL, url_str, 0) != CURLUE_OK) {
@@ -89,7 +89,7 @@ int http_client_send(
   if (config_log_level() == LOG_DEBUG && (config_log_sinks() & LOG_SINK_STDERR)) {
     char *url_str;
     if (curl_url_get(url, CURLUPART_URL, &url_str, 0) == CURLUE_OK) {
-      DD_LOG_ERROR("sending request to '%s'", url_str);
+      DD_LOG_DEBUG("sending request to '%s'", url_str);
       curl_free(url_str);
     }
   }
