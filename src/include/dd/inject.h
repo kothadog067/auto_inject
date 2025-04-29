@@ -6,22 +6,7 @@
 
 #define ARRAY_LENGTH(a) (sizeof(a) / sizeof(a[0]))
 
-#define debug_print_pre(...)                                                                       \
-  { debug_print("[datadog_preload_hook][%d] ", getpid()); }
 
-#define debug_print(...)                                                                           \
-  {                                                                                                \
-    if (config_log_level() == LOG_DEBUG && config_log_sinks() == LOG_SINK_STDERR) {                \
-      fprintf(stderr, __VA_ARGS__);                                                                \
-    }                                                                                              \
-  }
-
-#define debug_println(...)                                                                         \
-  {                                                                                                \
-    debug_print_pre();                                                                             \
-    debug_print(__VA_ARGS__);                                                                      \
-    debug_print("\n");                                                                             \
-  }
 
 #define ctx_set_error(ctx, error_msg)                                                              \
   {                                                                                                \
