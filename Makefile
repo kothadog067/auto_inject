@@ -28,8 +28,12 @@ test-go: build-container
 
 test: test-c test-go
 
+ifeq ($(shell uname -s),Darwin)
+PYTEST_TMP_DIR = --basetemp=$(shell pwd)/tmp
+endif
+
 integration_test:
-	pytest -vvs -n auto
+	pytest -vvs -n auto $(PYTEST_TMP_DIR) $(ARGS)
 
 clean: build-container
 	$(DOCKER_RUN) make -C preload_go clean

@@ -53,11 +53,13 @@
 
 #include <dd/configuration.h>
 #include <dd/inject.h>
+#include <dd/log.h>
 #include <dd/memfd.h>
+#include <dd/platform.h>
 #include <dd/proc_pid_maps.h>
+#include <dd/process.h>
 #include <dd/sigsetjmp.h>
-
-#include "dd/telemetry.h"
+#include <dd/telemetry.h>
 
 #include "lang/dotnet/dotnet.h"
 #include "lang/jvm/jvm.h"
@@ -79,9 +81,6 @@
 #define PROC_FS_EXE "/proc/self/exe"
 char main_exec_path[PATH_MAX];
 
-#define BACKUP_ENVIRON(orig, bkp)                                                                  \
-  { bkp = orig; }
-
 // clang-format off
 const language_operations *languages[] = {
     &python_operations,
@@ -93,28 +92,14 @@ const language_operations *languages[] = {
 };
 // clang-format on
 
-extern char **environ;
-char **environ_bkp;
-
-typedef struct args {
-  size_t argc;
-  char **argv;
-  char **envp;
-} args_t;
-
-args_t ctx_args = {0};
-
-void ctx_set_errno(ctx_t *ctx) {
-  ctx->is_error = 1;
-  ctx->error = strerror(errno);
-}
-
 void populate_main_exec_path(ctx_t *ctx) {
   // Read the executable path
   ssize_t len = readlink(PROC_FS_EXE, main_exec_path, sizeof(main_exec_path) - 1);
   if (len == -1) {
     ctx_set_errno(ctx);
-    debug_println(ctx, "could not read " PROC_FS_EXE);
+    // TODO: implement a solution that does not rely solely on procfs (as it might be
+    // inaccessible/absent)
+    DD_LOG_ERROR("could not read " PROC_FS_EXE);
     return;
   } else if (len == 0) {
     ctx_set_error(ctx, "the path of the current executable is of length zero");
@@ -123,101 +108,10 @@ void populate_main_exec_path(ctx_t *ctx) {
   main_exec_path[len] = '\0';
 }
 
-// Checks that original envrion pointer points to the original envp array.
-//
-// This arrays is at the base of the stack, so we compare the current frame pointer with the value
-// of environ. If environ is at a higher adress than the frame pointer, within 8Mib (the default
-// stack size) we consider that it is very likely the original one.
-//
-// In practice, if the env variables are changed, a new env char is allocated, and the heap is
-// placed at a lower adress than the stacks.
-static int is_environ_original_envp(void) {
-  memory_region_t stack = {.low = 0, .high = 0, .name = "[stack]"};
-
-  // get stack memory region from /proc/self/maps
-  // check if environ is in that area (=original environ)
-  // or if it's outisde (=environ was modified and reallocated on the heap)
-  if (populate_regions_from_self_maps(&stack)) {
-    return (uintptr_t)environ_bkp >= stack.low && (uintptr_t)environ_bkp <= stack.high;
+static void debug_print_args(args_t *args) {
+  for (int i = 0; i < args->argc; i++) {
+    DD_LOG_DEBUG("argv[%d]: '%s'\n", i, args->argv[i]);
   }
-  return 0;
-}
-
-static void populate_args(ctx_t *ctx) {
-  /**
-   * According to the
-   *  - kernel source (https://elixir.bootlin.com/linux/v5.19.17/source/fs/binfmt_elf.c#L325)
-   *  - musl (https://elixir.bootlin.com/musl/v1.2.5/source/src/env/__libc_start_main.c#L75)
-   *  - glibc (https://elixir.bootlin.com/glibc/glibc-2.40.9000/source/sysdeps/x86_64/start.S#L46)
-   *
-   * argc, argv, and envp have the following layout:
-   *
-   *  ??                ????
-   *  sp                argc   // a small number (under ARG_MAX)
-   *  sp + 1            argv
-   *  sp + 1 + argc     NULL (0)
-   *  sp + 1 + argc + 1 envp
-   *
-   * We have a pointer to envp (extern char** envp) so all we're left to do is trace back:
-   *
-   */
-
-  // we want search_ptr to point to the latest char* in argv, it is guarenteed to have at least one
-  // ptr in argv to represent the executed file.
-  size_t **search_ptr = (size_t **)environ_bkp - 2;
-
-  ssize_t argc_max_res = sysconf(_SC_ARG_MAX);
-  // According to https://man7.org/linux/man-pages/man3/sysconf.3.html#RETURN_VALUE this happens in
-  // two cases Either there is an error, in which case ERRNO is non zero Or if the limit is
-  // indererminate, in which case ERRNO is unchanged In practice the second case shoulnd't happen
-  // because the specs requires that ARG_MAX is smaller than 1/4 of the stack size
-  if (argc_max_res == -1) {
-    ctx_set_errno(ctx);
-    return;
-  }
-  size_t argc_max = argc_max_res;
-
-  size_t argv_count = 0;
-
-  /**
-   * We are tracing back `argv` (an array of `char*`) all the way back to `argc`.
-   * To ensure we don't accidentally trace too far, we limit it to known values:
-   * `(size_t)*(search_ptr)` should eventually point to `argc`,
-   * so we make sure that at any given point, the value we get after dereferencing the
-   * pointer is below the maximum argument count the system supports (`_SC_ARG_MAX`).
-   * We also ensure that the number of pointers in the array is less than the maximum supported
-   * argument count.
-   */
-  while ((size_t) * (search_ptr) > argc_max && argv_count < argc_max) {
-    search_ptr--;
-    argv_count++;
-  }
-  ctx_args.argc = *((int *)search_ptr);
-  if ((size_t)argv_count != ctx_args.argc) {
-    ctx_set_error(
-        ctx,
-        "Something bad happened while trying to parse argc & argv,\n \
-            argc doesn't agree with the difference between **environ and **search_ptr"
-    );
-    return;
-  }
-  ctx_args.argv = ((char **)search_ptr + 1);
-}
-
-static void debug_print_args(ctx_t *ctx) {
-  for (size_t i = 0; i < ctx_args.argc; i++) {
-    debug_println(ctx, "argv[%lu]: '%s'\n", i, ctx_args.argv[i]);
-  }
-}
-
-static int is_debug(void) {
-  const char *debug_env = getenv("DD_APM_INSTRUMENTATION_DEBUG");
-  return debug_env != NULL && !is_falsy(debug_env);
-}
-
-static int is_enabled(void) {
-  const char *enabled_env = getenv("DD_INSTRUMENT_SERVICE_WITH_APM");
-  return enabled_env == NULL || !is_falsy(enabled_env);
 }
 
 static void setup_child_process_std_fds(ctx_t *ctx, int stdout_pipes[2]) {
@@ -247,7 +141,7 @@ static void setup_child_process_std_fds(ctx_t *ctx, int stdout_pipes[2]) {
   }
 
   // If we are not in debug mode, drop STDERR by directing it to /dev/null
-  if (!ctx->is_debug) {
+  if (config_log_level() < LOG_DEBUG || !(config_log_sinks() & LOG_SINK_STDERR)) {
     int devnull_fd = open("/dev/null", O_RDONLY);
     if (devnull_fd < 0) {
       ctx_set_errno(ctx);
@@ -320,7 +214,7 @@ static void read_to_end(int reader_fd, buf_t *process_out) {
       // Either we received an error while reading or we hit EOF
       break;
     }
-    buf_len += bytes_read;
+    buf_len += (size_t)bytes_read;  // safe cast, bytes_read > 0
     if (buf_capacity == buf_len) {
       // We have reached max capacity
       break;
@@ -333,12 +227,9 @@ static void read_to_end(int reader_fd, buf_t *process_out) {
 
 static void spawn_do_child(ctx_t *ctx, char *file, char **args, int pipes[2]) {
   setup_and_execv_go_bin(ctx, file, args, pipes);
-  debug_println(ctx, "executing the inject process failed");
-  if (ctx->is_error) {
-    debug_println(ctx, "error: %s", ctx->error ? ctx->error : "error is missing");
-  } else {
-    debug_println(ctx, "no error flag set ???");
-  }
+  DD_LOG_ERROR(
+      "executing the inject process failed:%s", ctx->error ? ctx->error : "error is missing"
+  );
 }
 
 static void spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t child_pid) {
@@ -354,7 +245,7 @@ static void spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t 
   }
 
   read_to_end(pipe_reader, process_out);
-  debug_println(ctx, "done waiting!");
+  DD_LOG_DEBUG("done waiting!");
 
   res = close(pipe_reader);
   if (res < 0) {
@@ -373,7 +264,7 @@ static void spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t 
   if (WIFEXITED(fork_status)) {
     int exit_status = WEXITSTATUS(fork_status);
     if (exit_status != 0) {
-      debug_println(ctx, "inject process exited with error %d", exit_status);
+      DD_LOG_WARNING("inject process exited with error %d", exit_status);
       // We don't want to set the error flag if the error code is the one used by the timeout.
       //
       // This case is going to happen most of the time because the inject process timed out
@@ -392,9 +283,9 @@ static void spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t 
       }
       return;
     }
-    debug_println(ctx, "go process exit status: %d", exit_status);
+    DD_LOG_DEBUG("go process exit status: %d", exit_status);
   } else if (WIFSIGNALED(fork_status)) {
-    debug_println(ctx, "inject process killed by signal %d", WTERMSIG(fork_status));
+    DD_LOG_ERROR("inject process killed by signal %d", WTERMSIG(fork_status));
     ctx_set_error(ctx, "inject process killed by signal");
 
     TELEMETRY_TAG(tag_reason, "reason:process_signal_%d", WTERMSIG(fork_status));
@@ -424,18 +315,16 @@ static const char *get_libc_version(void) {
   return MUSL_LIBC;
 }
 
-static inline void print_cmdline(ctx_t *ctx, size_t argc, char **argv) {
-  debug_print_pre(ctx);
-  debug_print(ctx, "executing: '");
+static inline void print_cmdline(size_t argc, char **argv) {
+  DD_LOG_DEBUG("executing: '");
   for (size_t i = 0; i < argc; i++) {
     if (argv[i]) {
-      debug_print(ctx, "%s ", argv[i]);
+      DD_LOG_DEBUG("%s ", argv[i]);
     }
   }
-  debug_print(ctx, "'\n");
 }
 
-#define VERSION_STRING_PATTERN "MMM.mmm.ppp"
+#define VERSION_STRING_PATTERN "MMM.bbb.ppp"
 
 static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
   char *path = (char *)PROCESS_PATH;
@@ -448,15 +337,15 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
       continue;
     }
 
-    debug_println(ctx, "Detected languge: %s", languages[ix]->codename);
+    DD_LOG_DEBUG("Detected languge: %s", languages[ix]->codename);
     language = languages[ix]->codename;
     if (write_data_to_memfd(MEMFD_LANGUAGE_DETECT_FILENAME, language) < 0) {
-      debug_println(ctx, "error writing language to memfd")
+      DD_LOG_WARNING("failed to write language to memfd");
     } else {
-      debug_println(ctx, "wrote language to memfd file");
+      DD_LOG_DEBUG("wrote language to memfd file");
     }
     if (languages[ix]->get_version_string((char *)&version, sizeof(version))) {
-      debug_println(ctx, "%s version: %s", languages[ix]->codename, version);
+      DD_LOG_DEBUG("%s version: %s", languages[ix]->codename, version);
       break;
     }
   }
@@ -479,9 +368,7 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
     return;
   }
 
-  if (ctx->is_debug) {
-    print_cmdline(ctx, ARRAY_LENGTH(args), args);
-  }
+  print_cmdline(ARRAY_LENGTH(args), args);
 
   pid_t child_pid = fork();
   if (child_pid < 0) {
@@ -497,7 +384,7 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
     // but we should verify the execve result.
     exit(127);
   }
-  debug_println(ctx, "spawned the go process with pid: %d", child_pid);
+  DD_LOG_DEBUG("spawned the go process with pid: %d", child_pid);
   spawn_do_parent(ctx, process_out, pipes, child_pid);
 }
 
@@ -616,29 +503,29 @@ static int parse_and_set_envs(ctx_t *ctx, buf_t buf) {
 }
 
 static void execv_self(ctx_t *ctx, char *pid) {
-  debug_println(ctx, "re-exec required");
+  DD_LOG_DEBUG("re-exec required");
 
-  populate_args(ctx);
+  args_t args;
+  process_get_args(ctx, &args);
   if (ctx->is_error) {
-    debug_println(ctx, "failed populating args");
-    TELEMETRY_INCR(ctx, "inject.error", "reason:execv_self_populate_args");
+    DD_LOG_WARNING("failed to identify process args");
+    TELEMETRY_INCR(ctx, "inject.error", "reason:failed_to_find_argv");
     return;
   }
-  debug_print_args(ctx);
-
+  debug_print_args(&args);
   setenv(DD_FORCE_EXECV_ENVAR, pid, 1);
 
   // Run the rexec
-  execv(main_exec_path, ctx_args.argv);
+  execv(main_exec_path, args.argv);
 
   // If execv returns, there was an error
   ctx_set_error(ctx, "returned from execv re-execution");
   TELEMETRY_INCR(ctx, "inject.error", "reason:execv_self_execv");
 }
 
-static int injection_safe(ctx_t *ctx) {
+static int injection_safe() {
   if (strstr(main_exec_path, "/ksh9")) {
-    debug_println(ctx, "unsafe executable detected: ksh");
+    DD_LOG_WARNING("unsafe executable detected: ksh");
     return 0;
   }
 
@@ -646,26 +533,33 @@ static int injection_safe(ctx_t *ctx) {
 }
 
 static void __attribute__((constructor)) init_datadog(void) {
-  ctx_t main_ctx = {.is_debug = 0, .is_error = 0, .error = NULL};
+  ctx_t main_ctx = {.is_error = 0, .error = NULL};
   ctx_t *ctx = &main_ctx;
 
-  BACKUP_ENVIRON(environ, environ_bkp);
-
-  ctx->is_debug = is_debug();
+  config_init();
+  platform_init();
   populate_main_exec_path(ctx);
-  debug_println(ctx, "injector version: '%s'", INJECT_VERSION);
-  debug_println(ctx, "GO Process path: '%s'", PROCESS_PATH);
-  debug_println(ctx, "Main executable path: '%s'", main_exec_path);
-  debug_println(ctx, "debug flag set, running injection");
+  DD_LOG_DEBUG("injector version: '%s'", INJECT_VERSION);
+  DD_LOG_DEBUG("GO Process path: '%s'", PROCESS_PATH);
+  DD_LOG_DEBUG("Main executable path: '%s'", main_exec_path);
+  DD_LOG_DEBUG("debug flag set, running injection");
 
-  if (!is_enabled()) {
-    debug_println(ctx, "disabled flag set, not injecting");
+  if (!config_is_enabled()) {
+    DD_LOG_DEBUG("disabled flag set, not injecting");
     return;
   }
 
-  if (!injection_safe(ctx)) {
-    debug_println(ctx, "injection is unsafe, aborting");
+  if (!injection_safe()) {
+    DD_LOG_ERROR("injection is unsafe, aborting");
     return;
+  }
+
+  init_process(ctx);
+  if (ctx->is_error) {
+    DD_LOG_ERROR(
+        "failed to initialize process module: %s", ctx->error ? ctx->error : "error is missing"
+    );
+    goto cleanup;
   }
 
   // If we have to re-execute with execv, then we set this variable
@@ -675,7 +569,7 @@ static void __attribute__((constructor)) init_datadog(void) {
   const char *force_exec_env = getenv(DD_FORCE_EXECV_ENVAR);
 
   if (force_exec_env != NULL && strcmp(force_exec_env, pid) == 0) {
-    debug_println(ctx, "re-execution of library, not re-injecting");
+    DD_LOG_DEBUG("re-execution of library, not re-injecting");
     unsetenv(DD_FORCE_EXECV_ENVAR);
     return;
   }
@@ -688,15 +582,15 @@ static void __attribute__((constructor)) init_datadog(void) {
 
   spawn_with_stdout(ctx, &processing_out);
   if (ctx->is_error) {
-    debug_println(ctx, "error while running inject process");
-    debug_println(ctx, "%s", ctx->error ? ctx->error : "error is missing");
+    DD_LOG_ERROR(
+        "error while running inject process: %s", ctx->error ? ctx->error : "error is missing"
+    );
     goto cleanup;
   }
 
   int need_execv = parse_and_set_envs(ctx, processing_out);
   if (ctx->is_error) {
-    debug_println(ctx, "error while setting envs");
-    debug_println(ctx, "%s", ctx->error ? ctx->error : "error is missing");
+    DD_LOG_ERROR("error while setting envs: %s", ctx->error ? ctx->error : "error is missing");
     goto cleanup;
   }
 
@@ -704,14 +598,15 @@ static void __attribute__((constructor)) init_datadog(void) {
     if (is_environ_original_envp()) {
       execv_self(ctx, pid);
       if (ctx->is_error) {
-        debug_println(ctx, "error while re-executing with execv");
-        debug_println(ctx, "%s", ctx->error ? ctx->error : "error is missing");
+        DD_LOG_ERROR(
+            "error while re-executing with execv: %s", ctx->error ? ctx->error : "error is missing"
+        );
 
         TELEMETRY_INCR(ctx, "inject.error", "reason:reexec");
         goto cleanup;
       }
     } else {
-      debug_println(ctx, "we couldn't get the original envp pointer, skip re-exec");
+      DD_LOG_ERROR("we couldn't get the original envp pointer, skip re-exec");
       TELEMETRY_INCR(ctx, "inject.error", "reason:reexec_failed_original_envp_pointer");
     }
   }

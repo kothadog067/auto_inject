@@ -1,8 +1,0 @@
-{
-  "rust-analyzer.cargo.extraEnv": {
-    "INSTALL_PATH": "/opt/datadog/apm"
-  },
-  "clangd.fallbackFlags": [
-    "-I${workspaceFolder}/src/include"
-  ]
-}
