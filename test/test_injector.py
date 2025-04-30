@@ -194,8 +194,8 @@ def test_shell_script_deny(build_library_image, library_dockerfile):
         },
     )
     assert '"reason":"shell script argument filename match"' in stderr
-    expected_logs = re.sub(r"\[datadog_preload_hook\]", r"\[datadog_preload_hook\]\[\\d+\]", """[datadog_preload_hook] debug flag set, running injection
-[datadog_preload_hook] disabled flag set, not injecting""")
+    expected_logs = """.*datadog_preload_hook.* debug flag set, running injection
+.*datadog_preload_hook.* disabled flag set, not injecting"""
     assert re.search(expected_logs, stderr)
     assert stderr.endswith(
         """Traceback (most recent call last):
@@ -748,63 +748,58 @@ def output_injection_image():
         {
             "id": "empty_response",
             "output": b"",
-            "logs": """[datadog_preload_hook] done waiting!
-[datadog_preload_hook] go process exit status: 0
+            "logs": """.*datadog_preload_hook.* done waiting!
+.*datadog_preload_hook.* go process exit status: 0
 .*
-[datadog_preload_hook] error while setting envs
-[datadog_preload_hook] out of bound buffer slice
+.*datadog_preload_hook.* error while setting envs: out of bound buffer slice
 """,
         },
         {
             "id": "truncated_response",
             "output": b"\0",
-            "logs": """[datadog_preload_hook] done waiting!
-[datadog_preload_hook] go process exit status: 0
+            "logs": """.*datadog_preload_hook.* done waiting!
+.*datadog_preload_hook.* go process exit status: 0
 .*
-[datadog_preload_hook] error while setting envs
-[datadog_preload_hook] out of bound buffer slice
+.*datadog_preload_hook.* error while setting envs: out of bound buffer slice
 """,
         },
         {
             "id": "zero_length_response",
             "output": b"\0\0\0\0\0\0\0\0",
-            "logs": """[datadog_preload_hook] done waiting!
+            "logs": """.*datadog_preload_hook.* done waiting!
 """,
         },
         {
             "id": "missing_env_value",
             "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\1\0",
-            "logs": """[datadog_preload_hook] done waiting!
-[datadog_preload_hook] go process exit status: 0
+            "logs": """.*datadog_preload_hook.* done waiting!
+.*datadog_preload_hook.* go process exit status: 0
 .*
-[datadog_preload_hook] error while setting envs
-[datadog_preload_hook] out of bound buffer slice
+.*datadog_preload_hook.* error while setting envs: out of bound buffer slice
 """,
         },
         {
             "id": "non_zero_terminated_string",
             "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\2ab",
-            "logs": """[datadog_preload_hook] done waiting!
-[datadog_preload_hook] go process exit status: 0
+            "logs": """.*datadog_preload_hook.* done waiting!
+.*datadog_preload_hook.* go process exit status: 0
 .*
-[datadog_preload_hook] error while setting envs
-[datadog_preload_hook] tried to deserialize invalid string not null-terminated
+.*datadog_preload_hook.* error while setting envs: tried to deserialize invalid string not null-terminated
 """,
         },
         {
             "id": "truncated_string",
             "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\25ab",
-            "logs": """[datadog_preload_hook] done waiting!
-[datadog_preload_hook] go process exit status: 0
+            "logs": """.*datadog_preload_hook.* done waiting!
+.*datadog_preload_hook.* go process exit status: 0
 .*
-[datadog_preload_hook] error while setting envs
-[datadog_preload_hook] out of bound buffer slice
+.*datadog_preload_hook.* error while setting envs: out of bound buffer slice
 """,
         },
         {
             "id": "successful_set",
             "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\2A\0\0\0\0\0\0\0\0\2B\0",
-            "logs": """[datadog_preload_hook] done waiting!
+            "logs": """.*datadog_preload_hook.* done waiting!
 """,
             "envs": ["A=B"],
         },
@@ -814,7 +809,7 @@ def output_injection_image():
             + (60_000 + 1).to_bytes(8, "big")
             + bytes((ord(c) for _ in range(20_000) for c in "ABC"))
             + b"\0",
-            "logs": """[datadog_preload_hook] done waiting!
+            "logs": """.*datadog_preload_hook.* done waiting!
 """,
             "envs": ["A=" + "ABC" * 20_000],
         },
@@ -823,11 +818,10 @@ def output_injection_image():
             "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\2A\0"
             + (200_000).to_bytes(8, "big")
             + bytes(200_000 + 1),
-            "logs": """[datadog_preload_hook] done waiting!
-[datadog_preload_hook] inject process killed by signal 13
+            "logs": """.*datadog_preload_hook.* done waiting!
+.*datadog_preload_hook.* inject process killed by signal 13
 .*
-[datadog_preload_hook] error while running inject process
-[datadog_preload_hook] inject process killed by signal
+.*datadog_preload_hook.* error while running inject process: inject process killed by signal
 """,
         },
     ],
@@ -851,9 +845,7 @@ def test_injection_output_parsing(
         },
         volumes=[],
     )
-    # accomodate the pid in the logs
-    expected_logs = re.sub(r"\[datadog_preload_hook\]", r"\[datadog_preload_hook\]\[\\d+\]", test["logs"])
-    assert re.search(expected_logs, stderr, re.DOTALL)
+    assert re.search(test["logs"], stderr, re.DOTALL)
     if "envs" in test:
         for e in test["envs"]:
             assert e in stdout
