@@ -1,0 +1,4 @@
+---
+features:
+  - |
+    A new script has been added to deploy a no-op 32-bit shared library, configure the appropriate symlinks, and update the  path in /etc/ld.so.preload into a dynamic one. This suppresses errors for 32-bit processes, helping users who run 32-bit applications on 64-bit systems avoid error messages about missing 32-bit variants of the injector.
