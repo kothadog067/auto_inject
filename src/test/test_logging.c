@@ -72,7 +72,7 @@ void syslog(int priority, const char *fmt, ...) {
 }
 
 // ----------------------------
-// openlock mock
+// openlog mock
 // ----------------------------
 
 static char last_openlog_ident[1024] = {0};
