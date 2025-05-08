@@ -51,7 +51,7 @@ TESTS_SRC = $(shell find ./tests -type f -name '*.c')
 TEST_BIN = ./tests/test_bin
 
 LIB_ENTRYPOINT = ./libinject.c
-LIB_SRC = $(filter-out $(TESTS_SRC) $(LIB_ENTRYPOINT),$(shell find . -type f -name '*.c'))
+LIB_SRC = $(filter-out $(TESTS_SRC) $(LIB_ENTRYPOINT),$(shell find . -type f -name '*.c' -not -path './arch/*'))
 
 PHONY_TARGETS := diagnostics all build test list-tests fmt fmt-check
 .PHONY: $(PHONY_TARGETS)
