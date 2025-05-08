@@ -100,7 +100,7 @@ bool string_represents_number(const char *str) {
   return *str == '\0';
 }
 
-log_sink log_sink_from_environment_variable(const char *envar_sinks) {
+log_sink parse_log_sink_from_environment_variable(const char *envar_sinks) {
   if (!envar_sinks || *envar_sinks == '\0') {
     return LOG_SINK_UNKNOWN;
   }

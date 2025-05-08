@@ -25,3 +25,21 @@
 /*
  * @}
  */
+
+/**
+ * @brief Initialize the logging system.
+ *
+ * This function sets up the logging system, including opening syslog if configured.
+ *
+ * @return true if the initialization was successful, false otherwise.
+ */
+bool log_init();
+
+/**
+ * @brief Shutdown the logging system.
+ *
+ * This function closes the syslog connection (if used) and performs any necessary cleanup.
+ *
+ * @return true if the shutdown was successful, false otherwise.
+ */
+bool log_shutdown();
