@@ -69,7 +69,7 @@ static void set_log_sinks() {
 
   if (log_output_path_compat) {
     // if the user has set a log output path, we will use it
-    sinks = log_sink_from_environment_variable(log_output_path_compat);
+    sinks = parse_log_sink_from_environment_variable(log_output_path_compat);
   }
 
   if (sinks != LOG_SINK_UNKNOWN) {
@@ -81,8 +81,7 @@ static void set_log_sinks() {
   //
   GET_ENVAR_STRING_OR_DEFAULT(log_output_path_compat, LOG_SINK_PATH_ENV, NULL);
   if (log_output_path_compat) {
-    sinks = log_sink_from_environment_variable(log_output_path_compat);
-    return;
+    sinks = parse_log_sink_from_environment_variable(log_output_path_compat);
   }
 
   if (sinks != LOG_SINK_UNKNOWN) {

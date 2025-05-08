@@ -537,6 +537,7 @@ static void __attribute__((constructor)) init_datadog(void) {
   ctx_t *ctx = &main_ctx;
 
   config_init();
+  log_init();
   platform_init();
   populate_main_exec_path(ctx);
   DD_LOG_DEBUG("injector version: '%s'", INJECT_VERSION);

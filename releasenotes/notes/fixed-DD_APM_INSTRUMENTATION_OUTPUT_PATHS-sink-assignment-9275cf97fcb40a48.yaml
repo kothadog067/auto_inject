@@ -1,0 +1,4 @@
+---
+fixes:
+  - |
+    Fixed an issue where the `DD_APM_INSTRUMENTATION_OUTPUT_PATHS` environment variable was not being correctly assigned to the sink. This caused the instrumentation output paths to be misconfigured, leading to potential logging loss.

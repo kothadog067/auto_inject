@@ -61,7 +61,7 @@ log_level log_level_from_string(const char *level);
  * @param sink
  * @return log_sink
  */
-log_sink log_sink_from_environment_variable(const char *envar_sinks);
+log_sink parse_log_sink_from_environment_variable(const char *envar_sinks);
 
 /**
  * @brief Convert a log sink to a string representation.

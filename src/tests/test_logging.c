@@ -69,6 +69,20 @@ void syslog(int priority, const char *fmt, ...) {
   last_syslog_priority = priority;
 }
 
+// ----------------------------
+// openlock mock
+// ----------------------------
+
+static char last_openlog_ident[1024] = {0};
+static int last_openlog_option = -1;
+static int last_openlog_facility = -1;
+void openlog(const char *ident, int option, int facility) {
+  strncpy(last_openlog_ident, ident, sizeof(last_openlog_ident) - 1);
+  last_openlog_ident[sizeof(last_openlog_ident) - 1] = '\0';
+  last_openlog_option = option;
+  last_openlog_facility = facility;
+}
+
 void set_config(log_level level, log_sink sinks) {
   setenv(LOG_LEVEL_ENV, log_level_to_string(level), 1);
   SET_SINK(sinks);
@@ -160,6 +174,20 @@ UTEST_F(logging, sends_to_syslog) {
   DD_LOG_INFO("disk usage at %d%%", 95);
 
   ASSERT_EQ(last_syslog_priority, (int)LOG_INFO);
+  ASSERT_TRUE(strstr(last_syslog_buf, "disk usage at 95%") != NULL);
+}
+
+UTEST_F(logging, compatability_path_sink_envar) {
+  SUPRESS_UNUSED_WARNING();
+  setenv(LOG_SINK_PATH_ENV, "syslog", 1);
+  setenv(LOG_LEVEL_ENV, log_level_to_string(LOG_DEBUG), 1);
+  config_init();
+  log_init();
+  ASSERT_STREQ(config_log_syslog_ident(), last_openlog_ident);
+  ASSERT_EQ(last_openlog_option, 1);
+  ASSERT_EQ(last_openlog_facility, LOG_SINK_SYSLOG);
+  DD_LOG_DEBUG("disk usage at %d%%", 95);
+  ASSERT_EQ(last_syslog_priority, (int)LOG_DEBUG);
   ASSERT_TRUE(strstr(last_syslog_buf, "disk usage at 95%") != NULL);
 }
 
