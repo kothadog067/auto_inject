@@ -11,4 +11,4 @@
  * @param end_of_argv must point to the last element of argv in the process's stack.
  * @param argc_max must be the maximum number of possible args allowed by the process.
  */
-error read_args(args_t *args, void **end_of_argv, int argc_max);
+result read_args(args_t *args, void **end_of_argv, int argc_max);

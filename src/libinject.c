@@ -92,11 +92,11 @@ const language_operations *languages[] = {
 };
 // clang-format on
 
-error populate_main_exec_path() {
+result populate_main_exec_path() {
   // Read the executable path
   ssize_t len = readlink(PROC_FS_EXE, main_exec_path, sizeof(main_exec_path) - 1);
   if (len == -1) {
-    error err = error_from_errno();
+    result err = error_from_errno();
     // TODO: implement a solution that does not rely solely on procfs (as it might be
     // inaccessible/absent)
     DD_LOG_ERROR("could not read " PROC_FS_EXE);
@@ -105,7 +105,7 @@ error populate_main_exec_path() {
     return error_msg("the path of the current executable is of length zero");
   }
   main_exec_path[len] = '\0';
-  return error_ok;
+  return result_ok;
 }
 
 static void debug_print_args(args_t *args) {
@@ -114,7 +114,7 @@ static void debug_print_args(args_t *args) {
   }
 }
 
-static error setup_child_process_std_fds(int stdout_pipes[2]) {
+static result setup_child_process_std_fds(int stdout_pipes[2]) {
   int res = 0;
 
   // stdout_pipes is of length 2
@@ -148,24 +148,22 @@ static error setup_child_process_std_fds(int stdout_pipes[2]) {
       return error_from_errno();
     }
   }
-  return error_ok;
+  return result_ok;
 }
 
-static error setup_and_execv_go_bin(char *file, char **args, int stdout_pipes[2]) {
-  int res = 0;
-
-  error err = setup_child_process_std_fds(stdout_pipes);
-  if (is_error(err)) {
-    return err;
+static result setup_and_execv_go_bin(char *file, char **args, int stdout_pipes[2]) {
+  result res = setup_child_process_std_fds(stdout_pipes);
+  if (is_error(res)) {
+    return res;
   }
 
   setenv("DD_INSTRUMENT_SERVICE_WITH_APM", "false", 1);
 
-  res = execv(file, args);
-  if (res < 0) {
+  int execv_res = execv(file, args);
+  if (execv_res < 0) {
     return error_from_errno();
   }
-  return error_ok;
+  return result_ok;
 }
 
 // buf_t contains a char* which is valid over the associated length
@@ -176,20 +174,20 @@ typedef struct buf_t {
   size_t len;
 } buf_t;
 
-static error buf_get(char *c, buf_t buf, size_t idx) {
+static result buf_get(char *c, buf_t buf, size_t idx) {
   if (idx >= buf.len) {
     return error_msg("out of bound buffer access");
   }
   *c = buf.data[idx];
-  return error_ok;
+  return result_ok;
 }
 
-static error buf_slice(char **data, buf_t buf, size_t idx, size_t slice_len) {
+static result buf_slice(char **data, buf_t buf, size_t idx, size_t slice_len) {
   if (idx + slice_len > buf.len) {
     return error_msg("out of bound buffer slice");
   }
   *data = &buf.data[idx];
-  return error_ok;
+  return result_ok;
 }
 
 // read_to_end reads from the buffer and returns a variable size buffer.
@@ -222,21 +220,21 @@ static void read_to_end(int reader_fd, buf_t *process_out) {
 }
 
 static void spawn_do_child(char *file, char **args, int pipes[2]) {
-  error err = setup_and_execv_go_bin(file, args, pipes);
-  if (is_error(err)) {
-    DD_LOG_ERROR("executing the inject process failed:%s", err.msg ? err.msg : "error is missing");
+  result res = setup_and_execv_go_bin(file, args, pipes);
+  if (is_error(res)) {
+    DD_LOG_ERROR("executing the inject process failed:%s", res.msg ? res.msg : "error is missing");
   } else {
     DD_LOG_ERROR("no error flag set ???");
   }
 }
 
-static error spawn_do_parent(buf_t *process_out, int pipes[2], pid_t child_pid) {
+static result spawn_do_parent(buf_t *process_out, int pipes[2], pid_t child_pid) {
   int res = 0;
   // pipes length is 2
   int pipe_reader = pipes[0], pipe_writer = pipes[1];
   res = close(pipe_writer);
   if (res < 0) {
-    error err = error_from_errno();
+    result err = error_from_errno();
     TELEMETRY_INCR("inject.error", "reason:process_close_pipe_writer");
     close(pipe_reader);
     return err;
@@ -273,7 +271,7 @@ static error spawn_do_parent(buf_t *process_out, int pipes[2], pid_t child_pid) 
         return error_msg("inject process timeout");
       } else if (exit_status == PROCESS_CMD_TIMEOUT_EXIT_CODE_OUTPUT_WRITTEN) {
         // We timed out, but the output was successfully written. No error.
-        return error_ok;
+        return result_ok;
       }
       TELEMETRY_TAG(tag_reason, "reason:process_exit_%d", exit_status);
       TELEMETRY_INCR("inject.error", tag_reason);
@@ -286,7 +284,7 @@ static error spawn_do_parent(buf_t *process_out, int pipes[2], pid_t child_pid) 
     TELEMETRY_INCR("inject.error", tag_reason);
     return error_msg("inject process killed by signal");
   }
-  return error_ok;
+  return result_ok;
 }
 
 #ifndef INSTALL_PATH
@@ -321,7 +319,7 @@ static inline void print_cmdline(size_t argc, char **argv) {
 
 #define VERSION_STRING_PATTERN "MMM.bbb.ppp"
 
-static error spawn_with_stdout(buf_t *process_out) {
+static result spawn_with_stdout(buf_t *process_out) {
   char *path = (char *)PROCESS_PATH;
   const char *language = "";  // Static language string
   char version[sizeof(VERSION_STRING_PATTERN)] = {0};
@@ -358,7 +356,7 @@ static error spawn_with_stdout(buf_t *process_out) {
   int pipes[2] = {0};
   res = pipe(pipes);
   if (res < 0) {
-    error err = error_from_errno();
+    result err = error_from_errno();
     TELEMETRY_INCR("inject.error", "reason:proces_pipe_creation_failed");
     return err;
   }
@@ -367,7 +365,7 @@ static error spawn_with_stdout(buf_t *process_out) {
 
   pid_t child_pid = fork();
   if (child_pid < 0) {
-    error err = error_from_errno();
+    result err = error_from_errno();
     TELEMETRY_INCR("inject.error", "reason:process_fork_failed");
     return err;
   }
@@ -385,13 +383,13 @@ static error spawn_with_stdout(buf_t *process_out) {
 }
 
 // decode_u64 reads a big endian encoded 8 byte unsigned integer
-static error decode_u64(buf_t buf, u_int64_t *offset, u_int64_t *out) {
+static result decode_u64(buf_t buf, u_int64_t *offset, u_int64_t *out) {
   const size_t width = 8;
   u_int64_t off = *offset;
   char *len;
-  error err = buf_slice(&len, buf, off, width);
-  if (is_error(err)) {
-    return err;
+  result res = buf_slice(&len, buf, off, width);
+  if (is_error(res)) {
+    return res;
   }
   for (size_t i = 0; i < width; i++) {
     *out = *out << (u_int64_t)8;
@@ -399,24 +397,24 @@ static error decode_u64(buf_t buf, u_int64_t *offset, u_int64_t *out) {
     *out = *out + (u_int64_t)(len[i]);
   }
   *offset = off + width;
-  return error_ok;
+  return result_ok;
 }
 
 // read_str reads a length prefixed str. In case of success the out buffer is a slice
 // of the input buffer, and offset is updated to point to the next item.
 // We check that the last character of the string is equal to null, so it can be used as a C string
 // without extra copying
-static error read_null_terminated_str(buf_t buf, u_int64_t *offset, buf_t *out_str) {
+static result read_null_terminated_str(buf_t buf, u_int64_t *offset, buf_t *out_str) {
   u_int64_t off = *offset;
   u_int64_t str_len = 0;
-  error err = decode_u64(buf, &off, &str_len);
-  if (is_error(err)) {
-    return err;
+  result res = decode_u64(buf, &off, &str_len);
+  if (is_error(res)) {
+    return res;
   }
   char *data;
-  err = buf_slice(&data, buf, off, str_len);
-  if (is_error(err)) {
-    return err;
+  res = buf_slice(&data, buf, off, str_len);
+  if (is_error(res)) {
+    return res;
   }
   off += str_len;
 
@@ -428,16 +426,16 @@ static error read_null_terminated_str(buf_t buf, u_int64_t *offset, buf_t *out_s
     return error_msg("tried to deserialize invalid string with length zero");
   }
   char last_byte;
-  err = buf_get(&last_byte, str_buf, str_len - 1);
-  if (is_error(err)) {
-    return err;
+  res = buf_get(&last_byte, str_buf, str_len - 1);
+  if (is_error(res)) {
+    return res;
   }
   if (last_byte != '\0') {
     return error_msg("tried to deserialize invalid string not null-terminated");
   }
   *out_str = str_buf;
   *offset = off;
-  return error_ok;
+  return result_ok;
 }
 
 // set_envs parses the output of the inject process and sets env variables from it.
@@ -464,30 +462,30 @@ static error read_null_terminated_str(buf_t buf, u_int64_t *offset, buf_t *out_s
 // If the output is not correctly formatted, we will set the error flag and return.
 //
 // If a variable is found which requires re-exec to be performed, returns 1, otherwise returns 0
-static error parse_and_set_envs(buf_t buf, int *need_execv) {
+static result parse_and_set_envs(buf_t buf, int *need_execv) {
   u_int64_t offset = 0;
   u_int64_t array_len = 0;
   *need_execv = 0;
 
   // Read the number of envs in the list
-  error err = decode_u64(buf, &offset, &array_len);
-  if (is_error(err)) {
+  result res = decode_u64(buf, &offset, &array_len);
+  if (is_error(res)) {
     TELEMETRY_INCR("inject.error", "reason:parse_envs_decode_u64");
-    return err;
+    return res;
   }
 
   for (u_int64_t i = 0; i < array_len; i++) {
     buf_t key_buf = {0};
     buf_t value_buf = {0};
-    err = read_null_terminated_str(buf, &offset, &key_buf);
-    if (is_error(err)) {
+    res = read_null_terminated_str(buf, &offset, &key_buf);
+    if (is_error(res)) {
       TELEMETRY_INCR("inject.error", "reason:parse_envs_read_key");
-      return err;
+      return res;
     }
-    err = read_null_terminated_str(buf, &offset, &value_buf);
-    if (is_error(err)) {
+    res = read_null_terminated_str(buf, &offset, &value_buf);
+    if (is_error(res)) {
       TELEMETRY_INCR("inject.error", "reason:parse_envs_read_value");
-      return err;
+      return res;
     }
 
     // This is valid because read_null_terminated_str ensures
@@ -498,18 +496,18 @@ static error parse_and_set_envs(buf_t buf, int *need_execv) {
       *need_execv = 1;
     }
   }
-  return error_ok;
+  return result_ok;
 }
 
-static error execv_self(char *pid) {
+static result execv_self(char *pid) {
   DD_LOG_DEBUG("re-exec required");
 
   args_t args;
-  error err = process_get_args(&args);
-  if (is_error(err)) {
+  result res = process_get_args(&args);
+  if (is_error(res)) {
     DD_LOG_WARNING("failed to identify process args");
     TELEMETRY_INCR("inject.error", "reason:failed_to_find_argv");
-    return err;
+    return res;
   }
   debug_print_args(&args);
   setenv(DD_FORCE_EXECV_ENVAR, pid, 1);
@@ -536,8 +534,8 @@ static void __attribute__((constructor)) init_datadog(void) {
   log_init();
   platform_init();
 
-  error err = populate_main_exec_path();
-  if (is_error(err)) {
+  result res = populate_main_exec_path();
+  if (is_error(res)) {
     // TODO
   }
   DD_LOG_DEBUG("injector version: '%s'", INJECT_VERSION);
@@ -555,9 +553,9 @@ static void __attribute__((constructor)) init_datadog(void) {
     return;
   }
 
-  err = init_process();
-  if (is_error(err)) {
-    DD_LOG_ERROR("failed to initialize process module: %s", err.msg ? err.msg : "error is missing");
+  res = init_process();
+  if (is_error(res)) {
+    DD_LOG_ERROR("failed to initialize process module: %s", res.msg ? res.msg : "error is missing");
     goto cleanup;
   }
 
@@ -579,25 +577,25 @@ static void __attribute__((constructor)) init_datadog(void) {
       .len = PROCESSING_OUT_BUF_SIZE,
   };
 
-  err = spawn_with_stdout(&processing_out);
-  if (is_error(err)) {
-    DD_LOG_ERROR("error while running inject process: %s", err.msg ? err.msg : "error is missing");
+  res = spawn_with_stdout(&processing_out);
+  if (is_error(res)) {
+    DD_LOG_ERROR("error while running inject process: %s", res.msg ? res.msg : "error is missing");
     goto cleanup;
   }
 
   int need_execv;
-  err = parse_and_set_envs(processing_out, &need_execv);
-  if (is_error(err)) {
-    DD_LOG_ERROR("error while setting envs: %s", err.msg ? err.msg : "error is missing");
+  res = parse_and_set_envs(processing_out, &need_execv);
+  if (is_error(res)) {
+    DD_LOG_ERROR("error while setting envs: %s", res.msg ? res.msg : "error is missing");
     goto cleanup;
   }
 
   if (need_execv == 1) {
     if (is_environ_original_envp()) {
-      err = execv_self(pid);
-      if (is_error(err)) {
+      res = execv_self(pid);
+      if (is_error(res)) {
         DD_LOG_ERROR(
-            "error while re-executing with execv: %s", err.msg ? err.msg : "error is missing"
+            "error while re-executing with execv: %s", res.msg ? res.msg : "error is missing"
         );
 
         TELEMETRY_INCR("inject.error", "reason:reexec");

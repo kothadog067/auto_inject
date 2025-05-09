@@ -249,9 +249,9 @@ int telemetry_client_send(telemetry_client_t *client, dd_telemetry_metric metric
   };
   dd_http_client_response response = {0};
 
-  error err = http_client_send(client->http_client, &request, &response);
-  if (is_error(err)) {
-    DD_LOG_WARNING("unable to send the HTTP telemetry request: %s", err.msg);
+  result res = http_client_send(client->http_client, &request, &response);
+  if (is_error(res)) {
+    DD_LOG_WARNING("unable to send the HTTP telemetry request: %s", res.msg);
     return 0;
   }
 

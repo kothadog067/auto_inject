@@ -74,7 +74,7 @@ void http_client_release(dd_http_client *client) {
   free(client);
 }
 
-error http_client_send(
+result http_client_send(
     dd_http_client *client,
     dd_http_client_request *request,
     dd_http_client_response *response
@@ -117,5 +117,5 @@ error http_client_send(
     return error_msg(curl_easy_strerror(res));
   }
 
-  return error_ok;
+  return result_ok;
 }

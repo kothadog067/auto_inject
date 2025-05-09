@@ -11,12 +11,12 @@ extern char **environ;
 // in order to ensure we can find argv when we need to.
 static char **environ_bkp;
 
-error init_process() {
+result init_process() {
   environ_bkp = environ;
-  return error_ok;
+  return result_ok;
 }
 
-error process_get_args(args_t *args) {
+result process_get_args(args_t *args) {
   /**
    * According to the
    *  - kernel source (https://elixir.bootlin.com/linux/v5.19.17/source/fs/binfmt_elf.c#L325)
@@ -50,7 +50,7 @@ error process_get_args(args_t *args) {
   return read_args(args, search_ptr, (int)argc_max_res);
 }
 
-error read_args(args_t *args, void **end_of_argv, int argc_max) {
+result read_args(args_t *args, void **end_of_argv, int argc_max) {
   int argv_count = 0;
   void **search_ptr = end_of_argv;
 
@@ -90,7 +90,7 @@ error read_args(args_t *args, void **end_of_argv, int argc_max) {
     );
   }
   args->argv = ((char **)search_ptr + 1);
-  return error_ok;
+  return result_ok;
 }
 
 // Checks that original envrion pointer points to the original envp array.

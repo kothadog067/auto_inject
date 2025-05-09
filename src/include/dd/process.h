@@ -2,7 +2,7 @@
 
 #include <dd/inject.h>
 
-error init_process();
+result init_process();
 
 typedef struct args {
   int argc;
@@ -13,12 +13,10 @@ typedef struct args {
  * @brief process_get_args retrieves the program's argv and argc.
  * The function examines the process's stack and attempts to find argv and argc.
  *
- * @param ctx will contain an error if process_get_args is unable to confidently identify argv or
- * argc.
  * @param args points to an args_t instance which will be filled in by process_get_args if it finds
  * argv and argc.
  */
-error process_get_args(args_t *args);
+result process_get_args(args_t *args);
 
 /**
  * @brief is_environ_original_envp reports whether we have access to the process's original envp

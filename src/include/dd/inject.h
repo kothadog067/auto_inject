@@ -8,31 +8,31 @@
 #define ARRAY_LENGTH(a) (sizeof(a) / sizeof(a[0]))
 
 /**
- * @brief error represents a potential error. Not all values of type error
- *   are errors, so that functions with an error return type can return
- *   a non-error value.
+ * @brief result represents the result of a function.
+ * It can be a success or an error. In case of an error, it contains a
+ * message describing the error.
  */
-typedef struct error {
+typedef struct result {
   const char *msg;  // a message describing the error
-} error;
+} result;
 
 /**
- * @brief error_from_errno will create an error from the current errro.
+ * @brief error_from_errno will create an error result from the current errro.
  *   if errno == 0 (no error), then is_error() will return false for the
  *   error.
  */
-static inline error error_from_errno(void) {
-  return (error){
+static inline result error_from_errno(void) {
+  return (result){
       .msg = strerror(errno),
   };
 }
 
 /**
- * @brief error_msg creates a new error with a message. The message should
+ * @brief error_msg creates a new error result with a message. The message should
  *   be a static string, as error messages are not freed.
  */
-static inline error error_msg(const char *msg) {
-  return (error){
+static inline result error_msg(const char *msg) {
+  return (result){
       .msg = msg,
   };
 }
@@ -42,13 +42,13 @@ static inline error error_msg(const char *msg) {
  *   return error values, and this function differentiates between normal
  *   function return and actual errors.
  */
-static inline bool is_error(error err) {
+static inline bool is_error(result err) {
   return err.msg != NULL;
 }
 
 /**
- * @brief error_ok is an "ok" error value, indicating that no error occurred.
- *  useful for returning successfully from a function which has an error return
+ * @brief result_ok is a success result value, indicating that no error occurred.
+ *  useful for returning successfully from a function which has a result return
  *  type.
  */
-#define error_ok (error){0};
+#define result_ok (result){0};
