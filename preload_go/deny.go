@@ -11,7 +11,6 @@ import (
 type DenyReason string
 
 const (
-	FullPathmatch         DenyReason = "executable full path match"
 	FilenameMatch         DenyReason = "executable filename match"
 	WildcardMatch         DenyReason = "executable wilcard match"
 	ShellScriptMatch      DenyReason = "shell script argument filename match"
@@ -27,7 +26,7 @@ type DenyInfo struct {
 	Match         string
 }
 
-func Deny(cle CommandLineEvaluator, executablePath string, args []string) DenyInfo {
+func Deny(langMatched bool, executablePath string, args []string) DenyInfo {
 	executableName := filepath.Base(executablePath)
 
 	// This needs to be run first, because shell scripts will be denied latter
@@ -50,22 +49,20 @@ func Deny(cle CommandLineEvaluator, executablePath string, args []string) DenyIn
 			}
 		}
 	}
-
-	if denyInfo, ok := denySystemDir(cle, executablePath, args); ok {
-		return denyInfo
-	}
-
-	if denyInfo, ok := denyParentDir(cle, executablePath); ok {
-		return denyInfo
-	}
-
-	if denyFullPath[executablePath] {
+	if !langMatched {
 		return DenyInfo{
-			Deny:          true,
-			BlockChildren: false,
-			Reason:        FullPathmatch,
-			Match:         executablePath,
+			Deny:   true,
+			Reason: "no language matched",
+			Match:  executablePath,
 		}
+	}
+
+	if denyInfo, ok := denyShebang(args); ok {
+		return denyInfo
+	}
+
+	if denyInfo, ok := denyParentDir(executablePath); ok {
+		return denyInfo
 	}
 
 	if denyCmds[executableName] {
@@ -91,22 +88,6 @@ func Deny(cle CommandLineEvaluator, executablePath string, args []string) DenyIn
 	return DenyInfo{
 		Deny: false,
 	}
-}
-
-func denySystemDir(cle CommandLineEvaluator, executablePath string, args []string) (DenyInfo, bool) {
-	if _, ok := cle.matchInterpretor(executablePath); ok {
-		return denyShebang(args)
-	}
-	// executablePath is already resolved
-	if !fileInSystemDir(executablePath) {
-		return DenyInfo{}, false
-	}
-	return DenyInfo{
-		Deny:          true,
-		BlockChildren: false,
-		Reason:        SystemDirMatch,
-		Match:         executablePath,
-	}, true
 }
 
 func denyShebang(argsList []string) (DenyInfo, bool) {
@@ -216,7 +197,7 @@ var forbiddenDirs = []string{
 	"/etc/datadog-agent",
 }
 
-func denyParentDir(cle CommandLineEvaluator, executablePath string) (DenyInfo, bool) {
+func denyParentDir(executablePath string) (DenyInfo, bool) {
 	dir := filepath.Dir(executablePath)
 	for _, forbiddenDir := range forbiddenDirs {
 		if strings.HasPrefix(dir, forbiddenDir) {

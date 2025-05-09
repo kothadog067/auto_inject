@@ -1,0 +1,4 @@
+---
+features:
+  - |
+    Add telemetry directly from the preload library

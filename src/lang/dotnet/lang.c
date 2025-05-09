@@ -23,12 +23,13 @@ typedef struct dotnet_signature {
 
 dotnet_signature_t *dotnet_signature;
 
-// search through for bundleHeaderPlaceholder
-
 static int find_signature_in_buffer(void *buffer, size_t buffer_len) {
-  // we don't want to do this parsing again
   dotnet_signature =
       memmem(buffer, buffer_len, &bundleHeaderPlaceholder, sizeof(bundleHeaderPlaceholder));
+
+  if (dotnet_signature == NULL) {
+    dotnet_signature = memmem(buffer, buffer_len, &testVarPlaceholder, sizeof(testVarPlaceholder));
+  }
   return dotnet_signature == NULL ? 0 : 1;
 }
 
@@ -37,10 +38,6 @@ int sections_cb(
     __attribute__((unused)) size_t size,
     __attribute__((unused)) void *data
 ) {
-  // make sure we only process the data section of the executed binary (it's name would be empty)
-  if (info->dlpi_name[0] != '\0')
-    return DL_ITERATE_PHDR_CONTINUE;
-
   for (size_t i = 0; i < info->dlpi_phnum; i++) {
     // find the a data section (Writable, Readable, NOT eXectuable, and PT_LOAD)
     if (((uintmax_t)info->dlpi_phdr[i].p_flags & (PF_R | PF_W)) != (PF_R | PF_W)) {

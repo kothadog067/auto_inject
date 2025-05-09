@@ -22,7 +22,7 @@ def matched(language, paths, stderr):
 
 def denied(file_type, paths, stderr):
     split_stderr = stderr.splitlines()
-    deny_msg = "{} in system dir".format(file_type)
+    deny_msg = "{}".format(file_type)
     for i, line in enumerate(split_stderr):
         if deny_msg not in line:
             continue
@@ -56,7 +56,7 @@ def test_deny_debian_bin(build_library_image, library_dockerfile):
         "/usr/sbin/useradd",
         "/usr/bin/whoami",
     ]
-    denied("executable", paths, stderr)
+    denied("no language matched", paths, stderr)
 
 
 @pytest.mark.parametrize(
@@ -140,16 +140,15 @@ def test_deny_ruby_allowed_shebang(build_library_image, library_dockerfile):
     matched("ruby", match_paths, stderr)
 
 
-def centos_yum():
-    return """
-FROM centos:latest
-"""
-
+def chain_paths(val):
+    if isinstance(val, list):
+        return " ".join(val)
+    return val
 
 @pytest.mark.parametrize(
-    "library_dockerfile", [centos_yum()], ids=parse_docker_base_image
+    "library_dockerfile, denied_paths", [("FROM centos:centos7", ["/usr/bin/yum"]), ("FROM centos:centos8", ["/usr/bin/dnf-3"])], ids=chain_paths
 )
-def test_deny_centos_shebang(build_library_image, library_dockerfile):
+def test_deny_centos_shebang(build_library_image, library_dockerfile, denied_paths):
     _, stderr = build_library_image.run(
         [
             "bash",
@@ -157,7 +156,5 @@ def test_deny_centos_shebang(build_library_image, library_dockerfile):
             "export DD_APM_INSTRUMENTATION_DEBUG=true ; yum --version; ls",
         ]
     )
-    denied_paths = [
-        "/usr/bin/dnf-3",
-    ]
     denied("shebang", denied_paths, stderr)
+

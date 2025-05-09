@@ -1,0 +1,144 @@
+#include "test.h"
+
+#include "dd/http_client.h"
+#include "dd/inject.h"
+#include "dd/telemetry.h"
+#include "dd/version.h"
+
+#include "../telemetry.h"
+
+#include "utils/expect_strmatch.h"
+#include "utils/http_server.h"
+
+#define HTTP_SERVER_PORT 9876
+
+#define STRINGIFY(x) #x
+#define TOSTRING(x) STRINGIFY(x)
+
+UTEST(telemetry, counter) {
+  http_server_run_thread(HTTP_SERVER_PORT);
+
+  ctx_t ctx = {0};
+  telemetry_client_t client = {0};
+  client.http_client = http_client_new("http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
+
+  client.base_tags[0] = "global_foo:bar";
+
+  dd_telemetry_metric_point telemetry_point = {.timestamp = 1744364680, .value = 1};
+  const char *tags[] = {"tag1:bim", "tag2:bam", NULL};
+  telemetry_client_send(
+      &ctx, &client,
+      (dd_telemetry_metric
+      ){.name = "my_counter_metric",
+        .type = METRIC_TYPE_COUNTER,
+        .common = true,
+        .points = (const dd_telemetry_metric_point *[]){&telemetry_point, NULL},
+        .tags = tags}
+  );
+
+  http_server_stop_thread();
+
+  const char *expected_format =
+      "POST /telemetry/proxy/api/v2/apmtelemetry HTTP/1.1\r\n"
+      "Host: 127.0.0.1:" TOSTRING(HTTP_SERVER_PORT
+      ) "\r\n"
+        "Accept: */*\r\n"
+        "Content-Type: application/json\r\n"
+        "DD-Telemetry-Request-Type: generate-metrics\r\n"
+        "Content-Length: 706\r\n"
+        "\r\n"
+        "{\n"
+        "    \"api_version\": \"v2\",\n"
+        "    \"request_type\": \"generate-metrics\",\n"
+        "    \"seq_id\": 1,\n"
+        "    \"runtime_id\": \"unknown\",\n"
+        "    \"tracer_time\": %d,\n"
+        "    \"payload\": {\n"
+        "        \"namespace\": \"tracers\",\n"
+        "        \"series\": [\n"
+        "            {\n"
+        "                \"metric\": \"my_counter_metric\",\n"
+        "                \"tags\": [\"global_foo:bar\",\"tag1:bim\",\"tag2:bam\"],\n"
+        "                \"points\": [[1744364680, 1]],\n"
+        "                \"type\": \"count\",\n"
+        "                \"common\": true\n"
+        "            }\n"
+        "        ]\n"
+        "    },\n"
+        "    \"application\": {\n"
+        "        \"service_name\": \"unknown\",\n"
+        "        \"tracer_version\": \"unknown\",\n"
+        "        \"language_name\": \"unknown\",\n"
+        "        \"language_version\": \"unknown\"\n"
+        "    },\n"
+        "    \"host\": {\n"
+        "        \"hostname\": \"unknown\"\n"
+        "    }\n"
+        "}\n";
+
+  EXPECT_STRMATCH(expected_format, http_server_get_last_request());
+}
+
+UTEST(telemetry, distribution) {
+  http_server_run_thread(HTTP_SERVER_PORT);
+
+  ctx_t ctx = {0};
+  telemetry_client_t client = {0};
+  client.http_client = http_client_new("http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
+
+  client.base_tags[0] = "global_foo:bar";
+
+  dd_telemetry_metric_point telemetry_point = {.timestamp = 1744364680, .value = 6.42};
+  const char *tags[] = {"tag1:bim", "tag2:bam", NULL};
+  telemetry_client_send(
+      &ctx, &client,
+      (dd_telemetry_metric
+      ){.name = "my_distribution_metric",
+        .type = METRIC_TYPE_DISTRIBUTION,
+        .common = true,
+        .points = (const dd_telemetry_metric_point *[]){&telemetry_point, NULL},
+        .tags = tags}
+  );
+
+  http_server_stop_thread();
+
+  const char *expected_format =
+      "POST /telemetry/proxy/api/v2/apmtelemetry HTTP/1.1\r\n"
+      "Host: 127.0.0.1:" TOSTRING(HTTP_SERVER_PORT
+      ) "\r\n"
+        "Accept: */*\r\n"
+        "Content-Type: application/json\r\n"
+        "DD-Telemetry-Request-Type: generate-metrics\r\n"
+        "Content-Length: 721\r\n"
+        "\r\n"
+        "{\n"
+        "    \"api_version\": \"v2\",\n"
+        "    \"request_type\": \"generate-metrics\",\n"
+        "    \"seq_id\": 1,\n"
+        "    \"runtime_id\": \"unknown\",\n"
+        "    \"tracer_time\": %d,\n"
+        "    \"payload\": {\n"
+        "        \"namespace\": \"tracers\",\n"
+        "        \"series\": [\n"
+        "            {\n"
+        "                \"metric\": \"my_distribution_metric\",\n"
+        "                \"tags\": [\"global_foo:bar\",\"tag1:bim\",\"tag2:bam\"],\n"
+        "                \"points\": [[1744364680, 6.42]],\n"
+        "                \"type\": \"distribution\",\n"
+        "                \"common\": true\n"
+        "            }\n"
+        "        ]\n"
+        "    },\n"
+        "    \"application\": {\n"
+        "        \"service_name\": \"unknown\",\n"
+        "        \"tracer_version\": \"unknown\",\n"
+        "        \"language_name\": \"unknown\",\n"
+        "        \"language_version\": \"unknown\"\n"
+        "    },\n"
+        "    \"host\": {\n"
+        "        \"hostname\": \"unknown\"\n"
+        "    }\n"
+        "}\n";
+
+  EXPECT_STRMATCH(expected_format, http_server_get_last_request());
+}

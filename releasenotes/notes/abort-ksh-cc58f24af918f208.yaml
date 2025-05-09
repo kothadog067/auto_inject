@@ -1,0 +1,4 @@
+---
+fixes:
+  - |
+    Abort injection when ksh is detected, as it triggers a crash in the injector.

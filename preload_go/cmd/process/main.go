@@ -23,10 +23,11 @@ const (
 
 const processMaxRunTime = time.Second * 1
 
-// Arbitrary return code used to signal that this command timed out.
+// Arbitrary return codes used to signal that this command timed out.
 // return codes on linux should be between 1 and 127, and both extremities
 // of the range are taken.
-const cmdTimeoutExitCode = 52
+const cmdTimeoutExitCodeOutputWritten = 52    // Output was written, injection can continue
+const cmdTimeoutExitCodeOutputNotWritten = 53 // Output was not written, injection should stop
 
 type SubCommand string
 
@@ -34,6 +35,7 @@ const (
 	Inject            SubCommand = "inject"
 	LibraryEntrypoint SubCommand = "library_entrypoint"
 	ApplyConfig       SubCommand = "apply-config"
+	Version           SubCommand = "version"
 )
 
 //go:generate go run ../deny_builder
@@ -56,7 +58,7 @@ func main() {
 	}()
 
 	if len(os.Args) < 2 {
-		logger.Error("should have at least 1 arg (subcommand); exiting")
+		fmt.Fprintln(os.Stderr, "should have at least 1 arg (subcommand); exiting")
 		exitCode = 1
 		return
 	}
@@ -99,19 +101,19 @@ func main() {
 
 	switch cmd {
 	case Inject:
-		if len(os.Args) < 3 {
-			logger.Error("inject should have at least 1 arg (libc_version); exiting")
-			exitCode = 1
-			return
-		}
-		libcVersion := os.Args[2]
 		var language, version string
 
-		// trying to find lang <lang> [version]
-		if len(os.Args) == 5 {
+		switch len(os.Args) {
+		case 4:
+			language = os.Args[3]
+		case 5:
 			language = os.Args[3]
 			version = os.Args[4]
+		default:
+			logger.Error("inject should have at least libc_version and language; exiting")
+			os.Exit(1)
 		}
+		libcVersion := os.Args[2]
 
 		err = preload_go.InjectFromParentProcess(cfg, logger, outputWritten, libcVersion, language, version)
 		if err != nil {
@@ -133,6 +135,8 @@ func main() {
 			fmt.Fprintf(os.Stderr, "error validating and applying the injection configuration: %v", err)
 			exitCode = 1
 		}
+	case Version:
+		fmt.Printf("Injector version %s\n", telemetry.InjectorVersion)
 	default:
 		logger.Error("unknown subcommand", zap.String("cmd", string(cmd)))
 	}
@@ -143,9 +147,9 @@ func setupExitTimeout(outputWritten *atomic.Bool, timeout time.Duration) {
 		// Inconditionnaly exit after running in order to not block new processes from spawning
 		time.Sleep(timeout)
 		if outputWritten.Load() {
-			os.Exit(cmdTimeoutExitCode)
+			os.Exit(cmdTimeoutExitCodeOutputWritten)
 		} else {
-			os.Exit(1)
+			os.Exit(cmdTimeoutExitCodeOutputNotWritten)
 		}
 	}()
 }

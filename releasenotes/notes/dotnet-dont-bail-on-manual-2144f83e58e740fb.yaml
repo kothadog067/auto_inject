@@ -1,0 +1,6 @@
+---
+features:
+  - |
+    The injector no longer bails-out of injecting into 
+    .NET apps that have used a v2 version of manual
+    instrumentation, to aid with onboarding. 

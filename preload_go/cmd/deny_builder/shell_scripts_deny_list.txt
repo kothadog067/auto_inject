@@ -17,11 +17,9 @@ sstableutil
 sstableverify
 
 # Apache Hadoop
-hadoop
 hdfs
 mapred
 rcc
-yarn
 
 # Apache HBase
 # All scripts end up calling the "hbase" one

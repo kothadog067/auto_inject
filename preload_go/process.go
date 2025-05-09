@@ -31,83 +31,38 @@ type ProcessInfoResult struct {
 }
 
 type CommandLineEvaluator struct {
-	LangInterpretors       []processor.Processor
-	BinaryMatcher          processor.Processor
+	LangInterpretor        processor.Processor
 	IC                     inject.Config
 	AgentLanguagesDetected *k8s.AgentLanguagesDetected
 
 	tc telemetry.Client
 }
 
-func NewCommandLineEvaluator(ic inject.Config, cl inject.CmdlineLanguage) CommandLineEvaluator {
-	var (
-		python = processor.NewPython(ic)
-		nodejs = processor.NewNode(ic)
-		java   = processor.NewJava(ic)
-		php    = processor.NewPHP(ic)
-		ruby   = processor.NewRuby(ic)
-		dotnet = processor.NewDotNet(ic)
-	)
-
-	var interpretors []processor.Processor
+func NewCommandLineEvaluator(ic inject.Config, cl inject.CmdlineLanguage) (CommandLineEvaluator, bool) {
+	var interpretor processor.Processor
 	switch cl.Language {
 	case "python":
-		interpretors = []processor.Processor{
-			python,
-		}
+		interpretor = processor.NewPython(ic)
 	case "nodejs":
-		interpretors = []processor.Processor{
-			nodejs,
-		}
+		interpretor = processor.NewNode(ic)
 	case "jvm":
-		interpretors = []processor.Processor{
-			java,
-		}
+		interpretor = processor.NewJava(ic)
 	case "php":
-		interpretors = []processor.Processor{
-			php,
-		}
+		interpretor = processor.NewPHP(ic)
 	case "dotnet":
-		interpretors = []processor.Processor{
-			dotnet,
-		}
+		interpretor = processor.NewDotNet(ic)
 	case "ruby":
-		interpretors = []processor.Processor{
-			processor.AlreadyMatched(ruby),
-		}
+		interpretor = processor.NewRuby(ic)
 	default:
-		interpretors = []processor.Processor{
-			ruby,
-			dotnet,
-		}
+		return CommandLineEvaluator{}, false
 	}
 
 	return CommandLineEvaluator{
-		LangInterpretors:       interpretors,
-		BinaryMatcher:          &processor.DotNetBinary{DotNet: dotnet},
+		LangInterpretor:        interpretor,
 		tc:                     telemetry.NewDefaultClient(ic.Logger),
 		IC:                     ic,
 		AgentLanguagesDetected: k8s.GetAgentLanguagesDetectedFromEnv(ic.Logger),
-	}
-}
-
-func (cle CommandLineEvaluator) matchLanguage(exeFile string) (processor.Processor, bool) {
-	if lp, ok := cle.matchInterpretor(exeFile); ok {
-		return lp, true
-	}
-	if cle.BinaryMatcher.Match(exeFile) {
-		return cle.BinaryMatcher, true
-	}
-	return nil, false
-}
-
-func (cle CommandLineEvaluator) matchInterpretor(exeFile string) (processor.Processor, bool) {
-	for _, lp := range cle.LangInterpretors {
-		if lp.Match(exeFile) {
-			return lp, true
-		}
-	}
-	return nil, false
+	}, true
 }
 
 func (cle CommandLineEvaluator) FlushTelemetry(ctx context.Context) {
@@ -173,10 +128,6 @@ func (cle CommandLineEvaluator) processTelemetryMetrics(res ProcessInfoResult, e
 		return telemetry.Inc("inject.skip", tags...), true
 	}
 
-	if e := (processor.NoLanguageDetectedError{}); errors.As(err, &e) {
-		return telemetry.Inc("inject.skip", "reason:unknown_language"), true
-	}
-
 	if e := (processor.MissingLanguageError{}); errors.As(err, &e) {
 		return telemetry.Inc("inject.skip", "reason:library_not_installed"), true
 	}
@@ -217,17 +168,10 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 		}
 	}()
 
-	var lp processor.Processor
-	if pi.CmdlineLanguage.Language != "" && len(cle.LangInterpretors) == 1 {
-		cle.IC.Logger.Debug("Language already known, skipping detection")
-		lp = cle.LangInterpretors[0]
-	} else {
-		detected, ok := cle.matchLanguage(pi.FileName)
-		if !ok {
-			cle.IC.Logger.Debug("cannot detect language")
-			return ProcessInfoResult{}, processor.NoLanguageDetectedError{}
-		}
-		lp = detected
+	lp := cle.LangInterpretor
+	if lp == nil {
+		cle.IC.Logger.Error("processor is nil, this code should never be reached")
+		return ProcessInfoResult{}, errors.New("processor is nil")
 	}
 
 	cle.IC.Logger.Debug(fmt.Sprintf("%v processor matched", lp.Name()))

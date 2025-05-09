@@ -4,14 +4,6 @@ import (
 	"fmt"
 )
 
-type NoLanguageDetectedError struct {
-	Language string
-}
-
-func (nlde NoLanguageDetectedError) Error() string {
-	return "no language detected"
-}
-
 type MissingLanguageError struct {
 	Language string
 }

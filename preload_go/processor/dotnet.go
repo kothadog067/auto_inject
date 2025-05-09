@@ -32,10 +32,6 @@ func (DotNet) Name() string {
 	return "dotnet"
 }
 
-func (d DotNet) Match(exeFile string) bool {
-	return filepath.Base(exeFile) == "dotnet"
-}
-
 const datadogDotNetInstrumented = "Datadog.Trace.ClrProfiler.Native"
 
 func (d DotNet) Ignore(args []string, envs []string) IgnoreType {
@@ -95,15 +91,9 @@ func (d DotNet) Ignore(args []string, envs []string) IgnoreType {
 	}
 
 	if len(args) >= 1 {
-		dir := filepath.Dir(args[0])
-		// does the application folder contain the file Datadog.Trace.dll (this should cover "classic" deployments)
-		// if so, it's already instrumented with Datadog, ignore the process
-		if _, err := os.Stat(filepath.Join(dir, "Datadog.Trace.dll")); err == nil {
-			return IgnoreTypeAlreadyInstrumented
-		}
-
 		// does the binary contain the string Datadog.Trace.ClrProfiler.Native (this should cover all single-file deployments)
-		// if so, it's already instrumented with Datadog, ignore the process
+		// if so, it's already instrumented with Datadog, and it is likely to be a trimmed application (which are
+		// generally dangerous for us to instrument) so ignore the process
 		if f, err := os.Open(args[0]); err == nil {
 			defer f.Close()
 			offset, err := reader.Index(f, datadogDotNetInstrumented)
@@ -114,7 +104,8 @@ func (d DotNet) Ignore(args []string, envs []string) IgnoreType {
 
 		// check if there's a .dll in the directory with the same name as the binary used to launch it
 		// if so, check if it has the Datadog.Trace.ClrProfiler.Native string
-		// if so, it's already instrumented with Datadog, ignore the process
+		// if so, it's already instrumented with Datadog, and it is likely to be a trimmed application (which are
+		// generally dangerous for us to instrument) so ignore the process
 		if f, err := os.Open(args[0] + ".dll"); err == nil {
 			defer f.Close()
 			offset, err := reader.Index(f, datadogDotNetInstrumented)
@@ -286,20 +277,4 @@ func (d *DotNet) LanguageSupport(pi inject.Process) ([]env.Var, error) {
 	}
 
 	return append(envVars, merged...), nil
-}
-
-type DotNetBinary struct {
-	*DotNet
-}
-
-func (DotNetBinary) Match(exeFile string) bool {
-	f, err := os.Open(exeFile)
-	if err != nil {
-		return false
-	}
-	defer f.Close()
-	// scan the binary to see if it's a .net binary
-	// as far as I know, all .net binaries have the string "DOTNET_ROOT" in them
-	offset, err := reader.Index(f, "DOTNET_ROOT")
-	return offset > -1 && err == nil
 }

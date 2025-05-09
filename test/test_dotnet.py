@@ -4,27 +4,31 @@ from .common import (
     parse_docker_base_image,
     oci_package_language,
     DATADOG_INSTALLER_UBUNTU,
+    DOTNET_PRINT_ENV_COPY,
+    DOTNET_PRINT_ENV_BUILD,
 )
 
 
-
 def dotnet_build_artifacts(artifacts, sdk_ver):
+    libc = "musl" if "alpine" in sdk_ver else "glibc"
     build_artfiacts = "\n".join(
         f"""
-        WORKDIR /{artifact["bin"]}
+        WORKDIR /{artifact["bin"]}-{libc}
         ARG TARGETPLATFORM
-        RUN dotnet new console --no-restore --output /{artifact["bin"]}
+        RUN dotnet new console --no-restore --output /{artifact["bin"]}-{libc}
         RUN echo "TARGETPLATFORM: '$TARGETPLATFORM'"
         # On the 3.1 dotnet sdk compalins:
         # error NETSDK1097: It is not supported to publish an application to a single-file without specifying a RuntimeIdentifier. You must either specify a RuntimeIdentifier or set PublishSingleFile to false. 
         # The cut,sed recipe is to get the second part of the target platform (linux/<arch>)
-        RUN dotnet publish -c Release {artifact["extra_params"]} -o ./ -r linux-`echo $TARGETPLATFORM | cut -d "/" -f 2 | sed 's/amd64/x64/g'`
-        """ for artifact in artifacts
+        RUN dotnet publish --force -c Release {artifact["extra_params"]} -o ./ -r linux-{libc + "-" if "musl" in libc else ""}`echo $TARGETPLATFORM | cut -d "/" -f 2 | sed 's/amd64/x64/g'`
+        """
+        for artifact in artifacts
     )
     return f"""
 FROM mcr.microsoft.com/dotnet/sdk:{sdk_ver} AS build-env
 {build_artfiacts}
 """
+
 
 def dotnet_image():
     return f"""
@@ -63,17 +67,16 @@ RUN dotnet new console
 RUN dotnet publish -c Release -o /out
 
 FROM dd-inject-print-env AS print-env
+{DOTNET_PRINT_ENV_BUILD}
 # ubuntu:22.04 based image
 FROM mcr.microsoft.com/dotnet/runtime:8.0-jammy
 RUN apt-get update && apt-get install -y curl
 {DATADOG_INSTALLER_UBUNTU}
+{DOTNET_PRINT_ENV_COPY}
 
-# Cheeky work-around since the installer requires systemctl
-COPY --from=print-env /src/print_env /usr/bin/systemctl
-RUN datadog-installer install oci://gcr.io/datadoghq/apm-inject-package:latest
-RUN datadog-installer install oci://gcr.io/datadoghq/apm-library-dotnet-package:{tracer_version}
+RUN datadog-installer install oci://install.datadoghq/apm-inject-package:latest
+RUN datadog-installer install oci://install.datadoghq/apm-library-dotnet-package:{tracer_version}
 
-COPY --from=print-env /src/print_env /usr/bin/dotnet
 RUN mkdir -p /etc/datadog-agent/inject
 
 # Enable the profiler, which is used as a proxy for whether LD_PRELOAD is set correctly
@@ -89,20 +92,6 @@ COPY --from=build-env /out /out
 )
 def test_dotnet_injected(build_print_env, build_library_image, library_dockerfile):
     logs, _ = build_library_image.run(
-        [
-            "bash",
-            "-c",
-            "/App/bin/Debug/net8.0/App && cat /var/log/datadog/dotnet/*",
-        ]
-    )
-    assert "Datadog.Trace.dll" in logs
-
-
-@pytest.mark.parametrize(
-    "library_dockerfile", [injector_oci_dotnet_migration()], ids=parse_docker_base_image
-)
-def test_dotnet_oci_migration(build_print_env, build_library_image, library_dockerfile):
-    logs, stderr = build_library_image.run(
         [
             "bash",
             "-c",
@@ -181,7 +170,11 @@ def test_dotnet_ld_preload_set_correctly_for_new_versions(
 
 @pytest.mark.parametrize(
     "library_dockerfile",
-    [oci_profiling_enabled_image("3.2", runtime_cmds="ENV LD_PRELOAD=/some/ld/path")],
+    [
+        oci_profiling_enabled_image(
+            "3.9.1-1", runtime_cmds="ENV LD_PRELOAD=/lib/x86_64-linux-gnu/libm.so.6"
+        )
+    ],
     ids=parse_docker_base_image,
 )
 def test_dotnet_ld_preload_prepends_values(
@@ -189,15 +182,13 @@ def test_dotnet_ld_preload_prepends_values(
 ):
     logs, stderr = build_library_image.run(
         [
-            "bash",
-            "-c",
-            "/usr/bin/dotnet",
+            "/usr/local/bin/dotnet-printenv",
         ]
     )
 
     # If we prepended to LD_PRELOAD correctly, we should still have the original LD_PRELOAD as a suffix
     assert (
-        "LD_PRELOAD=/opt/datadog-packages/datadog-apm-library-dotnet/3.2.0/continuousprofiler/Datadog.Linux.ApiWrapper.x64.so /some/ld/path\n"
+        "LD_PRELOAD=/opt/datadog-packages/datadog-apm-library-dotnet/3.9.1/continuousprofiler/Datadog.Linux.ApiWrapper.x64.so /lib/x86_64-linux-gnu/libm.so.6\n"
         in logs
     )
 
@@ -259,29 +250,52 @@ def test_dotnet_execv_includes_arguments(
     assert expected == logs
 
 
-DOTNET_ARTIFACTS = [{"bin":"FrameworkDependent", "extra_params": ""},
-                    {"bin":"FrameworkDependentSingleFile", "extra_params": "-p:PublishSingleFile=true --self-contained false"},
-                    {"bin":"SelfContained", "extra_params": "-p:PublishSingleFile=false --self-contained true"},
-                    {"bin":"SelfContainedSingleFile", "extra_params": "-p:PublishSingleFile=true --self-contained true"},
-                    ]
+DOTNET_ARTIFACTS = [
+    {"bin": "FrameworkDependent", "extra_params": ""},
+    {
+        "bin": "FrameworkDependentSingleFile",
+        "extra_params": "-p:PublishSingleFile=true --self-contained false",
+    },
+    {
+        "bin": "SelfContained",
+        "extra_params": "-p:PublishSingleFile=false --self-contained true",
+    },
+    {
+        "bin": "SelfContainedSingleFile",
+        "extra_params": "-p:PublishSingleFile=true --self-contained true",
+    },
+]
+
 
 @pytest.mark.parametrize(
-    "library_dockerfile", 
-    [dotnet_build_artifacts(DOTNET_ARTIFACTS, "3.1"), 
-     dotnet_build_artifacts(DOTNET_ARTIFACTS, "5.0"), 
-     dotnet_build_artifacts(DOTNET_ARTIFACTS, "6.0"), 
-     dotnet_build_artifacts(DOTNET_ARTIFACTS, "7.0"), 
-     dotnet_build_artifacts(DOTNET_ARTIFACTS, "8.0"), 
-     dotnet_build_artifacts(DOTNET_ARTIFACTS, "9.0")],
+    "library_dockerfile",
+    [
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, "3.1"), # no 3.1-alpine
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, "5.0"), # no 5.0-alpine
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, "6.0"),
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, "6.0-alpine"),
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, "7.0"),
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, "7.0-alpine"),
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, "8.0"),
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, "8.0-alpine"),
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, "9.0"),
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, "9.0-alpine"),
+    ],
     ids=parse_docker_base_image,
 )
-@pytest.mark.parametrize("artifact", DOTNET_ARTIFACTS, ids=[artifact['bin'] for artifact in DOTNET_ARTIFACTS])
-def test_dotnet_detection(build_library_image, library_dockerfile, tmp_path_factory, artifact):
+@pytest.mark.parametrize(
+    "artifact", DOTNET_ARTIFACTS, ids=[artifact["bin"] for artifact in DOTNET_ARTIFACTS]
+)
+def test_dotnet_detection(
+    build_library_image, library_dockerfile, tmp_path_factory, artifact, request
+):
+    musl = "alpine" in request.node.name # get the test name to check if it's alpine
+    libc = "musl" if musl else "glibc"
     stdout, stderr = build_library_image.run(
         [
-            "bash",
+            "sh" if musl else "bash",
             "-c",
-            f"export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; export DD_APM_INSTRUMENTATION_DEBUG=true; /{artifact['bin']}/{artifact['bin']}",
+            f"cat /etc/os-release ; export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; export DD_APM_INSTRUMENTATION_DEBUG=true; /{artifact['bin']}-{libc}/{artifact['bin']}-{libc}; dotnet -version",
         ]
     )
-    assert "Detected languge: dotnet" in stderr
+    assert stderr.count("Detected languge: dotnet") == 2

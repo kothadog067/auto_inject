@@ -2,17 +2,14 @@ package preload_go
 
 import (
 	"bytes"
-	"fmt"
 	"io"
 	"os"
 	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go/env"
-	"github.com/datadog/preload_go/inject"
 )
 
 /*
@@ -126,51 +123,6 @@ func Test_InjectCmdAgentURL(t *testing.T) {
 		})
 	}
 }*/
-
-func Test_InjectCmd(t *testing.T) {
-	data := []struct {
-		name            string
-		process         inject.Process
-		expected        []string
-		cmdlineLanguage inject.CmdlineLanguage
-		err             error
-	}{
-		{
-			name:    "empty command",
-			process: inject.Process{},
-			err:     fmt.Errorf("invalid empty cmd"),
-		},
-
-		{
-			name: "ok path",
-			process: inject.Process{
-				FileName: "/bin/ls",
-				Libc:     inject.LibC("musl:"),
-			},
-			err: nil,
-		},
-		{
-			name: "ok path args",
-			process: inject.Process{
-				FileName: "/bin/ls",
-				Args:     []string{"ls", "-lah", "/tmp"},
-				Libc:     inject.LibC("musl:"),
-			},
-			cmdlineLanguage: inject.CmdlineLanguage{Language: ""},
-			err:             nil,
-		},
-	}
-	for _, d := range data {
-		t.Run(d.name, func(t *testing.T) {
-			outputWritten := &atomic.Bool{}
-			err := InjectCmd(d.process, InjectionConfig{}, zap.NewNop(), outputWritten, d.cmdlineLanguage)
-			assert.Equal(t, d.err, err)
-			if d.err == nil {
-				assert.True(t, outputWritten.Load())
-			}
-		})
-	}
-}
 
 func Test_writeFile(t *testing.T) {
 	data := []struct {

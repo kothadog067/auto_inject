@@ -14,12 +14,6 @@ import (
 
 // deny lists
 var (
-	//go:embed deny_list/deny.txt
-	denyList string
-
-	//go:embed extended_deny.txt
-	extendedDenyList string
-
 	//go:embed cmd_deny_list.txt
 	cmdDenyList string
 
@@ -39,21 +33,16 @@ var (
 
 func main() {
 	var (
-		cmdNames      = filterUnique(lines(cmdDenyList), nil)
-		patterns      = filterUnique(lines(patternDenyList), nil)
-		fullPathNames = filterUnique(
-			append(lines(denyList), lines(extendedDenyList)...),
-			filterComments,
-		)
+		cmdNames     = filterUnique(lines(cmdDenyList), nil)
+		patterns     = filterUnique(lines(patternDenyList), nil)
 		shellScripts = filterUnique(lines(shellScriptsDenyList), filterComments)
 	)
 
 	var b bytes.Buffer
 	err := tpl.Execute(&b, map[string]interface{}{
-		"FullPathNames": fullPathNames,
-		"CmdNames":      cmdNames,
-		"Patterns":      patterns,
-		"ShellScripts":  shellScripts,
+		"CmdNames":     cmdNames,
+		"Patterns":     patterns,
+		"ShellScripts": shellScripts,
 	})
 	if err != nil {
 		log.Fatalln("while running template:", err)

@@ -1,6 +1,7 @@
 .DS_Store
 launcher.iml
 .idea
+.docker
 *.o
 *.jar
 *.class
@@ -15,3 +16,4 @@ target
 *.pyc
 /venv
 src/tests/test_bin
+test-temp/

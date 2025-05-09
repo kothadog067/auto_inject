@@ -28,11 +28,6 @@ func (Python) Name() string {
 	return "python"
 }
 
-func (p Python) Match(_ string) bool {
-	// match done in C
-	return true
-}
-
 func (Python) Ignore(args []string, envs []string) IgnoreType {
 	// check the command line for .py, see if it contains AnsiballZ
 	for _, v := range args {

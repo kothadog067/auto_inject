@@ -11,6 +11,9 @@ from .common import (
     DATADOG_INSTALLER_UBUNTU,
     oci_package_language,
     parse_docker_base_image,
+    DOTNET_PRINT_ENV_BUILD,
+    DOTNET_PRINT_ENV_COPY,
+    RUBY_PRINT_ENV,
 )
 from .test_python import ubuntu_python_image
 
@@ -171,56 +174,6 @@ def test_busybox_static(build_base, shell):
 
 
 @pytest.mark.parametrize(
-    "base_image,command",
-    [
-        ("ubuntu:22.04", "ls home"),
-        ("ubuntu:20.04", "ls home"),
-        ("debian:10", "ls home"),
-        ("debian:12", "ls home"),
-    ],
-)
-def test_deny_list(command, build_base):
-    """
-    When a program is run that is on the deny list (like `ls`)
-        Then the program should be ignored
-    """
-    _, stderr = build_base.run(
-        [
-            "/bin/bash",
-            "-c",
-            command,
-        ],
-        env={
-            "DD_APM_INSTRUMENTATION_DEBUG": "true",
-        },
-    )
-    logs = _scrub_logs(stderr).split("\n")
-    denial_log_line_idxs = [
-        i for i, line in enumerate(logs) if "not injecting; on deny list" in line
-    ]
-    loglines_describing_denied_executions = [
-        line for line in logs if "inFilename" in line
-    ]
-    assert (
-        len(loglines_describing_denied_executions) == 2
-    ), "log output shows two separate processes being denied"
-    first_denial_description_idx = logs.index(loglines_describing_denied_executions[0])
-    second_denial_description_idx = logs.index(loglines_describing_denied_executions[1])
-    assert (
-        first_denial_description_idx == denial_log_line_idxs[0] - 1
-    ), "log output contains a 'deny' line immediately after the first line describing a process being injected"
-    assert (
-        "/bin/bash" in loglines_describing_denied_executions[0]
-    ), "log output shows that the first denied process was /bin/bash"
-    assert (
-        second_denial_description_idx == denial_log_line_idxs[1] - 1
-    ), "log output contains a 'deny' line immediately after the second line describing a process being injected"
-    assert (
-        command.split()[0] in loglines_describing_denied_executions[1]
-    ), f"log output shows that the second denied process was {command}"
-
-
-@pytest.mark.parametrize(
     "library_dockerfile", [ubuntu_python_image("22.04")], ids=parse_docker_base_image
 )
 def test_shell_script_deny(build_library_image, library_dockerfile):
@@ -241,14 +194,40 @@ def test_shell_script_deny(build_library_image, library_dockerfile):
         },
     )
     assert '"reason":"shell script argument filename match"' in stderr
+    expected_logs = """.*datadog_preload_hook.* debug flag set, running injection
+.*datadog_preload_hook.* disabled flag set, not injecting"""
+    assert re.search(expected_logs, stderr)
     assert stderr.endswith(
-        """[datadog_preload_hook] debug flag set, running injection
-[datadog_preload_hook] disabled flag set, not injecting
-Traceback (most recent call last):
+        """Traceback (most recent call last):
   File "<string>", line 1, in <module>
 ModuleNotFoundError: No module named 'ddtrace'
 """
     )
+
+
+@pytest.mark.parametrize(
+    "base_image_dockerfile",
+    ["RUN apt-get update && apt-get install -y ksh\n"],
+    ids=["base"],
+)
+def test_abort_if_ksh_detected(build_base):
+    """
+    ksh triggers a crash because it overloads setenv.
+    Abort if it's detected.
+    """
+    stdout, stderr = build_base.run(
+        [
+            "ksh",
+            "-c",
+            "pwd",
+        ],
+        env={
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+        },
+    )
+    assert "unsafe executable detected: ksh" in stderr
+    assert "injection is unsafe, aborting" in stderr
+    assert stdout == "/\n"
 
 
 def test_no_process_binary(build_base):
@@ -279,63 +258,6 @@ def test_bad_process_binary(build_base):
         ],
     )
     assert logs == "launcher.preload.so\nprocess\n"
-
-
-@pytest.mark.parametrize(
-    "base_image_dockerfile",
-    ["RUN apt-get update && apt-get install -y binutils\n"],
-    ids=["base"],
-)
-def test_restrict_unknown_symbols(build_base):
-    """
-    Enforce that we don't depend on unwanted symbols
-    """
-    logs, _ = build_base.run(
-        [
-            "/bin/bash",
-            "-c",
-            "nm -D /opt/datadog/apm/inject/launcher.preload.so  | grep ' U ' | awk '{print $2}' | sed 's/@.*//' | sort",
-        ],
-    )
-    assert (
-        logs
-        == """__environ
-__errno_location
-close
-confstr
-dl_iterate_phdr
-dup2
-environ
-execv
-exit
-fork
-fprintf
-fputc
-fputs
-free
-fwrite
-getenv
-getpid
-memmem
-memset
-open
-pipe
-read
-readlink
-setenv
-snprintf
-sprintf
-stderr
-strchr
-strcmp
-strdup
-strerror
-strtol
-sysconf
-unsetenv
-waitpid
-"""
-    )
 
 
 @pytest.mark.parametrize(
@@ -456,6 +378,27 @@ def test_no_installation(build_library_image, library_dockerfile, test):
     ]
 
 
+@pytest.mark.parametrize(
+    "library_dockerfile", [ubuntu_no_library_installed()], ids=parse_docker_base_image
+)
+def test_process_telemetry_disabled(build_library_image, library_dockerfile):
+    """
+    Ensure that when the telemetry is disabled, the process does not send telemetry
+    """
+    _, stderr = build_library_image.run(
+        [
+            "bash",
+            "-c",
+            "python3 --version",
+        ],
+        env={
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+            "DD_INSTRUMENTATION_TELEMETRY_ENABLED": "false",
+        },
+    )
+    assert "telemetry is disabled by environment variable DD_INSTRUMENTATION_TELEMETRY_ENABLED" in stderr
+
+
 def ubuntu_config_image():
     """
     Create an image with a bunch of phony executables that look like user applications but really just
@@ -463,22 +406,19 @@ def ubuntu_config_image():
     """
     return f"""
 FROM dd-inject-print-env AS print-env
+{DOTNET_PRINT_ENV_BUILD}
 
 FROM ubuntu:22.04
 RUN apt-get update && apt-get install -y curl
+
+{DOTNET_PRINT_ENV_COPY}
+{RUBY_PRINT_ENV}
 {DATADOG_INSTALLER_UBUNTU}
 
-{oci_package_language("apm-library-python-package", "2.12.2")}
-{oci_package_language("apm-library-java-package", "1.35.0")}
-{oci_package_language("apm-library-dotnet-package", "3.2.0")}
-{oci_package_language("apm-library-js-package", "5.22.0")}
+{oci_package_language("apm-library-dotnet-package", "3.9.1-1")}
 {oci_package_language("apm-library-ruby-package", "2.3.0")}
 
-COPY --from=print-env /src/print_env /usr/bin/java
 COPY --from=print-env /src/print_env /usr/bin/mvn
-COPY --from=print-env /src/print_env /usr/bin/dotnet
-COPY --from=print-env /src/print_env /usr/bin/ruby
-COPY --from=print-env /src/print_env /usr/bin/php
 COPY --from=print-env /src/print_env /usr/bin/print-env
 
 RUN mkdir -p /opt/datadog-packages/datadog-apm-inject
@@ -520,14 +460,14 @@ def _ignore_envs(e):
     [
         {
             "name": "dotnet_default_config",
-            "cmd": "dotnet app",
+            "cmd": "dotnet-printenv",
             "expected_env": LIBRARY_DEFAULT_ENVS
             + [
                 "CORECLR_ENABLE_PROFILING=1",
                 "CORECLR_PROFILER={846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
-                "CORECLR_PROFILER_PATH=/opt/datadog-packages/datadog-apm-library-dotnet/3.2.0/Datadog.Trace.ClrProfiler.Native.so",
-                "DD_DOTNET_TRACER_HOME=/opt/datadog-packages/datadog-apm-library-dotnet/3.2.0",
-                "LD_PRELOAD=/opt/datadog-packages/datadog-apm-library-dotnet/3.2.0/continuousprofiler/Datadog.Linux.ApiWrapper.x64.so",
+                "CORECLR_PROFILER_PATH=/opt/datadog-packages/datadog-apm-library-dotnet/3.9.1/Datadog.Trace.ClrProfiler.Native.so",
+                "DD_DOTNET_TRACER_HOME=/opt/datadog-packages/datadog-apm-library-dotnet/3.9.1",
+                "LD_PRELOAD=/opt/datadog-packages/datadog-apm-library-dotnet/3.9.1/continuousprofiler/Datadog.Linux.ApiWrapper.x64.so",
                 "DD_INJECTION_ENABLED=tracer",
             ]
             + [  # crash tracking variables
@@ -549,17 +489,13 @@ def _ignore_envs(e):
             ],
         },
         {
-            "name": "dotnet_not_instrumented",
-            "cmd": "dotnet",
-            "expected_env": [],
-        },
-        {
             "name": "ruby_default_config",
-            "cmd": "ruby app.rb",
+            "cmd": "ruby /usr/local/bin/ruby-printenv",
             "expected_env": LIBRARY_DEFAULT_ENVS
             + [
                 "RUBYOPT=-r/opt/datadog-packages/datadog-apm-library-ruby/2.3.0/auto_inject",
                 "DD_INJECTION_ENABLED=tracer",
+                "DD_TRACE_SKIP_LIB_INJECTION=true",  # this is set by the ruby tracer
             ],
             "expected_apm_metrics": [
                 metric(
@@ -585,24 +521,8 @@ def _ignore_envs(e):
             "expected_apm_metrics": [],
         },
         {
-            "name": "unknown_language",
-            "cmd": "cp /usr/bin/print-env /tmp && /tmp/print-env",
-            "expected_env": [],
-            "expected_apm_metrics": [
-                metric("inject.latency.baseline", omitted=True),
-                metric(
-                    "inject.skip",
-                    tags=[
-                        "reason:unknown_language",
-                        "injector_version:unknown",
-                        "platform:host",
-                    ],
-                ),
-            ],
-        },
-        {
             "name": "language_detection_match_ruby",
-            "cmd": "ruby app.rb",
+            "cmd": "ruby /usr/local/bin/ruby-printenv",
             "input_env": [
                 "DD_INSTRUMENTATION_LANGUAGES_DETECTED=ruby",
                 "DD_INSTRUMENTATION_LANGUAGE_DETECTION_INJECTION_ENABLED=true",
@@ -625,7 +545,7 @@ def _ignore_envs(e):
         },
         {
             "name": "language_detection_mismatch_ruby",
-            "cmd": "ruby app.rb",
+            "cmd": "ruby /usr/local/bin/ruby-printenv",
             "input_env": [
                 "DD_INSTRUMENTATION_LANGUAGES_DETECTED=java",
                 "DD_INSTRUMENTATION_LANGUAGE_DETECTION_INJECTION_ENABLED=false",
@@ -648,7 +568,7 @@ def _ignore_envs(e):
         },
         {
             "name": "language_detection_mismatch_ruby_injection_enabled",
-            "cmd": "ruby app.rb",
+            "cmd": "ruby /usr/local/bin/ruby-printenv",
             "input_env": [
                 "DD_INSTRUMENTATION_LANGUAGES_DETECTED=js",
                 "DD_INSTRUMENTATION_LANGUAGE_DETECTION_INJECTION_ENABLED=true",
@@ -671,7 +591,7 @@ def _ignore_envs(e):
         },
         {
             "name": "language_detection_invalid_input",
-            "cmd": "ruby app.rb",
+            "cmd": "ruby /usr/local/bin/ruby-printenv",
             "input_env": [
                 "DD_INSTRUMENTATION_LANGUAGES_DETECTED=banana",
                 "DD_INSTRUMENTATION_LANGUAGE_DETECTION_INJECTION_ENABLED=true",
@@ -687,11 +607,8 @@ def _ignore_envs(e):
     ids=lambda test: test["name"],
 )
 def test_injection(
-    build_print_env,
     build_library_image,
-    library_dockerfile,
     test,
-    test_agent,
     assert_apm_telemetry,
 ):
     # Run the command and capture the output
@@ -709,14 +626,50 @@ def test_injection(
         assert_apm_telemetry(test["expected_apm_metrics"])
 
 
+def memfd_test_image(image, lang):
+    language_package = oci_package_language(f"apm-library-{lang}-package", "latest")
+    return f"""
+    FROM {image}
+
+    {DATADOG_INSTALLER_UBUNTU}
+    {language_package}
+
+    ENV MEMFD_LANGUAGE_DETECT_FILENAME "/memfd:dd_language_detected"
+
+    WORKDIR /test_case
+    COPY ./test/scripts/memfd_check.* .
+    """
+
+
+@pytest.mark.parametrize(
+    "library_dockerfile,cmd,expected",
+    [
+        (memfd_test_image("node:22", "js"), "node memfd_check.js", "nodejs"),
+        (memfd_test_image("php:7", "php"), "php memfd_check.php", "php"),
+        (memfd_test_image("ruby:3", "ruby"), "ruby memfd_check.rb", "ruby"),
+        (memfd_test_image("python:3", "python"), "python3 memfd_check.py", "python"),
+        # N.B. java will output lots of warnings about stuff being wired up and we don't care,
+        # but we want to see compile errors.
+        (
+            memfd_test_image("openjdk:23-slim-bullseye", "java"),
+            "javac memfd_check.java && java -cp . memfd_check 2>/dev/null",
+            "jvm",
+        ),
+    ],
+    ids=["node", "php", "ruby", "python", "java"],
+)
+def test_memfd_file_written(build_library_image, cmd, expected):
+    logs, stderr = build_library_image.run(["bash", "-c", cmd])
+    assert stderr == ""
+    assert logs.strip() == expected
+
+
 @pytest.mark.parametrize("library_dockerfile", [ubuntu_config_image()], ids=["ubuntu"])
 @pytest.mark.parametrize(
     "test_env",
     ["abcd", "אבּגּדשׁשׂ", "日本語", "with a space"],
 )
-def test_utf8_handling(
-    build_print_env, build_library_image, library_dockerfile, test_env
-):
+def test_utf8_handling(build_library_image, test_env):
     """
     Test that non ascii values are correctly handled
     """
@@ -727,7 +680,7 @@ def test_utf8_handling(
             f"""
             mkdir -p /etc/datadog-agent/inject
             echo "additional_environment_variables:\n  - key: DD_TEST\n    value: {test_env}" > /etc/datadog-agent/inject/tracer.yaml
-            ruby -c ''
+            ruby /usr/local/bin/ruby-printenv
             """,
         ],
         env={
@@ -795,53 +748,58 @@ def output_injection_image():
         {
             "id": "empty_response",
             "output": b"",
-            "logs": """[datadog_preload_hook] done waiting!
-[datadog_preload_hook] error while setting envs
-[datadog_preload_hook] out of bound buffer slice
+            "logs": """.*datadog_preload_hook.* done waiting!
+.*datadog_preload_hook.* go process exit status: 0
+.*
+.*datadog_preload_hook.* error while setting envs: out of bound buffer slice
 """,
         },
         {
             "id": "truncated_response",
             "output": b"\0",
-            "logs": """[datadog_preload_hook] done waiting!
-[datadog_preload_hook] error while setting envs
-[datadog_preload_hook] out of bound buffer slice
+            "logs": """.*datadog_preload_hook.* done waiting!
+.*datadog_preload_hook.* go process exit status: 0
+.*
+.*datadog_preload_hook.* error while setting envs: out of bound buffer slice
 """,
         },
         {
             "id": "zero_length_response",
             "output": b"\0\0\0\0\0\0\0\0",
-            "logs": """[datadog_preload_hook] done waiting!
+            "logs": """.*datadog_preload_hook.* done waiting!
 """,
         },
         {
             "id": "missing_env_value",
             "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\1\0",
-            "logs": """[datadog_preload_hook] done waiting!
-[datadog_preload_hook] error while setting envs
-[datadog_preload_hook] out of bound buffer slice
+            "logs": """.*datadog_preload_hook.* done waiting!
+.*datadog_preload_hook.* go process exit status: 0
+.*
+.*datadog_preload_hook.* error while setting envs: out of bound buffer slice
 """,
         },
         {
             "id": "non_zero_terminated_string",
             "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\2ab",
-            "logs": """[datadog_preload_hook] done waiting!
-[datadog_preload_hook] error while setting envs
-[datadog_preload_hook] tried to deserialize invalid string not null-terminated
+            "logs": """.*datadog_preload_hook.* done waiting!
+.*datadog_preload_hook.* go process exit status: 0
+.*
+.*datadog_preload_hook.* error while setting envs: tried to deserialize invalid string not null-terminated
 """,
         },
         {
             "id": "truncated_string",
             "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\25ab",
-            "logs": """[datadog_preload_hook] done waiting!
-[datadog_preload_hook] error while setting envs
-[datadog_preload_hook] out of bound buffer slice
+            "logs": """.*datadog_preload_hook.* done waiting!
+.*datadog_preload_hook.* go process exit status: 0
+.*
+.*datadog_preload_hook.* error while setting envs: out of bound buffer slice
 """,
         },
         {
             "id": "successful_set",
             "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\2A\0\0\0\0\0\0\0\0\2B\0",
-            "logs": """[datadog_preload_hook] done waiting!
+            "logs": """.*datadog_preload_hook.* done waiting!
 """,
             "envs": ["A=B"],
         },
@@ -851,7 +809,7 @@ def output_injection_image():
             + (60_000 + 1).to_bytes(8, "big")
             + bytes((ord(c) for _ in range(20_000) for c in "ABC"))
             + b"\0",
-            "logs": """[datadog_preload_hook] done waiting!
+            "logs": """.*datadog_preload_hook.* done waiting!
 """,
             "envs": ["A=" + "ABC" * 20_000],
         },
@@ -860,10 +818,10 @@ def output_injection_image():
             "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\2A\0"
             + (200_000).to_bytes(8, "big")
             + bytes(200_000 + 1),
-            "logs": """[datadog_preload_hook] done waiting!
-[datadog_preload_hook] inject process killed by signal 13
-[datadog_preload_hook] error while running inject process
-[datadog_preload_hook] inject process error
+            "logs": """.*datadog_preload_hook.* done waiting!
+.*datadog_preload_hook.* inject process killed by signal 13
+.*
+.*datadog_preload_hook.* error while running inject process: inject process killed by signal
 """,
         },
     ],
@@ -887,30 +845,23 @@ def test_injection_output_parsing(
         },
         volumes=[],
     )
-    assert stderr.endswith(test["logs"])
+    assert re.search(test["logs"], stderr, re.DOTALL)
     if "envs" in test:
         for e in test["envs"]:
             assert e in stdout
 
 
 def ubuntu_requirements_image(requirements_json):
-    """
-    Create an image with a bunch of phony executables that look like user applications but really just
-    run env and return.
-    """
+    """ """
     return f"""
-FROM dd-inject-print-env AS print-env
 FROM ubuntu:22.04
-RUN apt-get update && apt-get install -y curl
 {DATADOG_INSTALLER_UBUNTU}
-{oci_package_language("apm-library-dotnet-package", "latest")}
+RUN apt-get update && apt-get install -y python3
+{oci_package_language("apm-library-python-package", "2.20.0")}
 
-COPY --from=print-env /src/print_env /usr/bin/dotnet
+RUN echo 'import os; [print(k + "=" + v) for k, v in os.environ.items()]' > /app
 
-RUN mkdir -p /etc/datadog-agent/inject
-
-# Put this in the deb install path
-RUN echo '{requirements_json}' > /opt/datadog-packages/datadog-apm-library-dotnet/stable/requirements.json
+RUN echo '{requirements_json}' > /opt/datadog-packages/datadog-apm-library-python/stable/requirements.json
 """
 
 
@@ -935,14 +886,9 @@ RUN echo '{requirements_json}' > /opt/datadog-packages/datadog-apm-library-dotne
     "test",
     [
         {
-            "name": "dotnet_default_config",
-            "cmd": "dotnet app",
+            "name": "python_default_config",
+            "cmd": "python3 /app",
             "success": True,
-        },
-        {
-            "name": "dotnet_not_instrumented",
-            "cmd": "dotnet",
-            "success": False,
         },
     ],
     ids=lambda test: test["name"],
@@ -966,23 +912,18 @@ def test_library_requirements_invalid_json(
     out, _ = build_library_image.run(cmd, env=env)
     out = out.strip()
 
-    if test["success"]:
-        assert_apm_telemetry(
-            [
-                metric(
-                    "inject.success",
-                    tags=[
-                        "language_name:dotnet",
-                        "injector_version:unknown",
-                        "platform:host",
-                    ],
-                ),
-            ]
-        )
-    else:
-        # Sort the envs to make the diff more stable and easier to read
-        actual_envs = sorted([e for e in out.split("\n") if not _ignore_envs(e)])
-        assert actual_envs == []
+    assert_apm_telemetry(
+        [
+            metric(
+                "inject.success",
+                tags=[
+                    "language_name:python",
+                    "injector_version:unknown",
+                    "platform:host",
+                ],
+            ),
+        ]
+    )
 
 
 def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
@@ -1041,7 +982,7 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
                     deny="""{
       "id": "deny_rule",
       "os": null,
-      "cmds": ["**/dotnet"],
+      "cmds": ["**/python*"],
       "args": [],
       "envars": null
     }"""
@@ -1055,7 +996,7 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
                     deny="""{
       "id": "deny_rule",
       "os": null,
-      "cmds": ["/usr/bin/dotnet"],
+      "cmds": ["/usr/bin/python*"],
       "args": [],
       "envars": null
     }"""
@@ -1207,7 +1148,7 @@ def test_library_requirements_valid_json_skips_injection(
     """
     # Configure the test for the test agent
     env = ["DD_APM_RECEIVER_SOCKET=/var/run/datadog/apm.socket", "DUMMY_VAR=1"]
-    cmd = ["dotnet", "app"]
+    cmd = ["python3", "app"]
 
     if override_skip:
         env.append("DD_INJECT_FORCE=1")
@@ -1216,7 +1157,8 @@ def test_library_requirements_valid_json_skips_injection(
     print(library_dockerfile)
 
     # Run the command and capture the output
-    logs, _ = build_library_image.run(cmd, env=env)
+    logs, stderr = build_library_image.run(cmd, env=env)
+    assert stderr == ""
 
     # Sort the envs to make the diff more stable and easier to read
     actual_envs = sorted([e for e in logs.strip().split("\n") if not _ignore_envs(e)])
@@ -1235,7 +1177,7 @@ def test_library_requirements_valid_json_skips_injection(
                 metric(
                     "inject.success",
                     tags=[
-                        "language_name:dotnet",
+                        "language_name:python",
                         "injector_version:unknown",
                         "platform:host",
                         "injection_forced:true",
@@ -1247,7 +1189,7 @@ def test_library_requirements_valid_json_skips_injection(
         )
     else:
         # Should not have injected
-        expected_envs = ["DUMMY_VAR=1"]
+        expected_envs = ["DUMMY_VAR=1", "LC_CTYPE=C.UTF-8"]
         if override_skip:
             expected_envs.append("DD_INJECT_FORCE=1")
 
@@ -1260,7 +1202,7 @@ def test_library_requirements_valid_json_skips_injection(
                 metric(
                     "inject.skip",
                     tags=[
-                        "language_name:dotnet",
+                        "language_name:python",
                         "injector_version:unknown",
                         "platform:host",
                         "reason:" + reason,
@@ -1273,8 +1215,6 @@ def test_library_requirements_valid_json_skips_injection(
 
 unsent_latency_metrics_and_success = [
     metric("inject.success"),
-    metric("inject.latency.end_to_end", omitted=True),
-    metric("inject.latency.baseline", omitted=True),
     metric("inject.latency.init_container", omitted=True),
 ]
 
@@ -1313,12 +1253,6 @@ def image_with_timing_data(inject_start_time="", read_only=False, **kwargs):
                 "name": "injector-only",
                 "expected_apm_metrics": [
                     metric("inject.success"),
-                    distribution(
-                        "inject.latency.end_to_end", tags=["num_init_containers:1"]
-                    ),
-                    distribution(
-                        "inject.latency.baseline", tags=["num_init_containers:1"]
-                    ),
                     distribution(
                         "inject.latency.init_container",
                         values=[1000],
@@ -1362,12 +1296,6 @@ def image_with_timing_data(inject_start_time="", read_only=False, **kwargs):
                 "expected_apm_metrics": [
                     metric("inject.success"),
                     distribution(
-                        "inject.latency.end_to_end", tags=["num_init_containers:1"]
-                    ),
-                    distribution(
-                        "inject.latency.baseline", tags=["num_init_containers:1"]
-                    ),
-                    distribution(
                         "inject.latency.init_container",
                         values=[1000],
                         tags=["container_name:init_apm_inject"],
@@ -1383,20 +1311,6 @@ def image_with_timing_data(inject_start_time="", read_only=False, **kwargs):
                 "name": "injector-and-ruby",
                 "expected_apm_metrics": [
                     metric("inject.success"),
-                    distribution(
-                        "inject.latency.end_to_end",
-                        tags=[
-                            "num_init_containers:2",
-                            "platform:k8s",
-                        ],
-                    ),
-                    distribution(
-                        "inject.latency.baseline",
-                        tags=[
-                            "num_init_containers:2",
-                            "platform:k8s",
-                        ],
-                    ),
                     distribution(
                         "inject.latency.init_container",
                         values=[1000],
@@ -1471,7 +1385,7 @@ def test_pod_startup_time_metrics(
                 deny="""{
       "id": "deny_rule",
       "os": null,
-      "cmds": ["dotnet"],
+      "cmds": ["python3"],
       "args": [],
       "envars": null
     }"""
@@ -1567,7 +1481,7 @@ def test_library_requirements_valid_json_allows_injection(
     """
     # Configure the test for the test agent
     env = ["DUMMY_VAR=1"]
-    cmd = ["dotnet", "app"]
+    cmd = ["python3", "app"]
 
     # Run the command
     build_library_image.run(cmd, env=env)
@@ -1578,7 +1492,7 @@ def test_library_requirements_valid_json_allows_injection(
             metric(
                 "inject.success",
                 tags=[
-                    "language_name:dotnet",
+                    "language_name:python",
                     "injector_version:unknown",
                     "platform:host",
                 ],
@@ -1657,3 +1571,335 @@ mkdir -p /etc/datadog-agent/inject
   File "<string>", line 1, in <module>
 ModuleNotFoundError: No module named 'ddtrace'
 """)
+
+
+@pytest.mark.parametrize(
+    "base_image",
+    [
+        "ubuntu:20.04",
+    ],
+)
+def test_preload_telemetry_processor_timeout(
+    base_image, build_base, assert_apm_telemetry
+):
+    """
+    When the go processor timeout
+        Then the log should contain "inject process timeout"
+    """
+    _, stderr = build_base.run(
+        [
+            "/bin/sh",
+            "-c",
+            """
+            DD_INSTRUMENT_SERVICE_WITH_APM=false printf "#!/bin/sh\\nexit 53\\n" > /opt/datadog/apm/inject/process
+            DD_INSTRUMENT_SERVICE_WITH_APM=false chmod +x /opt/datadog/apm/inject/process
+            DD_APM_INSTRUMENTATION_DEBUG=true ls
+            """,
+        ],
+        env={
+            # Required for Alpine containers
+            "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
+        },
+    )
+
+    assert "inject process exited with error 53" in stderr
+    assert "inject process timeout" in stderr
+
+
+@pytest.mark.parametrize(
+    "base_image",
+    [
+        "ubuntu:20.04",
+        "ubuntu:22.04",
+        "centos:8",
+        "debian:10",
+        "debian:12",
+        "fedora:37",
+        "fedora:40",
+        "alpine:3.20",
+    ],
+)
+def test_preload_telemetry_processor_not_executable(
+    base_image, build_base, assert_apm_telemetry
+):
+    """
+    When the go processor cannot be executed
+        Then a metric "inject.error" with tag "reason:spawn_processor" must be sent
+    """
+    _, stderr = build_base.run(
+        [
+            "/bin/sh",
+            "-c",
+            """
+            DD_INSTRUMENT_SERVICE_WITH_APM=false rm -f /opt/datadog/apm/inject/process
+            DD_APM_INSTRUMENTATION_DEBUG=true ls
+            """,
+        ],
+        env={
+            # Required for Alpine containers
+            "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
+        },
+    )
+
+    assert "executing the inject process failed" in stderr
+    assert "inject process exited with error 127" in stderr
+    assert "using agent URL: unix:///var/run/datadog/apm.socket" in stderr
+    assert "using UDS path '/var/run/datadog/apm.socket" in stderr
+    assert "sending request to 'http://UDS/telemetry/proxy/api/v2/apmtelemetry'" in stderr
+
+    assert_apm_telemetry(
+        [
+            {
+                "name": "inject.error",
+                "tags": [
+                    "reason:process_exit_127",
+                ],
+            },
+        ]
+    )
+
+
+@pytest.mark.parametrize(
+    "base_image",
+    [
+        "ubuntu:20.04",
+        "ubuntu:22.04",
+        "centos:8",
+        "debian:10",
+        "debian:12",
+        "fedora:37",
+        "fedora:40",
+        "alpine:3.20",
+    ],
+)
+def test_preload_telemetry_processor_invalid_envs(
+    base_image, build_base, assert_apm_telemetry
+):
+    """
+    When the go processor returns envs that cannot be parsed
+        Then a metric "inject.error" with tag "reason:parse_envs" must be sent
+    """
+    _, stderr = build_base.run(
+        [
+            "/bin/sh",
+            "-c",
+            """
+            DD_INSTRUMENT_SERVICE_WITH_APM=false printf "#!/bin/sh\\nprintf '_invalid_'\\n" > /opt/datadog/apm/inject/process
+            DD_INSTRUMENT_SERVICE_WITH_APM=false chmod +x /opt/datadog/apm/inject/process
+            DD_APM_INSTRUMENTATION_DEBUG=true ls
+            """,
+        ],
+        env={
+            # Required for Alpine containers
+            "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
+        },
+    )
+
+    assert "error while setting envs" in stderr
+    assert "using agent URL: unix:///var/run/datadog/apm.socket" in stderr
+    assert "using UDS path '/var/run/datadog/apm.socket" in stderr
+    assert "sending request to 'http://UDS/telemetry/proxy/api/v2/apmtelemetry'" in stderr
+
+    assert_apm_telemetry(
+        [
+            {
+                "name": "inject.error",
+                "tags": [
+                    "reason:parse_envs_read_key",
+                ],
+            },
+        ]
+    )
+
+
+@pytest.mark.parametrize(
+    "base_image",
+    [
+        "ubuntu:20.04",
+        "ubuntu:22.04",
+        "centos:8",
+        "debian:10",
+        "debian:12",
+        "fedora:37",
+        "fedora:40",
+        "alpine:3.20",
+    ],
+)
+def test_preload_telemetry_tcp_agent_host_and_port(
+    base_image, build_base, test_agent, assert_apm_telemetry
+):
+    """
+    Test the telemetry through TCP when the Unix Domain Socket is not available
+    """
+    stdout, stderr = build_base.run(
+        [
+            "/bin/sh",
+            "-c",
+            """
+            DD_INSTRUMENT_SERVICE_WITH_APM=false rm -f /opt/datadog/apm/inject/process
+            DD_INSTRUMENT_SERVICE_WITH_APM=false mv /var/run /var/run_foo
+            DD_APM_INSTRUMENTATION_DEBUG=true ls
+            """,
+        ],
+        env={
+            # Required for Alpine containers
+            "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
+            "DD_AGENT_HOST": test_agent.ip,
+            "DD_TRACE_AGENT_PORT": test_agent.port,
+            "DD_INJECT_SENDER_TYPE": "k8s",
+        },
+    )
+
+    assert f"using agent URL: http://{test_agent.ip}:{test_agent.port}" in stderr
+    assert f"sending request to 'http://{test_agent.ip}:{test_agent.port}/telemetry/proxy/api/v2/apmtelemetry'" in stderr
+
+    assert_apm_telemetry(
+        [
+            {
+                "name": "inject.error",
+                "tags": [
+                    "reason:process_exit_127",
+                    "injector_version:unknown",
+                    "platform:k8s"
+                ],
+            },
+        ]
+    )
+
+
+@pytest.mark.parametrize(
+    "base_image",
+    [
+        "ubuntu:20.04",
+        "ubuntu:22.04",
+        "centos:8",
+        "debian:10",
+        "debian:12",
+        "fedora:37",
+        "fedora:40",
+        "alpine:3.20",
+    ],
+)
+def test_preload_telemetry_tcp_agent_url(
+    base_image, build_base, test_agent, assert_apm_telemetry
+):
+    """
+    Test the telemetry through TCP when the Unix Domain Socket is not available
+    """
+    stdout, stderr = build_base.run(
+        [
+            "/bin/sh",
+            "-c",
+            """
+            DD_INSTRUMENT_SERVICE_WITH_APM=false rm -f /opt/datadog/apm/inject/process
+            DD_INSTRUMENT_SERVICE_WITH_APM=false mv /var/run /var/run_foo
+            DD_APM_INSTRUMENTATION_DEBUG=true ls
+            """,
+        ],
+        env={
+            # Required for Alpine containers
+            "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
+            "DD_TRACE_AGENT_URL": f"http://{test_agent.ip}:{test_agent.port}",
+        },
+    )
+
+    assert f"using agent URL: http://{test_agent.ip}:{test_agent.port}" in stderr
+    assert f"sending request to 'http://{test_agent.ip}:{test_agent.port}/telemetry/proxy/api/v2/apmtelemetry'" in stderr
+
+    assert_apm_telemetry(
+        [
+            {
+                "name": "inject.error",
+                "tags": [
+                    "reason:process_exit_127",
+                    "injector_version:unknown",
+                    "platform:host"
+                ],
+            },
+        ]
+    )
+
+
+@pytest.mark.parametrize(
+    "base_image",
+    [
+        "ubuntu:20.04",
+        "ubuntu:22.04",
+        "centos:8",
+        "debian:10",
+        "debian:12",
+        "fedora:37",
+        "fedora:40",
+        "alpine:3.20",
+    ],
+)
+def test_preload_telemetry_uds_agent_url(
+    base_image, build_base, test_agent, assert_apm_telemetry
+):
+    """
+    Test the telemetry through TCP when the Unix Domain Socket is not available
+    """
+    _, stderr = build_base.run(
+        [
+            "/bin/sh",
+            "-c",
+            """
+            DD_INSTRUMENT_SERVICE_WITH_APM=false rm -f /opt/datadog/apm/inject/process
+            DD_APM_INSTRUMENTATION_DEBUG=true ls
+            """,
+        ],
+        env={
+            # Required for Alpine containers
+            "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
+            "DD_TRACE_AGENT_URL": "unix:///var/run/datadog/apm.socket",
+        },
+    )
+
+    assert "using agent URL: unix:///var/run/datadog/apm.socket" in stderr
+    assert "using UDS path '/var/run/datadog/apm.socket" in stderr
+    assert "sending request to 'http://UDS/telemetry/proxy/api/v2/apmtelemetry'" in stderr
+
+    assert_apm_telemetry(
+        [
+            {
+                "name": "inject.error",
+                "tags": [
+                    "reason:process_exit_127",
+                    "injector_version:unknown",
+                    "platform:host"
+                ],
+            },
+        ]
+    )
+
+
+@pytest.mark.parametrize(
+    "base_image",
+    [
+        "ubuntu:20.04",
+        "alpine:3.20",
+    ],
+)
+def test_preload_telemetry_disabled(
+    base_image, build_base,
+):
+    """
+    Test the telemetry when it is disabled by the environment variable
+    """
+    _, stderr = build_base.run(
+        [
+            "/bin/sh",
+            "-c",
+            """
+            DD_INSTRUMENT_SERVICE_WITH_APM=false rm -f /opt/datadog/apm/inject/process
+            DD_APM_INSTRUMENTATION_DEBUG=true ls
+            """,
+        ],
+        env={
+            # Required for Alpine containers
+            "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
+            "DD_INSTRUMENTATION_TELEMETRY_ENABLED": "false",
+        },
+    )
+
+    assert "telemetry is disabled by environment variable DD_INSTRUMENTATION_TELEMETRY_ENABLED" in stderr

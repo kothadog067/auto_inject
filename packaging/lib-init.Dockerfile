@@ -15,6 +15,9 @@ RUN chmod -R o-w ./opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}
 RUN chmod -R g-w ./opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}
 RUN ln -s /opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION} /opt/datadog-packages/datadog-apm-inject/stable
 
+# Used for system tests
+RUN echo "${INJECT_VERSION}}" > /opt/datadog-packages/datadog-apm-inject/version
+
 FROM public.ecr.aws/docker/library/alpine:latest
 
 ARG UID=10000

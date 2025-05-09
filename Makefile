@@ -1,20 +1,69 @@
-.PHONY: fmt_python test
+SHELL := /bin/bash
 
-build:
-	make -C preload_go build
-	make -C src build
+include Makefile.docker
 
-test:
-	make -C preload_go test
-	make -C src test
+.PHONY: all build build-container fmt-python test
+
+all: build
+
+build-c:
+	$(DOCKER_RUN) make -C src build
+
+build-go:
+	$(DOCKER_RUN) make -C preload_go build
+
+build: build-container build-c build-go
+
+shell:
+	DOCKER_EXTRA_OPTS=-i; $(DOCKER_RUN_I) sh
+
+test-c: build-container
+	$(DOCKER_RUN) make -C src test
+
+test-go: build-container
+	$(DOCKER_RUN) make -C preload_go test
+
+test: test-c test-go
+
+ifeq ($(shell uname -s),Darwin)
+PYTEST_TMP_DIR = --basetemp=$(shell pwd)/tmp
+endif
 
 integration_test:
-	pytest -vvs -n auto
+	pytest -vvs -n auto $(PYTEST_TMP_DIR) $(ARGS)
 
-clean:
-	make -C preload_go clean
-	make -C src clean
+clean: build-container
+	$(DOCKER_RUN) make -C preload_go clean
+	$(DOCKER_RUN) make -C src clean
 
-fmt_python:
-	ruff format .
-	ruff check .
+fmt-python:
+	$(DOCKER_RUN) ruff format .
+	$(DOCKER_RUN) ruff check .
+
+fmt: build-container
+	$(DOCKER_RUN) make -C src fmt
+	$(DOCKER_RUN) make -C preload_go fmt
+
+fmt-check-c:
+	$(DOCKER_RUN) make -C src fmt-check
+
+fmt-check-go:
+	$(DOCKER_RUN) make -C preload_go fmt-check
+
+fmt-check: build-container fmt-check-c fmt-check-go
+
+release-notes:
+# get the editor used for git commits 
+	@read -p "Enter a short description for the release notes: " desc; \
+	if [ $${#desc} -lt 1 ]; then \
+		echo "Release notes short description can't be empty. Exiting."; \
+		exit 1; \
+	fi; \
+	file_path=$$(reno new "$$desc" | awk -F' ' '/Created new notes file in/ {print $$NF}'); \
+	$$(`git config core.editor` $$file_path) && \
+	echo "Generated release notesddd file: $$file_path";
+
+build-container:
+ifeq ($(IN_DOCKER),false)
+	docker build -t $(DOCKER_IMAGE) -f ./.gitlab/Dockerfile .
+endif

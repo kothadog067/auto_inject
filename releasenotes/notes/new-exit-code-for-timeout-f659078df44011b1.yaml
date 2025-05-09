@@ -1,0 +1,4 @@
+---
+other:
+  - |
+    Add a new exit code to detect a timeout when no output has been written.
