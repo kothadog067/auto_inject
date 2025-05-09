@@ -31,10 +31,11 @@
  * Obviously, not handling errors correctly causees logic bugs and unexpected
  * behaviours.
  *
- * - All functions producing errors that need to be handled should take a
- *   `ctx_x *ctx` as a first parameter.
+ * - All functions producing errors that need to be handled return a `result`
+ *   type.
  *
- * - Every time a function uses `ctx_x *ctx`, we must check the error flag.
+ * - Every time a function returns a `result`, we must check if it is an error
+ *   with `is_error(res)`.
  */
 
 #define _GNU_SOURCE

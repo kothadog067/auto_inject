@@ -17,7 +17,7 @@ typedef struct result {
 } result;
 
 /**
- * @brief error_from_errno will create an error result from the current errro.
+ * @brief error_from_errno will create an error result from the current errno.
  *   if errno == 0 (no error), then is_error() will return false for the
  *   error.
  */
