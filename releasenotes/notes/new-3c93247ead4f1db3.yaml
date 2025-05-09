@@ -1,0 +1,17 @@
+---
+
+features:
+  - |
+    A new logging system has been added to the application. This system allows
+    for more granular control over logging levels and outputs, making it easier
+    to debug issues and monitor application performance. The new logging
+    system supports multiple loggers, each with its own configuration, and
+    allows for different logging levels (e.g., DEBUG, INFO, WARNING, ERROR,
+    CRITICAL) to be set for each logger. 
+other:
+  - |
+    New environment variables have been added to the application to support the new
+    logging system. These variables allow users to configure the logging levels and
+    outputs for each logger. The new environment variables are:
+    - DD_INJECT_LOG_LEVEL: Sets the logging level for all loggers (e.g., "DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL").
+    - DD_INJECT_LOG_SINKS: Sets the output destinations for the logs (e.g., "stdout", "stderr", "syslog").

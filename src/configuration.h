@@ -1,0 +1,3 @@
+#pragma once
+
+#define IS_DEBUG_ENV "DD_APM_INSTRUMENTATION_DEBUG"

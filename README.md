@@ -42,7 +42,7 @@ crane ls gcr.io/datadoghq/apm-inject-package
 Install artifacts from any gitlab pipeline for 7 days!
 ```bash
 # target with a commit hash
-sudo datadog-installer install "oci://installtesting.datadog/apm-inject-package:{COMMIT_HASH}"
+sudo datadog-installer install "oci://installtesting.datad0g.com/apm-inject-package:{COMMIT_HASH}"
 # target with a pipeline id
 sudo datadog-installer install "oci://install.datadoghq/apm-library-java-package:pipeline-{GITLAB_PIPELINE_ID}"
 ```

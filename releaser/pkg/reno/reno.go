@@ -44,8 +44,10 @@ func GetReleaseNotes(config *config.Config, version string) (string, error) {
 		return "", err
 	}
 
-	changelog := out.String()
+	return formatChangelog(out.String(), version)
+}
 
+func formatChangelog(changelog string, version string) (string, error) {
 	// Remove main title
 	changelog = strings.TrimPrefix(changelog, "# Release Notes\n\n")
 

@@ -25,8 +25,12 @@ test-go: build-container
 
 test: test-c test-go
 
+ifeq ($(shell uname -s),Darwin)
+PYTEST_TMP_DIR = --basetemp=$(shell pwd)/tmp
+endif
+
 integration_test:
-	pytest -vvs -n auto
+	pytest -vvs -n auto $(PYTEST_TMP_DIR) $(ARGS)
 
 clean: build-container
 	$(DOCKER_RUN) make -C preload_go clean
@@ -48,6 +52,16 @@ fmt-check-go:
 
 fmt-check: build-container fmt-check-c fmt-check-go
 
+release-notes:
+# get the editor used for git commits 
+	@read -p "Enter a short description for the release notes: " desc; \
+	if [ $${#desc} -lt 1 ]; then \
+		echo "Release notes short description can't be empty. Exiting."; \
+		exit 1; \
+	fi; \
+	file_path=$$(reno new "$$desc" | awk -F' ' '/Created new notes file in/ {print $$NF}'); \
+	$$(`git config core.editor` $$file_path) && \
+	echo "Generated release notesddd file: $$file_path";
 
 build-container:
 ifeq ($(IN_DOCKER),false)

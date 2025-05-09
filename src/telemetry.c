@@ -11,6 +11,7 @@
 #include <dd/attrs.h>
 #include <dd/configuration.h>
 #include <dd/http_client.h>
+#include <dd/log.h>
 
 #include "telemetry.h"
 
@@ -83,16 +84,16 @@ static bool get_agent_url(char *url_buf, size_t url_buf_size) {
 static dd_http_client *initialize_http_client() {
   char url_buf[TELEMETRY_URL_BUF_SIZE];
   if (!get_agent_url(url_buf, sizeof(url_buf))) {
-    debug_println("failed to get agent URL, the URL buffer is too small");
+    DD_LOG_WARNING("failed to get agent URL, the URL buffer is too small");
     return NULL;
   }
 
-  debug_println("using agent URL: %s", url_buf);
+  DD_LOG_DEBUG("using agent URL: %s", url_buf);
 
   dd_http_client *http_client =
       http_client_new(url_buf, TELEMETRY_CLIENT_CONNECT_TIMEOUT_MS, TELEMETRY_CLIENT_TIMEOUT_MS);
   if (!http_client) {
-    debug_println("failed to create HTTP client");
+    DD_LOG_WARNING("failed to create HTTP client");
     return NULL;
   }
 
@@ -102,15 +103,14 @@ static dd_http_client *initialize_http_client() {
 static void initialize_telemetry(telemetry_client_t *client) {
   if (!config_telemetry_is_enabled()) {
     client->status = TELEMETRY_STATUS_DISABLED;
-    debug_println(
-        "telemetry is disabled by environment variable DD_INSTRUMENTATION_TELEMETRY_ENABLED"
+    DD_LOG_INFO("telemetry is disabled by environment variable DD_INSTRUMENTATION_TELEMETRY_ENABLED"
     );
     return;
   }
   dd_http_client *http_client = initialize_http_client();
   if (!http_client) {
     client->status = TELEMETRY_STATUS_ERROR;
-    debug_println("failed to initialize telemetry HTTP client");
+    DD_LOG_WARNING("failed to initialize telemetry HTTP client");
     return;
   }
 
@@ -150,7 +150,7 @@ void telemetry_send(dd_telemetry_metric metric) {
 
   if (!telemetry_client_send(&global_client, metric)) {
     global_client.status = TELEMETRY_STATUS_ERROR;
-    debug_println("unable to increment the telemetry metric '%s'", metric.name);
+    DD_LOG_WARNING("unable to increment the telemetry metric '%s'", metric.name);
   }
 }
 
@@ -251,12 +251,12 @@ int telemetry_client_send(telemetry_client_t *client, dd_telemetry_metric metric
 
   error err = http_client_send(client->http_client, &request, &response);
   if (is_error(err)) {
-    debug_println("unable to send the HTTP telemetry request: %s", err.msg);
+    DD_LOG_WARNING("unable to send the HTTP telemetry request: %s", err.msg);
     return 0;
   }
 
   if (response.status_code < 200 || response.status_code >= 300) {
-    debug_println("invalid status code received: %d", response.status_code);
+    DD_LOG_WARNING("invalid status code received: %d", response.status_code);
     return 0;
   }
 

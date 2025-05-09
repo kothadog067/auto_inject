@@ -7,23 +7,6 @@
 
 #define ARRAY_LENGTH(a) (sizeof(a) / sizeof(a[0]))
 
-#define debug_print_pre(...)                                                                       \
-  { debug_print("[datadog_preload_hook][%d] ", getpid()); }
-
-#define debug_print(...)                                                                           \
-  {                                                                                                \
-    if (config_is_debug()) {                                                                       \
-      fprintf(stderr, __VA_ARGS__);                                                                \
-    }                                                                                              \
-  }
-
-#define debug_println(...)                                                                         \
-  {                                                                                                \
-    debug_print_pre();                                                                             \
-    debug_print(__VA_ARGS__);                                                                      \
-    debug_print("\n");                                                                             \
-  }
-
 /**
  * @brief error represents a potential error. Not all values of type error
  *   are errors, so that functions with an error return type can return

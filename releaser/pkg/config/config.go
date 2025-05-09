@@ -70,7 +70,7 @@ func NewConfig() (*Config, error) {
 	}
 	gitlabToken := os.Getenv("GITLAB_PERSONAL_TOKEN") // FIXME: why it doesn't work with GITLAB_TOKEN?
 	if gitlabToken == "" {
-		return nil, fmt.Errorf("GITLAB_TOKEN is not set")
+		return nil, fmt.Errorf("GITLAB_PERSONAL_TOKEN is not set")
 	}
 	gitlabRepoOwner := os.Getenv("GITLAB_OWNER")
 	if gitlabRepoOwner == "" {
