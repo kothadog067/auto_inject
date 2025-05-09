@@ -25,4 +25,4 @@ typedef struct {
   const char **base_tags;
 } combined_tags_t;
 
-int telemetry_client_send(telemetry_client_t *client, dd_telemetry_metric metric);
+result telemetry_client_send(telemetry_client_t *client, dd_telemetry_metric metric);
