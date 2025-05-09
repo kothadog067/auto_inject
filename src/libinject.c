@@ -332,6 +332,8 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
   char version[sizeof(VERSION_STRING_PATTERN)] = {0};
   int res;
 
+  write_data_to_memfd(MEMFD_RUNTIME_ID_FILENAME, "runtime_id:abc123\n");
+
   for (size_t ix = 0; ix < ARRAY_LENGTH(languages); ix++) {
     if (!languages[ix]->is_match()) {
       continue;
