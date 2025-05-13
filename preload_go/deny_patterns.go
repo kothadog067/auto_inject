@@ -119,6 +119,7 @@ var shellDenyScripts = map[string]bool{
 	"nodetool":                              true,
 	"rcc":                                   true,
 	"solr":                                  true,
+	"spark-class":                           true,
 	"sstableloader":                         true,
 	"sstablescrub":                          true,
 	"sstableupgrade":                        true,
