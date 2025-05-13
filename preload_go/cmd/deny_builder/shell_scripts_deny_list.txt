@@ -113,3 +113,6 @@ trogdor.sh
 kafka-run-class.sh
 
 # End of Kafka CLI scripts 
+
+# Spark
+spark-class
