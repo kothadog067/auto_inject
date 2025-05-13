@@ -141,6 +141,11 @@ func processDenied(logger *zap.Logger, langMatched bool, process inject.Process)
 		return false, nil
 	}
 	denyInfo := Deny(langMatched, process.FileName, process.Args)
+	logger.Debug("deny info",
+		zap.Bool("deny", denyInfo.Deny),
+		zap.Bool("blockChildren", denyInfo.BlockChildren),
+		zap.String("reason", string(denyInfo.Reason)),
+		zap.String("match", denyInfo.Match))
 	if !denyInfo.Deny {
 		return false, nil
 	}
