@@ -14,6 +14,7 @@ static void set_is_enabled();
 static void set_telemetry_is_enabled();
 static void set_log_level();
 static void set_log_sinks();
+static void set_platform();
 
 typedef struct config {
   bool is_enabled;
@@ -21,12 +22,14 @@ typedef struct config {
   log_sink log_sinks;
   log_level log_level;
   bool is_telemetry_enabled;
+  platform_injection_types injection_platform;
 } config;
 
 config cfg = {
     .log_sinks = LOG_SINK_DEFAULT,
     .log_level = LOG_LEVEL_DEFAULT,
     .log_syslog_ident = LOG_SYSLOG_IDENT, /* this is set in the Makefile */
+    .injection_platform = PLATFORM_DEFAULT,
 };
 
 config cfg;
@@ -36,10 +39,31 @@ void config_init() {
   set_telemetry_is_enabled();
   set_log_level();
   set_log_sinks();
+  set_platform();
 }
 
 bool config_telemetry_is_enabled() {
   return cfg.is_telemetry_enabled;
+}
+
+static void set_platform() {
+  const char *type = NULL;
+  GET_ENVAR_STRING(type, DD_PLATFORM_HOST_ENV);
+
+  if (type != NULL) {
+    if (strncasecmp(type, DOCKER_STR, sizeof(DOCKER_STR)) == 0) {
+      cfg.injection_platform = PLATFORM_DOCKER;
+    } else if (strncasecmp(type, K8S_STR, sizeof(K8S_STR)) == 0) {
+      cfg.injection_platform = PLATFORM_K8S;
+    }
+    return;
+  }
+
+  cfg.injection_platform = PLATFORM_DEFAULT;
+}
+
+platform_injection_types config_injection_platform() {
+  return cfg.injection_platform;
 }
 
 static void set_is_enabled() {

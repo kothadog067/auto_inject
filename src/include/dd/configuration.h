@@ -1,22 +1,57 @@
 #pragma once
 
+#include <dd/env.h>
 #include <dd/log_types.h>
+#include <dd/platform_types.h>
 #include <stdbool.h>
 
-// config_init performs the global config initialization.
+/**
+ * @brief performs the global config initialization.
+ *
+ */
 void config_init();
 
-// config_is_enabled returns true when the injector is configured to attempt injection.
+/**
+ * @brief chereturns true when the injector is configured to attempt injection.
+ *
+ * @return true
+ * @return false
+ */
 bool config_is_enabled();
 
-// config_telemetry_is_enabled() returns true when the injector should emit telemetry.
+/**
+ * @brief returns true when the injector should emit telemetry.
+ *
+ * @return true
+ * @return false
+ */
 bool config_telemetry_is_enabled();
 
-// config_log_syslog_ident returns the syslog identifier.
+/**
+ * @brief returns the syslog identifier.
+ *
+ * @return const char*
+ */
 const char *config_log_syslog_ident();
 
-// config_log_sinks returns the configured log sinks.
+/**
+ * @brief returns the configured log sinks.
+ *
+ * @return log_sink
+ */
 log_sink config_log_sinks();
 
-// config_log_level returns the configured log level.
+/**
+ * @brief returns the configured log level.
+ *
+ * @return log_level
+ */
 log_level config_log_level();
+
+/**
+ * @brief returns the injection platform.
+ * supported platforms are defined in #platform_injection_types enum.
+ *
+ * @return platform_injection_types
+ */
+platform_injection_types config_injection_platform();

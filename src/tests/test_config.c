@@ -34,3 +34,23 @@ UTEST(config, parse_correct_log_multiple_sinks) {
   config_init();
   ASSERT_EQ(config_log_sinks(), (size_t)(LOG_SINK_STDOUT | LOG_SINK_STDERR | LOG_SINK_SYSLOG));
 }
+
+UTEST(platform, injection_platform) {
+  setenv(DD_PLATFORM_HOST_ENV, "host", 1);
+  config_init();
+  ASSERT_EQ((unsigned int)PLATFORM_HOST, config_injection_platform());
+
+  setenv(DD_PLATFORM_HOST_ENV, "docker", 1);
+  config_init();
+  ASSERT_EQ((unsigned int)PLATFORM_DOCKER, config_injection_platform());
+
+  setenv(DD_PLATFORM_HOST_ENV, "k8s", 1);
+  config_init();
+  ASSERT_EQ((unsigned int)PLATFORM_K8S, config_injection_platform());
+}
+
+UTEST(platform, injection_platform_unset) {
+  unsetenv(DD_PLATFORM_HOST_ENV);
+  config_init();
+  ASSERT_EQ((unsigned int)PLATFORM_HOST, config_injection_platform());
+}

@@ -12,6 +12,7 @@
 #include <dd/configuration.h>
 #include <dd/http_client.h>
 #include <dd/log.h>
+#include <dd/platform.h>
 
 #include "telemetry.h"
 
@@ -118,15 +119,17 @@ static void initialize_telemetry(telemetry_client_t *client) {
   client->status = TELEMETRY_STATUS_OK;
 
   client->base_tags[0] = "injector_version:" INJECT_VERSION;
-  client->base_tags[1] = "platform:host";
 
-  const char *platform = getenv("DD_INJECT_SENDER_TYPE");
-  if (platform) {
-    if (strcmp(platform, "docker") == 0) {
-      client->base_tags[1] = "platform:docker";
-    } else if (strcmp(platform, "k8s") == 0) {
-      client->base_tags[1] = "platform:k8s";
-    }
+  switch (config_injection_platform()) {
+    case PLATFORM_DOCKER:
+      client->base_tags[1] = PLATFORM_DOCKER_STR;
+      break;
+    case PLATFORM_K8S:
+      client->base_tags[1] = PLATFORM_K8S_STR;
+      break;
+    case PLATFORM_HOST:
+      client->base_tags[1] = PLATFORM_HOST_STR;
+      break;
   }
 }
 
@@ -228,11 +231,20 @@ int telemetry_client_send(ctx_t *ctx, telemetry_client_t *client, dd_telemetry_m
       "        \"language_version\": \"unknown\"\n"
       "    },\n"
       "    \"host\": {\n"
-      "        \"hostname\": \"unknown\"\n"
+      "        \"hostname\": %Q,\n"
+      "        \"architecture\": %Q,\n"
+      "        \"kernel_name\": %Q,\n"
+      "        \"kernel_release\": %Q,\n"
+      "        \"kernel_version\": %Q,\n"
+      "        \"os\": %Q,\n"
+      "        \"os_version\": %Q\n"
       "    }\n"
       "}\n",
       now, metric.name, mjson_tags_printer, combined_tags, mjson_points_printer, metric.points,
-      metric.type == METRIC_TYPE_COUNTER ? "count" : "distribution", metric.common
+      metric.type == METRIC_TYPE_COUNTER ? "count" : "distribution", metric.common,
+      platform_hostname(), platform_architecture(), platform_kernel_name(),
+      platform_kernel_release(), platform_kernel_version(), platform_os_name(),
+      platform_os_version()
   );
 
   const char *headers[] = {

@@ -18,8 +18,8 @@ char *strmatch_format_to_regex(const char *format) {
       i++;
       switch (format[i]) {
         case 's':
-          strcpy(p, ".*?");
-          p += 4;
+          strcpy(p, ".*");
+          p += 2;
           break;
         case 'd':
           strcpy(p, "[0-9]+");
