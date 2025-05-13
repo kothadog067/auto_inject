@@ -49,6 +49,18 @@ func Deny(langMatched bool, executablePath string, args []string) DenyInfo {
 			}
 		}
 	}
+
+	for _, arg := range args {
+		if strings.Contains(arg, "Xmx128m") {
+			return DenyInfo{
+				Deny:          true,
+				BlockChildren: false,
+				Reason:        "Xmx argument match",
+				Match:         arg,
+			}
+		}
+	}
+
 	if !langMatched {
 		return DenyInfo{
 			Deny:   true,
