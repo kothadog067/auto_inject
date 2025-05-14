@@ -51,11 +51,11 @@ func Deny(langMatched bool, executablePath string, args []string) DenyInfo {
 	}
 
 	for _, arg := range args {
-		if strings.Contains(arg, "Xmx128m") {
+		if strings.Contains(arg, "org.apache.spark.launcher.Main") {
 			return DenyInfo{
 				Deny:          true,
 				BlockChildren: false,
-				Reason:        "Xmx argument match",
+				Reason:        "spark launcher",
 				Match:         arg,
 			}
 		}
