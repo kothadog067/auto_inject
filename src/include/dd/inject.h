@@ -47,6 +47,15 @@ static inline bool is_error(result err) {
 }
 
 /**
+ * @brief is_ok returns whether or not an error occurred. Functions may
+ *   return error values, and this function differentiates between normal
+ *   function return and actual errors.
+ */
+static inline bool is_ok(result err) {
+  return err.msg == NULL;
+}
+
+/**
  * @brief result_ok is a success result value, indicating that no error occurred.
  *  useful for returning successfully from a function which has a result return
  *  type.

@@ -500,15 +500,14 @@ static result parse_and_set_envs(buf_t buf, int *need_execv) {
   return result_ok;
 }
 
-static result execv_self(char *pid) {
+static bool execv_self(char *pid) {
   DD_LOG_DEBUG("re-exec required");
 
   args_t args;
-  result res = process_get_args(&args);
-  if (is_error(res)) {
-    DD_LOG_WARNING("failed to identify process args");
+  if (!process_get_args(&args)) {
+    DD_LOG_ERROR("cannot re-exec, failed to identify process args");
     TELEMETRY_INCR("inject.error", "reason:failed_to_find_argv");
-    return res;
+    return false;
   }
   debug_print_args(&args);
   setenv(DD_FORCE_EXECV_ENVAR, pid, 1);
@@ -517,8 +516,9 @@ static result execv_self(char *pid) {
   execv(main_exec_path, args.argv);
 
   // If execv returns, there was an error
+  DD_LOG_ERROR("cannot re-exec, returned from execv");
   TELEMETRY_INCR("inject.error", "reason:execv_self_execv");
-  return error_msg("returned from execv re-execution");
+  return false;
 }
 
 static int injection_safe() {
@@ -593,14 +593,9 @@ static void __attribute__((constructor)) init_datadog(void) {
 
   if (need_execv == 1) {
     if (is_environ_original_envp()) {
-      res = execv_self(pid);
-      if (is_error(res)) {
-        DD_LOG_ERROR(
-            "error while re-executing with execv: %s", res.msg ? res.msg : "error is missing"
-        );
-
-        TELEMETRY_INCR("inject.error", "reason:reexec");
-        goto cleanup;
+      // Error telemetry is emitted in execv_self
+      if (!execv_self(pid)) {
+        DD_LOG_ERROR("error while re-executing with execv");
       }
     } else {
       DD_LOG_ERROR("we couldn't get the original envp pointer, skip re-exec");

@@ -1,5 +1,7 @@
 #include "test.h"
 
+#include <stdbool.h>
+
 #include "dd/http_client.h"
 #include "dd/inject.h"
 #include "dd/telemetry.h"
@@ -25,7 +27,7 @@ UTEST(telemetry, counter) {
 
   dd_telemetry_metric_point telemetry_point = {.timestamp = 1744364680, .value = 1};
   const char *tags[] = {"tag1:bim", "tag2:bam", NULL};
-  result res = telemetry_client_send(
+  bool res = telemetry_client_send(
       &client, (dd_telemetry_metric
                ){.name = "my_counter_metric",
                  .type = METRIC_TYPE_COUNTER,
@@ -33,7 +35,7 @@ UTEST(telemetry, counter) {
                  .points = (const dd_telemetry_metric_point *[]){&telemetry_point, NULL},
                  .tags = tags}
   );
-  ASSERT_FALSE_MSG(is_error(res), res.msg);
+  ASSERT_TRUE(res);
 
   http_server_stop_thread();
 
@@ -88,7 +90,7 @@ UTEST(telemetry, distribution) {
 
   dd_telemetry_metric_point telemetry_point = {.timestamp = 1744364680, .value = 6.42};
   const char *tags[] = {"tag1:bim", "tag2:bam", NULL};
-  result res = telemetry_client_send(
+  bool res = telemetry_client_send(
       &client, (dd_telemetry_metric
                ){.name = "my_distribution_metric",
                  .type = METRIC_TYPE_DISTRIBUTION,
@@ -96,7 +98,7 @@ UTEST(telemetry, distribution) {
                  .points = (const dd_telemetry_metric_point *[]){&telemetry_point, NULL},
                  .tags = tags}
   );
-  ASSERT_FALSE_MSG(is_error(res), res.msg);
+  ASSERT_TRUE(res);
 
   http_server_stop_thread();
 

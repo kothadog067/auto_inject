@@ -16,7 +16,7 @@ result init_process() {
   return result_ok;
 }
 
-result process_get_args(args_t *args) {
+bool process_get_args(args_t *args) {
   /**
    * According to the
    *  - kernel source (https://elixir.bootlin.com/linux/v5.19.17/source/fs/binfmt_elf.c#L325)
@@ -45,9 +45,9 @@ result process_get_args(args_t *args) {
   // indererminate, in which case ERRNO is unchanged In practice the second case shoulnd't happen
   // because the specs requires that ARG_MAX is smaller than 1/4 of the stack size
   if (argc_max_res == -1) {
-    return error_from_errno();
+    return false;
   }
-  return read_args(args, search_ptr, (int)argc_max_res);
+  return is_ok(read_args(args, search_ptr, (int)argc_max_res));
 }
 
 result read_args(args_t *args, void **end_of_argv, int argc_max) {
@@ -101,7 +101,7 @@ result read_args(args_t *args, void **end_of_argv, int argc_max) {
 //
 // In practice, if the env variables are changed, a new env char is allocated, and the heap is
 // placed at a lower adress than the stacks.
-int is_environ_original_envp(void) {
+bool is_environ_original_envp(void) {
   memory_region_t stack = {.low = 0, .high = 0, .name = "[stack]"};
 
   // get stack memory region from /proc/self/maps
@@ -110,5 +110,5 @@ int is_environ_original_envp(void) {
   if (populate_regions_from_self_maps(&stack)) {
     return (uintptr_t)environ_bkp >= stack.low && (uintptr_t)environ_bkp <= stack.high;
   }
-  return 0;
+  return false;
 }

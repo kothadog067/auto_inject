@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stdbool.h>
+
 #include <dd/inject.h>
 
 result init_process();
@@ -16,7 +18,7 @@ typedef struct args {
  * @param args points to an args_t instance which will be filled in by process_get_args if it finds
  * argv and argc.
  */
-result process_get_args(args_t *args);
+bool process_get_args(args_t *args);
 
 /**
  * @brief is_environ_original_envp reports whether we have access to the process's original envp
@@ -27,4 +29,4 @@ result process_get_args(args_t *args);
  * TODO: This should be encapsulated within the process module, and should disappear from
  * the public interface as we move more functionality into the process module.
  */
-int is_environ_original_envp();
+bool is_environ_original_envp();
