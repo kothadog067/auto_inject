@@ -1,0 +1,4 @@
+---
+fixes:
+  - |
+    Deny injection on org.apache.spark.launcher.Main to prevent OOM errors in spark-class build_command.
