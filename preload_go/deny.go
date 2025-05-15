@@ -51,7 +51,7 @@ func Deny(langMatched bool, executablePath string, args []string) DenyInfo {
 	}
 
 	for _, arg := range args {
-		if strings.Contains(arg, "org.apache.spark") && !strings.Contains(arg, "org.apache.spark.deploy.SparkSubmit") {
+		if (strings.Contains(arg, "org.apache.spark") && !strings.Contains(arg, "org.apache.spark.deploy.SparkSubmit")) || strings.Contains(arg, "com.databricks") {
 			return DenyInfo{
 				Deny:          true,
 				BlockChildren: false,
