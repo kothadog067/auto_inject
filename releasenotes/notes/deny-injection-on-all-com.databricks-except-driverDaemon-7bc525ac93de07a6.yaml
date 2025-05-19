@@ -1,0 +1,5 @@
+---
+fixes:
+  - |
+   Deny injection on all java classes containing `com.databricks` except `com.databricks.driverDaemon` to prevent errors occurring by tracer injection.
+    This rule is useful for Databricks clusters of arm64 architecture running the Databricks Runtime v16.
