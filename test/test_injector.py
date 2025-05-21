@@ -366,6 +366,8 @@ def test_no_installation(build_library_image, library_dockerfile, test):
         },
     )
     assert "no language support found" in stderr
+    assert "inject process exited with error 55" in stderr
+    assert "error while running inject process: inject process error" in stderr
 
     event = _get_logged_telemetry_event(stderr)
     assert event is not None

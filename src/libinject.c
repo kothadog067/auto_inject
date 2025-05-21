@@ -73,6 +73,8 @@
 
 #define PROCESS_CMD_TIMEOUT_EXIT_CODE_OUTPUT_WRITTEN 52
 #define PROCESS_CMD_TIMEOUT_EXIT_CODE_OUTPUT_NOT_WRITTEN 53
+#define PROCESS_CMD_TIMEOUT_EXIT_CODE_INVALID_ARGS 54
+#define PROCESS_CMD_TIMEOUT_EXIT_CODE_INJECTION_ERROR 55
 
 // 8Mib
 #define MAX_ENVP_STACK_DIFFERENCE 8388608
@@ -265,21 +267,40 @@ static void spawn_do_parent(ctx_t *ctx, buf_t *process_out, int pipes[2], pid_t 
     int exit_status = WEXITSTATUS(fork_status);
     if (exit_status != 0) {
       DD_LOG_WARNING("inject process exited with error %d", exit_status);
-      // We don't want to set the error flag if the error code is the one used by the timeout.
-      //
-      // This case is going to happen most of the time because the inject process timed out
-      // But since the only and last blocking operation is sending telmetry, we will have received
-      // injection commands properly, before hitting the timeout.
-      // So we just log the error without bubbling it up, and will try to parse the output of the
-      // inject process.
-      if (exit_status == PROCESS_CMD_TIMEOUT_EXIT_CODE_OUTPUT_NOT_WRITTEN) {
-        ctx_set_error(ctx, "inject process timeout");
-        TELEMETRY_INCR(ctx, "inject.error", "reason:process_inject_process_timeout");
-      } else if (exit_status != PROCESS_CMD_TIMEOUT_EXIT_CODE_OUTPUT_WRITTEN) {
-        ctx_set_error(ctx, "inject process error");
+      switch (exit_status) {
+        // We don't want to set the error flag if the error code is the one used by the timeout.
+        //
+        // This case is going to happen most of the time because the inject process timed out
+        // But since the only and last blocking operation is sending telmetry, we will have received
+        // injection commands properly, before hitting the timeout.
+        // So we just log the error without bubbling it up, and will try to parse the output of the
+        // inject process.
+        case PROCESS_CMD_TIMEOUT_EXIT_CODE_OUTPUT_WRITTEN:
+          DD_LOG_DEBUG("inject process timeout, but output was written");
+          break;
 
-        TELEMETRY_TAG(tag_reason, "reason:process_exit_%d", exit_status);
-        TELEMETRY_INCR(ctx, "inject.error", tag_reason);
+        case PROCESS_CMD_TIMEOUT_EXIT_CODE_OUTPUT_NOT_WRITTEN:
+          ctx_set_error(ctx, "inject process timeout");
+          TELEMETRY_INCR(ctx, "inject.error", "reason:process_inject_process_timeout");
+          break;
+
+        case PROCESS_CMD_TIMEOUT_EXIT_CODE_INVALID_ARGS:
+          ctx_set_error(ctx, "inject process error: invalid arguments");
+          TELEMETRY_INCR(ctx, "inject.error", "reason:process_inject_invalid_args");
+          break;
+
+        // We don't send telemetry for this exit code, because it should have already been sent
+        // in the inject process.
+        case PROCESS_CMD_TIMEOUT_EXIT_CODE_INJECTION_ERROR:
+          ctx_set_error(ctx, "inject process error: injection error");
+          break;
+
+        // This should not happen, so we send telemetry
+        default:
+          ctx_set_error(ctx, "inject process error: unknown exit code");
+          TELEMETRY_TAG(tag_reason, "reason:process_exit_%d", exit_status);
+          TELEMETRY_INCR(ctx, "inject.error", tag_reason);
+          break;
       }
       return;
     }

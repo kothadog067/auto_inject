@@ -1,0 +1,6 @@
+---
+fixes:
+  - |
+    Improve error handling in the inject process.
+    The C library now does not send error telemetry if the Go processor should already have sent it.
+    This is to avoid sending duplicate telemetry.

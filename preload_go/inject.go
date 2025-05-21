@@ -114,7 +114,9 @@ func InjectCmd(process inject.Process, cfg InjectionConfig, logger *zap.Logger, 
 		}
 	}()
 	if err != nil {
+		ignoreErr := false
 		if e := (processor.IgnoreError{}); errors.As(err, &e) {
+			ignoreErr = true
 			logger.Debug("skipping", zap.Error(err))
 		} else {
 			logger.Error("error when parsing", zap.Error(err))
@@ -124,6 +126,11 @@ func InjectCmd(process inject.Process, cfg InjectionConfig, logger *zap.Logger, 
 		if e != nil {
 			logger.Error("error when writing file", zap.Error(e))
 		}
+
+		if ignoreErr {
+			return nil
+		}
+
 		return fmt.Errorf("error when parsing: %v", err)
 	}
 	logger.Debug("results", zap.Strings("envs", security.FilterEnvs(env.ToString(updates.EnvsToUpdate))))
