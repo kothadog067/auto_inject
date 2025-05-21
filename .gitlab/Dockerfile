@@ -4,6 +4,7 @@ FROM alpine:3.22
 ARG GO_VER="1.24.3"
 ARG LIBCURL_VER="8.14.0"
 ARG LIBMJSON_VER="1.2.7"
+ARG UTIL_LINUX_VER="2.41"
 
 RUN apk update && apk add musl-dev gcc make python3 patchelf bash clang18-extra-tools ruff
 # for some reason clang-format installation dir is not included in PATH
@@ -72,9 +73,9 @@ RUN wget $CURL_DOWNLOAD_URL
 RUN tar -xvf $CURL_TARBALL
 
 RUN cd $CURL_SRC_FILE && ./configure $CURL_CONFIGURE_FLAGS CFLAGS="$CURL_CFLAGS" && \
-    make -j$(nproc) && \
-    make install && \
-    cd .. && rm -rf $CURL_SRC_FILE $CURL_TARBALL
+	make -j$(nproc) && \
+	make install && \
+	cd .. && rm -rf $CURL_SRC_FILE $CURL_TARBALL
 
 # libcurl.a should now be located at /usr/lib/libcurl.a
 # verify libcurl installed succesfully (othwerwise the docker build will fail)
@@ -90,3 +91,21 @@ RUN cd mjson-${LIBMJSON_VER}/src \
 	&& ar rcs libmjson.a mjson.o \
 	&& cp libmjson.a /usr/lib/ \
 	&& cp mjson.h /usr/include/
+
+# Add util-linux
+RUN apk add linux-headers
+ARG UTIL_LINUX_SRC_FILE=util-linux-$UTIL_LINUX_VER
+ARG UTIL_LINUX_TARBALL=$UTIL_LINUX_SRC_FILE.tar.xz
+ARG UTIL_LINUX_DOWNLOAD_URL=https://www.kernel.org/pub/linux/utils/util-linux/v$UTIL_LINUX_VER/$UTIL_LINUX_TARBALL
+ARG UTIL_LINUX_CONFIGURE_FLAGS="--enable-static \
+	--disable-all-programs --enable-libuuid"
+ARG UTIL_LINUX_CFLAGS="-std=c99 -fPIC -O0"
+WORKDIR /tmp
+RUN wget $UTIL_LINUX_DOWNLOAD_URL
+RUN tar -xvf $UTIL_LINUX_TARBALL
+RUN cd $UTIL_LINUX_SRC_FILE && ./configure $UTIL_LINUX_CONFIGURE_FLAGS CFLAGS="$UTIL_LINUX_CFLAGS" && \
+	make -j$(nproc) && \
+	make install && \
+	cd .. && rm -rf $UTIL_LINUX_SRC_FILE $UTIL_LINUX_TARBALL
+# verify util-linux installed succesfully (othwerwise the docker build will fail)
+RUN ls -al /usr/lib/libuuid.a

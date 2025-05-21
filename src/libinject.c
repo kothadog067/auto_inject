@@ -58,6 +58,7 @@
 #include <dd/platform.h>
 #include <dd/proc_pid_maps.h>
 #include <dd/process.h>
+#include <dd/runtime_id.h>
 #include <dd/sigsetjmp.h>
 #include <dd/telemetry.h>
 
@@ -547,6 +548,7 @@ static void __attribute__((constructor)) init_datadog(void) {
   ctx_t main_ctx = {.is_error = 0, .error = NULL};
   ctx_t *ctx = &main_ctx;
 
+  runtime_id_init();
   config_init();
   log_init();
   platform_init();
