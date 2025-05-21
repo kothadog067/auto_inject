@@ -16,7 +16,9 @@ var (
 )
 
 const (
-	SocketDirectory string = "/var/run/datadog"
+	SocketDirectory                 string = "/var/run/datadog"
+	ApplicationMonitoringLocalPath  string = "/etc/datadog-agent/application_monitoring.yaml"
+	ApplicationMonitoringRemotePath string = "/etc/datadog-agent/managed/datadog-agent/stable/application_monitoring.yaml"
 )
 
 // mergeMaps merges two maps, the values in the second map take precedence in case the same keys exist in both maps.
