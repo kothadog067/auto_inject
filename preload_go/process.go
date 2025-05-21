@@ -143,7 +143,7 @@ func (cle CommandLineEvaluator) processTelemetryMetrics(res ProcessInfoResult, e
 	return telemetry.Inc("inject.error", "reason:"+ToSnakeCase(err.Error())), true
 }
 
-func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, config LibraryConfig) (res ProcessInfoResult, err error) {
+func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo) (res ProcessInfoResult, err error) {
 	var info telemetry.Meta
 	defer func() {
 		if metric, submit := cle.processTelemetryMetrics(res, err); submit {
@@ -234,7 +234,6 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 		}
 	}
 
-	cfgNewEnvs := config.Envs()
 	runtimeEnvs, err := lp.LanguageSupport(pi)
 	if err != nil {
 		return ProcessInfoResult{}, processor.LanguageSupportError{
@@ -243,13 +242,13 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo, con
 	}
 	return ProcessInfoResult{
 		Found:         true,
-		EnvsToUpdate:  cle.buildOutEnvp(pi.Envs, cfgNewEnvs, runtimeEnvs),
+		EnvsToUpdate:  cle.buildOutEnvp(pi.Envs, runtimeEnvs),
 		TelemetryTags: successTags,
 	}, nil
 }
 
-func (cle CommandLineEvaluator) buildOutEnvp(processEnvs []string, cfgEnvs []env.Var, runtimeInjectEnvs []env.Var) []env.Var {
-	outEnvp := make([]env.Var, 0, len(processEnvs)+len(cfgEnvs)+len(runtimeInjectEnvs)+3)
+func (cle CommandLineEvaluator) buildOutEnvp(processEnvs []string, runtimeInjectEnvs []env.Var) []env.Var {
+	outEnvp := make([]env.Var, 0, len(processEnvs)+len(runtimeInjectEnvs)+3)
 	outEnvp = append(outEnvp, runtimeInjectEnvs...)
 	outEnvp = append(outEnvp, env.Var{Key: "DD_INJECTION_ENABLED", Value: "tracer"})
 	outEnvp = append(outEnvp, env.Var{Key: "DD_TELEMETRY_FORWARDER_PATH", Value: os.Args[0]})
@@ -260,14 +259,6 @@ func (cle CommandLineEvaluator) buildOutEnvp(processEnvs []string, cfgEnvs []env
 		}
 		ddTags.Value = mergeTags(ddTags.Value, v[len("DD_TAGS="):])
 		break
-	}
-
-	for _, cfgEnv := range cfgEnvs {
-		if cfgEnv.Key == "DD_TAGS" {
-			ddTags.Value = mergeTags(ddTags.Value, cfgEnv.Value)
-			continue
-		}
-		outEnvp = append(outEnvp, cfgEnv)
 	}
 
 	outEnvp = append(outEnvp, ddTags)

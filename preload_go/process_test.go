@@ -78,7 +78,6 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 		name       string
 		processors []processor.Processor
 		pi         ProcessInfo
-		config     LibraryConfig
 		err        error
 		pir        ProcessInfoResult
 		ttc        TestTelemetryClient
@@ -174,7 +173,7 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 				},
 				tc: &tc,
 			}
-			pir, err := cle.Process(context.Background(), d.pi, d.config)
+			pir, err := cle.Process(context.Background(), d.pi)
 			if !errors.Is(err, d.err) {
 				t.Errorf("expected `%v`, got `%v`", d.err, err)
 			}
@@ -321,7 +320,7 @@ func TestProcessor_Node(t *testing.T) {
 			break
 		}
 		t.Run(d.testName, func(t *testing.T) {
-			result, err := cle.Process(context.Background(), d.pi, LibraryConfig{})
+			result, err := cle.Process(context.Background(), d.pi)
 			if len(d.errMsg) > 0 {
 				require.NotNil(t, err)
 				assert.Equal(t, d.errMsg, err.Error())
@@ -477,7 +476,7 @@ func TestProcessor_Java(t *testing.T) {
 			break
 		}
 		t.Run(d.testName, func(t *testing.T) {
-			result, err := cle.Process(context.Background(), d.pi, LibraryConfig{})
+			result, err := cle.Process(context.Background(), d.pi)
 			if len(d.errMsg) > 0 {
 				require.NotNil(t, err)
 				assert.Equal(t, d.errMsg, err.Error())
@@ -558,7 +557,7 @@ func TestProcessor(t *testing.T) {
 			continue
 		}
 		t.Run(d.testName, func(t *testing.T) {
-			result, err := cle.Process(context.Background(), d.pi, LibraryConfig{})
+			result, err := cle.Process(context.Background(), d.pi)
 			if len(d.errMsg) > 0 {
 				require.NotNil(t, err)
 				assert.Equal(t, d.errMsg, err.Error())

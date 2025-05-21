@@ -106,7 +106,7 @@ func InjectCmd(process inject.Process, cfg InjectionConfig, logger *zap.Logger, 
 		return writeProcessOutput(processOutputWriter, nil, outputWritten)
 	}
 
-	updates, err := cle.Process(ctx, process, cfg.LibraryConfig)
+	updates, err := cle.Process(ctx, process)
 
 	defer func() {
 		if updates.SendTelemetry != nil {

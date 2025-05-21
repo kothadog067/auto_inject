@@ -666,64 +666,6 @@ def test_memfd_file_written(build_library_image, cmd, expected):
     assert logs.strip() == expected
 
 
-@pytest.mark.parametrize("library_dockerfile", [ubuntu_config_image()], ids=["ubuntu"])
-@pytest.mark.parametrize(
-    "test_env",
-    ["abcd", "אבּגּדשׁשׂ", "日本語", "with a space"],
-)
-def test_utf8_handling(build_library_image, test_env):
-    """
-    Test that non ascii values are correctly handled
-    """
-    logs, _ = build_library_image.run(
-        [
-            "/bin/bash",
-            "-c",
-            f"""
-            mkdir -p /etc/datadog-agent/inject
-            echo "additional_environment_variables:\n  - key: DD_TEST\n    value: {test_env}" > /etc/datadog-agent/inject/tracer.yaml
-            ruby /usr/local/bin/ruby-printenv
-            """,
-        ],
-        env={
-            "DD_APM_INSTRUMENTATION_DEBUG": "true",
-        },
-    )
-    logs = _scrub_logs(logs.strip()).split("\n")
-    res_envs = [env for env in logs if env.startswith("DD_TEST=")]
-    assert (
-        len(res_envs) == 1
-    ), f"Expected to find exactly one DD_TEST env, debug logs: {logs}"
-    assert res_envs[0] == f"DD_TEST={test_env}"
-
-
-def ubuntu_djm_config():
-    second_cfg = """---
-version: 1
-additional_environment_variables:
-  - key: DD_INTEGRATIONS_ENABLED
-    value: false
-  - key: DD_INTEGRATION_SPARK_ENABLED
-    value: true
-  - key: DD_TRACE_AGENT_URL
-    value: http://localhost:8126
-  - key: DD_TRACE_EXPERIMENTAL_LONG_RUNNING_ENABLED
-    value: true""".replace("\n", "\\n")
-    return f"""
-FROM dd-inject-print-env AS print-env
-FROM ubuntu:22.04
-RUN apt-get update && apt-get install -y curl
-{DATADOG_INSTALLER_UBUNTU}
-RUN apt search datadog-apm
-{oci_package_language("apm-library-java-package", "1.35.0")}
-
-RUN mkdir -p /etc/datadog-agent/inject
-RUN echo "{second_cfg}" > /etc/datadog-agent/inject/tracer.yaml
-
-COPY --from=print-env /src/print_env /usr/bin/java
-"""
-
-
 def output_injection_image():
     return f"""
     FROM dd-inject-print-env AS print-env

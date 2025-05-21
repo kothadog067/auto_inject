@@ -21,7 +21,6 @@ func TestProcessor_Process(t *testing.T) {
 
 	cfg := preload_go.GetConfig("")
 	logger := zap.NewNop()
-	cfg.LibraryConfig = preload_go.GetLegacyLibraryConfig(logger)
 	p := Processor{
 		Logger: logger,
 		Configurator: DefaultConfigurator{
