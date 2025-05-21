@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    Supports configuring the SDK using application_monitoring.yaml local and
+    remote files in Docker injection.
