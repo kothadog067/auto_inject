@@ -103,6 +103,7 @@ WORKDIR /tmp
 RUN wget $UTIL_LINUX_DOWNLOAD_URL
 RUN tar -xvf $UTIL_LINUX_TARBALL
 RUN cd $UTIL_LINUX_SRC_FILE && ./configure $UTIL_LINUX_CONFIGURE_FLAGS CFLAGS="$UTIL_LINUX_CFLAGS" && \
+	sed -i '/#define HAVE_LIBPTHREAD 1/d' config.h && \
 	make -j$(nproc) && \
 	make install && \
 	cd .. && rm -rf $UTIL_LINUX_SRC_FILE $UTIL_LINUX_TARBALL
