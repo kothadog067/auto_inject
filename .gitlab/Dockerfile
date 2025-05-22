@@ -97,9 +97,8 @@ RUN apk add linux-headers
 ARG UTIL_LINUX_SRC_FILE=util-linux-$UTIL_LINUX_VER
 ARG UTIL_LINUX_TARBALL=$UTIL_LINUX_SRC_FILE.tar.xz
 ARG UTIL_LINUX_DOWNLOAD_URL=https://www.kernel.org/pub/linux/utils/util-linux/v$UTIL_LINUX_VER/$UTIL_LINUX_TARBALL
-ARG UTIL_LINUX_CONFIGURE_FLAGS="--enable-static --disable-shared \
-	--disable-all-programs --enable-libuuid"
-ARG UTIL_LINUX_CFLAGS="-std=c99 -fPIC -O0 -fvisibility=hidden"
+ARG UTIL_LINUX_CONFIGURE_FLAGS="--enable-static --disable-all-programs --enable-libuuid"
+ARG UTIL_LINUX_CFLAGS="-std=c99 -fPIC -O0"
 WORKDIR /tmp
 RUN wget $UTIL_LINUX_DOWNLOAD_URL
 RUN tar -xvf $UTIL_LINUX_TARBALL
