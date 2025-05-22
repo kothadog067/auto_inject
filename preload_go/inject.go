@@ -23,7 +23,7 @@ import (
 	"github.com/datadog/preload_go/telemetry"
 )
 
-func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool, libcVersion string, language string, languageVersion string) error {
+func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool, libcVersion string, language string, languageVersion string, runtimeID string) error {
 	ppid := os.Getppid()
 	parentCmd, err := GetParentCmd(ppid)
 	if err != nil {
@@ -52,6 +52,7 @@ func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWrit
 		Args:            parentArgs,
 		Envs:            parentEnvs,
 		CmdlineLanguage: cmdlineLanguage,
+		RuntimeID:       runtimeID,
 	}, cfg, logger, outputWritten, cmdlineLanguage)
 }
 

@@ -368,7 +368,7 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
       (char *)platform_libc_version(),
       (char *)language,
       (char *)version,
-      NULL,
+      (char *)get_runtime_id(),
   };
 
   res = 0;

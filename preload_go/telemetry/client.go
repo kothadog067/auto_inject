@@ -120,7 +120,7 @@ func (c *bufferedClient) newRequest(ti Meta, payload any) *message.Request {
 		APIVersion:  "v1",
 		RequestType: message.RequestTypeGenerateMetrics,
 		TracerTime:  time.Now().Unix(),
-		RuntimeID:   uuid.New().String(),
+		RuntimeID:   ti.RuntimeID,
 		SeqID:       seqID,
 		Application: message.Application{
 			ServiceName:     unknownValue, // The service name must be set to be valid, but is set to unknown due to PII.
@@ -158,6 +158,7 @@ type Meta struct {
 	Language        string
 	TracerVersion   string
 	LanguageVersion string
+	RuntimeID       string
 }
 
 func (m Meta) Normalized(unknown string) Meta {
@@ -169,6 +170,9 @@ func (m Meta) Normalized(unknown string) Meta {
 	}
 	if m.LanguageVersion == "" {
 		m.LanguageVersion = unknown
+	}
+	if m.RuntimeID == "" {
+		m.RuntimeID = uuid.New().String()
 	}
 
 	return m

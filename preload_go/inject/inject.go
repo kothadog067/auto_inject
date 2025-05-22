@@ -15,6 +15,7 @@ type Config struct {
 	ImmediateTelemetry       bool
 	Platform                 telemetry.Platform
 	ShortcutDefaultDenyLists bool
+	RuntimeID                string
 
 	Logger *zap.Logger
 }

@@ -15,4 +15,5 @@ type Process struct {
 	Envs            []string
 	Libc            LibC
 	CmdlineLanguage CmdlineLanguage
+	RuntimeID       string
 }
