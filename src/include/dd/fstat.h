@@ -11,5 +11,5 @@ int sigsetjmp(jmp_buf env, int savemask);
 #endif
 
 int fstat(int fd, struct stat *buf) {
-    return fstatfs(fd, (struct statfs *)buf);
+  return fstatfs(fd, (struct statfs *)buf);
 }

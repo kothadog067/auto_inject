@@ -52,6 +52,7 @@
 #include <unistd.h>
 
 #include <dd/configuration.h>
+#include <dd/fstat.h>
 #include <dd/inject.h>
 #include <dd/log.h>
 #include <dd/memfd.h>
@@ -60,7 +61,6 @@
 #include <dd/process.h>
 #include <dd/runtime_id.h>
 #include <dd/sigsetjmp.h>
-#include <dd/fstat.h>
 #include <dd/telemetry.h>
 
 #include "lang/dotnet/dotnet.h"
