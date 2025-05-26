@@ -21,6 +21,8 @@ def matched(language, paths, stderr):
 
 
 def denied(file_type, paths, stderr):
+    assert "go process exit status: 0" in stderr
+
     split_stderr = stderr.splitlines()
     deny_msg = "{}".format(file_type)
     for i, line in enumerate(split_stderr):

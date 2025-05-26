@@ -74,6 +74,8 @@
 
 #define PROCESS_CMD_TIMEOUT_EXIT_CODE_OUTPUT_WRITTEN 52
 #define PROCESS_CMD_TIMEOUT_EXIT_CODE_OUTPUT_NOT_WRITTEN 53
+#define PROCESS_CMD_TIMEOUT_EXIT_CODE_INVALID_ARGS 54
+#define PROCESS_CMD_TIMEOUT_EXIT_CODE_INJECTION_ERROR 55
 
 // 8Mib
 #define MAX_ENVP_STACK_DIFFERENCE 8388608
@@ -260,23 +262,37 @@ static result spawn_do_parent(buf_t *process_out, int pipes[2], pid_t child_pid)
     int exit_status = WEXITSTATUS(fork_status);
     if (exit_status != 0) {
       DD_LOG_WARNING("inject process exited with error %d", exit_status);
-      // We don't want to set the error flag if the error code is the one used by the timeout.
-      //
-      // This case is going to happen most of the time because the inject process timed out
-      // But since the only and last blocking operation is sending telmetry, we will have received
-      // injection commands properly, before hitting the timeout.
-      // So we just log the error without bubbling it up, and will try to parse the output of the
-      // inject process.
-      if (exit_status == PROCESS_CMD_TIMEOUT_EXIT_CODE_OUTPUT_NOT_WRITTEN) {
-        TELEMETRY_INCR("inject.error", "reason:process_inject_process_timeout");
-        return error_msg("inject process timeout");
-      } else if (exit_status == PROCESS_CMD_TIMEOUT_EXIT_CODE_OUTPUT_WRITTEN) {
-        // We timed out, but the output was successfully written. No error.
-        return result_ok;
+      switch (exit_status) {
+        // We don't want to set the error flag if the error code is the one used by the timeout.
+        //
+        // This case is going to happen most of the time because the inject process timed out
+        // But since the only and last blocking operation is sending telmetry, we will have received
+        // injection commands properly, before hitting the timeout.
+        // So we just log the error without bubbling it up, and will try to parse the output of the
+        // inject process.
+        case PROCESS_CMD_TIMEOUT_EXIT_CODE_OUTPUT_WRITTEN:
+          DD_LOG_DEBUG("inject process timeout, but output was written");
+          return result_ok;
+
+        case PROCESS_CMD_TIMEOUT_EXIT_CODE_OUTPUT_NOT_WRITTEN:
+          TELEMETRY_INCR("inject.error", "reason:process_inject_process_timeout");
+          return error_msg("inject process timeout");
+
+        case PROCESS_CMD_TIMEOUT_EXIT_CODE_INVALID_ARGS:
+          TELEMETRY_INCR("inject.error", "reason:process_inject_invalid_args");
+          return error_msg("inject process error: invalid arguments");
+
+        // We don't send telemetry for this exit code, because it should have already been sent
+        // in the inject process.
+        case PROCESS_CMD_TIMEOUT_EXIT_CODE_INJECTION_ERROR:
+          return error_msg("inject process error: injection error");
+
+        // This should not happen, so we send telemetry
+        default:
+          TELEMETRY_TAG(tag_reason, "reason:process_exit_%d", exit_status);
+          TELEMETRY_INCR("inject.error", tag_reason);
+          return error_msg("inject process error: unknown exit code");
       }
-      TELEMETRY_TAG(tag_reason, "reason:process_exit_%d", exit_status);
-      TELEMETRY_INCR("inject.error", tag_reason);
-      return error_msg("inject process error");
     }
     DD_LOG_DEBUG("go process exit status: %d", exit_status);
   } else if (WIFSIGNALED(fork_status)) {
@@ -298,16 +314,6 @@ static result spawn_do_parent(buf_t *process_out, int pipes[2], pid_t child_pid)
 
 #define PROCESS_PATH INSTALL_PATH "/inject/process"
 #define INJECT_PROCESS_CMD "inject"
-#define MUSL_LIBC "musl"
-
-#define BUF_LIBC_VERSION 32
-static const char *get_libc_version(void) {
-  static char buffer[BUF_LIBC_VERSION];
-  if (confstr(_CS_GNU_LIBC_VERSION, buffer, sizeof(buffer)) > 0) {
-    return buffer;
-  }
-  return MUSL_LIBC;
-}
 
 static inline void print_cmdline(size_t argc, char **argv) {
   DD_LOG_DEBUG("executing: '");
@@ -347,7 +353,7 @@ static result spawn_with_stdout(buf_t *process_out) {
   char *args[6] = {
       path,
       (char *)INJECT_PROCESS_CMD,
-      (char *)get_libc_version(),
+      (char *)platform_libc_version(),
       (char *)language,
       (char *)version,
       NULL,

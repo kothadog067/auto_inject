@@ -1,8 +1,72 @@
 #pragma once
 #define __USE_POSIX
+#include <dd/platform_types.h>
 #include <limits.h>
 #include <stdbool.h>
 #include <unistd.h>
+
+/**
+ * @brief get the kernel name.
+ *
+ * @return const char*
+ */
+const char *platform_kernel_name();
+
+/**
+ * @brief get the kernel release.
+ *
+ * @return const char*
+ */
+const char *platform_kernel_release();
+
+/**
+ * @brief get the kernel version.
+ *
+ * @return const char*
+ */
+const char *platform_kernel_version();
+
+/**
+ * @brief get the injection platform.
+ *
+ * @return platform_injection_types
+ */
+platform_injection_types config_injection_platform();
+
+/**
+ * @brief get the libc type.
+ *
+ * @return platform_libc_flavor
+ */
+platform_libc_flavor platform_libc();
+
+/**
+ * @brief get the libc version. e.g. "glibc 2.35" or "musl"
+ *
+ * @return const char*
+ */
+const char *platform_libc_version();
+
+/**
+ * @brief get the machine architecture.
+ *
+ * @return const char*
+ */
+const char *platform_architecture();
+
+/**
+ * @brief get the os name.
+ *
+ * @return const char*
+ */
+const char *platform_os_name();
+
+/**
+ * @brief get the os version.
+ *
+ * @return const char*
+ */
+const char *platform_os_version();
 
 /**
  * @brief get the machine hostname.

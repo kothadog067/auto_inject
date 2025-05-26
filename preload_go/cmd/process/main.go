@@ -23,11 +23,16 @@ const (
 
 const processMaxRunTime = time.Second * 1
 
-// Arbitrary return codes used to signal that this command timed out.
-// return codes on linux should be between 1 and 127, and both extremities
-// of the range are taken.
-const cmdTimeoutExitCodeOutputWritten = 52    // Output was written, injection can continue
-const cmdTimeoutExitCodeOutputNotWritten = 53 // Output was not written, injection should stop
+const (
+	// Arbitrary return codes used to signal that this command timed out.
+	// return codes on linux should be between 1 and 127, and both extremities
+	// of the range are taken.
+	cmdExitCodeTimeoutOutputWritten    = 52 // Output was written, injection can continue
+	cmdExitCodeTimeoutOutputNotWritten = 53 // Output was not written, injection should stop
+
+	cmdExitCodeInvalidArgs    = 54
+	cmdExitCodeInjectionError = 55
+)
 
 type SubCommand string
 
@@ -111,14 +116,14 @@ func main() {
 			version = os.Args[4]
 		default:
 			logger.Error("inject should have at least libc_version and language; exiting")
-			os.Exit(1)
+			os.Exit(cmdExitCodeInvalidArgs)
 		}
 		libcVersion := os.Args[2]
 
 		err = preload_go.InjectFromParentProcess(cfg, logger, outputWritten, libcVersion, language, version)
 		if err != nil {
 			logger.Error("error injecting", zap.Error(err))
-			exitCode = 1
+			exitCode = cmdExitCodeInjectionError
 		}
 	case LibraryEntrypoint:
 		// If the executable name is library_entrypoint_forwarder then our job is to forward the given telemetry encoded in
@@ -147,9 +152,9 @@ func setupExitTimeout(outputWritten *atomic.Bool, timeout time.Duration) {
 		// Inconditionnaly exit after running in order to not block new processes from spawning
 		time.Sleep(timeout)
 		if outputWritten.Load() {
-			os.Exit(cmdTimeoutExitCodeOutputWritten)
+			os.Exit(cmdExitCodeTimeoutOutputWritten)
 		} else {
-			os.Exit(cmdTimeoutExitCodeOutputNotWritten)
+			os.Exit(cmdExitCodeTimeoutOutputNotWritten)
 		}
 	}()
 }

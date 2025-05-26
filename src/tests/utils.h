@@ -22,3 +22,7 @@
 #ifndef TESTS_TEMP_DIR
 #define TESTS_TEMP_DIR "../"
 #endif
+
+#ifndef TESTS_FIXTURES_DIR
+#define TESTS_FIXTURES_DIR "./fixtures/"
+#endif

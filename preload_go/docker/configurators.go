@@ -28,6 +28,18 @@ var (
 		Source:      common.BinaryInstallPath + "/ld.so.preload",
 		Options:     []string{"bind", "ro"},
 	}
+	localApplicationMonitoringMount = specs.Mount{
+		Destination: common.ApplicationMonitoringLocalPath,
+		Source:      common.ApplicationMonitoringLocalPath,
+		Type:        "none",
+		Options:     []string{"bind", "ro"},
+	}
+	remoteApplicationMonitoringMount = specs.Mount{
+		Destination: common.ApplicationMonitoringRemotePath,
+		Source:      common.ApplicationMonitoringRemotePath,
+		Type:        "none",
+		Options:     []string{"bind", "ro"},
+	}
 )
 
 type DefaultConfigurator struct {
@@ -89,6 +101,13 @@ func (d DefaultConfigurator) addInjectionToContainer(envVars []string) (ConfigUp
 		injectMounts = append(injectMounts, agentSocketDirMount)
 	} else {
 		d.Logger.Debug("no agent socket directory at " + agentSocketDirMount.Source + " not mounting")
+	}
+	// add mounts for application_monitoring.yaml if they exist
+	if d.existsNoOpening(localApplicationMonitoringMount.Source) {
+		injectMounts = append(injectMounts, localApplicationMonitoringMount)
+	}
+	if d.existsNoOpening(remoteApplicationMonitoringMount.Source) {
+		injectMounts = append(injectMounts, remoteApplicationMonitoringMount)
 	}
 
 	if d.existsNoOpening(preload_go.LegacyLibraryConfigPath) {
