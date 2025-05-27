@@ -52,7 +52,7 @@
 #include <unistd.h>
 
 #include <dd/configuration.h>
-#include <dd/fstat.h>
+#include <dd/glibc_compat.h>
 #include <dd/inject.h>
 #include <dd/log.h>
 #include <dd/memfd.h>
@@ -363,13 +363,14 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
     }
   }
 
-  char *args[6] = {
+  char *args[7] = {
       path,
       (char *)INJECT_PROCESS_CMD,
       (char *)platform_libc_version(),
       (char *)language,
       (char *)version,
       (char *)get_runtime_id(),
+      NULL,
   };
 
   res = 0;
