@@ -53,8 +53,6 @@ func main() {
 	logger.Debug("starting runc wrapper")
 	defer logger.Debug("exiting runc wrapper")
 
-	cfg.LibraryConfig = preload_go.GetLegacyLibraryConfig(logger)
-
 	p := docker.Processor{
 		Logger:   logger,
 		Args:     os.Args,
