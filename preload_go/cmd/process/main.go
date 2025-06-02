@@ -101,9 +101,6 @@ func main() {
 	logger.Debug("starting process")
 	defer logger.Debug("exiting process")
 
-	// load the legacy library configuration, if used
-	cfg.LibraryConfig = preload_go.GetLegacyLibraryConfig(logger)
-
 	switch cmd {
 	case Inject:
 		var language, version string

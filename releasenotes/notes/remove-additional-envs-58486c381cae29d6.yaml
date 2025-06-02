@@ -1,0 +1,5 @@
+---
+deprecations:
+  - |
+    Remove support of configuring additional environments to inject in processes.
+    This feature is no longer used by DJM and was undocumented.

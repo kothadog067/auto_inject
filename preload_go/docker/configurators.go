@@ -110,9 +110,6 @@ func (d DefaultConfigurator) addInjectionToContainer(envVars []string) (ConfigUp
 		injectMounts = append(injectMounts, remoteApplicationMonitoringMount)
 	}
 
-	if d.existsNoOpening(preload_go.LegacyLibraryConfigPath) {
-		injectMounts = append(injectMounts, mkMount(preload_go.LegacyLibraryConfigPath))
-	}
 	additionalEnvs = append(additionalEnvs, []string{
 		// make sure that the host injector labels this as docker, since it's in a container
 		fmt.Sprintf("DD_INJECT_SENDER_TYPE=%s", telemetry.PlatformDocker),

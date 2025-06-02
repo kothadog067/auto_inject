@@ -1,0 +1,4 @@
+---
+security:
+  - |
+    Update dependencies to the latest versions (Alpine, libcurl, Go toolchain + packages)
