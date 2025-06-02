@@ -5,7 +5,10 @@ include:
 variables:
   DOCKER_REGISTRY: registry.ddbuild.io
   CI_DOCKER_IMAGE_BASE: $DOCKER_REGISTRY/ci/auto_inject
+<<<<<<< HEAD
   PROMOTION_TAG: current
+=======
+>>>>>>> d015bf70 (feat: auto build base image)
   OCI_PACKAGE_NAME: datadog-apm-inject
   OCI_AGENT_REGISTRY_PACKAGE_NAME: apm-inject-package
   AGENT_REPO_PRODUCT_NAME: auto_inject
@@ -13,13 +16,12 @@ variables:
   REPO_NOTIFICATION_CHANNEL: "#support-injection-platform"
 
 stages:
-  - manual-images
+  - base-image
   - build
   - shared-pipeline
 
-build-image:
-  stage: manual-images
-  when: manual
+build-base-image:
+  stage: base-image
   allow_failure: true
   tags: ["arch:$ARCH"]
   image: $DOCKER_REGISTRY/docker:20.10.13
@@ -38,20 +40,6 @@ build-image:
       --file .gitlab/Dockerfile
       .
 
-promote-image:
-  stage: manual-images
-  when: manual
-  tags: ["arch:amd64"]
-  image: $DOCKER_REGISTRY/docker:20.10.13
-  parallel:
-    matrix:
-      - BUILD_NAME: [rpm-x64, rpm-arm64]
-  script:
-    - >
-      docker buildx imagetools create
-      $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$CI_PIPELINE_ID
-      --tag $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:current
-
 calculate-version:
   stage: build
   tags: ["arch:amd64"]
@@ -64,14 +52,14 @@ calculate-version:
 
 build-library:
   stage: build
-  needs: [calculate-version]
+  needs: [calculate-version, build-base-image]
   parallel:
     matrix:
       - ARCH: amd64
         IMAGE: [rpm-x64]
       - ARCH: arm64
         IMAGE: [rpm-arm64]
-  image: $CI_DOCKER_IMAGE_BASE/$IMAGE:$PROMOTION_TAG
+  image: $CI_DOCKER_IMAGE_BASE/$IMAGE:$CI_PIPELINE_ID
   tags: ["arch:$ARCH"]
   variables:
     FF_KUBERNETES_HONOR_ENTRYPOINT: 1
