@@ -1,8 +1,9 @@
-FROM alpine:3.21
+FROM alpine:3.22
 
 # Variables
-ARG GO_VER="1.24.0"
-ARG LIBCURL_VER="8.11.1"
+ARG GO_VER="1.24.3"
+ARG LIBCURL_VER="8.14.0"
+ARG LIBMJSON_VER="1.2.7"
 
 RUN apk update && apk add musl-dev gcc make python3 patchelf bash clang18-extra-tools ruff
 # for some reason clang-format installation dir is not included in PATH
@@ -81,11 +82,10 @@ RUN ls -al /usr/lib/libcurl.a
 ENV LIBS_BASE_PATH="/usr/lib/"
 
 ## Add mjson
-ARG MJSON_VERSION=1.2.7
 ARG MJSON_CFLAGS="-std=c99 -fPIC -O0 -include alloca.h -fvisibility=hidden"
-RUN wget https://github.com/cesanta/mjson/archive/refs/tags/${MJSON_VERSION}.tar.gz
-RUN tar -xvf ${MJSON_VERSION}.tar.gz
-RUN cd mjson-${MJSON_VERSION}/src \
+RUN wget https://github.com/cesanta/mjson/archive/refs/tags/${LIBMJSON_VER}.tar.gz
+RUN tar -xvf ${LIBMJSON_VER}.tar.gz
+RUN cd mjson-${LIBMJSON_VER}/src \
 	&& gcc -c mjson.c -o mjson.o ${MJSON_CFLAGS} \
 	&& ar rcs libmjson.a mjson.o \
 	&& cp libmjson.a /usr/lib/ \

@@ -4,7 +4,7 @@ INJECT_VERSION ?= unknown
 INSTALL_PATH := $(if $(INSTALL_PATH),$(INSTALL_PATH),"/opt/datadog-packages/datadog-apm-inject/$(INJECT_VERSION)")
 GO_BUILD_OPTIONS := -ldflags="-X 'github.com/datadog/preload_go/common.BaseApmPath=$(INSTALL_PATH)' -X 'github.com/datadog/preload_go/telemetry.InjectorVersion=$(INJECT_VERSION)'"
 
-.PHONY: build generate vet test clean fmt
+.PHONY: build generate vet test clean fmt fmt-check install update
 
 build:
 	mkdir -p bin
@@ -43,3 +43,7 @@ install:
 	go install golang.org/x/tools/cmd/goimports@latest
 	go install honnef.co/go/tools/cmd/staticcheck@latest
 	go install github.com/matryer/moq@latest
+
+update:
+	go get -u ./...
+	go mod tidy
