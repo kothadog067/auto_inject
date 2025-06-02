@@ -16,12 +16,12 @@ variables:
   REPO_NOTIFICATION_CHANNEL: "#support-injection-platform"
 
 stages:
-  - base-image
+  - ci-image
   - build
   - shared-pipeline
 
-build-base-image:
-  stage: base-image
+build-ci-image:
+  stage: ci-image
   allow_failure: true
   tags: ["arch:$ARCH"]
   image: $DOCKER_REGISTRY/docker:20.10.13
@@ -52,7 +52,7 @@ calculate-version:
 
 build-library:
   stage: build
-  needs: [calculate-version, build-base-image]
+  needs: [calculate-version, build-ci-image]
   parallel:
     matrix:
       - ARCH: amd64
