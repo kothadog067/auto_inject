@@ -13,6 +13,7 @@
 #include <dd/http_client.h>
 #include <dd/log.h>
 #include <dd/platform.h>
+#include <dd/runtime_id.h>
 
 #include "telemetry.h"
 
@@ -210,7 +211,7 @@ int telemetry_client_send(ctx_t *ctx, telemetry_client_t *client, dd_telemetry_m
       "\",\n"
       "    \"request_type\": \"generate-metrics\",\n"
       "    \"seq_id\": 1,\n"
-      "    \"runtime_id\": \"unknown\",\n"
+      "    \"runtime_id\": %Q,\n"
       "    \"tracer_time\": %ld,\n"
       "    \"payload\": {\n"
       "        \"namespace\": \"tracers\",\n"
@@ -240,8 +241,8 @@ int telemetry_client_send(ctx_t *ctx, telemetry_client_t *client, dd_telemetry_m
       "        \"os_version\": %Q\n"
       "    }\n"
       "}\n",
-      now, metric.name, mjson_tags_printer, combined_tags, mjson_points_printer, metric.points,
-      metric.type == METRIC_TYPE_COUNTER ? "count" : "distribution", metric.common,
+      get_runtime_id(), now, metric.name, mjson_tags_printer, combined_tags, mjson_points_printer,
+      metric.points, metric.type == METRIC_TYPE_COUNTER ? "count" : "distribution", metric.common,
       platform_hostname(), platform_architecture(), platform_kernel_name(),
       platform_kernel_release(), platform_kernel_version(), platform_os_name(),
       platform_os_version()

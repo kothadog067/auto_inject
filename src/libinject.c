@@ -52,12 +52,14 @@
 #include <unistd.h>
 
 #include <dd/configuration.h>
+#include <dd/glibc_compat.h>
 #include <dd/inject.h>
 #include <dd/log.h>
 #include <dd/memfd.h>
 #include <dd/platform.h>
 #include <dd/proc_pid_maps.h>
 #include <dd/process.h>
+#include <dd/runtime_id.h>
 #include <dd/sigsetjmp.h>
 #include <dd/telemetry.h>
 
@@ -361,12 +363,13 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
     }
   }
 
-  char *args[6] = {
+  char *args[7] = {
       path,
       (char *)INJECT_PROCESS_CMD,
       (char *)platform_libc_version(),
       (char *)language,
       (char *)version,
+      (char *)get_runtime_id(),
       NULL,
   };
 
@@ -547,6 +550,7 @@ static void __attribute__((constructor)) init_datadog(void) {
   ctx_t main_ctx = {.is_error = 0, .error = NULL};
   ctx_t *ctx = &main_ctx;
 
+  runtime_id_init();
   config_init();
   log_init();
   platform_init();

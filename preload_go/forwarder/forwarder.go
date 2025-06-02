@@ -7,6 +7,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/google/uuid"
 	"go.uber.org/zap"
 
 	"github.com/datadog/preload_go/telemetry"
@@ -69,6 +70,7 @@ func HandleEntryPointTelemetry(logger *zap.Logger, tc telemetry.Client, args []s
 		Language:        payload.Metadata.LanguageName,
 		TracerVersion:   payload.Metadata.TracerVersion,
 		LanguageVersion: payload.Metadata.LanguageVersion,
+		RuntimeID:       uuid.New().String(),
 	}
 
 	ss := make([]telemetry.Series, len(payload.Points))

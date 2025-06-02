@@ -168,6 +168,8 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo) (re
 		}
 	}()
 
+	info.RuntimeID = pi.RuntimeID
+
 	lp := cle.LangInterpretor
 	if lp == nil {
 		cle.IC.Logger.Error("processor is nil, this code should never be reached")
