@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    This change adds runtime ID generation to the injector to generate a unique
+    ID for each process.

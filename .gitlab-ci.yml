@@ -5,7 +5,7 @@ include:
 variables:
   DOCKER_REGISTRY: registry.ddbuild.io
   CI_DOCKER_IMAGE_BASE: $DOCKER_REGISTRY/ci/auto_inject
-  PROMOTION_TAG: 66642853
+  PROMOTION_TAG: "66695011"
   OCI_PACKAGE_NAME: datadog-apm-inject
   OCI_AGENT_REGISTRY_PACKAGE_NAME: apm-inject-package
   AGENT_REPO_PRODUCT_NAME: auto_inject
@@ -21,14 +21,14 @@ build-image:
   stage: manual-images
   when: manual
   allow_failure: true
-  tags: [ "arch:$ARCH" ]
+  tags: ["arch:$ARCH"]
   image: $DOCKER_REGISTRY/docker:20.10.13
   parallel:
     matrix:
       - ARCH: amd64
-        BUILD_NAME: [ rpm-x64 ]
+        BUILD_NAME: [rpm-x64]
       - ARCH: arm64
-        BUILD_NAME: [ rpm-arm64 ]
+        BUILD_NAME: [rpm-arm64]
   script:
     - >
       docker buildx build
@@ -41,11 +41,11 @@ build-image:
 promote-image:
   stage: manual-images
   when: manual
-  tags: [ "arch:amd64" ]
+  tags: ["arch:amd64"]
   image: $DOCKER_REGISTRY/docker:20.10.13
   parallel:
     matrix:
-      - BUILD_NAME: [ rpm-x64, rpm-arm64 ]
+      - BUILD_NAME: [rpm-x64, rpm-arm64]
   script:
     - >
       docker buildx imagetools create
@@ -54,7 +54,7 @@ promote-image:
 
 calculate-version:
   stage: build
-  tags: [ "arch:amd64" ]
+  tags: ["arch:amd64"]
   image: $DOCKER_REGISTRY/docker:20.10.13
   script:
     - .gitlab/compute_gitlab_build_jobs.sh
@@ -64,15 +64,15 @@ calculate-version:
 
 build-library:
   stage: build
-  needs: [ calculate-version ]
+  needs: [calculate-version]
   parallel:
     matrix:
       - ARCH: amd64
-        IMAGE: [ rpm-x64 ]
+        IMAGE: [rpm-x64]
       - ARCH: arm64
-        IMAGE: [ rpm-arm64 ]
+        IMAGE: [rpm-arm64]
   image: $CI_DOCKER_IMAGE_BASE/$IMAGE:$PROMOTION_TAG
-  tags: [ "arch:$ARCH" ]
+  tags: ["arch:$ARCH"]
   variables:
     FF_KUBERNETES_HONOR_ENTRYPOINT: 1
   script:
@@ -121,7 +121,7 @@ requirements_json_test:
     - when: never
 
 integration-test:
-  tags: [ "runner:docker" ]
+  tags: ["runner:docker"]
   image: $DOCKER_REGISTRY/docker:24.0.5
   stage: build
   script:

@@ -103,7 +103,7 @@ func main() {
 
 	switch cmd {
 	case Inject:
-		var language, version string
+		var language, version, runtimeID string
 
 		switch len(os.Args) {
 		case 4:
@@ -111,13 +111,17 @@ func main() {
 		case 5:
 			language = os.Args[3]
 			version = os.Args[4]
+		case 6:
+			language = os.Args[3]
+			version = os.Args[4]
+			runtimeID = os.Args[5]
 		default:
 			logger.Error("inject should have at least libc_version and language; exiting")
 			os.Exit(cmdExitCodeInvalidArgs)
 		}
 		libcVersion := os.Args[2]
 
-		err = preload_go.InjectFromParentProcess(cfg, logger, outputWritten, libcVersion, language, version)
+		err = preload_go.InjectFromParentProcess(cfg, logger, outputWritten, libcVersion, language, version, runtimeID)
 		if err != nil {
 			logger.Error("error injecting", zap.Error(err))
 			exitCode = cmdExitCodeInjectionError

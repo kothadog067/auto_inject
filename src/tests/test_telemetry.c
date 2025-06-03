@@ -4,6 +4,7 @@
 
 #include "dd/http_client.h"
 #include "dd/inject.h"
+#include "dd/runtime_id.h"
 #include "dd/telemetry.h"
 #include "dd/version.h"
 
@@ -18,6 +19,7 @@
 #define TOSTRING(x) STRINGIFY(x)
 
 UTEST(telemetry, counter) {
+  runtime_id_init();
   http_server_run_thread(HTTP_SERVER_PORT);
 
   telemetry_client_t client = {0};
@@ -52,7 +54,7 @@ UTEST(telemetry, counter) {
         "    \"api_version\": \"v2\",\n"
         "    \"request_type\": \"generate-metrics\",\n"
         "    \"seq_id\": 1,\n"
-        "    \"runtime_id\": \"unknown\",\n"
+        "    \"runtime_id\": \"%s\",\n"
         "    \"tracer_time\": %d,\n"
         "    \"payload\": {\n"
         "        \"namespace\": \"tracers\",\n"
@@ -87,6 +89,7 @@ UTEST(telemetry, counter) {
 }
 
 UTEST(telemetry, distribution) {
+  runtime_id_init();
   http_server_run_thread(HTTP_SERVER_PORT);
 
   telemetry_client_t client = {0};
@@ -121,7 +124,7 @@ UTEST(telemetry, distribution) {
         "    \"api_version\": \"v2\",\n"
         "    \"request_type\": \"generate-metrics\",\n"
         "    \"seq_id\": 1,\n"
-        "    \"runtime_id\": \"unknown\",\n"
+        "    \"runtime_id\": \"%s\",\n"
         "    \"tracer_time\": %d,\n"
         "    \"payload\": {\n"
         "        \"namespace\": \"tracers\",\n"
