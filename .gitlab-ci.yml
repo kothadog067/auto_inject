@@ -5,10 +5,6 @@ include:
 variables:
   DOCKER_REGISTRY: registry.ddbuild.io
   CI_DOCKER_IMAGE_BASE: $DOCKER_REGISTRY/ci/auto_inject
-<<<<<<< HEAD
-  PROMOTION_TAG: current
-=======
->>>>>>> d015bf70 (feat: auto build base image)
   OCI_PACKAGE_NAME: datadog-apm-inject
   OCI_AGENT_REGISTRY_PACKAGE_NAME: apm-inject-package
   AGENT_REPO_PRODUCT_NAME: auto_inject
@@ -32,13 +28,26 @@ build-ci-image:
       - ARCH: arm64
         BUILD_NAME: [rpm-arm64]
   script:
+    - HASH=$(sha256sum .gitlab/Dockerfile | cut -d ' ' -f 1)
+    - echo "DOCKERFILE_HASH=$HASH" >> docker.env
+    # Check if image exists
+    - IMAGE_TAG="$CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$HASH"
+    - |
+      if docker buildx imagetools inspect "$IMAGE_TAG" > /dev/null 2>&1; then
+        echo "Image $IMAGE_TAG already exists. Skipping build."
+        exit 0
+      fi
+    # Build and push if not exists
     - >
       docker buildx build
-      --tag $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$CI_PIPELINE_ID
+      --tag $IMAGE_TAG
       --platform linux/$ARCH
       --push
       --file .gitlab/Dockerfile
       .
+  artifacts:
+    reports:
+      dotenv: docker.env
 
 calculate-version:
   stage: build
@@ -59,7 +68,7 @@ build-library:
         IMAGE: [rpm-x64]
       - ARCH: arm64
         IMAGE: [rpm-arm64]
-  image: $CI_DOCKER_IMAGE_BASE/$IMAGE:$CI_PIPELINE_ID
+  image: $CI_DOCKER_IMAGE_BASE/$IMAGE:$DOCKERFILE_HASH
   tags: ["arch:$ARCH"]
   variables:
     FF_KUBERNETES_HONOR_ENTRYPOINT: 1
