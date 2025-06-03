@@ -5,7 +5,6 @@ include:
 variables:
   DOCKER_REGISTRY: registry.ddbuild.io
   CI_DOCKER_IMAGE_BASE: $DOCKER_REGISTRY/ci/auto_inject
-  PROMOTION_TAG: current
   OCI_PACKAGE_NAME: datadog-apm-inject
   OCI_AGENT_REGISTRY_PACKAGE_NAME: apm-inject-package
   AGENT_REPO_PRODUCT_NAME: auto_inject
@@ -13,13 +12,12 @@ variables:
   REPO_NOTIFICATION_CHANNEL: "#support-injection-platform"
 
 stages:
-  - manual-images
+  - ci-image
   - build
   - shared-pipeline
 
-build-image:
-  stage: manual-images
-  when: manual
+build-ci-image:
+  stage: ci-image
   allow_failure: true
   tags: ["arch:$ARCH"]
   image: $DOCKER_REGISTRY/docker:20.10.13
@@ -30,27 +28,26 @@ build-image:
       - ARCH: arm64
         BUILD_NAME: [rpm-arm64]
   script:
+    - HASH=$(sha256sum .gitlab/Dockerfile | cut -d ' ' -f 1)
+    - echo "DOCKERFILE_HASH=$HASH" >> docker.env
+    # Check if image exists
+    - IMAGE_TAG="$CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$HASH"
+    - |
+      if docker buildx imagetools inspect "$IMAGE_TAG" > /dev/null 2>&1; then
+        echo "Image $IMAGE_TAG already exists. Skipping build."
+        exit 0
+      fi
+    # Build and push if not exists
     - >
       docker buildx build
-      --tag $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$CI_PIPELINE_ID
+      --tag $IMAGE_TAG
       --platform linux/$ARCH
       --push
       --file .gitlab/Dockerfile
       .
-
-promote-image:
-  stage: manual-images
-  when: manual
-  tags: ["arch:amd64"]
-  image: $DOCKER_REGISTRY/docker:20.10.13
-  parallel:
-    matrix:
-      - BUILD_NAME: [rpm-x64, rpm-arm64]
-  script:
-    - >
-      docker buildx imagetools create
-      $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$CI_PIPELINE_ID
-      --tag $CI_DOCKER_IMAGE_BASE/$BUILD_NAME:current
+  artifacts:
+    reports:
+      dotenv: docker.env
 
 calculate-version:
   stage: build
@@ -64,14 +61,14 @@ calculate-version:
 
 build-library:
   stage: build
-  needs: [calculate-version]
+  needs: [calculate-version, build-ci-image]
   parallel:
     matrix:
       - ARCH: amd64
         IMAGE: [rpm-x64]
       - ARCH: arm64
         IMAGE: [rpm-arm64]
-  image: $CI_DOCKER_IMAGE_BASE/$IMAGE:$PROMOTION_TAG
+  image: $CI_DOCKER_IMAGE_BASE/$IMAGE:$DOCKERFILE_HASH
   tags: ["arch:$ARCH"]
   variables:
     FF_KUBERNETES_HONOR_ENTRYPOINT: 1

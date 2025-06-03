@@ -8,7 +8,7 @@ This repo is dedicated to inject tracers in new processes runtime on linux hosts
 
 ```bash
 # setup datadog-installer
-DD_NO_AGENT_INSTALL=true DD_INSTALLER=true DD_API_KEY=deadbeef DD_SITE="datadoghq.com"  bash -c "$(curl -L https://install.datadoghq.com/scripts/install_script_agent7.sh)" 
+DD_NO_AGENT_INSTALL=true DD_INSTALLER=true DD_API_KEY=deadbeef DD_SITE="datadoghq.com"  bash -c "$(curl -L https://install.datadoghq.com/scripts/install_script_agent7.sh)"
 # install datadog-agent (required)
 sudo datadog-installer install "oci://install.datadoghq/agent-package:latest"
 # install and injector instruments host and docker by default
@@ -18,19 +18,21 @@ sudo datadog-installer install "oci://install.datadoghq/apm-library-java-package
 ```
 
 Artifacts are spread accross multiple repositories and can be downloaded with the following syntax
+
 ```bash
 sudo datadog-installer install "oci://{$REPOSITORY}/{$PACKAGE}:{LABEL}
 ```
 
-| Variable       | Context             | Values                                                                                     |
-|----------------|---------------------|--------------------------------------------------------------------------------------------|
-| `$PACKAGE`     | prod release        | agent-package, apm-inject-package, apm-library-java-package, apm-library-dotnet-package,   |
-|                |                     | apm-library-ruby-package, apm-library-python-package, apm-library-js-package               |
-| `$REPOSITORY`  | testing              | installtesting.datad0g.com                                |
-|   | staging            | install.datad0g.com        |
-|   | prod            | install.datadoghq.com, gcr.io/datadoghq, public.ecr.aws/datadog, docker.io/datadog |
+| Variable      | Context      | Values                                                                                   |
+| ------------- | ------------ | ---------------------------------------------------------------------------------------- |
+| `$PACKAGE`    | prod release | agent-package, apm-inject-package, apm-library-java-package, apm-library-dotnet-package, |
+|               |              | apm-library-ruby-package, apm-library-python-package, apm-library-js-package             |
+| `$REPOSITORY` | testing      | installtesting.datad0g.com                                                               |
+|               | staging      | install.datad0g.com                                                                      |
+|               | prod         | install.datadoghq.com, gcr.io/datadoghq, public.ecr.aws/datadog, docker.io/datadog       |
 
 Discover available packages on a repository
+
 ```bash
 # install crane with `brew install crane`
 # crane ls $REPOSITORY:$PACKAGE
@@ -40,6 +42,7 @@ crane ls gcr.io/datadoghq/apm-inject-package
 ### Install test artifacts
 
 Install artifacts from any gitlab pipeline for 7 days!
+
 ```bash
 # target with a commit hash
 sudo datadog-installer install "oci://installtesting.datad0g.com/apm-inject-package:{COMMIT_HASH}"
@@ -48,11 +51,14 @@ sudo datadog-installer install "oci://install.datadoghq/apm-library-java-package
 ```
 
 Download an OCI on your machine
+
 ```bash
 # install datadog-packages cli with `go install github.com/DataDog/datadog-packages/cmd/datadog-package`
 datadog-package decompose --os linux $REPOSITORY/$PACKAGE_NAME:$IMAGE_TAG ./decompose_oci
 ```
+
 Instrument, uninstrument with datadog-installer cli
+
 ```bash
 sudo datadog-installer apm
 Interact with the APM auto-injector
@@ -81,13 +87,16 @@ make
 ### Build container shell
 
 To drop into a shell of the latest container build:
+
 ```bash
 make shell
 ```
+
 Once you have a working recipe of what you want to do you can copy it to [Dockerfile](https://github.com/DataDog/auto_inject/blob/c467fa9e7abc2a81e5caaad8169bb82283a23fe5/.gitlab/Dockerfile),
 and initiate a container build.
 
 To manually initiate a container build:
+
 ```bash
 make build-container
 ```
@@ -95,10 +104,9 @@ make build-container
 ## Unit Tests
 
 There are unit tests in `./preload_go` for the go portion of the injector and unit tests in `./src` for the C portion.
-C unit tests use the following single header library [utest.h](https://github.com/sheredom/utest.h/tree/25c4a9d78df0fb12e6c5364bc811f7f675e9dcb3) 
+C unit tests use the following single header library [utest.h](https://github.com/sheredom/utest.h/tree/25c4a9d78df0fb12e6c5364bc811f7f675e9dcb3)
 
 To run the tests, you can run `make test`
-
 
 ### C Unit Tests
 
@@ -156,7 +164,6 @@ pytest -vv -k test_injection -k java_default_config-ubuntu
 
 [Link to instructions](https://datadoghq.atlassian.net/wiki/spaces/AO/pages/4059923178/Releasing+the+Injector)
 
-
 ## GitLab CI
 
 GitLab CI is responsible for creating packages and launching automated integration tests (system-tests onboarding).
@@ -166,42 +173,8 @@ There is a main pipeline (.gitlab-ci.yml) that compute the actions that the CI s
 The script ".gitlab/compute_gitlab_build_jobs.sh" will check the source of the event and generate the second pipeline that will be fired.
 This script ".gitlab/compute_gitlab_build_jobs.sh" the actions needed for the current event in the gitlab pipeline.
 
-### Update the build container
-1. Make your changes :) (see [Build container shell](#user-content-build-container-shell) )
-2. Test them locally.
-3. Commit the changes and push.
-4. Within the PR, locate the pipeline:
-   1. Choose any of the GitLab tasks (for example `dd-gitlab/integration-test`) and click on **Details**.
-   2. On the task page in GitLab, look for **Pipeline #<pipeline id>** and click on the `<pipeline id>`.
-5. Locate the manual task `build-image`, click on it, and then click `▶️` on every image you want to build (usually, you will want to click both).
-6. Once it has completed successfully, you can test your new container.
-
-```
-Remember your <pipeline id>!
-```
-
-### Testing your new build container
-1. Open [`.gitlab-ci.yml`](https://github.com/DataDog/auto_inject/blob/b6fad63904e73b996853f66d2113ae3ac9ccc305/.gitlab-ci.yml#L8).
-2. Change `PROMOTION_TAG` from `current` to `<pipeline id>`.
-3. Commit and push.
-4. Now your pipeline (on this branch you are working on) will use this new container.
-
-```
-Make sure you repeat steps 2-3 every time you modify your Dockerfile.
-``` 
-
-### Promoting your new build container to be the new `current`
-1. Once you're done testing and everything works, commit and merge your PR back to `main`.
-   1. This is a good opportunity to let others know you're merging this significant change :)
-2. Similar to previous steps, locate your old pipeline.
-3. Locate the manual task `promote-image`, click on it, and then click `▶️` on every image you want to promote.
-4. Once the task is done, open [`.gitlab-ci.yml`](https://github.com/DataDog/auto_inject/blob/b6fad63904e73b996853f66d2113ae3ac9ccc305/.gitlab-ci.yml#L8).
-5. Change `PROMOTION_TAG` from `<pipeline id>` to `current`.
-6. Approve this PR and merge it into `main`.
-7. 🤞🤞🤞 Your new container is now `current`.
-
-
 ## Release notes
+
 This project follows semver. Bug fixes, breaking changes, new features, etc must be accompanied by a release note. To generate a release note:
 
 ```
@@ -212,9 +185,11 @@ reno new <short-description-of-change>
 Document the changes in the generated file, remove the irrelevant sections and commit the release note with the change.
 
 ### Publish release notes on dd-auto-inject
+
 Once the release is out you can run the script in `releasenotes`:
 
 ```sh
 ./releasenotes/publish_release_notes.sh
 ```
+
 this will copy (& update if needed) the release notes from the `auto_inject` private repository into the public `dd-apm-inject` repository.
