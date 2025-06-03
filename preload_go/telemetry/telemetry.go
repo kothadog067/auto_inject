@@ -12,9 +12,7 @@ import (
 
 const telemetryURLPath = "/telemetry/proxy/api/v2/apmtelemetry"
 
-var (
-	InjectorVersion = "unknown"
-)
+var InjectorVersion = "unknown"
 
 func NewDefaultClient(logger *zap.Logger) Client {
 	if telemetryFlag, found := os.LookupEnv("DD_INSTRUMENTATION_TELEMETRY_ENABLED"); found {
@@ -34,10 +32,26 @@ func NewDefaultClient(logger *zap.Logger) Client {
 	)
 }
 
+// originDetectionHeaders returns common request headers
+// for this telemetry client so that every request it makes
+// can be correlated with container information (if this is running
+// in a containerized environment).
+func originDetectionHeaders() map[string]string {
+	headers := map[string]string{}
+	if val, ok := os.LookupEnv("DD_ENTITY_ID"); ok {
+		headers["Datadog-Entity-ID"] = val
+	}
+	if val, ok := os.LookupEnv("DD_EXTERNAL_ENV"); ok {
+		headers["Datadog-External-Env"] = val
+	}
+	return headers
+}
+
 func NewDefaultConfig(logger *zap.Logger, url *url.URL) ClientConfig {
 	if url == nil {
 		url = agentURLFromEnv(logger)
 	}
+
 	switch url.Scheme {
 	case "unix":
 		socketPath := url.Path
@@ -45,10 +59,12 @@ func NewDefaultConfig(logger *zap.Logger, url *url.URL) ClientConfig {
 		return ClientConfig{
 			URL:                  "http://" + cleanPath + telemetryURLPath,
 			UnixDomainSocketPath: socketPath,
+			Headers:              originDetectionHeaders(),
 		}
 	default:
 		return ClientConfig{
-			URL: url.String() + telemetryURLPath,
+			URL:     url.String() + telemetryURLPath,
+			Headers: originDetectionHeaders(),
 		}
 	}
 }

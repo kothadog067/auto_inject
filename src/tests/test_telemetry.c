@@ -1,3 +1,5 @@
+#include <assert.h>
+
 #include "test.h"
 
 #include <stdbool.h>
@@ -23,6 +25,7 @@ UTEST(telemetry, counter) {
   http_server_run_thread(HTTP_SERVER_PORT);
 
   telemetry_client_t client = {0};
+  assert(telemetry_client_initialize(&client, NULL, NULL));
   client.http_client = http_client_new("http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
 
   client.base_tags[0] = "global_foo:bar";
@@ -93,6 +96,7 @@ UTEST(telemetry, distribution) {
   http_server_run_thread(HTTP_SERVER_PORT);
 
   telemetry_client_t client = {0};
+  assert(telemetry_client_initialize(&client, NULL, NULL));
   client.http_client = http_client_new("http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
 
   client.base_tags[0] = "global_foo:bar";
@@ -154,6 +158,36 @@ UTEST(telemetry, distribution) {
         "        \"os_version\": \"3.%s\"\n"
         "    }\n"
         "}\n";
+
+  EXPECT_STRMATCH(expected_format, http_server_get_last_request());
+}
+
+UTEST(telemetry, with_entity_id_and_external_env) {
+  runtime_id_init();
+  http_server_run_thread(HTTP_SERVER_PORT);
+
+  telemetry_client_t client = {0};
+
+  assert(telemetry_client_initialize(&client, "test", "1234567890"));
+
+  client.http_client = http_client_new("http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
+
+  telemetry_client_send(&client, (dd_telemetry_metric){});
+
+  http_server_stop_thread();
+
+  const char *expected_format =
+      "POST /telemetry/proxy/api/v2/apmtelemetry HTTP/1.1\r\n"
+      "Host: 127.0.0.1:" TOSTRING(HTTP_SERVER_PORT
+      ) "\r\n"
+        "Accept: */*\r\n"
+        "Content-Type: application/json\r\n"
+        "DD-Telemetry-Request-Type: generate-metrics\r\n"
+        "Datadog-Entity-ID: 1234567890\r\n"
+        "Datadog-External-Env: test\r\n"
+        "Content-Length: %d\r\n"
+        "\r\n"
+        "%A";
 
   EXPECT_STRMATCH(expected_format, http_server_get_last_request());
 }

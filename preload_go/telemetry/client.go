@@ -28,6 +28,7 @@ type Series = message.Series
 
 type ClientConfig struct {
 	URL                  string
+	Headers              map[string]string
 	UnixDomainSocketPath string
 }
 

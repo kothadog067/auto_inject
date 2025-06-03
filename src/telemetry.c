@@ -25,6 +25,11 @@
 #define TRACE_AGENT_URL_ENV_VAR "DD_TRACE_AGENT_URL"
 #define TRACE_AGENT_PORT_ENV_VAR "DD_TRACE_AGENT_PORT"
 
+#define EXTERNAL_ENV_ENV_VAR "DD_EXTERNAL_ENV"
+#define EXTERNAL_ENV_HEADER "Datadog-External-Env"
+#define ENTITY_ID_ENV_VAR "DD_ENTITY_ID"
+#define ENTITY_ID_HEADER "Datadog-Entity-ID"
+
 #define TELEMETRY_CLIENT_CONNECT_TIMEOUT_MS 1000
 #define TELEMETRY_CLIENT_TIMEOUT_MS 1000
 
@@ -102,6 +107,26 @@ static dd_http_client *initialize_http_client() {
   return http_client;
 }
 
+static dd_http_client_header json_content_type_header = {
+    .key = "Content-Type",
+    .value = "application/json",
+};
+
+static dd_http_client_header generate_metrics_request_type_header = {
+    .key = "DD-Telemetry-Request-Type",
+    .value = "generate-metrics",
+};
+
+bool telemetry_client_initialize(
+    telemetry_client_t *client,
+    const char *dd_external_env,
+    const char *dd_entity_id
+) {
+  client->dd_external_env = dd_external_env;
+  client->dd_entity_id = dd_entity_id;
+  return true;
+}
+
 static void initialize_telemetry(telemetry_client_t *client) {
   if (!config_telemetry_is_enabled()) {
     client->status = TELEMETRY_STATUS_DISABLED;
@@ -109,6 +134,15 @@ static void initialize_telemetry(telemetry_client_t *client) {
     );
     return;
   }
+
+  if (!telemetry_client_initialize(
+          client, getenv(EXTERNAL_ENV_ENV_VAR), getenv(ENTITY_ID_ENV_VAR)
+      )) {
+    client->status = TELEMETRY_STATUS_ERROR;
+    DD_LOG_WARNING("failed to initialize telemetry client");
+    return;
+  }
+
   dd_http_client *http_client = initialize_http_client();
   if (!http_client) {
     client->status = TELEMETRY_STATUS_ERROR;
@@ -120,7 +154,6 @@ static void initialize_telemetry(telemetry_client_t *client) {
   client->status = TELEMETRY_STATUS_OK;
 
   client->base_tags[0] = "injector_version:" INJECT_VERSION;
-
   switch (config_injection_platform()) {
     case PLATFORM_DOCKER:
       client->base_tags[1] = PLATFORM_DOCKER_STR;
@@ -248,21 +281,47 @@ bool telemetry_client_send(telemetry_client_t *client, dd_telemetry_metric metri
       platform_os_version()
   );
 
-  const char *headers[] = {
-      "Content-Type: application/json", "DD-Telemetry-Request-Type: generate-metrics",
-      NULL  // NULL-terminated
-  };
-
   dd_http_client_request request = {
       .path = "/telemetry/proxy/api/" API_VERSION "/apmtelemetry",
       .content = content,
       .conten_len = content_len,
       .method = "POST",
-      .headers = headers
+      .headers = NULL,
   };
+
+  if (!http_client_headers_add(&request, json_content_type_header)) {
+    return false;
+  }
+
+  if (!http_client_headers_add(&request, generate_metrics_request_type_header)) {
+    return false;
+  }
+
+  if (client->dd_entity_id) {
+    dd_http_client_header header = {
+        .key = ENTITY_ID_HEADER,
+        .value = client->dd_entity_id,
+    };
+    if (!http_client_headers_add(&request, header)) {
+      return false;
+    }
+  }
+
+  if (client->dd_external_env) {
+    dd_http_client_header header = {
+        .key = EXTERNAL_ENV_HEADER,
+        .value = client->dd_external_env,
+    };
+    if (!http_client_headers_add(&request, header)) {
+      return false;
+    }
+  }
+
   dd_http_client_response response = {0};
 
   result res = http_client_send(client->http_client, &request, &response);
+  http_client_headers_release(&request);
+
   if (is_error(res)) {
     DD_LOG_WARNING("unable to send the HTTP telemetry request: %s", res.msg);
     return false;

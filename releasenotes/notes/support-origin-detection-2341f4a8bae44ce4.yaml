@@ -1,0 +1,9 @@
+---
+features:
+  - |
+    Adds support for Origin Detection in the injector by passing ``DD_EXTERNAL_ENV``
+    and ``DD_ENTITY_ID`` from the external environment to the telemetry client.
+
+    In a Kubernetes environment, these environment variables are automatically setup
+    by the AdmissionController and this helps the agent understand where data is coming
+    from to enrich it with container tags.

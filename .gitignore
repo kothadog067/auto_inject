@@ -2,6 +2,7 @@
 launcher.iml
 .idea
 .docker
+.vscode/
 *.o
 *.jar
 *.class
