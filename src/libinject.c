@@ -56,6 +56,7 @@
 #include <dd/inject.h>
 #include <dd/log.h>
 #include <dd/memfd.h>
+#include <dd/metadata.h>
 #include <dd/platform.h>
 #include <dd/proc_pid_maps.h>
 #include <dd/process.h>
@@ -363,7 +364,7 @@ static void spawn_with_stdout(ctx_t *ctx, buf_t *process_out) {
     }
   }
 
-  char *args[7] = {
+  char *args[] = {
       path,
       (char *)INJECT_PROCESS_CMD,
       (char *)platform_libc_version(),
@@ -577,6 +578,8 @@ static void __attribute__((constructor)) init_datadog(void) {
     );
     goto cleanup;
   }
+
+  record_metadata();
 
   // If we have to re-execute with execv, then we set this variable
   // to the pid of the current process. Check here to avoid recursion

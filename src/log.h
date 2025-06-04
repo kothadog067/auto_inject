@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stdio.h>
+
 /**
  * @brief Emit a log message to the syslog.
  *
