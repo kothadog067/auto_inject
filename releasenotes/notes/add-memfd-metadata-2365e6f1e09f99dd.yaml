@@ -1,0 +1,6 @@
+---
+other:
+  - |
+    This release adds a new feature to record metadata about the current process
+    into a memory file descriptor (memfd). This metadata includes the runtime ID
+    at the moment and can be extended in the future to include more information.
