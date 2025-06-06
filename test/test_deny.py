@@ -147,8 +147,14 @@ def chain_paths(val):
         return " ".join(val)
     return val
 
+
 @pytest.mark.parametrize(
-    "library_dockerfile, denied_paths", [("FROM centos:centos7", ["/usr/bin/yum"]), ("FROM centos:centos8", ["/usr/bin/dnf-3"])], ids=chain_paths
+    "library_dockerfile, denied_paths",
+    [
+        ("FROM centos:centos7", ["/usr/bin/yum"]),
+        ("FROM centos:centos8", ["/usr/bin/dnf-3"]),
+    ],
+    ids=chain_paths,
 )
 def test_deny_centos_shebang(build_library_image, library_dockerfile, denied_paths):
     _, stderr = build_library_image.run(
@@ -159,4 +165,3 @@ def test_deny_centos_shebang(build_library_image, library_dockerfile, denied_pat
         ]
     )
     denied("shebang", denied_paths, stderr)
-

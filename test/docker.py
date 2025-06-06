@@ -117,7 +117,9 @@ class DockerContainer:
                 check=True,
             )
             data = json.loads(result.stdout)
-            ip_address = data[0]["NetworkSettings"]["Networks"][self.network]["IPAddress"]
+            ip_address = data[0]["NetworkSettings"]["Networks"][self.network][
+                "IPAddress"
+            ]
             return ip_address.strip()
         except subprocess.CalledProcessError as e:
             print(f"Error checking container IP: {e.stderr}")

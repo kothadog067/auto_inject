@@ -398,7 +398,10 @@ def test_process_telemetry_disabled(build_library_image, library_dockerfile):
             "DD_INSTRUMENTATION_TELEMETRY_ENABLED": "false",
         },
     )
-    assert "telemetry is disabled by environment variable DD_INSTRUMENTATION_TELEMETRY_ENABLED" in stderr
+    assert (
+        "telemetry is disabled by environment variable DD_INSTRUMENTATION_TELEMETRY_ENABLED"
+        in stderr
+    )
 
 
 def ubuntu_config_image():
@@ -1589,7 +1592,9 @@ def test_preload_telemetry_processor_not_executable(
     assert "inject process exited with error 127" in stderr
     assert "using agent URL: unix:///var/run/datadog/apm.socket" in stderr
     assert "using UDS path '/var/run/datadog/apm.socket" in stderr
-    assert "sending request to 'http://UDS/telemetry/proxy/api/v2/apmtelemetry'" in stderr
+    assert (
+        "sending request to 'http://UDS/telemetry/proxy/api/v2/apmtelemetry'" in stderr
+    )
 
     assert_apm_telemetry(
         [
@@ -1642,7 +1647,9 @@ def test_preload_telemetry_processor_invalid_envs(
     assert "error while setting envs" in stderr
     assert "using agent URL: unix:///var/run/datadog/apm.socket" in stderr
     assert "using UDS path '/var/run/datadog/apm.socket" in stderr
-    assert "sending request to 'http://UDS/telemetry/proxy/api/v2/apmtelemetry'" in stderr
+    assert (
+        "sending request to 'http://UDS/telemetry/proxy/api/v2/apmtelemetry'" in stderr
+    )
 
     assert_apm_telemetry(
         [
@@ -1695,7 +1702,10 @@ def test_preload_telemetry_tcp_agent_host_and_port(
     )
 
     assert f"using agent URL: http://{test_agent.ip}:{test_agent.port}" in stderr
-    assert f"sending request to 'http://{test_agent.ip}:{test_agent.port}/telemetry/proxy/api/v2/apmtelemetry'" in stderr
+    assert (
+        f"sending request to 'http://{test_agent.ip}:{test_agent.port}/telemetry/proxy/api/v2/apmtelemetry'"
+        in stderr
+    )
 
     assert_apm_telemetry(
         [
@@ -1704,7 +1714,7 @@ def test_preload_telemetry_tcp_agent_host_and_port(
                 "tags": [
                     "reason:process_exit_127",
                     "injector_version:unknown",
-                    "platform:k8s"
+                    "platform:k8s",
                 ],
             },
         ]
@@ -1748,7 +1758,10 @@ def test_preload_telemetry_tcp_agent_url(
     )
 
     assert f"using agent URL: http://{test_agent.ip}:{test_agent.port}" in stderr
-    assert f"sending request to 'http://{test_agent.ip}:{test_agent.port}/telemetry/proxy/api/v2/apmtelemetry'" in stderr
+    assert (
+        f"sending request to 'http://{test_agent.ip}:{test_agent.port}/telemetry/proxy/api/v2/apmtelemetry'"
+        in stderr
+    )
 
     assert_apm_telemetry(
         [
@@ -1757,7 +1770,7 @@ def test_preload_telemetry_tcp_agent_url(
                 "tags": [
                     "reason:process_exit_127",
                     "injector_version:unknown",
-                    "platform:host"
+                    "platform:host",
                 ],
             },
         ]
@@ -1801,7 +1814,9 @@ def test_preload_telemetry_uds_agent_url(
 
     assert "using agent URL: unix:///var/run/datadog/apm.socket" in stderr
     assert "using UDS path '/var/run/datadog/apm.socket" in stderr
-    assert "sending request to 'http://UDS/telemetry/proxy/api/v2/apmtelemetry'" in stderr
+    assert (
+        "sending request to 'http://UDS/telemetry/proxy/api/v2/apmtelemetry'" in stderr
+    )
 
     assert_apm_telemetry(
         [
@@ -1810,7 +1825,7 @@ def test_preload_telemetry_uds_agent_url(
                 "tags": [
                     "reason:process_exit_127",
                     "injector_version:unknown",
-                    "platform:host"
+                    "platform:host",
                 ],
             },
         ]
@@ -1825,7 +1840,8 @@ def test_preload_telemetry_uds_agent_url(
     ],
 )
 def test_preload_telemetry_disabled(
-    base_image, build_base,
+    base_image,
+    build_base,
 ):
     """
     Test the telemetry when it is disabled by the environment variable
@@ -1846,4 +1862,7 @@ def test_preload_telemetry_disabled(
         },
     )
 
-    assert "telemetry is disabled by environment variable DD_INSTRUMENTATION_TELEMETRY_ENABLED" in stderr
+    assert (
+        "telemetry is disabled by environment variable DD_INSTRUMENTATION_TELEMETRY_ENABLED"
+        in stderr
+    )
