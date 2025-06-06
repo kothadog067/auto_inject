@@ -4,7 +4,7 @@ include Makefile.docker
 
 .PHONY: all build build-container fmt-python test
 
-all: build test fmt-check
+all: build
 
 build-c:
 	$(DOCKER_RUN) make -C src build
@@ -38,6 +38,7 @@ clean: build-container
 
 fmt-python:
 	$(DOCKER_RUN) ruff format .
+	$(DOCKER_RUN) ruff check --fix .
 
 fmt: build-container fmt-python
 	$(DOCKER_RUN) make -C src fmt
@@ -51,6 +52,7 @@ fmt-check-go:
 	
 fmt-check-python:
 	$(DOCKER_RUN) ruff format --check .
+	$(DOCKER_RUN) ruff check .
 
 fmt-check: build-container fmt-check-c fmt-check-go fmt-check-python
 

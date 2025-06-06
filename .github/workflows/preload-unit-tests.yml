@@ -1,5 +1,5 @@
 name: Unit tests
-on: [ push ]
+on: [push]
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -7,20 +7,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v2
         with:
-          repository: 'DataDog/auto_inject'
+          repository: "DataDog/auto_inject"
       - name: build build-container
         run: |
           make build-container
-      - name:  Test GO Formating
+      - name: Test GO Formating
         run: |
           make fmt-check-go
       - name: generate diff check
         run: |
           make docker-run "make -C preload_go generate"
           git diff --exit-code
-      - name: python fmt diff check
+      - name: Test Python Formating
         run: |
-          make fmt-python
+          make fmt-python-check
       - name: Test C Formating
         run: |
           make fmt-check-c
@@ -34,11 +34,11 @@ jobs:
     steps:
       - uses: actions/checkout@v3
         with:
-          repository: 'DataDog/auto_inject'
+          repository: "DataDog/auto_inject"
       - name: Checkout Go
         uses: actions/setup-go@v3
         with:
-          go-version: '1.23.5'
+          go-version: "1.23.5"
       - name: Run Go unit tests
         run: make test-go
   c-unit-tests:
@@ -46,6 +46,6 @@ jobs:
     steps:
       - uses: actions/checkout@v3
         with:
-          repository: 'DataDog/auto_inject'
+          repository: "DataDog/auto_inject"
       - name: Run C unit tests
         run: make test-c
