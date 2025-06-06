@@ -7,11 +7,12 @@ import (
 	"io"
 	"strings"
 
-	"github.com/google/uuid"
 	"go.uber.org/zap"
 
+	"github.com/datadog/preload_go/memfd"
 	"github.com/datadog/preload_go/telemetry"
 	"github.com/datadog/preload_go/telemetry/series"
+	"github.com/google/uuid"
 )
 
 type LibraryEntryPointTelemetry struct {
@@ -66,11 +67,18 @@ func HandleEntryPointTelemetry(logger *zap.Logger, tc telemetry.Client, args []s
 		fmt.Sprintf("runtime_version:%s", payload.Metadata.RuntimeVersion),
 	)
 
+	memfdInfo, err := memfd.GetMemfdInfo(payload.Metadata.Pid)
+	if err != nil {
+		memfdInfo = &memfd.MemfdInfo{
+			RuntimeID: uuid.New().String(),
+		}
+	}
+
 	ti := telemetry.Meta{
 		Language:        payload.Metadata.LanguageName,
 		TracerVersion:   payload.Metadata.TracerVersion,
 		LanguageVersion: payload.Metadata.LanguageVersion,
-		RuntimeID:       uuid.New().String(),
+		RuntimeID:       memfdInfo.RuntimeID,
 	}
 
 	ss := make([]telemetry.Series, len(payload.Points))
