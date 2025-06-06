@@ -4,7 +4,7 @@ include Makefile.docker
 
 .PHONY: all build build-container fmt-python test
 
-all: build
+all: build test fmt-check
 
 build-c:
 	$(DOCKER_RUN) make -C src build
@@ -38,9 +38,8 @@ clean: build-container
 
 fmt-python:
 	$(DOCKER_RUN) ruff format .
-	$(DOCKER_RUN) ruff check .
 
-fmt: build-container
+fmt: build-container fmt-python
 	$(DOCKER_RUN) make -C src fmt
 	$(DOCKER_RUN) make -C preload_go fmt
 
@@ -49,8 +48,11 @@ fmt-check-c:
 
 fmt-check-go:
 	$(DOCKER_RUN) make -C preload_go fmt-check
+	
+fmt-check-python:
+	$(DOCKER_RUN) ruff format --check .
 
-fmt-check: build-container fmt-check-c fmt-check-go
+fmt-check: build-container fmt-check-c fmt-check-go fmt-check-python
 
 release-notes:
 # get the editor used for git commits 
