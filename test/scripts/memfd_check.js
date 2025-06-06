@@ -18,7 +18,7 @@ try {
             continue; // skipping because this is not a symlink
         }
 
-        if (linkName.indexOf(process.env.MEMFD_LANGUAGE_DETECT_FILENAME) === -1) {
+        if (linkName.indexOf(process.env.MEMFD_FILENAME) === -1) {
             continue;
         }
 

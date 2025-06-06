@@ -2,7 +2,7 @@
 
 #define MEMFD_LANGUAGE_DETECT_FILENAME "dd_language_detected"
 
-#define MEMFD_METADATA_FILENAME "dd_metadata"
+#define MEMFD_METADATA_FILENAME "dd_inject_info"
 
 /**
  * @brief Writes given data buffer to the memfd_file_name.

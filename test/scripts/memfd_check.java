@@ -9,7 +9,7 @@ public class memfd_check {
 
     public static void main(String[] args) {
 
-        String langDetectFilename = System.getenv("MEMFD_LANGUAGE_DETECT_FILENAME");
+        String langDetectFilename = System.getenv("MEMFD_FILENAME");
         String injectionEnabled = System.getenv("DD_INJECTION_ENABLED");
 
         if (!injectionEnabled.equals("tracer")) {

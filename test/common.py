@@ -39,6 +39,21 @@ RUN echo 'ENV.each { |k, v| puts "#{k}=#{v}" }'> /usr/local/bin/ruby-printenv
 """
 
 
+def memfd_test_image(image, lang, filename="/memfd:dd_language_detected"):
+    language_package = oci_package_language(f"apm-library-{lang}-package", "latest")
+    return f"""
+    FROM {image}
+
+    {DATADOG_INSTALLER_UBUNTU}
+    {language_package}
+
+    ENV MEMFD_FILENAME "{filename}"
+
+    WORKDIR /test_case
+    COPY ./test/scripts/memfd_check.* .
+    """
+
+
 def oci_package_language(package: str, tag: str):
     if re.fullmatch(r"\d+(\.\d+){2}", tag):
         tag += "-1"
