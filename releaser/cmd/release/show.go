@@ -23,7 +23,7 @@ Example:
 	Run: func(cmd *cobra.Command, args []string) {
 		config, err := config.NewConfig()
 		if err != nil {
-			fmt.Println("Error getting config:", err)
+			terminal.Eprintfln("<error>Error getting config: %s</error>", err)
 			return
 		}
 
@@ -34,7 +34,7 @@ Example:
 
 		client, err := ddgithub.NewClient(config)
 		if err != nil {
-			fmt.Println("Error getting client:", err)
+			terminal.Eprintfln("<error>Error getting client: %s</error>", err)
 			return
 		}
 
@@ -42,7 +42,7 @@ Example:
 			PerPage: 20,
 		})
 		if err != nil {
-			fmt.Println("Error listing releases:", err)
+			terminal.Eprintfln("<error>Error listing releases: %s</error>", err)
 			return
 		}
 

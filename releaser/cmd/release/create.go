@@ -2,7 +2,6 @@ package release
 
 import (
 	"context"
-	"fmt"
 	"regexp"
 	"strings"
 
@@ -33,7 +32,7 @@ Exemple:
 			terminal.Printfln("<comment>No version provided, asking reno for the next version</comment>")
 			version, err = reno.GetNextVersion(config)
 			if err != nil {
-				fmt.Println("Error getting next version:", err)
+				terminal.Eprintfln("<error>Error getting next version: %s</error>", err)
 				return
 			}
 			version = "v" + version
@@ -67,7 +66,7 @@ Exemple:
 
 		client, err := ddgithub.NewClient(config)
 		if err != nil {
-			fmt.Println("Error getting client:", err)
+			terminal.Eprintfln("<error>Error getting client: %s</error>", err)
 			return
 		}
 
@@ -83,7 +82,7 @@ Exemple:
 
 		createdRelease, _, err := client.Repositories.CreateRelease(context.Background(), config.GitHubRepoOwner, config.GitHubRepoName, release)
 		if err != nil {
-			fmt.Println("Error creating release:", err)
+			terminal.Eprintfln("<error>Error creating release: %s</error>", err)
 			return
 		}
 

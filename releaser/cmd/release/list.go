@@ -2,7 +2,6 @@ package release
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/DataDog/auto_inject/releaser/pkg/config"
 	ddgithub "github.com/DataDog/auto_inject/releaser/pkg/github"
@@ -23,7 +22,7 @@ Example:
 
 		client, err := ddgithub.NewClient(config)
 		if err != nil {
-			fmt.Println("Error getting client:", err)
+			terminal.Eprintfln("<error>Error getting client: %s</error>", err)
 			return
 		}
 
@@ -31,7 +30,7 @@ Example:
 			PerPage: 20,
 		})
 		if err != nil {
-			fmt.Println("Error listing releases:", err)
+			terminal.Eprintfln("<error>Error listing releases: %s</error>", err)
 			return
 		}
 

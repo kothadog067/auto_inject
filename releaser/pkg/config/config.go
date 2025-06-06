@@ -9,11 +9,13 @@ import (
 )
 
 const (
-	defaultRepoOwner     = "DataDog"
-	defaultRepoName      = "auto_inject"
-	defaultSlackChannel  = "C07QMUJBPUM"
-	defaultGitlabBaseURL = "https://gitlab.ddbuild.io/api/v4"
-	defaultDockerImage   = "datadog/apm-inject"
+	defaultRepoOwner       = "DataDog"
+	defaultRepoName        = "auto_inject"
+	defaultPublicRepoOwner = "DataDog"
+	defaultPublicRepoName  = "dd-apm-inject"
+	defaultSlackChannel    = "C07QMUJBPUM"
+	defaultGitlabBaseURL   = "https://gitlab.ddbuild.io/api/v4"
+	defaultDockerImage     = "datadog/apm-inject"
 
 	fallbackRepoPath = "~/dd/auto_inject"
 )
@@ -21,9 +23,11 @@ const (
 type Config struct {
 	RepoPath string
 
-	GitHubToken     string
-	GitHubRepoOwner string
-	GitHubRepoName  string
+	GitHubToken           string
+	GitHubRepoOwner       string
+	GitHubRepoName        string
+	GitHubPublicRepoOwner string
+	GitHubPublicRepoName  string
 
 	GitlabToken     string
 	GitlabBaseURL   string
@@ -53,6 +57,14 @@ func NewConfig() (*Config, error) {
 	githubRepoName := os.Getenv("GITHUB_REPO")
 	if githubRepoName == "" {
 		githubRepoName = defaultRepoName
+	}
+	githubPublicRepoOwner := os.Getenv("GITHUB_PUBLIC_REPO_OWNER")
+	if githubPublicRepoOwner == "" {
+		githubPublicRepoOwner = defaultPublicRepoOwner
+	}
+	githubPublicRepoName := os.Getenv("GITHUB_PUBLIC_REPO")
+	if githubPublicRepoName == "" {
+		githubPublicRepoName = defaultPublicRepoName
 	}
 
 	slackToken := os.Getenv("SLACK_TOKEN")
@@ -87,17 +99,19 @@ func NewConfig() (*Config, error) {
 	}
 
 	return &Config{
-		RepoPath:        repoPath,
-		GitHubToken:     githubToken,
-		GitHubRepoOwner: githubRepoOwner,
-		GitHubRepoName:  githubRepoName,
-		GitlabToken:     gitlabToken,
-		GitlabBaseURL:   gitlabBaseURL,
-		GitlabRepoOwner: gitlabRepoOwner,
-		GitlabRepoName:  gitlabRepoName,
-		SlackToken:      slackToken,
-		SlackChannel:    slackChannel,
-		DockerImageName: dockerImageName,
+		RepoPath:              repoPath,
+		GitHubToken:           githubToken,
+		GitHubRepoOwner:       githubRepoOwner,
+		GitHubRepoName:        githubRepoName,
+		GitHubPublicRepoOwner: githubPublicRepoOwner,
+		GitHubPublicRepoName:  githubPublicRepoName,
+		GitlabToken:           gitlabToken,
+		GitlabBaseURL:         gitlabBaseURL,
+		GitlabRepoOwner:       gitlabRepoOwner,
+		GitlabRepoName:        gitlabRepoName,
+		SlackToken:            slackToken,
+		SlackChannel:          slackChannel,
+		DockerImageName:       dockerImageName,
 	}, nil
 }
 

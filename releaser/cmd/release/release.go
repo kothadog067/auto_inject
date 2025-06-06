@@ -16,4 +16,5 @@ func init() {
 	ReleaseCmd.AddCommand(publishCmd)
 	ReleaseCmd.AddCommand(showCmd)
 	ReleaseCmd.AddCommand(rollbackCmd)
+	ReleaseCmd.AddCommand(syncReleasesCmd)
 }

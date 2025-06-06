@@ -2,13 +2,12 @@ package cmd
 
 import (
 	"context"
-	"fmt"
-	"log"
 	"os"
 
 	"github.com/DataDog/auto_inject/releaser/cmd/release"
 	"github.com/DataDog/auto_inject/releaser/pkg/config"
 	"github.com/spf13/cobra"
+	"github.com/symfony-cli/terminal"
 )
 
 var RootCmd = &cobra.Command{
@@ -22,12 +21,13 @@ func Execute() {
 
 	config, err := config.NewConfig()
 	if err != nil {
-		log.Fatal("Error loading config:", err)
+		terminal.Eprintfln("<error>Error loading config: %s</error>", err)
+		os.Exit(1)
 	}
 	ctx = context.WithValue(ctx, "config", config)
 
 	if err := RootCmd.ExecuteContext(ctx); err != nil {
-		fmt.Println(err)
+		terminal.Eprintfln("<error>Error executing command: %s</error>", err)
 		os.Exit(1)
 	}
 }

@@ -29,7 +29,7 @@ Exemple:
 
 		client, err := ddgithub.NewClient(config)
 		if err != nil {
-			fmt.Println("Error getting client:", err)
+			terminal.Eprintfln("<error>Error getting client: %s</error>", err)
 			return
 		}
 
@@ -37,7 +37,7 @@ Exemple:
 			PerPage: 20,
 		})
 		if err != nil {
-			fmt.Println("Error listing releases:", err)
+			terminal.Eprintfln("<error>Error listing releases: %s</error>", err)
 			return
 		}
 
@@ -66,12 +66,20 @@ Exemple:
 		target.Draft = github.Ptr(false)
 		target, _, err = client.Repositories.EditRelease(context.Background(), config.GitHubRepoOwner, config.GitHubRepoName, target.GetID(), target)
 		if err != nil {
-			fmt.Println("Error publishing release:", err)
+			terminal.Eprintfln("<error>Error publishing release: %s</error>", err)
 			return
 		}
 
 		terminal.Printfln("<info>Release published:</info> %s (%s)", target.GetTagName(), target.GetHTMLURL())
 		terminal.Println()
+
+		if noSync, _ := cmd.Flags().GetBool("no-sync"); noSync {
+			terminal.Printfln("<comment>Sync skipped</comment>")
+			terminal.Println()
+		} else {
+			terminal.Printfln("<info>Syncing release with the public repository...</info>")
+			ddgithub.SyncReleases(config, client, false, 1)
+		}
 
 		terminal.Printfln("<info>What to do next?</info>")
 		terminal.Printfln("- Follow the release pipeline at %s", "https://gitlab.ddbuild.io/DataDog/auto_inject/-/pipelines?scope=tags&page=1")
@@ -82,4 +90,5 @@ Exemple:
 
 func init() {
 	publishCmd.Flags().StringP("version", "v", "", "Release version")
+	publishCmd.Flags().BoolP("no-sync", "n", false, "Do not sync the release with the public repository")
 }
