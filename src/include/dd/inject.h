@@ -1,29 +1,63 @@
 #pragma once
 
 #include <errno.h>
+#include <stdbool.h>
 #include <string.h>
 #include <unistd.h>
 
 #define ARRAY_LENGTH(a) (sizeof(a) / sizeof(a[0]))
 
-#define ctx_set_error(ctx, error_msg)                                                              \
-  {                                                                                                \
-    ctx->is_error = 1;                                                                             \
-    ctx->error = error_msg;                                                                        \
-  }
+/**
+ * @brief result represents the result of a function.
+ * It can be a success or an error. In case of an error, it contains a
+ * message describing the error.
+ */
+typedef struct result {
+  const char *msg;  // a message describing the error
+} result;
 
-#define SUB_CTX(parent_ctx)                                                                        \
-  (ctx_t) {                                                                                        \
-    .is_error = 0, .error = NULL,                                                                  \
-  }
+/**
+ * @brief error_from_errno will create an error result from the current errno.
+ *   if errno == 0 (no error), then is_error() will return false for the
+ *   error.
+ */
+static inline result error_from_errno(void) {
+  return (result){
+      .msg = strerror(errno),
+  };
+}
 
-#define ctx_set_errno(ctx)                                                                         \
-  {                                                                                                \
-    ctx->is_error = 1;                                                                             \
-    ctx->error = strerror(errno);                                                                  \
-  }
+/**
+ * @brief error_msg creates a new error result with a message. The message should
+ *   be a static string, as error messages are not freed.
+ */
+static inline result error_msg(const char *msg) {
+  return (result){
+      .msg = msg,
+  };
+}
 
-typedef struct ctx_t {
-  int is_error;       // error flag, not zero if we encountered an error
-  const char *error;  // a static string describing the error
-} ctx_t;
+/**
+ * @brief is_error returns whether or not an error occurred. Functions may
+ *   return error values, and this function differentiates between normal
+ *   function return and actual errors.
+ */
+static inline bool is_error(result err) {
+  return err.msg != NULL;
+}
+
+/**
+ * @brief is_ok returns whether or not an error occurred. Functions may
+ *   return error values, and this function differentiates between normal
+ *   function return and actual errors.
+ */
+static inline bool is_ok(result err) {
+  return err.msg == NULL;
+}
+
+/**
+ * @brief result_ok is a success result value, indicating that no error occurred.
+ *  useful for returning successfully from a function which has a result return
+ *  type.
+ */
+#define result_ok (result){0};

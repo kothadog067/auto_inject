@@ -1,5 +1,7 @@
 #include "test.h"
 
+#include <stdbool.h>
+
 #include "dd/http_client.h"
 #include "dd/inject.h"
 #include "dd/runtime_id.h"
@@ -20,7 +22,6 @@ UTEST(telemetry, counter) {
   runtime_id_init();
   http_server_run_thread(HTTP_SERVER_PORT);
 
-  ctx_t ctx = {0};
   telemetry_client_t client = {0};
   client.http_client = http_client_new("http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
 
@@ -28,15 +29,15 @@ UTEST(telemetry, counter) {
 
   dd_telemetry_metric_point telemetry_point = {.timestamp = 1744364680, .value = 1};
   const char *tags[] = {"tag1:bim", "tag2:bam", NULL};
-  telemetry_client_send(
-      &ctx, &client,
-      (dd_telemetry_metric
-      ){.name = "my_counter_metric",
-        .type = METRIC_TYPE_COUNTER,
-        .common = true,
-        .points = (const dd_telemetry_metric_point *[]){&telemetry_point, NULL},
-        .tags = tags}
+  bool res = telemetry_client_send(
+      &client, (dd_telemetry_metric
+               ){.name = "my_counter_metric",
+                 .type = METRIC_TYPE_COUNTER,
+                 .common = true,
+                 .points = (const dd_telemetry_metric_point *[]){&telemetry_point, NULL},
+                 .tags = tags}
   );
+  ASSERT_TRUE(res);
 
   http_server_stop_thread();
 
@@ -91,7 +92,6 @@ UTEST(telemetry, distribution) {
   runtime_id_init();
   http_server_run_thread(HTTP_SERVER_PORT);
 
-  ctx_t ctx = {0};
   telemetry_client_t client = {0};
   client.http_client = http_client_new("http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
 
@@ -99,15 +99,15 @@ UTEST(telemetry, distribution) {
 
   dd_telemetry_metric_point telemetry_point = {.timestamp = 1744364680, .value = 6.42};
   const char *tags[] = {"tag1:bim", "tag2:bam", NULL};
-  telemetry_client_send(
-      &ctx, &client,
-      (dd_telemetry_metric
-      ){.name = "my_distribution_metric",
-        .type = METRIC_TYPE_DISTRIBUTION,
-        .common = true,
-        .points = (const dd_telemetry_metric_point *[]){&telemetry_point, NULL},
-        .tags = tags}
+  bool res = telemetry_client_send(
+      &client, (dd_telemetry_metric
+               ){.name = "my_distribution_metric",
+                 .type = METRIC_TYPE_DISTRIBUTION,
+                 .common = true,
+                 .points = (const dd_telemetry_metric_point *[]){&telemetry_point, NULL},
+                 .tags = tags}
   );
+  ASSERT_TRUE(res);
 
   http_server_stop_thread();
 

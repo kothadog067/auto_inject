@@ -1,9 +1,10 @@
 #pragma once
 
-#include <dd/inject.h>
-#include <dd/telemetry.h>
+#include <stdbool.h>
 
 #include <dd/http_client.h>
+#include <dd/inject.h>
+#include <dd/telemetry.h>
 
 typedef enum {
   TELEMETRY_STATUS_UNINITIALIZED,
@@ -25,4 +26,4 @@ typedef struct {
   const char **base_tags;
 } combined_tags_t;
 
-int telemetry_client_send(ctx_t *ctx, telemetry_client_t *client, dd_telemetry_metric metric);
+bool telemetry_client_send(telemetry_client_t *client, dd_telemetry_metric metric);

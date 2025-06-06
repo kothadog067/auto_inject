@@ -141,7 +141,7 @@ void telemetry_client_release() {
   global_client.status = TELEMETRY_STATUS_UNINITIALIZED;
 }
 
-void telemetry_send(ctx_t *ctx, dd_telemetry_metric metric) {
+void telemetry_send(dd_telemetry_metric metric) {
   if (global_client.status == TELEMETRY_STATUS_UNINITIALIZED) {
     initialize_telemetry(&global_client);
   }
@@ -152,7 +152,7 @@ void telemetry_send(ctx_t *ctx, dd_telemetry_metric metric) {
     return;
   }
 
-  if (!telemetry_client_send(ctx, &global_client, metric)) {
+  if (!telemetry_client_send(&global_client, metric)) {
     global_client.status = TELEMETRY_STATUS_ERROR;
     DD_LOG_WARNING("unable to increment the telemetry metric '%s'", metric.name);
   }
@@ -198,7 +198,7 @@ static int mjson_points_printer(mjson_print_fn_t fn, void *fndata, UNUSED va_lis
   return count;
 }
 
-int telemetry_client_send(ctx_t *ctx, telemetry_client_t *client, dd_telemetry_metric metric) {
+bool telemetry_client_send(telemetry_client_t *client, dd_telemetry_metric metric) {
   time_t now = time(NULL);
 
   combined_tags_t combined_tags = {.tags = metric.tags, .base_tags = client->base_tags};
@@ -262,15 +262,16 @@ int telemetry_client_send(ctx_t *ctx, telemetry_client_t *client, dd_telemetry_m
   };
   dd_http_client_response response = {0};
 
-  if (!http_client_send(ctx, client->http_client, &request, &response)) {
-    DD_LOG_WARNING("unable to send the HTTP telemetry request: %s", ctx->error);
-    return 0;
+  result res = http_client_send(client->http_client, &request, &response);
+  if (is_error(res)) {
+    DD_LOG_WARNING("unable to send the HTTP telemetry request: %s", res.msg);
+    return false;
   }
 
   if (response.status_code < 200 || response.status_code >= 300) {
     DD_LOG_WARNING("invalid status code received: %d", response.status_code);
-    return 0;
+    return false;
   }
 
-  return 1;
+  return true;
 }
