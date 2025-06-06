@@ -38,9 +38,9 @@ clean: build-container
 
 fmt-python:
 	$(DOCKER_RUN) ruff format .
-	$(DOCKER_RUN) ruff check .
+	$(DOCKER_RUN) ruff check --fix .
 
-fmt: build-container
+fmt: build-container fmt-python
 	$(DOCKER_RUN) make -C src fmt
 	$(DOCKER_RUN) make -C preload_go fmt
 
@@ -49,8 +49,12 @@ fmt-check-c:
 
 fmt-check-go:
 	$(DOCKER_RUN) make -C preload_go fmt-check
+	
+fmt-check-python:
+	$(DOCKER_RUN) ruff format --check .
+	$(DOCKER_RUN) ruff check .
 
-fmt-check: build-container fmt-check-c fmt-check-go
+fmt-check: build-container fmt-check-c fmt-check-go fmt-check-python
 
 release-notes:
 # get the editor used for git commits 

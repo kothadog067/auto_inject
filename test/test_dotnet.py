@@ -270,8 +270,8 @@ DOTNET_ARTIFACTS = [
 @pytest.mark.parametrize(
     "library_dockerfile",
     [
-        dotnet_build_artifacts(DOTNET_ARTIFACTS, "3.1"), # no 3.1-alpine
-        dotnet_build_artifacts(DOTNET_ARTIFACTS, "5.0"), # no 5.0-alpine
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, "3.1"),  # no 3.1-alpine
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, "5.0"),  # no 5.0-alpine
         dotnet_build_artifacts(DOTNET_ARTIFACTS, "6.0"),
         dotnet_build_artifacts(DOTNET_ARTIFACTS, "6.0-alpine"),
         dotnet_build_artifacts(DOTNET_ARTIFACTS, "7.0"),
@@ -289,7 +289,7 @@ DOTNET_ARTIFACTS = [
 def test_dotnet_detection(
     build_library_image, library_dockerfile, tmp_path_factory, artifact, request
 ):
-    musl = "alpine" in request.node.name # get the test name to check if it's alpine
+    musl = "alpine" in request.node.name  # get the test name to check if it's alpine
     libc = "musl" if musl else "glibc"
     stdout, stderr = build_library_image.run(
         [

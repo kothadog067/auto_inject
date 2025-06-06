@@ -72,7 +72,11 @@ def _test_agent(docker_network, testagent_port, apm_socket_docker_volume):
     c = docker_run(**docker_args, detach=True)
     try:
         agent = TestAgentClient(
-            base_url="", uds_path="", container_id=c.container_id, port=testagent_port, ip=c.ip()
+            base_url="",
+            uds_path="",
+            container_id=c.container_id,
+            port=testagent_port,
+            ip=c.ip(),
         )
         try:
             # Wait for the agent to start
@@ -309,14 +313,14 @@ def assert_apm_telemetry(test_agent):
     def _assert_series_matches_metric(events, m):
         (series_list, event) = _find_series_and_event_for_metric(events, m["name"])
         if m.get("omitted", False):
-            assert (
-                len(series_list) == 0
-            ), f"Expected metric {m['name']} to not be in telemetry, but it was"
+            assert len(series_list) == 0, (
+                f"Expected metric {m['name']} to not be in telemetry, but it was"
+            )
             return
 
-        assert (
-            len(series_list) > 0
-        ), f"Expected metric {m['name']} not found in telemetry, got {events}"
+        assert len(series_list) > 0, (
+            f"Expected metric {m['name']} not found in telemetry, got {events}"
+        )
 
         # Check the service info
         if "application" in m:
@@ -349,9 +353,9 @@ def assert_apm_telemetry(test_agent):
                 assert event["application"]["language_name"] == t.split(":")[1]
                 continue
 
-            assert (
-                t in tags
-            ), f"Expected tag '{t}' not found in telemetry, got tags {tags}"
+            assert t in tags, (
+                f"Expected tag '{t}' not found in telemetry, got tags {tags}"
+            )
 
     def _assert_apm_telemetry(expected_apm_metrics):
         try:
