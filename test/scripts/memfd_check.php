@@ -13,11 +13,11 @@ foreach ($files as $file) {
     }
 
     $name = readlink($file);
-    if (strpos($name, $_ENV["MEMFD_LANGUAGE_DETECT_FILENAME"]) !== 0) {
+    if (strpos($name, $_ENV["MEMFD_FILENAME"]) !== 0) {
         continue;
     }
 
-    echo exec("cat $file");
+    echo shell_exec("cat $file");
     exit;
 }
 

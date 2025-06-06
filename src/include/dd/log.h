@@ -4,7 +4,6 @@
 #include <dd/log_types.h>
 #include <dd/platform.h>
 #include <stdbool.h>
-#include <stdio.h>
 #include <time.h>
 #include <unistd.h>
 

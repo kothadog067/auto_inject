@@ -10,6 +10,7 @@ import pytest
 from .common import (
     DATADOG_INSTALLER_UBUNTU,
     oci_package_language,
+    memfd_test_image,
     parse_docker_base_image,
     DOTNET_PRINT_ENV_BUILD,
     DOTNET_PRINT_ENV_COPY,
@@ -629,21 +630,6 @@ def test_injection(
 
     if "expected_apm_metrics" in test:
         assert_apm_telemetry(test["expected_apm_metrics"])
-
-
-def memfd_test_image(image, lang):
-    language_package = oci_package_language(f"apm-library-{lang}-package", "latest")
-    return f"""
-    FROM {image}
-
-    {DATADOG_INSTALLER_UBUNTU}
-    {language_package}
-
-    ENV MEMFD_LANGUAGE_DETECT_FILENAME "/memfd:dd_language_detected"
-
-    WORKDIR /test_case
-    COPY ./test/scripts/memfd_check.* .
-    """
 
 
 @pytest.mark.parametrize(
