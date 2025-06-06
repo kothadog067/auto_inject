@@ -113,3 +113,20 @@ trogdor.sh
 kafka-run-class.sh
 
 # End of Kafka CLI scripts 
+
+# Oracle Database JVM Based tools
+
+dbca
+dbua
+diagsetup
+emca
+invctl
+ldifmigrator
+netca
+rconfig
+roohctl
+srvctl
+trcasst
+trcsess
+
+# End of Oracle Database JVM Based Tools

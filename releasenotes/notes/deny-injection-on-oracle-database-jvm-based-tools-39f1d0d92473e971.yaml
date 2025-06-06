@@ -1,0 +1,4 @@
+---
+fixes:
+  - |
+    Deny injection on all Oracle Database JVM-based tools scripts to prevent unwanted spans from being created by Java tracer injection.
