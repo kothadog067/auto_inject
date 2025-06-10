@@ -34,6 +34,8 @@ const (
 	RequestTypeGenerateMetrics RequestType = "generate-metrics"
 	// RequestTypeAppClosing is sent when the telemetry client is stopped
 	RequestTypeAppClosing RequestType = "app-closing"
+	// RequestTypeAppError is sent when the telemetry client sends injection metadata
+	RequestTypeInjectionMetadata RequestType = "injection-metadata"
 )
 
 // Application is identifying information about the app itself
