@@ -3,6 +3,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+// Convert a string with placeholders to a regex.
+// See https://docs.phpunit.de/en/10.5/assertions.html#assertstringmatchesformat
 char *strmatch_format_to_regex(const char *format) {
   size_t len = strlen(format);
   size_t bufsize = len * 5 + 16;
@@ -18,16 +20,20 @@ char *strmatch_format_to_regex(const char *format) {
       i++;
       switch (format[i]) {
         case 's':
-          strcpy(p, ".*");
-          p += 2;
+          strcpy(p, "[^\n]*");
+          p += sizeof("[^\n]*") - 1;
+          break;
+        case 'A':
+          strcpy(p, "(.|\n)*");
+          p += sizeof("(.|\n)*") - 1;
           break;
         case 'd':
           strcpy(p, "[0-9]+");
-          p += 6;
+          p += sizeof("[0-9]+") - 1;
           break;
         case 'f':
           strcpy(p, "[0-9]*\\.?[0-9]+");
-          p += 14;
+          p += sizeof("[0-9]*\\.?[0-9]+") - 1;
           break;
         case '%':
           *p++ = '%';

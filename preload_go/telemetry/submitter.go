@@ -32,8 +32,9 @@ func (e errBadStatus) Error() string {
 
 func newHTTPSubmitter(config ClientConfig, logger *zap.Logger) *httpSubmitter {
 	return &httpSubmitter{
-		Logger: logger,
-		URL:    config.URL,
+		Logger:  logger,
+		URL:     config.URL,
+		Headers: config.Headers,
 		Client: &http.Client{
 			// We copy the transport to avoid using the default one, as it might be
 			// augmented with tracing, and we don't want these calls to be recorded.
@@ -60,9 +61,10 @@ func newHTTPSubmitter(config ClientConfig, logger *zap.Logger) *httpSubmitter {
 }
 
 type httpSubmitter struct {
-	URL    string
-	Client *http.Client
-	Logger *zap.Logger
+	URL     string
+	Client  *http.Client
+	Logger  *zap.Logger
+	Headers map[string]string
 }
 
 func (c *httpSubmitter) Submit(ctx context.Context, r *message.Request) error {
@@ -77,11 +79,17 @@ func (c *httpSubmitter) Submit(ctx context.Context, r *message.Request) error {
 	if err != nil {
 		return err
 	}
+
 	req.Header = http.Header{
 		"Content-Type":              {"application/json"},
 		"DD-Telemetry-API-Version":  {"v1"},
 		"DD-Telemetry-Request-Type": {string(r.RequestType)},
 	}
+
+	for k, v := range c.Headers {
+		req.Header.Add(k, v)
+	}
+
 	req.ContentLength = int64(len(b))
 
 	resp, err := c.Client.Do(req)

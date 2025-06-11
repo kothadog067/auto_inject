@@ -9,6 +9,9 @@
 
 #include "http_client.h"
 
+#define HEADER_BUF_SIZE 1024
+#define HEADER_KEY_VALUE_FORMAT "%s: %s"
+
 static size_t telemetry_curl_write_callback(char *ptr, size_t size, size_t nmemb, void *userdata) {
   (void)(ptr);
   (void)(userdata);
@@ -96,12 +99,8 @@ result http_client_send(
   curl_easy_setopt(curl, CURLOPT_POSTFIELDS, request->content);
   curl_easy_setopt(curl, CURLOPT_CUSTOMREQUEST, request->method);
 
-  struct curl_slist *headers = NULL;
   if (request->headers) {
-    for (int i = 0; request->headers[i] != NULL; i++) {
-      headers = curl_slist_append(headers, request->headers[i]);
-    }
-    curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
+    curl_easy_setopt(curl, CURLOPT_HTTPHEADER, request->headers);
   }
 
   CURLcode res = curl_easy_perform(curl);
@@ -109,13 +108,33 @@ result http_client_send(
     curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &response->status_code);
   }
 
-  if (headers) {
-    curl_slist_free_all(headers);
-  }
-
   if (res != CURLE_OK) {
     return error_msg(curl_easy_strerror(res));
   }
 
   return result_ok;
+}
+
+bool http_client_headers_add(dd_http_client_request *request, dd_http_client_header header) {
+  char buf[HEADER_BUF_SIZE];
+  int res = snprintf(buf, sizeof(buf), HEADER_KEY_VALUE_FORMAT, header.key, header.value);
+  if (!res) {
+    return false;
+  }
+
+  struct curl_slist *temp = NULL;
+  temp = curl_slist_append(request->headers, buf);
+  if (!temp) {
+    return false;
+  }
+
+  request->headers = temp;
+  return true;
+}
+
+void http_client_headers_release(dd_http_client_request *request) {
+  if (request->headers) {
+    curl_slist_free_all(request->headers);
+    request->headers = NULL;
+  }
 }
