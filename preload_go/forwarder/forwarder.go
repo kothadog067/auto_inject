@@ -10,11 +10,12 @@ import (
 
 	"go.uber.org/zap"
 
+	"github.com/google/uuid"
+
 	"github.com/datadog/preload_go/memfd"
 	"github.com/datadog/preload_go/telemetry"
 	"github.com/datadog/preload_go/telemetry/message"
 	"github.com/datadog/preload_go/telemetry/series"
-	"github.com/google/uuid"
 )
 
 func HandleEntryPointTelemetry(logger *zap.Logger, tc telemetry.Client, args []string, stdin io.Reader) (err error) {

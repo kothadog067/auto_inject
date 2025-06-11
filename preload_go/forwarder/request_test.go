@@ -3,9 +3,10 @@ package forwarder_test
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/datadog/preload_go/forwarder"
 	"github.com/datadog/preload_go/telemetry/message"
-	"github.com/stretchr/testify/require"
 )
 
 func TestEnrich(t *testing.T) {
