@@ -11,12 +11,14 @@ type Result string
 const (
 	// ResultSuccess is the result of a successful injection.
 	ResultSuccess Result = "success"
-	// ResultSkipped is the result of a skipped injection. This indicates that we did not inject the tracer into the
+	// ResultAbort is the result of a skipped injection. This indicates that we did not inject the tracer into the
 	// process due to incompatibility.
-	ResultSkipped Result = "skipped"
-	// ResultFailed is the result of a failed injection. This indicates that we attempted to inject the tracer into the
+	ResultAbort Result = "abort"
+	// ResultError is the result of a failed injection. This indicates that we attempted to inject the tracer into the
 	// process but failed even though the process was compatible with injection.
-	ResultFailed Result = "failed"
+	ResultError Result = "error"
+	// ResultUnknown should only ever be used when we can't determine the result from metrics for an old tracer.
+	ResultUnknown Result = "unknown"
 )
 
 // ResultClass is a general class of the result. It can be set by the injector or the tracers.
@@ -34,6 +36,11 @@ const (
 	// ResultClassMissingDependency indicates that the process was compatible with the tracer but we could not inject
 	// the tracer due to a missing dependency (e.g., the ddtrace package was not present).
 	ResultClassMissingDependency ResultClass = "missing_dependency"
+	// ResultClassSuccess indicates that the process was successfully instrumented with the tracer.
+	ResultClassSuccess ResultClass = "success"
+	// ResultClassUnknown indicates that the result class is unknown. This should only be used when we can't determine the
+	// result class from the metrics for an old tracer.
+	ResultClassUnknown ResultClass = "unknown"
 )
 
 // InjectionMetadata is used to collect metadata about the results of the injection. It's sent both from the injector
