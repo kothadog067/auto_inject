@@ -25,9 +25,9 @@ jobs:
         run: |
           make fmt-check-c
       - name: golangci-lint
-        uses: golangci/golangci-lint-action@v6
+        uses: golangci/golangci-lint-action@v8
         with:
-          version: v1.61
+          version: v2.1
           working-directory: preload_go
   go-unit-tests:
     runs-on: ubuntu-latest
