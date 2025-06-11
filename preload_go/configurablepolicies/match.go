@@ -196,7 +196,7 @@ func matchProcess(processMatcherBytes []byte, properties *ProcessProperties) (ma
 	var (
 		match                = pb.Match_MatchUnknown
 		propertyMatcherBytes []byte
-		propertyType         PropertyType = UnknownPropertyType
+		propertyType         = UnknownPropertyType
 	)
 	buf := codec.Buffer{}
 	buf.Reset(processMatcherBytes)

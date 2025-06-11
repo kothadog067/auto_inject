@@ -145,7 +145,8 @@ func Test_writeFile(t *testing.T) {
 		t.Run(d.name, func(t *testing.T) {
 			r, w, _ := os.Pipe()
 			_ = writeProcessOutput(w, d.outEnvp, &atomic.Bool{})
-			w.Close()
+			err := w.Close()
+			assert.NoError(t, err)
 
 			var buf bytes.Buffer
 			_, _ = io.Copy(&buf, r)
