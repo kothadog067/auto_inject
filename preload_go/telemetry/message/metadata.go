@@ -55,7 +55,7 @@ type InjectionMetadata struct {
 	// ResultReason is a customer facing reason for the injection result (e.g., "the ddtrace package was already present").
 	ResultReason string `json:"result_reason"`
 	// ResultClass is a general class of the result (e.g., "already_instrumented").
-	ResultClass ResultClass `json:"result_type"`
+	ResultClass ResultClass `json:"result_class"`
 	// RuntimeID is the runtime ID of the process that was injected (e.g., "f81d4fae-7dec-11d0-a765-00a0c91e6bf6").
 	RuntimeID string `json:"runtime_id"`
 	// CommandLine is the command line of the process that was injected (e.g., "/usr/bin/python3 app.py --port 8080").
@@ -64,4 +64,6 @@ type InjectionMetadata struct {
 	TimestampMillis int64 `json:"timestamp_millis"`
 	// CreateTimeMillis is the time when the process was created in milliseconds since epoch (e.g., 1746722642).
 	CreateTimeMillis int64 `json:"create_time_millis"`
+	// Language is the language of the process that was injected (e.g., "python").
+	Language string `json:"language"`
 }

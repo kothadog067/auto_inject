@@ -154,6 +154,40 @@ func TestEnrich(t *testing.T) {
 				},
 			},
 		},
+		{
+			name: "tracer name not set",
+			payload: forwarder.LibraryEntryPointTelemetry{
+				Metadata: forwarder.PayloadMetadata{
+					LanguageName:    "go",
+					LanguageVersion: "1.20",
+					RuntimeName:     "go",
+					RuntimeVersion:  "1.20",
+					TracerName:      "",
+					TracerVersion:   "1.0.0",
+					Pid:             12345,
+				},
+				Points: []forwarder.PayloadPoints{
+					{
+						Name: forwarder.SuccessMetricPrefix,
+						Tags: []string{"tag1:value1", "tag2:value2"},
+					},
+				},
+			},
+			expected: forwarder.LibraryEntryPointTelemetry{
+				Metadata: forwarder.PayloadMetadata{
+					LanguageName:    "go",
+					LanguageVersion: "1.20",
+					RuntimeName:     "go",
+					RuntimeVersion:  "1.20",
+					TracerName:      "go",
+					TracerVersion:   "1.0.0",
+					Pid:             12345,
+					Result:          message.ResultSuccess,
+					ResultClass:     message.ResultClassSuccess,
+					ResultReason:    "the tracer was successfully injected",
+				},
+			},
+		},
 	}
 
 	for _, tt := range tests {

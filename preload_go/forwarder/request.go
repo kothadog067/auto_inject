@@ -50,11 +50,13 @@ func (payload *LibraryEntryPointTelemetry) Enrich() {
 	if payload.Metadata.RuntimeVersion == "" {
 		payload.Metadata.RuntimeVersion = UnknownValue
 	}
-	if payload.Metadata.TracerName == "" {
-		payload.Metadata.TracerName = UnknownValue
-	}
 	if payload.Metadata.TracerVersion == "" {
 		payload.Metadata.TracerVersion = UnknownValue
+	}
+
+	// If the tracer name is not set, we assume it is the same as the language name.
+	if payload.Metadata.TracerName == "" {
+		payload.Metadata.TracerName = payload.Metadata.LanguageName
 	}
 
 	payload.encrichResult()

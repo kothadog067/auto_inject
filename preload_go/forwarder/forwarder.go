@@ -83,8 +83,8 @@ func HandleEntryPointTelemetry(logger *zap.Logger, tc telemetry.Client, args []s
 	// Create the injection metadata with the information from the payload and the process info. Add it to the telemetry
 	// client.
 	im := &message.InjectionMetadata{
-		Component:        payload.Metadata.LanguageName,
-		ComponentVersion: payload.Metadata.LanguageVersion,
+		Component:        payload.Metadata.TracerName,
+		ComponentVersion: payload.Metadata.TracerVersion,
 		Result:           payload.Metadata.Result,
 		ResultClass:      payload.Metadata.ResultClass,
 		ResultReason:     payload.Metadata.ResultReason,
@@ -92,6 +92,7 @@ func HandleEntryPointTelemetry(logger *zap.Logger, tc telemetry.Client, args []s
 		CommandLine:      processInfo.CommandLine,
 		CreateTimeMillis: processInfo.CreateTimeMillis,
 		TimestampMillis:  time.Now().UnixMilli(),
+		Language:         payload.Metadata.LanguageName,
 	}
 	tc.AddInjectionMetadata(ti, im)
 
