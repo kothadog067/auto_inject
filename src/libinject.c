@@ -313,19 +313,13 @@ static result spawn_with_stdout(buf_t *process_out) {
   char *path = (char *)PROCESS_PATH;
   int res;
 
-  if (write_data_to_memfd(MEMFD_LANGUAGE_DETECT_FILENAME, get_language_name()) < 0) {
-    DD_LOG_WARNING("failed to write language to memfd");
-  } else {
-    DD_LOG_DEBUG("wrote language to memfd file");
-  }
-
   char *args[] = {
       path,
       (char *)INJECT_PROCESS_CMD,
       (char *)platform_libc_version(),
-      (char *)get_language_name(),
-      (char *)get_language_version(),
-      (char *)get_runtime_id(),
+      (char *)runtime_language_name(),
+      (char *)runtime_language_version(),
+      (char *)runtime_id(),
       NULL,
   };
 

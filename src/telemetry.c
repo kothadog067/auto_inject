@@ -274,7 +274,7 @@ bool telemetry_client_send(telemetry_client_t *client, dd_telemetry_metric metri
       "        \"os_version\": %Q\n"
       "    }\n"
       "}\n",
-      get_runtime_id(), now, metric.name, mjson_tags_printer, combined_tags, mjson_points_printer,
+      runtime_id(), now, metric.name, mjson_tags_printer, combined_tags, mjson_points_printer,
       metric.points, metric.type == METRIC_TYPE_COUNTER ? "count" : "distribution", metric.common,
       platform_hostname(), platform_architecture(), platform_kernel_name(),
       platform_kernel_release(), platform_kernel_version(), platform_os_name(),

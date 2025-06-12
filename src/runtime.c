@@ -66,14 +66,14 @@ void runtime_init() {
   }
 }
 
-const char *get_runtime_id() {
+const char *runtime_id() {
   return rt.runtime_id;
 }
 
-const char *get_language_name() {
+const char *runtime_language_name() {
   return rt.language_name;
 }
 
-const char *get_language_version() {
+const char *runtime_language_version() {
   return rt.language_version;
 }

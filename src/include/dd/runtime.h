@@ -12,18 +12,18 @@ void runtime_init();
  *
  * @return const char*
  */
-const char *get_runtime_id();
+const char *runtime_id();
 
 /**
  * @brief get the language name.
  *
  * @return const char*
  */
-const char *get_language_name();
+const char *runtime_language_name();
 
 /**
  * @brief get the language version.
  *
  * @return const char*
  */
-const char *get_language_version();
+const char *runtime_language_version();
