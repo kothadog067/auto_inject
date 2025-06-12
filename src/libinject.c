@@ -61,16 +61,9 @@
 #include <dd/platform.h>
 #include <dd/proc_pid_maps.h>
 #include <dd/process.h>
-#include <dd/runtime_id.h>
+#include <dd/runtime.h>
 #include <dd/sigsetjmp.h>
 #include <dd/telemetry.h>
-
-#include "lang/dotnet/dotnet.h"
-#include "lang/jvm/jvm.h"
-#include "lang/nodejs/nodejs.h"
-#include "lang/php/php.h"
-#include "lang/python/python.h"
-#include "lang/ruby/ruby.h"
 
 // 64KiB
 #define PROCESSING_OUT_BUF_SIZE 65536
@@ -86,17 +79,6 @@
 #define DD_FORCE_EXECV_ENVAR "DD_INTERNAL_FORCE_EXECV"
 #define PROC_FS_EXE "/proc/self/exe"
 char main_exec_path[PATH_MAX];
-
-// clang-format off
-const language_operations *languages[] = {
-    &python_operations,
-    &nodejs_operations,
-    &jvm_operations,
-    &php_operations,
-    &ruby_operations,
-    &dotnet_operations // as dotnet is the slowest, let's keep it last :)
-};
-// clang-format on
 
 result populate_main_exec_path() {
   // Read the executable path
@@ -331,34 +313,20 @@ static inline void print_cmdline(size_t argc, char **argv) {
 
 static result spawn_with_stdout(buf_t *process_out) {
   char *path = (char *)PROCESS_PATH;
-  const char *language = "";  // Static language string
-  char version[sizeof(VERSION_STRING_PATTERN)] = {0};
   int res;
 
-  for (size_t ix = 0; ix < ARRAY_LENGTH(languages); ix++) {
-    if (!languages[ix]->is_match()) {
-      continue;
-    }
-
-    DD_LOG_DEBUG("Detected languge: %s", languages[ix]->codename);
-    language = languages[ix]->codename;
-    if (write_data_to_memfd(MEMFD_LANGUAGE_DETECT_FILENAME, language) < 0) {
-      DD_LOG_WARNING("failed to write language to memfd");
-    } else {
-      DD_LOG_DEBUG("wrote language to memfd file");
-    }
-    if (languages[ix]->get_version_string((char *)&version, sizeof(version))) {
-      DD_LOG_DEBUG("%s version: %s", languages[ix]->codename, version);
-      break;
-    }
+  if (write_data_to_memfd(MEMFD_LANGUAGE_DETECT_FILENAME, get_language_name()) < 0) {
+    DD_LOG_WARNING("failed to write language to memfd");
+  } else {
+    DD_LOG_DEBUG("wrote language to memfd file");
   }
 
   char *args[] = {
       path,
       (char *)INJECT_PROCESS_CMD,
       (char *)platform_libc_version(),
-      (char *)language,
-      (char *)version,
+      (char *)get_language_name(),
+      (char *)get_language_version(),
       (char *)get_runtime_id(),
       NULL,
   };
@@ -541,7 +509,6 @@ static int injection_safe() {
 }
 
 static void __attribute__((constructor)) init_datadog(void) {
-  runtime_id_init();
   config_init();
   log_init();
   platform_init();
@@ -571,6 +538,7 @@ static void __attribute__((constructor)) init_datadog(void) {
     goto cleanup;
   }
 
+  runtime_init();
   record_metadata();
 
   // If we have to re-execute with execv, then we set this variable

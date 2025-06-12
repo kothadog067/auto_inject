@@ -1,6 +1,6 @@
 #include <dd/log.h>
 #include <dd/memfd.h>
-#include <dd/runtime_id.h>
+#include <dd/runtime.h>
 
 #include <mjson.h>
 
@@ -9,9 +9,11 @@ void record_metadata() {
   int content_len = mjson_snprintf(
       content, sizeof(content),
       "{\n"
-      "    \"runtime_id\": %Q\n"
+      "    \"runtime_id\": %Q,\n"
+      "    \"language_name\": %Q,\n"
+      "    \"language_version\": %Q\n"
       "}\n",
-      get_runtime_id()
+      get_runtime_id(), get_language_name(), get_language_version()
   );
 
   if (content_len < 0 || (size_t)content_len >= sizeof(content)) {

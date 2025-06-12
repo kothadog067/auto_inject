@@ -13,7 +13,7 @@
 #include <dd/http_client.h>
 #include <dd/log.h>
 #include <dd/platform.h>
-#include <dd/runtime_id.h>
+#include <dd/runtime.h>
 
 #include "telemetry.h"
 

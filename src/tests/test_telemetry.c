@@ -6,7 +6,7 @@
 
 #include "dd/http_client.h"
 #include "dd/inject.h"
-#include "dd/runtime_id.h"
+#include "dd/runtime.h"
 #include "dd/telemetry.h"
 #include "dd/version.h"
 
@@ -21,7 +21,7 @@
 #define TOSTRING(x) STRINGIFY(x)
 
 UTEST(telemetry, counter) {
-  runtime_id_init();
+  runtime_init();
   http_server_run_thread(HTTP_SERVER_PORT);
 
   telemetry_client_t client = {0};
@@ -92,7 +92,7 @@ UTEST(telemetry, counter) {
 }
 
 UTEST(telemetry, distribution) {
-  runtime_id_init();
+  runtime_init();
   http_server_run_thread(HTTP_SERVER_PORT);
 
   telemetry_client_t client = {0};
@@ -163,7 +163,7 @@ UTEST(telemetry, distribution) {
 }
 
 UTEST(telemetry, with_entity_id_and_external_env) {
-  runtime_id_init();
+  runtime_init();
   http_server_run_thread(HTTP_SERVER_PORT);
 
   telemetry_client_t client = {0};
