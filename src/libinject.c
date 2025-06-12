@@ -309,8 +309,6 @@ static inline void print_cmdline(size_t argc, char **argv) {
   }
 }
 
-#define VERSION_STRING_PATTERN "MMM.bbb.ppp"
-
 static result spawn_with_stdout(buf_t *process_out) {
   char *path = (char *)PROCESS_PATH;
   int res;
