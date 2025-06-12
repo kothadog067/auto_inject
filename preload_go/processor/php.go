@@ -58,9 +58,10 @@ func (p PHP) LanguageSupport(pi inject.Process) ([]env.Var, error) {
 	iniScanDirSeparator := ":"
 	iniScanDirPath := pkgRoot
 
-	if runtime.GOOS == "windows" {
+	switch runtime.GOOS {
+	case "windows":
 		iniScanDirSeparator = ";"
-	} else if runtime.GOOS == "linux" {
+	case "linux":
 		if pi.Libc.IsMusl() {
 			iniScanDirPath += "/linux-musl"
 		} else if pi.Libc.IsGlibc() && pi.Libc.AtLeastVersion("2.17") {

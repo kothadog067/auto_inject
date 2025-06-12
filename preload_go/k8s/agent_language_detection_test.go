@@ -131,9 +131,10 @@ func TestAgentLanguagesDetected(t *testing.T) {
 	for _, tt := range testData {
 		t.Run(tt.name, func(t *testing.T) {
 			var envLookup envLookupFunc = func(name string) (string, bool) {
-				if name == envKeyLanguagesDetected {
+				switch name {
+				case envKeyLanguagesDetected:
 					return tt.langs.value, tt.langs.found
-				} else if name == envKeyLanguageDetectionInjectionEnabled {
+				case envKeyLanguageDetectionInjectionEnabled:
 					return tt.injected.value, tt.injected.found
 				}
 				return "", false

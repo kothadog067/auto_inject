@@ -148,10 +148,11 @@ func dotNetCoreIsSupportedEnvironment(env DotNetCoreEnvironmentInfo) (bool, erro
 	}
 
 	if env.Libc == "musl" {
-		if env.Arch == "x64" {
+		switch env.Arch {
+		case "x64":
 			// linux-musl-x64
 			return true, nil
-		} else if env.Arch == "arm64" {
+		case "arm64":
 			// linux-musl-arm64 is only supported in 3.2.0 and later
 			if env.LibVersion == "" {
 				return true, nil

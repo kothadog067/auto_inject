@@ -22,7 +22,8 @@ func TestMaintainSpec(t *testing.T) {
 
 		outputSpecPath := filepath.Join("testdata", "output", f)
 		spec.path = outputSpecPath
-		spec.Flush()
+		err := spec.Flush()
+		require.NoError(t, err)
 
 		inputContents, err := os.ReadFile(inputSpecPath)
 		require.NoError(t, err)

@@ -502,7 +502,8 @@ func Test_JavaLanguageSupport(t *testing.T) {
 	defer os.RemoveAll(javadir)
 	f, err := os.Create(path.Join(javadir, "dd-java-agent.jar"))
 	require.NoError(t, err)
-	f.Close()
+	err = f.Close()
+	require.NoError(t, err)
 
 	j := Java{Config: ic}
 	agentOpt := fmt.Sprintf(
