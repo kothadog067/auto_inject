@@ -1,3 +1,4 @@
+#include <stdbool.h>
 #include <stddef.h>
 
 #include <dd/inject.h>
@@ -22,13 +23,23 @@ const language_operations *languages[] = {
 };
 // clang-format on
 
+const language_operations *detected_language = NULL;
+bool language_detect_complete = false;
+
 const language_operations *language_detect() {
+  if (language_detect_complete) {
+    return detected_language;
+  }
+
+  language_detect_complete = true;
+
   for (size_t ix = 0; ix < ARRAY_LENGTH(languages); ix++) {
     if (!languages[ix]->is_match()) {
       continue;
     }
 
-    return languages[ix];
+    detected_language = languages[ix];
+    return detected_language;
   }
 
   return NULL;

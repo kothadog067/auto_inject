@@ -1,0 +1,6 @@
+---
+features:
+  - |
+    Add language name and version to the metadata file written to memfd. This
+    allows tracers, the system probe, and the go process to read this
+    information from the metadata file.
