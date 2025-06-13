@@ -55,6 +55,7 @@
 #include <dd/configuration.h>
 #include <dd/glibc_compat.h>
 #include <dd/inject.h>
+#include <dd/languages.h>
 #include <dd/log.h>
 #include <dd/memfd.h>
 #include <dd/metadata.h>
@@ -64,13 +65,6 @@
 #include <dd/runtime_id.h>
 #include <dd/sigsetjmp.h>
 #include <dd/telemetry.h>
-
-#include "lang/dotnet/dotnet.h"
-#include "lang/jvm/jvm.h"
-#include "lang/nodejs/nodejs.h"
-#include "lang/php/php.h"
-#include "lang/python/python.h"
-#include "lang/ruby/ruby.h"
 
 // 64KiB
 #define PROCESSING_OUT_BUF_SIZE 65536
@@ -86,17 +80,6 @@
 #define DD_FORCE_EXECV_ENVAR "DD_INTERNAL_FORCE_EXECV"
 #define PROC_FS_EXE "/proc/self/exe"
 char main_exec_path[PATH_MAX];
-
-// clang-format off
-const language_operations *languages[] = {
-    &python_operations,
-    &nodejs_operations,
-    &jvm_operations,
-    &php_operations,
-    &ruby_operations,
-    &dotnet_operations // as dotnet is the slowest, let's keep it last :)
-};
-// clang-format on
 
 result populate_main_exec_path() {
   // Read the executable path
@@ -329,29 +312,8 @@ static inline void print_cmdline(size_t argc, char **argv) {
 
 #define VERSION_STRING_PATTERN "MMM.bbb.ppp"
 
-static result spawn_with_stdout(buf_t *process_out) {
+static result spawn_with_stdout(buf_t *process_out, const char *language, const char *version) {
   char *path = (char *)PROCESS_PATH;
-  const char *language = "";  // Static language string
-  char version[sizeof(VERSION_STRING_PATTERN)] = {0};
-  int res;
-
-  for (size_t ix = 0; ix < ARRAY_LENGTH(languages); ix++) {
-    if (!languages[ix]->is_match()) {
-      continue;
-    }
-
-    DD_LOG_DEBUG("Detected languge: %s", languages[ix]->codename);
-    language = languages[ix]->codename;
-    if (write_data_to_memfd(MEMFD_LANGUAGE_DETECT_FILENAME, language) < 0) {
-      DD_LOG_WARNING("failed to write language to memfd");
-    } else {
-      DD_LOG_DEBUG("wrote language to memfd file");
-    }
-    if (languages[ix]->get_version_string((char *)&version, sizeof(version))) {
-      DD_LOG_DEBUG("%s version: %s", languages[ix]->codename, version);
-      break;
-    }
-  }
 
   char *args[] = {
       path,
@@ -363,9 +325,8 @@ static result spawn_with_stdout(buf_t *process_out) {
       NULL,
   };
 
-  res = 0;
   int pipes[2] = {0};
-  res = pipe(pipes);
+  int res = pipe(pipes);
   if (res < 0) {
     result err = error_from_errno();
     TELEMETRY_INCR("inject.error", "reason:proces_pipe_creation_failed");
@@ -540,6 +501,28 @@ static int injection_safe() {
   return 1;
 }
 
+static const language_operations *detect_language(char *version, size_t version_len) {
+  const language_operations *language = language_detect();
+
+  if (!language) {
+    DD_LOG_ERROR("failed to detect language");
+    return NULL;
+  }
+
+  DD_LOG_DEBUG("detected language: %s", language->codename);
+  if (language->get_version_string(version, version_len)) {
+    DD_LOG_DEBUG("detected language version: %s", version);
+  }
+
+  if (write_data_to_memfd(MEMFD_LANGUAGE_DETECT_FILENAME, language->codename) < 0) {
+    DD_LOG_WARNING("failed to write language to memfd");
+  } else {
+    DD_LOG_DEBUG("wrote language to memfd file");
+  }
+
+  return language;
+}
+
 static void __attribute__((constructor)) init_datadog(void) {
   runtime_id_init();
   config_init();
@@ -585,13 +568,18 @@ static void __attribute__((constructor)) init_datadog(void) {
     return;
   }
 
+  // Language detection
+  char version[sizeof(VERSION_STRING_PATTERN)] = {0};
+  const language_operations *language = detect_language(version, sizeof(version));
+
+  // Spawn the inject process
   char processing_out_buf[PROCESSING_OUT_BUF_SIZE] = {0};
   buf_t processing_out = {
       .data = processing_out_buf,
       .len = PROCESSING_OUT_BUF_SIZE,
   };
 
-  res = spawn_with_stdout(&processing_out);
+  res = spawn_with_stdout(&processing_out, language ? language->codename : "", version);
   if (is_error(res)) {
     DD_LOG_ERROR("error while running inject process: %s", res.msg ? res.msg : "error is missing");
     goto cleanup;

@@ -18,7 +18,7 @@ def dotnet_build_artifacts(artifacts, sdk_ver):
         RUN dotnet new console --no-restore --output /{artifact["bin"]}-{libc}
         RUN echo "TARGETPLATFORM: '$TARGETPLATFORM'"
         # On the 3.1 dotnet sdk compalins:
-        # error NETSDK1097: It is not supported to publish an application to a single-file without specifying a RuntimeIdentifier. You must either specify a RuntimeIdentifier or set PublishSingleFile to false. 
+        # error NETSDK1097: It is not supported to publish an application to a single-file without specifying a RuntimeIdentifier. You must either specify a RuntimeIdentifier or set PublishSingleFile to false.
         # The cut,sed recipe is to get the second part of the target platform (linux/<arch>)
         RUN dotnet publish --force -c Release {artifact["extra_params"]} -o ./ -r linux-{libc + "-" if "musl" in libc else ""}`echo $TARGETPLATFORM | cut -d "/" -f 2 | sed 's/amd64/x64/g'`
         """
@@ -82,7 +82,7 @@ RUN mkdir -p /etc/datadog-agent/inject
 # Enable the profiler, which is used as a proxy for whether LD_PRELOAD is set correctly
 ENV DD_PROFILING_ENABLED=true
 {runtime_cmds}
-    
+
 COPY --from=build-env /out /out
 """
 
@@ -298,4 +298,4 @@ def test_dotnet_detection(
             f"cat /etc/os-release ; export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; export DD_APM_INSTRUMENTATION_DEBUG=true; /{artifact['bin']}-{libc}/{artifact['bin']}-{libc}; dotnet -version",
         ]
     )
-    assert stderr.count("Detected languge: dotnet") == 2
+    assert stderr.count("detected language: dotnet") == 2

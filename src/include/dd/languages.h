@@ -67,3 +67,5 @@ typedef struct language_operations {
   const char *codename;  // Static string containing the language name: "jvm",
                          // "php", "nodejs", "dotnet", "python"
 } language_operations;
+
+const language_operations *language_detect(void);
