@@ -554,7 +554,12 @@ static void __attribute__((constructor)) init_datadog(void) {
     goto cleanup;
   }
 
-  record_metadata();
+  // Language detection
+  char version[sizeof(VERSION_STRING_PATTERN)] = {0};
+  const language_operations *language = detect_language(version, sizeof(version));
+
+  // Record metadata
+  record_metadata(language ? language->codename : "", version);
 
   // If we have to re-execute with execv, then we set this variable
   // to the pid of the current process. Check here to avoid recursion
@@ -567,10 +572,6 @@ static void __attribute__((constructor)) init_datadog(void) {
     unsetenv(DD_FORCE_EXECV_ENVAR);
     return;
   }
-
-  // Language detection
-  char version[sizeof(VERSION_STRING_PATTERN)] = {0};
-  const language_operations *language = detect_language(version, sizeof(version));
 
   // Spawn the inject process
   char processing_out_buf[PROCESSING_OUT_BUF_SIZE] = {0};
