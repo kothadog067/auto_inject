@@ -14,9 +14,6 @@ build-go:
 
 build: build-container build-c build-go
 
-shell:
-	DOCKER_EXTRA_OPTS=-i; $(DOCKER_RUN_I) sh
-
 test-c: build-container
 	$(DOCKER_RUN) make -C src test
 
@@ -49,7 +46,7 @@ fmt-check-c:
 
 fmt-check-go:
 	$(DOCKER_RUN) make -C preload_go fmt-check
-	
+
 fmt-check-python:
 	$(DOCKER_RUN) ruff format --check .
 	$(DOCKER_RUN) ruff check .
@@ -67,7 +64,3 @@ release-notes:
 	$$(`git config core.editor` $$file_path) && \
 	echo "Generated release notesddd file: $$file_path";
 
-build-container:
-ifeq ($(IN_DOCKER),false)
-	docker build -t $(DOCKER_IMAGE) -f ./.gitlab/Dockerfile .
-endif

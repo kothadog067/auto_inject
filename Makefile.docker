@@ -5,29 +5,46 @@ IN_DOCKER ?= $(shell if [ -f /.dockerenv ] || \
 
 # you can override these (these should also be moved to a seperate file)
 DOCKER_PLATFORM	  := linux/$(shell uname -m | sed "s/x86_64/amd64/g" | sed "s/aarch64/arm64/g")
-DOCKER_TAG		  := 1
-DOCKER_IMAGE      := injector-build-container:$(DOCKER_TAG)
-DOCKER_CONTAINER  := run --rm -t --platform $(DOCKER_PLATFORM) --hostname "test-hostname"
-DOCKER_WORKDIR    := -v $(CURDIR):/work -w /work
-DOCKER_EXTRA_OPTS :=
-DOCKER_ENVARS     := -e INSTALL_PATH=$$INSTALL_PATH -e INJECT_VERSION=$$INJECT_VERSION
+DOCKER_IMAGE	:= injector-build-container:1
+DEV_IMAGE	:= dev-$(DOCKER_IMAGE)
+
+
+# Mount the root repository directory as /work in the container
+DOCKER_WORKDIR	:= -v $(CURDIR):/work -w /work
+# Set INSTALL_PATH and INJECT_VERSION environment variables so that the injector knows the right paths
+DOCKER_ENVARS	:= -e INSTALL_PATH=$$INSTALL_PATH -e INJECT_VERSION=$$INJECT_VERSION
+
+# If running on Linux, set user and group IDs to match the host user so that files created in the container don't have a different owner on the host.
+# Also set GOPATH and GOCACHE to cache dependencies and build artifacts
 ifeq ($(shell uname -s),Linux)
   DOCKER_EXTRA_OS := --user "$(shell id -u):$(shell id -g)" -e GOPATH=/work/.docker/go/path -e GOCACHE=/work/.docker/go/cache
 else
   DOCKER_EXTRA_OS :=
 endif
-DOCKER_CMD		  := $(DOCKER_EXTRA_OS) $(DOCKER_WORKDIR) $(DOCKER_EXTRA_OPTS) $(DOCKER_ENVARS) $(DOCKER_IMAGE)
+DOCKER_ARGS	:= $(DOCKER_EXTRA_OS) $(DOCKER_WORKDIR) $(DOCKER_ENVARS)
 
 ifeq ($(IN_DOCKER),false)
-DOCKER_RUN        := docker $(DOCKER_CONTAINER) $(DOCKER_CMD)
-DOCKER_RUN_I	  := docker $(DOCKER_CONTAINER) -i $(DOCKER_CMD)
+DOCKER_RUN	:= docker run --rm -t --platform $(DOCKER_PLATFORM) --hostname "test-hostname" $(DOCKER_ARGS) $(DOCKER_IMAGE)
+DOCKER_RUN_I	:= docker run --rm -ti --platform $(DOCKER_PLATFORM) --hostname "test-hostname" $(DOCKER_ARGS) $(DOCKER_IMAGE)
+DOCKER_RUN_DEV	:= docker run --rm -ti --cap-add=SYS_PTRACE --security-opt seccomp=unconfined --platform $(DOCKER_PLATFORM) --hostname "test-hostname" $(DOCKER_ARGS) $(DEV_IMAGE)
 else
-DOCKER_RUN		  :=
-DOCKER_RUN_I	  :=
+DOCKER_RUN		:=
+DOCKER_RUN_I		:=
+DOCKER_RUN_DEV		:=
 endif
 
 .PHONY: check_docker
 all: check_docker
+
+build-container:
+ifeq ($(IN_DOCKER),false)
+	docker build -t $(DOCKER_IMAGE) -f ./.gitlab/Dockerfile .
+endif
+
+dev-container: build-container
+ifeq ($(IN_DOCKER),false)
+	docker build -t dev-$(DOCKER_IMAGE) -f ./.gitlab/Dockerfile.dev .
+endif
 
 check_docker:
 ifeq ($(IN_DOCKER),false)
@@ -43,3 +60,7 @@ docker-run:
 
 %:
 	@:
+
+
+shell: dev-container
+	$(DOCKER_RUN_DEV) bash

@@ -1,0 +1,4 @@
+FROM injector-build-container:1
+
+RUN apk update && apk add gdb valgrind
+
