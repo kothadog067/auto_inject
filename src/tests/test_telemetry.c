@@ -83,8 +83,8 @@ UTEST(telemetry, counter) {
         "        \"kernel_name\": \"%s\",\n"
         "        \"kernel_release\": \"%s\",\n"
         "        \"kernel_version\": \"%s\",\n"
-        "        \"os\": \"Alpine Linux\",\n"
-        "        \"os_version\": \"3.%s\"\n"
+        "        \"os\": \"%s\",\n"
+        "        \"os_version\": \"%s\"\n"
         "    }\n"
         "}\n";
 
@@ -154,8 +154,8 @@ UTEST(telemetry, distribution) {
         "        \"kernel_name\": \"%s\",\n"
         "        \"kernel_release\": \"%s\",\n"
         "        \"kernel_version\": \"%s\",\n"
-        "        \"os\": \"Alpine Linux\",\n"
-        "        \"os_version\": \"3.%s\"\n"
+        "        \"os\": \"%s\",\n"
+        "        \"os_version\": \"%s\"\n"
         "    }\n"
         "}\n";
 

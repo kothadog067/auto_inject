@@ -60,7 +60,7 @@ char *read_file_to_string(const char *path) {
 static char last_syslog_buf[1024] = {0};
 static int last_syslog_priority = -1;
 
-void syslog(int priority, const char *fmt, ...) __attribute__((format(gnu_printf, 2, 3)));
+void syslog(int priority, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 void syslog(int priority, const char *fmt, ...) {
   va_list args;
   va_start(args, fmt);

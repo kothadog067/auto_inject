@@ -161,6 +161,8 @@ func dotNetCoreIsSupportedEnvironment(env DotNetCoreEnvironmentInfo) (bool, erro
 				return true, nil
 			}
 		}
+	} else if env.Libc == "darwin" {
+		return false, nil // TODO -- is this supported?
 	} else {
 		if env.Arch == "x64" || env.Arch == "arm64" {
 			// linux-x64, linux-arm64
@@ -191,7 +193,7 @@ func dotNetCoreCLRProfilerPath(env DotNetCoreEnvironmentInfo) (string, error) {
 
 	if userArchSpecificFolder {
 		subDir := env.OS
-		if env.Libc == "musl" {
+		if env.Libc != "glibc" {
 			subDir += "-" + env.Libc
 		}
 		subDir += "-" + env.Arch
@@ -227,6 +229,8 @@ func (d *DotNet) LanguageSupport(pi inject.Process) ([]env.Var, error) {
 	libc := "glibc"
 	if pi.Libc.IsMusl() {
 		libc = "musl"
+	} else if pi.Libc.IsDarwin() {
+		libc = "darwin"
 	}
 
 	// "Fix" for mapping GOARCH to .NET arch

@@ -41,11 +41,14 @@ CFLAGS = \
 	-I$(LIBS_BASE_PATH)/include/ \
 	-L$(LIBS_BASE_PATH)/lib/
 
-DEPFLAGS = -lcurl -lmjson -luuid 
+DEPFLAGS = -lcurl -lmjson
+ifeq ($(UNAME_S),Linux)
+	DEPFLAGS += -luuid
+endif
 # DEPFILES = $(shell find $(LIBS_BASE_PATH)/lib/ -type f)
 
 ifeq ($(UNAME_S),Darwin)
-CFLAGS += -undefined dynamic_lookup
+CFLAGS += -undefined dynamic_lookup -I/usr/local/include -L/usr/local/lib
 endif
 
 TESTS_SRC = $(shell find ./tests -type f -name '*.c')
@@ -85,12 +88,26 @@ diagnostics:
 	@echo "[i] INJECT_VERSION: $(INJECT_VERSION)"
 	@echo "[i] INSTALL_PATH: $(INSTALL_PATH)"
 	@echo "[i] C_BUILD_OPTIONS: $(C_BUILD_OPTIONS)"
+ifeq ($(UNAME_S),Darwin)
+	@if [ -f /usr/local/include/mjson.h ]; then \
+		echo "[i] Found mjson.h at /usr/local/include/mjson.h"; \
+	else \
+		echo "$(RED)[!] mjson.h not found at /usr/local/include/mjson.h$(NC)"; \
+	fi
+	@if [ -f /usr/local/lib/libmjson.a ]; then \
+		echo "[i] Found libmjson.a at /usr/local/lib/libmjson.a"; \
+	else \
+		echo "$(RED)[!] libmjson.a not found at /usr/local/lib/libmjson.a$(NC)"; \
+	fi
+endif
 
 build: $(LIB_SRC) $(LIB_ENTRYPOINT) diagnostics
 	@echo ""
-	@echo -n "[i] compiling into $(SO_FILENAME): "
+	@echo "[i] compiling into $(SO_FILENAME): "
 	@gcc -shared -o $(SO_FILENAME) $(filter-out $(PHONY_TARGETS), $^) $(CFLAGS) $(DEPFLAGS) $(C_BUILD_OPTIONS)
+ifeq ($(UNAME_S),Linux)
 	@patchelf --replace-needed $$(ldd "$(SO_FILENAME)" | grep -o 'libc\.musl-[^ ]*') $(LIBC) $(SO_FILENAME)
+endif
 	@echo ${GREEN}DONE$(NC)
 ifneq ($(OUT_DIR),)
 	@mkdir -p $(OUT_DIR)

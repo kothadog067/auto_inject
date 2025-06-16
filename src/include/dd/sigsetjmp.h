@@ -1,5 +1,6 @@
 #pragma once
 
+#ifndef __APPLE__
 // workaround for glibc missing sigsetjmp but musl does
 // https://stackoverflow.com/a/15310563/29147358
 #include <setjmp.h>
@@ -16,3 +17,4 @@ int sigsetjmp(jmp_buf env, int savemask) {
   (void)savemask;
   return setjmp(env);
 }
+#endif

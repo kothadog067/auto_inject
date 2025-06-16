@@ -1,6 +1,9 @@
 // need to add copyright header!
 #define _GNU_SOURCE
+#ifndef __APPLE__
 #include <link.h>
+#endif
+
 
 #include <assert.h>
 #include <stdio.h>
@@ -23,6 +26,7 @@ typedef struct dotnet_signature {
 
 dotnet_signature_t *dotnet_signature;
 
+#ifndef __APPLE__
 static int find_signature_in_buffer(void *buffer, size_t buffer_len) {
   dotnet_signature =
       memmem(buffer, buffer_len, &bundleHeaderPlaceholder, sizeof(bundleHeaderPlaceholder));
@@ -58,21 +62,30 @@ int sections_cb(
   }
   return DL_ITERATE_PHDR_STOP;
 }
+#endif
 
+#ifndef __APPLE__
 static int find_signature_in_data_sections() {
-  int result;
-  dl_iterate_phdr(sections_cb, &result);
-  return result;
+    int result = 0;
+    dl_iterate_phdr(sections_cb, &result);
+    return result;
 }
+#endif
 
 /**
  * @brief Try to exploit the linker\loader to find a symbol that is
  * 'unique[ish]' to dotnet
  */
 inline int dotnet_match() {
+  #ifndef __APPLE__
   return find_signature_in_data_sections();
+  #else
+  return 0; // On Apple platforms, we don't have a reliable way to find the signature without additional libraries or tools.
+  #endif
 }
 
+
+#ifndef __APPLE__
 inline int dotnet_get_version(__attribute__((unused)) semver_t *dotnet_version_out) {
   if (!dotnet_version_out) {
     return 0;
@@ -101,6 +114,26 @@ int dotnet_get_version_string(char *out, size_t out_max_len) {
 
   return semver_to_string(out, out_max_len, &dotnet_version);
 }
+# else
+inline int dotnet_get_version(__attribute__((unused)) semver_t *dotnet_version_out) {
+  if (!dotnet_version_out) {
+    return 0;
+  }
+
+  INIT_VERSION_TO_ZERO(dotnet_version_out);
+  return 0; // On Apple platforms, we don't have a reliable way to get the version.
+}
+
+int dotnet_get_version_string(char *out, size_t out_max_len) {
+  semver_t dotnet_version;
+
+  if (out_max_len < 1 || !out || !dotnet_get_version(&dotnet_version)) {
+    return 0;
+  }
+
+  return semver_to_string(out, out_max_len, &dotnet_version);
+}
+#endif
 
 language_operations const dotnet_operations = {
     .codename = "dotnet",

@@ -18,10 +18,10 @@
  *  * @name Logging Macros
  * @{
  */
-#define DD_LOG_ERROR(fmt, ...) __LOG_INTERNAL(LOG_ERR, fmt, ##__VA_ARGS__)
-#define DD_LOG_WARNING(fmt, ...) __LOG_INTERNAL(LOG_WARNING, fmt, ##__VA_ARGS__)
-#define DD_LOG_INFO(fmt, ...) __LOG_INTERNAL(LOG_INFO, fmt, ##__VA_ARGS__)
-#define DD_LOG_DEBUG(fmt, ...) __LOG_INTERNAL(LOG_DEBUG, fmt, ##__VA_ARGS__)
+#define DD_LOG_ERROR(fmt, ...) __LOG_INTERNAL(LOG_ERR, fmt __VA_OPT__(,) __VA_ARGS__)
+#define DD_LOG_WARNING(fmt, ...) __LOG_INTERNAL(LOG_WARNING, fmt __VA_OPT__(,) __VA_ARGS__)
+#define DD_LOG_INFO(fmt, ...) __LOG_INTERNAL(LOG_INFO, fmt __VA_OPT__(,) __VA_ARGS__)
+#define DD_LOG_DEBUG(fmt, ...) __LOG_INTERNAL(LOG_DEBUG, fmt __VA_OPT__(,) __VA_ARGS__)
 /*
  * @}
  */

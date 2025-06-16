@@ -6,7 +6,11 @@
 // If you need to add a function here, you should have a look at this file first.
 
 #include <sys/stat.h>
+#ifdef __linux__
 #include <sys/statfs.h>
+#else
+#include <sys/mount.h>
+#endif
 #ifdef __cplusplus
 extern "C" {
 int fstat(int fd, struct stat *buf);

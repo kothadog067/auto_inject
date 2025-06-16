@@ -30,6 +30,7 @@ UTEST_F_TEARDOWN(platform) {
 
 #define TEST_HOSTNAME "test-hostname"
 
+#ifndef __APPLE__ // This test is not applicable on macOS, as sethostname is not available
 UTEST_F(platform, hostname) {
   SUPRESS_UNUSED_WARNING();
   int res = sethostname(TEST_HOSTNAME, sizeof(TEST_HOSTNAME));
@@ -41,6 +42,7 @@ UTEST_F(platform, hostname) {
   ASSERT_TRUE(hostname != NULL);
   ASSERT_STREQ(TEST_HOSTNAME, hostname);
 }
+#endif
 
 UTEST_F(platform, os_infos) {
   SUPRESS_UNUSED_WARNING();
@@ -103,7 +105,9 @@ UTEST_F(platform, kernel_infos) {
   platform_init();
   const char *kernel_name = platform_kernel_name();
   ASSERT_TRUE(kernel_name != NULL);
-  ASSERT_STREQ("Linux", kernel_name);
+  const char *expected_kernel_name = platform_kernel_name();
+  // Accept both "Linux" and "Darwin" as valid kernel names
+  ASSERT_TRUE(strcmp(expected_kernel_name, "Linux") == 0 || strcmp(expected_kernel_name, "Darwin") == 0);
 
   const char *kernel_release = platform_kernel_release();
   ASSERT_TRUE(kernel_release != NULL);

@@ -17,7 +17,13 @@
 #define ETC_OS_RELEASE_MAX_SIZE 4096
 
 static const char *OS_RELEASE_FILE = "/etc/os-release";
+
+#if defined(__linux__)
 static const char *MUSL_LIBC = "musl";
+#endif
+#if defined(__APPLE__)
+static const char *DARWIN_LIBC = "darwin";
+#endif
 
 typedef struct {
   char hostname[_POSIX_HOST_NAME_MAX];
@@ -54,13 +60,18 @@ const char *platform_architecture() {
 }
 
 static void set_libc() {
+#if defined(__linux__)
   if (confstr(_CS_GNU_LIBC_VERSION, plat.libc_version, sizeof(plat.libc_version)) > 0) {
     plat.libc = LIBC_GLIBC;
     return;
   }
-
   plat.libc = LIBC_MUSL;
   strncpy(plat.libc_version, MUSL_LIBC, sizeof(plat.libc_version));
+#elif defined(__APPLE__)
+  plat.libc = LIBC_APPLE;
+  strncpy(plat.libc_version, DARWIN_LIBC, sizeof(plat.libc_version));
+#endif
+
 }
 
 platform_libc_flavor platform_libc() {

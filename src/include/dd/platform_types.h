@@ -7,9 +7,10 @@
  * currently supported libc flavors are:
  * - GNU libc (LIBC_GLIBC)
  * - musl (LIBC_MUSL)
+ * - Darwin libc (LIBC_DARWIN)
  *
  */
-typedef enum { LIBC_GLIBC, LIBC_MUSL } platform_libc_flavor;
+typedef enum { LIBC_GLIBC, LIBC_MUSL, LIBC_APPLE } platform_libc_flavor;
 
 /**
  * @brief defines an enum value for the different supported injection platforms.
