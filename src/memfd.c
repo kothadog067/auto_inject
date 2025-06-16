@@ -42,15 +42,15 @@
 #endif
 
 EXTERN_WEAK int memfd_create(const char *name, unsigned int flags) {
-  #ifdef __APPLE__
-    (void)name;
-    (void)flags;
-    // memfd_create is not supported on Apple platforms
-    return -1;
-  #else
-    // to support old libc versions that does not implement the memfd_create syscall wrapper
-    return (int)(syscall(SYS_memfd_create, name, flags));
-  #endif
+#ifdef __APPLE__
+  (void)name;
+  (void)flags;
+  // memfd_create is not supported on Apple platforms
+  return -1;
+#else
+  // to support old libc versions that does not implement the memfd_create syscall wrapper
+  return (int)(syscall(SYS_memfd_create, name, flags));
+#endif
 }
 
 int write_data_to_memfd(const char *memfd_file_name, const char *data) {

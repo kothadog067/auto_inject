@@ -71,7 +71,6 @@ static void set_libc() {
   plat.libc = LIBC_APPLE;
   strncpy(plat.libc_version, DARWIN_LIBC, sizeof(plat.libc_version));
 #endif
-
 }
 
 platform_libc_flavor platform_libc() {

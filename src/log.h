@@ -13,7 +13,7 @@
  */
 #define __LOG_EMIT_SYSLOG(level, fmt, ...)                                                         \
   do {                                                                                             \
-    syslog(level, fmt __VA_OPT__(,) __VA_ARGS__);                                                 \
+    syslog(level, fmt __VA_OPT__(, ) __VA_ARGS__);                                                 \
   } while (0)
 
 /**
@@ -37,7 +37,7 @@
         stream, "<%s>%lu %s %s[%d]: [%s:%d] ", log_level_to_string(level), time(NULL),             \
         platform_hostname(), config_log_syslog_ident(), getpid(), file, line                       \
     );                                                                                             \
-    fprintf(stream, fmt __VA_OPT__(, )__VA_ARGS__);                                                \
+    fprintf(stream, fmt __VA_OPT__(, ) __VA_ARGS__);                                               \
     fputc('\n', stream);                                                                           \
   } while (0)
 
@@ -59,10 +59,10 @@
   do {                                                                                             \
     if ((lvl) <= config_log_level()) {                                                             \
       if (config_log_sinks() & LOG_SINK_STDERR)                                                    \
-        __LOG_EMIT_STREAM(stderr, lvl, __FILE__, __LINE__, fmt __VA_OPT__(,) __VA_ARGS__);                      \
+        __LOG_EMIT_STREAM(stderr, lvl, __FILE__, __LINE__, fmt __VA_OPT__(, ) __VA_ARGS__);        \
       if (config_log_sinks() & LOG_SINK_STDOUT)                                                    \
-        __LOG_EMIT_STREAM(stdout, lvl, __FILE__, __LINE__, fmt __VA_OPT__(,) __VA_ARGS__);                      \
+        __LOG_EMIT_STREAM(stdout, lvl, __FILE__, __LINE__, fmt __VA_OPT__(, ) __VA_ARGS__);        \
       if (config_log_sinks() & LOG_SINK_SYSLOG)                                                    \
-        __LOG_EMIT_SYSLOG(lvl, fmt __VA_OPT__(,) __VA_ARGS__);                                                  \
+        __LOG_EMIT_SYSLOG(lvl, fmt __VA_OPT__(, ) __VA_ARGS__);                                    \
     }                                                                                              \
   } while (0)

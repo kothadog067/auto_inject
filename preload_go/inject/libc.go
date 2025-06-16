@@ -7,13 +7,14 @@ import (
 )
 
 func LibCFromString(libcVersion string) LibC {
-	if libcVersion == "musl" {
+	switch libcVersion {
+	case "musl":
 		return LibC("musl:")
-	} else if libcVersion == "darwin" {
+	case "darwin":
 		return LibC("darwin:")
+	default:
+		return LibC(strings.Replace(libcVersion, " ", ":", 1))
 	}
-
-	return LibC(strings.Replace(libcVersion, " ", ":", 1))
 }
 
 type LibC string

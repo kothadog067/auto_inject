@@ -4,7 +4,6 @@
 #include <link.h>
 #endif
 
-
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -66,9 +65,9 @@ int sections_cb(
 
 #ifndef __APPLE__
 static int find_signature_in_data_sections() {
-    int result = 0;
-    dl_iterate_phdr(sections_cb, &result);
-    return result;
+  int result = 0;
+  dl_iterate_phdr(sections_cb, &result);
+  return result;
 }
 #endif
 
@@ -77,13 +76,13 @@ static int find_signature_in_data_sections() {
  * 'unique[ish]' to dotnet
  */
 inline int dotnet_match() {
-  #ifndef __APPLE__
+#ifndef __APPLE__
   return find_signature_in_data_sections();
-  #else
-  return 0; // On Apple platforms, we don't have a reliable way to find the signature without additional libraries or tools.
-  #endif
+#else
+  return 0;  // On Apple platforms, we don't have a reliable way to find the signature without
+             // additional libraries or tools.
+#endif
 }
-
 
 #ifndef __APPLE__
 inline int dotnet_get_version(__attribute__((unused)) semver_t *dotnet_version_out) {
@@ -114,14 +113,14 @@ int dotnet_get_version_string(char *out, size_t out_max_len) {
 
   return semver_to_string(out, out_max_len, &dotnet_version);
 }
-# else
+#else
 inline int dotnet_get_version(__attribute__((unused)) semver_t *dotnet_version_out) {
   if (!dotnet_version_out) {
     return 0;
   }
 
   INIT_VERSION_TO_ZERO(dotnet_version_out);
-  return 0; // On Apple platforms, we don't have a reliable way to get the version.
+  return 0;  // On Apple platforms, we don't have a reliable way to get the version.
 }
 
 int dotnet_get_version_string(char *out, size_t out_max_len) {

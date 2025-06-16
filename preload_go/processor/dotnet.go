@@ -147,7 +147,8 @@ func dotNetCoreIsSupportedEnvironment(env DotNetCoreEnvironmentInfo) (bool, erro
 		return false, errors.New("unsupported .NET platform")
 	}
 
-	if env.Libc == "musl" {
+	switch env.Libc {
+	case "musl":
 		switch env.Arch {
 		case "x64":
 			// linux-musl-x64
@@ -161,9 +162,9 @@ func dotNetCoreIsSupportedEnvironment(env DotNetCoreEnvironmentInfo) (bool, erro
 				return true, nil
 			}
 		}
-	} else if env.Libc == "darwin" {
+	case "darwin":
 		return false, nil // TODO -- is this supported?
-	} else {
+	default:
 		if env.Arch == "x64" || env.Arch == "arm64" {
 			// linux-x64, linux-arm64
 			return true, nil
