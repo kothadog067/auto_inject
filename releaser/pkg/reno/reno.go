@@ -73,6 +73,8 @@ func formatChangelog(changelog string, version string) (string, error) {
 	changelog = strings.ReplaceAll(changelog, "### New Features", "### ✨ New Features")
 	changelog = strings.ReplaceAll(changelog, "### Bug Fixes", "### 🐛 Bug Fixes")
 	changelog = strings.ReplaceAll(changelog, "### Improvements", "### 🔧 Improvements")
+	changelog = strings.ReplaceAll(changelog, "### Deprecation Notes", "### ⏳ Deprecation Notes")
+	changelog = strings.ReplaceAll(changelog, "### Security Issues", "### 🛡️ Security Issues")
 
 	// Cleanup
 	changelog = strings.ReplaceAll(changelog, "\n\n<!-- end list -->\n\n", "\n")
