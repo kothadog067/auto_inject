@@ -59,15 +59,17 @@ calculate-version:
     paths:
       - version
 
-build-library:
+build-library-linux:
   stage: build
   needs: [calculate-version, build-ci-image]
   parallel:
     matrix:
       - ARCH: amd64
         IMAGE: [rpm-x64]
+        OS: linux
       - ARCH: arm64
         IMAGE: [rpm-arm64]
+        OS: linux
   image: $CI_DOCKER_IMAGE_BASE/$IMAGE:$DOCKERFILE_HASH
   tags: ["arch:$ARCH"]
   variables:
@@ -75,19 +77,74 @@ build-library:
   script:
     - export INJECT_VERSION=$(<version)
     - make
-    - mkdir -p $ARCH/preload_go
-    - cp preload_go/bin/process $ARCH/preload_go/
-    - cp preload_go/bin/auto_inject_runc $ARCH/preload_go/
-    - cp src/*.so $ARCH/preload_go/
+    - mkdir -p ${OS}_${ARCH}/preload_go
+    - cp preload_go/bin/process ${OS}_${ARCH}/preload_go/
+    - cp preload_go/bin/auto_inject_runc ${OS}_${ARCH}/preload_go/
+    - cp src/*.so ${OS}_${ARCH}/preload_go/
   artifacts:
     paths:
-      - $ARCH/preload_go/*.so
-      - $ARCH/preload_go/process
-      - $ARCH/preload_go/auto_inject_runc
+      - ${OS}_${ARCH}/preload_go/*.so
+      - ${OS}_${ARCH}/preload_go/process
+      - ${OS}_${ARCH}/preload_go/auto_inject_runc
+
+build-library-macos:
+  stage: build
+  tags:
+    - macos:sonoma
+  needs: [calculate-version]
+  parallel:
+    matrix:
+      - ARCH: arm64
+        OS: darwin
+  variables:
+    FF_KUBERNETES_HONOR_ENTRYPOINT: 1
+  before_script:
+    # Get brew's gcc-14 and make it the main gcc
+    - brew install gcc
+    - mkdir -p $HOME/bin
+    - ln -s $(which gcc-14) $HOME/bin/gcc
+    - export PATH="$HOME/bin:$PATH"
+    # Get mjson
+    - wget https://github.com/cesanta/mjson/archive/refs/tags/1.2.7.tar.gz
+    - tar -xvf 1.2.7.tar.gz
+    - cd mjson-1.2.7/src
+    - gcc -c mjson.c -o mjson.o -std=c99 -fPIC -O0 -include alloca.h -fvisibility=hidden
+    - ar rcs libmjson.a mjson.o
+    - sudo mkdir -p /usr/local/lib/
+    - sudo cp libmjson.a /usr/local/lib/
+    - sudo mkdir -p /usr/local/include/
+    - sudo cp mjson.h /usr/local/include/
+    # Get Go tools
+    - go install github.com/matryer/moq@latest
+    - go install golang.org/x/tools/cmd/goimports@latest
+    - export PATH=${PATH}:`go env GOPATH`/bin
+    - which moq
+    - cd ../..
+  script:
+    - export PATH="$HOME/bin:$PATH"
+    - export PATH=${PATH}:`go env GOPATH`/bin
+    - export INJECT_VERSION=$(<version)
+    - make
+    - mkdir -p ${OS}_${ARCH}/preload_go
+    - cp preload_go/bin/process ${OS}_${ARCH}/preload_go/
+    - cp preload_go/bin/auto_inject_runc ${OS}_${ARCH}/preload_go/
+    - cp src/*.so ${OS}_${ARCH}/preload_go/
+  artifacts:
+    paths:
+      - ${OS}_${ARCH}/preload_go/*.so
+      - ${OS}_${ARCH}/preload_go/process
+      - ${OS}_${ARCH}/preload_go/auto_inject_runc
 
 package-oci:
+  parallel:
+    matrix:
+      - OS: [ linux, windows ]
+        ARCH: [ amd64, arm64 ]
+      - OS: [ darwin ]
+        ARCH: [ arm64 ]
   needs:
-    - build-library
+    - build-library-linux
+    - build-library-macos
     - calculate-version
 
 # Override the one pipeline job to change the Dockerfile & build tag

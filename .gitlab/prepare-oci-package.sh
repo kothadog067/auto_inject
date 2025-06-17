@@ -7,8 +7,8 @@ if [ -z "${ARCH}" ]; then
   exit 1
 fi
 
-if [ "$OS" != "linux" ]; then
-  echo "Only linux packages are supported. Exiting"
+if [ "$OS" != "linux" ] && [ "$OS" != "darwin" ]; then
+  echo "Only linux or darwin packages are supported. Exiting"
   exit 0
 fi
 
@@ -29,7 +29,7 @@ mkdir -p sources/inject
 mkdir -p sources/inject/run # Empty run dir, used for sockets
 
 cp ../version sources/
-cp ../$ARCH/preload_go/auto_inject_runc sources/inject/auto_inject_runc
-cp ../$ARCH/preload_go/launcher.preload.so sources/inject/launcher.preload.so
-cp ../$ARCH/preload_go/process sources/inject/process
+cp "../${OS}_${ARCH}/preload_go/auto_inject_runc" sources/inject/auto_inject_runc
+cp "../${OS}_${ARCH}/preload_go/launcher.preload.so" sources/inject/launcher.preload.so
+cp "../${OS}_${ARCH}/preload_go/process" sources/inject/process
 cp generated/ld.so.preload sources/inject/ld.so.preload
