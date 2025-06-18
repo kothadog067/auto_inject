@@ -1,0 +1,4 @@
+---
+fixes:
+  - |
+    Fix out-of-bounds access in parse_semver_string

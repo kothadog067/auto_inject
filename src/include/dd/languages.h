@@ -31,10 +31,17 @@ static inline void strncpy_s(char *dst, const char *src, size_t n) {
 // TODO(@natipirati): add a global logger and track errors!
 #define get_next_ver(ver_pos, char_ptr)                                                            \
   do {                                                                                             \
+    if (*char_ptr == '\0') {                                                                       \
+      ver_pos = 0;                                                                                 \
+      break;                                                                                       \
+    }                                                                                              \
     errno = 0;                                                                                     \
     ver_pos = strtol(char_ptr, (char **)&char_ptr, SEMVER_NUM_BASE);                               \
-    if (!char_ptr++ || errno) {                                                                    \
+    if (errno) {                                                                                   \
       return 0;                                                                                    \
+    }                                                                                              \
+    if (*char_ptr == '.') {                                                                        \
+      char_ptr++;                                                                                  \
     }                                                                                              \
   } while (0)
 
