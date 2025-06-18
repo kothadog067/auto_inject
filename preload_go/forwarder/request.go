@@ -81,7 +81,7 @@ func (payload *LibraryEntryPointTelemetry) encrichResult() {
 
 		if strings.HasPrefix(point.Name, ErrorMetricPrefix) {
 			payload.Metadata.Result = message.ResultError
-			rawReason := reasonFromTags(point.Tags)
+			rawReason := reasonFromTags(message.ResultError, point.Tags)
 			payload.Metadata.ResultClass = formatResultClass(rawReason)
 			payload.Metadata.ResultReason = formatReason(rawReason)
 			return
@@ -89,7 +89,7 @@ func (payload *LibraryEntryPointTelemetry) encrichResult() {
 
 		if strings.HasPrefix(point.Name, AbortMetricPrefix) {
 			payload.Metadata.Result = message.ResultAbort
-			rawReason := reasonFromTags(point.Tags)
+			rawReason := reasonFromTags(message.ResultAbort, point.Tags)
 			payload.Metadata.ResultClass = formatResultClass(rawReason)
 			payload.Metadata.ResultReason = formatReason(rawReason)
 			return
@@ -102,13 +102,17 @@ func (payload *LibraryEntryPointTelemetry) encrichResult() {
 	payload.Metadata.ResultReason = "the forwarder was not provided with a result and was unable to determine the result from metrics"
 }
 
-func reasonFromTags(tags []string) string {
+func reasonFromTags(result message.Result, tags []string) string {
 	for _, tag := range tags {
-		if strings.HasPrefix(tag, "reason:") {
-			return strings.TrimPrefix(tag, "reason:")
-		}
-		if strings.HasPrefix(tag, "error_type:") {
-			return strings.TrimPrefix(tag, "error_type:")
+		switch result {
+		case message.ResultError:
+			if strings.HasPrefix(tag, "error_type:") {
+				return strings.TrimPrefix(tag, "error_type:")
+			}
+		case message.ResultAbort:
+			if strings.HasPrefix(tag, "reason:") {
+				return strings.TrimPrefix(tag, "reason:")
+			}
 		}
 	}
 	return ""
