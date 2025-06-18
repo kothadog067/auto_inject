@@ -94,7 +94,10 @@ func HandleEntryPointTelemetry(logger *zap.Logger, tc telemetry.Client, args []s
 		TimestampMillis:  time.Now().UnixMilli(),
 		Language:         payload.Metadata.LanguageName,
 	}
-	tc.AddInjectionMetadata(ti, im)
+
+	if payload.Metadata.Result != message.ResultUnknown {
+		tc.AddInjectionMetadata(ti, im)
+	}
 
 	ss := make([]telemetry.Series, len(payload.Points))
 	for i, point := range payload.Points {
