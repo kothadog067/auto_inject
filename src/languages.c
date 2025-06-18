@@ -44,6 +44,10 @@ void init_language() {
   set_language_detected();
 }
 
+const language_operations *language_detected() {
+  return detected_language;
+}
+
 const char *language_name() {
   if (!detected_language) {
     return "";

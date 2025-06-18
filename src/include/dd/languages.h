@@ -76,5 +76,6 @@ typedef struct language_operations {
 } language_operations;
 
 void init_language();
+const language_operations *language_detected();
 const char *language_name();
 const char *language_version();

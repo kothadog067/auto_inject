@@ -11,6 +11,7 @@
 #include <dd/attrs.h>
 #include <dd/configuration.h>
 #include <dd/http_client.h>
+#include <dd/languages.h>
 #include <dd/log.h>
 #include <dd/platform.h>
 #include <dd/runtime_id.h>
@@ -236,6 +237,9 @@ bool telemetry_client_send(telemetry_client_t *client, dd_telemetry_metric metri
 
   combined_tags_t combined_tags = {.tags = metric.tags, .base_tags = client->base_tags};
 
+  const char *lang_name = language_detected() ? language_name() : "unknown";
+  const char *lang_version = language_detected() ? language_version() : "unknown";
+
   char content[TELEMETRY_BODY_BUF_SIZE];
   int content_len = mjson_snprintf(
       content, sizeof(content),
@@ -261,8 +265,8 @@ bool telemetry_client_send(telemetry_client_t *client, dd_telemetry_metric metri
       "    \"application\": {\n"
       "        \"service_name\": \"unknown\",\n"
       "        \"tracer_version\": \"unknown\",\n"
-      "        \"language_name\": \"unknown\",\n"
-      "        \"language_version\": \"unknown\"\n"
+      "        \"language_name\": %Q,\n"
+      "        \"language_version\": %Q\n"
       "    },\n"
       "    \"host\": {\n"
       "        \"hostname\": %Q,\n"
@@ -276,7 +280,7 @@ bool telemetry_client_send(telemetry_client_t *client, dd_telemetry_metric metri
       "}\n",
       get_runtime_id(), now, metric.name, mjson_tags_printer, combined_tags, mjson_points_printer,
       metric.points, metric.type == METRIC_TYPE_COUNTER ? "count" : "distribution", metric.common,
-      platform_hostname(), platform_architecture(), platform_kernel_name(),
+      lang_name, lang_version, platform_hostname(), platform_architecture(), platform_kernel_name(),
       platform_kernel_release(), platform_kernel_version(), platform_os_name(),
       platform_os_version()
   );
