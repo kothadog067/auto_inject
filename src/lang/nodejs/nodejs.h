@@ -4,7 +4,7 @@
 #include <dd/languages.h>
 #include <dd/version.h>
 
-int nodejs_match(void);
+int nodejs_match();
 
 int nodejs_get_version(semver_t *node_version_out);
 

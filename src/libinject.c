@@ -310,17 +310,15 @@ static inline void print_cmdline(size_t argc, char **argv) {
   }
 }
 
-#define VERSION_STRING_PATTERN "MMM.bbb.ppp"
-
-static result spawn_with_stdout(buf_t *process_out, const char *language, const char *version) {
+static result spawn_with_stdout(buf_t *process_out) {
   char *path = (char *)PROCESS_PATH;
 
   char *args[] = {
       path,
       (char *)INJECT_PROCESS_CMD,
       (char *)platform_libc_version(),
-      (char *)language,
-      (char *)version,
+      (char *)language_name(),
+      (char *)language_version(),
       (char *)get_runtime_id(),
       NULL,
   };
@@ -501,28 +499,6 @@ static int injection_safe() {
   return 1;
 }
 
-static const language_operations *detect_language(char *version, size_t version_len) {
-  const language_operations *language = language_detect();
-
-  if (!language) {
-    DD_LOG_ERROR("failed to detect language");
-    return NULL;
-  }
-
-  DD_LOG_DEBUG("detected language: %s", language->codename);
-  if (language->get_version_string(version, version_len)) {
-    DD_LOG_DEBUG("detected language version: %s", version);
-  }
-
-  if (write_data_to_memfd(MEMFD_LANGUAGE_DETECT_FILENAME, language->codename) < 0) {
-    DD_LOG_WARNING("failed to write language to memfd");
-  } else {
-    DD_LOG_DEBUG("wrote language to memfd file");
-  }
-
-  return language;
-}
-
 static void __attribute__((constructor)) init_datadog(void) {
   runtime_id_init();
   config_init();
@@ -548,18 +524,15 @@ static void __attribute__((constructor)) init_datadog(void) {
     return;
   }
 
-  res = init_process();
-  if (is_error(res)) {
-    DD_LOG_ERROR("failed to initialize process module: %s", res.msg ? res.msg : "error is missing");
-    goto cleanup;
-  }
+  init_process();
+  init_language();
 
   // Language detection
-  char version[sizeof(VERSION_STRING_PATTERN)] = {0};
-  const language_operations *language = detect_language(version, sizeof(version));
+  DD_LOG_DEBUG("detected language: '%s'", language_name());
+  DD_LOG_DEBUG("detected language version: '%s'", language_version());
 
   // Record metadata
-  record_metadata(language ? language->codename : "", version);
+  record_metadata();
 
   // If we have to re-execute with execv, then we set this variable
   // to the pid of the current process. Check here to avoid recursion
@@ -580,7 +553,7 @@ static void __attribute__((constructor)) init_datadog(void) {
       .len = PROCESSING_OUT_BUF_SIZE,
   };
 
-  res = spawn_with_stdout(&processing_out, language ? language->codename : "", version);
+  res = spawn_with_stdout(&processing_out);
   if (is_error(res)) {
     DD_LOG_ERROR("error while running inject process: %s", res.msg ? res.msg : "error is missing");
     goto cleanup;

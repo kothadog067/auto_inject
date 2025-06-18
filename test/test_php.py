@@ -140,8 +140,8 @@ def test_php5_is_not_injected(
     pattern = f"{php_version}\\.[0-9a-z.+-]+ \\(cli\\)"
     assert re.match(pattern, stdout) is not None
 
-    assert "detected language: php" in stderr
-    assert "detected language version: 5" in stderr
+    assert "detected language: 'php'" in stderr
+    assert "detected language version: '5'" in stderr
     assert "skip injection: php5 is not supported" in stderr
 
     assert_apm_telemetry(
@@ -175,8 +175,8 @@ def test_php7_is_injected(
     pattern = f"{php_version}\\.[0-9a-z.+-]+ \\(cli\\)"
     assert re.match(pattern, stdout) is not None
 
-    assert "detected language: php" in stderr
-    assert "detected language version: 7" in stderr
+    assert "detected language: 'php'" in stderr
+    assert "detected language version: '7'" in stderr
     assert "skip injection:" not in stderr
     assert (
         "DD_LOADER_PACKAGE_PATH=/opt/datadog-packages/datadog-apm-library-php/"
@@ -213,8 +213,8 @@ def test_php8_is_injected(
     pattern = f"{php_version}\\.[0-9a-z.+-]+ \\(cli\\)"
     assert re.match(pattern, stdout) is not None
 
-    assert "detected language: php" in stderr
-    assert "detected language version: 8" in stderr
+    assert "detected language: 'php'" in stderr
+    assert "detected language version: '8'" in stderr
     assert "skip injection:" not in stderr
     assert (
         "DD_LOADER_PACKAGE_PATH=/opt/datadog-packages/datadog-apm-library-php/"
@@ -245,8 +245,8 @@ def test_php_apache(
         ]
     )
 
-    assert "detected language: php" in stderr
-    assert "detected language version: 0" in stderr
+    assert "detected language: 'php'" in stderr
+    assert "detected language version: '0'" in stderr
     assert "The process potentially uses PHP (e.g. apache2)" in stderr
     assert (
         "DD_LOADER_PACKAGE_PATH=/opt/datadog-packages/datadog-apm-library-php/"

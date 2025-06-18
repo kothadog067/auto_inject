@@ -20,7 +20,7 @@ EXTERN_WEAK void *zend_get_call_trampoline_func(void *, void *, int);
 EXTERN_WEAK void *zend_ce_stringable;
 
 // Apache
-EXTERN_WEAK const char *apr_version_string(void);
+EXTERN_WEAK const char *apr_version_string();
 
 int php_match(void) {
   return (zend_startup_module || apr_version_string) ? 1 : 0;

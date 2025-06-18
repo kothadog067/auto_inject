@@ -5,4 +5,4 @@
  *
  * @return void
  */
-void record_metadata(const char *language, const char *version);
+void record_metadata();

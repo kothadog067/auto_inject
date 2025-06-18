@@ -1,10 +1,19 @@
+#include <dd/languages.h>
 #include <dd/log.h>
 #include <dd/memfd.h>
 #include <dd/runtime_id.h>
 
 #include <mjson.h>
 
-void record_metadata(const char *language, const char *version) {
+void record_metadata() {
+  // Legacy memfd file containing only the language name
+  if (write_data_to_memfd(MEMFD_LANGUAGE_DETECT_FILENAME, language_name()) < 0) {
+    DD_LOG_WARNING("failed to write language to memfd");
+  } else {
+    DD_LOG_DEBUG("wrote language to memfd file");
+  }
+
+  // New memfd file encoded in json
   char content[256];
   int content_len = mjson_snprintf(
       content, sizeof(content),
@@ -13,7 +22,7 @@ void record_metadata(const char *language, const char *version) {
       "    \"language_name\": %Q,\n"
       "    \"language_version\": %Q\n"
       "}\n",
-      get_runtime_id(), language, version
+      get_runtime_id(), language_name(), language_version()
   );
 
   if (content_len < 0 || (size_t)content_len >= sizeof(content)) {

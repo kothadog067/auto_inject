@@ -1,9 +1,9 @@
 #include "jvm.h"
 
 // This should be available in all OpenJDK/OracleJDK derived jvms
-EXTERN_WEAK int JLI_Launch(void);
+EXTERN_WEAK int JLI_Launch();
 
-int jvm_match(void) {
+int jvm_match() {
   return JLI_Launch ? 1 : 0;
 }
 

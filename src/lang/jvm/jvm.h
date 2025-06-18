@@ -2,7 +2,7 @@
 
 #include <dd/languages.h>
 
-int jvm_match(void);
+int jvm_match();
 
 int jvm_get_version(semver_t *jvm_version_out);
 

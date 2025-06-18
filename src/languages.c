@@ -12,6 +12,8 @@
 #include "lang/python/python.h"
 #include "lang/ruby/ruby.h"
 
+#define VERSION_STRING_PATTERN "MMM.bbb.ppp"
+
 // clang-format off
 const language_operations *languages[] = {
     &python_operations,
@@ -24,23 +26,36 @@ const language_operations *languages[] = {
 // clang-format on
 
 const language_operations *detected_language = NULL;
-bool language_detect_complete = false;
+char version[sizeof(VERSION_STRING_PATTERN)] = {0};
 
-const language_operations *language_detect() {
-  if (language_detect_complete) {
-    return detected_language;
-  }
-
-  language_detect_complete = true;
-
+static void set_language_detected() {
   for (size_t ix = 0; ix < ARRAY_LENGTH(languages); ix++) {
     if (!languages[ix]->is_match()) {
       continue;
     }
 
     detected_language = languages[ix];
-    return detected_language;
+    detected_language->get_version_string(version, sizeof(version));
+    break;
+  }
+}
+
+void init_language() {
+  set_language_detected();
+}
+
+const char *language_name() {
+  if (!detected_language) {
+    return "";
   }
 
-  return NULL;
+  return detected_language->codename;
+}
+
+const char *language_version() {
+  if (!detected_language || version[0] == '\0') {
+    return "";
+  }
+
+  return version;
 }

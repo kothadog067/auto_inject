@@ -298,4 +298,4 @@ def test_dotnet_detection(
             f"cat /etc/os-release ; export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; export DD_APM_INSTRUMENTATION_DEBUG=true; /{artifact['bin']}-{libc}/{artifact['bin']}-{libc}; dotnet -version",
         ]
     )
-    assert stderr.count("detected language: dotnet") == 2
+    assert stderr.count("detected language: 'dotnet'") == 2

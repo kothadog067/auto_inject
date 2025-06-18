@@ -34,7 +34,7 @@ EXTERN_WEAK const unsigned long Py_Version;
 
 // Stable API
 // "3.0a5+ (py3k:63103M, May 12 2008, 00:53:55) \n[GCC 4.2.3]"
-EXTERN_WEAK const char *Py_GetVersion(void);
+EXTERN_WEAK const char *Py_GetVersion();
 
 /**
  * @brief Try to exploit the linker\loader to find a symbol that is

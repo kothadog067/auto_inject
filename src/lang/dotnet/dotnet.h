@@ -4,7 +4,7 @@
 #include <dd/languages.h>
 #include <dd/version.h>
 
-int dotnet_match(void);
+int dotnet_match();
 
 int dotnet_get_version(semver_t *node_version_out);
 

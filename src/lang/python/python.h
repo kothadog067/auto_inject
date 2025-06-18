@@ -4,7 +4,7 @@
 #include <dd/languages.h>
 #include <dd/version.h>
 
-int python_match(void);
+int python_match();
 
 int python_get_version(semver_t *node_version_out);
 
