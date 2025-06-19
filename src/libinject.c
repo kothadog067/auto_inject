@@ -290,17 +290,6 @@ static result spawn_do_parent(buf_t *process_out, int pipes[2], pid_t child_pid)
   return result_ok;
 }
 
-#ifndef INSTALL_PATH
-#error "INSTALL_PATH is not set."
-#endif
-
-#ifndef INJECT_VERSION
-#error "INJECT_VERSION is not set."
-#endif
-
-#define PROCESS_PATH INSTALL_PATH "/inject/process"
-#define INJECT_PROCESS_CMD "inject"
-
 static inline void print_cmdline(size_t argc, char **argv) {
   DD_LOG_DEBUG("executing: '");
   for (size_t i = 0; i < argc; i++) {

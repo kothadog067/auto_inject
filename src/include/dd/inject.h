@@ -5,6 +5,17 @@
 #include <string.h>
 #include <unistd.h>
 
+#ifndef INSTALL_PATH
+#error "INSTALL_PATH is not set."
+#endif
+
+#ifndef INJECT_VERSION
+#error "INJECT_VERSION is not set."
+#endif
+
+#define PROCESS_PATH INSTALL_PATH "/inject/process"
+#define INJECT_PROCESS_CMD "inject"
+
 #define ARRAY_LENGTH(a) (sizeof(a) / sizeof(a[0]))
 
 /**
