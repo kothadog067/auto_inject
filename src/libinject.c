@@ -353,18 +353,18 @@ static result spawn_with_stdout(buf_t *process_out) {
 }
 
 // decode_u64 reads a big endian encoded 8 byte unsigned integer
-static result decode_u64(buf_t buf, u_int64_t *offset, u_int64_t *out) {
+static result decode_u64(buf_t buf, uint64_t *offset, uint64_t *out) {
   const size_t width = 8;
-  u_int64_t off = *offset;
+  uint64_t off = *offset;
   char *len;
   result res = buf_slice(&len, buf, off, width);
   if (is_error(res)) {
     return res;
   }
   for (size_t i = 0; i < width; i++) {
-    *out = *out << (u_int64_t)8;
+    *out = *out << (uint64_t)8;
     // len is of length width
-    *out = *out + (u_int64_t)(len[i]);
+    *out = *out + (uint64_t)(len[i]);
   }
   *offset = off + width;
   return result_ok;
@@ -374,9 +374,9 @@ static result decode_u64(buf_t buf, u_int64_t *offset, u_int64_t *out) {
 // of the input buffer, and offset is updated to point to the next item.
 // We check that the last character of the string is equal to null, so it can be used as a C string
 // without extra copying
-static result read_null_terminated_str(buf_t buf, u_int64_t *offset, buf_t *out_str) {
-  u_int64_t off = *offset;
-  u_int64_t str_len = 0;
+static result read_null_terminated_str(buf_t buf, uint64_t *offset, buf_t *out_str) {
+  uint64_t off = *offset;
+  uint64_t str_len = 0;
   result res = decode_u64(buf, &off, &str_len);
   if (is_error(res)) {
     return res;
@@ -433,8 +433,8 @@ static result read_null_terminated_str(buf_t buf, u_int64_t *offset, buf_t *out_
 //
 // If a variable is found which requires re-exec to be performed, returns 1, otherwise returns 0
 static result parse_and_set_envs(buf_t buf, int *need_execv) {
-  u_int64_t offset = 0;
-  u_int64_t array_len = 0;
+  uint64_t offset = 0;
+  uint64_t array_len = 0;
   *need_execv = 0;
 
   // Read the number of envs in the list
@@ -444,7 +444,7 @@ static result parse_and_set_envs(buf_t buf, int *need_execv) {
     return res;
   }
 
-  for (u_int64_t i = 0; i < array_len; i++) {
+  for (uint64_t i = 0; i < array_len; i++) {
     buf_t key_buf = {0};
     buf_t value_buf = {0};
     res = read_null_terminated_str(buf, &offset, &key_buf);
