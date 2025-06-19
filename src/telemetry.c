@@ -232,11 +232,48 @@ static int mjson_points_printer(mjson_print_fn_t fn, void *fndata, UNUSED va_lis
   return count;
 }
 
+static int mjson_metrics_printer(mjson_print_fn_t fn, void *fndata, UNUSED va_list *ap) {
+  mjson_ctx_t ctx = va_arg(*ap, mjson_ctx_t);
+  const dd_telemetry_metric **metrics = (const dd_telemetry_metric **)ctx.payload;
+
+  if (!metrics) {
+    return mjson_printf(fn, fndata, "[]");
+  }
+
+  int count = 0;
+  count += mjson_printf(fn, fndata, "[\n");
+  for (int i = 0; metrics[i] != NULL; i++) {
+    if (i) {
+      count += mjson_printf(fn, fndata, ",\n");
+    }
+
+    const dd_telemetry_metric *metric = metrics[i];
+    combined_tags_t combined_tags = {.tags = metric->tags, .base_tags = ctx.client->base_tags};
+
+    count += mjson_printf(
+        fn, fndata,
+        "            {\n"
+        "                \"metric\": %Q,\n"
+        "                \"tags\": %M,\n"
+        "                \"points\": %M,\n"
+        "                \"type\": %Q,\n"
+        "                \"common\": %B\n"
+        "            }",
+        metric->name, mjson_tags_printer, combined_tags, mjson_points_printer, metric->points,
+        metric->type == METRIC_TYPE_COUNTER ? "count" : "distribution", metric->common
+    );
+  }
+  count += mjson_printf(fn, fndata, "\n        ]");
+
+  return count;
+}
+
 bool telemetry_client_send(telemetry_client_t *client, dd_telemetry_metric metric) {
-  time_t now = time(NULL);
+  dd_telemetry_metric *metrics[] = {&metric, NULL};
+  return telemetry_client_send_multi(client, metrics);
+}
 
-  combined_tags_t combined_tags = {.tags = metric.tags, .base_tags = client->base_tags};
-
+bool telemetry_client_send_multi(telemetry_client_t *client, dd_telemetry_metric *metrics[]) {
   const char *lang_name = language_detected() ? language_name() : "unknown";
   const char *lang_version = language_detected() ? language_version() : "unknown";
 
@@ -252,15 +289,7 @@ bool telemetry_client_send(telemetry_client_t *client, dd_telemetry_metric metri
       "    \"tracer_time\": %ld,\n"
       "    \"payload\": {\n"
       "        \"namespace\": \"tracers\",\n"
-      "        \"series\": [\n"
-      "            {\n"
-      "                \"metric\": %Q,\n"
-      "                \"tags\": %M,\n"
-      "                \"points\": %M,\n"
-      "                \"type\": %Q,\n"
-      "                \"common\": %B\n"
-      "            }\n"
-      "        ]\n"
+      "        \"series\": %M\n"
       "    },\n"
       "    \"application\": {\n"
       "        \"service_name\": \"unknown\",\n"
@@ -278,9 +307,8 @@ bool telemetry_client_send(telemetry_client_t *client, dd_telemetry_metric metri
       "        \"os_version\": %Q\n"
       "    }\n"
       "}\n",
-      get_runtime_id(), now, metric.name, mjson_tags_printer, combined_tags, mjson_points_printer,
-      metric.points, metric.type == METRIC_TYPE_COUNTER ? "count" : "distribution", metric.common,
-      lang_name, lang_version, platform_hostname(), platform_architecture(), platform_kernel_name(),
+      get_runtime_id(), time(NULL), mjson_metrics_printer, MJSON_CTX(client, metrics), lang_name,
+      lang_version, platform_hostname(), platform_architecture(), platform_kernel_name(),
       platform_kernel_release(), platform_kernel_version(), platform_os_name(),
       platform_os_version()
   );

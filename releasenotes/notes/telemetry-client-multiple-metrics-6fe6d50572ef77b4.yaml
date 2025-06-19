@@ -1,0 +1,4 @@
+---
+features:
+  - |
+    Support sending multiple metrics in the same telemetry request.

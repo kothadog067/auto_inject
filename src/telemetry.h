@@ -29,7 +29,18 @@ typedef struct {
   const char **base_tags;
 } combined_tags_t;
 
+#define MJSON_CTX(_client, _payload)                                                               \
+  (mjson_ctx_t) {                                                                                  \
+    .client = (_client), .payload = (_payload)                                                     \
+  }
+
+typedef struct {
+  telemetry_client_t *client;
+  void *payload;
+} mjson_ctx_t;
+
 bool telemetry_client_send(telemetry_client_t *client, dd_telemetry_metric metric);
+bool telemetry_client_send_multi(telemetry_client_t *client, dd_telemetry_metric *metrics[]);
 
 bool telemetry_client_initialize(
     telemetry_client_t *client,
