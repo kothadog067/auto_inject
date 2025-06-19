@@ -15,6 +15,7 @@ static void set_telemetry_is_enabled();
 static void set_log_level();
 static void set_log_sinks();
 static void set_platform();
+static void set_new_injection_mode();
 
 typedef struct config {
   bool is_enabled;
@@ -23,6 +24,11 @@ typedef struct config {
   log_level log_level;
   bool is_telemetry_enabled;
   platform_injection_types injection_platform;
+
+  // Internal and temporary.
+  // This flag can be set to inject the process with the environment variables computed by the C
+  // code, rather than those provided by the Go process.
+  bool new_injection_mode;
 } config;
 
 config cfg = {
@@ -30,6 +36,7 @@ config cfg = {
     .log_level = LOG_LEVEL_DEFAULT,
     .log_syslog_ident = LOG_SYSLOG_IDENT, /* this is set in the Makefile */
     .injection_platform = PLATFORM_DEFAULT,
+    .new_injection_mode = false,
 };
 
 config cfg;
@@ -40,6 +47,7 @@ void config_init() {
   set_log_level();
   set_log_sinks();
   set_platform();
+  set_new_injection_mode();
 }
 
 bool config_telemetry_is_enabled() {
@@ -64,6 +72,14 @@ static void set_platform() {
 
 platform_injection_types config_injection_platform() {
   return cfg.injection_platform;
+}
+
+static void set_new_injection_mode() {
+  GET_ENVAR_BOOL_OR_DEFAULT(cfg.new_injection_mode, "DD_NEW_INJECTION_MODE", false);
+}
+
+bool config_new_injection_mode() {
+  return cfg.new_injection_mode;
 }
 
 static void set_is_enabled() {

@@ -55,3 +55,12 @@ log_level config_log_level();
  * @return platform_injection_types
  */
 platform_injection_types config_injection_platform();
+
+/**
+ * @brief [INTERNAL/TEMPORARY] returns true if the process should be injected with the environment
+ * variables computed by the C code, rather than those provided by the Go process.
+ *
+ * @return true
+ * @return false
+ */
+bool config_new_injection_mode();
