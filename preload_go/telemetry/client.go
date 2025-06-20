@@ -36,6 +36,7 @@ type Client interface {
 	Incr(ti Meta, series ...Series)
 	Flush(ctx context.Context) error
 	AddDefaultMetricTags([]string)
+	AddInjectionMetadata(ti Meta, im *message.InjectionMetadata)
 }
 
 type ClientOption func(Client)
@@ -92,9 +93,17 @@ func (c *bufferedClient) Flush(ctx context.Context) error {
 	return nil
 }
 
+func (c *bufferedClient) AddInjectionMetadata(ti Meta, im *message.InjectionMetadata) {
+	c.reqs = append(c.reqs, c.newRequest(
+		message.RequestTypeInjectionMetadata,
+		ti,
+		im,
+	))
+}
+
 // newMetricsRequests constructs a telemetry request with a Series payload.
 func (c *bufferedClient) newMetricsRequest(ti Meta, ss []Series) *message.Request {
-	return c.newRequest(ti, &message.Metrics{
+	return c.newRequest(message.RequestTypeGenerateMetrics, ti, &message.Metrics{
 		Namespace:   "tracers",
 		LibLanguage: ti.Language,
 		LibVersion:  ti.TracerVersion,
@@ -114,12 +123,12 @@ func (c *bufferedClient) withDefaultTags(ss []Series) []Series {
 
 // newRequests populates a request with the common fields shared by all requests
 // sent through this BufferedTelemetryClient
-func (c *bufferedClient) newRequest(ti Meta, payload any) *message.Request {
+func (c *bufferedClient) newRequest(requestType message.RequestType, ti Meta, payload any) *message.Request {
 	seqID := atomic.AddInt64(&c.seqID, 1)
 	hostname, _ := os.Hostname()
 	return &message.Request{
 		APIVersion:  "v1",
-		RequestType: message.RequestTypeGenerateMetrics,
+		RequestType: requestType,
 		TracerTime:  time.Now().Unix(),
 		RuntimeID:   ti.RuntimeID,
 		SeqID:       seqID,
@@ -154,6 +163,8 @@ func (c *noopClient) AddDefaultMetricTags(tags []string) {}
 func (c *noopClient) Flush(ctx context.Context) error {
 	return nil
 }
+
+func (c *noopClient) AddInjectionMetadata(ti Meta, im *message.InjectionMetadata) {}
 
 type Meta struct {
 	Language        string

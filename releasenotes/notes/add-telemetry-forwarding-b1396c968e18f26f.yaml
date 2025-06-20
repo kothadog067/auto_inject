@@ -1,0 +1,5 @@
+---
+other:
+  - |
+    This change adds injection metadata to the telemetry forwarder to provide detailed information about the result of
+    injection from the language SDK.

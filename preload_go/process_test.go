@@ -18,6 +18,7 @@ import (
 	"github.com/datadog/preload_go/inject"
 	"github.com/datadog/preload_go/processor"
 	"github.com/datadog/preload_go/telemetry"
+	"github.com/datadog/preload_go/telemetry/message"
 	"github.com/datadog/preload_go/telemetry/series"
 )
 
@@ -34,6 +35,9 @@ func (ttc *TestTelemetryClient) Incr(ti telemetry.Meta, series ...telemetry.Seri
 func (ttc *TestTelemetryClient) Flush(ctx context.Context) error { return nil }
 
 func (tcc *TestTelemetryClient) AddDefaultMetricTags(_ []string) {}
+
+func (tcc *TestTelemetryClient) AddInjectionMetadata(ti telemetry.Meta, im *message.InjectionMetadata) {
+}
 
 type TestLangProcessor struct {
 	IgnoreType           processor.IgnoreType
