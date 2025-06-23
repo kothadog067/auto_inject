@@ -97,9 +97,9 @@ create-arch-specific-lib-injection-image:
     - export INJECT_VERSION=$(<scripts/lib-injection/decomposed/contents/version)
     - >
       docker buildx build
-      --tag ${GHCR_BASE}/${LIB_INJECTION_NAME}:$CI_COMMIT_SHA-${ARCH}
-      --tag ${GHCR_BASE}/${LIB_INJECTION_NAME}:glci${CI_PIPELINE_ID}-${ARCH}
-      --tag ${GHCR_BASE}/${LIB_INJECTION_NAME}:glci${CI_PIPELINE_ID}-g${CI_COMMIT_SHA}-${ARCH}
+      --tag ${INTERNAL_K8S_REGISTRY_BASE}/${LIB_INJECTION_NAME}:$CI_COMMIT_SHA-${ARCH}
+      --tag ${INTERNAL_K8S_REGISTRY_BASE}/${LIB_INJECTION_NAME}:glci${CI_PIPELINE_ID}-${ARCH}
+      --tag ${INTERNAL_K8S_REGISTRY_BASE}/${LIB_INJECTION_NAME}:glci${CI_PIPELINE_ID}-g${CI_COMMIT_SHA}-${ARCH}
       --platform $DOCKER_PLATFORM
       --push
       --file ./packaging/lib-init.Dockerfile
