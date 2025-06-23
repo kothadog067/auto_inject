@@ -1,6 +1,8 @@
 #pragma once
 #define __USE_POSIX
 #include <dd/platform_types.h>
+#include <dd/version.h>
+
 #include <limits.h>
 #include <stdbool.h>
 #include <unistd.h>
@@ -46,6 +48,13 @@ platform_libc_flavor platform_libc();
  * @return const char*
  */
 const char *platform_libc_version();
+
+/**
+ * @brief get the libc version as a semver_t.
+ *
+ * @return semver_t
+ */
+semver_t platform_libc_version_semver();
 
 /**
  * @brief get the machine architecture.

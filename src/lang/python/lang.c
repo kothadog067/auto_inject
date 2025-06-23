@@ -60,7 +60,7 @@ static inline int Py_GetVersion_to_semver_t(semver_t *python_version_out) {
   }
   char *python_version_ptr = strdup(Py_GetVersion());
 
-  int res = parse_semver_string(python_version_ptr, python_version_out);
+  int res = semver_from_string(python_version_ptr, python_version_out);
   free(python_version_ptr);
   return res;
 }

@@ -60,7 +60,7 @@ UTEST(language, semver_parse) {
 
   for (size_t i = 0; i < sizeof(tests) / sizeof(tests[0]); i++) {
     semver_t semver = {0};
-    int result = parse_semver_string(tests[i].input_str, &semver);
+    int result = semver_from_string(tests[i].input_str, &semver);
 
     ASSERT_EQ(result, tests[i].expected_result);
 

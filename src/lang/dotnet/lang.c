@@ -88,7 +88,7 @@ inline int dotnet_get_version(__attribute__((unused)) semver_t *dotnet_version_o
     INIT_VERSION_TO_ZERO(dotnet_version_out);
     return 0;
   }
-  int res = parse_semver_string(dotnet_version_ptr, dotnet_version_out);
+  int res = semver_from_string(dotnet_version_ptr, dotnet_version_out);
   return res;
 }
 

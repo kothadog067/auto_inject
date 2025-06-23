@@ -17,7 +17,7 @@ int ruby_semver(semver_t *out) {
     return 0;
   }
 
-  return parse_semver_string(ruby_version, out);
+  return semver_from_string(ruby_version, out);
 }
 
 int ruby_version_string(char *out, size_t len) {

@@ -1,6 +1,8 @@
 #define _GNU_SOURCE
 #include <dd/attrs.h>
+#include <dd/languages.h>
 #include <dd/platform.h>
+#include <dd/version.h>
 
 #include <fcntl.h>
 #include <limits.h>
@@ -27,6 +29,7 @@ typedef struct {
   char os_version[OS_VERSION_MAX_SIZE];
   struct utsname kernel_infos;
   platform_libc_flavor libc;
+  semver_t libc_version_semver;
 } platform;
 
 platform plat = {0};
@@ -53,14 +56,22 @@ const char *platform_architecture() {
 #endif
 }
 
-static void set_libc() {
-  if (confstr(_CS_GNU_LIBC_VERSION, plat.libc_version, sizeof(plat.libc_version)) > 0) {
+STATIC_UNLESS_TESTS void set_libc_real(const char *libc_version, bool is_glibc) {
+  if (is_glibc) {
     plat.libc = LIBC_GLIBC;
+    if (strlen(libc_version) > sizeof("glibc ") - 1) {
+      semver_from_string(libc_version + sizeof("glibc ") - 1, &plat.libc_version_semver);
+    }
     return;
   }
 
   plat.libc = LIBC_MUSL;
   strncpy(plat.libc_version, MUSL_LIBC, sizeof(plat.libc_version));
+}
+
+static void set_libc() {
+  size_t size = confstr(_CS_GNU_LIBC_VERSION, plat.libc_version, sizeof(plat.libc_version));
+  set_libc_real(plat.libc_version, size > 0);
 }
 
 platform_libc_flavor platform_libc() {
@@ -69,6 +80,10 @@ platform_libc_flavor platform_libc() {
 
 const char *platform_libc_version() {
   return plat.libc_version;
+}
+
+semver_t platform_libc_version_semver() {
+  return plat.libc_version_semver;
 }
 
 static void set_kernel_infos() {

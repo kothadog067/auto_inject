@@ -111,3 +111,21 @@ UTEST_F(platform, kernel_infos) {
   const char *kernel_version = platform_kernel_version();
   ASSERT_TRUE(kernel_version != NULL);
 }
+
+UTEST_F(platform, libc) {
+  SUPRESS_UNUSED_WARNING();
+
+  platform_init();
+  set_libc_real("glibc 2.35", true);
+  ASSERT_EQ(platform_libc(), (platform_libc_flavor)LIBC_GLIBC);
+  ASSERT_EQ(platform_libc_version_semver().major, 2);
+  ASSERT_EQ(platform_libc_version_semver().minor, 35);
+  ASSERT_EQ(platform_libc_version_semver().patch, 0);
+
+  platform_init();
+  set_libc_real("", false);  // musl
+  ASSERT_EQ(platform_libc(), (platform_libc_flavor)LIBC_MUSL);
+  ASSERT_EQ(platform_libc_version_semver().major, 0);
+  ASSERT_EQ(platform_libc_version_semver().minor, 0);
+  ASSERT_EQ(platform_libc_version_semver().patch, 0);
+}
