@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include <dd/languages.h>
+#include <dd/strings.h>
 
 #include "php.h"
 
@@ -28,13 +28,13 @@ int php_match(void) {
 
 int php_get_version_string(char *out, size_t out_max_len) {
   if (&zend_ce_stringable) {
-    strncpy_s(out, "8", out_max_len);
+    strncpy_safer(out, "8", out_max_len);
   } else if (zend_get_call_trampoline_func) {
-    strncpy_s(out, "7", out_max_len);
+    strncpy_safer(out, "7", out_max_len);
   } else if (zend_startup_module) {
-    strncpy_s(out, "5", out_max_len);
+    strncpy_safer(out, "5", out_max_len);
   } else if (apr_version_string) {
-    strncpy_s(out, "0", out_max_len);  // Potentially PHP (e.g. apache2)
+    strncpy_safer(out, "0", out_max_len);  // Potentially PHP (e.g. apache2)
   } else {
     return 0;
   }

@@ -15,6 +15,7 @@
 #include <dd/log.h>
 #include <dd/platform.h>
 #include <dd/runtime_id.h>
+#include <dd/strings.h>
 
 #include "telemetry.h"
 
@@ -44,27 +45,6 @@
 
 telemetry_client_t global_client = {0};
 
-__attribute__((format(printf, 3, 4))) static bool
-snprintf_safe(char *buf, size_t buf_size, const char *format, ...) {
-  va_list args;
-  va_start(args, format);
-  int written = vsnprintf(buf, buf_size, format, args);
-  va_end(args);
-
-  return (written >= 0 && (size_t)written < buf_size) ? true : false;
-}
-
-static bool strncpy_safer(char *dest, const char *src, size_t dest_size) {
-  size_t src_len = strnlen(src, dest_size);
-  if (src_len + 1 > dest_size) {
-    return false;
-  }
-  strncpy(dest, src, dest_size);
-  dest[dest_size - 1] = '\0';
-
-  return true;
-}
-
 static bool get_agent_url(char *url_buf, size_t url_buf_size) {
   const char *url_str = getenv(TRACE_AGENT_URL_ENV_VAR);
   if (url_str) {
@@ -77,7 +57,7 @@ static bool get_agent_url(char *url_buf, size_t url_buf_size) {
     const char *host = host_str ? host_str : AGENT_DEFAULT_HOST;
     uint16_t port = port_str ? (uint16_t)atoi(port_str) : TRACE_AGENT_DEFAULT_PORT;
 
-    return snprintf_safe(url_buf, url_buf_size, "http://%s:%d", host, port);
+    return snprintf_safer(url_buf, url_buf_size, "http://%s:%d", host, port);
   }
 
   if (access(TRACE_AGENT_UNIX_DOMAIN_SOCKET_PATH, F_OK) == 0) {
