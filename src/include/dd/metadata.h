@@ -5,4 +5,4 @@
  *
  * @return void
  */
-void record_metadata();
+void record_memfd_info();

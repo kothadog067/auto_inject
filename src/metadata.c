@@ -5,7 +5,7 @@
 
 #include <mjson.h>
 
-void record_metadata() {
+void record_memfd_info() {
   // Legacy memfd file containing only the language name
   if (write_data_to_memfd(MEMFD_LANGUAGE_DETECT_FILENAME, language_name()) < 0) {
     DD_LOG_WARNING("failed to write language to memfd");
