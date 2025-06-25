@@ -1,3 +1,4 @@
+#define _GNU_SOURCE
 #include "test.h"
 
 #include <dd/inject.h>
@@ -90,4 +91,61 @@ UTEST(args, unfortunate_layout) {
   ASSERT_FALSE_MSG(is_error(res), res.msg);
   ASSERT_EQ(7, args.argc);
   ASSERT_EQ((char *)(argc_argv + 1), (char *)args.argv);
+}
+
+/* UTEST(parse,stat) { */
+/*   const char *hello = "2128942 (cat) (baseball) R 2125046"; */
+/*   int pid; */
+/*   char comm[1024]; */
+/*   char state; */
+/*   int ppid; */
+/*   sscanf(hello, "%d (%s) %c %d", &pid, comm, &state, &ppid); */
+
+/*   ASSERT_EQ(2128942, pid); */
+/*   ASSERT_STREQ(comm, "cat) (baseball"); */
+/*   ASSERT_EQ(state, 'R'); */
+/*   ASSERT_EQ(2125046, ppid); */
+/* } */
+
+UTEST(process, starttime) {
+  typedef struct test_case_t {
+    const char *statfile;
+    int64_t expect;
+  } test_case_t;
+
+  test_case_t cases[] = {
+      {
+          .statfile =
+              "2145876 (cat) R 2018498 2145876 2018498 34816 2145876 4194304 88 0 0 0 0 0 0 0 20 0 "
+              "1 0 200442415 8720384 480 18446744073709551615 107812290953216 107812290968449 "
+              "140735371374416 0 0 0 0 0 0 0 0 0 17 0 0 0 0 0 0 107812290980528 107812290981992 "
+              "107813275222016 140735371378071 140735371378091 140735371378091 140735371382763 0",
+          .expect = 200442415,
+      },
+      {
+          .statfile = "2145876 (cat) (insane_proc_name) R 2018498 2145876 2018498 34816 2145876 "
+                      "4194304 88 0 0 0 0 0 0 0 20 0 1 0 200442415 8720384 480 "
+                      "18446744073709551615 107812290953216 107812290968449 140735371374416 0 0 0 "
+                      "0 0 0 0 0 0 17 0 0 0 0 0 0 107812290980528 107812290981992 107813275222016 "
+                      "140735371378071 140735371378091 140735371378091 140735371382763 0",
+          .expect = 200442415,
+      },
+      {
+          .statfile =
+              "2145876 "
+              "(cataou.ua832crdua)))(((()()()(((((())))))),3483927p82saonehunch&*&^#*@&^*@#&((((((("
+              "() R 2018498 2145876 2018498 34816 2145876 4194304 88 0 0 0 0 0 0 0 20 0 1 0 "
+              "200442415 8720384 480 18446744073709551615 107812290953216 107812290968449 "
+              "140735371374416 0 0 0 0 0 0 0 0 0 17 0 0 0 0 0 0 107812290980528 107812290981992 "
+              "107813275222016 140735371378071 140735371378091 140735371378091 140735371382763 0",
+          .expect = 200442415,
+      },
+  };
+
+  for (size_t i = 0; i < ARRAY_LENGTH(cases); i++) {
+    FILE *f = fmemopen((char *)cases[i].statfile, strlen(cases[i].statfile), "r");
+    int64_t time = parse_starttime(f);
+    ASSERT_EQ(cases[i].expect, time);
+    fclose(f);
+  }
 }

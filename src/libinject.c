@@ -97,7 +97,7 @@ result populate_main_exec_path() {
   return result_ok;
 }
 
-static void debug_print_args(args_t *args) {
+static void debug_print_args(const args_t *args) {
   for (int i = 0; i < args->argc; i++) {
     DD_LOG_DEBUG("argv[%d]: '%s'\n", i, args->argv[i]);
   }
@@ -461,17 +461,12 @@ static result parse_and_set_envs(buf_t buf, int *need_execv) {
 static bool execv_self(char *pid) {
   DD_LOG_DEBUG("re-exec required");
 
-  args_t args;
-  if (!process_get_args(&args)) {
-    DD_LOG_ERROR("cannot re-exec, failed to identify process args");
-    TELEMETRY_INCR("inject.error", "reason:failed_to_find_argv");
-    return false;
-  }
-  debug_print_args(&args);
+  const args_t *args = process_args();
+  debug_print_args(args);
   setenv(DD_FORCE_EXECV_ENVAR, pid, 1);
 
   // Run the rexec
-  execv(main_exec_path, args.argv);
+  execv(main_exec_path, (char *const *)args->argv);
 
   // If execv returns, there was an error
   DD_LOG_ERROR("cannot re-exec, returned from execv");
@@ -513,7 +508,12 @@ static void __attribute__((constructor)) init_datadog(void) {
     return;
   }
 
-  init_process();
+  res = init_process();
+  if (is_error(res)) {
+    DD_LOG_ERROR("Failed to init process module: %s", res.msg);
+    return;
+  }
+
   init_language();
 
   // Language detection

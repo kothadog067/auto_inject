@@ -1,6 +1,12 @@
+#define _GNU_SOURCE
 #include "process.h"
+#include <dd/log.h>
 #include <dd/proc_pid_maps.h>
 #include <dd/process.h>
+#include <dd/strings.h>
+#include <dd/telemetry.h>
+#include <fcntl.h>
+#include <time.h>
 
 // environ is a pointer to the process's environment.
 extern char **environ;
@@ -11,9 +17,34 @@ extern char **environ;
 // in order to ensure we can find argv when we need to.
 static char **environ_bkp;
 
+static args_t proc_args = {0};
+static char *command_line = NULL;
+// should be SC_ARG_MAX (See: https://www.man7.org/linux/man-pages/man3/sysconf.3.html)
+size_t args_max_size = 0;
+
 result init_process() {
   environ_bkp = environ;
+
+  // learn the maximum possible size of our args
+  ssize_t sargs_max_size = sysconf(_SC_ARG_MAX);
+  // According to https://man7.org/linux/man-pages/man3/sysconf.3.html#RETURN_VALUE this happens in
+  // two cases Either there is an error, in which case ERRNO is non zero Or if the limit is
+  // indererminate, in which case ERRNO is unchanged In practice the second case shoulnd't happen
+  // because the specs requires that ARG_MAX is smaller than 1/4 of the stack size
+  if (sargs_max_size == -1) {
+    return error_msg("Cannot init process module: failed to get max possible argument size.");
+  }
+  args_max_size = (size_t)sargs_max_size;
+
+  if (!process_get_args(&proc_args)) {
+    TELEMETRY_INCR("inject.error", "reason:failed_to_find_argv");
+    return error_msg("failed to identify process args");
+  }
   return result_ok;
+}
+
+const args_t *process_args() {
+  return &proc_args;
 }
 
 bool process_get_args(args_t *args) {
@@ -38,16 +69,7 @@ bool process_get_args(args_t *args) {
   // we want search_ptr to point to the latest char* in argv, it is guarenteed to have at least one
   // ptr in argv to represent the executed file.
   void **search_ptr = (void **)environ_bkp - 2;
-
-  ssize_t argc_max_res = sysconf(_SC_ARG_MAX);
-  // According to https://man7.org/linux/man-pages/man3/sysconf.3.html#RETURN_VALUE this happens in
-  // two cases Either there is an error, in which case ERRNO is non zero Or if the limit is
-  // indererminate, in which case ERRNO is unchanged In practice the second case shoulnd't happen
-  // because the specs requires that ARG_MAX is smaller than 1/4 of the stack size
-  if (argc_max_res == -1) {
-    return false;
-  }
-  return is_ok(read_args(args, search_ptr, (int)argc_max_res));
+  return is_ok(read_args(args, search_ptr, (int)args_max_size));
 }
 
 result read_args(args_t *args, void **end_of_argv, int argc_max) {
@@ -82,14 +104,16 @@ result read_args(args_t *args, void **end_of_argv, int argc_max) {
     search_ptr--;
     argv_count++;
   }
-  args->argc = *((int *)search_ptr);
+  int *argcp = (int *)&args->argc;
+  *argcp = *((int *)search_ptr);
   if (argv_count != args->argc) {
     return error_msg(
         "Something bad happened while trying to parse argc & argv,\n \
             argc doesn't agree with the difference between **environ and **search_ptr"
     );
   }
-  args->argv = ((char **)search_ptr + 1);
+  const char ***argvp = (const char ***)&args->argv;
+  *argvp = ((const char **)search_ptr + 1);
   return result_ok;
 }
 
@@ -111,4 +135,123 @@ bool is_environ_original_envp(void) {
     return (uintptr_t)environ_bkp >= stack.low && (uintptr_t)environ_bkp <= stack.high;
   }
   return false;
+}
+
+const char *process_command_line() {
+  if (command_line == NULL) {
+    // We haven't put together the command line yet.
+    // Let's build it.
+    if (proc_args.argv == NULL) {
+      // extra safety check that process module is inited, and we have
+      // proc_args.
+      DD_LOG_ERROR("Trying to get command line before process module init.");
+      return NULL;
+    }
+    // We allocate this and never free. That is ok.
+    // We would prefer to allocate this statically, but we cannot
+    // know args_max_size at compile time.
+    command_line = calloc(args_max_size, 1);
+    size_t copied = 0;
+    for (const char *const *arg = proc_args.argv; *arg != NULL; arg++) {
+      DD_LOG_DEBUG("ARG: %s", *arg);
+      // add a space between args
+      if (arg != proc_args.argv) {
+        if (copied >= args_max_size - 1)
+          goto error_oom;
+        command_line[copied++] = ' ';
+      }
+      // copy the arg safely, or bail.
+      size_t len = strncpy_safer(command_line + copied, (const char *)*arg, args_max_size - copied);
+      if (!len)
+        goto error_oom;
+      copied += len;
+    }
+  }
+  return command_line;
+
+error_oom:
+  // error_oom means we had more args than space to copy them to.
+  // This should never happen, since arg size should be strictly < args_max_size,
+  // but we will cover this case anyway.
+  free(command_line);
+  command_line = NULL;
+  return NULL;
+}
+
+// Returns the boot time of the program in milliseconds since the epoch
+int64_t boottime_ms() {
+  struct timespec since_boot_tp;
+  if (clock_gettime(CLOCK_BOOTTIME, &since_boot_tp) == -1) {
+    return 0;  // TODO HANDLE ERRORS
+  }
+
+  struct timespec current_tp;
+  if (clock_gettime(CLOCK_REALTIME, &current_tp) == -1) {
+    return 0;  // TODO HANDLE ERRORS
+  }
+
+  int64_t current_ms = (int64_t)((current_tp.tv_sec * 1000) + (current_tp.tv_nsec / 1000000));
+  int64_t since_boot_ms =
+      (int64_t)((since_boot_tp.tv_sec * 1000) + (since_boot_tp.tv_nsec / 1000000));
+  int64_t boottime_ms = current_ms - since_boot_ms;
+  return boottime_ms;
+}
+// Returns a conversion of "ticks" to milliseconds.
+int64_t ticks_to_ms(int64_t ticks) {
+  int64_t ticks_per_sec = (int64_t)sysconf(_SC_CLK_TCK);
+  if (ticks_per_sec == -1) {
+    return 0;  // TODO: Handle Errors
+  }
+  return (ticks * 1000) / ticks_per_sec;
+}
+
+/**
+ * @brief parse_starttime parses a proc_pid_stat(5) file, returning the starttime (22) field.
+ * @param f should be a file opened for read to the start of the proc_pid_stat(5) file.
+ * @return start time of the process in terms of "ticks" since boot
+ */
+int64_t parse_starttime(FILE *f) {
+  int lastpos = 0;
+  int n = 0;
+  // Find last instance of ')' to know where process name ends.
+  // FILE objects are buffered so this isn't as slow as it might seem.
+  for (int c = fgetc(f); c != EOF; c = fgetc(f)) {
+    if (c == ')') {
+      lastpos = n;
+    }
+    n++;
+  }
+
+  // lastpos, skip the ')' and the ' ' after the comm field.
+  lastpos += 2;
+  int ok = fseek(f, lastpos, SEEK_SET);
+  if (ok != 0) {
+    return 0;  // TODO HANDLE ERROR
+  }
+
+  long long unsigned int starttime;
+  // Now we may begin parsing the regular fields, beginning at field 3
+  // (See: https://www.man7.org/linux/man-pages/man5/proc_pid_stat.5.html)
+  fscanf(
+      f,
+      "%*c %*d %*d %*d %*d %*d %*u %*u %*u %*u %*u %*u %*u"  // fields 3-15
+      "%*d %*d %*d %*d %*d %*d %llu",                        // fields 16-22
+      &starttime
+  );
+
+  return (int64_t)starttime;
+}
+
+int64_t process_create_time_millis() {
+  FILE *f = fopen("/proc/self/stat", "r");
+  if (f == NULL) {
+    return 0;  // TODO HANDLE ERROR
+  }
+
+  int64_t ticks = parse_starttime(f);
+  fclose(f);
+
+  int64_t proc_start = ticks_to_ms(ticks);
+  int64_t boot = boottime_ms();
+  return boot + proc_start;
 }
