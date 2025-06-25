@@ -21,13 +21,17 @@ func TestGetMetadata(t *testing.T) {
 		{
 			name: "default info",
 			expected: &memfd.MemfdInfo{
-				RuntimeID: "auto_inject",
+				RuntimeID:       "auto_inject",
+				LanguageName:    "go",
+				LanguageVersion: "1.20",
 			},
 		},
 		{
 			name: "other info",
 			expected: &memfd.MemfdInfo{
-				RuntimeID: "foo",
+				RuntimeID:       "foo",
+				LanguageName:    "python",
+				LanguageVersion: "3.10",
 			},
 		},
 	}
