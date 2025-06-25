@@ -5,6 +5,7 @@
 
 #include <limits.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <unistd.h>
 
 /**
@@ -83,6 +84,20 @@ const char *platform_os_version();
  * @return const char*
  */
 const char *platform_hostname();
+
+/**
+ * @brief get the command line of the current process.
+ *
+ * @return const char*
+ */
+const char *platform_command_line();
+
+/**
+ * @brief get the process creation time in milliseconds since epoch.
+ *
+ * @return int64_t
+ */
+int64_t platform_create_time_millis();
 
 /**
  * @brief initialize the platform module.

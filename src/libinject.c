@@ -567,6 +567,16 @@ static void __attribute__((constructor)) init_datadog(void) {
     }
   }
 
+  injection_metadata_t *metadata =
+      create_injection_metadata(RESULT_OK, RESULT_CLASS_SUCCESS, "injection successful");
+  if (!metadata) {
+    DD_LOG_ERROR("failed to create injection metadata");
+    TELEMETRY_INCR("inject.error", "reason:metadata_creation_failed");
+  } else {
+    submit_injection_metadata(metadata);
+    // free(metadata);
+  }
+
   // Cleanup cannot be done in a lib destructor because it's not always called
 cleanup:
   telemetry_client_release();

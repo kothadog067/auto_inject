@@ -58,3 +58,8 @@ def test_metadata(build_library_image, cmd, language, language_version):
     assert data["runtime_id"] is not None
     assert data["language_name"] == language
     assert data["language_version"] == language_version
+
+    if language == "jvm":
+        assert data["command_line"] is not None
+    else:
+        assert data["command_line"] == cmd

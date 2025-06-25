@@ -9,16 +9,20 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/sysinfo.h>
 #include <sys/utsname.h>
+#include <time.h>
 #include <unistd.h>
 
 #define LIBC_VERSION_MAX_SIZE 32
 #define OS_NAME_MAX_SIZE 32
 #define OS_VERSION_MAX_SIZE 32
+#define COMMAND_LINE_MAX_SIZE 2048
 
 #define ETC_OS_RELEASE_MAX_SIZE 4096
 
 static const char *OS_RELEASE_FILE = "/etc/os-release";
+static const char *PROC_STAT_FILE = "/proc/self/stat";
 static const char *MUSL_LIBC = "musl";
 
 typedef struct {
@@ -30,6 +34,8 @@ typedef struct {
   struct utsname kernel_infos;
   platform_libc_flavor libc;
   semver_t libc_version_semver;
+  char command_line[COMMAND_LINE_MAX_SIZE];  // command line of the process
+  int64_t create_time_millis;                // process creation time in milliseconds since epoch
 } platform;
 
 platform plat = {0};
@@ -88,6 +94,96 @@ semver_t platform_libc_version_semver() {
 
 static void set_kernel_infos() {
   uname(&plat.kernel_infos);
+}
+
+const char *platform_command_line() {
+  return plat.command_line;
+}
+
+static void set_command_line() {
+  // Read the command line from /proc/self/cmdline, which is null-separated.
+  // Replace null characters with spaces to make it more readable.
+  int fd = open("/proc/self/cmdline", O_RDONLY);
+  if (fd < 0) {
+    plat.command_line[0] = '\0';  // Fallback to empty string on error
+    return;
+  }
+  ssize_t len = read(fd, plat.command_line, sizeof(plat.command_line) - 1);
+  close(fd);
+  if (len <= 0) {
+    plat.command_line[0] = '\0';  // Fallback to empty string on error
+    return;
+  }
+  // Replace null bytes with spaces, except the last one
+  for (ssize_t i = 0; i < len - 1; ++i) {
+    if (plat.command_line[i] == '\0') {
+      plat.command_line[i] = ' ';
+    }
+  }
+  plat.command_line[len] = '\0';  // Ensure null-terminated
+}
+
+int64_t platform_create_time_millis() {
+  return plat.create_time_millis;
+}
+
+static void set_create_time_millis() {
+  // Open /proc/self/stat for reading
+  FILE *fp = fopen(PROC_STAT_FILE, "r");
+  if (!fp) {
+    return;
+  }
+
+  // Read the first line into a buffer
+  char buf[4096];
+  char *result = fgets(buf, sizeof(buf), fp);
+  fclose(fp);
+  if (!result) {
+    return;
+  }
+
+  // Find the end of the process name (last closing parenthesis)
+  char *end = strrchr(buf, ')');
+  if (!end) {
+    return;
+  }
+  end++;
+
+  // Parse from here to find the 20 fields until the 22nd
+  char *ptr = end;
+  for (int i = 3; i < 22; ++i) {
+    ptr = strchr(ptr, ' ');
+    if (!ptr) {
+      return;
+    }
+    ptr++;
+  }
+
+  // Read the 22nd field, which is the start time in ticks and convert it to milliseconds
+  int64_t starttime_ticks;
+  sscanf(ptr, "%lld", &starttime_ticks);
+  long ticks_per_sec = sysconf(_SC_CLK_TCK);
+  int64_t starttime_ms = starttime_ticks * 1000LL / ticks_per_sec;
+
+  // Get system uptime
+  struct sysinfo info;
+  if (sysinfo(&info) != 0) {
+    return;
+  }
+  int64_t uptime_ms = (long long)info.uptime * 1000;
+
+  // Get current time in milliseconds
+  struct timespec now;
+  clock_gettime(CLOCK_REALTIME, &now);
+  int64_t current_time_ms = now.tv_sec * 1000LL + now.tv_nsec / 1000000;
+
+  // Calculate boot time
+  int64_t boot_time_ms = current_time_ms - uptime_ms;
+
+  // Calculate the process creation time in milliseconds since epoch.
+  int64_t create_time_ms = boot_time_ms + starttime_ms;
+
+  plat.create_time_millis = create_time_ms;
 }
 
 const char *platform_kernel_name() {
@@ -193,5 +289,7 @@ bool platform_init() {
   set_hostname();
   set_libc();
   set_kernel_infos();
+  set_command_line();
+  set_create_time_millis();
   return true;
 }
