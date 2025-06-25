@@ -46,7 +46,7 @@ from .common import (
     ],
     ids=["node", "php", "ruby", "python", "java"],
 )
-def test_metadata(build_library_image, cmd, language, language_version):
+def test_memfd_info(build_library_image, cmd, language, language_version):
     logs, stderr = build_library_image.run(["bash", "-c", cmd])
     assert stderr == ""
 

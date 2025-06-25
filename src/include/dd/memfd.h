@@ -5,7 +5,8 @@
 #define MEMFD_METADATA_FILENAME "dd_inject_info"
 
 /**
- * @brief Writes given data buffer to the memfd_file_name.
- * We set MFD_CLOEXEC and MFD_ALLOW_SEALING by default.
+ * @brief records metadata about the current process to memfd.
+ *
+ * @return void
  */
-int write_data_to_memfd(const char *memfd_file_name, const char *data);
+void record_memfd_info();

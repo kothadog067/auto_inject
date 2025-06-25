@@ -58,7 +58,6 @@
 #include <dd/languages.h>
 #include <dd/log.h>
 #include <dd/memfd.h>
-#include <dd/metadata.h>
 #include <dd/platform.h>
 #include <dd/proc_pid_maps.h>
 #include <dd/process.h>
@@ -521,7 +520,7 @@ static void __attribute__((constructor)) init_datadog(void) {
   DD_LOG_DEBUG("detected language version: '%s'", language_version());
 
   // Record metadata
-  record_metadata();
+  record_memfd_info();
 
   // If we have to re-execute with execv, then we set this variable
   // to the pid of the current process. Check here to avoid recursion
