@@ -15,8 +15,8 @@ UTEST(inject, inject_result) {
 
   } tests[] = {
       {INJECT_RESULT_SUCCESS, INJECT_RESULT_CLASS_SUCCESS, "test reason", "test reason"},
-      {INJECT_RESULT_SKIPPED, INJECTION_RESULT_CLASS_UNKNOWN, "unknown language",
-       "unknown language"},
+      {INJECT_RESULT_SKIPPED, INJECTION_RESULT_CLASS_UNKNOWN, "unknown language", "unknown language"
+      },
       {INJECT_RESULT_ERROR, INJECTION_RESULT_CLASS_UNKNOWN, "disabled reason", "disabled reason"},
   };
 
