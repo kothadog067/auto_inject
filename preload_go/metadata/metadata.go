@@ -1,4 +1,4 @@
-package message
+package metadata
 
 const (
 	// InjectorName is the component name of the injector itself.

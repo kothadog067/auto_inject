@@ -3,7 +3,7 @@ package forwarder
 import (
 	"strings"
 
-	"github.com/datadog/preload_go/telemetry/message"
+	"github.com/datadog/preload_go/metadata"
 )
 
 const (
@@ -19,16 +19,16 @@ type LibraryEntryPointTelemetry struct {
 }
 
 type PayloadMetadata struct {
-	LanguageName    string              `json:"language_name"`
-	LanguageVersion string              `json:"language_version"`
-	RuntimeName     string              `json:"runtime_name"`
-	RuntimeVersion  string              `json:"runtime_version"`
-	TracerName      string              `json:"tracer_name"`
-	TracerVersion   string              `json:"tracer_version"`
-	Pid             int                 `json:"pid"`
-	Result          message.Result      `json:"result"`
-	ResultClass     message.ResultClass `json:"result_class"`
-	ResultReason    string              `json:"result_reason"`
+	LanguageName    string               `json:"language_name"`
+	LanguageVersion string               `json:"language_version"`
+	RuntimeName     string               `json:"runtime_name"`
+	RuntimeVersion  string               `json:"runtime_version"`
+	TracerName      string               `json:"tracer_name"`
+	TracerVersion   string               `json:"tracer_version"`
+	Pid             int                  `json:"pid"`
+	Result          metadata.Result      `json:"result"`
+	ResultClass     metadata.ResultClass `json:"result_class"`
+	ResultReason    string               `json:"result_reason"`
 }
 
 type PayloadPoints struct {
@@ -73,23 +73,23 @@ func (payload *LibraryEntryPointTelemetry) encrichResult() {
 	// Otherwise, attempt to determine the result, class, and reason from the metrics.
 	for _, point := range payload.Points {
 		if strings.HasPrefix(point.Name, SuccessMetricPrefix) {
-			payload.Metadata.Result = message.ResultSuccess
-			payload.Metadata.ResultClass = message.ResultClassSuccess
+			payload.Metadata.Result = metadata.ResultSuccess
+			payload.Metadata.ResultClass = metadata.ResultClassSuccess
 			payload.Metadata.ResultReason = "the tracer was successfully injected"
 			return
 		}
 
 		if strings.HasPrefix(point.Name, ErrorMetricPrefix) {
-			payload.Metadata.Result = message.ResultError
-			rawReason := reasonFromTags(message.ResultError, point.Tags)
+			payload.Metadata.Result = metadata.ResultError
+			rawReason := reasonFromTags(metadata.ResultError, point.Tags)
 			payload.Metadata.ResultClass = formatResultClass(rawReason)
 			payload.Metadata.ResultReason = formatReason(rawReason)
 			return
 		}
 
 		if strings.HasPrefix(point.Name, AbortMetricPrefix) {
-			payload.Metadata.Result = message.ResultAbort
-			rawReason := reasonFromTags(message.ResultAbort, point.Tags)
+			payload.Metadata.Result = metadata.ResultAbort
+			rawReason := reasonFromTags(metadata.ResultAbort, point.Tags)
 			payload.Metadata.ResultClass = formatResultClass(rawReason)
 			payload.Metadata.ResultReason = formatReason(rawReason)
 			return
@@ -97,19 +97,19 @@ func (payload *LibraryEntryPointTelemetry) encrichResult() {
 	}
 
 	// Set unknown if we can't determine it from metrics.
-	payload.Metadata.Result = message.ResultUnknown
-	payload.Metadata.ResultClass = message.ResultClassLanguageUnknown
+	payload.Metadata.Result = metadata.ResultUnknown
+	payload.Metadata.ResultClass = metadata.ResultClassLanguageUnknown
 	payload.Metadata.ResultReason = "the forwarder was not provided with a result and was unable to determine the result from metrics"
 }
 
-func reasonFromTags(result message.Result, tags []string) string {
+func reasonFromTags(result metadata.Result, tags []string) string {
 	for _, tag := range tags {
 		switch result {
-		case message.ResultError:
+		case metadata.ResultError:
 			if strings.HasPrefix(tag, "error_type:") {
 				return strings.TrimPrefix(tag, "error_type:")
 			}
-		case message.ResultAbort:
+		case metadata.ResultAbort:
 			if strings.HasPrefix(tag, "reason:") {
 				return strings.TrimPrefix(tag, "reason:")
 			}
@@ -118,8 +118,8 @@ func reasonFromTags(result message.Result, tags []string) string {
 	return ""
 }
 
-func formatResultClass(reason string) message.ResultClass {
-	return message.ResultClass(strings.ReplaceAll(strings.ToLower(reason), " ", "_"))
+func formatResultClass(reason string) metadata.ResultClass {
+	return metadata.ResultClass(strings.ReplaceAll(strings.ToLower(reason), " ", "_"))
 }
 
 func formatReason(reason string) string {

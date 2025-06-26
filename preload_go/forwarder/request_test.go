@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/datadog/preload_go/forwarder"
-	"github.com/datadog/preload_go/telemetry/message"
+	"github.com/datadog/preload_go/metadata"
 )
 
 func TestEnrich(t *testing.T) {
@@ -43,8 +43,8 @@ func TestEnrich(t *testing.T) {
 					TracerName:      "dd-trace-go",
 					TracerVersion:   "1.0.0",
 					Pid:             12345,
-					Result:          message.ResultSuccess,
-					ResultClass:     message.ResultClassSuccess,
+					Result:          metadata.ResultSuccess,
+					ResultClass:     metadata.ResultClassSuccess,
 					ResultReason:    "the tracer was successfully injected",
 				},
 			},
@@ -77,8 +77,8 @@ func TestEnrich(t *testing.T) {
 					TracerName:      "dd-trace-go",
 					TracerVersion:   "1.0.0",
 					Pid:             12345,
-					Result:          message.ResultAbort,
-					ResultClass:     message.ResultClassIncompatibleRuntime,
+					Result:          metadata.ResultAbort,
+					ResultClass:     metadata.ResultClassIncompatibleRuntime,
 					ResultReason:    "incompatible runtime",
 				},
 			},
@@ -111,8 +111,8 @@ func TestEnrich(t *testing.T) {
 					TracerName:      "dd-trace-go",
 					TracerVersion:   "1.0.0",
 					Pid:             12345,
-					Result:          message.ResultError,
-					ResultClass:     message.ResultClassMissingDependency,
+					Result:          metadata.ResultError,
+					ResultClass:     metadata.ResultClassMissingDependency,
 					ResultReason:    "missing dependency",
 				},
 			},
@@ -128,8 +128,8 @@ func TestEnrich(t *testing.T) {
 					TracerName:      "dd-trace-go",
 					TracerVersion:   "1.0.0",
 					Pid:             12345,
-					Result:          message.ResultAbort,
-					ResultClass:     message.ResultClassMissingDependency,
+					Result:          metadata.ResultAbort,
+					ResultClass:     metadata.ResultClassMissingDependency,
 					ResultReason:    "missing dependency",
 				},
 				Points: []forwarder.PayloadPoints{
@@ -148,8 +148,8 @@ func TestEnrich(t *testing.T) {
 					TracerName:      "dd-trace-go",
 					TracerVersion:   "1.0.0",
 					Pid:             12345,
-					Result:          message.ResultAbort,
-					ResultClass:     message.ResultClassMissingDependency,
+					Result:          metadata.ResultAbort,
+					ResultClass:     metadata.ResultClassMissingDependency,
 					ResultReason:    "missing dependency",
 				},
 			},
@@ -182,8 +182,8 @@ func TestEnrich(t *testing.T) {
 					TracerName:      "go",
 					TracerVersion:   "1.0.0",
 					Pid:             12345,
-					Result:          message.ResultSuccess,
-					ResultClass:     message.ResultClassSuccess,
+					Result:          metadata.ResultSuccess,
+					ResultClass:     metadata.ResultClassSuccess,
 					ResultReason:    "the tracer was successfully injected",
 				},
 			},

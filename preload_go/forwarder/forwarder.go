@@ -13,8 +13,8 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/datadog/preload_go/memfd"
+	"github.com/datadog/preload_go/metadata"
 	"github.com/datadog/preload_go/telemetry"
-	"github.com/datadog/preload_go/telemetry/message"
 	"github.com/datadog/preload_go/telemetry/series"
 )
 
@@ -82,7 +82,7 @@ func HandleEntryPointTelemetry(logger *zap.Logger, tc telemetry.Client, args []s
 
 	// Create the injection metadata with the information from the payload and the process info. Add it to the telemetry
 	// client.
-	im := &message.InjectionMetadata{
+	im := &metadata.InjectionMetadata{
 		Component:        payload.Metadata.TracerName,
 		ComponentVersion: payload.Metadata.TracerVersion,
 		Result:           payload.Metadata.Result,
@@ -95,7 +95,7 @@ func HandleEntryPointTelemetry(logger *zap.Logger, tc telemetry.Client, args []s
 		Language:         payload.Metadata.LanguageName,
 	}
 
-	if payload.Metadata.Result != message.ResultUnknown {
+	if payload.Metadata.Result != metadata.ResultUnknown {
 		tc.AddInjectionMetadata(ti, im)
 	}
 

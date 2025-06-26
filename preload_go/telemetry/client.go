@@ -18,6 +18,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/datadog/preload_go/metadata"
 	"github.com/datadog/preload_go/telemetry/internal"
 	"github.com/datadog/preload_go/telemetry/internal/osinfo"
 	"github.com/datadog/preload_go/telemetry/message"
@@ -36,7 +37,7 @@ type Client interface {
 	Incr(ti Meta, series ...Series)
 	Flush(ctx context.Context) error
 	AddDefaultMetricTags([]string)
-	AddInjectionMetadata(ti Meta, im *message.InjectionMetadata)
+	AddInjectionMetadata(ti Meta, im *metadata.InjectionMetadata)
 }
 
 type ClientOption func(Client)
@@ -93,7 +94,7 @@ func (c *bufferedClient) Flush(ctx context.Context) error {
 	return nil
 }
 
-func (c *bufferedClient) AddInjectionMetadata(ti Meta, im *message.InjectionMetadata) {
+func (c *bufferedClient) AddInjectionMetadata(ti Meta, im *metadata.InjectionMetadata) {
 	c.reqs = append(c.reqs, c.newRequest(
 		message.RequestTypeInjectionMetadata,
 		ti,
@@ -164,7 +165,7 @@ func (c *noopClient) Flush(ctx context.Context) error {
 	return nil
 }
 
-func (c *noopClient) AddInjectionMetadata(ti Meta, im *message.InjectionMetadata) {}
+func (c *noopClient) AddInjectionMetadata(ti Meta, im *metadata.InjectionMetadata) {}
 
 type Meta struct {
 	Language        string
