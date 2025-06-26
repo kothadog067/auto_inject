@@ -1,0 +1,6 @@
+---
+features:
+  - |
+    Add injection results to the inject module. This will allow us to surface
+    this information in the UI and provide more detailed insights into the
+    injection process.
