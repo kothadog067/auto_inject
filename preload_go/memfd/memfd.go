@@ -25,7 +25,7 @@ type MemfdInfo struct {
 }
 
 // GetMemfdInfo returns the metadata for the injector.
-func GetMemfdInfo(pid int) (*MemfdInfo, error) {
+func GetMemfdInfo(pid int32) (*MemfdInfo, error) {
 	metadataFile, err := findMetadataFile(fmt.Sprintf("/proc/%d/fd", pid))
 	if err != nil {
 		return nil, fmt.Errorf("failed to find metadata file: %w", err)

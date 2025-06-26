@@ -6,15 +6,10 @@ import (
 	"fmt"
 	"io"
 	"strings"
-	"time"
 
 	"go.uber.org/zap"
 
-	"github.com/google/uuid"
-
-	"github.com/datadog/preload_go/memfd"
 	"github.com/datadog/preload_go/metadata"
-	"github.com/datadog/preload_go/process"
 	"github.com/datadog/preload_go/telemetry"
 	"github.com/datadog/preload_go/telemetry/series"
 )
@@ -55,45 +50,24 @@ func HandleEntryPointTelemetry(logger *zap.Logger, tc telemetry.Client, args []s
 		fmt.Sprintf("runtime_version:%s", payload.Metadata.RuntimeVersion),
 	)
 
-	// Get the memfd info written by the injector. If it does not exist, we create a new one with a random runtime ID.
-	memfdInfo, err := memfd.GetMemfdInfo(payload.Metadata.Pid)
-	if err != nil {
-		memfdInfo = &memfd.MemfdInfo{
-			RuntimeID: uuid.New().String(),
-		}
-	}
-
-	// Create a new ProcessInfo for the process that was instrumented. If it fails, we create a default one with
-	// the PID and unknown values for command line and create time.
-	processInfo, err := process.NewProcessInfo(int32(payload.Metadata.Pid))
-	if err != nil {
-		processInfo = &process.ProcessInfo{
-			Pid:              int32(payload.Metadata.Pid),
-			CommandLine:      UnknownValue,
-			CreateTimeMillis: 0,
-		}
-	}
+	// Create the injection metadata with the information from the payload and the process info. Add it to the telemetry
+	// client.
+	im := metadata.NewForwarderMetadata(
+		int32(payload.Metadata.Pid),
+		payload.Metadata.TracerName,
+		payload.Metadata.TracerVersion,
+	)
+	im.SetResult(
+		payload.Metadata.Result,
+		payload.Metadata.ResultClass,
+		payload.Metadata.ResultReason,
+	)
 
 	ti := telemetry.Meta{
 		Language:        payload.Metadata.LanguageName,
 		TracerVersion:   payload.Metadata.TracerVersion,
 		LanguageVersion: payload.Metadata.LanguageVersion,
-		RuntimeID:       memfdInfo.RuntimeID,
-	}
-
-	// Create the injection metadata with the information from the payload and the process info. Add it to the telemetry
-	// client.
-	im := &metadata.InjectionMetadata{
-		Component:        payload.Metadata.TracerName,
-		ComponentVersion: payload.Metadata.TracerVersion,
-		Result:           payload.Metadata.Result,
-		ResultClass:      payload.Metadata.ResultClass,
-		ResultReason:     payload.Metadata.ResultReason,
-		RuntimeID:        memfdInfo.RuntimeID,
-		CommandLine:      processInfo.CommandLine,
-		CreateTimeMillis: processInfo.CreateTimeMillis,
-		TimestampMillis:  time.Now().UnixMilli(),
-		Language:         payload.Metadata.LanguageName,
+		RuntimeID:       im.RuntimeID,
 	}
 
 	if payload.Metadata.Result != metadata.ResultUnknown {

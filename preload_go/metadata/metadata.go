@@ -1,8 +1,18 @@
 package metadata
 
+import (
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/datadog/preload_go/memfd"
+	"github.com/datadog/preload_go/process"
+	"github.com/datadog/preload_go/version"
+)
+
 const (
-	// InjectorName is the component name of the injector itself.
-	InjectorName = "injector"
+	// UnknownValue is used to indicate that a value is unknown or not set.
+	UnknownValue = "unknown"
 )
 
 // Result is the result of the injection. It can be set by the injector or the tracers.
@@ -66,4 +76,46 @@ type InjectionMetadata struct {
 	CreateTimeMillis int64 `json:"create_time_millis"`
 	// Language is the language of the process that was injected (e.g., "python").
 	Language string `json:"language"`
+}
+
+func NewInjectionMetadata(pid int32) *InjectionMetadata {
+	return newMetadata(pid, version.InjectorName, version.InjectorVersion)
+}
+
+func NewForwarderMetadata(pid int32, componentName string, componentVersion string) *InjectionMetadata {
+	return newMetadata(pid, componentName, componentVersion)
+}
+
+func (m *InjectionMetadata) SetResult(result Result, resultClass ResultClass, resultReason string) {
+	m.Result = result
+	m.ResultClass = resultClass
+	m.ResultReason = resultReason
+}
+
+func newMetadata(pid int32, componentName string, componentVersion string) *InjectionMetadata {
+	memfdInfo, err := memfd.GetMemfdInfo(pid)
+	if err != nil {
+		memfdInfo = &memfd.MemfdInfo{
+			RuntimeID: uuid.New().String(),
+		}
+	}
+
+	processInfo, err := process.NewProcessInfo(pid)
+	if err != nil {
+		processInfo = &process.ProcessInfo{
+			Pid:              pid,
+			CommandLine:      UnknownValue,
+			CreateTimeMillis: 0,
+		}
+	}
+
+	return &InjectionMetadata{
+		Component:        componentName,
+		ComponentVersion: componentVersion,
+		RuntimeID:        memfdInfo.RuntimeID,
+		CommandLine:      processInfo.CommandLine,
+		TimestampMillis:  time.Now().UnixMilli(),
+		CreateTimeMillis: processInfo.CreateTimeMillis,
+		Language:         memfdInfo.LanguageName,
+	}
 }

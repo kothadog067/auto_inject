@@ -7,8 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/datadog/preload_go/version"
 	"go.uber.org/zap"
+
+	"github.com/datadog/preload_go/version"
 )
 
 const telemetryURLPath = "/telemetry/proxy/api/v2/apmtelemetry"
