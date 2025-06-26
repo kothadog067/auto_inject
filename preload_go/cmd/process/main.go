@@ -14,6 +14,7 @@ import (
 	"github.com/datadog/preload_go/configurablepolicies"
 	"github.com/datadog/preload_go/forwarder"
 	"github.com/datadog/preload_go/telemetry"
+	"github.com/datadog/preload_go/version"
 )
 
 const (
@@ -142,7 +143,7 @@ func main() {
 			exitCode = 1
 		}
 	case Version:
-		fmt.Printf("Injector version %s\n", telemetry.InjectorVersion)
+		fmt.Printf("Injector version %s\n", version.InjectorVersion)
 	default:
 		logger.Error("unknown subcommand", zap.String("cmd", string(cmd)))
 	}
