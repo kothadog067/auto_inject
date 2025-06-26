@@ -72,3 +72,59 @@ static inline bool is_ok(result err) {
  *  type.
  */
 #define result_ok (result){0};
+
+/**
+ * @brief Represents the result of an injection attempt.
+ */
+typedef enum {
+  INJECT_RESULT_SUCCESS,
+  INJECT_RESULT_SKIPPED,
+  INJECT_RESULT_ERROR,
+  INJECT_RESULT_UNKNOWN,
+} inject_result_t;
+
+/**
+ * @brief Classifies the result of an injection attempt.
+ */
+typedef enum {
+  INJECT_RESULT_CLASS_SYSTEM_ERROR,
+  INJECT_RESULT_CLASS_SUCCESS,
+  INJECTION_RESULT_CLASS_UNKNOWN,
+} inject_result_class_t;
+
+/**
+ * @brief Returns the result of an injection attempt.
+ *
+ * @return inject_result_t The result of the injection.
+ */
+inject_result_t inject_result();
+
+/**
+ * @brief Sets the result of an injection attempt.
+ *
+ * @param result The result of the injection to set.
+ * @param result_class The class of the injection result.
+ * @param format A format string for the reason message.
+ * @param ... Additional arguments for the format string.
+ */
+void inject_result_set(
+    inject_result_t inject_result,
+    inject_result_class_t result_class,
+    const char *format,
+    ...
+) __attribute__((format(printf, 3, 4)));
+
+/**
+ * @brief Returns the class of the result of an injection attempt.
+ *
+ * @return inject_result_class_t The class of the injection result.
+ */
+inject_result_class_t inject_result_class();
+
+/**
+ * @brief Returns the reason for the result of an injection attempt. This is a human readable string
+ * that we will display to the end user.
+ *
+ * @return const char* The reason for the injection result.
+ */
+const char *inject_result_reason();

@@ -224,6 +224,11 @@ static result spawn_do_parent(buf_t *process_out, int pipes[2], pid_t child_pid)
   if (res < 0) {
     result err = error_from_errno();
     TELEMETRY_INCR("inject.error", "reason:process_close_pipe_writer");
+    inject_result_set(
+        INJECT_RESULT_ERROR, INJECT_RESULT_CLASS_SYSTEM_ERROR,
+        "encountered system level error during injection, please try again: %s",
+        "failed to close write end of the pipe"
+    );
     close(pipe_reader);
     return err;
   }
@@ -234,6 +239,11 @@ static result spawn_do_parent(buf_t *process_out, int pipes[2], pid_t child_pid)
   res = close(pipe_reader);
   if (res < 0) {
     TELEMETRY_INCR("inject.error", "reason:process_close_pipe_reader");
+    inject_result_set(
+        INJECT_RESULT_ERROR, INJECT_RESULT_CLASS_SYSTEM_ERROR,
+        "encountered system level error during injection, please try again: %s",
+        "failed to close write end of the pipe"
+    );
     return error_msg("failed to close read end of the pipe");
   }
 
@@ -241,6 +251,11 @@ static result spawn_do_parent(buf_t *process_out, int pipes[2], pid_t child_pid)
   res = waitpid(child_pid, &fork_status, 0);
   if (res < 0) {
     TELEMETRY_INCR("inject.error", "reason:process_wait");
+    inject_result_set(
+        INJECT_RESULT_ERROR, INJECT_RESULT_CLASS_SYSTEM_ERROR,
+        "encountered system level error during injection, please try again: %s",
+        "failed to wait on the inject process"
+    );
     return error_msg("failed to wait on inject process");
   }
   if (WIFEXITED(fork_status)) {
@@ -261,10 +276,20 @@ static result spawn_do_parent(buf_t *process_out, int pipes[2], pid_t child_pid)
 
         case PROCESS_CMD_TIMEOUT_EXIT_CODE_OUTPUT_NOT_WRITTEN:
           TELEMETRY_INCR("inject.error", "reason:process_inject_process_timeout");
+          inject_result_set(
+              INJECT_RESULT_ERROR, INJECT_RESULT_CLASS_SYSTEM_ERROR,
+              "encountered system level error during injection, please try again: %s",
+              "timeout while waiting for the inject process to finish"
+          );
           return error_msg("inject process timeout");
 
         case PROCESS_CMD_TIMEOUT_EXIT_CODE_INVALID_ARGS:
           TELEMETRY_INCR("inject.error", "reason:process_inject_invalid_args");
+          inject_result_set(
+              INJECT_RESULT_ERROR, INJECT_RESULT_CLASS_SYSTEM_ERROR,
+              "encountered system level error during injection, please try again: %s",
+              "invalid arguments passed to the inject process"
+          );
           return error_msg("inject process error: invalid arguments");
 
         // We don't send telemetry for this exit code, because it should have already been sent
@@ -276,6 +301,11 @@ static result spawn_do_parent(buf_t *process_out, int pipes[2], pid_t child_pid)
         default:
           TELEMETRY_TAG(tag_reason, "reason:process_exit_%d", exit_status);
           TELEMETRY_INCR("inject.error", tag_reason);
+          inject_result_set(
+              INJECT_RESULT_ERROR, INJECT_RESULT_CLASS_SYSTEM_ERROR,
+              "encountered system level error during injection, please try again: %s",
+              "unknown exit code from the inject process"
+          );
           return error_msg("inject process error: unknown exit code");
       }
     }
@@ -284,6 +314,11 @@ static result spawn_do_parent(buf_t *process_out, int pipes[2], pid_t child_pid)
     DD_LOG_ERROR("inject process killed by signal %d", WTERMSIG(fork_status));
     TELEMETRY_TAG(tag_reason, "reason:process_signal_%d", WTERMSIG(fork_status));
     TELEMETRY_INCR("inject.error", tag_reason);
+    inject_result_set(
+        INJECT_RESULT_ERROR, INJECT_RESULT_CLASS_SYSTEM_ERROR,
+        "encountered system level error during injection, please try again: %s",
+        "inject process killed by signal"
+    );
     return error_msg("inject process killed by signal");
   }
   return result_ok;
@@ -316,6 +351,11 @@ static result spawn_with_stdout(buf_t *process_out) {
   if (res < 0) {
     result err = error_from_errno();
     TELEMETRY_INCR("inject.error", "reason:proces_pipe_creation_failed");
+    inject_result_set(
+        INJECT_RESULT_ERROR, INJECT_RESULT_CLASS_SYSTEM_ERROR,
+        "encountered system level error during injection, please try again: %s",
+        "failed to create pipe for the inject process"
+    );
     return err;
   }
 
@@ -325,6 +365,11 @@ static result spawn_with_stdout(buf_t *process_out) {
   if (child_pid < 0) {
     result err = error_from_errno();
     TELEMETRY_INCR("inject.error", "reason:process_fork_failed");
+    inject_result_set(
+        INJECT_RESULT_ERROR, INJECT_RESULT_CLASS_SYSTEM_ERROR,
+        "encountered system level error during injection, please try again: %s",
+        "failed to fork the inject process"
+    );
     return err;
   }
   if (child_pid == 0) {
@@ -429,6 +474,11 @@ static result parse_and_set_envs(buf_t buf, int *need_execv) {
   result res = decode_u64(buf, &offset, &array_len);
   if (is_error(res)) {
     TELEMETRY_INCR("inject.error", "reason:parse_envs_decode_u64");
+    inject_result_set(
+        INJECT_RESULT_ERROR, INJECT_RESULT_CLASS_SYSTEM_ERROR,
+        "encountered system level error during injection, please try again: %s",
+        "failed to decode the number of envs"
+    );
     return res;
   }
 
@@ -438,11 +488,21 @@ static result parse_and_set_envs(buf_t buf, int *need_execv) {
     res = read_null_terminated_str(buf, &offset, &key_buf);
     if (is_error(res)) {
       TELEMETRY_INCR("inject.error", "reason:parse_envs_read_key");
+      inject_result_set(
+          INJECT_RESULT_ERROR, INJECT_RESULT_CLASS_SYSTEM_ERROR,
+          "encountered system level error during injection, please try again: %s",
+          "failed to parse the key of an env variable"
+      );
       return res;
     }
     res = read_null_terminated_str(buf, &offset, &value_buf);
     if (is_error(res)) {
       TELEMETRY_INCR("inject.error", "reason:parse_envs_read_value");
+      inject_result_set(
+          INJECT_RESULT_ERROR, INJECT_RESULT_CLASS_SYSTEM_ERROR,
+          "encountered system level error during injection, please try again: %s",
+          "failed to parse the value of an env variable"
+      );
       return res;
     }
 
@@ -464,6 +524,11 @@ static bool execv_self(char *pid) {
   if (!process_get_args(&args)) {
     DD_LOG_ERROR("cannot re-exec, failed to identify process args");
     TELEMETRY_INCR("inject.error", "reason:failed_to_find_argv");
+    inject_result_set(
+        INJECT_RESULT_ERROR, INJECT_RESULT_CLASS_SYSTEM_ERROR,
+        "encountered system level error during injection, please try again: %s",
+        "failed to find the process arguments during re-exec"
+    );
     return false;
   }
   debug_print_args(&args);
@@ -475,6 +540,11 @@ static bool execv_self(char *pid) {
   // If execv returns, there was an error
   DD_LOG_ERROR("cannot re-exec, returned from execv");
   TELEMETRY_INCR("inject.error", "reason:execv_self_execv");
+  inject_result_set(
+      INJECT_RESULT_ERROR, INJECT_RESULT_CLASS_SYSTEM_ERROR,
+      "encountered system level error during injection, please try again: %s",
+      "cannot re-exec the process, execv returned"
+  );
   return false;
 }
 
@@ -563,8 +633,15 @@ static void __attribute__((constructor)) init_datadog(void) {
     } else {
       DD_LOG_ERROR("we couldn't get the original envp pointer, skip re-exec");
       TELEMETRY_INCR("inject.error", "reason:reexec_failed_original_envp_pointer");
+      inject_result_set(
+          INJECT_RESULT_ERROR, INJECT_RESULT_CLASS_SYSTEM_ERROR,
+          "encountered system level error during injection, please try again: %s",
+          "could not re-exec the process, original envp pointer is missing"
+      );
     }
   }
+
+  inject_result_set(INJECT_RESULT_SUCCESS, INJECT_RESULT_CLASS_SUCCESS, "injection successful");
 
   // Cleanup cannot be done in a lib destructor because it's not always called
 cleanup:
