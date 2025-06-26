@@ -14,6 +14,7 @@ import (
 
 	"github.com/datadog/preload_go/memfd"
 	"github.com/datadog/preload_go/metadata"
+	"github.com/datadog/preload_go/process"
 	"github.com/datadog/preload_go/telemetry"
 	"github.com/datadog/preload_go/telemetry/series"
 )
@@ -64,9 +65,9 @@ func HandleEntryPointTelemetry(logger *zap.Logger, tc telemetry.Client, args []s
 
 	// Create a new ProcessInfo for the process that was instrumented. If it fails, we create a default one with
 	// the PID and unknown values for command line and create time.
-	processInfo, err := NewProcessInfo(int32(payload.Metadata.Pid))
+	processInfo, err := process.NewProcessInfo(int32(payload.Metadata.Pid))
 	if err != nil {
-		processInfo = &ProcessInfo{
+		processInfo = &process.ProcessInfo{
 			Pid:              int32(payload.Metadata.Pid),
 			CommandLine:      UnknownValue,
 			CreateTimeMillis: 0,
