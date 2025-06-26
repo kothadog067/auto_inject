@@ -176,6 +176,7 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 					Logger:             zap.NewNop(),
 				},
 				tc: &tc,
+				im: &metadata.InjectionMetadata{},
 			}
 			pir, err := cle.Process(context.Background(), d.pi)
 			if !errors.Is(err, d.err) {

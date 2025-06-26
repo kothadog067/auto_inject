@@ -41,7 +41,7 @@ func TestGetMetadata(t *testing.T) {
 			mfd := createMetadataFile(t, tt.expected)
 			defer mfd.Close()
 
-			m, err := memfd.GetMemfdInfo(os.Getpid())
+			m, err := memfd.GetMemfdInfo(int32(os.Getpid()))
 			require.NoError(t, err, "unexpected error while getting metadata")
 
 			require.Equal(t, tt.expected.RuntimeID, m.RuntimeID)
