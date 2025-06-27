@@ -93,20 +93,6 @@ UTEST(args, unfortunate_layout) {
   ASSERT_EQ((char *)(argc_argv + 1), (char *)args.argv);
 }
 
-/* UTEST(parse,stat) { */
-/*   const char *hello = "2128942 (cat) (baseball) R 2125046"; */
-/*   int pid; */
-/*   char comm[1024]; */
-/*   char state; */
-/*   int ppid; */
-/*   sscanf(hello, "%d (%s) %c %d", &pid, comm, &state, &ppid); */
-
-/*   ASSERT_EQ(2128942, pid); */
-/*   ASSERT_STREQ(comm, "cat) (baseball"); */
-/*   ASSERT_EQ(state, 'R'); */
-/*   ASSERT_EQ(2125046, ppid); */
-/* } */
-
 UTEST(process, starttime) {
   typedef struct test_case_t {
     const char *statfile;
@@ -148,4 +134,24 @@ UTEST(process, starttime) {
     ASSERT_EQ(cases[i].expect, time);
     fclose(f);
   }
+}
+
+UTEST(process, command_line) {
+  const char *arr[] = {"abcdefg", "hijklmnop", "qrs", "tuv", "wx", "y", "and", "z", NULL};
+  args_t args = {
+      .argv = arr,
+  };
+
+  // Make sure we correctly parse when we have room.
+  result r = set_process_command_line(&args, 500);
+  ASSERT_TRUE(is_ok(r));
+  const char *cmdline = process_command_line();
+  ASSERT_STREQ("abcdefg hijklmnop qrs tuv wx y and z", cmdline);
+
+  // This should never happen, but we should test the case where somehow args are bigger than the
+  // max.
+  r = set_process_command_line(&args, 20);
+  ASSERT_FALSE(is_ok(r));
+  cmdline = process_command_line();
+  ASSERT_EQ((char *)NULL, cmdline);
 }

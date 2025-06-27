@@ -17,10 +17,10 @@ extern char **environ;
 // in order to ensure we can find argv when we need to.
 static char **environ_bkp;
 
+// static storage for values exposed through module functions.
 static args_t proc_args = {0};
 static char *command_line = NULL;
-// should be SC_ARG_MAX (See: https://www.man7.org/linux/man-pages/man3/sysconf.3.html)
-size_t args_max_size = 0;
+static int64_t create_time_millis = 0;
 
 result init_process() {
   environ_bkp = environ;
@@ -34,20 +34,21 @@ result init_process() {
   if (sargs_max_size == -1) {
     return error_msg("Cannot init process module: failed to get max possible argument size.");
   }
-  args_max_size = (size_t)sargs_max_size;
+  size_t args_max_size = (size_t)sargs_max_size;
 
-  if (!process_get_args(&proc_args)) {
+  if (!process_get_args(&proc_args, args_max_size)) {
     TELEMETRY_INCR("inject.error", "reason:failed_to_find_argv");
     return error_msg("failed to identify process args");
   }
-  return result_ok;
+
+  return set_process_command_line(&proc_args, args_max_size);
 }
 
 const args_t *process_args() {
   return &proc_args;
 }
 
-bool process_get_args(args_t *args) {
+bool process_get_args(args_t *args, size_t args_max_size) {
   /**
    * According to the
    *  - kernel source (https://elixir.bootlin.com/linux/v5.19.17/source/fs/binfmt_elf.c#L325)
@@ -138,36 +139,29 @@ bool is_environ_original_envp(void) {
 }
 
 const char *process_command_line() {
-  if (command_line == NULL) {
-    // We haven't put together the command line yet.
-    // Let's build it.
-    if (proc_args.argv == NULL) {
-      // extra safety check that process module is inited, and we have
-      // proc_args.
-      DD_LOG_ERROR("Trying to get command line before process module init.");
-      return NULL;
-    }
-    // We allocate this and never free. That is ok.
-    // We would prefer to allocate this statically, but we cannot
-    // know args_max_size at compile time.
-    command_line = calloc(args_max_size, 1);
-    size_t copied = 0;
-    for (const char *const *arg = proc_args.argv; *arg != NULL; arg++) {
-      DD_LOG_DEBUG("ARG: %s", *arg);
-      // add a space between args
-      if (arg != proc_args.argv) {
-        if (copied >= args_max_size - 1)
-          goto error_oom;
-        command_line[copied++] = ' ';
-      }
-      // copy the arg safely, or bail.
-      size_t len = strncpy_safer(command_line + copied, (const char *)*arg, args_max_size - copied);
-      if (!len)
-        goto error_oom;
-      copied += len;
-    }
-  }
   return command_line;
+}
+
+result set_process_command_line(args_t *args, size_t args_max_size) {
+  // We allocate this and never free. That is ok.
+  // We would prefer to allocate this statically, but we cannot
+  // know args_max_size at compile time.
+  command_line = calloc(args_max_size, 1);
+  size_t copied = 0;
+  for (const char *const *arg = args->argv; *arg != NULL; arg++) {
+    // add a space between args
+    if (arg != args->argv) {
+      if (copied >= args_max_size - 1)
+        goto error_oom;
+      command_line[copied++] = ' ';
+    }
+    // copy the arg safely, or bail.
+    size_t len = strncpy_safer(command_line + copied, (const char *)*arg, args_max_size - copied);
+    if (!len)
+      goto error_oom;
+    copied += len;
+  }
+  return result_ok;
 
 error_oom:
   // error_oom means we had more args than space to copy them to.
@@ -175,19 +169,19 @@ error_oom:
   // but we will cover this case anyway.
   free(command_line);
   command_line = NULL;
-  return NULL;
+  return error_msg("found more args that args_max_size.");
 }
 
 // Returns the boot time of the program in milliseconds since the epoch
 int64_t boottime_ms() {
   struct timespec since_boot_tp;
   if (clock_gettime(CLOCK_BOOTTIME, &since_boot_tp) == -1) {
-    return 0;  // TODO HANDLE ERRORS
+    return -1;
   }
 
   struct timespec current_tp;
   if (clock_gettime(CLOCK_REALTIME, &current_tp) == -1) {
-    return 0;  // TODO HANDLE ERRORS
+    return -1;
   }
 
   int64_t current_ms = (int64_t)((current_tp.tv_sec * 1000) + (current_tp.tv_nsec / 1000000));
@@ -200,7 +194,7 @@ int64_t boottime_ms() {
 int64_t ticks_to_ms(int64_t ticks) {
   int64_t ticks_per_sec = (int64_t)sysconf(_SC_CLK_TCK);
   if (ticks_per_sec == -1) {
-    return 0;  // TODO: Handle Errors
+    return -1;
   }
   return (ticks * 1000) / ticks_per_sec;
 }
@@ -222,11 +216,11 @@ int64_t parse_starttime(FILE *f) {
     n++;
   }
 
-  // lastpos, skip the ')' and the ' ' after the comm field.
+  // skip the ')' and the ' ' after the comm field.
   lastpos += 2;
   int ok = fseek(f, lastpos, SEEK_SET);
   if (ok != 0) {
-    return 0;  // TODO HANDLE ERROR
+    return -1;
   }
 
   long long unsigned int starttime;
@@ -243,15 +237,30 @@ int64_t parse_starttime(FILE *f) {
 }
 
 int64_t process_create_time_millis() {
+  return create_time_millis;
+}
+
+result set_process_create_time_millis() {
   FILE *f = fopen("/proc/self/stat", "r");
   if (f == NULL) {
-    return 0;  // TODO HANDLE ERROR
+    return error_from_errno();
   }
 
   int64_t ticks = parse_starttime(f);
+  if (ticks == -1) {
+    fclose(f);
+    return error_msg("failed to parse starttime from /proc/self/stat");
+  }
   fclose(f);
 
   int64_t proc_start = ticks_to_ms(ticks);
+  if (proc_start == -1) {
+    return error_msg("failed to calculate milliseconds per tick");
+  }
   int64_t boot = boottime_ms();
-  return boot + proc_start;
+  if (boot == -1) {
+    return error_msg("failed to calculate system boot time");
+  }
+  create_time_millis = boot + proc_start;
+  return result_ok;
 }

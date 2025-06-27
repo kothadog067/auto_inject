@@ -11,7 +11,7 @@
  * @param args points to an args_t instance which will be filled in by process_get_args if it finds
  * argv and argc.
  */
-bool process_get_args(args_t *args);
+bool process_get_args(args_t *args, size_t args_max_size);
 
 /**
  * @brief read_args reads argc/argv from a specified region and populates args.
@@ -29,3 +29,13 @@ result read_args(args_t *args, void **end_of_argv, int argc_max);
  * @return start time of the process in terms of "ticks" since boot
  */
 int64_t parse_starttime(FILE *f);
+
+/**
+ * @brief set_process_command_line creates and caches the command line from args.
+ */
+result set_process_command_line(args_t *args, size_t args_max_size);
+
+/**
+ * @brief calculates and caches the process create time.
+ */
+result set_process_create_time_millis();
