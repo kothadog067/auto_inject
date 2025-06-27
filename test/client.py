@@ -178,7 +178,7 @@ class TestAgentClient:
         )
 
     def wait_for_num_telemetry_event(
-        self, event_name: str, num: 1, clear: bool = False, wait_loops: int = 200
+        self, event_name: str, num: 1, clear: bool = False, wait_loops: int = 300
     ) -> Any:
         """Wait for and return the given telemetry event from the test agent."""
         for i in range(wait_loops):

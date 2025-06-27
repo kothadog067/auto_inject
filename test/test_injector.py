@@ -90,7 +90,7 @@ class TelemetryEvent(dict):
 
 def _get_logged_telemetry_event(logs: str) -> Optional[TelemetryEvent]:
     for line in logs.split("\n"):
-        if "request json" in line:
+        if "request json" in line and "generate-metrics" in line:
             return json.loads(json.loads(line)["request"])
     return None
 
