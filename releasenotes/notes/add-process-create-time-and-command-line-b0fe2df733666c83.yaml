@@ -1,0 +1,8 @@
+---
+other:
+  - |
+    Added two new functions to the process module, process_command_line and
+    process_create_time_millis. Process_command_line returns a string
+    which is a space-separated concatenation of the arguments passed to the
+    process, and process_create_time_millis returns the unix epoch time at
+    which the process was created, in milliseconds.
