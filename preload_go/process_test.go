@@ -16,9 +16,9 @@ import (
 
 	"github.com/datadog/preload_go/env"
 	"github.com/datadog/preload_go/inject"
+	"github.com/datadog/preload_go/metadata"
 	"github.com/datadog/preload_go/processor"
 	"github.com/datadog/preload_go/telemetry"
-	"github.com/datadog/preload_go/telemetry/message"
 	"github.com/datadog/preload_go/telemetry/series"
 )
 
@@ -36,7 +36,7 @@ func (ttc *TestTelemetryClient) Flush(ctx context.Context) error { return nil }
 
 func (tcc *TestTelemetryClient) AddDefaultMetricTags(_ []string) {}
 
-func (tcc *TestTelemetryClient) AddInjectionMetadata(ti telemetry.Meta, im *message.InjectionMetadata) {
+func (tcc *TestTelemetryClient) AddInjectionMetadata(ti telemetry.Meta, im *metadata.InjectionMetadata) {
 }
 
 type TestLangProcessor struct {
@@ -176,6 +176,7 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 					Logger:             zap.NewNop(),
 				},
 				tc: &tc,
+				im: &metadata.InjectionMetadata{},
 			}
 			pir, err := cle.Process(context.Background(), d.pi)
 			if !errors.Is(err, d.err) {

@@ -8,11 +8,11 @@ import (
 	"strings"
 
 	"go.uber.org/zap"
+
+	"github.com/datadog/preload_go/version"
 )
 
 const telemetryURLPath = "/telemetry/proxy/api/v2/apmtelemetry"
-
-var InjectorVersion = "unknown"
 
 func NewDefaultClient(logger *zap.Logger) Client {
 	if telemetryFlag, found := os.LookupEnv("DD_INSTRUMENTATION_TELEMETRY_ENABLED"); found {
@@ -26,7 +26,7 @@ func NewDefaultClient(logger *zap.Logger) Client {
 		NewDefaultConfig(logger, nil),
 		logger,
 		WithDefaultTags([]string{
-			fmt.Sprintf("injector_version:%s", InjectorVersion),
+			fmt.Sprintf("injector_version:%s", version.InjectorVersion),
 			fmt.Sprintf("platform:%s", PlatformFromEnv()),
 		}),
 	)

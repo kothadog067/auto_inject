@@ -13,6 +13,7 @@ import (
 	"github.com/datadog/preload_go/inject"
 	"github.com/datadog/preload_go/k8s"
 	"github.com/datadog/preload_go/libraryrequirements"
+	"github.com/datadog/preload_go/metadata"
 	"github.com/datadog/preload_go/processor"
 	"github.com/datadog/preload_go/telemetry"
 
@@ -36,9 +37,12 @@ type CommandLineEvaluator struct {
 	AgentLanguagesDetected *k8s.AgentLanguagesDetected
 
 	tc telemetry.Client
+	im *metadata.InjectionMetadata
 }
 
 func NewCommandLineEvaluator(ic inject.Config, cl inject.CmdlineLanguage) (CommandLineEvaluator, bool) {
+	im := metadata.NewInjectionMetadata(int32(os.Getppid()))
+
 	var interpretor processor.Processor
 	switch cl.Language {
 	case "python":
@@ -62,6 +66,7 @@ func NewCommandLineEvaluator(ic inject.Config, cl inject.CmdlineLanguage) (Comma
 		tc:                     telemetry.NewDefaultClient(ic.Logger),
 		IC:                     ic,
 		AgentLanguagesDetected: k8s.GetAgentLanguagesDetectedFromEnv(ic.Logger),
+		im:                     im,
 	}, true
 }
 
@@ -111,6 +116,7 @@ func (cle CommandLineEvaluator) k8sStartupTimeMetrics() []telemetry.Series {
 
 func (cle CommandLineEvaluator) processTelemetryMetrics(res ProcessInfoResult, err error) (telemetry.Series, bool) {
 	if err == nil {
+		cle.im.SetResult(metadata.ResultSuccess, metadata.ResultClassSuccess, "successfully completed injection")
 		return telemetry.Inc("inject.success", res.TelemetryTags...), true
 	}
 
@@ -125,27 +131,34 @@ func (cle CommandLineEvaluator) processTelemetryMetrics(res ProcessInfoResult, e
 		} else {
 			tags = []string{"reason:" + ToSnakeCase(e.Type.Reason()), "rule:" + ToSnakeCase(e.Rule)}
 		}
+		cle.im.SetResult(metadata.ResultAbort, e.Type.Class(), e.Type.Reason())
 		return telemetry.Inc("inject.skip", tags...), true
 	}
 
 	if e := (processor.MissingLanguageError{}); errors.As(err, &e) {
+		cle.im.SetResult(metadata.ResultAbort, metadata.ResultClassIncorrectInstallation, "the language library is not installed for the language")
 		return telemetry.Inc("inject.skip", "reason:library_not_installed"), true
 	}
 
 	if e := (processor.LanguageSupportError{}); errors.As(err, &e) {
 		if real := (processor.SkipLanguageSupportError{}); errors.As(e, &real) {
+			cle.im.SetResult(metadata.ResultAbort, metadata.ResultClassIncompatibleRuntime, err.Error())
 			return telemetry.Inc("inject.skip", "reason:unsupported_"+ToSnakeCase(real.ReasonTag)), true
 		} else {
+			cle.im.SetResult(metadata.ResultError, metadata.ResultClassIncompatibleRuntime, err.Error())
 			return telemetry.Inc("inject.error", "reason:error_language_support_"+ToSnakeCase(e.Reason.Error())), true
 		}
 	}
 
+	cle.im.SetResult(metadata.ResultError, metadata.ResultClassInternalError, fmt.Sprintf("encountered an unexpected error in the injector: %s", err.Error()))
 	return telemetry.Inc("inject.error", "reason:"+ToSnakeCase(err.Error())), true
 }
 
 func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo) (res ProcessInfoResult, err error) {
 	var info telemetry.Meta
 	defer func() {
+		cle.tc.AddInjectionMetadata(info, cle.im)
+
 		if metric, submit := cle.processTelemetryMetrics(res, err); submit {
 			metrics := []telemetry.Series{metric}
 			if ms := cle.languageTelemetryMetrics(); len(ms) > 0 {

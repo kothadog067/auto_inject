@@ -1,0 +1,7 @@
+---
+features:
+  - |
+    Add injection results to the inject module. This will allow us to surface
+    this information in the UI and provide more detailed insights into the
+    injection process. The results will include details about the success or
+    failure of each injection attempt, along with any relevant error messages.

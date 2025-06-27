@@ -177,6 +177,40 @@ class TestAgentClient:
             % (num, num_received)
         )
 
+    def wait_for_num_telemetry_event(
+        self, event_name: str, num: 1, clear: bool = False, wait_loops: int = 300
+    ) -> Any:
+        """Wait for and return the given telemetry event from the test agent."""
+        for i in range(wait_loops):
+            try:
+                events = self.telemetry(clear=False)
+            except requests.exceptions.RequestException:
+                pass
+            else:
+                payloads = []
+
+                for event in events:
+                    if event["request_type"] == "message-batch":
+                        for message in event["payload"]:
+                            if message["request_type"] == event_name:
+                                if clear:
+                                    self.clear()
+
+                                payloads.append(message)
+                                if len(payloads) == num:
+                                    return payloads
+                    elif event["request_type"] == event_name:
+                        if clear:
+                            self.clear()
+
+                        payloads.append(event)
+                        if len(payloads) == num:
+                            return payloads
+            time.sleep(0.01)
+        raise AssertionError(
+            "Could not find %s telemetry events of type %r" % (num, event_name)
+        )
+
     def wait_for_telemetry_event(
         self, event_name: str, clear: bool = False, wait_loops: int = 200
     ) -> Any:

@@ -2,6 +2,8 @@ package processor
 
 import (
 	"fmt"
+
+	"github.com/datadog/preload_go/metadata"
 )
 
 type MissingLanguageError struct {
@@ -51,6 +53,10 @@ func (i IgnoreType) Reason() string {
 	return IgnoreTypeReason[i]
 }
 
+func (i IgnoreType) Class() metadata.ResultClass {
+	return IgnoreTypeClass[i]
+}
+
 type IgnoreError struct {
 	Language string
 	Type     IgnoreType
@@ -68,6 +74,18 @@ var (
 		IgnoreTypeNotService:              "Not a service",
 		IgnoreTypeLibraryRequirementsHost: "Unsupported host architecture combination",
 		IgnoreTypeLibraryRequirementsDeny: "Unsupported command env argument",
+	}
+
+	IgnoreTypeClass = map[IgnoreType]metadata.ResultClass{
+		IgnoreTypeNone:                    metadata.ResultClassSuccess,
+		IgnoreTypeNotInstalled:            metadata.ResultClassIncorrectInstallation,
+		IgnoreTypeBuiltinArg:              metadata.ResultClassIncompatibleRuntime,
+		IgnoreTypeBuiltin:                 metadata.ResultClassIncompatibleRuntime,
+		IgnoreTypeBuiltinProc:             metadata.ResultClassIncompatibleRuntime,
+		IgnoreTypeAlreadyInstrumented:     metadata.ResultClassAlreadyInstrumented,
+		IgnoreTypeNotService:              metadata.ResultClassIncompatibleRuntime,
+		IgnoreTypeLibraryRequirementsHost: metadata.ResultClassIncompatibleRuntime,
+		IgnoreTypeLibraryRequirementsDeny: metadata.ResultClassIncompatibleRuntime,
 	}
 
 	IgnoreTypeNoTelemetry = map[IgnoreType]bool{
