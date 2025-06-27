@@ -136,21 +136,21 @@ func (cle CommandLineEvaluator) processTelemetryMetrics(res ProcessInfoResult, e
 	}
 
 	if e := (processor.MissingLanguageError{}); errors.As(err, &e) {
-		cle.im.SetResult(metadata.ResultAbort, metadata.ResultClassUnknown, "the language library is not installed for the language")
+		cle.im.SetResult(metadata.ResultAbort, metadata.ResultClassIncorrectInstallation, "the language library is not installed for the language")
 		return telemetry.Inc("inject.skip", "reason:library_not_installed"), true
 	}
 
 	if e := (processor.LanguageSupportError{}); errors.As(err, &e) {
 		if real := (processor.SkipLanguageSupportError{}); errors.As(e, &real) {
-			cle.im.SetResult(metadata.ResultAbort, metadata.ResultClassUnknown, err.Error())
+			cle.im.SetResult(metadata.ResultAbort, metadata.ResultClassIncompatibleRuntime, err.Error())
 			return telemetry.Inc("inject.skip", "reason:unsupported_"+ToSnakeCase(real.ReasonTag)), true
 		} else {
-			cle.im.SetResult(metadata.ResultError, metadata.ResultClassUnknown, err.Error())
+			cle.im.SetResult(metadata.ResultError, metadata.ResultClassIncompatibleRuntime, err.Error())
 			return telemetry.Inc("inject.error", "reason:error_language_support_"+ToSnakeCase(e.Reason.Error())), true
 		}
 	}
 
-	cle.im.SetResult(metadata.ResultError, metadata.ResultClassUnknown, err.Error())
+	cle.im.SetResult(metadata.ResultError, metadata.ResultClassInternalError, fmt.Sprintf("encountered an unexpected error in the injector: %s", err.Error()))
 	return telemetry.Inc("inject.error", "reason:"+ToSnakeCase(err.Error())), true
 }
 

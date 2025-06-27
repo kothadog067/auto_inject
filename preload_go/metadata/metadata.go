@@ -36,20 +36,26 @@ const (
 type ResultClass string
 
 const (
-	// ResultClassAlreadyInstrumented indicates that the process was already instrumented with a tracer and we did not
-	// inject a duplicate.
-	ResultClassAlreadyInstrumented ResultClass = "already_instrumented"
-	// ResultClassIncompatible indicates that we could not detect a supported language in the process.
-	ResultClassLanguageUnknown ResultClass = "language_unknown"
-	// ResultClassIncompatibleRuntime indicates that the process was not compatible with the tracer.
+	// ResultClassIncompatibleRuntime indicates that injection didn't proceed because the the application runtime didn't
+	// meet the language SDK requirements. Ex: Python tracer version 3.9 was injected into a python runtime version 3.7.
 	ResultClassIncompatibleRuntime ResultClass = "incompatible_runtime"
-	// ResultClassMissingDependency indicates that the process was compatible with the tracer but we could not inject
-	// the tracer due to a missing dependency (e.g., the ddtrace package was not present).
-	ResultClassMissingDependency ResultClass = "missing_dependency"
-	// ResultClassSuccess indicates that the process was successfully instrumented with the tracer.
+	// ResultClassAlreadyInstrumented indicates that injection didn't proceed because the application is already
+	// instrumented. Ex: The Java SDK was manually installed by the user, so single step aborted.
+	ResultClassAlreadyInstrumented ResultClass = "already_instrumented"
+	// ResultClassIncorrectInstallation indicates that there is an issue with the customers installation of Single Step.
+	// Ex: Language matched to PHP but the customer doesn't have the PHP SDK installed.
+	ResultClassIncorrectInstallation ResultClass = "incorrect_installation"
+	// ResultClassLanguageUnknown indicates that the injector could not determine the langauge. Ex: The injector
+	// successfully ran, but did not detect a supported language.
+	ResultClassLanguageUnknown ResultClass = "language_unknown"
+	// ResultClassInternalError indicates that something failed during injection that the user can't fix and likely
+	// highlights a bug in our code. Ex: The Python tracer completes but cannot import ddtrace.
+	ResultClassInternalError ResultClass = "internal_error"
+	// ResultClassSuccess indicates the injection event succeeded successfully. Ex: The Javascript tracer completed
+	// injection successfully.
 	ResultClassSuccess ResultClass = "success"
-	// ResultClassUnknown indicates that the result class is unknown. This should only be used when we can't determine the
-	// result class from the metrics for an old tracer.
+	// ResultClassUnknown is used as a default value, but should never make it to intake. Ex: The default value for
+	// result class before an appropriate class can be determined.
 	ResultClassUnknown ResultClass = "unknown"
 )
 

@@ -98,7 +98,7 @@ func TestEnrich(t *testing.T) {
 				Points: []forwarder.PayloadPoints{
 					{
 						Name: forwarder.ErrorMetricPrefix,
-						Tags: []string{"tag1:value1", "error_type:missing_dependency"},
+						Tags: []string{"tag1:value1", "error_type:incorrect_installation"},
 					},
 				},
 			},
@@ -112,8 +112,8 @@ func TestEnrich(t *testing.T) {
 					TracerVersion:   "1.0.0",
 					Pid:             12345,
 					Result:          metadata.ResultError,
-					ResultClass:     metadata.ResultClassMissingDependency,
-					ResultReason:    "missing dependency",
+					ResultClass:     metadata.ResultClassIncorrectInstallation,
+					ResultReason:    "incorrect installation",
 				},
 			},
 		},
@@ -129,7 +129,7 @@ func TestEnrich(t *testing.T) {
 					TracerVersion:   "1.0.0",
 					Pid:             12345,
 					Result:          metadata.ResultAbort,
-					ResultClass:     metadata.ResultClassMissingDependency,
+					ResultClass:     metadata.ResultClassIncorrectInstallation,
 					ResultReason:    "missing dependency",
 				},
 				Points: []forwarder.PayloadPoints{
@@ -149,7 +149,7 @@ func TestEnrich(t *testing.T) {
 					TracerVersion:   "1.0.0",
 					Pid:             12345,
 					Result:          metadata.ResultAbort,
-					ResultClass:     metadata.ResultClassMissingDependency,
+					ResultClass:     metadata.ResultClassIncorrectInstallation,
 					ResultReason:    "missing dependency",
 				},
 			},

@@ -76,17 +76,16 @@ var (
 		IgnoreTypeLibraryRequirementsDeny: "Unsupported command env argument",
 	}
 
-	// TODO: map these classes appreopriately to the metadata.ResultClass
 	IgnoreTypeClass = map[IgnoreType]metadata.ResultClass{
 		IgnoreTypeNone:                    metadata.ResultClassSuccess,
-		IgnoreTypeNotInstalled:            metadata.ResultClassUnknown,
-		IgnoreTypeBuiltinArg:              metadata.ResultClassUnknown,
-		IgnoreTypeBuiltin:                 metadata.ResultClassUnknown,
-		IgnoreTypeBuiltinProc:             metadata.ResultClassUnknown,
-		IgnoreTypeAlreadyInstrumented:     metadata.ResultClassUnknown,
-		IgnoreTypeNotService:              metadata.ResultClassUnknown,
-		IgnoreTypeLibraryRequirementsHost: metadata.ResultClassUnknown,
-		IgnoreTypeLibraryRequirementsDeny: metadata.ResultClassUnknown,
+		IgnoreTypeNotInstalled:            metadata.ResultClassIncorrectInstallation,
+		IgnoreTypeBuiltinArg:              metadata.ResultClassIncompatibleRuntime,
+		IgnoreTypeBuiltin:                 metadata.ResultClassIncompatibleRuntime,
+		IgnoreTypeBuiltinProc:             metadata.ResultClassIncompatibleRuntime,
+		IgnoreTypeAlreadyInstrumented:     metadata.ResultClassAlreadyInstrumented,
+		IgnoreTypeNotService:              metadata.ResultClassIncompatibleRuntime,
+		IgnoreTypeLibraryRequirementsHost: metadata.ResultClassIncompatibleRuntime,
+		IgnoreTypeLibraryRequirementsDeny: metadata.ResultClassIncompatibleRuntime,
 	}
 
 	IgnoreTypeNoTelemetry = map[IgnoreType]bool{
