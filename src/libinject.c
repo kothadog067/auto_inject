@@ -512,8 +512,8 @@ static void __attribute__((constructor)) init_datadog(void) {
     return;
   }
 
-  init_process();
-  init_language();
+  process_init();
+  language_init();
 
   // Language detection
   DD_LOG_DEBUG("detected language: '%s'", language_name());

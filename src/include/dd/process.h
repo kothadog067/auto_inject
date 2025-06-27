@@ -4,7 +4,7 @@
 
 #include <dd/inject.h>
 
-result init_process();
+result process_init();
 
 typedef struct args {
   int argc;

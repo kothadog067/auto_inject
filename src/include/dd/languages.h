@@ -14,7 +14,7 @@ typedef struct language_operations {
                          // "php", "nodejs", "dotnet", "python"
 } language_operations;
 
-void init_language();
+void language_init();
 const language_operations *language_detected();
 const char *language_name();
 const char *language_version();

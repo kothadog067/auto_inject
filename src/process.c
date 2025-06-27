@@ -11,7 +11,7 @@ extern char **environ;
 // in order to ensure we can find argv when we need to.
 static char **environ_bkp;
 
-result init_process() {
+result process_init() {
   environ_bkp = environ;
   return result_ok;
 }

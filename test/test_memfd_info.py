@@ -10,10 +10,10 @@ from .common import (
     "library_dockerfile,cmd,language,language_version",
     [
         (
-            memfd_test_image("node:22", "js", "/memfd:dd_inject_info"),
+            memfd_test_image("node:22.17.0", "js", "/memfd:dd_inject_info"),
             "node memfd_check.js",
             "nodejs",
-            "22.16.0",
+            "22.17.0",
         ),
         (
             memfd_test_image("php:7", "php", "/memfd:dd_inject_info"),
@@ -22,13 +22,13 @@ from .common import (
             "7",
         ),
         (
-            memfd_test_image("ruby:3", "ruby", "/memfd:dd_inject_info"),
+            memfd_test_image("ruby:3.4.4", "ruby", "/memfd:dd_inject_info"),
             "ruby memfd_check.rb",
             "ruby",
             "3.4.4",
         ),
         (
-            memfd_test_image("python:3", "python", "/memfd:dd_inject_info"),
+            memfd_test_image("python:3.13.5", "python", "/memfd:dd_inject_info"),
             "python3 memfd_check.py",
             "python",
             "3.13.5",

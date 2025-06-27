@@ -40,7 +40,7 @@ static void set_language_detected() {
   }
 }
 
-void init_language() {
+void language_init() {
   set_language_detected();
 }
 
