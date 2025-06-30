@@ -11,6 +11,12 @@ type Var struct {
 	Value string
 }
 
+type MergeStrategy struct {
+	MaxLen  int    // Maximum length of the merged value
+	Sep     string // Separator to use when merging values
+	Prepend bool   // If true, the new value will be prepended to the existing
+}
+
 // VarsToString converts a slice of Var structs into a slice of strings in the format "key=value".
 func ToString(vars []Var) []string {
 	result := make([]string, 0, len(vars))
@@ -21,26 +27,30 @@ func ToString(vars []Var) []string {
 	return result
 }
 
-func MergeEnvVar(current string, toMerge ValMerge) (string, error) {
-	if toMerge.MaxLen > 0 && len(current)+len(toMerge.Sep)+len(toMerge.Val) > toMerge.MaxLen {
-		return "", fmt.Errorf("env var %s is too long to merge", toMerge.Name)
-	}
+// MergeEnvVar merges a value into an existing environment variable value.
+// The merging behavior is controlled by the ValMerge struct:
+// - If Prepend is true, the value will be prepended to currentVal.
+// - If Prepend is false, the value will be appended to currentVal value (or left unchanged if it already exists).
+func MergeEnvVar(currentVal Var, valueToMerge Var, strategy MergeStrategy) (Var, error) {
 
-	// toMerge.Val already exists in the current value
-	if mergeIndex := strings.Index(current, toMerge.Val); mergeIndex != -1 {
+	// check if currentVal.Value already contains the value to merge
+	if mergeIndex := strings.Index(currentVal.Value, valueToMerge.Value); mergeIndex != -1 {
 		// if it's already prefixed with what we need, we don't need to do anything
-		if toMerge.Prepend && mergeIndex == 0 {
-			return current, nil
+		if strategy.Prepend && mergeIndex == 0 {
+			return currentVal, nil
 		}
-		// remove the value to merge from the current value (including the separator before it)
-		current = strings.ReplaceAll(current, toMerge.Sep+toMerge.Val, "")
+		// remove the value to merge from the currentVal value (including the separator before it)
+		currentVal.Value = strings.ReplaceAll(currentVal.Value, strategy.Sep+valueToMerge.Value, "")
+	} else if strategy.MaxLen > 0 && len(currentVal.Value)+len(strategy.Sep)+len(valueToMerge.Value) > strategy.MaxLen {
+		//if not check if there is enough room to add the new value
+		return Var{}, fmt.Errorf("env var %s is too long to merge", currentVal.Key)
 	}
 
-	if toMerge.Prepend {
-		return strings.Join([]string{toMerge.Val, current}, toMerge.Sep), nil
+	if strategy.Prepend {
+		return Var{Key: currentVal.Key, Value: strings.Join([]string{valueToMerge.Value, currentVal.Value}, strategy.Sep)}, nil
 	}
 
-	return strings.Join([]string{current, toMerge.Val}, toMerge.Sep), nil
+	return Var{Key: currentVal.Key, Value: strings.Join([]string{currentVal.Value, valueToMerge.Value}, strategy.Sep)}, nil
 }
 
 func Merged(envs []string, toMerge []ValMerge) ([]Var, error) {
@@ -51,11 +61,15 @@ func Merged(envs []string, toMerge []ValMerge) ([]Var, error) {
 			mergedEnvs = append(mergedEnvs, Var{Key: v.Name, Value: v.Val})
 			continue
 		}
-		mergedVal, err := MergeEnvVar(prevVal, v)
+		mergedVal, err := MergeEnvVar(Var{Key: v.Name, Value: prevVal}, Var{Key: v.Name, Value: v.Val}, MergeStrategy{
+			MaxLen:  v.MaxLen,
+			Sep:     v.Sep,
+			Prepend: v.Prepend,
+		})
 		if err != nil {
 			return nil, err
 		}
-		mergedEnvs = append(mergedEnvs, Var{Key: v.Name, Value: mergedVal})
+		mergedEnvs = append(mergedEnvs, mergedVal)
 	}
 
 	return mergedEnvs, nil
