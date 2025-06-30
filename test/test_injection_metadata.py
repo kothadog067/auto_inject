@@ -32,7 +32,7 @@ from .common import (
             memfd_test_image(
                 "openjdk:23-slim-bullseye", "java", "/memfd:dd_inject_info"
             ),
-            "javac memfd_check.java && java -cp . memfd_check 2>/dev/null",
+            "java -cp . memfd_check 2>/dev/null",
             "jvm",
             "",
         ),

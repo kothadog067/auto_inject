@@ -51,7 +51,18 @@ def memfd_test_image(image, lang, filename="/memfd:dd_language_detected"):
 
     WORKDIR /test_case
     COPY ./test/scripts/memfd_check.* .
+
+    {additional_language_setup(lang)}
     """
+
+
+def additional_language_setup(lang):
+    if lang == "java":
+        return """
+        RUN javac memfd_check.java
+        """
+
+    return ""
 
 
 def oci_package_language(package: str, tag: str):
