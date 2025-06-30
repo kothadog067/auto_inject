@@ -178,7 +178,7 @@ class TestAgentClient:
         )
 
     def wait_for_num_telemetry_event(
-        self, event_name: str, num: 1, clear: bool = False, wait_loops: int = 300
+        self, event_name: str, num: 1, clear: bool = False, wait_loops: int = 60
     ) -> Any:
         """Wait for and return the given telemetry event from the test agent."""
         for i in range(wait_loops):
@@ -206,7 +206,7 @@ class TestAgentClient:
                         payloads.append(event)
                         if len(payloads) == num:
                             return payloads
-            time.sleep(0.01)
+            time.sleep(1)
         raise AssertionError(
             "Could not find %s telemetry events of type %r" % (num, event_name)
         )
