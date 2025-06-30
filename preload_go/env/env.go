@@ -38,9 +38,9 @@ func MergeEnvVar(current string, toMerge ValMerge) (string, error) {
 
 	if toMerge.Prepend {
 		return strings.Join([]string{toMerge.Val, current}, toMerge.Sep), nil
-	} else {
-		return strings.Join([]string{current, toMerge.Val}, toMerge.Sep), nil
 	}
+
+	return strings.Join([]string{current, toMerge.Val}, toMerge.Sep), nil
 }
 
 func Merged(envs []string, toMerge []ValMerge) ([]Var, error) {
