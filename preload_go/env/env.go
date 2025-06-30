@@ -21,14 +21,26 @@ func ToString(vars []Var) []string {
 	return result
 }
 
-func MergeEnvVar(key, valA, valB string, sep string, maxlen int, prepend bool) (string, error) {
-	if maxlen > 0 && len(valA)+len(sep)+len(valB) > maxlen {
-		return "", fmt.Errorf("env var %s is too long to merge", key)
+func MergeEnvVar(current string, toMerge ValMerge) (string, error) {
+	if toMerge.MaxLen > 0 && len(current)+len(toMerge.Sep)+len(toMerge.Val) > toMerge.MaxLen {
+		return "", fmt.Errorf("env var %s is too long to merge", toMerge.Name)
 	}
-	if prepend {
-		return strings.Join([]string{valB, valA}, sep), nil
+
+	// toMerge.Val already exists in the current value
+	if mergeIndex := strings.Index(current, toMerge.Val); mergeIndex != -1 {
+		// if it's already prefixed with what we need, we don't need to do anything
+		if toMerge.Prepend && mergeIndex == 0 {
+			return current, nil
+		}
+		// remove the value to merge from the current value (including the separator before it)
+		current = strings.ReplaceAll(current, toMerge.Sep+toMerge.Val, "")
 	}
-	return strings.Join([]string{valA, valB}, sep), nil
+
+	if toMerge.Prepend {
+		return strings.Join([]string{toMerge.Val, current}, toMerge.Sep), nil
+	} else {
+		return strings.Join([]string{current, toMerge.Val}, toMerge.Sep), nil
+	}
 }
 
 func Merged(envs []string, toMerge []ValMerge) ([]Var, error) {
@@ -39,7 +51,7 @@ func Merged(envs []string, toMerge []ValMerge) ([]Var, error) {
 			mergedEnvs = append(mergedEnvs, Var{Key: v.Name, Value: v.Val})
 			continue
 		}
-		mergedVal, err := MergeEnvVar(v.Name, prevVal, v.Val, v.Sep, v.MaxLen, v.Prepend)
+		mergedVal, err := MergeEnvVar(prevVal, v)
 		if err != nil {
 			return nil, err
 		}

@@ -747,7 +747,31 @@ func Test_RubyLanguageSupport(t *testing.T) {
 			name:             "existing ruby opt",
 			env:              []string{"RUBYOPT=-W0"},
 			withInjectorFile: true,
-			out:              []env.Var{{Key: "RUBYOPT", Value: "-W0 -r" + filepath.Join(location, "host_inject")}},
+			out:              []env.Var{{Key: "RUBYOPT", Value: "-r" + filepath.Join(location, "host_inject") + " -W0"}},
+		},
+		{
+			name:             "path set, not prefixed, with another flag",
+			env:              []string{"RUBYOPT=" + "-r" + filepath.Join(location, "host_inject") + " -W0"},
+			withInjectorFile: true,
+			out:              []env.Var{{Key: "RUBYOPT", Value: "-r" + filepath.Join(location, "host_inject") + " -W0"}},
+		},
+		{
+			name:             "path set, not prefixed, with other library and flag",
+			env:              []string{"RUBYOPT=" + "-W0 -r/some/other.scriptA -r" + filepath.Join(location, "host_inject")},
+			withInjectorFile: true,
+			out:              []env.Var{{Key: "RUBYOPT", Value: "-r" + filepath.Join(location, "host_inject") + " -W0 -r/some/other.scriptA"}},
+		},
+		{
+			name:             "path set, prefixed, with other library",
+			env:              []string{"RUBYOPT=" + "-r" + filepath.Join(location, "host_inject") + " -r/some/other.scriptB"},
+			withInjectorFile: true,
+			out:              []env.Var{{Key: "RUBYOPT", Value: "-r" + filepath.Join(location, "host_inject") + " -r/some/other.scriptB"}},
+		},
+		{
+			name:             "path set, not prefixed, between other libraries",
+			env:              []string{"RUBYOPT=" + "-r/some/other.scriptC -r" + filepath.Join(location, "host_inject") + " -r/some/other.scriptD"},
+			withInjectorFile: true,
+			out:              []env.Var{{Key: "RUBYOPT", Value: "-r" + filepath.Join(location, "host_inject") + " -r/some/other.scriptC -r/some/other.scriptD"}},
 		},
 	}
 
