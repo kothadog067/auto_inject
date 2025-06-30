@@ -371,6 +371,31 @@ func Test_mergedEnvVars(t *testing.T) {
 			toMerge: []env.ValMerge{},
 		},
 		{
+			name: "single append into empty key",
+			envs: []string{"FOO=", "OTHER=VAL"},
+			toMerge: []env.ValMerge{
+				{
+					Name: "FOO",
+					Val:  "BAZ",
+					Sep:  " ",
+				},
+			},
+			result: []env.Var{{Key: "FOO", Value: " BAZ"}},
+		},
+		{
+			name: "single prepend into empty key",
+			envs: []string{"FOO=", "OTHER=VAL"},
+			toMerge: []env.ValMerge{
+				{
+					Name:    "FOO",
+					Val:     "BAZ",
+					Sep:     " ",
+					Prepend: true,
+				},
+			},
+			result: []env.Var{{Key: "FOO", Value: "BAZ "}},
+		},
+		{
 			name: "single merge",
 			envs: []string{"FOO=BAR", "OTHER=VAL"},
 			toMerge: []env.ValMerge{

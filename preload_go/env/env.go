@@ -29,8 +29,8 @@ func ToString(vars []Var) []string {
 
 // MergeEnvVar merges a value into an existing environment variable value.
 // The merging behavior is controlled by the ValMerge struct:
-// - If Prepend is true, the value will be prepended to currentVal.
-// - If Prepend is false, the value will be appended to currentVal value (or left unchanged if it already exists).
+// - If Prepend is true, the value will be prepended to currentVal (<Value>[Sep]<currentVal.Value>)
+// - If Prepend is false, the value will be appended to currentVal value (or left unchanged if it already exists) (<currentVal.Value>[Sep]<Value>)
 func MergeEnvVar(currentVal Var, valueToMerge Var, strategy MergeStrategy) (Var, error) {
 
 	// check if currentVal.Value already contains the value to merge
