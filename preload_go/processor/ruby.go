@@ -79,9 +79,10 @@ func (r Ruby) LanguageSupport(pi inject.Process) ([]env.Var, error) {
 
 	return env.Merged(pi.Envs, []env.ValMerge{
 		{
-			Name: "RUBYOPT",
-			Val:  "-r" + path,
-			Sep:  " ",
+			Name:    "RUBYOPT",
+			Val:     "-r" + path,
+			Sep:     " ",
+			Prepend: true,
 		},
 	})
 }

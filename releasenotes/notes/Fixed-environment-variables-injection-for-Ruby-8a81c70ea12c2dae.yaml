@@ -1,0 +1,6 @@
+---
+fixes:
+  - |
+    Ruby's environment variable placement was not working correctly when merging
+    environment variables. This has been fixed to ensure that the environment
+    variables are injected once, and prepended into the Ruby environment.
