@@ -9,6 +9,8 @@ package telemetry
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"os"
 	"runtime"
 	"sync/atomic"
@@ -95,11 +97,19 @@ func (c *bufferedClient) Flush(ctx context.Context) error {
 }
 
 func (c *bufferedClient) AddInjectionMetadata(ti Meta, im *metadata.InjectionMetadata) {
-	c.reqs = append(c.reqs, c.newRequest(
+	req := c.newRequest(
 		message.RequestTypeInjectionMetadata,
 		ti,
 		im,
-	))
+	)
+	c.reqs = append(c.reqs, req)
+
+	fileName := fmt.Sprintf("/tmp/%s-%s.json",
+		im.Component,
+		im.RuntimeID)
+
+	data, _ := json.Marshal(im)
+	os.WriteFile(fileName, data, 0644)
 }
 
 // newMetricsRequests constructs a telemetry request with a Series payload.

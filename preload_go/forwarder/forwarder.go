@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 
 	"go.uber.org/zap"
@@ -23,6 +24,8 @@ func HandleEntryPointTelemetry(logger *zap.Logger, tc telemetry.Client, args []s
 		if err != nil {
 			logger.Error("error sending entrypoint telemetry", zap.Error(err))
 		}
+
+		os.WriteFile("/tmp/entrypoint_done.log", []byte(fmt.Sprintf("args: %v, err: %v\n", args, err)), 0644)
 	}()
 
 	// Special case for .NET which in an old version passes the json via the second argument

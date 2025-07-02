@@ -115,7 +115,7 @@ func reasonFromTags(result metadata.Result, tags []string) string {
 			}
 		}
 	}
-	return ""
+	return UnknownValue
 }
 
 func formatResultClass(reason string) metadata.ResultClass {

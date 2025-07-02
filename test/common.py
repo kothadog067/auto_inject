@@ -47,6 +47,8 @@ def memfd_test_image(image, lang, filename="/memfd:dd_language_detected"):
     {DATADOG_INSTALLER_UBUNTU}
     {language_package}
 
+    ENV DD_TRACE_DEBUG true
+
     ENV MEMFD_FILENAME "{filename}"
 
     WORKDIR /test_case

@@ -157,9 +157,11 @@ func (cle CommandLineEvaluator) processTelemetryMetrics(res ProcessInfoResult, e
 func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo) (res ProcessInfoResult, err error) {
 	var info telemetry.Meta
 	defer func() {
-		cle.tc.AddInjectionMetadata(info, cle.im)
-
 		if metric, submit := cle.processTelemetryMetrics(res, err); submit {
+			if cle.im.Language != "python" {
+				cle.tc.AddInjectionMetadata(info, cle.im)
+			}
+
 			metrics := []telemetry.Series{metric}
 			if ms := cle.languageTelemetryMetrics(); len(ms) > 0 {
 				metrics = append(metrics, ms...)
