@@ -57,6 +57,7 @@
 #include <dd/inject.h>
 #include <dd/languages.h>
 #include <dd/log.h>
+#include <dd/lua.h>
 #include <dd/memfd.h>
 #include <dd/platform.h>
 #include <dd/proc_pid_maps.h>
@@ -532,6 +533,20 @@ static void __attribute__((constructor)) init_datadog(void) {
     DD_LOG_DEBUG("re-execution of library, not re-injecting");
     unsetenv(DD_FORCE_EXECV_ENVAR);
     return;
+  }
+
+  // Evaluate Lua code from the DD_INJECT_RULE env var
+  char *rule_expr = getenv("DD_INJECT_RULE");
+  char *rule_file = getenv("DD_INJECT_RULE_FILE");
+  if (rule_expr || rule_file) {
+    DD_LOG_DEBUG("evaluating Lua rule");
+    bool allow = rule_expr ? lua_eval_string(rule_expr) : lua_eval_compiled_file(rule_file);
+    if (!allow) {
+      DD_LOG_ERROR("Lua expression evaluated to false, aborting injection");
+      goto cleanup;
+    } else {
+      DD_LOG_DEBUG("Lua expression evaluated to true, continuing");
+    }
   }
 
   // Spawn the inject process

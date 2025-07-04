@@ -41,7 +41,7 @@ CFLAGS = \
 	-I$(LIBS_BASE_PATH)/include/ \
 	-L$(LIBS_BASE_PATH)/lib/
 
-DEPFLAGS = -lcurl -lmjson -luuid 
+DEPFLAGS = -lcurl -lmjson -luuid -llua
 # DEPFILES = $(shell find $(LIBS_BASE_PATH)/lib/ -type f)
 
 ifeq ($(UNAME_S),Darwin)

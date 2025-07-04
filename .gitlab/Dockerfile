@@ -110,3 +110,24 @@ RUN cd $UTIL_LINUX_SRC_FILE && ./configure $UTIL_LINUX_CONFIGURE_FLAGS CFLAGS="$
 	cd .. && rm -rf $UTIL_LINUX_SRC_FILE $UTIL_LINUX_TARBALL
 # verify util-linux installed succesfully (othwerwise the docker build will fail)
 RUN ls -al /usr/lib/libuuid.a
+
+# Add Lua
+ARG LUA_VER="5.4.6"
+ARG LUA_SRC_FILE="lua-${LUA_VER}"
+ARG LUA_TARBALL="${LUA_SRC_FILE}.tar.gz"
+ARG LUA_DOWNLOAD_URL="https://www.lua.org/ftp/${LUA_TARBALL}"
+ARG LUA_CFLAGS="-O0 -fPIC -fvisibility=hidden"
+
+WORKDIR /tmp
+RUN wget $LUA_DOWNLOAD_URL
+RUN tar -xzf $LUA_TARBALL
+
+# Build Lua statically
+RUN cd $LUA_SRC_FILE/src && \
+    make linux MYCFLAGS="$LUA_CFLAGS" MYLDFLAGS="-static" AR="ar rcu" RANLIB="ranlib" && \
+    ar rcs liblua.a *.o && \
+    cp liblua.a /usr/lib/ && \
+    cp lua.h luaconf.h lualib.h lauxlib.h /usr/include/
+
+# Cleanup
+RUN rm -rf $LUA_SRC_FILE $LUA_TARBALL

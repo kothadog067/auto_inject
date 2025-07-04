@@ -5,8 +5,10 @@
 // https://github.com/DataDog/nginx-datadog/blob/cf1a29a07853f2c89fb36064ae1e4d836d768ebf/build_env/glibc_compat.c
 // If you need to add a function here, you should have a look at this file first.
 
+#include <math.h>
 #include <sys/stat.h>
 #include <sys/statfs.h>
+
 #ifdef __cplusplus
 extern "C" {
 int fstat(int fd, struct stat *buf);
@@ -55,4 +57,47 @@ ssize_t getrandom(void *buf, size_t buflen, unsigned int flags) {
 
   close(fd);
   return (ssize_t)bytes_read;
+}
+
+// Math functions required by Lua
+// On musl, these functions are included the libc
+// But on glibc, these functions are included in the math library
+
+double floor(double x) {
+  long l = (long)x;
+  return (x < 0 && (double)l != x) ? (double)(l - 1) : (double)l;
+}
+
+double fmod(double x, double y) {
+  if (y == 0.0)
+    return 0.0;
+  long qi = (long)(x / y);
+  return x - ((double)qi * y);
+}
+
+double pow(double base, double exp) {
+  if (exp == 0.0)
+    return 1.0;
+  if (exp == 1.0)
+    return base;
+
+  // only support integer exponents for now
+  long n = (long)exp;
+  if ((double)n != exp) {
+    return 1.0;  // fallback for non-integer: unsupported
+  }
+
+  double result = 1.0;
+  int negative = 0;
+
+  if (n < 0) {
+    negative = 1;
+    n = -n;
+  }
+
+  for (long i = 0; i < n; i++) {
+    result *= base;
+  }
+
+  return negative ? (1.0 / result) : result;
 }
