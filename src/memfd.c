@@ -45,7 +45,9 @@ EXTERN_WEAK int memfd_create(const char *name, unsigned int flags) {
 #ifdef __APPLE__
   (void)name;
   (void)flags;
-  // memfd_create is not supported on Apple platforms
+  // memfd_create is not natively supported on Apple platforms; but we could do it ourselves
+  // later with something like
+  // https://github.com/zchee/go-memfd/blob/795dadfb3610c54ab75142386d009675a2dc5ca4/memfd_darwin.go
   return -1;
 #else
   // to support old libc versions that does not implement the memfd_create syscall wrapper

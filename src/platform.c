@@ -10,6 +10,10 @@
 #include <sys/utsname.h>
 #include <unistd.h>
 
+#ifdef __APPLE__
+#include <sys/sysctl.h>
+#endif
+
 #define LIBC_VERSION_MAX_SIZE 32
 #define OS_NAME_MAX_SIZE 32
 #define OS_VERSION_MAX_SIZE 32
@@ -68,7 +72,7 @@ static void set_libc() {
   plat.libc = LIBC_MUSL;
   strncpy(plat.libc_version, MUSL_LIBC, sizeof(plat.libc_version));
 #elif defined(__APPLE__)
-  plat.libc = LIBC_APPLE;
+  plat.libc = LIBC_DARWIN;
   strncpy(plat.libc_version, DARWIN_LIBC, sizeof(plat.libc_version));
 #endif
 }
@@ -132,6 +136,21 @@ STATIC_UNLESS_TESTS void copy_value_trim_quotes(char *dest, size_t dest_size, co
 STATIC_UNLESS_TESTS void set_os_infos(const char *release_file) {
   plat.os_release_read = true;
 
+#if defined(__APPLE__)
+  // On Darwin, set os_name to "Darwin" and get os_version from sysctlbyname
+  strncpy(plat.os_name, "Darwin", sizeof(plat.os_name) - 1);
+  plat.os_name[sizeof(plat.os_name) - 1] = '\0';
+
+  char str[OS_VERSION_MAX_SIZE] = {0};
+  size_t size = sizeof(str);
+  int ret = sysctlbyname("kern.osrelease", str, &size, NULL, 0);
+  if (ret == 0 && size > 0) {
+    strncpy(plat.os_version, str, sizeof(plat.os_version) - 1);
+    plat.os_version[sizeof(plat.os_version) - 1] = '\0';
+  } else {
+    plat.os_version[0] = '\0';
+  }
+#else
   int fd = open(release_file, O_RDONLY);
   if (fd == -1) {
     return;
@@ -167,6 +186,7 @@ STATIC_UNLESS_TESTS void set_os_infos(const char *release_file) {
 
     line = strtok_r(NULL, "\n", &saveptr);
   }
+#endif
 }
 
 const char *platform_os_name() {

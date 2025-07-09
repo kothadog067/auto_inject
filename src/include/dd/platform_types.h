@@ -10,7 +10,7 @@
  * - Darwin libc (LIBC_DARWIN)
  *
  */
-typedef enum { LIBC_GLIBC, LIBC_MUSL, LIBC_APPLE } platform_libc_flavor;
+typedef enum { LIBC_GLIBC, LIBC_MUSL, LIBC_DARWIN } platform_libc_flavor;
 
 /**
  * @brief defines an enum value for the different supported injection platforms.
