@@ -10,7 +10,7 @@ import pytest
 from .common import (
     DATADOG_INSTALLER_UBUNTU,
     oci_package_language,
-    memfd_test_image,
+    language_test_image,
     parse_docker_base_image,
     DOTNET_PRINT_ENV_BUILD,
     DOTNET_PRINT_ENV_COPY,
@@ -635,14 +635,14 @@ def test_injection(
 @pytest.mark.parametrize(
     "library_dockerfile,cmd,expected",
     [
-        (memfd_test_image("node:22", "js"), "node memfd_check.js", "nodejs"),
-        (memfd_test_image("php:7", "php"), "php memfd_check.php", "php"),
-        (memfd_test_image("ruby:3", "ruby"), "ruby memfd_check.rb", "ruby"),
-        (memfd_test_image("python:3", "python"), "python3 memfd_check.py", "python"),
+        (language_test_image("node:22", "js"), "node memfd_check.js", "nodejs"),
+        (language_test_image("php:7", "php"), "php memfd_check.php", "php"),
+        (language_test_image("ruby:3", "ruby"), "ruby memfd_check.rb", "ruby"),
+        (language_test_image("python:3", "python"), "python3 memfd_check.py", "python"),
         # N.B. java will output lots of warnings about stuff being wired up and we don't care,
         # but we want to see compile errors.
         (
-            memfd_test_image("openjdk:23-slim-bullseye", "java"),
+            language_test_image("openjdk:23-slim-bullseye", "java"),
             "java -cp . memfd_check 2>/dev/null",
             "jvm",
         ),

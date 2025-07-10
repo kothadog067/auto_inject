@@ -39,7 +39,7 @@ RUN echo 'ENV.each { |k, v| puts "#{k}=#{v}" }'> /usr/local/bin/ruby-printenv
 """
 
 
-def memfd_test_image(image, lang, filename="/memfd:dd_language_detected"):
+def language_test_image(image, lang, memfd_filename="/memfd:dd_language_detected"):
     language_package = oci_package_language(f"apm-library-{lang}-package", "latest")
     return f"""
     FROM {image}
@@ -47,7 +47,7 @@ def memfd_test_image(image, lang, filename="/memfd:dd_language_detected"):
     {DATADOG_INSTALLER_UBUNTU}
     {language_package}
 
-    ENV MEMFD_FILENAME "{filename}"
+    ENV MEMFD_FILENAME "{memfd_filename}"
 
     WORKDIR /test_case
     COPY ./test/scripts/memfd_check.* .

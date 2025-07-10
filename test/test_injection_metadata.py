@@ -1,0 +1,38 @@
+import pytest
+
+from .common import (
+    language_test_image,
+)
+
+
+@pytest.mark.parametrize(
+    "library_dockerfile,cmd,language,language_version",
+    [
+        (
+            language_test_image("python:3.13.5", "python"),
+            "python3 webserver.py",
+            "python",
+            "3.13.5",
+        ),
+    ],
+    ids=["python"],
+)
+def test_injection_metadata(
+    build_library_image, cmd, language, language_version, test_agent
+):
+    build_library_image.run(["bash", "-c", cmd], detach=True)
+
+    events = test_agent.wait_for_num_telemetry_event("injection-metadata", 2)
+    events = sorted(events, key=lambda e: e["payload"]["timestamp_millis"])
+
+    # Ensure we have an event for the injector.
+    assert events[0]["payload"]["component"] == "injector"
+    assert events[0]["payload"]["result"] == "success"
+    assert events[0]["payload"]["result_class"] == "success"
+    assert events[0]["payload"]["result_reason"] != ""
+
+    # Ensure we have an event for the tracer.
+    assert events[1]["payload"]["component"] == language
+    assert events[1]["payload"]["result"] == "success"
+    assert events[1]["payload"]["result_class"] == "success"
+    assert events[1]["payload"]["result_reason"] != ""
