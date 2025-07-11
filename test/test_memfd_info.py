@@ -47,7 +47,7 @@ from .common import (
     ids=["node", "php", "ruby", "python", "java"],
 )
 def test_memfd_info(build_library_image, cmd, language, language_version):
-    logs, stderr = build_library_image.run(["bash", "-c", cmd])
+    logs, stderr = build_library_image.run(["bash", "-c", cmd + "; sleep 1"])
     assert stderr == ""
 
     try:

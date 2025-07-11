@@ -1,5 +1,6 @@
 import re
 import pytest
+import time
 
 from .common import (
     oci_package_language,
@@ -205,7 +206,7 @@ def test_php8_is_injected(
         [
             "bash",
             "-c",
-            "export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; export DD_APM_INSTRUMENTATION_DEBUG=true; php -v",
+            "export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; export DD_APM_INSTRUMENTATION_DEBUG=true; php -v; sleep 1",
         ]
     )
 
@@ -225,6 +226,18 @@ def test_php8_is_injected(
         [
             {
                 "name": "inject.success",
+                "tags": [
+                    "language_name:php",
+                ],
+            },
+            {
+                "name": "library_entrypoint.start",
+                "tags": [
+                    "language_name:php",
+                ],
+            },
+            {
+                "name": "library_entrypoint.complete",
                 "tags": [
                     "language_name:php",
                 ],
