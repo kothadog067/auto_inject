@@ -11,7 +11,7 @@
 
 /**
  * @brief A mapping between flatbuffers defined enums and a local representation.
- * 
+ *
  */
 typedef enum Actions {
   ACTION_EVAL(INJECT_DENY),
@@ -23,7 +23,7 @@ typedef enum Actions {
 } Actions;
 
 /**
- * @brief represents an action function signature 
- * 
+ * @brief represents an action function signature
+ *
  */
 typedef int (*action_function_ptr)(BooleanResult a, flatbuffers_string_vec_t values_vec);

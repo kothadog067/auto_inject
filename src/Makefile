@@ -53,6 +53,7 @@ endif
 
 TESTS_SRC = $(shell find ./tests -type f -name '*.c')
 TEST_BIN = ./tests/test_bin
+FILES_TO_CLEAN += $(TEST_BIN) $(SO_FILENAME)
 
 LIB_ENTRYPOINT = ./libinject.c
 LIB_SRC = $(filter-out $(TESTS_SRC) $(LIB_ENTRYPOINT),$(shell find . -type f -name '*.c' -not -path './arch/*'))
@@ -63,7 +64,6 @@ PREFIX := $(POLICIES_PATH)
 
 # policies include
 include $(POLICIES_PATH)/Makefile
-
 
 PHONY_TARGETS := diagnostics all build test list-tests fmt fmt-check generate-schema-headers
 .PHONY: $(PHONY_TARGETS)
@@ -106,8 +106,7 @@ ifneq ($(OUT_DIR),)
 endif
 
 clean: test-clean
-	@rm -rf ./$(SO_FILENAME)
-	@rm -rf $(TEST_BIN)
+	@rm -rf $(FILES_TO_CLEAN)
 	@echo [i] done cleaning
 
 install:
