@@ -1,0 +1,16 @@
+include "actions.fbs";
+include "nodes.fbs";
+
+namespace dd.wls;
+
+table Policy {
+  description: string;
+  rules: NodeTypeWrapper; // this is a tree
+  actions: [Action];
+}
+
+table Policies {
+  policies: [Policy]; // allows concatenation of policies from different sources
+}
+
+root_type Policies;

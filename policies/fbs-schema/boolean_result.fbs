@@ -1,0 +1,8 @@
+
+namespace dd.wls;
+
+enum Result : byte {
+  RESULT_TRUE = 1,
+  RESULT_FALSE = 0,
+  RESULT_X = -1
+}

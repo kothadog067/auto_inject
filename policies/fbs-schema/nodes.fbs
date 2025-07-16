@@ -1,0 +1,30 @@
+include "boolean_operation.fbs";
+include "evaluators.fbs";
+
+namespace dd.wls;
+
+union NodeType {
+    NodeLeaf, NodeRoot
+}
+
+enum NodeChildrenType : byte {
+  ROOT_CHILDREN,
+  LEAF_CHILDREN
+}
+
+table NodeTypeWrapper {
+  node: NodeType;
+}
+
+table NodeRoot {
+  description: string;
+  op: BoolOperation;
+  // children: [NodeType]; 
+  // (union vectors are not supported in GO so we are wrapping the table in a table)
+  children: [NodeTypeWrapper];
+}
+
+table NodeLeaf {
+ description: string;
+ eval: EvaluatorType;
+}

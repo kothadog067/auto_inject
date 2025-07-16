@@ -1,0 +1,11 @@
+
+namespace dd.wls;
+
+enum ActionId : byte {
+  INJECT_DENY,
+  INJECT_ALLOW,
+  ENABLE_SDK,
+  ENABLE_PROFILER,
+  SET_ENVAR,
+  ACTIONS_COUNT
+}
