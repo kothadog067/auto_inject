@@ -1,0 +1,44 @@
+include "evaluator_ids.fbs";
+
+namespace dd.wls;
+
+enum CmpTypeNUM : byte {
+  CMP_EQ,
+  CMP_GT,
+  CMP_GTE,
+  CMP_LT,
+  CMP_LTE
+}
+
+enum CmpTypeSTR : byte {
+  CMP_PREFIX,
+  CMP_SUFFIX,
+  CMP_CONTAINS,
+  CMP_EXACT
+}
+
+union EvaluatorType { StrEvaluator, NumEvaluator, UNumEvaluator, StrArrEvaluator }
+
+table StrEvaluator {
+  id: StringEvaluators;
+  cmp: CmpTypeSTR;
+  value: string;
+}
+
+table StrArrEvaluator {
+  id: string;
+  cmp: string;
+  value: [string];
+}
+
+table UNumEvaluator {
+  id: NumericEvaluators;
+  cmp: CmpTypeNUM;
+  value: ulong;
+}
+
+table NumEvaluator {
+  id: NumericEvaluators;
+  cmp: CmpTypeNUM;
+  value: long;
+}

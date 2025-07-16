@@ -1,0 +1,9 @@
+include "action_ids.fbs";
+
+namespace dd.wls;
+
+table Action {
+  action: ActionId;
+  description: string;
+  values: [string]; // optional
+}

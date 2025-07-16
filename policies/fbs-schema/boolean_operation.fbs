@@ -1,0 +1,8 @@
+
+namespace dd.wls;
+
+enum BoolOperation : byte {
+  BOOL_AND,
+  BOOL_NOT,
+  BOOL_OR
+}
