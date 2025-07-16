@@ -54,6 +54,9 @@ $(SCHEMA_OUTPUT_DIR): $(SCHEMA_DIR)/*.fbs
 test-bin: generate-schema-headers $(TEST_FILES) $(OBJS)
 	$(CC) $(CFLAGS) $(TEST_FILES) $(OBJS) -o $(TARGET)-test
 
+test-bin: generate-schema-headers $(TEST_FILES) $(OBJS)
+	$(CC) $(CFLAGS) $(TEST_FILES) $(OBJS) -o $(TARGET)-test
+
 FILES_TO_FORMAT := $(shell find . -type f \( -name "*.c" -o -name "*.h" \) )
 
 fmt:
