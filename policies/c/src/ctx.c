@@ -32,7 +32,10 @@ int ctx_register_numeric_evaluator(numeric_evaluator_function_ptr func_ptr, Nume
   return E_SUCCESS;
 }
 
-int ctx_register_unumeric_evaluator(unumeric_evaluator_function_ptr func_ptr, NumericEvaluators ix) {
+int ctx_register_unumeric_evaluator(
+    unumeric_evaluator_function_ptr func_ptr,
+    NumericEvaluators ix
+) {
   if (!func_ptr) {
     return -E_REGISTER_EVAL_PTR;
   }

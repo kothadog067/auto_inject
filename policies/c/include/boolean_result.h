@@ -5,8 +5,9 @@
 #include "dd_types.h"
 
 /**
- * @brief defines a new type for boolean results, similar to optional where RESULT_X defines a 'dont-care' (optional) state
- * 
+ * @brief defines a new type for boolean results, similar to optional where RESULT_X defines a
+ * 'dont-care' (optional) state
+ *
  */
 typedef enum BooleanResult {
   TRANSLATE_ENUM(RESULT_TRUE, ns(Result)),

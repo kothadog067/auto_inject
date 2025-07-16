@@ -1,7 +1,7 @@
 #include <boolean_operation.h>
 #include <boolean_result.h>
-#include <evaluator.h>
 #include <error_codes.h>
+#include <evaluator.h>
 
 // not a fan of this, but given the recursive nature of this function...
 BooleanResult evaluate_rules(ns(NodeTypeWrapper_table_t) node, ctx_model *ctx);
@@ -164,7 +164,8 @@ BooleanResult evaluate_rules(ns(NodeTypeWrapper_table_t) node, ctx_model *ctx) {
   return RESULT_X;
 }
 
-static inline int perform_actions(BooleanResult eval_res, ns(Action_vec_t) actions_vec, ctx_model *ctx) {
+static inline int
+perform_actions(BooleanResult eval_res, ns(Action_vec_t) actions_vec, ctx_model *ctx) {
   // iterate
   size_t len = ns(Action_vec_len)(actions_vec);
   int res = 0;
@@ -180,19 +181,19 @@ static inline int perform_actions(BooleanResult eval_res, ns(Action_vec_t) actio
 }
 
 int evaluate_policy(ns(Policy_table_t) policy, ctx_model *ctx) {
-    // extract actions
-    ns(Action_vec_t) actions = dd_wls_Policy_actions(policy);
-    // extract rules
-    ns(NodeTypeWrapper_table_t) rules = ns(Policy_rules)(policy);
-    if (!actions || !rules) {
-      // log error
-      return -E_NULL_PTR;
-    }
-    // evaluate rules
-    BooleanResult eval_res = evaluate_rules(rules, ctx);
+  // extract actions
+  ns(Action_vec_t) actions = dd_wls_Policy_actions(policy);
+  // extract rules
+  ns(NodeTypeWrapper_table_t) rules = ns(Policy_rules)(policy);
+  if (!actions || !rules) {
+    // log error
+    return -E_NULL_PTR;
+  }
+  // evaluate rules
+  BooleanResult eval_res = evaluate_rules(rules, ctx);
 
-    // perform actions given evaluation result
-    return perform_actions(eval_res, actions, ctx);
+  // perform actions given evaluation result
+  return perform_actions(eval_res, actions, ctx);
 }
 
 int evaluate_buffer(void *buffer, ctx_model *ctx) {

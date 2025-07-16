@@ -15,7 +15,6 @@
 #include "action.h"
 #include "evaluator_types.h"
 
-
 /**
  * @brief Context model for managing evaluators and actions.
  * This model holds function pointers for evaluators and actions,
@@ -47,13 +46,13 @@ typedef struct ctx_model {
 
 } ctx_model;
 
- /**
-  * @brief Registers a new string evaluator.
-  *
-  * @param func_ptr a function pointer to the string evaluator function.
-  * @param ix a number representing one of the StringEvaluators (up to STR_EVAL_COUNT)
-  * @return int on success E_SUCCESS(0), on error < 0 CtxErr code
-  */
+/**
+ * @brief Registers a new string evaluator.
+ *
+ * @param func_ptr a function pointer to the string evaluator function.
+ * @param ix a number representing one of the StringEvaluators (up to STR_EVAL_COUNT)
+ * @return int on success E_SUCCESS(0), on error < 0 CtxErr code
+ */
 int ctx_register_string_evaluator(string_evaluator_function_ptr func_ptr, StringEvaluators ix);
 
 /**
@@ -86,7 +85,8 @@ int ctx_register_action(action_function_ptr action, Actions ix);
 /**
  * @brief Sets the local string parameter for string evaluator ix
  *
- * @param value a string representing the local value to evaluate against *NOTE* caller responsible for freeing.
+ * @param value a string representing the local value to evaluate against *NOTE* caller responsible
+ * for freeing.
  * @param ix a number representing one of the StringEvaluators (up to STR_EVAL_COUNT)
  * @return int on success E_SUCCESS(0), on error < 0 CtxErr code
  */
@@ -112,7 +112,13 @@ int ctx_set_unum_eval_param(NumericEvaluators ix, const unsigned long value);
 
 /**
  * @brief Get the ctx object
- * 
- * @return ctx_model* 
+ *
+ * @return ctx_model*
  */
 ctx_model *get_ctx(void);
+
+#define REGISTER_STR_EVAL_PARAM(id, function_ptr, param)                                           \
+  do {                                                                                             \
+    ctx_register_string_evaluator(function_ptr, id);                                               \
+    ctx_set_str_eval_param(id, param);                                                             \
+  } while (0)

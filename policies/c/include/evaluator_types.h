@@ -11,7 +11,7 @@
 
 /**
  * @brief these are mappings between flatbuffers defined enums and a local representation
- * 
+ *
  */
 
 typedef enum StringComparator {
@@ -75,19 +75,25 @@ typedef enum NumericEvaluators {
 
 /**
  * @brief A signature for string evaluator functions.
- * 
+ *
  */
-typedef BooleanResult (*string_evaluator_function_ptr)(ns(StrEvaluator_table_t) evaluator, const char *param);
+typedef BooleanResult (*string_evaluator_function_ptr)(
+    ns(StrEvaluator_table_t) evaluator,
+    const char *param
+);
 
 /**
  * @brief A signature for numeric evaluator functions.
- * 
+ *
  */
-typedef BooleanResult (*numeric_evaluator_function_ptr)(ns(NumEvaluator_table_t) evaluator, const long param);
+typedef BooleanResult (*numeric_evaluator_function_ptr)(
+    ns(NumEvaluator_table_t) evaluator,
+    const long param
+);
 
 /**
  * @brief A signature for unsigned numeric evaluator functions.
- * 
+ *
  */
 typedef BooleanResult (*unumeric_evaluator_function_ptr)(
     ns(UNumEvaluator_table_t) evaluator,
