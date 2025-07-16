@@ -15,7 +15,6 @@
 #include "action.h"
 #include "evaluator_types.h"
 
-
 /**
  * @brief The eval_ctx structure represents the evaluators and actions available in the system.
  * It includes:
@@ -115,7 +114,8 @@ int ctx_register_action(action_function_ptr action, Actions ix);
 /**
  * @brief Sets the local string parameter for string evaluator ix
  *
- * @param value a string representing the local value to evaluate against *NOTE* caller responsible for freeing.
+ * @param value a string representing the local value to evaluate against *NOTE* caller responsible
+ * for freeing.
  * @param ix a number representing one of the StringEvaluators (up to STR_EVAL_COUNT)
  * @return int on success E_SUCCESS(0), on error > 0 policies_errors code
  */

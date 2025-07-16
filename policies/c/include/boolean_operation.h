@@ -7,7 +7,12 @@
 #define BOOL_OPER(name) TRANSLATE_ENUM(name, ns(BoolOperation))
 
 /**
- * @brief Representnts a boolean operation and declares a mapping between local enums to flatbuffers representation
- * 
+ * @brief Representnts a boolean operation and declares a mapping between local enums to flatbuffers
+ * representation
+ *
  */
-typedef enum BooleanOperation { BOOL_OPER(BOOL_AND), BOOL_OPER(BOOL_NOT), BOOL_OPER(BOOL_OR) } BooleanOperation;
+typedef enum BooleanOperation {
+  BOOL_OPER(BOOL_AND),
+  BOOL_OPER(BOOL_NOT),
+  BOOL_OPER(BOOL_OR)
+} BooleanOperation;

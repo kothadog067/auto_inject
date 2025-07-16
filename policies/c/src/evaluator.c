@@ -1,7 +1,7 @@
 #include <boolean_operation.h>
 #include <boolean_result.h>
-#include <evaluator.h>
 #include <error_codes.h>
+#include <evaluator.h>
 
 // not a fan of this, but given the recursive nature of this function...
 BooleanResult evaluate_rules(ns(NodeTypeWrapper_table_t) node, eval_ctx *ctx);
@@ -188,8 +188,8 @@ int evaluate_policy(ns(Policy_table_t) policy, eval_ctx *ctx) {
     // // evaluate rules if they exist, otherwise return RESULT_ABSTAIN
     BooleanResult eval_res = rules ? evaluate_rules(rules, ctx) : RESULT_ABSTAIN;
 
-    // perform actions given evaluation result
-    return perform_actions(eval_res, actions, ctx);
+  // perform actions given evaluation result
+  return perform_actions(eval_res, actions, ctx);
 }
 
 int evaluate_buffer(uint8_t *buffer, eval_ctx *ctx) {

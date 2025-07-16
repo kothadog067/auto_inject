@@ -12,7 +12,6 @@ POLICIES_ROOT := $(PREFIX)/..
 SCHEMA_DIR := $(POLICIES_ROOT)/fbs-schema
 SCHEMA_OUTPUT_DIR := $(PREFIX)/include/generated
 
-
 CFLAGS ?= \
 	-std=c23 \
 	-fPIC \
@@ -63,11 +62,6 @@ test-bin: generate-schema-headers $(TEST_FILES) $(OBJS)
 test-bin: generate-schema-headers $(TEST_FILES) $(OBJS)
 	$(CC) $(CFLAGS) $(TEST_FILES) $(OBJS) -o $(TARGET)-test
 
-FILES_TO_FORMAT := $(shell find . -type f \( -name "*.c" -o -name "*.h" \) )
+FILES_TO_FORMAT += $(shell find . -type f \( -name "*.c" -o -name "*.h" \) )
 
-fmt:
-	clang-format -i $(FILES_TO_FORMAT)
-
-clean:
-	rm -f $(OBJS) $(TARGET) $(TARGET)-test
-	rm -rf $(SCHEMA_OUTPUT_DIR)
+FILES_TO_CLEAN += $(OBJS) $(TARGET) $(TARGET)-test $(SCHEMA_OUTPUT_DIR)
