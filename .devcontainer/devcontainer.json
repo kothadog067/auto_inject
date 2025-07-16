@@ -1,0 +1,8 @@
+{
+  "name": "injector dev container",
+  "image": "injector-build-container:1",
+  "mounts": [
+    "source=${localWorkspaceFolder},target=/work,type=bind"
+  ],
+  "workspaceFolder": "/work"
+}
