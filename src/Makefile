@@ -7,15 +7,18 @@ SO_FILENAME := launcher.preload.so
 INJECT_VERSION ?= unknown
 INSTALL_PATH := $(if $(INSTALL_PATH),$(INSTALL_PATH),"/opt/datadog-packages/datadog-apm-inject/$(INJECT_VERSION)")
 LOG_SYSLOG_IDENT ?= datadog_preload_hook
-TESTS_TEMP_DIR ?= $(shell pwd)/../test-temp/
-TESTS_FIXTURES_DIR ?= $(shell pwd)/tests/fixtures/
+TESTS_TEMP_DIR ?= $(CURDIR)/../test-temp/
+TESTS_FIXTURES_DIR ?= $(CURDIR)/tests/fixtures/
 C_BUILD_OPTIONS := $(if $(C_BUILD_OPTIONS), $(C_BUILD_OPTIONS) , "-DINSTALL_PATH=\"$(INSTALL_PATH)\"" "-DINJECT_VERSION=\"$(INJECT_VERSION)\"" "-DLOG_SYSLOG_IDENT=\"$(LOG_SYSLOG_IDENT)\"")
 
-INCLUDE_PATH := $(shell pwd)/include/
+INCLUDE_PATH := $(CURDIR)/include/
+POLICIES_INCLUDE_PATH := $(CURDIR)/../policies/c/include/
+POLICIES_GENERATED_INCLUDE := $(POLICIES_INCLUDE_PATH)/generated/
 UNAME_S := $(shell uname -s)
-LIBS_BASE_PATH ?= $(shell pwd)/deps/artifacts/
+LIBS_BASE_PATH ?= $(CURDIR)/deps/artifacts/
 
-CFLAGS = \
+
+CFLAGS += \
 	-std=c23 \
 	-fPIC \
 	-fvisibility=hidden \
@@ -37,12 +40,12 @@ CFLAGS = \
 	-Wparentheses \
 	-Wsign-conversion \
 	-I$(INCLUDE_PATH) \
-	-I$(shell pwd)/include/ \
 	-I$(LIBS_BASE_PATH)/include/ \
+	-I$(POLICIES_INCLUDE_PATH) \
+	-I$(POLICIES_GENERATED_INCLUDE) \
 	-L$(LIBS_BASE_PATH)/lib/
 
 DEPFLAGS = -lcurl -lmjson -luuid 
-# DEPFILES = $(shell find $(LIBS_BASE_PATH)/lib/ -type f)
 
 ifeq ($(UNAME_S),Darwin)
 CFLAGS += -undefined dynamic_lookup
@@ -54,7 +57,15 @@ TEST_BIN = ./tests/test_bin
 LIB_ENTRYPOINT = ./libinject.c
 LIB_SRC = $(filter-out $(TESTS_SRC) $(LIB_ENTRYPOINT),$(shell find . -type f -name '*.c' -not -path './arch/*'))
 
-PHONY_TARGETS := diagnostics all build test list-tests fmt fmt-check
+# Override the PREFIX explicitly
+POLICIES_PATH := $(CURDIR)/../policies/c
+PREFIX := $(POLICIES_PATH)
+
+# policies include
+include $(POLICIES_PATH)/Makefile
+
+
+PHONY_TARGETS := diagnostics all build test list-tests fmt fmt-check generate-schema-headers
 .PHONY: $(PHONY_TARGETS)
 
 all: test build
@@ -86,7 +97,7 @@ diagnostics:
 	@echo "[i] INSTALL_PATH: $(INSTALL_PATH)"
 	@echo "[i] C_BUILD_OPTIONS: $(C_BUILD_OPTIONS)"
 
-build: $(LIB_SRC) $(LIB_ENTRYPOINT) diagnostics
+build: generate-schema-headers $(LIB_SRC) $(LIB_ENTRYPOINT) diagnostics
 	@echo ""
 	@echo -n "[i] compiling into $(SO_FILENAME): "
 	@gcc -shared -o $(SO_FILENAME) $(filter-out $(PHONY_TARGETS), $^) $(CFLAGS) $(DEPFLAGS) $(C_BUILD_OPTIONS)
