@@ -107,6 +107,7 @@ def build_inject(tmp_path_factory, platform):
     dockerfile = f"""
 # Cache dependencies to speed up builds
 {base}
+COPY ./policies /auto_inject/policies
 COPY ./src /auto_inject/src
 COPY ./preload_go /auto_inject/preload_go
 COPY ./Makefile* /auto_inject/
