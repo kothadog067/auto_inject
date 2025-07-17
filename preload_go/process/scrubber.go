@@ -106,8 +106,6 @@ func CompileStringsToRegex(words []string) []DataScrubberPattern {
 				FastCheck: wordToFastChecker(word),
 				Re:        r,
 			})
-		} else {
-			// log.Warnf("data scrubber: %s skipped. It couldn't be compiled into a regex expression", word)
 		}
 	}
 
