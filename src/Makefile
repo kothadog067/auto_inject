@@ -78,15 +78,11 @@ $(TEST_BIN): $(TESTS_SRC) $(LIB_SRC)
 test-clean:
 	@rm -rf $(TESTS_TEMP_DIR)
 
-test: $(TEST_BIN) test-clean generate-schema-headers
+test: generate-schema-headers $(TEST_BIN) test-clean
 	@echo "Creating temp directory for tests: $(TESTS_TEMP_DIR)"
 	@mkdir -p $(TESTS_TEMP_DIR)
 	@echo "Running tests"
-ifneq ($(TEST_FILTER),)
-	@./$< --filter=$(TEST_FILTER)
-else
-	@./$<
-endif
+	@$(TEST_BIN)
 
 list-tests: $(TEST_BIN)
 	@echo "Listing tests"
