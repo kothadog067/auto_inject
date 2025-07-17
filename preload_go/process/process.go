@@ -22,10 +22,13 @@ func NewProcessInfo(pid int32) (*ProcessInfo, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to get process info for pid %d: %w", pid, err)
 	}
+
 	commandLine, err := p.Cmdline()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get command line for pid %d: %w", pid, err)
 	}
+	commandLine = ScrubCommandLine(commandLine)
+
 	createTimeMillis, err := p.CreateTime()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get create time for pid %d: %w", pid, err)
