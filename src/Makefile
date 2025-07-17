@@ -70,7 +70,7 @@ PHONY_TARGETS := diagnostics all build test list-tests fmt fmt-check generate-sc
 
 all: test build
 
-.PHONY: $(TEST_BIN) test-clean
+.PHONY: $(TEST_BIN) test-clean generate-schema-headers
 $(TEST_BIN): $(TESTS_SRC) $(LIB_SRC)
 	@echo "[i] compiling tests into $@"
 	@gcc -o $@ $^ -ggdb $(CFLAGS) $(DEPFLAGS) $(C_BUILD_OPTIONS) -DTESTS=1 "-DTESTS_TEMP_DIR=\"$(TESTS_TEMP_DIR)\"" "-DTESTS_FIXTURES_DIR=\"$(TESTS_FIXTURES_DIR)\""
@@ -78,7 +78,7 @@ $(TEST_BIN): $(TESTS_SRC) $(LIB_SRC)
 test-clean:
 	@rm -rf $(TESTS_TEMP_DIR)
 
-test: $(TEST_BIN) test-clean
+test: $(TEST_BIN) test-clean generate-schema-headers
 	@echo "Creating temp directory for tests: $(TESTS_TEMP_DIR)"
 	@mkdir -p $(TESTS_TEMP_DIR)
 	@echo "Running tests"
