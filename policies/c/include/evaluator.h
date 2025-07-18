@@ -8,4 +8,12 @@
 #include "dd_types.h"
 #include "evaluator_types.h"
 
-int evaluate_buffer(void *buffer, ctx_model *ctx);
+/**
+ * @brief Evaluates a buffer containing policies against the context model.
+ * 
+ *
+ * @param buffer The buffer containing the policies to evaluate.
+ * @param ctx The context model containing evaluators, actions and parameters.
+ * @return int Returns the total number of errors encountered during evaluation.
+ */
+int evaluate_buffer(uint8_t *buffer, ctx_model *ctx);

@@ -56,9 +56,9 @@ static inline BooleanResult DoAnd(BooleanResult a, BooleanResult b) {
     return RESULT_FALSE;
   }
 
-  // {0, 1} & {0, 1} -> a & b
+  // {1} & {1} -> a & b
   if (a != RESULT_X && b != RESULT_X) {
-    return (a & b);
+    return RESULT_TRUE;
   }
 
   // {1, x} & {x} -> x
@@ -73,7 +73,7 @@ static inline BooleanResult DoOr(BooleanResult a, BooleanResult b) {
 
   // {0, 1} | {0, 1} -> a | b
   if (a != RESULT_X && b != RESULT_X) {
-    return (a | b);
+    return RESULT_FALSE;
   }
 
   // {0, x} | {x} -> x
@@ -81,7 +81,7 @@ static inline BooleanResult DoOr(BooleanResult a, BooleanResult b) {
 }
 
 static inline BooleanResult DoNot(BooleanResult res) {
-  return res == RESULT_X ? RESULT_X : res == RESULT_TRUE ? RESULT_FALSE : RESULT_TRUE;
+  return res == RESULT_X ? RESULT_X : !res;
 }
 
 BooleanResult DoOper(BooleanOperation oper, BooleanResult a, BooleanResult b) {
@@ -195,7 +195,7 @@ int evaluate_policy(ns(Policy_table_t) policy, ctx_model *ctx) {
     return perform_actions(eval_res, actions, ctx);
 }
 
-int evaluate_buffer(void *buffer, ctx_model *ctx) {
+int evaluate_buffer(uint8_t *buffer, ctx_model *ctx) {
   ns(Policy_vec_t) policies = get_policies(buffer);
   if (!policies) {
     // log error

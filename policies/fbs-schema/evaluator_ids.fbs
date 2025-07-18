@@ -1,6 +1,9 @@
 
 namespace dd.wls;
 
+/// Each ID represents a String evaluator
+/// Each evaluator ID should be UNIQUE!
+/// IMPORTANT! When adding a new evaluator make sure you add it as the last one (just before the _COUNT entry)
 enum StringEvaluators : byte {
     COMPONENT,
 
@@ -36,6 +39,11 @@ enum StringEvaluators : byte {
     STR_EVAL_COUNT
 }
 
+
+/// Each ID represents a Numeric evaluator
+/// Each evaluator ID should be UNIQUE!
+/// The numeric evaluators are the same for signed and unsigned types.
+/// IMPORTANT! When adding a new evaluator make sure you add it as the last one (just before the _COUNT entry)
 enum NumericEvaluators : byte {
     JAVA_HEAP,
 
@@ -57,6 +65,7 @@ enum NumericEvaluators : byte {
     NUM_EVAL_COUNT
 }
 
+/// Unused - for future dev.
 enum GenericEvaluator: byte {
     SOME_MULTI_ARGS_EVALUATOR,
 

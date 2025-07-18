@@ -10,4 +10,4 @@
  * @param buffer Pointer to the buffer containing a FlatBuffers Policies root object.
  * @return A vector of policies or NULL if the buffer is invalid.
  */
-ns(Policy_vec_t) get_policies(void *buffer);
+ns(Policy_vec_t) get_policies(uint8_t *buffer);

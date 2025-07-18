@@ -38,15 +38,15 @@ CFLAGS += -I$(PREFIX)/include \
 
 .PHONY: all clean fmt generate-schema-headers
 
-all: generate-schema-headers $(OBJS)
+all: $(OBJS)  
 
-%.o: %.c $(SCHEMA_OUTPUT_DIR)
-	$(CC) $(CFLAGS) -c $< -o $@
+%.o: %.c $(SCHEMA_OUTPUT_DIR)  
+	$(CC) $(CFLAGS) -c $< -o $@  
 
-generate-schema-headers:
-	@echo "Generating C schema headers..."
-	mkdir -p $(SCHEMA_OUTPUT_DIR)
-	flatcc --reader --common_reader -o $(SCHEMA_OUTPUT_DIR) $(SCHEMA_DIR)/*.fbs
+$(SCHEMA_OUTPUT_DIR): $(SCHEMA_DIR)/*.fbs  
+	@echo "Generating C schema headers..."  
+	mkdir -p $(SCHEMA_OUTPUT_DIR)  
+	flatcc --reader --common_reader -o $(SCHEMA_OUTPUT_DIR) $(SCHEMA_DIR)/*.fbs  
 
 FILES_TO_FORMAT := $(shell find . -type f \( -name "*.c" -o -name "*.h" \) )
 

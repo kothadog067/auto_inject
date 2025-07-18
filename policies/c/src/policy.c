@@ -8,7 +8,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 
-ns(Policy_vec_t) get_policies(void *buffer) {
+ns(Policy_vec_t) get_policies(uint8_t *buffer) {
   if (!buffer) {
     // errlog
     return NULL;

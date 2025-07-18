@@ -2,8 +2,12 @@ include "action_ids.fbs";
 
 namespace dd.wls;
 
+/// Represents an action taken post evaluation
 table Action {
+  /// An enum representing the type of action to take.
   action: ActionId;
+  /// For debugging purposes a description string can be passed 
   description: string;
-  values: [string]; // optional
+  /// Each action defines the values it accepts\supports.
+  values: [string];
 }

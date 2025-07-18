@@ -17,29 +17,58 @@
 
 
 /**
- * @brief Context model for managing evaluators and actions.
- * This model holds function pointers for evaluators and actions,
- * as well as their corresponding parameters.
- * It allows for dynamic evaluation of policies based on the current components context.
+ * @brief The ctx_model structure represents the evaluators and actions available in the system.
+ * It includes:
+ * - String evaluators for evaluating string-based policies.
+ * - Numeric evaluators for evaluating numeric policies.
+ * - Unsigned numeric evaluators for evaluating unsigned numeric policies.
+ * - Action function pointers for executing actions based on evaluation results.
+ * 
+ * The ctx_model is initialized with default evaluators and actions,
+ * for debugging purposes you can register custom evaluators and actions.
+ * The model is designed to be flexible and extensible, allowing for easy addition of new evaluators and actions.
+ * 
+ * @note The ctx_model is a mandatory component for policy evaluation.
+ * It is used to store the current state of the system and to evaluate policies based on that state.
+ * The model is updated as new parameters become available, allowing for dynamic evaluation of policies.
+ * 
+ * For Strings:
+ * - Evaluators are registered with a function pointer and an index representing the evaluator type.
+ * - Parameters are set using the index and the value to evaluate against.
+ * - Parameters containing `STR_NOT_SET` (`NULL`) values are considered as *not set*.
+ * 
+ * For Numerics:
+ * - Evaluators are registered with a function pointer and an index representing the evaluator type.
+ * - Parameters are set using the index and the numeric value to evaluate against.
+ * - Parameters containing `NUM_NOT_SET` (`LONG_MAX`) are considered as *not set*.
+ * 
+ * For Unsigned Numerics:
+ * - Evaluators are registered with a function pointer and an index representing the evaluator type.
+ * - Parameters are set using the index and the unsigned numeric value to evaluate against.
+ * - Parameters containing `UNUM_NOT_SET` (`ULONG_MAX`) are considered as *not set*.
+ * 
  */
 typedef struct ctx_model {
   // EVALUATORS
   // contains function pointers to all the string evaluators (a simple map enum:func_ptr)
   string_evaluator_function_ptr string_evaluators[STR_EVAL_COUNT];
 
-  // contains parameters (a simple map enum:string_param)
+  // contains the computed value for each potential string evaluator which user's policies  
+  // will be evaluated against. (a simple map StringEvaluators:string_param)
   const char *string_params[STR_EVAL_COUNT];
 
   // contains function pointers to all the numeric evaluators (a simple map enum:func_ptr)
   numeric_evaluator_function_ptr numeric_evaluators[NUM_EVAL_COUNT];
 
-  // contains parameters (a simple map enum:numeric_param)
+  // contains the computed value for each potential numeric evaluator which user's policies  
+  // will be evaluated against. (a simple map NumericEvaluators:numeric_param)
   long numeric_params[NUM_EVAL_COUNT];
 
   // contains function pointers to all the unsigned numeric evaluators (a simple map enum:func_ptr)
   unumeric_evaluator_function_ptr unumeric_evaluators[NUM_EVAL_COUNT];
 
-  // contains parameters (a simple map enum:unsigned numeric_param)
+  // contains the computed value for each potential numeric evaluator which user's policies  
+  // will be evaluated against. (a simple map NumericEvaluators:unumeric_param)
   unsigned long unumeric_params[NUM_EVAL_COUNT];
 
   // ACTIONS
