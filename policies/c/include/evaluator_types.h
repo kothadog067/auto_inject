@@ -78,8 +78,11 @@ typedef enum NumericEvaluators {
  *
  */
 typedef BooleanResult (*string_evaluator_function_ptr)(
-    ns(StrEvaluator_table_t) evaluator,
-    const char *param
+    const char *policy,
+    const StringComparator cmp,
+    const char *ctx,
+    const char* description,
+    StringEvaluators eval_id
 );
 
 /**
@@ -87,8 +90,11 @@ typedef BooleanResult (*string_evaluator_function_ptr)(
  *
  */
 typedef BooleanResult (*numeric_evaluator_function_ptr)(
-    ns(NumEvaluator_table_t) evaluator,
-    const long param
+    const long policy,
+    const NumericComparator cmp,
+    const long ctx,
+    const char* description,
+    NumericEvaluators eval_id
 );
 
 /**
@@ -96,6 +102,9 @@ typedef BooleanResult (*numeric_evaluator_function_ptr)(
  *
  */
 typedef BooleanResult (*unumeric_evaluator_function_ptr)(
-    ns(UNumEvaluator_table_t) evaluator,
-    const unsigned long param
+    const unsigned long policy,
+    const NumericComparator cmp,
+    const unsigned long ctx,
+    const char* description,
+    NumericEvaluators eval_id
 );

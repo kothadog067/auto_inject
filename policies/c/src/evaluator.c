@@ -17,7 +17,7 @@ BooleanResult node_evaluator(ns(EvaluatorNode_table_t) node, eval_ctx *ctx) {
       eval_ix = ns(StrEvaluator_id)(str_eval);
       if (eval_ix < STR_EVAL_COUNT && ctx->string_params[eval_ix] != STR_NOT_SET) {
         string_evaluator_function_ptr eval = ctx->string_evaluators[eval_ix] ? ctx->string_evaluators[eval_ix] : default_string_evaluator;
-        return eval(str_eval, ctx->string_params[eval_ix]);
+        return eval(ns(StrEvaluator_value)(str_eval), ns(StrEvaluator_cmp)(str_eval), ctx->string_params[eval_ix], ns(NodeLeaf_description)(node), eval_ix);
       }
       break;
 
@@ -26,21 +26,16 @@ BooleanResult node_evaluator(ns(EvaluatorNode_table_t) node, eval_ctx *ctx) {
       eval_ix = ns(NumEvaluator_id)(num_eval);
       if (eval_ix < NUM_EVAL_COUNT && ctx->numeric_params[eval_ix] != NUM_NOT_SET) {
         numeric_evaluator_function_ptr eval = ctx->numeric_evaluators[eval_ix] ? ctx->numeric_evaluators[eval_ix] : default_numeric_evaluator;
-        return eval(num_eval, ctx->numeric_params[eval_ix]);
+        return eval(ns(NumEvaluator_value)(num_eval), ns(NumEvaluator_cmp)(num_eval), ctx->numeric_params[eval_ix], ns(NodeLeaf_description)(node), eval_ix);
       }
       break;
 
     case ns(EvaluatorType_UNumEvaluator):
       ns(UNumEvaluator_table_t) unum_eval = evaluator.value;
       eval_ix = ns(UNumEvaluator_id)(unum_eval);
-      if (eval_ix < NUM_EVAL_COUNT && ctx->unumeric_evaluators[eval_ix]) {
-        return ctx->unumeric_evaluators[eval_ix](
-            unum_eval, ctx->unumeric_params[eval_ix] ? ctx->unumeric_params[eval_ix] : 0
-        );
-      }
       if (eval_ix < NUM_EVAL_COUNT && ctx->unumeric_params[eval_ix] != UNUM_NOT_SET) {
         unumeric_evaluator_function_ptr eval = ctx->unumeric_evaluators[eval_ix] ? ctx->unumeric_evaluators[eval_ix] : default_unumeric_evaluator;
-        return eval(unum_eval, ctx->unumeric_params[eval_ix]);
+        return eval(ns(UNumEvaluator_value)(unum_eval), ns(UNumEvaluator_cmp)(unum_eval), ctx->unumeric_params[eval_ix], ns(NodeLeaf_description)(node), eval_ix);
       }
       break;
 
@@ -183,13 +178,13 @@ static inline int perform_actions(BooleanResult eval_res, ns(Action_vec_t) actio
 }
 
 int evaluate_policy(ns(Policy_table_t) policy, eval_ctx *ctx) {
-    // extract actions
-    ns(Action_vec_t) actions = ns(Policy_actions)(policy);
-    // extract rules
-    ns(NodeTypeWrapper_table_t) rules = ns(Policy_rules)(policy);
+  // extract actions
+  ns(Action_vec_t) actions = ns(Policy_actions)(policy);
+  // extract rules
+  ns(NodeTypeWrapper_table_t) rules = ns(Policy_rules)(policy);
 
-    // // evaluate rules if they exist, otherwise return RESULT_ABSTAIN
-    BooleanResult eval_res = rules ? evaluate_rules(rules, ctx) : RESULT_ABSTAIN;
+  // // evaluate rules if they exist, otherwise return RESULT_ABSTAIN
+  BooleanResult eval_res = rules ? evaluate_rules(rules, ctx) : RESULT_ABSTAIN;
 
   // perform actions given evaluation result
   return perform_actions(eval_res, actions, ctx);

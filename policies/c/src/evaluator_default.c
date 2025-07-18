@@ -102,32 +102,32 @@ BooleanResult string_evaluator_contains(const char *eval, const char *param) {
     return (strstr(param, eval) != NULL) ? RESULT_TRUE : RESULT_FALSE;
 }
 
-BooleanResult default_string_evaluator(ns(StrEvaluator_table_t) eval, const char *param) {
-  if (!eval) {
+BooleanResult default_string_evaluator(const char *policy, const StringComparator cmp, const char *ctx, const char* description __attribute__((unused)), StringEvaluators eval_id __attribute__((unused))) {
+  if (!policy) {
     // log error?
     return RESULT_X;
   }
 
-  if (!param) {
+  if (!ctx) {
     // log error?
     return RESULT_X;
   }
 
-  switch(ns(StrEvaluator_cmp(eval))) {
+  switch(cmp) {
     case CMP_EXACT:
-      return string_evaluator_exact(ns(StrEvaluator_value(eval)), param);
+      return string_evaluator_exact(policy, ctx);
     break;
 
     case CMP_PREFIX:
-      return string_evaluator_prefix(ns(StrEvaluator_value(eval)), param);
+      return string_evaluator_prefix(policy, ctx);
     break;
 
     case CMP_SUFFIX:
-      return string_evaluator_suffix(ns(StrEvaluator_value(eval)), param);
+      return string_evaluator_suffix(policy, ctx);
     break;
 
     case CMP_CONTAINS:
-      return string_evaluator_contains(ns(StrEvaluator_value(eval)), param);
+      return string_evaluator_contains(policy, ctx);
     break;
   }
 
@@ -136,33 +136,26 @@ BooleanResult default_string_evaluator(ns(StrEvaluator_table_t) eval, const char
 }
 
 
-BooleanResult default_numeric_evaluator(ns(NumEvaluator_table_t) eval, const long param) {
-  if (!eval) {
-    // log error?
-    return RESULT_X;
-  }
-
-  const long value = ns(NumEvaluator_value)(eval);
-
-  switch (ns(NumEvaluator_cmp(eval))) {
+BooleanResult default_numeric_evaluator(const long policy, const NumericComparator cmp, const long ctx, const char* description __attribute__((unused)), NumericEvaluators eval_id __attribute__((unused))) {
+  switch (cmp) {
     case CMP_EQ:
-      return (value == param) ? RESULT_TRUE : RESULT_FALSE;
+      return (policy == ctx) ? RESULT_TRUE : RESULT_FALSE;
       break;
 
     case CMP_GT:
-      return (value > param) ? RESULT_TRUE : RESULT_FALSE;
+      return (policy > ctx) ? RESULT_TRUE : RESULT_FALSE;
       break;
 
     case CMP_GTE:
-      return (value >= param) ? RESULT_TRUE : RESULT_FALSE;
+      return (policy >= ctx) ? RESULT_TRUE : RESULT_FALSE;
       break;
 
       case CMP_LT:
-      return (value < param) ? RESULT_TRUE : RESULT_FALSE;
+      return (policy < ctx) ? RESULT_TRUE : RESULT_FALSE;
       break;
 
       case CMP_LTE:
-      return (value <= param) ? RESULT_TRUE : RESULT_FALSE;
+      return (policy <= ctx) ? RESULT_TRUE : RESULT_FALSE;
       break;
 
       default:
@@ -171,38 +164,30 @@ BooleanResult default_numeric_evaluator(ns(NumEvaluator_table_t) eval, const lon
   } 
 }
 
-BooleanResult default_unumeric_evaluator(ns(UNumEvaluator_table_t) eval, const unsigned long param) {
-  if (!eval) {
-    // log error?
-    return RESULT_X;
-  }
-
-  const unsigned long value = ns(UNumEvaluator_value)(eval);
-
-  switch (ns(UNumEvaluator_cmp(eval))) {
+BooleanResult default_unumeric_evaluator(const unsigned long policy, const NumericComparator cmp, const unsigned long ctx, const char* description __attribute__((unused)), NumericEvaluators eval_id __attribute__((unused))) {
+  switch (cmp) {
     case CMP_EQ:
-      return (value == param) ? RESULT_TRUE : RESULT_FALSE;
+      return (policy == ctx) ? RESULT_TRUE : RESULT_FALSE;
       break;
 
     case CMP_GT:
-      return (value > param) ? RESULT_TRUE : RESULT_FALSE;
+      return (policy > ctx) ? RESULT_TRUE : RESULT_FALSE;
       break;
 
     case CMP_GTE:
-      return (value >= param) ? RESULT_TRUE : RESULT_FALSE;
+      return (policy >= ctx) ? RESULT_TRUE : RESULT_FALSE;
       break;
 
       case CMP_LT:
-      return (value < param) ? RESULT_TRUE : RESULT_FALSE;
+      return (policy < ctx) ? RESULT_TRUE : RESULT_FALSE;
       break;
 
       case CMP_LTE:
-      return (value <= param) ? RESULT_TRUE : RESULT_FALSE;
+      return (policy <= ctx) ? RESULT_TRUE : RESULT_FALSE;
       break;
 
       default:
       return RESULT_X; // log error?
       break;
   } 
-
 }

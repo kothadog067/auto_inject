@@ -1,8 +1,11 @@
 #include <stdbool.h>
 
 #include <ctx.h>
+#include <dd/configuration.h>
 #include <dd/policies.h>
 #include <evaluator_types.h>
+
+#include "policies_debug_eval.h"
 
 char registered_str_evaluators[STR_EVAL_COUNT];
 char registered_num_evaluators[NUM_EVAL_COUNT];
@@ -36,7 +39,14 @@ int update_num_param(NumericEvaluators eval_id, const long param) {
 }
 
 int set_process_path(const char *path) {
+  if (config_log_level() >= LOG_DEBUG) {
+    ctx_register_string_evaluator(debug_string_evaluator, PROCESS_EXE_PATH);
+  }
   return update_str_param(PROCESS_EXE_PATH, path);
+}
+
+int set_process_basedir(const char *basedir) {
+  return update_str_param(PROCESS_BASEDIR_PATH, basedir);
 }
 
 int set_process_runtime(const char *runtime) {
@@ -60,8 +70,9 @@ BooleanResult allow_injection(void) {
 // implement evaluators
 
 bool policies_init(void) {
+  // else fallback to default evaluators
+
   // register actions
-  // register evaluators
 
   return true;
 }
