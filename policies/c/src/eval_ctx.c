@@ -4,7 +4,10 @@
 #include <evaluator.h>
 #include <evaluator_types.h>
 
+#include <stdbool.h>
+
 eval_ctx ctx;
+bool ctx_initialized = false;
 
 int ctx_register_string_evaluator(string_evaluator_function_ptr func_ptr, StringEvaluators ix) {
   if (!func_ptr) {
@@ -84,6 +87,38 @@ int ctx_register_action(action_function_ptr action, Actions ix) {
   return E_SUCCESS;
 }
 
+/**
+ * @brief This function sets all evaluator function pointers to NULL and parameters to their 'not set' values
+ * @return error code E_SUCCESS(0) on success, or a negative error code on failure
+ */
+int ctx_init(void) {
+  // Initialize all evaluators to NULL
+  for (int i = 0; i < STR_EVAL_COUNT; ++i) {
+    ctx.string_evaluators[i] = NULL;
+    ctx.string_params[i] = STR_NOT_SET;
+  }
+
+  for (int i = 0; i < NUM_EVAL_COUNT; ++i) {
+    ctx.numeric_evaluators[i] = NULL;
+    ctx.numeric_params[i] = NUM_NOT_SET;
+    ctx.unumeric_evaluators[i] = NULL;
+    ctx.unumeric_params[i] = UNUM_NOT_SET;
+  }
+
+  for (int i = 0; i < ACTIONS_COUNT; ++i) {
+    ctx.actions[i] = NULL;
+  }
+
+  return E_SUCCESS;
+}
+
 eval_ctx *get_eval_ctx(void) {
+  if (!ctx_initialized) {
+    int res = ctx_init();
+    if (res != E_SUCCESS) {
+      return NULL; // or handle error
+    }
+    ctx_initialized = true;
+  }
   return &ctx;
 }

@@ -2,6 +2,7 @@
 #include <boolean_result.h>
 #include <error_codes.h>
 #include <evaluator.h>
+#include <evaluator_default.h>
 
 // not a fan of this, but given the recursive nature of this function...
 BooleanResult evaluate_rules(ns(NodeTypeWrapper_table_t) node, eval_ctx *ctx);
@@ -14,20 +15,18 @@ BooleanResult node_evaluator(ns(EvaluatorNode_table_t) node, eval_ctx *ctx) {
     case ns(EvaluatorType_StrEvaluator):
       ns(StrEvaluator_table_t) str_eval = evaluator.value;
       eval_ix = ns(StrEvaluator_id)(str_eval);
-      if (eval_ix < STR_EVAL_COUNT && ctx->string_evaluators[eval_ix]) {
-        return ctx->string_evaluators[eval_ix](
-            str_eval, ctx->string_params[eval_ix] ? ctx->string_params[eval_ix] : ""
-        );
+      if (eval_ix < STR_EVAL_COUNT && ctx->string_params[eval_ix] != STR_NOT_SET) {
+        string_evaluator_function_ptr eval = ctx->string_evaluators[eval_ix] ? ctx->string_evaluators[eval_ix] : default_string_evaluator;
+        return eval(str_eval, ctx->string_params[eval_ix]);
       }
       break;
 
     case ns(EvaluatorType_NumEvaluator):
       ns(NumEvaluator_table_t) num_eval = evaluator.value;
       eval_ix = ns(NumEvaluator_id)(num_eval);
-      if (eval_ix < NUM_EVAL_COUNT && ctx->numeric_evaluators[eval_ix]) {
-        return ctx->numeric_evaluators[eval_ix](
-            num_eval, ctx->numeric_params[eval_ix] ? ctx->numeric_params[eval_ix] : 0
-        );
+      if (eval_ix < NUM_EVAL_COUNT && ctx->numeric_params[eval_ix] != NUM_NOT_SET) {
+        numeric_evaluator_function_ptr eval = ctx->numeric_evaluators[eval_ix] ? ctx->numeric_evaluators[eval_ix] : default_numeric_evaluator;
+        return eval(num_eval, ctx->numeric_params[eval_ix]);
       }
       break;
 
@@ -38,6 +37,10 @@ BooleanResult node_evaluator(ns(EvaluatorNode_table_t) node, eval_ctx *ctx) {
         return ctx->unumeric_evaluators[eval_ix](
             unum_eval, ctx->unumeric_params[eval_ix] ? ctx->unumeric_params[eval_ix] : 0
         );
+      }
+      if (eval_ix < NUM_EVAL_COUNT && ctx->unumeric_params[eval_ix] != UNUM_NOT_SET) {
+        unumeric_evaluator_function_ptr eval = ctx->unumeric_evaluators[eval_ix] ? ctx->unumeric_evaluators[eval_ix] : default_unumeric_evaluator;
+        return eval(unum_eval, ctx->unumeric_params[eval_ix]);
       }
       break;
 
