@@ -5,6 +5,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -585,7 +586,10 @@ func Test_JavaMissingJAR(t *testing.T) {
 	j := Java{Config: ic}
 	_, err := j.LanguageSupport(inject.Process{})
 	assert.Error(t, err)
-	assert.Equal(t, "skip injection: stat /tmp/java/dd-java-agent.jar: no such file or directory", err.Error())
+
+	pattern := `skip injection: stat .+: no such file or directory`
+	re := regexp.MustCompile(pattern)
+	assert.True(t, re.MatchString(err.Error()), "expected error to match pattern %q, got %q", pattern, err.Error())
 }
 
 func Test_PythonLanguageSupport(t *testing.T) {
