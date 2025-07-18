@@ -36,6 +36,9 @@ enum StringEvaluators : byte {
     CONTAINER_IMAGE,
     CONTAINER_ID,
 
+    /// Represents the count of String evaluators.
+    /// This is used to ensure that the enum is always in sync with the number of evaluators.
+    /// IMPORTANT! When adding a new evaluator make sure you add it BEFORE this entry.
     STR_EVAL_COUNT
 }
 
@@ -62,6 +65,10 @@ enum NumericEvaluators : byte {
     LIBC_VERSION_MINOR,
     LIBC_VERSION_PATCH,
 
+
+    /// Represents the count of Numeric evaluators.
+    /// This is used to ensure that the enum is always in sync with the number of evaluators.
+    /// IMPORTANT! When adding a new evaluator make sure you add it BEFORE this entry.
     NUM_EVAL_COUNT
 }
 
