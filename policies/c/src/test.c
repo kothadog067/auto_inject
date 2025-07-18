@@ -70,7 +70,9 @@ int main(int argc, char *argv[]) {
 
   printf("Successfully read %ld bytes from file\n", file_size);
   REGISTER_STR_EVAL_PARAM(RUNTIME_LANGUAGE, EVALUATOR_RUNTIME_LANGUAGE, "java");
-  REGISTER_STR_EVAL_PARAM(PROCESS_EXE_PATH, EVALUATOR_RUNTIME_LANGUAGE, "/some/path/to/runtime");
+  // REGISTER_STR_EVAL_PARAM(PROCESS_EXE_PATH, EVALUATOR_RUNTIME_LANGUAGE, "/some/path/to/runtime");
+  // use the default evaluator but you have to set the parameter!
+  ctx_set_str_eval_param(PROCESS_EXE_PATH, "/some/path/to/runtime");
   ctx_register_action(ACTION_INJECT_DENY, INJECT_DENY);
   printf("evaluating policies:\n");
 

@@ -15,6 +15,13 @@
 #include "action.h"
 #include "evaluator_types.h"
 
+#include <limits.h>
+
+#define STR_NOT_SET NULL
+#define NUM_NOT_SET LONG_MAX
+#define UNUM_NOT_SET ULONG_MAX
+
+
 /**
  * @brief The ctx_model structure represents the evaluators and actions available in the system.
  * It includes:
