@@ -5,24 +5,24 @@
 
 #include <stdio.h>
 
-int ACTION_INJECT_DENY(BooleanResult res, flatbuffers_string_vec_t values_vec) {
+int ACTION_INJECT_DENY(BooleanResult res, char *values[], size_t value_len, const char *description, int action_id) {
   printf("demo deny!\n");
+  printf("action description: '%s' (id:%d)\n", description, action_id);
   printf("evaluation resut: %s\n", res == RESULT_FALSE  ? "false"
                                    : res == RESULT_TRUE ? "true"
                                                         : "dont-care");
-  for (size_t ix = 0; ix < flatbuffers_vec_len(values_vec); ++ix) {
-    printf("string #%lu: '%s'\n", ix,
-           flatbuffers_string_vec_at(values_vec, ix));
+  for (size_t ix = 0; ix < value_len; ++ix) {
+    printf("string #%lu: '%s'\n", ix, values[ix]);
   }
   return 0;
 }
 
-BooleanResult EVALUATOR_RUNTIME_LANGUAGE(ns(StrEvaluator_table_t) eval,
-                                         const char *param) {
+BooleanResult EVALUATOR_RUNTIME_LANGUAGE(const char *policy, const StringComparator cmp, const char *ctx, const char* description, StringEvaluators eval_id) {
   printf("demo runtime evaluator\n");
-  if (eval) {
-    printf("evaluating: '%s' with '%s'\n", dd_wls_StrEvaluator_value(eval),
-           param);
+  if (policy && ctx && description) {
+    printf("evaluating: '%s' with '%s'\n", policy, ctx);
+    printf("comparator: %d\n", cmp);
+    printf("description: '%s' (id: %d)\n", description, eval_id);
   }
   return RESULT_TRUE;
 }
@@ -68,7 +68,8 @@ int main(int argc, char *argv[]) {
   }
 
   printf("Successfully read %ld bytes from file\n", file_size);
-
+  eval_ctx_init();
+  printf("ctx initialized\n");
   REGISTER_STR_EVAL_PARAM(RUNTIME_LANGUAGE, EVALUATOR_RUNTIME_LANGUAGE, "java");
   // REGISTER_STR_EVAL_PARAM(PROCESS_EXE_PATH, EVALUATOR_RUNTIME_LANGUAGE, "/some/path/to/runtime");
   // use the default evaluator but you have to set the parameter!

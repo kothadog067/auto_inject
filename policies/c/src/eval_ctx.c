@@ -7,7 +7,7 @@
 #include <stdbool.h>
 
 eval_ctx ctx;
-bool ctx_initialized = false;
+bool eval_ctx_initialized = false;
 
 int ctx_register_string_evaluator(string_evaluator_function_ptr func_ptr, StringEvaluators ix) {
   if (!func_ptr) {
@@ -91,7 +91,10 @@ int ctx_register_action(action_function_ptr action, Actions ix) {
  * @brief This function sets all evaluator function pointers to NULL and parameters to their 'not set' values
  * @return error code E_SUCCESS(0) on success, or a negative error code on failure
  */
-int ctx_init(void) {
+int eval_ctx_init(void) {
+  if (eval_ctx_initialized) {
+   return -E_INITIZLIED;
+  }
   // Initialize all evaluators to NULL
   for (int i = 0; i < STR_EVAL_COUNT; ++i) {
     ctx.string_evaluators[i] = NULL;
@@ -108,17 +111,17 @@ int ctx_init(void) {
   for (int i = 0; i < ACTIONS_COUNT; ++i) {
     ctx.actions[i] = NULL;
   }
-
+  eval_ctx_initialized = true;
   return E_SUCCESS;
 }
 
 eval_ctx *get_eval_ctx(void) {
-  if (!ctx_initialized) {
-    int res = ctx_init();
+  if (!eval_ctx_initialized) {
+    int res = eval_ctx_init();
     if (res != E_SUCCESS) {
       return NULL; // or handle error
     }
-    ctx_initialized = true;
+    eval_ctx_initialized = true;
   }
   return &ctx;
 }

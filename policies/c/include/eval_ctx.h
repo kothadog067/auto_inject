@@ -152,3 +152,16 @@ int ctx_set_unum_eval_param(NumericEvaluators ix, const unsigned long value);
  * @return eval_ctx* 
  */
 eval_ctx *get_eval_ctx(void);
+
+/**
+ * @brief Initializes the context model.
+ * This function sets all evaluator function pointers to NULL and parameters to their 'not set' values
+ * @return 
+ */
+int eval_ctx_init(void);
+
+#define REGISTER_STR_EVAL_PARAM(id, function_ptr, param)                                           \
+  do {                                                                                             \
+    ctx_register_string_evaluator(function_ptr, id);                                               \
+    ctx_set_str_eval_param(id, param);                                                             \
+  } while (0)

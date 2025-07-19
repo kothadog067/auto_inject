@@ -170,7 +170,13 @@ static inline int perform_actions(BooleanResult eval_res, ns(Action_vec_t) actio
     ns(Action_table_t) action = ns(Action_vec_at)(actions_vec, ix);
     int action_id = ns(Action_action)(action);
     if (action_id < ACTIONS_COUNT && ctx->actions[action_id]) {
-      res -= ctx->actions[action_id](eval_res, ns(Action_values)(action));
+  
+      size_t values_len = flatbuffers_vec_len(dd_wls_Action_values(action));
+      char *values[values_len];
+      for (size_t v_ix = 0; v_ix < values_len; ++v_ix) {
+        values[v_ix] = (char *)flatbuffers_string_vec_at(dd_wls_Action_values(action), v_ix);
+      }
+      res -= ctx->actions[action_id](eval_res, values, values_len, ns(Action_description)(action), action_id);
     }
   }
 

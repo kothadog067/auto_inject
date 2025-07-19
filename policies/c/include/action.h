@@ -26,4 +26,4 @@ typedef enum Actions {
  * @brief represents an action function signature
  *
  */
-typedef int (*action_function_ptr)(BooleanResult a, flatbuffers_string_vec_t values_vec);
+typedef int (*action_function_ptr)(BooleanResult res, char *values[], size_t value_len, const char *description, int action_id);
