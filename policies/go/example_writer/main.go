@@ -85,6 +85,44 @@ func createDeepPolicy() string {
 	return fileName
 }
 
+func createPolicyWithNoEvaluators() string {
+	fileName := "createPolicyWithNoEvaluators.bin"
+	builder := flatbuffers.NewBuilder(1024)
+	action := schema.ActionCreate(builder, wls.ActionIdINJECT_ALLOW, "These actions will execute without executing any evaluators", []string{"value_1", "value_2", "value_3", "value_4", "value_5"})
+	policy := schema.PolicyCreate(builder, "AllowAllPolicy", 0, []flatbuffers.UOffsetT{action})
+	buffer := schema.PoliciesCreate(builder, []flatbuffers.UOffsetT{policy})
+	writeBufferToFile(buffer, fileName)
+	return fileName
+}
+
+func createPoliciesWithNoPolicies() string {
+	fileName := "createPoliciesWithNoPolicies.bin"
+	builder := flatbuffers.NewBuilder(1024)
+	policy := schema.PolicyCreate(builder, "EmptyPolicy", 0, []flatbuffers.UOffsetT{})
+	buffer := schema.PoliciesCreate(builder, []flatbuffers.UOffsetT{policy})
+	writeBufferToFile(buffer, fileName)
+	return fileName
+}
+
+func createPolicyWithoutActions() string {
+	fileName := "createPolicyWithoutActions.bin"
+	builder := flatbuffers.NewBuilder(1024)
+	node := createStrEvaluatorNode(builder, wls.StringEvaluatorsRUNTIME_LANGUAGE, "some runtime", wls.CmpTypeSTRCMP_EXACT, "Validate runtime is some runtime")
+	policy := schema.PolicyCreate(builder, "PolicyWithoutActions", node, []flatbuffers.UOffsetT{})
+	buffer := schema.PoliciesCreate(builder, []flatbuffers.UOffsetT{policy})
+	writeBufferToFile(buffer, fileName)
+	return fileName
+}
+
+func createPoliciesWithOneEmptyPolciy() string {
+	fileName := "createPoliciesWithOneEmptyPolicy.bin"
+	builder := flatbuffers.NewBuilder(1024)
+	policy := schema.PolicyCreate(builder, "EmptyPolicy", 0, []flatbuffers.UOffsetT{})
+	buffer := schema.PoliciesCreate(builder, []flatbuffers.UOffsetT{policy})
+	writeBufferToFile(buffer, fileName)
+	return fileName
+}
+
 func main() {
 	// Create a new FlatBufferBuilder with an initial size
 	createFlatPolicies()
@@ -92,4 +130,12 @@ func main() {
 	createFlatPolicy()
 
 	createDeepPolicy()
+
+	createPolicyWithNoEvaluators()
+
+	createPoliciesWithNoPolicies()
+
+	createPolicyWithoutActions()
+
+	createPoliciesWithOneEmptyPolciy()
 }
