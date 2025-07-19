@@ -56,6 +56,3 @@ test-bin: generate-schema-headers $(TEST_FILES) $(OBJS)
 FILES_TO_FORMAT += $(shell find . -type f \( -name "*.c" -o -name "*.h" \) )
 
 FILES_TO_CLEAN += $(OBJS) $(TARGET) $(TARGET)-test $(SCHEMA_OUTPUT_DIR)
-clean:
-	rm -f $(OBJS) $(TARGET) $(TARGET)-test
-	rm -rf $(SCHEMA_OUTPUT_DIR)

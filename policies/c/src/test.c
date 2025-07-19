@@ -46,7 +46,7 @@ int main(int argc, char *argv[]) {
 
   // Get the file size
   fseek(file, 0, SEEK_END);
-  size_t file_size = (size_t) ftell(file);
+  size_t file_size = (size_t)ftell(file);
   fseek(file, 0, SEEK_SET);
 
   // Allocate memory to hold the file contents
@@ -69,6 +69,7 @@ int main(int argc, char *argv[]) {
 
   printf("Successfully read %ld bytes from file\n", file_size);
 <<<<<<< HEAD
+<<<<<<< HEAD
   REGISTER_STR_EVAL_PARAM(RUNTIME_LANGUAGE, EVALUATOR_RUNTIME_LANGUAGE, "java");
   // REGISTER_STR_EVAL_PARAM(PROCESS_EXE_PATH, EVALUATOR_RUNTIME_LANGUAGE, "/some/path/to/runtime");
   // use the default evaluator but you have to set the parameter!
@@ -77,6 +78,10 @@ int main(int argc, char *argv[]) {
   REGISTER_EVAL_PARAM(RUNTIME_LANGUAGE, EVALUATOR_RUNTIME_LANGUAGE, "java");
   REGISTER_EVAL_PARAM(PROCESS_EXE_PATH, EVALUATOR_RUNTIME_LANGUAGE, "/some/path/to/runtime");
 >>>>>>> 69705897 (INPLAT-681 added test reader for policies in C)
+=======
+  REGISTER_STR_EVAL_PARAM(RUNTIME_LANGUAGE, EVALUATOR_RUNTIME_LANGUAGE, "java");
+  REGISTER_STR_EVAL_PARAM(PROCESS_EXE_PATH, EVALUATOR_RUNTIME_LANGUAGE, "/some/path/to/runtime");
+>>>>>>> fb50da69 (INPLAT-680 include a faltbuffers writer in GO - can be used as a base for converting hardcoded\requirements.json to faltbuffers)
   ctx_register_action(ACTION_INJECT_DENY, INJECT_DENY);
   printf("evaluating policies:\n");
 
