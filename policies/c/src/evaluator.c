@@ -170,7 +170,6 @@ static inline int perform_actions(BooleanResult eval_res, ns(Action_vec_t) actio
     ns(Action_table_t) action = ns(Action_vec_at)(actions_vec, ix);
     int action_id = ns(Action_action)(action);
     if (action_id < ACTIONS_COUNT && ctx->actions[action_id]) {
-  
       size_t values_len = flatbuffers_vec_len(dd_wls_Action_values(action));
       char *values[values_len];
       for (size_t v_ix = 0; v_ix < values_len; ++v_ix) {
@@ -186,6 +185,7 @@ static inline int perform_actions(BooleanResult eval_res, ns(Action_vec_t) actio
 int evaluate_policy(ns(Policy_table_t) policy, eval_ctx *ctx) {
   // extract actions
   ns(Action_vec_t) actions = ns(Policy_actions)(policy);
+
   // extract rules
   ns(NodeTypeWrapper_table_t) rules = ns(Policy_rules)(policy);
 
@@ -199,13 +199,11 @@ int evaluate_policy(ns(Policy_table_t) policy, eval_ctx *ctx) {
 int evaluate_buffer(uint8_t *buffer, eval_ctx *ctx) {
   ns(Policy_vec_t) policies = get_policies(buffer);
   if (!policies) {
-    // log error
-    return E_NULL_PTR;
+    // not necessarily an error, could be empty policies
+    return E_NO_DATA;
   }
 
   size_t policies_count = ns(Policy_vec_len)(policies);
-
-
   int total_errors = 0;
   for (size_t ix = 0; ix < policies_count; ++ix) {
     ns(Policy_table_t) policy = ns(Policy_vec_at)(policies, ix);

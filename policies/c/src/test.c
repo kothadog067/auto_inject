@@ -17,6 +17,18 @@ int ACTION_INJECT_DENY(BooleanResult res, char *values[], size_t value_len, cons
   return 0;
 }
 
+int ACTION_INJECT_ALLOW(BooleanResult res, char *values[], size_t value_len, const char *description, int action_id) {
+  printf("demo allow!\n");
+  printf("action description: '%s' (id:%d)\n", description, action_id);
+  printf("evaluation resut: %s\n", res == RESULT_FALSE  ? "false"
+                                   : res == RESULT_TRUE ? "true"
+                                                        : "dont-care");
+  for (size_t ix = 0; ix < value_len; ++ix) {
+    printf("string #%lu: '%s'\n", ix, values[ix]);
+  }
+  return 0;
+}
+
 BooleanResult EVALUATOR_RUNTIME_LANGUAGE(const char *policy, const StringComparator cmp, const char *ctx, const char* description, StringEvaluators eval_id) {
   printf("demo runtime evaluator\n");
   if (policy && ctx && description) {
@@ -76,6 +88,7 @@ int main(int argc, char *argv[]) {
   ctx_set_str_eval_param(PROCESS_EXE_PATH, "/some/path/to/runtime");
 
   ctx_register_action(ACTION_INJECT_DENY, INJECT_DENY);
+  ctx_register_action(ACTION_INJECT_ALLOW, INJECT_ALLOW);
   printf("evaluating policies:\n");
 
   int res = evaluate_buffer(buffer, get_ctx());
