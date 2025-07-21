@@ -1,6 +1,6 @@
 #include <stdbool.h>
 
-#include <ctx.h>
+#include <eval_ctx.h>
 #include <dd/configuration.h>
 #include <dd/policies.h>
 #include <evaluator.h>
@@ -17,7 +17,7 @@ typedef struct policies {
 } policies_state;
 
 policies_state state = {
-    .allow_injection = RESULT_X,  // default to dont-care
+    .allow_injection = RESULT_ABSTAIN,  // default to dont-care
 };
 
 int update_str_param(StringEvaluators eval_id, const char *param) {
@@ -67,7 +67,7 @@ int set_hostname(const char *hostname) {
 
 BooleanResult allow_injection(void) {
   // for now we trigger a reevaluation of the policies every time we check
-  evaluate_buffer(state.buffer, get_ctx());
+  evaluate_buffer(state.buffer, get_eval_ctx());
   return state.allow_injection;
 }
 

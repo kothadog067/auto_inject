@@ -34,15 +34,15 @@ func StrEvaluatorCreate(builder *flatbuffers.Builder, evaluator wls.StringEvalua
 	return wls.StrEvaluatorEnd(builder)
 }
 
-func NodeLeafCreate(builder *flatbuffers.Builder, evaluatorType wls.EvaluatorType, description string, evalOffset flatbuffers.UOffsetT) flatbuffers.UOffsetT {
+func EvaluatorNodeCreate(builder *flatbuffers.Builder, evaluatorType wls.EvaluatorType, description string, evalOffset flatbuffers.UOffsetT) flatbuffers.UOffsetT {
 	fbDescription := builder.CreateString(description)
 
-	wls.NodeLeafStart(builder)
-	wls.NodeLeafAddEvalType(builder, evaluatorType)
-	wls.NodeLeafAddDescription(builder, fbDescription)
-	wls.NodeLeafAddEval(builder, evalOffset)
+	wls.EvaluatorNodeStart(builder)
+	wls.EvaluatorNodeAddEvalType(builder, evaluatorType)
+	wls.EvaluatorNodeAddDescription(builder, fbDescription)
+	wls.EvaluatorNodeAddEval(builder, evalOffset)
 
-	return wls.NodeLeafEnd(builder)
+	return wls.EvaluatorNodeEnd(builder)
 }
 
 func NodeRootCreate(builder *flatbuffers.Builder, oper wls.BoolOperation, description string, nodes []flatbuffers.UOffsetT) flatbuffers.UOffsetT {

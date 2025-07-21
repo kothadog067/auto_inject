@@ -17,7 +17,7 @@ BooleanResult node_evaluator(ns(EvaluatorNode_table_t) node, eval_ctx *ctx) {
       eval_ix = ns(StrEvaluator_id)(str_eval);
       if (eval_ix < STR_EVAL_COUNT && ctx->string_params[eval_ix] != STR_NOT_SET) {
         string_evaluator_function_ptr eval = ctx->string_evaluators[eval_ix] ? ctx->string_evaluators[eval_ix] : default_string_evaluator;
-        return eval(ns(StrEvaluator_value)(str_eval), ns(StrEvaluator_cmp)(str_eval), ctx->string_params[eval_ix], ns(NodeLeaf_description)(node), eval_ix);
+        return eval(ns(StrEvaluator_value)(str_eval), ns(StrEvaluator_cmp)(str_eval), ctx->string_params[eval_ix], ns(EvaluatorNode_description)(node), eval_ix);
       }
       break;
 
@@ -26,7 +26,7 @@ BooleanResult node_evaluator(ns(EvaluatorNode_table_t) node, eval_ctx *ctx) {
       eval_ix = ns(NumEvaluator_id)(num_eval);
       if (eval_ix < NUM_EVAL_COUNT && ctx->numeric_params[eval_ix] != NUM_NOT_SET) {
         numeric_evaluator_function_ptr eval = ctx->numeric_evaluators[eval_ix] ? ctx->numeric_evaluators[eval_ix] : default_numeric_evaluator;
-        return eval(ns(NumEvaluator_value)(num_eval), ns(NumEvaluator_cmp)(num_eval), ctx->numeric_params[eval_ix], ns(NodeLeaf_description)(node), eval_ix);
+        return eval(ns(NumEvaluator_value)(num_eval), ns(NumEvaluator_cmp)(num_eval), ctx->numeric_params[eval_ix], ns(EvaluatorNode_description)(node), eval_ix);
       }
       break;
 
@@ -35,7 +35,7 @@ BooleanResult node_evaluator(ns(EvaluatorNode_table_t) node, eval_ctx *ctx) {
       eval_ix = ns(UNumEvaluator_id)(unum_eval);
       if (eval_ix < NUM_EVAL_COUNT && ctx->unumeric_params[eval_ix] != UNUM_NOT_SET) {
         unumeric_evaluator_function_ptr eval = ctx->unumeric_evaluators[eval_ix] ? ctx->unumeric_evaluators[eval_ix] : default_unumeric_evaluator;
-        return eval(ns(UNumEvaluator_value)(unum_eval), ns(UNumEvaluator_cmp)(unum_eval), ctx->unumeric_params[eval_ix], ns(NodeLeaf_description)(node), eval_ix);
+        return eval(ns(UNumEvaluator_value)(unum_eval), ns(UNumEvaluator_cmp)(unum_eval), ctx->unumeric_params[eval_ix], ns(EvaluatorNode_description)(node), eval_ix);
       }
       break;
 

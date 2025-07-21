@@ -24,8 +24,8 @@ func writeBufferToFile(buffer []byte, fileName string) {
 
 func createStrEvaluatorNode(builder *flatbuffers.Builder, evaluatorId wls.StringEvaluators, value string, cmpp wls.CmpTypeSTR, description string) flatbuffers.UOffsetT {
 	evaluator := schema.StrEvaluatorCreate(builder, evaluatorId, value, cmpp)
-	node := schema.NodeLeafCreate(builder, wls.EvaluatorTypeStrEvaluator, description, evaluator)
-	return schema.NodeTypeWrapperCreate(builder, node, wls.NodeTypeNodeLeaf)
+	node := schema.EvaluatorNodeCreate(builder, wls.EvaluatorTypeStrEvaluator, description, evaluator)
+	return schema.NodeTypeWrapperCreate(builder, node, wls.NodeTypeEvaluatorNode)
 }
 
 func createDenyByRuntimePolicy(builder *flatbuffers.Builder, runtime string) flatbuffers.UOffsetT {

@@ -91,7 +91,7 @@ int main(int argc, char *argv[]) {
   ctx_register_action(ACTION_INJECT_ALLOW, INJECT_ALLOW);
   printf("evaluating policies:\n");
 
-  int res = evaluate_buffer(buffer, get_ctx());
+  int res = evaluate_buffer(buffer, get_eval_ctx());
   if (res != E_SUCCESS) {
     perror("Error parsing policy as root from buffer!\n");
     exit(EXIT_FAILURE);

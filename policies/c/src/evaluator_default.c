@@ -6,11 +6,11 @@
  * matches the provided parameter exactly
  * @param eval The [policy] value
  * @param param The [ctx] parameter to compare against
- * @return RESULT_X if data is corrupt or non existent, RESULT_TRUE if the strings match, RESULT_FALSE otherwise
+ * @return RESULT_ABSTAIN if data is corrupt or non existent, RESULT_TRUE if the strings match, RESULT_FALSE otherwise
  */
 BooleanResult string_evaluator_exact(const char *eval, const char *param) {
     if (!eval || !param) {
-        return RESULT_X; // 'dont-care' state
+        return RESULT_ABSTAIN; // 'dont-care' state
     }
     
     size_t eval_len = strlen(eval);
@@ -32,11 +32,11 @@ BooleanResult string_evaluator_exact(const char *eval, const char *param) {
  * matches the provided parameter as a prefix
  * @param eval The [policy] value
  * @param param The [ctx] parameter to compare against
- * @return RESULT_X if data is corrupt or non existent, RESULT_TRUE if the strings match, RESULT_FALSE otherwise
+ * @return RESULT_ABSTAIN if data is corrupt or non existent, RESULT_TRUE if the strings match, RESULT_FALSE otherwise
  */
 BooleanResult string_evaluator_prefix(const char *eval, const char *param) {
     if (!eval || !param) {
-        return RESULT_X; // 'dont-care' state
+        return RESULT_ABSTAIN; // 'dont-care' state
     }
 
     size_t eval_len = strlen(eval);
@@ -58,11 +58,11 @@ BooleanResult string_evaluator_prefix(const char *eval, const char *param) {
  * matches the provided parameter as a suffix
  * @param eval The [policy] value
  * @param param The [ctx] parameter to compare against
- * @return RESULT_X if data is corrupt or non existent, RESULT_TRUE if the strings match, RESULT_FALSE otherwise
+ * @return RESULT_ABSTAIN if data is corrupt or non existent, RESULT_TRUE if the strings match, RESULT_FALSE otherwise
  */
 BooleanResult string_evaluator_suffix(const char *eval, const char *param) {
     if (!eval || !param) {
-        return RESULT_X; // 'dont-care' state
+        return RESULT_ABSTAIN; // 'dont-care' state
     }
 
     size_t eval_len = strlen(eval);
@@ -85,7 +85,7 @@ BooleanResult string_evaluator_suffix(const char *eval, const char *param) {
 BooleanResult string_evaluator_contains(const char *eval, const char *param) {
 
     if (!eval || !param) {
-        return RESULT_X; // 'dont-care' state
+        return RESULT_ABSTAIN; // 'dont-care' state
     }
 
     size_t eval_len = strlen(eval);
@@ -105,12 +105,12 @@ BooleanResult string_evaluator_contains(const char *eval, const char *param) {
 BooleanResult default_string_evaluator(const char *policy, const StringComparator cmp, const char *ctx, const char* description __attribute__((unused)), StringEvaluators eval_id __attribute__((unused))) {
   if (!policy) {
     // log error?
-    return RESULT_X;
+    return RESULT_ABSTAIN;
   }
 
   if (!ctx) {
     // log error?
-    return RESULT_X;
+    return RESULT_ABSTAIN;
   }
 
   switch(cmp) {
@@ -132,7 +132,7 @@ BooleanResult default_string_evaluator(const char *policy, const StringComparato
   }
 
   
-  return RESULT_X;
+  return RESULT_ABSTAIN;
 }
 
 
@@ -159,7 +159,7 @@ BooleanResult default_numeric_evaluator(const long policy, const NumericComparat
       break;
 
       default:
-      return RESULT_X; // log error?
+      return RESULT_ABSTAIN; // log error?
       break;
   } 
 }
@@ -187,7 +187,7 @@ BooleanResult default_unumeric_evaluator(const unsigned long policy, const Numer
       break;
 
       default:
-      return RESULT_X; // log error?
+      return RESULT_ABSTAIN; // log error?
       break;
   } 
 }
