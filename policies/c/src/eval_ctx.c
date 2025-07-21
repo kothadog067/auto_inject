@@ -1,10 +1,10 @@
 
-#include <ctx.h>
+#include <eval_ctx.h>
 #include <error_codes.h>
 #include <evaluator.h>
 #include <evaluator_types.h>
 
-ctx_model ctx;
+eval_ctx ctx;
 
 int ctx_register_string_evaluator(string_evaluator_function_ptr func_ptr, StringEvaluators ix) {
   if (!func_ptr) {
@@ -81,6 +81,6 @@ int ctx_register_action(action_function_ptr action, Actions ix) {
   return E_SUCCESS;
 }
 
-ctx_model *get_ctx(void) {
+eval_ctx *get_eval_ctx(void) {
   return &ctx;
 }

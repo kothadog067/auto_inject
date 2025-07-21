@@ -17,18 +17,18 @@
 
 
 /**
- * @brief The ctx_model structure represents the evaluators and actions available in the system.
+ * @brief The eval_ctx structure represents the evaluators and actions available in the system.
  * It includes:
  * - String evaluators for evaluating string-based policies.
  * - Numeric evaluators for evaluating numeric policies.
  * - Unsigned numeric evaluators for evaluating unsigned numeric policies.
  * - Action function pointers for executing actions based on evaluation results.
  * 
- * The ctx_model is initialized with default evaluators and actions,
+ * The eval_ctx is initialized with default evaluators and actions,
  * for debugging purposes you can register custom evaluators and actions.
  * The model is designed to be flexible and extensible, allowing for easy addition of new evaluators and actions.
  * 
- * @note The ctx_model is a mandatory component for policy evaluation.
+ * @note The eval_ctx is a mandatory component for policy evaluation.
  * It is used to store the current state of the system and to evaluate policies based on that state.
  * The model is updated as new parameters become available, allowing for dynamic evaluation of policies.
  * 
@@ -48,7 +48,7 @@
  * - Parameters containing `UNUM_NOT_SET` (`ULONG_MAX`) are considered as *not set*.
  * 
  */
-typedef struct ctx_model {
+typedef struct eval_ctx {
   // EVALUATORS
   // contains function pointers to all the string evaluators (a simple map enum:func_ptr)
   string_evaluator_function_ptr string_evaluators[STR_EVAL_COUNT];
@@ -74,7 +74,7 @@ typedef struct ctx_model {
   // ACTIONS
   action_function_ptr actions[ACTIONS_COUNT];
 
-} ctx_model;
+} eval_ctx;
 
  /**
   * @brief Registers a new string evaluator.
@@ -142,6 +142,6 @@ int ctx_set_unum_eval_param(NumericEvaluators ix, const unsigned long value);
 /**
  * @brief Get the ctx object
  * 
- * @return ctx_model* 
+ * @return eval_ctx* 
  */
-ctx_model *get_ctx(void);
+eval_ctx *get_eval_ctx(void);

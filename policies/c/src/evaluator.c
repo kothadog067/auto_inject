@@ -4,9 +4,9 @@
 #include <error_codes.h>
 
 // not a fan of this, but given the recursive nature of this function...
-BooleanResult evaluate_rules(ns(NodeTypeWrapper_table_t) node, ctx_model *ctx);
+BooleanResult evaluate_rules(ns(NodeTypeWrapper_table_t) node, eval_ctx *ctx);
 
-BooleanResult node_evaluator(ns(EvaluatorNode_table_t) node, ctx_model *ctx) {
+BooleanResult node_evaluator(ns(EvaluatorNode_table_t) node, eval_ctx *ctx) {
   BooleanResult result = RESULT_ABSTAIN;
   ns(EvaluatorType_union_t) evaluator = ns(EvaluatorNode_eval_union)(node);
   int eval_ix;
@@ -105,7 +105,7 @@ BooleanResult DoOper(BooleanOperation oper, BooleanResult a, BooleanResult b) {
   }
 }
 
-BooleanResult root_evaluator(ns(CompositeNode_table_t) node, ctx_model *ctx) {
+BooleanResult root_evaluator(ns(CompositeNode_table_t) node, eval_ctx *ctx) {
   if (!node || !ctx) {
     return RESULT_ABSTAIN;
   }
@@ -143,7 +143,7 @@ BooleanResult root_evaluator(ns(CompositeNode_table_t) node, ctx_model *ctx) {
   return res;
 }
 
-BooleanResult evaluate_rules(ns(NodeTypeWrapper_table_t) node, ctx_model *ctx) {
+BooleanResult evaluate_rules(ns(NodeTypeWrapper_table_t) node, eval_ctx *ctx) {
   switch (ns(NodeTypeWrapper_node_type)(node)) {
     case ns(NodeType_EvaluatorNode):
       ns(EvaluatorNode_table_t) leaf = ns(NodeTypeWrapper_node)(node);
@@ -164,7 +164,7 @@ BooleanResult evaluate_rules(ns(NodeTypeWrapper_table_t) node, ctx_model *ctx) {
   return RESULT_ABSTAIN;
 }
 
-static inline int perform_actions(BooleanResult eval_res, ns(Action_vec_t) actions_vec, ctx_model *ctx) {
+static inline int perform_actions(BooleanResult eval_res, ns(Action_vec_t) actions_vec, eval_ctx *ctx) {
   // iterate
   size_t len = ns(Action_vec_len)(actions_vec);
   int res = 0;
@@ -179,7 +179,7 @@ static inline int perform_actions(BooleanResult eval_res, ns(Action_vec_t) actio
   return res;
 }
 
-int evaluate_policy(ns(Policy_table_t) policy, ctx_model *ctx) {
+int evaluate_policy(ns(Policy_table_t) policy, eval_ctx *ctx) {
     // extract actions
     ns(Action_vec_t) actions = dd_wls_Policy_actions(policy);
     // extract rules
@@ -195,7 +195,7 @@ int evaluate_policy(ns(Policy_table_t) policy, ctx_model *ctx) {
     return perform_actions(eval_res, actions, ctx);
 }
 
-int evaluate_buffer(uint8_t *buffer, ctx_model *ctx) {
+int evaluate_buffer(uint8_t *buffer, eval_ctx *ctx) {
   ns(Policy_vec_t) policies = get_policies(buffer);
   if (!policies) {
     // log error
