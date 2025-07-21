@@ -7,7 +7,7 @@
 BooleanResult evaluate_rules(ns(NodeTypeWrapper_table_t) node, ctx_model *ctx);
 
 BooleanResult node_evaluator(ns(EvaluatorNode_table_t) node, ctx_model *ctx) {
-  BooleanResult result = RESULT_X;
+  BooleanResult result = RESULT_ABSTAIN;
   ns(EvaluatorType_union_t) evaluator = ns(EvaluatorNode_eval_union)(node);
   int eval_ix;
   switch (evaluator.type) {
@@ -47,7 +47,7 @@ BooleanResult node_evaluator(ns(EvaluatorNode_table_t) node, ctx_model *ctx) {
       break;
   }
 
-  return RESULT_X;
+  return RESULT_ABSTAIN;
 }
 
 static inline BooleanResult DoAnd(BooleanResult a, BooleanResult b) {
@@ -57,12 +57,12 @@ static inline BooleanResult DoAnd(BooleanResult a, BooleanResult b) {
   }
 
   // {1} & {1} -> a & b
-  if (a != RESULT_X && b != RESULT_X) {
+  if (a != RESULT_ABSTAIN && b != RESULT_ABSTAIN) {
     return RESULT_TRUE;
   }
 
   // {1, x} & {x} -> x
-  return RESULT_X;
+  return RESULT_ABSTAIN;
 }
 
 static inline BooleanResult DoOr(BooleanResult a, BooleanResult b) {
@@ -72,16 +72,16 @@ static inline BooleanResult DoOr(BooleanResult a, BooleanResult b) {
   }
 
   // {0, 1} | {0, 1} -> a | b
-  if (a != RESULT_X && b != RESULT_X) {
+  if (a != RESULT_ABSTAIN && b != RESULT_ABSTAIN) {
     return RESULT_FALSE;
   }
 
   // {0, x} | {x} -> x
-  return RESULT_X;
+  return RESULT_ABSTAIN;
 }
 
 static inline BooleanResult DoNot(BooleanResult res) {
-  return res == RESULT_X ? RESULT_X : !res;
+  return res == RESULT_ABSTAIN ? RESULT_ABSTAIN : !res;
 }
 
 BooleanResult DoOper(BooleanOperation oper, BooleanResult a, BooleanResult b) {
@@ -100,14 +100,14 @@ BooleanResult DoOper(BooleanOperation oper, BooleanResult a, BooleanResult b) {
 
     default:
       // error unknown result
-      return RESULT_X;
+      return RESULT_ABSTAIN;
       break;
   }
 }
 
 BooleanResult root_evaluator(ns(CompositeNode_table_t) node, ctx_model *ctx) {
   if (!node || !ctx) {
-    return RESULT_X;
+    return RESULT_ABSTAIN;
   }
 
   BooleanResult res;
@@ -129,7 +129,7 @@ BooleanResult root_evaluator(ns(CompositeNode_table_t) node, ctx_model *ctx) {
       // otherwise this is a non valid boolean operation
       if (children_len != 1) {
         // log error
-        return RESULT_X;
+        return RESULT_ABSTAIN;
       }
       return DoNot(evaluate_rules(ns(NodeTypeWrapper_vec_at)(children, 0), ctx));
       break;
@@ -161,7 +161,7 @@ BooleanResult evaluate_rules(ns(NodeTypeWrapper_table_t) node, ctx_model *ctx) {
   }
 
   // log error
-  return RESULT_X;
+  return RESULT_ABSTAIN;
 }
 
 static inline int perform_actions(BooleanResult eval_res, ns(Action_vec_t) actions_vec, ctx_model *ctx) {
