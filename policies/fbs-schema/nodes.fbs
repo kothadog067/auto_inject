@@ -5,9 +5,9 @@ namespace dd.wls;
 
 /// Represents the type of node in the policy tree.
 /// It can either be a leaf node (which contains an evaluator) or a root node (which contains children nodes).
-/// The NodeType is a union of NodeLeaf and NodeRoot.
+/// The NodeType is a union of EvaluatorNode and CompositeNode.
 union NodeType {
-    NodeLeaf, NodeRoot
+    EvaluatorNode, CompositeNode
 }
 
 /// Represents a wrapper for NodeType to allow for union vectors in FlatBuffers.
@@ -19,7 +19,7 @@ table NodeTypeWrapper {
 /// Represents a root node in the policy tree.
 /// It contains a description, a boolean operation (AND, OR, NOT) and a list of child nodes.
 /// The children are wrapped in NodeTypeWrapper to allow for union vectors.
-table NodeRoot {
+table CompositeNode {
   description: string;
   op: BoolOperation;
   /// At some point we will switch back to; children: [NodeType]; 
@@ -29,7 +29,7 @@ table NodeRoot {
 
 /// Represents a leaf node in the policy tree.
 /// It contains a description and an evaluator.
-table NodeLeaf {
+table EvaluatorNode {
   /// The description is used for debugging purposes.
  description: string;
   /// The evaluator is a union of different evaluator types (String, Numeric, etc.).

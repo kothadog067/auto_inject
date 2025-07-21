@@ -6,9 +6,9 @@
 // not a fan of this, but given the recursive nature of this function...
 BooleanResult evaluate_rules(ns(NodeTypeWrapper_table_t) node, ctx_model *ctx);
 
-BooleanResult node_evaluator(ns(NodeLeaf_table_t) node, ctx_model *ctx) {
+BooleanResult node_evaluator(ns(EvaluatorNode_table_t) node, ctx_model *ctx) {
   BooleanResult result = RESULT_X;
-  ns(EvaluatorType_union_t) evaluator = ns(NodeLeaf_eval_union)(node);
+  ns(EvaluatorType_union_t) evaluator = ns(EvaluatorNode_eval_union)(node);
   int eval_ix;
   switch (evaluator.type) {
     case ns(EvaluatorType_StrEvaluator):
@@ -105,16 +105,16 @@ BooleanResult DoOper(BooleanOperation oper, BooleanResult a, BooleanResult b) {
   }
 }
 
-BooleanResult root_evaluator(ns(NodeRoot_table_t) node, ctx_model *ctx) {
+BooleanResult root_evaluator(ns(CompositeNode_table_t) node, ctx_model *ctx) {
   if (!node || !ctx) {
     return RESULT_X;
   }
 
   BooleanResult res;
 
-  ns(NodeTypeWrapper_vec_t) children = ns(NodeRoot_children)(node);
+  ns(NodeTypeWrapper_vec_t) children = ns(CompositeNode_children)(node);
   size_t children_len = ns(NodeTypeWrapper_vec_len)(children);
-  BooleanOperation oper = ns(NodeRoot_op)(node);
+  BooleanOperation oper = ns(CompositeNode_op)(node);
   switch (oper) {
     case BOOL_OR:
       res = RESULT_FALSE;
@@ -145,13 +145,13 @@ BooleanResult root_evaluator(ns(NodeRoot_table_t) node, ctx_model *ctx) {
 
 BooleanResult evaluate_rules(ns(NodeTypeWrapper_table_t) node, ctx_model *ctx) {
   switch (ns(NodeTypeWrapper_node_type)(node)) {
-    case ns(NodeType_NodeLeaf):
-      ns(NodeLeaf_table_t) leaf = ns(NodeTypeWrapper_node)(node);
+    case ns(NodeType_EvaluatorNode):
+      ns(EvaluatorNode_table_t) leaf = ns(NodeTypeWrapper_node)(node);
       return node_evaluator(leaf, ctx);
       break;
 
-    case ns(NodeType_NodeRoot):
-      ns(NodeRoot_table_t) root = ns(NodeTypeWrapper_node)(node);
+    case ns(NodeType_CompositeNode):
+      ns(CompositeNode_table_t) root = ns(NodeTypeWrapper_node)(node);
       return root_evaluator(root, ctx);
       break;
 
