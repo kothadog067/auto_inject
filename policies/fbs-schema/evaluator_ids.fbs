@@ -72,9 +72,9 @@ enum NumericEvaluators : byte {
     NUM_EVAL_COUNT
 }
 
-/// Unused - for future dev.
-enum GenericEvaluator: byte {
-    SOME_MULTI_ARGS_EVALUATOR,
+// /// Unused - for future dev.
+// enum GenericEvaluator: byte {
+//     SOME_MULTI_ARGS_EVALUATOR,
 
-    GEN_EVAL_COUNT
-}
+//     GEN_EVAL_COUNT
+// }
