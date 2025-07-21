@@ -30,7 +30,8 @@ enum CmpTypeSTR : byte {
 
 /// EvaluatorType is a union of all the evaluators supported by the policy engine.
 /// NOTE: StrArrEvaluator is not supported yet, but it is reserved for future use.
-union EvaluatorType { StrEvaluator, NumEvaluator, UNumEvaluator, StrArrEvaluator }
+// union EvaluatorType { StrEvaluator, NumEvaluator, UNumEvaluator, StrArrEvaluator }
+union EvaluatorType { StrEvaluator, NumEvaluator, UNumEvaluator}
 
 /// Represents a String evaluator
 /// Each evaluator has an ID, a comparison type and a value to compare against.
@@ -44,12 +45,12 @@ table StrEvaluator {
 }
 
 /// Represents a String evaluator that can accept multiple values.
-/// This evaluator is not yet supported, but it is reserved for future use.
-table StrArrEvaluator {
-  id: string;
-  cmp: string;
-  value: [string];
-}
+// /// This evaluator is not yet supported, but it is reserved for future use.
+// table StrArrEvaluator {
+//   id: string;
+//   cmp: string;
+//   value: [string];
+// }
 
 /// Represents an unsigned Numeric evaluator
 /// This evaluator is used for unsigned numeric comparisons.
