@@ -81,7 +81,7 @@ typedef struct eval_ctx {
   *
   * @param func_ptr a function pointer to the string evaluator function.
   * @param ix a number representing one of the StringEvaluators (up to STR_EVAL_COUNT)
-  * @return int on success E_SUCCESS(0), on error < 0 CtxErr code
+  * @return int on success E_SUCCESS(0), on error > 0 policies_errors code
   */
 int ctx_register_string_evaluator(string_evaluator_function_ptr func_ptr, StringEvaluators ix);
 
@@ -90,7 +90,7 @@ int ctx_register_string_evaluator(string_evaluator_function_ptr func_ptr, String
  *
  * @param func_ptr a function pointer to the numeric evaluator function.
  * @param ix a number representing one of the NumericEvaluators (up to NUM_EVAL_COUNT)
- * @return int on success E_SUCCESS(0), on error < 0 CtxErr code
+ * @return int on success E_SUCCESS(0), on error > 0 policies_errors code
  */
 int ctx_register_numeric_evaluator(numeric_evaluator_function_ptr func_ptr, NumericEvaluators ix);
 
@@ -99,7 +99,7 @@ int ctx_register_numeric_evaluator(numeric_evaluator_function_ptr func_ptr, Nume
  *
  * @param func_ptr a function pointer to the unsigned numeric evaluator function.
  * @param ix a number representing one of the UnumericEvaluators (up to UNUM_EVAL_COUNT)
- * @return int on success E_SUCCESS(0), on error < 0 CtxErr code
+ * @return int on success E_SUCCESS(0), on error > 0 policies_errors code
  */
 int ctx_register_unumeric_evaluator(unumeric_evaluator_function_ptr func_ptr, NumericEvaluators ix);
 
@@ -108,7 +108,7 @@ int ctx_register_unumeric_evaluator(unumeric_evaluator_function_ptr func_ptr, Nu
  *
  * @param action a function pointer to the action function.
  * @param ix a number representing one of the Actions (up to ACTIONS_COUNT)
- * @return int on success E_SUCCESS(0), on error < 0 CtxErr code
+ * @return int on success E_SUCCESS(0), on error > 0 policies_errors code
  */
 int ctx_register_action(action_function_ptr action, Actions ix);
 
@@ -117,7 +117,7 @@ int ctx_register_action(action_function_ptr action, Actions ix);
  *
  * @param value a string representing the local value to evaluate against *NOTE* caller responsible for freeing.
  * @param ix a number representing one of the StringEvaluators (up to STR_EVAL_COUNT)
- * @return int on success E_SUCCESS(0), on error < 0 CtxErr code
+ * @return int on success E_SUCCESS(0), on error > 0 policies_errors code
  */
 int ctx_set_str_eval_param(StringEvaluators ix, const char *value);
 
@@ -126,7 +126,7 @@ int ctx_set_str_eval_param(StringEvaluators ix, const char *value);
  *
  * @param ix a number representing one of the NumericEvaluators (up to NUM_EVAL_COUNT)
  * @param value the local numeric value to evaluate against
- * @return int on success E_SUCCESS(0), on error < 0 CtxErr code
+ * @return int on success E_SUCCESS(0), on error > 0 policies_errors code
  */
 int ctx_set_num_eval_param(NumericEvaluators ix, const long value);
 
@@ -135,7 +135,7 @@ int ctx_set_num_eval_param(NumericEvaluators ix, const long value);
  *
  * @param ix a number representing one of the UnumericEvaluators (up to UNUM_EVAL_COUNT)
  * @param value the local unsigned numeric value to evaluate against
- * @return int on success E_SUCCESS(0), on error < 0 CtxErr code
+ * @return int on success E_SUCCESS(0), on error > 0 policies_errors code
  */
 int ctx_set_unum_eval_param(NumericEvaluators ix, const unsigned long value);
 

@@ -186,7 +186,7 @@ int evaluate_policy(ns(Policy_table_t) policy, eval_ctx *ctx) {
     ns(NodeTypeWrapper_table_t) rules = ns(Policy_rules)(policy);
     if (!actions || !rules) {
       // log error
-      return -E_NULL_PTR;
+      return E_NULL_PTR;
     }
     // evaluate rules
     BooleanResult eval_res = evaluate_rules(rules, ctx);
@@ -199,13 +199,13 @@ int evaluate_buffer(uint8_t *buffer, eval_ctx *ctx) {
   ns(Policy_vec_t) policies = get_policies(buffer);
   if (!policies) {
     // log error
-    return -E_NULL_PTR;
+    return E_NULL_PTR;
   }
 
   size_t policies_count = ns(Policy_vec_len)(policies);
   if (policies_count == 0) {
     // log error
-    return -E_NULL_PTR;
+    return E_NULL_PTR;
   }
 
   int total_errors = 0;
@@ -213,11 +213,11 @@ int evaluate_buffer(uint8_t *buffer, eval_ctx *ctx) {
     ns(Policy_table_t) policy = ns(Policy_vec_at)(policies, ix);
     if (!policy) {
       // log error
-      return -E_NULL_PTR;
+      return E_NULL_PTR;
     }
     int res = evaluate_policy(policy, ctx);
-    // success is 0, errors are < 0, if total_errors is < 0, it means there was an error
-    // TODO: track these errors
+    // success is 0, errors are > 0, if total_errors is > 0, it means there was an error
+    // TODO: track these errors using an errono style map in the eval_ctx
     total_errors += res;
   }
 
