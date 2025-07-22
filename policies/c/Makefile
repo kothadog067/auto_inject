@@ -4,6 +4,8 @@ TARGET := policies-poc
 TEST_FILES := $(PREFIX)/src/test.c
 
 SOURCES := $(filter-out $(TEST_FILES), $(wildcard $(PREFIX)/src/*.c))
+FILES_TO_CLEAN += $(OBJS) $(TARGET) $(TARGET)-test $(SCHEMA_OUTPUT_DIR) lib/
+FILES_TO_FORMAT += $(shell find . -type f \( -name "*.c" -o -name "*.h" \) )
 LIB_SRC += $(SOURCES)
 OBJS += $(SOURCES:.c=.o)
 
@@ -32,27 +34,43 @@ CFLAGS ?= \
 	-Wwrite-strings \
 	-Wshadow \
 	-Wparentheses \
-	-Wsign-conversion
+	-Wsign-conversion \
+	-Wenum-conversion
 
 # add includes anyway
 CFLAGS += -I$(PREFIX)/include \
 	-I$(SCHEMA_OUTPUT_DIR) 
 
-.PHONY: all clean fmt generate-schema-headers test-bin
+.PHONY: all clean fmt test-bin $(SCHEMA_OUTPUT_DIR) lib/libpolicies.a
 
-all: $(OBJS)  
+all: $(SCHEMA_OUTPUT_DIR) $(OBJS) lib/libpolicies.a
 
-%.o: %.c $(SCHEMA_OUTPUT_DIR)  
-	$(CC) $(CFLAGS) -c $< -o $@  
+%.o: %.c
+	@$(CC) $(CFLAGS) -c $< -o $@
 
 $(SCHEMA_OUTPUT_DIR): $(SCHEMA_DIR)/*.fbs  
-	@echo "Generating C schema headers..."  
-	mkdir -p $(SCHEMA_OUTPUT_DIR)  
-	flatcc --reader --common_reader -o $(SCHEMA_OUTPUT_DIR) $(SCHEMA_DIR)/*.fbs  
+	@echo "[i] Generating C schema headers..."  
+	@mkdir -p $(SCHEMA_OUTPUT_DIR)  
+	@flatcc --reader --common_reader -o $(SCHEMA_OUTPUT_DIR) $(SCHEMA_DIR)/*.fbs  
 
 test-bin: $(TEST_FILES) $(OBJS)
-	$(CC) $(CFLAGS) $(TEST_FILES) $(OBJS) -o $(TARGET)-test
+	@$(CC) $(CFLAGS) $(TEST_FILES) $(OBJS) -o $(TARGET)-test
 
-FILES_TO_FORMAT += $(shell find . -type f \( -name "*.c" -o -name "*.h" \) )
+clean:
+	@echo "[i] Cleaning up..."
+	@rm -rf $(FILES_TO_CLEAN)
+	@echo "[i] done cleaning"
 
-FILES_TO_CLEAN += $(OBJS) $(TARGET) $(TARGET)-test $(SCHEMA_OUTPUT_DIR)
+lib/libpolicies.a: $(OBJS)
+	@mkdir -p lib
+	@echo "[i] Linking policies library..."
+	@ar rcs $@ $^
+	@echo "[i] done linking policies library"
+
+fmt:
+	@echo "[i] Formatting source files..."
+	@clang-format -i $(FILES_TO_FORMAT)
+
+fmt-check:
+	@echo -e "[i] Files to format:\n$(FILES_TO_FORMAT)"
+	@clang-format --dry-run --Werror $(FILES_TO_FORMAT)
