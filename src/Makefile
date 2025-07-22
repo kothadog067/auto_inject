@@ -1,18 +1,36 @@
+# Makefile for building the injector shared object and running tests
+
+# Custom output directory
+# If OUT_DIR is not set, it defaults to the current directory
 OUT_DIR ?= .
+
+# The Injector output shared object filename
 SO_FILENAME := $(OUT_DIR)/launcher.preload.so
+
+# The Injector entry point source file
+# This file contains the main function and is the entry point for the shared object
 INJECTOR_ENTRY = $(OUT_DIR)/libinject.c
-INJECTOR_SRC = $(wildcard ./*.c ./lang/*/*.c)
+
+# The Injector source files used in the build
+INJECTOR_SRC = $(filter-out $(INJECTOR_ENTRY), $(wildcard ./*.c ./lang/*/*.c))
+
+# The object files generated from the Injector source files (*.c to *.o)
+INJECTOR_OBJ = $(patsubst %.c,%.o,$(INJECTOR_SRC))
 
 # Include headers and source files for formatting
 FILES_TO_FORMAT = $(wildcard ./*.c ./*.h ./include/*/*.h ./lang/*/*.c ./lang/*/*.h)
 
 # Injector configuration
-# Injector version (passed through CI, defaults to latest commit hash)
-INJECT_VERSION ?= $(shell git rev-parse --short HEAD)
+# Injector version (passed through CI, defaults to unknown)
+INJECT_VERSION ?= "unknown"
 INSTALL_PATH := $(if $(INSTALL_PATH),$(INSTALL_PATH),"/opt/datadog-packages/datadog-apm-inject/$(INJECT_VERSION)")
 
 # default syslog identifier
 LOG_SYSLOG_IDENT ?= datadog_preload_hook
+
+# C build options
+# C_BUILD_OPTIONS allows passing extra options to the C compiler, such as installer path, version, and syslog identifier for use in the code.
+C_BUILD_OPTIONS := $(if $(C_BUILD_OPTIONS), $(C_BUILD_OPTIONS) , "-DINSTALL_PATH=\"$(INSTALL_PATH)\"" "-DINJECT_VERSION=\"$(INJECT_VERSION)\"" "-DLOG_SYSLOG_IDENT=\"$(LOG_SYSLOG_IDENT)\"")
 
 # Libraries
 # Policies library
@@ -32,6 +50,17 @@ LDFLAGS += \
 	-lmjson \
 	-luuid
 
+# Test configuration
+TESTS_FIXTURES_DIR ?= $(CURDIR)/test/fixtures/
+TESTS_TEMP_DIR ?= $(CURDIR)/test-temp/
+TEST_BIN = ./test/test_bin
+
+CFLAGS += \
+	-I./test/
+
+# Compiler flags
+# These flags are used to ensure the code is compiled with strict standards and warnings
+# NOTE: Please DO NOT remove any flags unless you know what you're doing!
 CFLAGS += \
 	-std=c23 \
 	-fPIC \
@@ -61,15 +90,11 @@ ifeq ($(shell uname -s),Darwin)
 CFLAGS += -undefined dynamic_lookup
 endif
 
-C_BUILD_OPTIONS := $(if $(C_BUILD_OPTIONS), $(C_BUILD_OPTIONS) , "-DINSTALL_PATH=\"$(INSTALL_PATH)\"" "-DINJECT_VERSION=\"$(INJECT_VERSION)\"" "-DLOG_SYSLOG_IDENT=\"$(LOG_SYSLOG_IDENT)\"")
-
-.PHONY: diagnostics all build test fmt fmt-check $(POLICIES_DIR)/lib/libpolicies.a
+.PHONY: diagnostics all build test test_bin fmt fmt-check $(POLICIES_DIR)/lib/libpolicies.a
 
 all: build test 
 
-test:
-	@make -C tests/
-
+# Policies library target to be included in the build.
 $(POLICIES_DIR)/lib/libpolicies.a: 
 	@echo "[i] Building Policies library from: $(POLICIES_DIR)"
 	make clean -C $(POLICIES_DIR)
@@ -81,18 +106,45 @@ diagnostics:
 	@echo "[i] C_BUILD_OPTIONS: $(C_BUILD_OPTIONS)"
 	@echo "[i] Output dir: $(OUT_DIR)"
 
-build: $(POLICIES_DIR)/lib/libpolicies.a diagnostics
+# Compile the any source files into object files
+%.o: %.c
+	@gcc -c $(CFLAGS) $(LDFLAGS) $(C_BUILD_OPTIONS) $< -o $@
+
+# Build the Injector's shared object file
+build: $(INJECTOR_OBJ) $(POLICIES_DIR)/lib/libpolicies.a diagnostics
 	@mkdir -p $(OUT_DIR)/
 	@echo -e "\n[i] compiling into $(SO_FILENAME): "
-	@gcc -shared -o $(SO_FILENAME) $(INJECTOR_SRC) $(CFLAGS) $(LDFLAGS) $(C_BUILD_OPTIONS)
+	@gcc -shared -o $(SO_FILENAME) $(INJECTOR_ENTRY) $(INJECTOR_OBJ) $(CFLAGS) $(LDFLAGS) $(C_BUILD_OPTIONS)
 
 	@# The following line patches the shared object to use any libc version
 	@patchelf --replace-needed $$(ldd "$(SO_FILENAME)" | grep -o 'libc\.musl-[^ ]*') libc.so.6 $(SO_FILENAME)
 	@echo -e "[i] DONE\n"
 
-clean: 
-	@rm -rf $(SO_FILENAME)
+clean: test-clean
+	@rm -rf $(SO_FILENAME) $(INJECTOR_OBJ)
 	@echo "[i] done cleaning"
+
+test-clean:
+	@rm -rf $(TESTS_TEMP_DIR) $(TEST_BIN)
+
+# Build and execute the test binary
+test: build $(wildcard test/*.c test/utils/*.c)
+	@echo "[i] Building tests..."
+	@echo "[i] Generating temp test directory: $(TESTS_TEMP_DIR)"
+	@mkdir -p $(TESTS_TEMP_DIR)
+	@gcc -o $(TEST_BIN) $(filter %.c,$^) $(INJECTOR_OBJ) $(CFLAGS) $(LDFLAGS) $(C_BUILD_OPTIONS) -DTESTS=1 "-DTESTS_TEMP_DIR=\"$(TESTS_TEMP_DIR)\"" "-DTESTS_FIXTURES_DIR=\"$(TESTS_FIXTURES_DIR)\""
+	@echo "[i] Executing tests..."
+	@$(TEST_BIN)
+	@echo "[i] Tests completed."
+	@echo "[i] Test binary created at: $(TEST_BIN)"
+
+# List the available tests in the test binary
+# To run specific tests run $(TEST_BIN) --filter=<filter>
+list-tests: $(TEST_BIN)
+	@echo -e "[i] Listing tests:"
+	@./$< --list-tests
+	@echo -e "\n[i] To run specific tests run $(TEST_BIN) --filter=<filter>"
+
 
 fmt:
 	@echo "[i] Formatting source files..."

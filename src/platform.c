@@ -56,7 +56,7 @@ const char *platform_architecture() {
 #endif
 }
 
-STATIC_UNLESS_TESTS void set_libc_real(const char *libc_version, bool is_glibc) {
+void set_libc_real(const char *libc_version, bool is_glibc) {
   if (is_glibc) {
     plat.libc = LIBC_GLIBC;
     if (strlen(libc_version) > sizeof("glibc ") - 1) {
@@ -102,7 +102,7 @@ const char *platform_kernel_version() {
   return plat.kernel_infos.version;
 }
 
-STATIC_UNLESS_TESTS void copy_value_trim_quotes(char *dest, size_t dest_size, const char *src) {
+void copy_value_trim_quotes(char *dest, size_t dest_size, const char *src) {
   if (!dest || !src || dest_size == 0) {
     return;
   }
@@ -134,7 +134,7 @@ STATIC_UNLESS_TESTS void copy_value_trim_quotes(char *dest, size_t dest_size, co
   dest[len] = '\0';
 }
 
-STATIC_UNLESS_TESTS void set_os_infos(const char *release_file) {
+void set_os_infos(const char *release_file) {
   plat.os_release_read = true;
 
   int fd = open(release_file, O_RDONLY);
