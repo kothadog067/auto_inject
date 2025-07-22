@@ -1,5 +1,7 @@
 #pragma once
 
+#include <boolean_result.h>
+
 bool policies_init(void);
 
 /**
