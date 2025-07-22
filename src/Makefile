@@ -1,22 +1,36 @@
-RED="\033[0;31m"
-GREEN="\033[0;32m"
-NC="\033[0m" # No Color
+OUT_DIR ?= .
+SO_FILENAME := $(OUT_DIR)/launcher.preload.so
+INJECTOR_ENTRY = $(OUT_DIR)/libinject.c
+INJECTOR_SRC = $(wildcard ./*.c ./lang/*/*.c)
 
-LIBC := libc.so.6
-SO_FILENAME := launcher.preload.so
-INJECT_VERSION ?= unknown
+# Include headers and source files for formatting
+FILES_TO_FORMAT = $(wildcard ./*.c ./*.h ./include/*/*.h ./lang/*/*.c ./lang/*/*.h)
+
+# Injector configuration
+# Injector version (passed through CI, defaults to latest commit hash)
+INJECT_VERSION ?= $(shell git rev-parse --short HEAD)
 INSTALL_PATH := $(if $(INSTALL_PATH),$(INSTALL_PATH),"/opt/datadog-packages/datadog-apm-inject/$(INJECT_VERSION)")
+
+# default syslog identifier
 LOG_SYSLOG_IDENT ?= datadog_preload_hook
-TESTS_TEMP_DIR ?= $(CURDIR)/../test-temp/
-TESTS_FIXTURES_DIR ?= $(CURDIR)/tests/fixtures/
-C_BUILD_OPTIONS := $(if $(C_BUILD_OPTIONS), $(C_BUILD_OPTIONS) , "-DINSTALL_PATH=\"$(INSTALL_PATH)\"" "-DINJECT_VERSION=\"$(INJECT_VERSION)\"" "-DLOG_SYSLOG_IDENT=\"$(LOG_SYSLOG_IDENT)\"")
 
-INCLUDE_PATH := $(CURDIR)/include/
-POLICIES_INCLUDE_PATH := $(CURDIR)/../policies/c/include/
-POLICIES_GENERATED_INCLUDE := $(POLICIES_INCLUDE_PATH)/generated/
-UNAME_S := $(shell uname -s)
-LIBS_BASE_PATH ?= $(CURDIR)/deps/artifacts/
+# Libraries
+# Policies library
+POLICIES_DIR := $(CURDIR)/../policies/c/
+CFLAGS +=  \
+	-I$(POLICIES_DIR)/include/ \
+	-I$(POLICIES_DIR)/include/generated
 
+LDFLAGS += \
+	-L$(POLICIES_DIR)/lib/ \
+	-lpolicies
+
+# 3rd party libraries
+# These libraries are already 'baked' into the build container so we just need to link against them
+LDFLAGS += \
+	-lcurl \
+	-lmjson \
+	-luuid
 
 CFLAGS += \
 	-std=c23 \
@@ -39,83 +53,51 @@ CFLAGS += \
 	-Wshadow \
 	-Wparentheses \
 	-Wsign-conversion \
-	-I$(INCLUDE_PATH) \
-	-I$(LIBS_BASE_PATH)/include/ \
-	-I$(POLICIES_INCLUDE_PATH) \
-	-I$(POLICIES_GENERATED_INCLUDE) \
-	-L$(LIBS_BASE_PATH)/lib/
+	-Wenum-conversion \
+	-I$(CURDIR)/include/
 
-DEPFLAGS = -lcurl -lmjson -luuid 
-
-ifeq ($(UNAME_S),Darwin)
+# allow building on macOS (might require more work for dependencies though)
+ifeq ($(shell uname -s),Darwin)
 CFLAGS += -undefined dynamic_lookup
 endif
 
-TESTS_SRC = $(shell find ./tests -type f -name '*.c')
-TEST_BIN = ./tests/test_bin
-FILES_TO_CLEAN += $(TEST_BIN) $(SO_FILENAME)
+C_BUILD_OPTIONS := $(if $(C_BUILD_OPTIONS), $(C_BUILD_OPTIONS) , "-DINSTALL_PATH=\"$(INSTALL_PATH)\"" "-DINJECT_VERSION=\"$(INJECT_VERSION)\"" "-DLOG_SYSLOG_IDENT=\"$(LOG_SYSLOG_IDENT)\"")
 
-LIB_ENTRYPOINT = ./libinject.c
-LIB_SRC = $(filter-out $(TESTS_SRC) $(LIB_ENTRYPOINT),$(shell find . -type f -name '*.c' -not -path './arch/*'))
+.PHONY: diagnostics all build test fmt fmt-check $(POLICIES_DIR)/lib/libpolicies.a
 
-# Override the PREFIX explicitly
-POLICIES_PATH := $(CURDIR)/../policies/c
-PREFIX := $(POLICIES_PATH)
+all: build test 
 
-# policies include
-include $(POLICIES_PATH)/Makefile
+test:
+	@make -C tests/
 
-PHONY_TARGETS := diagnostics all build test list-tests fmt fmt-check generate-schema-headers
-.PHONY: $(PHONY_TARGETS)
-
-all: test build
-
-.PHONY: $(TEST_BIN) test-clean generate-schema-headers
-$(TEST_BIN): $(TESTS_SRC) $(LIB_SRC)
-	@echo "[i] compiling tests into $@"
-	@gcc -o $@ $^ -ggdb $(CFLAGS) $(DEPFLAGS) $(C_BUILD_OPTIONS) -DTESTS=1 "-DTESTS_TEMP_DIR=\"$(TESTS_TEMP_DIR)\"" "-DTESTS_FIXTURES_DIR=\"$(TESTS_FIXTURES_DIR)\""
-
-test-clean:
-	@rm -rf $(TESTS_TEMP_DIR)
-
-test: generate-schema-headers $(TEST_BIN) test-clean
-	@echo "Creating temp directory for tests: $(TESTS_TEMP_DIR)"
-	@mkdir -p $(TESTS_TEMP_DIR)
-	@echo "Running tests"
-	@$(TEST_BIN)
-
-list-tests: $(TEST_BIN)
-	@echo "Listing tests"
-	@./$< --list-tests
+$(POLICIES_DIR)/lib/libpolicies.a: 
+	@echo "[i] Building Policies library from: $(POLICIES_DIR)"
+	make clean -C $(POLICIES_DIR)
+	make -C $(POLICIES_DIR)
 
 diagnostics:
 	@echo "[i] INJECT_VERSION: $(INJECT_VERSION)"
 	@echo "[i] INSTALL_PATH: $(INSTALL_PATH)"
 	@echo "[i] C_BUILD_OPTIONS: $(C_BUILD_OPTIONS)"
+	@echo "[i] Output dir: $(OUT_DIR)"
 
-build: generate-schema-headers $(LIB_SRC) $(LIB_ENTRYPOINT) diagnostics
-	@echo ""
-	@echo -n "[i] compiling into $(SO_FILENAME): "
-	@gcc -shared -o $(SO_FILENAME) $(filter-out $(PHONY_TARGETS), $^) $(CFLAGS) $(DEPFLAGS) $(C_BUILD_OPTIONS)
-	@patchelf --replace-needed $$(ldd "$(SO_FILENAME)" | grep -o 'libc\.musl-[^ ]*') $(LIBC) $(SO_FILENAME)
-	@echo ${GREEN}DONE$(NC)
-ifneq ($(OUT_DIR),)
-	@mkdir -p $(OUT_DIR)
-	@mv ./$(SO_FILENAME) $(OUT_DIR)/
-	@echo $(GREEN)[i] Overriding output directory to: $(OUT_DIR)/$(SO_FILENAME)$(NC)
-endif
+build: $(POLICIES_DIR)/lib/libpolicies.a diagnostics
+	@mkdir -p $(OUT_DIR)/
+	@echo -e "\n[i] compiling into $(SO_FILENAME): "
+	@gcc -shared -o $(SO_FILENAME) $(INJECTOR_SRC) $(CFLAGS) $(LDFLAGS) $(C_BUILD_OPTIONS)
 
-clean: test-clean
-	@rm -rf $(FILES_TO_CLEAN)
-	@echo [i] done cleaning
+	@# The following line patches the shared object to use any libc version
+	@patchelf --replace-needed $$(ldd "$(SO_FILENAME)" | grep -o 'libc\.musl-[^ ]*') libc.so.6 $(SO_FILENAME)
+	@echo -e "[i] DONE\n"
 
-install:
-	@echo "nothing to install for C"
-
-FILES_TO_FORMAT=$(shell find . -type f \( -name "*.c" -o -name "*.h" \) -not \( -path "./deps/*" \))
+clean: 
+	@rm -rf $(SO_FILENAME)
+	@echo "[i] done cleaning"
 
 fmt:
+	@echo "[i] Formatting source files..."
 	@clang-format -i $(FILES_TO_FORMAT)
 
 fmt-check:
+	@echo -e "[i] Files to format:\n$(FILES_TO_FORMAT)"
 	@clang-format --dry-run --Werror $(FILES_TO_FORMAT)
