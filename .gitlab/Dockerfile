@@ -110,3 +110,13 @@ RUN cd $UTIL_LINUX_SRC_FILE && ./configure $UTIL_LINUX_CONFIGURE_FLAGS CFLAGS="$
 	cd .. && rm -rf $UTIL_LINUX_SRC_FILE $UTIL_LINUX_TARBALL
 # verify util-linux installed succesfully (othwerwise the docker build will fail)
 RUN ls -al /usr/lib/libuuid.a
+
+# Add flatcc
+RUN apk add cmake ninja-build git clang-dev
+ARG FLATCC_COMMIT_ID=47af7e6
+RUN cd ~ && git clone https://github.com/dvidelabs/flatcc.git && cd flatcc && git reset --hard $FLATCC_COMMIT_ID && scripts/initbuild.sh make-concurrent && ./scripts/build.sh
+RUN cp ~/flatcc/bin/flatcc /usr/bin/
+RUN cp -r ~/flatcc/include/flatcc /usr/include/
+
+# Add flatbuffers
+RUN apk add flatbuffers flatbuffers-dev
