@@ -1,0 +1,34 @@
+#pragma once
+
+#include <actions_reader.h>
+
+#include "boolean_result.h"
+#include "dd_types.h"
+
+#define ACTION_EVAL(name) TRANSLATE_ENUM(name, dd_ns(ActionId))
+
+/**
+ * @brief A mapping between flatbuffers defined enums and a local
+ * representation.
+ *
+ */
+typedef enum Actions {
+  ACTION_EVAL(INJECT_DENY),
+  ACTION_EVAL(INJECT_ALLOW),
+  ACTION_EVAL(ENABLE_SDK),
+  ACTION_EVAL(ENABLE_PROFILER),
+  ACTION_EVAL(SET_ENVAR),
+  ACTION_EVAL(ACTIONS_COUNT)
+} Actions;
+
+/**
+ * @brief represents an action function signature
+ *
+ */
+typedef int (*action_function_ptr)(
+    BooleanResult res,
+    char *values[],
+    size_t value_len,
+    const char *description,
+    int action_id
+);
