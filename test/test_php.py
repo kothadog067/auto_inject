@@ -1,6 +1,5 @@
 import re
 import pytest
-import time
 
 from .common import (
     oci_package_language,
