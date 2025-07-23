@@ -188,3 +188,7 @@ log_sink config_log_sinks() {
 log_level config_log_level() {
   return cfg.log_level;
 }
+
+bool config_is_debug() {
+  return cfg.log_level >= LOG_DEBUG;
+}
