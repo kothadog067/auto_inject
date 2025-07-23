@@ -2,16 +2,10 @@
 
 #include <actions_reader.h>
 
-#include "evaluation_result.h"
+#include "boolean_result.h"
 #include "dd_types.h"
-#include "error_codes.h"
 
 #define ACTION_EVAL(name) TRANSLATE_ENUM(name, dd_ns(ActionId))
-
-/**
- * The maximum number of values allowed in an action
- */
-#define ACTION_VALUES_MAX dd_ns(ActionMax_ACTION_VALUES_MAX)
 
 /**
  * @brief A mapping between flatbuffers defined enums and a local
@@ -31,8 +25,8 @@ typedef enum Actions {
  * @brief represents an action function signature
  *
  */
-typedef policies_errors (*action_function_ptr)(
-    EvaluationResult res,
+typedef int (*action_function_ptr)(
+    BooleanResult res,
     char *values[],
     size_t value_len,
     const char *description,

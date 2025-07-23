@@ -11,7 +11,5 @@ typedef enum policies_errors {
   DD_ENULL_PTR,
   DD_EINITIZLIED,
   DD_ENO_DATA,
-  DD_EUNKNOWN_EVAL_IX,
-  DD_EACTIONS_EVAL,
-  DD_EUNKNOWN_CMP,
+  DD_EUNKNOWN_EVAL_IX
 } policies_errors;

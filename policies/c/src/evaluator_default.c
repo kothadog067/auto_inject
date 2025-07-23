@@ -1,6 +1,4 @@
 #include <evaluator_default.h>
-#include <eval_ctx.h>
-#include <error_codes.h>
 
 /**
  * @brief A string comparison evaluator that checks if the evaluated string
@@ -10,7 +8,7 @@
  * @return RESULT_ABSTAIN if data is corrupt or non existent, RESULT_TRUE if the
  * strings match, RESULT_FALSE otherwise
  */
-EvaluationResult string_evaluator_exact(const char *eval, const char *param) {
+BooleanResult string_evaluator_exact(const char *eval, const char *param) {
   if (!eval || !param) {
     return RESULT_ABSTAIN;  // 'dont-care' state
   }
@@ -37,7 +35,7 @@ EvaluationResult string_evaluator_exact(const char *eval, const char *param) {
  * @return RESULT_ABSTAIN if data is corrupt or non existent, RESULT_TRUE if the
  * strings match, RESULT_FALSE otherwise
  */
-EvaluationResult string_evaluator_prefix(const char *eval, const char *param) {
+BooleanResult string_evaluator_prefix(const char *eval, const char *param) {
   if (!eval || !param) {
     return RESULT_ABSTAIN;  // 'dont-care' state
   }
@@ -64,7 +62,7 @@ EvaluationResult string_evaluator_prefix(const char *eval, const char *param) {
  * @return RESULT_ABSTAIN if data is corrupt or non existent, RESULT_TRUE if the
  * strings match, RESULT_FALSE otherwise
  */
-EvaluationResult string_evaluator_suffix(const char *eval, const char *param) {
+BooleanResult string_evaluator_suffix(const char *eval, const char *param) {
   if (!eval || !param) {
     return RESULT_ABSTAIN;  // 'dont-care' state
   }
@@ -85,7 +83,7 @@ EvaluationResult string_evaluator_suffix(const char *eval, const char *param) {
   return RESULT_TRUE;
 }
 
-EvaluationResult string_evaluator_contains(const char *eval, const char *param) {
+BooleanResult string_evaluator_contains(const char *eval, const char *param) {
   if (!eval || !param) {
     return RESULT_ABSTAIN;  // 'dont-care' state
   }
@@ -105,7 +103,7 @@ EvaluationResult string_evaluator_contains(const char *eval, const char *param) 
   return (strstr(param, eval) != NULL) ? RESULT_TRUE : RESULT_FALSE;
 }
 
-EvaluationResult default_string_evaluator(
+BooleanResult default_string_evaluator(
     const char *policy,
     const StringComparator cmp,
     const char *ctx,
@@ -140,11 +138,10 @@ EvaluationResult default_string_evaluator(
       break;
   }
 
-  eval_ctx_set_str_eval_error(eval_id, DD_EUNKNOWN_CMP);
   return RESULT_ABSTAIN;
 }
 
-EvaluationResult default_numeric_evaluator(
+BooleanResult default_numeric_evaluator(
     const long policy,
     const NumericComparator cmp,
     const long ctx,
@@ -178,7 +175,7 @@ EvaluationResult default_numeric_evaluator(
   }
 }
 
-EvaluationResult default_unumeric_evaluator(
+BooleanResult default_unumeric_evaluator(
     const unsigned long policy,
     const NumericComparator cmp,
     const unsigned long ctx,

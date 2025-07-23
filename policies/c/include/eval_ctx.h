@@ -169,34 +169,6 @@ policies_errors eval_ctx_peek_last_error(void);
 void eval_ctx_set_error(policies_errors error);
 
 /**
- * @brief Sets an error code for an action
- * @param ix An action ID from Actions enum
- * @param error policies_errors enum
- */
-void eval_ctx_set_action_error(Actions ix, policies_errors error);
-
-/**
- * @brief Sets an error code for a string evaluator
- * @param ix A StringEvaluators enum ID
- * @param error policies_errors enum
- */
-void eval_ctx_set_str_eval_error(StringEvaluators ix, policies_errors error);
-
-/**
- * @brief Sets an error code for a numeric evaluator
- * @param id A NumericEvaluators enum ID
- * @param error policies_errors enum
- */
-void eval_ctx_set_num_eval_error(NumericEvaluators id, policies_errors error);
-
-/**
- * @brief Sets an error code for an unsigned numeric evaluator
- * @param ix A NumericEvaluators enum ID
- * @param error policies_errors enum
- */
-void eval_ctx_set_unum_eval_error(NumericEvaluators ix, policies_errors error);
-
-/**
  * @brief Initializes the context model.
  * This function sets all evaluator function pointers to NULL and parameters to
  * their 'not set' values

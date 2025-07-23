@@ -1,9 +1,9 @@
 #pragma once
 
-#include "evaluation_result.h"
+#include "boolean_result.h"
 #include "evaluator_types.h"
 
-EvaluationResult default_string_evaluator(
+BooleanResult default_string_evaluator(
     const char *policy,
     const StringComparator cmp,
     const char *ctx,
@@ -11,7 +11,7 @@ EvaluationResult default_string_evaluator(
     StringEvaluators eval_id
 );
 
-EvaluationResult default_numeric_evaluator(
+BooleanResult default_numeric_evaluator(
     const long policy,
     const NumericComparator cmp,
     const long ctx,
@@ -19,7 +19,7 @@ EvaluationResult default_numeric_evaluator(
     NumericEvaluators eval_id
 );
 
-EvaluationResult default_unumeric_evaluator(
+BooleanResult default_unumeric_evaluator(
     const unsigned long policy,
     const NumericComparator cmp,
     const unsigned long ctx,

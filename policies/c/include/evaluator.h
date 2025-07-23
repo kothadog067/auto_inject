@@ -16,4 +16,4 @@
  * @param ctx The context model containing evaluators, actions and parameters.
  * @return int Returns the total number of errors encountered during evaluation.
  */
-policies_errors evaluate_buffer(uint8_t *buffer);
+int evaluate_buffer(uint8_t *buffer);
