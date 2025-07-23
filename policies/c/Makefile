@@ -1,9 +1,10 @@
 PREFIX ?= $(CURDIR)
 
 TARGET := policies-poc
+TEST_FILES := $(PREFIX)/src/test.c
 
-SOURCES := $(wildcard $(PREFIX)/src/*.c)
-FILES_TO_CLEAN += $(OBJS) $(TARGET) $(SCHEMA_OUTPUT_DIR) lib/
+SOURCES := $(filter-out $(TEST_FILES), $(wildcard $(PREFIX)/src/*.c))
+FILES_TO_CLEAN += $(OBJS) $(TARGET) $(TARGET)-test $(SCHEMA_OUTPUT_DIR) lib/
 FILES_TO_FORMAT += $(shell find . -type f \( -name "*.c" -o -name "*.h" \) )
 LIB_SRC += $(SOURCES)
 OBJS += $(SOURCES:.c=.o)
@@ -40,7 +41,7 @@ CFLAGS ?= \
 CFLAGS += -I$(PREFIX)/include \
 	-I$(SCHEMA_OUTPUT_DIR) 
 
-.PHONY: all clean fmt $(SCHEMA_OUTPUT_DIR) lib/libpolicies.a
+.PHONY: all clean fmt test-bin $(SCHEMA_OUTPUT_DIR) lib/libpolicies.a
 
 all: $(SCHEMA_OUTPUT_DIR) $(OBJS) lib/libpolicies.a
 
@@ -51,6 +52,9 @@ $(SCHEMA_OUTPUT_DIR): $(SCHEMA_DIR)/*.fbs
 	@echo "[i] Generating C schema headers..."  
 	@mkdir -p $(SCHEMA_OUTPUT_DIR)  
 	@flatcc --reader --common_reader -o $(SCHEMA_OUTPUT_DIR) $(SCHEMA_DIR)/*.fbs  
+
+test-bin: $(SCHEMA_OUTPUT_DIR) $(TEST_FILES) $(OBJS)
+	@$(CC) $(CFLAGS) $(TEST_FILES) $(OBJS) -o $(TARGET)-test
 
 clean:
 	@echo "[i] Cleaning up..."
