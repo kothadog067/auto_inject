@@ -25,7 +25,7 @@ typedef enum Actions {
  * @brief represents an action function signature
  *
  */
-typedef int (*action_function_ptr)(
+typedef policies_errors (*action_function_ptr)(
     BooleanResult res,
     char *values[],
     size_t value_len,

@@ -153,6 +153,14 @@ void eval_ctx_set_error(policies_errors error) {
   ctx.error = error;
 }
 
+// TODO: consider implementing it as a stack to preserve error history
+void eval_ctx_set_action_error(Actions ix, policies_errors error) {
+  if (ix < ACTIONS_COUNT) {
+
+    ctx.actions[ix].error = error;
+  }
+}
+
 policies_errors eval_ctx_peek_last_error(void) {
   return ctx.error;
 }
