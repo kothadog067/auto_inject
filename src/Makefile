@@ -39,13 +39,6 @@ LDFLAGS += \
 	-lmjson \
 	-luuid
 
-# Test configuration
-TESTS_FIXTURES_DIR ?= $(CURDIR)/test/fixtures/
-TESTS_TEMP_DIR ?= $(CURDIR)/test-temp/
-TEST_BIN = ./test/test_bin
-
-CFLAGS += \
-	-I./test/
 
 # Compiler flags
 # These flags are used to ensure the code is compiled with strict standards and warnings
@@ -78,6 +71,14 @@ CFLAGS += \
 ifeq ($(shell uname -s),Darwin)
 CFLAGS += -undefined dynamic_lookup
 endif
+
+# Test configuration
+TESTS_FIXTURES_DIR ?= $(CURDIR)/test/fixtures/
+TESTS_TEMP_DIR ?= $(CURDIR)/test-temp/
+TEST_BIN = ./test/test_bin
+
+CFLAGS_TEST += $(CFLAGS) \
+	-I./test/
 
 .PHONY: diagnostics all build test test_bin fmt fmt-check
 
@@ -116,7 +117,7 @@ test: build $(wildcard test/*.c test/utils/*.c)
 	@echo "[i] Building tests..."
 	@echo "[i] Generating temp test directory: $(TESTS_TEMP_DIR)"
 	@mkdir -p $(TESTS_TEMP_DIR)
-	@gcc -o $(TEST_BIN) $(filter %.c,$^) $(INJECTOR_OBJ) $(CFLAGS) $(LDFLAGS) $(C_BUILD_OPTIONS) -DTESTS=1 "-DTESTS_TEMP_DIR=\"$(TESTS_TEMP_DIR)\"" "-DTESTS_FIXTURES_DIR=\"$(TESTS_FIXTURES_DIR)\""
+	@gcc -o $(TEST_BIN) $(filter %.c,$^) $(INJECTOR_OBJ) $(CFLAGS_TEST) $(LDFLAGS) $(C_BUILD_OPTIONS) -DTESTS=1 "-DTESTS_TEMP_DIR=\"$(TESTS_TEMP_DIR)\"" "-DTESTS_FIXTURES_DIR=\"$(TESTS_FIXTURES_DIR)\""
 	@echo "[i] Executing tests..."
 	@$(TEST_BIN)
 	@echo "[i] Tests completed."
