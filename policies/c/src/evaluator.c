@@ -186,7 +186,16 @@ EvaluationResult composite_evaluator(dd_ns(CompositeNode_table_t) node) {
   // keep iterating recursively over the tree
   for (size_t ix = 0; ix < children_len; ++ix) {
     res = DoOper(oper, res, evaluate_rules(dd_ns(NodeTypeWrapper_vec_at)(children, ix)));
-  }
+  
+    // short circuit
+    if (oper == BOOL_OR && res == RESULT_TRUE) {
+      return res;
+    }
+
+    // short circuit
+    if (oper == BOOL_AND && res == RESULT_FALSE) {
+      return res;
+    }
 
   return res;
 }
