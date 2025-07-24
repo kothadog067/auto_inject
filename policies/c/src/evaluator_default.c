@@ -1,4 +1,6 @@
 #include <evaluator_default.h>
+#include <eval_ctx.h>
+#include <error_codes.h>
 
 /**
  * @brief A string comparison evaluator that checks if the evaluated string
@@ -138,6 +140,7 @@ EvaluationResult default_string_evaluator(
       break;
   }
 
+  eval_ctx_set_str_eval_error(eval_id, DD_EUNKNOWN_CMP);
   return RESULT_ABSTAIN;
 }
 

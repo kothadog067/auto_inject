@@ -161,6 +161,28 @@ void eval_ctx_set_action_error(Actions ix, policies_errors error) {
   }
 }
 
+
+void eval_ctx_set_str_eval_error(StringEvaluators ix, policies_errors error) {
+  if (ix < STR_EVAL_COUNT) {
+
+    ctx.string_evaluators[ix].error = error;
+  }
+}
+
+void eval_ctx_set_num_eval_error(NumericEvaluators ix, policies_errors error) {
+  if (ix < NUM_EVAL_COUNT) {
+
+    ctx.numeric_evaluators[ix].error = error;
+  }
+}
+
+void eval_ctx_set_unum_eval_error(NumericEvaluators ix, policies_errors error) {
+  if (ix < NUM_EVAL_COUNT) {
+
+    ctx.unumeric_evaluators[ix].error = error;
+  }
+}
+
 policies_errors eval_ctx_peek_last_error(void) {
   return ctx.error;
 }
