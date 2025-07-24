@@ -1,10 +1,10 @@
 
 #include <evaluator_default.h>
 
-#include "boolean_result.h"
+#include "evaluation_result.h"
 #include "evaluator_types.h"
 
-BooleanResult debug_string_evaluator(
+EvaluationResult debug_string_evaluator(
     const char *policy,
     const StringComparator cmp,
     const char *ctx,
@@ -15,7 +15,7 @@ BooleanResult debug_string_evaluator(
   return default_string_evaluator(policy, cmp, ctx, description, eval_id);
 }
 
-BooleanResult debug_numeric_evaluator(
+EvaluationResult debug_numeric_evaluator(
     const long policy,
     const NumericComparator cmp,
     const long ctx,
@@ -26,7 +26,7 @@ BooleanResult debug_numeric_evaluator(
   return default_numeric_evaluator(policy, cmp, ctx, description, eval_id);
 }
 
-BooleanResult debug_unumeric_evaluator(
+EvaluationResult debug_unumeric_evaluator(
     const unsigned long policy,
     const NumericComparator cmp,
     const unsigned long ctx,

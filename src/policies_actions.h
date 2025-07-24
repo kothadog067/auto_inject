@@ -2,6 +2,6 @@
 
 #include <eval_ctx.h>
 
-typedef int (*action_function_ptr)(BooleanResult a, flatbuffers_string_vec_t values_vec);
+typedef int (*action_function_ptr)(EvaluationResult a, flatbuffers_string_vec_t values_vec);
 
-int action_allow_injection(BooleanResult res, char *values[], size_t value_len);
+int action_allow_injection(EvaluationResult res, char *values[], size_t value_len);

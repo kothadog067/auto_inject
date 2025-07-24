@@ -12,7 +12,7 @@ char registered_num_evaluators[NUM_EVAL_COUNT];
 
 typedef struct policies {
   void *buffer;  // buffer to hold the policies data
-  BooleanResult injection_allowed;
+  EvaluationResult injection_allowed;
 } policies_state;
 
 policies_state state = {
@@ -64,7 +64,7 @@ int set_hostname(const char *hostname) {
   return update_str_param(HOST_NAME, hostname);
 }
 
-BooleanResult allow_injection(void) {
+EvaluationResult allow_injection(void) {
   // for now we trigger a reevaluation of the policies every time we check
   evaluate_buffer(state.buffer);
   return state.injection_allowed;
