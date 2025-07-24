@@ -65,6 +65,7 @@ CFLAGS += \
 	-Wparentheses \
 	-Wsign-conversion \
 	-Wenum-conversion \
+	-Wvla \
 	-I$(CURDIR)/include/
 
 # allow building on macOS (might require more work for dependencies though)
