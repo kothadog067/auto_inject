@@ -78,7 +78,7 @@ typedef enum NumericEvaluators {
  * @brief A signature for string evaluator functions.
  *
  */
-typedef BooleanResult (*string_evaluator_function_ptr)(
+typedef EvaluationResult (*string_evaluator_function_ptr)(
     const char *policy,
     const StringComparator cmp,
     const char *ctx,
@@ -90,7 +90,7 @@ typedef BooleanResult (*string_evaluator_function_ptr)(
  * @brief A signature for numeric evaluator functions.
  *
  */
-typedef BooleanResult (*numeric_evaluator_function_ptr)(
+typedef EvaluationResult (*numeric_evaluator_function_ptr)(
     const long policy,
     const NumericComparator cmp,
     const long ctx,
@@ -102,7 +102,7 @@ typedef BooleanResult (*numeric_evaluator_function_ptr)(
  * @brief A signature for unsigned numeric evaluator functions.
  *
  */
-typedef BooleanResult (*unumeric_evaluator_function_ptr)(
+typedef EvaluationResult (*unumeric_evaluator_function_ptr)(
     const unsigned long policy,
     const NumericComparator cmp,
     const unsigned long ctx,
