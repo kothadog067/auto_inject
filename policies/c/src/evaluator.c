@@ -196,7 +196,6 @@ EvaluationResult composite_evaluator(dd_ns(CompositeNode_table_t) node) {
     if (oper == BOOL_AND && res == RESULT_FALSE) {
       return res;
     }
-  }
 
   return res;
 }
