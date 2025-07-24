@@ -5,27 +5,27 @@
 
 #include <stdio.h>
 
-int ACTION_INJECT_DENY(BooleanResult res, char *values[], size_t value_len, const char *description, int action_id) {
+policies_errors ACTION_INJECT_DENY(EvaluationResult res, char *values[], size_t value_len, const char *description, int action_id) {
   printf("demo deny!\n");
   printf("action description: '%s' (id:%d)\n", description, action_id);
   printf("evaluation resut: %s\n", res == RESULT_FALSE ? "false" : res == RESULT_TRUE ? "true" : "dont-care");
   for (size_t ix = 0; ix < value_len; ++ix) {
     printf("string #%lu: '%s'\n", ix, values[ix]);
   }
-  return 0;
+  return DD_ESUCCESS;
 }
 
-int ACTION_INJECT_ALLOW(BooleanResult res, char *values[], size_t value_len, const char *description, int action_id) {
+policies_errors ACTION_INJECT_ALLOW(EvaluationResult res, char *values[], size_t value_len, const char *description, int action_id) {
   printf("demo allow!\n");
   printf("action description: '%s' (id:%d)\n", description, action_id);
   printf("evaluation resut: %s\n", res == RESULT_FALSE ? "false" : res == RESULT_TRUE ? "true" : "dont-care");
   for (size_t ix = 0; ix < value_len; ++ix) {
     printf("string #%lu: '%s'\n", ix, values[ix]);
   }
-  return 0;
+  return DD_ESUCCESS;
 }
 
-BooleanResult EVALUATOR_RUNTIME_LANGUAGE(
+EvaluationResult EVALUATOR_RUNTIME_LANGUAGE(
     const char *policy,
     const StringComparator cmp,
     const char *ctx,
