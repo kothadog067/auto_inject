@@ -225,7 +225,11 @@ static inline int perform_actions(BooleanResult eval_res, dd_ns(Action_vec_t) ac
       for (size_t v_ix = 0; v_ix < values_len; ++v_ix) {
         values[v_ix] = (char *)flatbuffers_string_vec_at(dd_ns(Action_values(action)), v_ix);
       }
-      res -= eval_ctx_get_action(action_id)(eval_res, values, values_len, dd_ns(Action_description)(action), action_id);
+      action_function_ptr action_function = eval_ctx_get_action(action_id)
+      if (action_function_ptr) {
+        policies_errors res = action_function(eval_res, values, values_len, dd_ns(Action_description)(action), action_id);
+        eval_ctx_set_action_error(action_id, res);
+      }
     }
   }
 
