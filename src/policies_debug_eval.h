@@ -2,7 +2,7 @@
 
 #include <evaluator_default.h>
 
-BooleanResult debug_string_evaluator(
+EvaluationResult debug_string_evaluator(
     const char *policy,
     const StringComparator cmp,
     const char *ctx,
@@ -10,7 +10,7 @@ BooleanResult debug_string_evaluator(
     StringEvaluators eval_id __attribute__((unused))
 );
 
-BooleanResult debug_numeric_evaluator(
+EvaluationResult debug_numeric_evaluator(
     const long policy,
     const NumericComparator cmp,
     const long ctx,
@@ -18,7 +18,7 @@ BooleanResult debug_numeric_evaluator(
     NumericEvaluators eval_id __attribute__((unused))
 );
 
-BooleanResult debug_unumeric_evaluator(
+EvaluationResult debug_unumeric_evaluator(
     const unsigned long policy,
     const NumericComparator cmp,
     const unsigned long ctx,
