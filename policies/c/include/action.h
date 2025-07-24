@@ -2,7 +2,7 @@
 
 #include <actions_reader.h>
 
-#include "boolean_result.h"
+#include "evaluation_result.h"
 #include "dd_types.h"
 
 #define ACTION_EVAL(name) TRANSLATE_ENUM(name, dd_ns(ActionId))
@@ -26,7 +26,7 @@ typedef enum Actions {
  *
  */
 typedef policies_errors (*action_function_ptr)(
-    BooleanResult res,
+    EvaluationResult res,
     char *values[],
     size_t value_len,
     const char *description,

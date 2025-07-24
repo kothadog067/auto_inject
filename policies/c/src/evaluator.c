@@ -1,12 +1,12 @@
 #include <boolean_operation.h>
-#include <boolean_result.h>
+#include <evaluation_result.h>
 #include <error_codes.h>
 #include <evaluator.h>
 #include <evaluator_default.h>
 
-BooleanResult evaluate_rules(dd_ns(NodeTypeWrapper_table_t) node);
+EvaluationResult evaluate_rules(dd_ns(NodeTypeWrapper_table_t) node);
 
-BooleanResult evaluate_string(dd_ns(StrEvaluator_table_t) eval_str, const char *description) {
+EvaluationResult evaluate_string(dd_ns(StrEvaluator_table_t) eval_str, const char *description) {
   if (!eval_str) {
     return RESULT_ABSTAIN;
   }
@@ -28,7 +28,7 @@ BooleanResult evaluate_string(dd_ns(StrEvaluator_table_t) eval_str, const char *
   return RESULT_ABSTAIN;
 }
 
-BooleanResult evaluate_numeric(dd_ns(NumEvaluator_table_t) eval_num, const char *description) {
+EvaluationResult evaluate_numeric(dd_ns(NumEvaluator_table_t) eval_num, const char *description) {
   if (!eval_num) {
     return RESULT_ABSTAIN;
   }
@@ -50,7 +50,7 @@ BooleanResult evaluate_numeric(dd_ns(NumEvaluator_table_t) eval_num, const char 
   return RESULT_ABSTAIN;
 }
 
-BooleanResult evaluate_unumeric(dd_ns(UNumEvaluator_table_t) eval_unum, const char *description) {
+EvaluationResult evaluate_unumeric(dd_ns(UNumEvaluator_table_t) eval_unum, const char *description) {
   if (!eval_unum) {
     return RESULT_ABSTAIN;
   }
@@ -74,8 +74,8 @@ BooleanResult evaluate_unumeric(dd_ns(UNumEvaluator_table_t) eval_unum, const ch
   return RESULT_ABSTAIN;
 }
 
-BooleanResult node_evaluator(dd_ns(EvaluatorNode_table_t) node) {
-  BooleanResult result = RESULT_ABSTAIN;
+EvaluationResult node_evaluator(dd_ns(EvaluatorNode_table_t) node) {
+  EvaluationResult result = RESULT_ABSTAIN;
   if (!node) {
     return result;  // log error?
   }
@@ -97,7 +97,7 @@ BooleanResult node_evaluator(dd_ns(EvaluatorNode_table_t) node) {
   return result;
 }
 
-static inline BooleanResult DoAnd(BooleanResult a, BooleanResult b) {
+static inline EvaluationResult DoAnd(EvaluationResult a, EvaluationResult b) {
   // 0 & {0, 1, x} -> 0
   if (a == RESULT_FALSE || b == RESULT_FALSE) {
     return RESULT_FALSE;
@@ -112,7 +112,7 @@ static inline BooleanResult DoAnd(BooleanResult a, BooleanResult b) {
   return RESULT_ABSTAIN;
 }
 
-static inline BooleanResult DoOr(BooleanResult a, BooleanResult b) {
+static inline EvaluationResult DoOr(EvaluationResult a, EvaluationResult b) {
   // {1} | {0, 1, x} -> 1
   if (a == RESULT_TRUE || b == RESULT_TRUE) {
     return RESULT_TRUE;
@@ -127,11 +127,11 @@ static inline BooleanResult DoOr(BooleanResult a, BooleanResult b) {
   return RESULT_ABSTAIN;
 }
 
-static inline BooleanResult DoNot(BooleanResult res) {
+static inline EvaluationResult DoNot(EvaluationResult res) {
   return res == RESULT_ABSTAIN ? RESULT_ABSTAIN : !res;
 }
 
-BooleanResult DoOper(BooleanOperation oper, BooleanResult a, BooleanResult b) {
+EvaluationResult DoOper(BooleanOperation oper, EvaluationResult a, EvaluationResult b) {
   switch (oper) {
     case BOOL_AND:
       return DoAnd(a, b);
@@ -152,7 +152,7 @@ BooleanResult DoOper(BooleanOperation oper, BooleanResult a, BooleanResult b) {
   }
 }
 
-BooleanResult composite_evaluator(dd_ns(CompositeNode_table_t) node) {
+EvaluationResult composite_evaluator(dd_ns(CompositeNode_table_t) node) {
   if (!node) {
     return RESULT_ABSTAIN;
   }
@@ -161,7 +161,7 @@ BooleanResult composite_evaluator(dd_ns(CompositeNode_table_t) node) {
   size_t children_len = children ? dd_ns(NodeTypeWrapper_vec_len)(children) : 0;
   BooleanOperation oper = dd_ns(CompositeNode_op)(node);
 
-  BooleanResult res;
+  EvaluationResult res;
 
   switch (oper) {
     case BOOL_OR:
@@ -191,7 +191,7 @@ BooleanResult composite_evaluator(dd_ns(CompositeNode_table_t) node) {
   return res;
 }
 
-BooleanResult evaluate_rules(dd_ns(NodeTypeWrapper_table_t) node) {
+EvaluationResult evaluate_rules(dd_ns(NodeTypeWrapper_table_t) node) {
   switch (dd_ns(NodeTypeWrapper_node_type)(node)) {
     case dd_ns(NodeType_EvaluatorNode):
       dd_ns(EvaluatorNode_table_t) evaluator_node = dd_ns(NodeTypeWrapper_node)(node);
@@ -212,7 +212,8 @@ BooleanResult evaluate_rules(dd_ns(NodeTypeWrapper_table_t) node) {
   return RESULT_ABSTAIN;
 }
 
-static inline int perform_actions(BooleanResult eval_res, dd_ns(Action_vec_t) actions_vec) {
+static inline policies_errors perform_actions(EvaluationResult eval_res, dd_ns(Action_vec_t) actions_vec) {
+
   // iterate
   size_t len = dd_ns(Action_vec_len)(actions_vec);
   int res = 0;
@@ -244,7 +245,7 @@ int evaluate_policy(dd_ns(Policy_table_t) policy) {
   dd_ns(NodeTypeWrapper_table_t) rules = dd_ns(Policy_rules)(policy);
 
   // // evaluate rules if they exist, otherwise return RESULT_ABSTAIN
-  BooleanResult eval_res = rules ? evaluate_rules(rules) : RESULT_ABSTAIN;
+  EvaluationResult eval_res = rules ? evaluate_rules(rules) : RESULT_ABSTAIN;
 
   // perform actions given evaluation result
   return perform_actions(eval_res, actions);
