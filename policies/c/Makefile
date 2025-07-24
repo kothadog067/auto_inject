@@ -34,7 +34,8 @@ CFLAGS ?= \
 	-Wshadow \
 	-Wparentheses \
 	-Wsign-conversion \
-	-Wenum-conversion
+	-Wenum-conversion \
+	-Wvla
 
 # add includes anyway
 CFLAGS += -I$(PREFIX)/include \

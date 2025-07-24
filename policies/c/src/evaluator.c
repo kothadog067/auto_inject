@@ -213,31 +213,34 @@ EvaluationResult evaluate_rules(dd_ns(NodeTypeWrapper_table_t) node) {
 }
 
 static inline policies_errors perform_actions(EvaluationResult eval_res, dd_ns(Action_vec_t) actions_vec) {
+  policies_errors res = DD_ESUCCESS;
 
   // iterate
   size_t len = dd_ns(Action_vec_len)(actions_vec);
-  int res = 0;
   for (size_t ix = 0; ix < len; ++ix) {
     dd_ns(Action_table_t) action = dd_ns(Action_vec_at)(actions_vec, ix);
     int action_id = dd_ns(Action_action)(action);
-    if (action_id < ACTIONS_COUNT && eval_ctx_get_action(action_id)) {
-      size_t values_len = flatbuffers_vec_len(dd_ns(Action_values(action)));
-      char *values[values_len];
-      for (size_t v_ix = 0; v_ix < values_len; ++v_ix) {
-        values[v_ix] = (char *)flatbuffers_string_vec_at(dd_ns(Action_values(action)), v_ix);
-      }
-      action_function_ptr action_function = eval_ctx_get_action(action_id)
-      if (action_function_ptr) {
-        policies_errors res = action_function(eval_res, values, values_len, dd_ns(Action_description)(action), action_id);
-        eval_ctx_set_action_error(action_id, res);
-      }
+    if (action_id >= ACTIONS_COUNT || !eval_ctx_get_action(action_id)) {
+      continue;
+    }
+    size_t values_len = flatbuffers_vec_len(dd_ns(Action_values(action)));
+    char *values[ACTION_VALUES_MAX];
+    for (size_t v_ix = 0; v_ix < values_len; ++v_ix) {
+      values[v_ix] = (char *)flatbuffers_string_vec_at(dd_ns(Action_values(action)), v_ix);
+    }
+    action_function_ptr action_function = eval_ctx_get_action(action_id);
+    if (action_function) {
+      res = action_function(eval_res, values, values_len, dd_ns(Action_description)(action), action_id);
+      eval_ctx_set_action_error(action_id, res);
+    } else {
+      res = DD_EACTIONS_EVAL;
     }
   }
 
   return res;
 }
 
-int evaluate_policy(dd_ns(Policy_table_t) policy) {
+policies_errors evaluate_policy(dd_ns(Policy_table_t) policy) {
   // extract actions
   dd_ns(Action_vec_t) actions = dd_ns(Policy_actions)(policy);
 
@@ -251,7 +254,7 @@ int evaluate_policy(dd_ns(Policy_table_t) policy) {
   return perform_actions(eval_res, actions);
 }
 
-int evaluate_buffer(uint8_t *buffer) {
+policies_errors evaluate_buffer(uint8_t *buffer) {
   dd_ns(Policy_vec_t) policies = get_policies(buffer);
   if (!policies) {
     // not necessarily an error, could be empty policies
@@ -259,14 +262,14 @@ int evaluate_buffer(uint8_t *buffer) {
   }
 
   size_t policies_count = dd_ns(Policy_vec_len)(policies);
-  int total_errors = 0;
+  policies_errors total_errors = 0;
   for (size_t ix = 0; ix < policies_count; ++ix) {
     dd_ns(Policy_table_t) policy = dd_ns(Policy_vec_at)(policies, ix);
     if (!policy) {
       // not necessarily an error, could be empty policy
       continue;
     }
-    int res = evaluate_policy(policy);
+    policies_errors res = evaluate_policy(policy);
     // success is 0, errors are > 0, if total_errors is > 0, it means there was
     // an error
     // TODO: track these errors using an errono style map in the eval_ctx
