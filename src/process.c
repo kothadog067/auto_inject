@@ -1,6 +1,14 @@
-#include "process.h"
+#define _GNU_SOURCE
+#include <limits.h>
+
+#include <dd/log.h>
 #include <dd/proc_pid_maps.h>
 #include <dd/process.h>
+#include "process.h"
+
+#define PROC_FS_EXE "/proc/self/exe"
+
+char main_exec_path[PATH_MAX];
 
 // environ is a pointer to the process's environment.
 extern char **environ;
@@ -11,9 +19,30 @@ extern char **environ;
 // in order to ensure we can find argv when we need to.
 static char **environ_bkp;
 
+static result process_populate_main_exec_path() {
+  // Read the executable path
+  ssize_t len = readlink(PROC_FS_EXE, main_exec_path, sizeof(main_exec_path) - 1);
+  if (len == -1) {
+    result err = error_from_errno();
+    // TODO: implement a solution that does not rely solely on procfs (as it might be
+    // inaccessible/absent)
+    DD_LOG_ERROR("could not read " PROC_FS_EXE);
+    return err;
+  } else if (len == 0) {
+    return error_msg("the path of the current executable is of length zero");
+  }
+  main_exec_path[len] = '\0';
+  return result_ok;
+}
+
 result process_init() {
   environ_bkp = environ;
+  process_populate_main_exec_path();
   return result_ok;
+}
+
+char *process_main_exec_path() {
+  return main_exec_path;
 }
 
 bool process_get_args(args_t *args) {

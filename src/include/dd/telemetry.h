@@ -6,7 +6,7 @@
 
 #define TELEMETRY_SEND(metric_name, metric_type, val, ...)                                         \
   do {                                                                                             \
-    const char *tags[] = {__VA_ARGS__, NULL};                                                      \
+    const char *tags[] = {TELEMETRY_TAGS(__VA_ARGS__)};                                            \
     dd_telemetry_metric_point telemetry_point = {.timestamp = time(NULL), .value = val};           \
     telemetry_send((dd_telemetry_metric){                                                          \
         .name = metric_name,                                                                       \
@@ -16,6 +16,8 @@
         .tags = tags                                                                               \
     });                                                                                            \
   } while (0)
+
+#define TELEMETRY_TAGS(...) __VA_OPT__(__VA_ARGS__, ) NULL
 
 #define TELEMETRY_INCR_DEFAULT 1
 #define TELEMETRY_INCR(metric_name, ...)                                                           \

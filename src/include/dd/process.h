@@ -30,3 +30,8 @@ bool process_get_args(args_t *args);
  * the public interface as we move more functionality into the process module.
  */
 bool is_environ_original_envp();
+
+/**
+ * @brief process_main_exec_path returns the path to the main executable of the process.
+ */
+char *process_main_exec_path();

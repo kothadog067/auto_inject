@@ -38,5 +38,6 @@ language_operations const ruby_operations = {
     .codename = "ruby",
     .get_version_semver = ruby_semver,
     .get_version_string = ruby_version_string,
-    .is_match = ruby_match
+    .is_match = ruby_match,
+    .inject = envs_injector_inject_using_go,
 };

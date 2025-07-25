@@ -16,6 +16,8 @@
 #define PROCESS_PATH INSTALL_PATH "/inject/process"
 #define INJECT_PROCESS_CMD "inject"
 
+#define DD_FORCE_EXECV_ENVAR "DD_INTERNAL_FORCE_EXECV"
+
 #define ARRAY_LENGTH(a) (sizeof(a) / sizeof(a[0]))
 
 /**

@@ -6,9 +6,22 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <dd/arena.h>
+#include <dd/arena_str.h>
+#include <dd/attrs.h>
+#include <dd/envs_injector.h>
+#include <dd/languages.h>
+#include <dd/log.h>
+#include <dd/platform.h>
 #include <dd/strings.h>
+#include <dd/telemetry.h>
+#include <dd/version.h>
 
 #include "php.h"
+
+#define ENVS_ARENA_SIZE 65536  // 64KiB
+
+#define ENV_PHP_INI_SCAN_DIR "PHP_INI_SCAN_DIR"
 
 // Since at least PHP 4.0
 EXTERN_WEAK int zend_startup_module(void *);
@@ -42,8 +55,107 @@ int php_get_version_string(char *out, size_t out_max_len) {
   return 1;
 }
 
+static semver_t *php_semver(const char *lang_version) {
+  static semver_t semver = {0};
+  if (!semver_from_string(lang_version, &semver)) {
+    return NULL;
+  }
+  return &semver;
+}
+
+static const char *php_os_dir() {
+  switch (platform_libc()) {
+    case LIBC_GLIBC:
+      semver_t libc_version = platform_libc_version_semver();
+      if (libc_version.major < 2 || (libc_version.major == 2 && libc_version.minor < 17)) {
+        DD_LOG_WARNING(
+            "PHP support requires glibc >= 2.17, got %s (%ld . %ld)", platform_libc_version(),
+            libc_version.major, libc_version.minor
+        );
+        return NULL;
+      }
+      return "/linux-gnu";
+
+    case LIBC_MUSL:
+      return "/linux-musl";
+
+    // Note: this is future-proof for other libc implementations.
+    // But currently, we assume it's musl if we don't detect glibc.
+    default:
+      DD_LOG_WARNING("PHP support requires musl or glibc, got unknown libc");
+      return NULL;
+  }
+}
+
+// This function is used to get the environment variables to inject the PHP SDK.
+STATIC_UNLESS_TESTS env_t *
+php_inject_envs(arena_t *arena, const char *lang_version, const char *package_path) {
+  if (!arena || !lang_version || !package_path) {
+    return NULL;
+  }
+
+  semver_t *semver = php_semver(lang_version);
+  if (!semver) {
+    DD_LOG_ERROR("failed to parse PHP version");
+    return NULL;
+  }
+
+  if (semver->major == 0) {
+    DD_LOG_INFO("the process potentially uses PHP (e.g. apache2)");
+  } else if (semver->major < 7) {
+    DD_LOG_INFO("PHP %ld or older are not supported", semver->major);
+    return NULL;
+  }
+
+  const char *os_dir = php_os_dir();
+  if (!os_dir) {
+    return NULL;
+  }
+
+  env_t *envs = NULL;
+  if (!envs_add(
+          &envs, arena, ENV_PHP_INI_SCAN_DIR,
+          arena_str_concat(
+              arena, GETENV_OR(ENV_PHP_INI_SCAN_DIR, ""), ":", package_path, os_dir, "/loader", NULL
+          )
+      )) {
+    DD_LOG_ERROR("failed to set PHP_INI_SCAN_DIR");
+    return NULL;
+  }
+
+  if (!envs_add(&envs, arena, "DD_LOADER_PACKAGE_PATH", package_path)) {
+    DD_LOG_ERROR("failed to set DD_LOADER_PACKAGE_PATH");
+    return NULL;
+  }
+
+  return envs;
+}
+
+void php_inject() {
+  uint8_t envs_buffer[ENVS_ARENA_SIZE] = {0};
+  arena_t envs_arena = arena_new(envs_buffer, sizeof(envs_buffer));
+  env_t *envs = NULL;
+
+  char package_path_buf[PATH_MAX] = {0};
+  char *package_path = language_package_path(
+      package_path_buf, "datadog-apm-library-php", "version", (const char *[]){"php", NULL}
+  );
+  if (package_path) {
+    envs = php_inject_envs(&envs_arena, language_version(), package_path);
+    if (!envs) {
+      DD_LOG_ERROR("failed to get PHP environment variables");
+      TELEMETRY_INCR("inject.anomaly", "reason:php_envs_error");
+    }
+  } else {
+    DD_LOG_INFO("PHP package path not found");
+  }
+
+  envs_injector_inject(envs);
+}
+
 language_operations const php_operations = {
     .codename = "php",
     .get_version_string = php_get_version_string,
-    .is_match = php_match
+    .is_match = php_match,
+    .inject = php_inject,
 };

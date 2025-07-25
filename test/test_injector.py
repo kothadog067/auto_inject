@@ -226,8 +226,7 @@ def test_abort_if_ksh_detected(build_base):
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
         },
     )
-    assert "unsafe executable detected: ksh" in stderr
-    assert "injection is unsafe, aborting" in stderr
+    assert "unsafe executable 'ksh' detected, aborting" in stderr
     assert stdout == "/\n"
 
 

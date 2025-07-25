@@ -106,5 +106,6 @@ language_operations const dotnet_operations = {
     .codename = "dotnet",
     .get_version_semver = dotnet_get_version,
     .get_version_string = dotnet_get_version_string,
-    .is_match = dotnet_match
+    .is_match = dotnet_match,
+    .inject = envs_injector_inject_using_go,
 };

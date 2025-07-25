@@ -74,6 +74,19 @@ platform_injection_types config_injection_platform() {
   return cfg.injection_platform;
 }
 
+const char *config_injection_platform_str() {
+  switch (config_injection_platform()) {
+    case PLATFORM_DOCKER:
+      return DOCKER_STR;
+    case PLATFORM_K8S:
+      return K8S_STR;
+    case PLATFORM_HOST:
+      return HOST_STR;
+    default:
+      return DEFAULT_STR;
+  }
+}
+
 static void set_new_injection_mode() {
   GET_ENVAR_BOOL_OR_DEFAULT(cfg.new_injection_mode, "DD_NEW_INJECTION_MODE", false);
 }

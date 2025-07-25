@@ -91,5 +91,6 @@ language_operations const python_operations = {
     .codename = "python",
     .get_version_semver = python_get_version,
     .get_version_string = python_get_version_string,
-    .is_match = python_match
+    .is_match = python_match,
+    .inject = envs_injector_inject_using_go,
 };
