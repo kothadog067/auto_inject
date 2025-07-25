@@ -1,21 +1,49 @@
-RED="\033[0;31m"
-GREEN="\033[0;32m"
-NC="\033[0m" # No Color
+# Makefile for building the injector shared object and running tests
 
-LIBC := libc.so.6
-SO_FILENAME := launcher.preload.so
-INJECT_VERSION ?= unknown
+# Custom output directory
+# If OUT_DIR is not set, it defaults to the current directory
+OUT_DIR ?= .
+
+# The Injector output shared object filename
+SO_FILENAME := $(OUT_DIR)/launcher.preload.so
+
+# The Injector entry point source file
+# This file contains the main function and is the entry point for the shared object
+INJECTOR_ENTRY = $(OUT_DIR)/libinject.c
+
+# The Injector source files used in the build
+INJECTOR_SRC = $(filter-out $(INJECTOR_ENTRY), $(wildcard ./*.c ./lang/*/*.c))
+
+# The object files generated from the Injector source files (*.c to *.o)
+INJECTOR_OBJ = $(patsubst %.c,%.o,$(INJECTOR_SRC))
+
+# Include headers and source files for formatting
+FILES_TO_FORMAT = $(wildcard ./*.c ./*.h ./include/*/*.h ./lang/*/*.c ./lang/*/*.h)
+
+# Injector configuration
+# Injector version (passed through CI, defaults to unknown)
+INJECT_VERSION ?= "unknown"
 INSTALL_PATH := $(if $(INSTALL_PATH),$(INSTALL_PATH),"/opt/datadog-packages/datadog-apm-inject/$(INJECT_VERSION)")
+
+# default syslog identifier
 LOG_SYSLOG_IDENT ?= datadog_preload_hook
-TESTS_TEMP_DIR ?= $(shell pwd)/../test-temp/
-TESTS_FIXTURES_DIR ?= $(shell pwd)/tests/fixtures/
+
+# C build options
+# C_BUILD_OPTIONS allows passing extra options to the C compiler, such as installer path, version, and syslog identifier for use in the code.
 C_BUILD_OPTIONS := $(if $(C_BUILD_OPTIONS), $(C_BUILD_OPTIONS) , "-DINSTALL_PATH=\"$(INSTALL_PATH)\"" "-DINJECT_VERSION=\"$(INJECT_VERSION)\"" "-DLOG_SYSLOG_IDENT=\"$(LOG_SYSLOG_IDENT)\"")
 
-INCLUDE_PATH := $(shell pwd)/include/
-UNAME_S := $(shell uname -s)
-LIBS_BASE_PATH ?= $(shell pwd)/deps/artifacts/
+# 3rd party libraries
+# These libraries are already 'baked' into the build container so we just need to link against them
+LDFLAGS += \
+	-lcurl \
+	-lmjson \
+	-luuid
 
-CFLAGS = \
+
+# Compiler flags
+# These flags are used to ensure the code is compiled with strict standards and warnings
+# NOTE: Please DO NOT remove any flags unless you know what you're doing!
+CFLAGS += \
 	-std=c23 \
 	-fPIC \
 	-fvisibility=hidden \
@@ -36,80 +64,77 @@ CFLAGS = \
 	-Wshadow \
 	-Wparentheses \
 	-Wsign-conversion \
-	-I$(INCLUDE_PATH) \
-	-I$(shell pwd)/include/ \
-	-I$(LIBS_BASE_PATH)/include/ \
-	-L$(LIBS_BASE_PATH)/lib/
+	-Wenum-conversion \
+	-I$(CURDIR)/include/
 
-DEPFLAGS = -lcurl -lmjson -luuid 
-# DEPFILES = $(shell find $(LIBS_BASE_PATH)/lib/ -type f)
-
-ifeq ($(UNAME_S),Darwin)
+# allow building on macOS (might require more work for dependencies though)
+ifeq ($(shell uname -s),Darwin)
 CFLAGS += -undefined dynamic_lookup
 endif
 
-TESTS_SRC = $(shell find ./tests -type f -name '*.c')
-TEST_BIN = ./tests/test_bin
+# Test configuration
+TESTS_FIXTURES_DIR ?= $(CURDIR)/test/fixtures/
+TESTS_TEMP_DIR ?= $(CURDIR)/test-temp/
+TEST_BIN = ./test/test_bin
 
-LIB_ENTRYPOINT = ./libinject.c
-LIB_SRC = $(filter-out $(TESTS_SRC) $(LIB_ENTRYPOINT),$(shell find . -type f -name '*.c' -not -path './arch/*'))
+CFLAGS_TEST += $(CFLAGS) \
+	-I./test/
 
-PHONY_TARGETS := diagnostics all build test list-tests fmt fmt-check
-.PHONY: $(PHONY_TARGETS)
+.PHONY: diagnostics all build test test_bin fmt fmt-check
 
-all: test build
+all: build test 
 
-.PHONY: $(TEST_BIN) test-clean
-$(TEST_BIN): $(TESTS_SRC) $(LIB_SRC)
-	@echo "[i] compiling tests into $@"
-	@gcc -o $@ $^ -ggdb $(CFLAGS) $(DEPFLAGS) $(C_BUILD_OPTIONS) -DTESTS=1 "-DTESTS_TEMP_DIR=\"$(TESTS_TEMP_DIR)\"" "-DTESTS_FIXTURES_DIR=\"$(TESTS_FIXTURES_DIR)\""
-
-test-clean:
-	@rm -rf $(TESTS_TEMP_DIR)
-
-test: $(TEST_BIN) test-clean
-	@echo "Creating temp directory for tests: $(TESTS_TEMP_DIR)"
-	@mkdir -p $(TESTS_TEMP_DIR)
-	@echo "Running tests"
-ifneq ($(TEST_FILTER),)
-	@./$< --filter=$(TEST_FILTER)
-else
-	@./$<
-endif
-
-list-tests: $(TEST_BIN)
-	@echo "Listing tests"
-	@./$< --list-tests
 
 diagnostics:
 	@echo "[i] INJECT_VERSION: $(INJECT_VERSION)"
 	@echo "[i] INSTALL_PATH: $(INSTALL_PATH)"
 	@echo "[i] C_BUILD_OPTIONS: $(C_BUILD_OPTIONS)"
+	@echo "[i] Output dir: $(OUT_DIR)"
 
-build: $(LIB_SRC) $(LIB_ENTRYPOINT) diagnostics
-	@echo ""
-	@echo -n "[i] compiling into $(SO_FILENAME): "
-	@gcc -shared -o $(SO_FILENAME) $(filter-out $(PHONY_TARGETS), $^) $(CFLAGS) $(DEPFLAGS) $(C_BUILD_OPTIONS)
-	@patchelf --replace-needed $$(ldd "$(SO_FILENAME)" | grep -o 'libc\.musl-[^ ]*') $(LIBC) $(SO_FILENAME)
-	@echo ${GREEN}DONE$(NC)
-ifneq ($(OUT_DIR),)
-	@mkdir -p $(OUT_DIR)
-	@mv ./$(SO_FILENAME) $(OUT_DIR)/
-	@echo $(GREEN)[i] Overriding output directory to: $(OUT_DIR)/$(SO_FILENAME)$(NC)
-endif
+# Compile the any source files into object files
+%.o: %.c
+	@gcc -c $(CFLAGS) $(LDFLAGS) $(C_BUILD_OPTIONS) $< -o $@
+
+# Build the Injector's shared object file
+build: $(INJECTOR_OBJ) diagnostics
+	@mkdir -p $(OUT_DIR)/
+	@echo -e "\n[i] compiling into $(SO_FILENAME): "
+	@gcc -shared -o $(SO_FILENAME) $(INJECTOR_ENTRY) $(INJECTOR_OBJ) $(CFLAGS) $(LDFLAGS) $(C_BUILD_OPTIONS)
+
+	@# The following line patches the shared object to use any libc version
+	@patchelf --replace-needed $$(ldd "$(SO_FILENAME)" | grep -o 'libc\.musl-[^ ]*') libc.so.6 $(SO_FILENAME)
+	@echo -e "[i] DONE\n"
 
 clean: test-clean
-	@rm -rf ./$(SO_FILENAME)
-	@rm -rf $(TEST_BIN)
-	@echo [i] done cleaning
+	@rm -rf $(SO_FILENAME) $(INJECTOR_OBJ)
+	@echo "[i] done cleaning"
 
-install:
-	@echo "nothing to install for C"
+test-clean:
+	@rm -rf $(TESTS_TEMP_DIR) $(TEST_BIN)
 
-FILES_TO_FORMAT=$(shell find . -type f \( -name "*.c" -o -name "*.h" \) -not \( -path "./deps/*" \))
+# Build and execute the test binary
+test: build $(wildcard test/*.c test/utils/*.c)
+	@echo "[i] Building tests..."
+	@echo "[i] Generating temp test directory: $(TESTS_TEMP_DIR)"
+	@mkdir -p $(TESTS_TEMP_DIR)
+	@gcc -o $(TEST_BIN) $(filter %.c,$^) $(INJECTOR_OBJ) $(CFLAGS_TEST) $(LDFLAGS) $(C_BUILD_OPTIONS) -DTESTS=1 "-DTESTS_TEMP_DIR=\"$(TESTS_TEMP_DIR)\"" "-DTESTS_FIXTURES_DIR=\"$(TESTS_FIXTURES_DIR)\""
+	@echo "[i] Executing tests..."
+	@$(TEST_BIN)
+	@echo "[i] Tests completed."
+	@echo "[i] Test binary created at: $(TEST_BIN)"
+
+# List the available tests in the test binary
+# To run specific tests run $(TEST_BIN) --filter=<filter>
+list-tests: $(TEST_BIN)
+	@echo -e "[i] Listing tests:"
+	@./$< --list-tests
+	@echo -e "\n[i] To run specific tests run $(TEST_BIN) --filter=<filter>"
+
 
 fmt:
+	@echo "[i] Formatting source files..."
 	@clang-format -i $(FILES_TO_FORMAT)
 
 fmt-check:
+	@echo -e "[i] Files to format:\n$(FILES_TO_FORMAT)"
 	@clang-format --dry-run --Werror $(FILES_TO_FORMAT)

@@ -33,12 +33,12 @@ UTEST(telemetry, counter) {
   dd_telemetry_metric_point telemetry_point = {.timestamp = 1744364680, .value = 1};
   const char *tags[] = {"tag1:bim", "tag2:bam", NULL};
   bool res = telemetry_client_send(
-      &client, (dd_telemetry_metric
-               ){.name = "my_counter_metric",
-                 .type = METRIC_TYPE_COUNTER,
-                 .common = true,
-                 .points = (const dd_telemetry_metric_point *[]){&telemetry_point, NULL},
-                 .tags = tags}
+      &client,
+      (dd_telemetry_metric){.name = "my_counter_metric",
+                            .type = METRIC_TYPE_COUNTER,
+                            .common = true,
+                            .points = (const dd_telemetry_metric_point *[]){&telemetry_point, NULL},
+                            .tags = tags}
   );
   ASSERT_TRUE(res);
 
@@ -46,7 +46,8 @@ UTEST(telemetry, counter) {
 
   const char *expected_format =
       "POST /telemetry/proxy/api/v2/apmtelemetry HTTP/1.1\r\n"
-      "Host: 127.0.0.1:" TOSTRING(HTTP_SERVER_PORT
+      "Host: 127.0.0.1:" TOSTRING(
+          HTTP_SERVER_PORT
       ) "\r\n"
         "Accept: */*\r\n"
         "Content-Type: application/json\r\n"
@@ -104,12 +105,12 @@ UTEST(telemetry, distribution) {
   dd_telemetry_metric_point telemetry_point = {.timestamp = 1744364680, .value = 6.42};
   const char *tags[] = {"tag1:bim", "tag2:bam", NULL};
   bool res = telemetry_client_send(
-      &client, (dd_telemetry_metric
-               ){.name = "my_distribution_metric",
-                 .type = METRIC_TYPE_DISTRIBUTION,
-                 .common = true,
-                 .points = (const dd_telemetry_metric_point *[]){&telemetry_point, NULL},
-                 .tags = tags}
+      &client,
+      (dd_telemetry_metric){.name = "my_distribution_metric",
+                            .type = METRIC_TYPE_DISTRIBUTION,
+                            .common = true,
+                            .points = (const dd_telemetry_metric_point *[]){&telemetry_point, NULL},
+                            .tags = tags}
   );
   ASSERT_TRUE(res);
 
@@ -117,7 +118,8 @@ UTEST(telemetry, distribution) {
 
   const char *expected_format =
       "POST /telemetry/proxy/api/v2/apmtelemetry HTTP/1.1\r\n"
-      "Host: 127.0.0.1:" TOSTRING(HTTP_SERVER_PORT
+      "Host: 127.0.0.1:" TOSTRING(
+          HTTP_SERVER_PORT
       ) "\r\n"
         "Accept: */*\r\n"
         "Content-Type: application/json\r\n"
@@ -178,7 +180,8 @@ UTEST(telemetry, with_entity_id_and_external_env) {
 
   const char *expected_format =
       "POST /telemetry/proxy/api/v2/apmtelemetry HTTP/1.1\r\n"
-      "Host: 127.0.0.1:" TOSTRING(HTTP_SERVER_PORT
+      "Host: 127.0.0.1:" TOSTRING(
+          HTTP_SERVER_PORT
       ) "\r\n"
         "Accept: */*\r\n"
         "Content-Type: application/json\r\n"
@@ -233,7 +236,8 @@ UTEST(telemetry, multi) {
 
   const char *expected_format =
       "POST /telemetry/proxy/api/v2/apmtelemetry HTTP/1.1\r\n"
-      "Host: 127.0.0.1:" TOSTRING(HTTP_SERVER_PORT
+      "Host: 127.0.0.1:" TOSTRING(
+          HTTP_SERVER_PORT
       ) "\r\n"
         "Accept: */*\r\n"
         "Content-Type: application/json\r\n"
