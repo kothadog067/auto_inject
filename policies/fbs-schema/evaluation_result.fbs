@@ -1,0 +1,10 @@
+
+namespace dd.wls;
+
+/// Represents an 'optional' Boolean results where RESULT_ABSTAIN is a *dont care* result.
+/// For more details about the *dont care* results please refer the RFC\Documentation.
+enum EvaluationResult : byte {
+  RESULT_TRUE = 1,
+  RESULT_FALSE = 0,
+  RESULT_ABSTAIN = -1
+}
