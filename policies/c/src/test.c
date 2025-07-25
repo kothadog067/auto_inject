@@ -43,7 +43,7 @@ EvaluationResult EVALUATOR_RUNTIME_LANGUAGE(
 
 int main(int argc, char *argv[]) {
   if (argc < 2) {
-    fprintf(stderr, "wrong syntax: ./poc <path_to_buffer>\n");
+    fprintf(stderr, "wrong syntax: %s <path_to_buffer>\n", argv[0]);
     exit(EXIT_FAILURE);
   }
 
