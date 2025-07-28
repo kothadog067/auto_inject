@@ -253,9 +253,11 @@ static inline policies_errors perform_actions(EvaluationResult eval_res, dd_ns(A
 policies_errors evaluate_policy(dd_ns(Policy_table_t) policy) {
   // extract actions
   dd_ns(Action_vec_t) actions = dd_ns(Policy_actions)(policy);
+  if (!actions) return DD_ENO_DATA;
 
   // extract rules
   dd_ns(NodeTypeWrapper_table_t) rules = dd_ns(Policy_rules)(policy);
+  if (!rules) return DD_ENO_DATA;
 
   // // evaluate rules if they exist, otherwise return RESULT_ABSTAIN
   EvaluationResult eval_res = rules ? evaluate_rules(rules) : RESULT_ABSTAIN;

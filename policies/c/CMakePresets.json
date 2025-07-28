@@ -1,0 +1,27 @@
+{
+  "version": 8,
+  "$schema": "https://cmake.org/cmake/help/latest/_downloads/3e2d73bff478d88a7de0de736ba5e361/schema.json",
+  "configurePresets": [
+    {
+      "hidden": true,
+      "name": "windows-base",
+      "generator": "Ninja",
+      "toolchainFile": "$env{VCPKG_ROOT}\\scripts\\buildsystems\\vcpkg.cmake"
+    },
+    {
+      "name": "windows",
+      "displayName": "Windows",
+      "inherits": "windows-base"
+    },
+    {
+      "name": "dmehala-windows",
+      "displayName": "Compile FFS!",
+      "inherits": "windows-base",
+      "cacheVariables": {
+        "FLATCC_LIBRARY": "C:\\workspace\\flatcc\\lib\\Release\\flatcc.lib",
+        "FLATCC_RUNTIME_LIBRARY": "C:\\workspace\\flatcc\\lib\\Release\\flatccrt.lib",
+        "DD_POLICY_STATIC_CRT": "ON"
+      }
+    }
+  ]
+}

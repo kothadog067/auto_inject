@@ -1,6 +1,8 @@
-#include <evaluator_default.h>
-#include <eval_ctx.h>
 #include <error_codes.h>
+#include <eval_ctx.h>
+#include <evaluator_default.h>
+
+#define DD_UNUSED(x) (void)x
 
 /**
  * @brief A string comparison evaluator that checks if the evaluated string
@@ -109,9 +111,12 @@ EvaluationResult default_string_evaluator(
     const char *policy,
     const StringComparator cmp,
     const char *ctx,
-    const char *description __attribute__((unused)),
-    StringEvaluators eval_id __attribute__((unused))
+    const char *description,
+    StringEvaluators eval_id
 ) {
+  DD_UNUSED(description);
+  DD_UNUSED(eval_id);
+
   if (!policy) {
     // log error?
     return RESULT_ABSTAIN;
@@ -148,9 +153,11 @@ EvaluationResult default_numeric_evaluator(
     const long policy,
     const NumericComparator cmp,
     const long ctx,
-    const char *description __attribute__((unused)),
-    NumericEvaluators eval_id __attribute__((unused))
+    const char *description,
+    NumericEvaluators eval_id
 ) {
+  DD_UNUSED(description);
+  DD_UNUSED(eval_id);
   switch (cmp) {
     case CMP_EQ:
       return (policy == ctx) ? RESULT_TRUE : RESULT_FALSE;
@@ -182,9 +189,12 @@ EvaluationResult default_unumeric_evaluator(
     const unsigned long policy,
     const NumericComparator cmp,
     const unsigned long ctx,
-    const char *description __attribute__((unused)),
-    NumericEvaluators eval_id __attribute__((unused))
+    const char *description,
+    NumericEvaluators eval_id
 ) {
+  DD_UNUSED(description);
+  DD_UNUSED(eval_id);
+
   switch (cmp) {
     case CMP_EQ:
       return (policy == ctx) ? RESULT_TRUE : RESULT_FALSE;
@@ -211,3 +221,5 @@ EvaluationResult default_unumeric_evaluator(
       break;
   }
 }
+
+#undef DD_UNUSED
