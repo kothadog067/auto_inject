@@ -40,17 +40,17 @@ static bool execv_self() {
 
   DD_LOG_DEBUG("re-exec required");
 
-  args_t args;
-  if (!process_get_args(&args)) {
+  args_t *args = process_get_args();
+  if (!args) {
     DD_LOG_ERROR("cannot re-exec, failed to identify process args");
     TELEMETRY_INCR("inject.error", "reason:failed_to_find_argv");
     return false;
   }
-  debug_print_args(&args);
+  debug_print_args(args);
   setenv(DD_FORCE_EXECV_ENVAR, pid, 1);
 
   // Run the rexec
-  execv(process_main_exec_path(), args.argv);
+  execv(process_main_exec_path(), args->argv);
 
   // If execv returns, there was an error
   DD_LOG_ERROR("cannot re-exec, returned from execv");

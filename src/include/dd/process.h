@@ -9,16 +9,17 @@ result_t process_init();
 typedef struct args {
   int argc;
   char **argv;
+  bool init;
 } args_t;
 
 /**
  * @brief process_get_args retrieves the program's argv and argc.
  * The function examines the process's stack and attempts to find argv and argc.
  *
- * @param args points to an args_t instance which will be filled in by process_get_args if it finds
+ * @return args points to an args_t instance which will be filled in by process_get_args if it finds
  * argv and argc.
  */
-bool process_get_args(args_t *args);
+args_t *process_get_args();
 
 /**
  * @brief is_environ_original_envp reports whether we have access to the process's original envp
