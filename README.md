@@ -10,11 +10,11 @@ This repo is dedicated to inject tracers in new processes runtime on linux hosts
 # setup datadog-installer
 DD_NO_AGENT_INSTALL=true DD_INSTALLER=true DD_API_KEY=deadbeef DD_SITE="datadoghq.com"  bash -c "$(curl -L https://install.datadoghq.com/scripts/install_script_agent7.sh)"
 # install datadog-agent (required)
-sudo datadog-installer install "oci://install.datadoghq/agent-package:latest"
+sudo datadog-installer install "oci://install.datadoghq.com/agent-package:latest"
 # install and injector instruments host and docker by default
-sudo datadog-installer install "oci://install.datadoghq/apm-inject-package:latest"
+sudo datadog-installer install "oci://install.datadoghq.com/apm-inject-package:latest"
 # install java tracer
-sudo datadog-installer install "oci://install.datadoghq/apm-library-java-package:latest"
+sudo datadog-installer install "oci://install.datadoghq.com/apm-library-java-package:latest"
 ```
 
 Artifacts are spread accross multiple repositories and can be downloaded with the following syntax
@@ -47,7 +47,7 @@ Install artifacts from any gitlab pipeline for 7 days!
 # target with a commit hash
 sudo datadog-installer install "oci://installtesting.datad0g.com/apm-inject-package:{COMMIT_HASH}"
 # target with a pipeline id
-sudo datadog-installer install "oci://install.datadoghq/apm-library-java-package:pipeline-{GITLAB_PIPELINE_ID}"
+sudo datadog-installer install "oci://installtesting.datad0g.com/apm-library-java-package:pipeline-{GITLAB_PIPELINE_ID}"
 ```
 
 Download an OCI on your machine
