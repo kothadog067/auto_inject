@@ -15,7 +15,15 @@ import (
 )
 
 func writeBufferToFile(buffer []byte, fileName string) {
-	err := os.WriteFile(fileName, buffer, 0644)
+	outDir := "out/"
+
+	err := os.MkdirAll(outDir, 0755)
+	if err != nil {
+		fmt.Printf("Error creating directory: %v\n", err)
+		return
+	}
+
+	err = os.WriteFile(outDir+fileName, buffer, 0644)
 	if err != nil {
 		log.Fatalf("Failed to write buffer to file: %v", err)
 	}
@@ -55,7 +63,7 @@ func createDenyByMultipleEvaluatorsPolicy(builder *flatbuffers.Builder, runtime 
 }
 
 func createFlatPolicy() string {
-	fileName := "createFlatPolicy.bin"
+	fileName := "FlatPolicy.bin"
 	builder := flatbuffers.NewBuilder(1024)
 	javaPolicy := createDenyByRuntimePolicy(builder, "Java")
 	buffer := schema.PoliciesCreate(builder, []flatbuffers.UOffsetT{javaPolicy})
@@ -63,8 +71,8 @@ func createFlatPolicy() string {
 	return fileName
 }
 
-func createFlatPolicies() string {
-	fileName := "createFlatPolicies.bin"
+func createMultipleFlatPolicies() string {
+	fileName := "MultipleFlatPolicies.bin"
 	builder := flatbuffers.NewBuilder(1024)
 	javaPolicy := createDenyByRuntimePolicy(builder, "Java")
 	pythonPolicy := createDenyByRuntimePolicy(builder, "Python")
@@ -76,8 +84,8 @@ func createFlatPolicies() string {
 	return fileName
 }
 
-func createDeepPolicy() string {
-	fileName := "createDeepPolicy.bin"
+func CreateDeepPolicy() string {
+	fileName := "DeepPolicy.bin"
 	builder := flatbuffers.NewBuilder(1024)
 	deepPolicy := createDenyByMultipleEvaluatorsPolicy(builder, "ruby")
 	buffer := schema.PoliciesCreate(builder, []flatbuffers.UOffsetT{deepPolicy})
@@ -85,8 +93,8 @@ func createDeepPolicy() string {
 	return fileName
 }
 
-func createPolicyWithNoEvaluators() string {
-	fileName := "createPolicyWithNoEvaluators.bin"
+func createFlatPolicyNoEvaluators() string {
+	fileName := "FlatPolicyNoEvaluators.bin"
 	builder := flatbuffers.NewBuilder(1024)
 	action := schema.ActionCreate(builder, wls.ActionIdINJECT_ALLOW, "These actions will execute without executing any evaluators", []string{"value_1", "value_2", "value_3", "value_4", "value_5"})
 	policy := schema.PolicyCreate(builder, "AllowAllPolicy", 0, []flatbuffers.UOffsetT{action})
@@ -95,8 +103,8 @@ func createPolicyWithNoEvaluators() string {
 	return fileName
 }
 
-func createPoliciesWithNoPolicies() string {
-	fileName := "createPoliciesWithNoPolicies.bin"
+func createEmptyPolicies() string {
+	fileName := "EmptyPolicies.bin"
 	builder := flatbuffers.NewBuilder(1024)
 	policy := schema.PolicyCreate(builder, "EmptyPolicy", 0, []flatbuffers.UOffsetT{})
 	buffer := schema.PoliciesCreate(builder, []flatbuffers.UOffsetT{policy})
@@ -104,8 +112,8 @@ func createPoliciesWithNoPolicies() string {
 	return fileName
 }
 
-func createPolicyWithoutActions() string {
-	fileName := "createPolicyWithoutActions.bin"
+func createFlatPolicyNoActions() string {
+	fileName := "FlatPolicyNoActions.bin"
 	builder := flatbuffers.NewBuilder(1024)
 	node := createStrEvaluatorNode(builder, wls.StringEvaluatorsRUNTIME_LANGUAGE, "some runtime", wls.CmpTypeSTRCMP_EXACT, "Validate runtime is some runtime")
 	policy := schema.PolicyCreate(builder, "PolicyWithoutActions", node, []flatbuffers.UOffsetT{})
@@ -114,8 +122,8 @@ func createPolicyWithoutActions() string {
 	return fileName
 }
 
-func createPoliciesWithOneEmptyPolciy() string {
-	fileName := "createPoliciesWithOneEmptyPolicy.bin"
+func createZeropPolicies() string {
+	fileName := "ZeropPolicies.bin"
 	builder := flatbuffers.NewBuilder(1024)
 	policy := schema.PolicyCreate(builder, "EmptyPolicy", 0, []flatbuffers.UOffsetT{})
 	buffer := schema.PoliciesCreate(builder, []flatbuffers.UOffsetT{policy})
@@ -125,17 +133,17 @@ func createPoliciesWithOneEmptyPolciy() string {
 
 func main() {
 	// Create a new FlatBufferBuilder with an initial size
-	createFlatPolicies()
+	createMultipleFlatPolicies()
 
 	createFlatPolicy()
 
-	createDeepPolicy()
+	CreateDeepPolicy()
 
-	createPolicyWithNoEvaluators()
+	createFlatPolicyNoEvaluators()
 
-	createPoliciesWithNoPolicies()
+	createEmptyPolicies()
 
-	createPolicyWithoutActions()
+	createFlatPolicyNoActions()
 
-	createPoliciesWithOneEmptyPolciy()
+	createZeropPolicies()
 }
