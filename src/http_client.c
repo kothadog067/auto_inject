@@ -77,7 +77,7 @@ void http_client_release(dd_http_client *client) {
   free(client);
 }
 
-result http_client_send(
+result_t http_client_send(
     dd_http_client *client,
     dd_http_client_request *request,
     dd_http_client_response *response

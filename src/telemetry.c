@@ -332,7 +332,7 @@ bool telemetry_client_send_multi(telemetry_client_t *client, dd_telemetry_metric
 
   dd_http_client_response response = {0};
 
-  result res = http_client_send(client->http_client, &request, &response);
+  result_t res = http_client_send(client->http_client, &request, &response);
   http_client_headers_release(&request);
 
   if (is_error(res)) {

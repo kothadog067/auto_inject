@@ -10,20 +10,27 @@
 
 char main_exec_path[PATH_MAX];
 
+#include <evaluator_default.h>
+
+#include <libgen.h>
+#include <linux/limits.h>
+
+#define PROC_FS_EXE "/proc/self/exe"
+
 // environ is a pointer to the process's environment.
 extern char **environ;
 // environ_bkp is a copy of the process's original environment.
-// Changes to the process environment using e.g. setenv can result in
+// Changes to the process environment using e.g. setenv can result_t in
 // a new environ pointer, meaning we can no longer use it to find argv.
 // We backup the original environment pointer early in the init procedure
 // in order to ensure we can find argv when we need to.
 static char **environ_bkp;
 
-static result process_populate_main_exec_path() {
+static result_t process_populate_main_exec_path() {
   // Read the executable path
   ssize_t len = readlink(PROC_FS_EXE, main_exec_path, sizeof(main_exec_path) - 1);
   if (len == -1) {
-    result err = error_from_errno();
+    result_t err = error_from_errno();
     // TODO: implement a solution that does not rely solely on procfs (as it might be
     // inaccessible/absent)
     DD_LOG_ERROR("could not read " PROC_FS_EXE);
@@ -35,7 +42,7 @@ static result process_populate_main_exec_path() {
   return result_ok;
 }
 
-result process_init() {
+result_t process_init() {
   environ_bkp = environ;
   process_populate_main_exec_path();
   return result_ok;
@@ -79,7 +86,7 @@ bool process_get_args(args_t *args) {
   return is_ok(read_args(args, search_ptr, (int)argc_max_res));
 }
 
-result read_args(args_t *args, void **end_of_argv, int argc_max) {
+result_t read_args(args_t *args, void **end_of_argv, int argc_max) {
   int argv_count = 0;
   void **search_ptr = end_of_argv;
 
