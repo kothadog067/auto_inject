@@ -41,6 +41,7 @@ static result_t process_populate_main_exec_path() {
   main_exec_path[len] = '\0';
   return result_ok;
 }
+args_t process_args = {.init = false};
 
 result_t process_init() {
   environ_bkp = environ;
@@ -52,7 +53,7 @@ char *process_main_exec_path() {
   return main_exec_path;
 }
 
-bool process_get_args(args_t *args) {
+bool extract_argv_argc(args_t *args) {
   /**
    * According to the
    *  - kernel source (https://elixir.bootlin.com/linux/v5.19.17/source/fs/binfmt_elf.c#L325)
@@ -84,6 +85,14 @@ bool process_get_args(args_t *args) {
     return false;
   }
   return is_ok(read_args(args, search_ptr, (int)argc_max_res));
+}
+
+args_t *process_get_args() {
+  if (!process_args.init) {
+    extract_argv_argc(&process_args);
+  }
+
+  return &process_args;
 }
 
 result_t read_args(args_t *args, void **end_of_argv, int argc_max) {
