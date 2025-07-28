@@ -2,6 +2,7 @@ package process_test
 
 import (
 	"os/exec"
+	"syscall"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -10,14 +11,19 @@ import (
 )
 
 func TestNewProcess(t *testing.T) {
-	cmd := exec.Command("bash", "-c", "sleep 10 && echo --password secret --auth_token abc123")
+	cmd := exec.Command("bash", "-c", "sleep 0 && echo --password secret --auth_token abc123")
+	// let us manage the process group
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	err := cmd.Start()
 	require.NoError(t, err)
-	defer cmd.Process.Kill()
+	// pause the process group
+	pgid, err := syscall.Getpgid(cmd.Process.Pid)
+	require.NoError(t, err)
+	defer syscall.Kill(-pgid, syscall.SIGSTOP) // kill the process group
 
 	pi, err := process.NewProcessInfo(int32(cmd.Process.Pid))
 	require.NoError(t, err)
 	require.NotNil(t, pi)
 	require.Equal(t, int32(cmd.Process.Pid), pi.Pid)
-	require.Equal(t, "bash -c sleep 10 && echo --password ******** --auth_token ********", pi.CommandLine)
+	require.Equal(t, "bash -c sleep 0 && echo --password ******** --auth_token ********", pi.CommandLine)
 }
