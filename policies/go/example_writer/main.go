@@ -53,7 +53,7 @@ func createDenyByMultipleEvaluatorsPolicy(builder *flatbuffers.Builder, runtime 
 	// Start by creating the leaf evaluator (StrEvaluator for runtime language check)
 	nodeRuntime := createStrEvaluatorNode(builder, wls.StringEvaluatorsRUNTIME_LANGUAGE, runtime, wls.CmpTypeSTRCMP_EXACT, "Validate runtime is "+runtime)
 
-	nodeExePrefix := createStrEvaluatorNode(builder, wls.StringEvaluatorsPROCESS_EXE_PATH, "/some/stairway/to/heaven", wls.CmpTypeSTRCMP_PREFIX, "Validate runtime is "+runtime)
+	nodeExePrefix := createStrEvaluatorNode(builder, wls.StringEvaluatorsPROCESS_EXE_FULL_PATH, "/some/stairway/to/heaven", wls.CmpTypeSTRCMP_PREFIX, "Validate runtime is "+runtime)
 
 	nodeRoot := createRoot(builder, wls.BoolOperationBOOL_AND, "evaluate if runtime and exe prefix equal to something :)", []flatbuffers.UOffsetT{nodeRuntime, nodeExePrefix})
 

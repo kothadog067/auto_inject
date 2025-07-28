@@ -7,14 +7,24 @@ namespace dd.wls;
 enum StringEvaluators : byte {
     COMPONENT,
 
-    PROCESS_EXE_PATH,
+    PROCESS_EXE,
+    PROCESS_EXE_FULL_PATH,
     PROCESS_BASEDIR_PATH,
+    PROCESS_ARGV,
     PROCESS_CWD,
 
     RUNTIME_LANGUAGE,
+    /// for python the .py/shebang file, 
     RUNTIME_ENTRY_POINT_FILE,
+    /// for java jar file
+    RUNTIME_ENTRY_POINT_JAR,
+    /// for java the main class
     RUNTIME_ENTRY_POINT_CLASS,
     RUNTIME_ENTRY_POINT_PACKAGE,
+    RUNTIME_ENTRY_POINT_MODULE,
+    /// for java source file
+    RUNTIME_ENTRY_POINT_SOURCE,
+    RUNTIME_DOPTION,
     RUNTIME_VERSION,
 
     LIBC_FLAVOR,
@@ -30,6 +40,7 @@ enum StringEvaluators : byte {
     OS_DISTRO_VERSION,
     OS_DISTRO_CODENAME,
     OS_KERNEL_VERSION,
+    OS_KERNEL_NAME,
     OS_USER,
     OS_USER_GROUP,
 
