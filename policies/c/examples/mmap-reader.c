@@ -113,7 +113,7 @@ int main(int argc, char *argv[]) {
 
     // Register evaluators and set parameters
     REGISTER_STR_EVAL_PARAM(RUNTIME_LANGUAGE, EVALUATOR_RUNTIME_LANGUAGE, "jvm");
-    eval_ctx_set_str_eval_param(PROCESS_EXE_PATH, "/some/path/to/runtime");
+    eval_ctx_set_str_eval_param(PROCESS_EXE_FULL_PATH, "/some/path/to/runtime");
 
     // Register action handlers
     eval_ctx_register_action(ACTION_INJECT_DENY, INJECT_DENY);

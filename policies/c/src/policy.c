@@ -7,7 +7,7 @@
 
 #include <stdio.h>
 
-dd_ns(Policy_vec_t) get_policies(uint8_t *buffer) {
+dd_ns(Policy_vec_t) get_policies(const uint8_t *buffer) {
   if (!buffer) {
     // errlog
     return NULL;
