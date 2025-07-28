@@ -1,10 +1,11 @@
 PREFIX ?= $(CURDIR)
 
-TARGET := policies-poc
-TEST_FILES := $(PREFIX)/src/test.c
+EXAMPLES_DIR := $(PREFIX)/examples
+TEST_FILES := $(EXAMPLES_DIR)/test.c
 
 SOURCES := $(filter-out $(TEST_FILES), $(wildcard $(PREFIX)/src/*.c))
-FILES_TO_CLEAN += $(OBJS) $(TARGET) $(TARGET)-test $(SCHEMA_OUTPUT_DIR) lib/
+EXAMPLES := basic-reader
+FILES_TO_CLEAN += $(OBJS) $(SCHEMA_OUTPUT_DIR) lib/ $(addprefix $(EXAMPLES_DIR)/, $(EXAMPLES))
 FILES_TO_FORMAT += $(shell find . -type f \( -name "*.c" -o -name "*.h" \) )
 LIB_SRC += $(SOURCES)
 OBJS += $(SOURCES:.c=.o)
@@ -42,7 +43,8 @@ CFLAGS ?= \
 CFLAGS += -I$(PREFIX)/include \
 	-I$(SCHEMA_OUTPUT_DIR) 
 
-.PHONY: all clean fmt test-bin $(SCHEMA_OUTPUT_DIR) lib/libpolicies.a
+
+.PHONY: all clean fmt test-bin $(SCHEMA_OUTPUT_DIR) lib/libpolicies.a $(EXAMPLES)
 
 all: $(SCHEMA_OUTPUT_DIR) $(OBJS) lib/libpolicies.a
 
@@ -54,8 +56,16 @@ $(SCHEMA_OUTPUT_DIR): $(SCHEMA_DIR)/*.fbs
 	@mkdir -p $(SCHEMA_OUTPUT_DIR)  
 	@flatcc --reader --common_reader -o $(SCHEMA_OUTPUT_DIR) $(SCHEMA_DIR)/*.fbs  
 
-test-bin: $(SCHEMA_OUTPUT_DIR) $(TEST_FILES) $(OBJS)
-	@$(CC) $(CFLAGS) $(TEST_FILES) $(OBJS) -o $(TARGET)-test
+$(EXAMPLES): %: $(SCHEMA_OUTPUT_DIR) $(OBJS)
+	@$(CC) $(CFLAGS) $(EXAMPLES_DIR)/$@.c $(OBJS) -o $(EXAMPLES_DIR)/$@
+
+go-prerequisites:
+	@echo "[i] Checking prerequisites..."
+	make -C ../go/ examples
+	@command -v clang-format >/dev/null 2>&1 || { echo >&2 "clang-format is required but not installed. Aborting."; exit 1; }
+
+examples: go-prerequisites $(EXAMPLES)
+	@echo "[i] Building examples..."
 
 clean:
 	@echo "[i] Cleaning up..."
