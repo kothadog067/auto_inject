@@ -21,7 +21,7 @@ void print_node_evaluator(dd_ns(EvaluatorNode_table_t) node) {
   case dd_ns(EvaluatorType_StrEvaluator):
     dd_ns(StrEvaluator_table_t) eval_str = evaluator.value;
     StringEvaluators eval_str_id = dd_ns(StrEvaluator_id)(eval_str);
-    printf(" [str][%s][%s][%s][value: '%s']\n",
+    printf("[str][%s][%s][%s][value: '%s']\n",
            dd_wls_CmpTypeSTR_name(dd_ns(StrEvaluator_cmp)(eval_str)), dd_wls_StringEvaluators_name(eval_str_id),
            dd_ns(EvaluatorNode_description)(node),
            dd_ns(StrEvaluator_value)(eval_str));
@@ -30,7 +30,7 @@ void print_node_evaluator(dd_ns(EvaluatorNode_table_t) node) {
   case dd_ns(EvaluatorType_NumEvaluator):
     dd_ns(NumEvaluator_table_t) eval_num = evaluator.value;
     NumericEvaluators eval_num_id = dd_ns(NumEvaluator_id)(eval_num);
-    printf(" [num][%s][%s][%s][value: '%lu']\n",
+    printf("[num][%s][%s][%s][value: '%lu']\n",
            dd_wls_CmpTypeNUM_name(dd_ns(NumEvaluator_cmp)(eval_num)), dd_wls_NumericEvaluators_name(eval_num_id),
            dd_ns(EvaluatorNode_description)(node),
            dd_ns(NumEvaluator_value)(eval_num));
@@ -66,7 +66,7 @@ size_t print_node_composite(dd_ns(CompositeNode_table_t) node) {
 dd_ns(NodeTypeWrapper_vec_t) children = dd_ns(CompositeNode_children)(node);
   size_t children_len = children ? dd_ns(NodeTypeWrapper_vec_len)(children) : 0;
   BooleanOperation oper = dd_ns(CompositeNode_op)(node);
-  printf("[oper: '%c']\n", get_oper_char(oper));
+  printf("(%c%c)\n", get_oper_char(oper), get_oper_char(oper));
 
   return children_len; // indicate success
 }
@@ -128,6 +128,7 @@ void print_policies(const uint8_t *buffer) {
     dd_ns(NodeTypeWrapper_table_t) rules = dd_ns(Policy_rules)(policy);
     printf("Printing policy: %s\n", dd_ns(Policy_description)(policy));
     printTree(rules, "", true);
+    // printActions()
     printf("------------------------------\n");
   }
 }

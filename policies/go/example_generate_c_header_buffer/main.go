@@ -23,8 +23,8 @@ func writeBufferToFile(buffer []byte, fileName string) {
 	fmt.Printf("Wrote %d bytes to: %s\n\n", len(buffer), fileName)
 }
 
-func createStrEvaluatorNode(builder *flatbuffers.Builder, evaluatorId wls.StringEvaluators, value string, cmpp wls.CmpTypeSTR, description string) flatbuffers.UOffsetT {
-	evaluator := schema.StrEvaluatorCreate(builder, evaluatorId, value, cmpp)
+func createStrEvaluatorNode(builder *flatbuffers.Builder, evaluatorId wls.StringEvaluators, value string, cmp wls.CmpTypeSTR, description string) flatbuffers.UOffsetT {
+	evaluator := schema.StrEvaluatorCreate(builder, evaluatorId, value, cmp)
 	node := schema.EvaluatorNodeCreate(builder, wls.EvaluatorTypeStrEvaluator, description, evaluator)
 	return schema.NodeTypeWrapperCreate(builder, node, wls.NodeTypeEvaluatorNode)
 }
