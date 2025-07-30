@@ -4,9 +4,9 @@ POLICIES_ROOT := $(PREFIX)/..
 
 SCHEMA_DIR := $(POLICIES_ROOT)/fbs-schema
 SCHEMA_OUTPUT_DIR := $(PREFIX)/schema/
-EXAMPLES := example_writer example_generate_c_header_buffer
+EXAMPLES := example_writer example_generate_c_header_buffer example_json_to_hardcoded_injector_policies
 
-.PHONE=generate-schema-headers run-writer-example clean
+.PHONY=$(EXAMPLES) clean
 
 generate-schema-headers:
 	@echo "[i] Generating Go schema..."

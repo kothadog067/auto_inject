@@ -65,8 +65,11 @@ func createDenyByMultipleEvaluatorsPolicy(builder *flatbuffers.Builder, runtime 
 func createFlatPolicy() string {
 	fileName := "FlatPolicy.bin"
 	builder := flatbuffers.NewBuilder(1024)
-	javaPolicy := createDenyByRuntimePolicy(builder, "java")
-	buffer := schema.PoliciesCreate(builder, []flatbuffers.UOffsetT{javaPolicy})
+	javaPolicy := createDenyByRuntimePolicy(builder, "jvm")
+	policies := schema.PoliciesCreate(builder, []flatbuffers.UOffsetT{javaPolicy})
+
+	builder.Finish(policies)
+	buffer := builder.FinishedBytes()
 	writeBufferToFile(buffer, fileName)
 	return fileName
 }
@@ -74,12 +77,13 @@ func createFlatPolicy() string {
 func createMultipleFlatPolicies() string {
 	fileName := "MultipleFlatPolicies.bin"
 	builder := flatbuffers.NewBuilder(1024)
-	javaPolicy := createDenyByRuntimePolicy(builder, "java")
+	javaPolicy := createDenyByRuntimePolicy(builder, "jvm")
 	pythonPolicy := createDenyByRuntimePolicy(builder, "python")
 	goPolicy := createDenyByRuntimePolicy(builder, "go")
+	policies := schema.PoliciesCreate(builder, []flatbuffers.UOffsetT{javaPolicy, pythonPolicy, goPolicy})
 
-	buffer := schema.PoliciesCreate(builder, []flatbuffers.UOffsetT{javaPolicy, pythonPolicy, goPolicy})
-
+	builder.Finish(policies)
+	buffer := builder.FinishedBytes()
 	writeBufferToFile(buffer, fileName)
 	return fileName
 }
@@ -88,7 +92,10 @@ func CreateDeepPolicy() string {
 	fileName := "DeepPolicy.bin"
 	builder := flatbuffers.NewBuilder(1024)
 	deepPolicy := createDenyByMultipleEvaluatorsPolicy(builder, "ruby")
-	buffer := schema.PoliciesCreate(builder, []flatbuffers.UOffsetT{deepPolicy})
+	policies := schema.PoliciesCreate(builder, []flatbuffers.UOffsetT{deepPolicy})
+
+	builder.Finish(policies)
+	buffer := builder.FinishedBytes()
 	writeBufferToFile(buffer, fileName)
 	return fileName
 }
@@ -98,7 +105,10 @@ func createFlatPolicyNoEvaluators() string {
 	builder := flatbuffers.NewBuilder(1024)
 	action := schema.ActionCreate(builder, wls.ActionIdINJECT_ALLOW, "These actions will execute without executing any evaluators", []string{"value_1", "value_2", "value_3", "value_4", "value_5"})
 	policy := schema.PolicyCreate(builder, "AllowAllPolicy", 0, []flatbuffers.UOffsetT{action})
-	buffer := schema.PoliciesCreate(builder, []flatbuffers.UOffsetT{policy})
+	policies := schema.PoliciesCreate(builder, []flatbuffers.UOffsetT{policy})
+
+	builder.Finish(policies)
+	buffer := builder.FinishedBytes()
 	writeBufferToFile(buffer, fileName)
 	return fileName
 }
@@ -107,7 +117,10 @@ func createEmptyPolicies() string {
 	fileName := "EmptyPolicies.bin"
 	builder := flatbuffers.NewBuilder(1024)
 	policy := schema.PolicyCreate(builder, "EmptyPolicy", 0, []flatbuffers.UOffsetT{})
-	buffer := schema.PoliciesCreate(builder, []flatbuffers.UOffsetT{policy})
+	policies := schema.PoliciesCreate(builder, []flatbuffers.UOffsetT{policy})
+
+	builder.Finish(policies)
+	buffer := builder.FinishedBytes()
 	writeBufferToFile(buffer, fileName)
 	return fileName
 }
@@ -117,7 +130,10 @@ func createFlatPolicyNoActions() string {
 	builder := flatbuffers.NewBuilder(1024)
 	node := createStrEvaluatorNode(builder, wls.StringEvaluatorsRUNTIME_LANGUAGE, "some runtime", wls.CmpTypeSTRCMP_EXACT, "Validate runtime is some runtime")
 	policy := schema.PolicyCreate(builder, "PolicyWithoutActions", node, []flatbuffers.UOffsetT{})
-	buffer := schema.PoliciesCreate(builder, []flatbuffers.UOffsetT{policy})
+	policies := schema.PoliciesCreate(builder, []flatbuffers.UOffsetT{policy})
+
+	builder.Finish(policies)
+	buffer := builder.FinishedBytes()
 	writeBufferToFile(buffer, fileName)
 	return fileName
 }
@@ -126,7 +142,10 @@ func createZeropPolicies() string {
 	fileName := "ZeropPolicies.bin"
 	builder := flatbuffers.NewBuilder(1024)
 	policy := schema.PolicyCreate(builder, "EmptyPolicy", 0, []flatbuffers.UOffsetT{})
-	buffer := schema.PoliciesCreate(builder, []flatbuffers.UOffsetT{policy})
+	policies := schema.PoliciesCreate(builder, []flatbuffers.UOffsetT{policy})
+
+	builder.Finish(policies)
+	buffer := builder.FinishedBytes()
 	writeBufferToFile(buffer, fileName)
 	return fileName
 }

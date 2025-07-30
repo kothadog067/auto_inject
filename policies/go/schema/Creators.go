@@ -74,11 +74,9 @@ func PolicyCreate(builder *flatbuffers.Builder, description string, rulesRoot fl
 	return wls.PolicyEnd(builder)
 }
 
-func PoliciesCreate(builder *flatbuffers.Builder, policies []flatbuffers.UOffsetT) []byte {
+func PoliciesCreate(builder *flatbuffers.Builder, policies []flatbuffers.UOffsetT) flatbuffers.UOffsetT {
 	policiesVector := builder.CreateVectorOfTables(policies)
 	wls.PoliciesStart(builder)
 	wls.PoliciesAddPolicies(builder, policiesVector)
-	fbPolicies := wls.PoliciesEnd(builder)
-	builder.Finish(fbPolicies)
-	return builder.FinishedBytes()
+	return wls.PoliciesEnd(builder)
 }

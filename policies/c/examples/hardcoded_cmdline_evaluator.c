@@ -10,8 +10,23 @@
 
 EvaluationResult allow_injection = DEFAULT_ALLOW_INJECTION; // Default to allowing injection
 
+const char* res_to_str(EvaluationResult res) {
+    switch (res) {
+        case RESULT_FALSE:
+        return "RESULT_FALSE";
+
+        case RESULT_TRUE:
+        return "RESULT_TRUE";
+
+        case RESULT_ABSTAIN:
+        return "RESULT_ABSTAIN";
+    }
+
+    return "<unknown>";
+}
+
 void set_allow_injection(EvaluationResult res) {
-    printf("allow_injection: '%s' -> '%s'\n", allow_injection == RESULT_TRUE ? "true" : allow_injection == RESULT_FALSE ? "false" : "dont-care", "true");
+    printf("allow_injection: '%s' -> '%s'\n", res_to_str(allow_injection), res_to_str(res));
     allow_injection = res;
 }
 
@@ -22,14 +37,10 @@ policies_errors ACTION_INJECT_DENY(
     size_t value_len,
     const char *description,
     int action_id) {
-    printf("Action: DENY\n");
-    printf("Description: '%s' (id: %d)\n", description, action_id);
-    printf("Result: %s\n",
-           res == RESULT_FALSE ? "false" :
-           res == RESULT_TRUE  ? "true"  : "dont-care");
+    printf("Action: DENY [%s][%s][%s]\n", description, dd_wls_ActionId_name((dd_wls_ActionId_enum_t)action_id), res_to_str(res));
 
     for (size_t ix = 0; ix < value_len; ++ix) {
-        printf("Value[%lu]: '%s'\n", ix, values[ix]);
+        printf("  -> Value[%lu]: '%s'\n", ix, values[ix]);
     }
 
     switch (res) {
@@ -37,10 +48,11 @@ policies_errors ACTION_INJECT_DENY(
             set_allow_injection(RESULT_FALSE);
             break;
         case RESULT_FALSE:
-            set_allow_injection(RESULT_TRUE);
+            // do nothing, it means we didn't really match
             break;
         case RESULT_ABSTAIN:
-            set_allow_injection(DEFAULT_ALLOW_INJECTION);
+            // do nothing!
+            // set_allow_injection(DEFAULT_ALLOW_INJECTION);
             break;
     }
     return DD_ESUCCESS;
@@ -53,8 +65,27 @@ policies_errors ACTION_INJECT_ALLOW(
     size_t value_len,
     const char *description,
     int action_id) {
-    printf("Action: ALLOW (executing DENY with !res)\n");
-    return ACTION_INJECT_DENY(res == RESULT_ABSTAIN ? RESULT_ABSTAIN : !res, values, value_len, description, action_id);
+    printf("Action: ALLOW [%s][%s][%s]\n", description, dd_wls_ActionId_name((dd_wls_ActionId_enum_t)action_id), res_to_str(res));
+
+    for (size_t ix = 0; ix < value_len; ++ix) {
+        printf("  -> Value[%lu]: '%s'\n", ix, values[ix]);
+    }
+
+
+    switch (res) {
+        case RESULT_TRUE:
+            set_allow_injection(RESULT_TRUE);
+            break;
+        case RESULT_FALSE:
+            // do nothing, it means we didn't really match
+            break;
+        case RESULT_ABSTAIN:
+            // do whatever the default says
+            set_allow_injection(DEFAULT_ALLOW_INJECTION);
+            break;
+    }
+
+    return DD_ESUCCESS;
 }
 
 
@@ -65,17 +96,12 @@ EvaluationResult EVALUATOR_RUNTIME_LANGUAGE(
     const char *ctx,
     const char *description,
     StringEvaluators eval_id) {
-    printf("Evaluator: Runtime Language\n");
-    if (policy && ctx && description) {
-        printf("Policy: '%s'\n", policy);
-        printf("Context: '%s'\n", ctx);
-        printf("Comparator: %d\n", cmp);
-        printf("Description: '%s' (id: %d)\n", description, eval_id);
-    }
-    
-    return default_string_evaluator(
+        EvaluationResult res = default_string_evaluator(
         policy, cmp, ctx, description, eval_id
     );
+    printf("Debug Evaluator: [%s](%s [%s] %s = %s)[%s]\n", dd_wls_StringEvaluators_name((dd_wls_StringEvaluators_enum_t) eval_id), policy, dd_wls_CmpTypeSTR_name((dd_wls_CmpTypeSTR_enum_t) cmp), ctx, res_to_str(res), description );
+    
+    return res;
 }
 
 static uint8_t *read_file_contents(const char *filepath, size_t *out_size) {
@@ -130,10 +156,11 @@ static uint8_t *read_file_contents(const char *filepath, size_t *out_size) {
 
 void init() {
     // Initialize policy evaluation context
-    if (eval_ctx_init() != DD_ESUCCESS) {
-        fprintf(stderr, "Failed to initialize evaluation context\n");
-        return;
+    int res = eval_ctx_init();
+    if (res != DD_ESUCCESS) {
+        eval_ctx_reset();
     }
+    set_allow_injection(DEFAULT_ALLOW_INJECTION);
     printf("Evaluation context initialized\n");
 
     // Register action handlers
@@ -144,7 +171,7 @@ void init() {
 policies_errors test_java_classes(const char *classname, uint8_t *buffer) {
     init();
     // Register evaluators and set parameters
-    REGISTER_STR_EVAL_PARAM(RUNTIME_LANGUAGE, EVALUATOR_RUNTIME_LANGUAGE, "java");
+    REGISTER_STR_EVAL_PARAM(RUNTIME_LANGUAGE, EVALUATOR_RUNTIME_LANGUAGE, "jvm");
     REGISTER_STR_EVAL_PARAM(RUNTIME_ENTRY_POINT_CLASS, EVALUATOR_RUNTIME_LANGUAGE, classname);
 
 
@@ -181,7 +208,7 @@ policies_errors test_any_bin(const char *filepath, const char *runtime, uint8_t 
 
 void print_test_end() {
     printf("Allow injection: %s\n", allow_injection == RESULT_TRUE ? "true" : allow_injection == RESULT_FALSE ? "false" : "dont-care");
-    printf("Test completed successfully\n");
+    printf("Evaluation completed\n");
     printf("--------------------------------------------------\n");
 }
 
@@ -207,6 +234,7 @@ void tests_python_entry(uint8_t *buffer) {
     const char *test_files[] = {
         "/bin/ls",
         "/usr/bin/python3",
+        "/usr/bin/gunicorn",
         "/usr/bin/java",
         NULL
     };
@@ -225,9 +253,10 @@ void tests_any_bin(uint8_t *buffer) {
         const char *path;
         const char *runtime;
     } test_cases[] = {
-        {"/bin/ls", "binary"},
-        {"/usr/bin/python3", "python"},
-        {"/usr/bin/java", "java"},
+        {"/bin/ls", "cpp"},
+        {"/sbin/some_java_entry_file", "jvm"}, // although we're not doing java entryfile
+        {"/usr/bin/some_unlisted_python_entry_file", "python"},
+        {"/usr/bin/should_be_denied_ruby_entry", "ruby"},
         {NULL, NULL}
     };
 
