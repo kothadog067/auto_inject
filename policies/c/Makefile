@@ -4,7 +4,7 @@ EXAMPLES_DIR := $(PREFIX)/examples
 TEST_FILES := $(EXAMPLES_DIR)/test.c
 
 SOURCES := $(filter-out $(TEST_FILES), $(wildcard $(PREFIX)/src/*.c))
-EXAMPLES := basic-debugger basic-reader hardcoded-header-reader mmap-reader
+EXAMPLES := basic-debugger basic-reader hardcoded-header-reader mmap-reader hardcoded_cmdline_evaluator
 FILES_TO_CLEAN += $(OBJS) $(SCHEMA_OUTPUT_DIR) lib/ $(addprefix $(EXAMPLES_DIR)/, $(EXAMPLES))
 FILES_TO_FORMAT += $(shell find . -type f \( -name "*.c" -o -name "*.h" \) )
 LIB_SRC += $(SOURCES)
