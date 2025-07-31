@@ -1,0 +1,4 @@
+---
+features:
+  - |
+    Introduce sigaction override in preparation for crash tracking
