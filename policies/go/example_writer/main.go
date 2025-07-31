@@ -65,7 +65,7 @@ func createDenyByMultipleEvaluatorsPolicy(builder *flatbuffers.Builder, runtime 
 func createFlatPolicy() string {
 	fileName := "FlatPolicy.bin"
 	builder := flatbuffers.NewBuilder(1024)
-	javaPolicy := createDenyByRuntimePolicy(builder, "Java")
+	javaPolicy := createDenyByRuntimePolicy(builder, "java")
 	buffer := schema.PoliciesCreate(builder, []flatbuffers.UOffsetT{javaPolicy})
 	writeBufferToFile(buffer, fileName)
 	return fileName
@@ -74,9 +74,9 @@ func createFlatPolicy() string {
 func createMultipleFlatPolicies() string {
 	fileName := "MultipleFlatPolicies.bin"
 	builder := flatbuffers.NewBuilder(1024)
-	javaPolicy := createDenyByRuntimePolicy(builder, "Java")
-	pythonPolicy := createDenyByRuntimePolicy(builder, "Python")
-	goPolicy := createDenyByRuntimePolicy(builder, "GO")
+	javaPolicy := createDenyByRuntimePolicy(builder, "java")
+	pythonPolicy := createDenyByRuntimePolicy(builder, "python")
+	goPolicy := createDenyByRuntimePolicy(builder, "go")
 
 	buffer := schema.PoliciesCreate(builder, []flatbuffers.UOffsetT{javaPolicy, pythonPolicy, goPolicy})
 

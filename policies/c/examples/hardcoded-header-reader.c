@@ -72,7 +72,7 @@ int main() {
     printf("Evaluation context initialized\n");
 
     // Register evaluators and set parameters
-    REGISTER_STR_EVAL_PARAM(RUNTIME_LANGUAGE, EVALUATOR_RUNTIME_LANGUAGE, "java");
+    REGISTER_STR_EVAL_PARAM(RUNTIME_LANGUAGE, EVALUATOR_RUNTIME_LANGUAGE, "jvm");
     eval_ctx_set_str_eval_param(PROCESS_EXE_PATH, "/some/path/to/runtime");
 
     // Register action handlers

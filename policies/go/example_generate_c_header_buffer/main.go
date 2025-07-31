@@ -68,9 +68,9 @@ func createFlatPolicies() {
 	fileName := "buffer"
 	outDir := "out/"
 	builder := flatbuffers.NewBuilder(1024)
-	javaPolicy := createDenyByRuntimePolicy(builder, "Java")
-	pythonPolicy := createDenyByRuntimePolicy(builder, "Python")
-	goPolicy := createDenyByRuntimePolicy(builder, "GO")
+	javaPolicy := createDenyByRuntimePolicy(builder, "jvm")
+	pythonPolicy := createDenyByRuntimePolicy(builder, "python")
+	goPolicy := createDenyByRuntimePolicy(builder, "go")
 
 	buffer := schema.PoliciesCreate(builder, []flatbuffers.UOffsetT{javaPolicy, pythonPolicy, goPolicy})
 	header := generateCHeader("hardcoded_policies", buffer)
