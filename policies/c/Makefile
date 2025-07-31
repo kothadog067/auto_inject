@@ -61,7 +61,7 @@ $(EXAMPLES): %: $(SCHEMA_OUTPUT_DIR) $(OBJS)
 
 go-prerequisites:
 	@echo "[i] Checking prerequisites..."
-	make -C ../go/ examples
+	@make -C ../go/ examples
 	@command -v clang-format >/dev/null 2>&1 || { echo >&2 "clang-format is required but not installed. Aborting."; exit 1; }
 
 examples: go-prerequisites $(EXAMPLES)
