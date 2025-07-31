@@ -289,6 +289,7 @@ def test_restrict_exported_symbols(build_base):
             "_end",
             "_fini",
             "_init",
+            "sigaction",
         ]
     )
     assert symbols.issubset(expected_symbols)
