@@ -9,19 +9,19 @@ EXAMPLES := example_writer example_generate_c_header_buffer
 .PHONE=generate-schema-headers run-writer-example clean
 
 generate-schema-headers:
-	@echo "Generating Go schema..."
-	flatc -g -o $(SCHEMA_OUTPUT_DIR) $(SCHEMA_DIR)/*.fbs
+	@echo "[i] Generating Go schema..."
+	@flatc -g -o $(SCHEMA_OUTPUT_DIR) $(SCHEMA_DIR)/*.fbs
 
-example_writer: generate-schema-headers
-	@echo "Running $@..."
-	@cd $@ ; go run ./main.go ; cd -
-
-example_generate_c_header_buffer: generate-schema-headers
-	@echo "Running $@..."
-	@cd $@ ; go run ./main.go ; cd -
+$(EXAMPLES): generate-schema-headers
+	@echo "[i] Running $@..."
+	@cd $@ && go run ./main.go
 
 examples: $(EXAMPLES)
 
 clean:
-	rm -rf $(SCHEMA_OUTPUT_DIR)/dd/
+	@echo "[i] Cleaning up GO artifacts"
+	@rm -rf $(SCHEMA_OUTPUT_DIR)/dd/
 	@rm -rf $(addsuffix /out,$(EXAMPLES))
+
+all:
+	@echo "[i] Nothing to do for GO for now..."
