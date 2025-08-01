@@ -70,7 +70,7 @@ ARG CURL_CONFIGURE_FLAGS="--disable-shared --enable-static \
 ARG CURL_CFLAGS="-std=c99 -fPIC -O0"
 WORKDIR /tmp
 RUN wget $CURL_DOWNLOAD_URL
-RUN tar -xvf $CURL_TARBALL
+RUN tar -xf $CURL_TARBALL
 
 RUN cd $CURL_SRC_FILE && ./configure $CURL_CONFIGURE_FLAGS CFLAGS="$CURL_CFLAGS" && \
 	make -j$(nproc) && \
@@ -85,7 +85,7 @@ ENV LIBS_BASE_PATH="/usr/lib/"
 ## Add mjson
 ARG MJSON_CFLAGS="-std=c99 -fPIC -O0 -include alloca.h -fvisibility=hidden"
 RUN wget https://github.com/cesanta/mjson/archive/refs/tags/${LIBMJSON_VER}.tar.gz
-RUN tar -xvf ${LIBMJSON_VER}.tar.gz
+RUN tar -xf ${LIBMJSON_VER}.tar.gz
 RUN cd mjson-${LIBMJSON_VER}/src \
 	&& gcc -c mjson.c -o mjson.o ${MJSON_CFLAGS} \
 	&& ar rcs libmjson.a mjson.o \
@@ -102,7 +102,7 @@ ARG UTIL_LINUX_CONFIGURE_FLAGS="--enable-static --disable-shared \
 ARG UTIL_LINUX_CFLAGS="-std=c99 -fPIC -O0 -fvisibility=hidden"
 WORKDIR /tmp
 RUN wget $UTIL_LINUX_DOWNLOAD_URL
-RUN tar -xvf $UTIL_LINUX_TARBALL
+RUN tar -xf $UTIL_LINUX_TARBALL
 RUN cd $UTIL_LINUX_SRC_FILE && ./configure $UTIL_LINUX_CONFIGURE_FLAGS CFLAGS="$UTIL_LINUX_CFLAGS" && \
 	sed -i '/#define HAVE_LIBPTHREAD 1/d' config.h && \
 	make -j$(nproc) && \
