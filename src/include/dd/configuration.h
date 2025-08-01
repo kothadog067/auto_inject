@@ -77,4 +77,4 @@ bool config_new_injection_mode();
  *
  * @return true if the log level is debug or higher, false otherwise.
  */
-bool config_is_debug();
+bool config_is_debug(void);
