@@ -189,6 +189,6 @@ log_level config_log_level() {
   return cfg.log_level;
 }
 
-bool config_is_debug() {
+bool config_is_debug(void) {
   return cfg.log_level >= LOG_DEBUG;
 }
