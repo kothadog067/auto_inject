@@ -16,6 +16,7 @@ typedef struct policies {
 } policies_state;
 
 policies_state state = {
+    .buffer = NULL,
     .injection_allowed = RESULT_ABSTAIN,  // default to dont-care
 };
 
