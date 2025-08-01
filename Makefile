@@ -17,10 +17,10 @@ build: build-container build-c build-go
 shell:
 	DOCKER_EXTRA_OPTS=-i; $(DOCKER_RUN_I) sh
 
-test-c: build-container
+test-c:
 	$(DOCKER_RUN) make -C src test
 
-test-go: build-container
+test-go:
 	$(DOCKER_RUN) make -C preload_go test
 
 test: test-c test-go
