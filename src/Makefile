@@ -32,6 +32,17 @@ LOG_SYSLOG_IDENT ?= datadog_preload_hook
 # C_BUILD_OPTIONS allows passing extra options to the C compiler, such as installer path, version, and syslog identifier for use in the code.
 C_BUILD_OPTIONS := $(if $(C_BUILD_OPTIONS), $(C_BUILD_OPTIONS) , "-DINSTALL_PATH=\"$(INSTALL_PATH)\"" "-DINJECT_VERSION=\"$(INJECT_VERSION)\"" "-DLOG_SYSLOG_IDENT=\"$(LOG_SYSLOG_IDENT)\"")
 
+# Libraries
+# Policies library
+POLICIES_DIR := $(CURDIR)/../policies/c/
+CFLAGS +=  \
+	-I$(POLICIES_DIR)/include/ \
+	-I$(POLICIES_DIR)/include/generated
+
+LDFLAGS += \
+	-L$(POLICIES_DIR)/lib/ \
+	-lpolicies
+
 # 3rd party libraries
 # These libraries are already 'baked' into the build container so we just need to link against them
 LDFLAGS += \
@@ -81,10 +92,15 @@ TEST_BIN = ./test/test_bin
 CFLAGS_TEST += $(CFLAGS) \
 	-I./test/
 
-.PHONY: diagnostics all build test test_bin fmt fmt-check
+.PHONY: diagnostics all build test test_bin fmt fmt-check $(POLICIES_DIR)/lib/libpolicies.a
 
 all: build test 
 
+# Policies library target to be included in the build.
+$(POLICIES_DIR)/lib/libpolicies.a: 
+	@echo "[i] Building Policies library from: $(POLICIES_DIR)"
+	make clean -C $(POLICIES_DIR)
+	make -C $(POLICIES_DIR)
 
 diagnostics:
 	@echo "[i] INJECT_VERSION: $(INJECT_VERSION)"
@@ -97,7 +113,7 @@ diagnostics:
 	@gcc -c $(CFLAGS) $(LDFLAGS) $(C_BUILD_OPTIONS) $< -o $@
 
 # Build the Injector's shared object file
-build: $(INJECTOR_OBJ) diagnostics
+build: $(POLICIES_DIR)/lib/libpolicies.a $(INJECTOR_OBJ) diagnostics
 	@mkdir -p $(OUT_DIR)/
 	@echo -e "\n[i] compiling into $(SO_FILENAME): "
 	@gcc -shared -o $(SO_FILENAME) $(INJECTOR_ENTRY) $(INJECTOR_OBJ) $(CFLAGS) $(LDFLAGS) $(C_BUILD_OPTIONS)

@@ -71,3 +71,10 @@ const char *config_injection_platform_str();
  * @return false
  */
 bool config_new_injection_mode();
+
+/**
+ * @brief returns true if the log level is set to debug or higher.
+ *
+ * @return true if the log level is debug or higher, false otherwise.
+ */
+bool config_is_debug(void);
