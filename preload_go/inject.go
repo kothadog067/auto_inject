@@ -1,3 +1,5 @@
+//go:build linux
+
 package preload_go
 
 import (
@@ -9,6 +11,8 @@ import (
 	"io"
 	"os"
 	"sync/atomic"
+
+	"github.com/datadog/preload_go/config"
 
 	"go.uber.org/zap"
 
@@ -23,7 +27,7 @@ import (
 	"github.com/datadog/preload_go/telemetry"
 )
 
-func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool, libcVersion string, language string, languageVersion string, runtimeID string) error {
+func InjectFromParentProcess(cfg config.InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool, libcVersion string, language string, languageVersion string, runtimeID string) error {
 	ppid := os.Getppid()
 	parentCmd, err := GetParentCmd(ppid)
 	if err != nil {
@@ -56,7 +60,7 @@ func InjectFromParentProcess(cfg InjectionConfig, logger *zap.Logger, outputWrit
 	}, cfg, logger, outputWritten, cmdlineLanguage)
 }
 
-func InjectCmd(process inject.Process, cfg InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool, cmdlineLanguage inject.CmdlineLanguage) error {
+func InjectCmd(process inject.Process, cfg config.InjectionConfig, logger *zap.Logger, outputWritten *atomic.Bool, cmdlineLanguage inject.CmdlineLanguage) error {
 	ctx := context.Background()
 	processOutputWriter := os.Stdout
 	if process.FileName == "" {

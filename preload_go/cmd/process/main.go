@@ -1,3 +1,5 @@
+//go:build linux
+
 package main
 
 import (
@@ -6,6 +8,8 @@ import (
 	"os"
 	"sync/atomic"
 	"time"
+
+	"github.com/datadog/preload_go/config"
 
 	"go.uber.org/zap"
 
@@ -76,7 +80,7 @@ func main() {
 		setupExitTimeout(outputWritten, processMaxRunTime)
 	}
 
-	cfg := preload_go.GetConfig("/etc/datadog-agent/inject/host_config.yaml")
+	cfg := config.GetConfig("/etc/datadog-agent/inject/host_config.yaml")
 
 	// if the debug, output paths or ignored processes environment variables are set (most likely
 	// because we are running inside a docker container), override what's in the config.
@@ -88,7 +92,7 @@ func main() {
 	if val, ok := os.LookupEnv(outputPaths); ok {
 		cfg.OutputPaths = []string{val}
 	}
-	logger, err := preload_go.ConfigureLogger(cfg)
+	logger, err := config.ConfigureLogger(cfg)
 	if err != nil {
 		// logger isn't set up yet, just kill the process
 		fmt.Fprintf(os.Stderr, "invalid logger config; exiting: %+v", err)

@@ -1,3 +1,5 @@
+//go:build !windows
+
 package preload_go
 
 import (

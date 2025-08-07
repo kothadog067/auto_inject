@@ -84,6 +84,21 @@ build-library:
       - $ARCH/preload_go/process
       - $ARCH/preload_go/auto_inject_runc
 
+build-telemetry-forwarder-windows:
+  stage: build
+  needs: [calculate-version, build-ci-image]
+  image: $CI_DOCKER_IMAGE_BASE/rpm-x64:$DOCKERFILE_HASH
+  tags: ["arch:amd64"]
+  variables:
+    FF_KUBERNETES_HONOR_ENTRYPOINT: 1
+  script:
+    - export INJECT_VERSION=$(<version)
+    - GOOS=windows GOARCH=amd64 EXE_SUFFIX=.exe make build-forwarder
+    - cp preload_go/bin/telemetry_forwarder.exe .
+  artifacts:
+    paths:
+      - telemetry_forwarder.exe
+
 package-oci:
   needs:
     - build-library

@@ -1,3 +1,5 @@
+//go:build linux
+
 package main
 
 import (
@@ -6,10 +8,11 @@ import (
 	"os"
 	"strings"
 
+	"github.com/datadog/preload_go/config"
+
 	"github.com/opencontainers/runtime-spec/specs-go"
 	"go.uber.org/zap"
 
-	"github.com/datadog/preload_go"
 	"github.com/datadog/preload_go/docker"
 	"github.com/datadog/preload_go/processor"
 )
@@ -38,8 +41,8 @@ func main() {
 		return
 	}
 
-	cfg := preload_go.GetConfig("/etc/datadog-agent/inject/docker_config.yaml")
-	logger, err := preload_go.ConfigureLogger(cfg)
+	cfg := config.GetConfig("/etc/datadog-agent/inject/docker_config.yaml")
+	logger, err := config.ConfigureLogger(cfg)
 	if err != nil {
 		// logger isn't set up yet, just kill the process
 		fmt.Fprintf(os.Stderr, "invalid logger config; exiting: %+v", err)

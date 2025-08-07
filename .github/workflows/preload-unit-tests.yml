@@ -41,6 +41,20 @@ jobs:
           go-version: "1.24.4"
       - name: Run Go unit tests
         run: make test-go
+  go-unit-tests-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v3
+        with:
+          repository: "DataDog/auto_inject"
+      - name: Setup Go
+        uses: actions/setup-go@v3
+        with:
+          go-version: "1.24.4"
+      - name: Run Go unit tests
+        shell: pwsh
+        run: |
+          make test-go IN_DOCKER=true
   c-unit-tests:
     runs-on: ubuntu-latest
     steps:

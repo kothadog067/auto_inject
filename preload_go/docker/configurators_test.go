@@ -1,13 +1,16 @@
+//go:build linux
+
 package docker
 
 import (
 	"testing"
 
+	"github.com/datadog/preload_go/config"
+
 	"github.com/opencontainers/runtime-spec/specs-go"
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/zap"
 
-	"github.com/datadog/preload_go"
 	"github.com/datadog/preload_go/common"
 )
 
@@ -68,7 +71,7 @@ func TestDefaultConfigurator_addInjectionToContainer(t *testing.T) {
 	tmpDir := t.TempDir()
 	common.DatadogInstallerBase = tmpDir
 	dc := DefaultConfigurator{
-		Cfg:    preload_go.InjectionConfig{},
+		Cfg:    config.InjectionConfig{},
 		Logger: zap.NewNop(),
 	}
 	commonEnvs := []string{"DD_INJECT_SENDER_TYPE=docker", "DD_APM_INSTRUMENTATION_DEBUG=false", "DD_APM_INSTRUMENTATION_OUTPUT_PATHS="}

@@ -1,3 +1,5 @@
+//go:build linux
+
 package docker
 
 import (
@@ -6,12 +8,13 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/datadog/preload_go/config"
+
 	"github.com/opencontainers/runtime-spec/specs-go"
 	"github.com/stretchr/testify/assert"
 
 	"go.uber.org/zap"
 
-	"github.com/datadog/preload_go"
 	"github.com/datadog/preload_go/common"
 )
 
@@ -19,7 +22,7 @@ func TestProcessor_Process(t *testing.T) {
 	tmpDir := t.TempDir()
 	common.DatadogInstallerBase = tmpDir
 
-	cfg := preload_go.GetConfig("")
+	cfg := config.GetConfig("")
 	logger := zap.NewNop()
 	p := Processor{
 		Logger: logger,

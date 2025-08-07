@@ -143,6 +143,7 @@ FROM {build_inject.image} AS base
 
 
 COPY  --from=base /auto_inject/preload_go/bin/process /opt/datadog/apm/inject/process
+COPY  --from=base /auto_inject/preload_go/bin/telemetry_forwarder /opt/datadog/apm/inject/telemetry_forwarder
 COPY  --from=base /auto_inject/src/launcher.preload.so /opt/datadog/apm/inject/launcher.preload.so
 RUN echo "/opt/datadog/apm/inject/launcher.preload.so" >> /etc/ld.so.preload
 """

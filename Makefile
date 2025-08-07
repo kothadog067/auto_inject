@@ -12,6 +12,9 @@ build-c:
 build-go:
 	$(DOCKER_RUN) make -C preload_go build
 
+build-forwarder:
+	$(DOCKER_RUN) make -C preload_go build-forwarder
+
 build: build-container build-c build-go
 
 shell:

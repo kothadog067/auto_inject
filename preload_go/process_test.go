@@ -1,3 +1,5 @@
+//go:build linux
+
 package preload_go
 
 import (

@@ -6,10 +6,14 @@ GO_BUILD_OPTIONS := -ldflags="-X 'github.com/datadog/preload_go/common.BaseApmPa
 
 .PHONY: build generate vet test clean fmt fmt-check install update
 
-build: generate
+build: generate build-forwarder
 	mkdir -p bin
 	CGO_ENABLED=0 go build $(GO_BUILD_OPTIONS) -o bin/process ./cmd/process
 	CGO_ENABLED=0 go build $(GO_BUILD_OPTIONS) -o bin/auto_inject_runc ./cmd/auto_inject_runc
+
+build-forwarder:
+	mkdir -p bin
+	CGO_ENABLED=0 go build $(GO_BUILD_OPTIONS) -o bin/telemetry_forwarder$(EXE_SUFFIX) ./cmd/telemetry_forwarder
 
 test:
 	go test ./... -cover

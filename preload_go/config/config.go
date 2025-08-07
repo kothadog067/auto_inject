@@ -1,4 +1,4 @@
-package preload_go
+package config
 
 import (
 	"errors"
@@ -17,7 +17,7 @@ type InjectionConfig struct {
 	Env         string   `yaml:"env"`
 }
 
-func getDefaultConfig() InjectionConfig {
+func GetDefaultConfig() InjectionConfig {
 	return InjectionConfig{
 		LogLevel:    "off",
 		OutputPaths: []string{"stderr"},
@@ -26,7 +26,7 @@ func getDefaultConfig() InjectionConfig {
 }
 
 func GetConfig(path string) InjectionConfig {
-	cfg := getDefaultConfig()
+	cfg := GetDefaultConfig()
 	f, err := os.Open(path)
 	if err != nil {
 		if !errors.Is(err, os.ErrNotExist) {

@@ -242,7 +242,7 @@ def test_no_process_binary(build_base):
             "rm /opt/datadog/apm/inject/process && ls /opt/datadog/apm/inject/",
         ],
     )
-    assert logs == "launcher.preload.so\n"
+    assert logs == "launcher.preload.so\ntelemetry_forwarder\n"
 
 
 def test_bad_process_binary(build_base):
@@ -257,7 +257,7 @@ def test_bad_process_binary(build_base):
             "rm /opt/datadog/apm/inject/process && touch /opt/datadog/apm/inject/process && ls /opt/datadog/apm/inject/",
         ],
     )
-    assert logs == "launcher.preload.so\nprocess\n"
+    assert logs == "launcher.preload.so\nprocess\ntelemetry_forwarder\n"
 
 
 @pytest.mark.parametrize(

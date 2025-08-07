@@ -1,9 +1,6 @@
 import pytest
 
-
-@pytest.mark.parametrize(
-    "test",
-    [
+test_cases =  [
         {
             "name": "abort_metric",
             "stdin": """{
@@ -94,10 +91,14 @@ import pytest
                 },
             ],
         },
-    ],
+    ]
+
+@pytest.mark.parametrize(
+    "test",
+    test_cases,
     ids=lambda test: test["name"],
 )
-def test_injection(
+def test_process(
     build_library_image,
     library_dockerfile,
     test_agent,
@@ -108,11 +109,37 @@ def test_injection(
     env += ["DD_APM_RECEIVER_SOCKET=/var/run/datadog/apm.socket"]
 
     # Run the command and capture the output
-    logs, _ = build_library_image.run(
+    logs, err = build_library_image.run(
         ["/opt/datadog/apm/inject/process", "library_entrypoint", test["stdin"]],
         env=env,
     )
     assert logs == ""
+
+    if "expected_apm_metrics" in test:
+        assert_apm_telemetry(test["expected_apm_metrics"])
+
+@pytest.mark.parametrize(
+    "test",
+    test_cases,
+    ids=lambda test: test["name"],
+)
+def test_forwarder(
+    build_library_image,
+    library_dockerfile,
+    test_agent,
+    assert_apm_telemetry,
+    test,
+):
+    env = test.get("input_env", [])
+    env += ["DD_APM_RECEIVER_SOCKET=/var/run/datadog/apm.socket"]
+
+    # Run the command and capture the output
+    logs, err = build_library_image.run(
+        ["/opt/datadog/apm/inject/telemetry_forwarder", "library_entrypoint", test["stdin"]],
+        env=env,
+    )
+    assert logs == ""
+    assert err == ""
 
     if "expected_apm_metrics" in test:
         assert_apm_telemetry(test["expected_apm_metrics"])

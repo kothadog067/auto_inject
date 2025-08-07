@@ -1,3 +1,5 @@
+//go:build linux
+
 package docker
 
 import (
@@ -7,10 +9,11 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/datadog/preload_go/config"
+
 	"github.com/opencontainers/runtime-spec/specs-go"
 	"go.uber.org/zap"
 
-	"github.com/datadog/preload_go"
 	"github.com/datadog/preload_go/common"
 	"github.com/datadog/preload_go/telemetry"
 )
@@ -43,7 +46,7 @@ var (
 )
 
 type DefaultConfigurator struct {
-	Cfg    preload_go.InjectionConfig
+	Cfg    config.InjectionConfig
 	Logger *zap.Logger
 }
 
