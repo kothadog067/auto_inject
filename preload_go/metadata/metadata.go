@@ -1,6 +1,7 @@
 package metadata
 
 import (
+	"os"
 	"time"
 
 	"github.com/google/uuid"
@@ -89,6 +90,10 @@ func NewInjectionMetadata(pid int32) *InjectionMetadata {
 }
 
 func NewForwarderMetadata(pid int32, componentName string, componentVersion string) *InjectionMetadata {
+	// If there is not a pid in the message from the SDK, we should use a parent pid.
+	if pid == 0 {
+		pid = int32(os.Getppid())
+	}
 	return newMetadata(pid, componentName, componentVersion)
 }
 

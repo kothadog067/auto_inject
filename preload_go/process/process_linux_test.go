@@ -11,7 +11,7 @@ import (
 )
 
 func TestNewProcess(t *testing.T) {
-	cmd := exec.Command("bash", "-c", "sleep 0 && echo --password secret --auth_token abc123")
+	cmd := exec.Command("bash", "-c", "sleep 10 && echo --password secret --auth_token abc123")
 	// let us manage the process group
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	err := cmd.Start()
@@ -25,5 +25,5 @@ func TestNewProcess(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, pi)
 	require.Equal(t, int32(cmd.Process.Pid), pi.Pid)
-	require.Equal(t, "bash -c sleep 0 && echo --password ******** --auth_token ********", pi.CommandLine)
+	require.Equal(t, "bash -c sleep 10 && echo --password ******** --auth_token ********", pi.CommandLine)
 }
