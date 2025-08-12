@@ -1,0 +1,9 @@
+---
+features:
+  - |
+    Add command line length limiting to the process module. Command lines captured by 
+    NewProcessInfo are now automatically truncated to a maximum of 255 characters to 
+    ensure compatibility with downstream systems and prevent oversized data transmission.
+    When a command line exceeds 255 characters, it is truncated to 252 characters with 
+    "..." appended to clearly indicate that truncation occurred. This preserves the most 
+    important part of the command line while maintaining a consistent length limit.
