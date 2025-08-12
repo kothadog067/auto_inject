@@ -28,6 +28,7 @@ func NewProcessInfo(pid int32) (*ProcessInfo, error) {
 		return nil, fmt.Errorf("failed to get command line for pid %d: %w", pid, err)
 	}
 	commandLine = ScrubCommandLine(commandLine)
+	commandLine = TruncateCommandLine(commandLine)
 
 	createTimeMillis, err := p.CreateTime()
 	if err != nil {
@@ -39,4 +40,19 @@ func NewProcessInfo(pid int32) (*ProcessInfo, error) {
 		CommandLine:      commandLine,
 		CreateTimeMillis: createTimeMillis,
 	}, nil
+}
+
+// TruncateCommandLine truncates the command line to a maximum of 255 characters.
+// If the command line is longer than 255 characters, it truncates to 252 characters
+// and appends "..." as the last 3 characters.
+func TruncateCommandLine(cmdline string) string {
+	const maxLength = 255
+	const ellipsis = "..."
+
+	if len(cmdline) <= maxLength {
+		return cmdline
+	}
+
+	truncateLength := maxLength - len(ellipsis)
+	return cmdline[:truncateLength] + ellipsis
 }
