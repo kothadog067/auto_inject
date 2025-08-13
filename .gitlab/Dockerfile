@@ -120,3 +120,7 @@ RUN cp -r ~/flatcc/include/flatcc /usr/include/
 
 # Add flatbuffers
 RUN apk add flatbuffers flatbuffers-dev
+
+# Add gcovr
+RUN apk add gcovr
+

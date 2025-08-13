@@ -1,4 +1,5 @@
 #pragma once
+#include <flatcc/flatcc_flatbuffers.h>
 
 /**
  * @brief These are flatbuffers helpers as advised by the flatbuffers

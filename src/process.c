@@ -4,13 +4,14 @@
 #include <dd/log.h>
 #include <dd/proc_pid_maps.h>
 #include <dd/process.h>
+#include <dd/workload_selection.h>
 #include "process.h"
 
 #define PROC_FS_EXE "/proc/self/exe"
 
 char main_exec_path[PATH_MAX];
 
-#include <evaluator_default.h>
+#include <dd/policies/evaluator_default.h>
 
 #include <libgen.h>
 #include <linux/limits.h>
@@ -42,10 +43,70 @@ static result_t process_populate_main_exec_path() {
   return result_ok;
 }
 args_t process_args = {.init = false};
+char main_exec_path[PATH_MAX] = {0};  // main executable path, e.g. "/usr/bin/myapp"
+char main_exec[PATH_MAX] = {0};       // main executable name, e.g. "myapp"
+
+result_t populate_main_exec_path() {
+  // Read the executable path
+  ssize_t len = readlink(PROC_FS_EXE, main_exec_path, sizeof(main_exec_path) - 1);
+  if (len == -1) {
+    result_t err = error_from_errno();
+    // TODO: implement a solution that does not rely solely on procfs (as it might be
+    // inaccessible/absent)
+    DD_LOG_ERROR("could not read " PROC_FS_EXE);
+    return err;
+  } else if (len == 0) {
+    return error_msg("the path of the current executable is of length zero");
+  }
+  main_exec_path[len] = '\0';
+
+  char *base = basename(main_exec_path);
+  if (!base) {
+    return error_msg("failed to get basename");
+  }
+  strncpy(main_exec, base, sizeof(main_exec) - 1);
+  main_exec[sizeof(main_exec) - 1] = '\0';
+  return result_ok;
+}
+
+const char *process_exe_path() {
+  if (main_exec_path[0] == '\0') {
+    result_t res = populate_main_exec_path();
+    if (is_error(res)) {
+      DD_LOG_ERROR(
+          "error while populating main executable path: %s", res.msg ? res.msg : "error is missing"
+      );
+      return NULL;
+    }
+  }
+  return main_exec_path;
+}
+
+const char *process_exe() {
+  if (main_exec_path[0] == '\0') {
+    result_t res = populate_main_exec_path();
+    if (is_error(res)) {
+      DD_LOG_ERROR(
+          "error while populating main executable path: %s", res.msg ? res.msg : "error is missing"
+      );
+      return NULL;
+    }
+  }
+  return main_exec;
+}
+
+static void update_policies() {
+  wls_set_process_exe(process_exe());
+  wls_set_process_exe_full_path(process_exe_path());
+  wls_set_process_argv(
+      ""
+  );  // the value is ignored, but we need to set it to ensure the evaluator is registered
+}
 
 result_t process_init() {
   environ_bkp = environ;
   process_populate_main_exec_path();
+  update_policies();
   return result_ok;
 }
 
@@ -156,4 +217,22 @@ bool is_environ_original_envp(void) {
     return (uintptr_t)environ_bkp >= stack.low && (uintptr_t)environ_bkp <= stack.high;
   }
   return false;
+}
+
+plcs_evaluation_result process_argv_evaluator(
+    const char *policy,
+    const plcs_string_comparator cmp,
+    const char *ctx __attribute__((unused)),
+    const char *description __attribute__((unused)),
+    plcs_string_evaluators eval_id __attribute__((unused))
+) {
+  for (size_t i = 0; i < (size_t)process_args.argc; i++) {
+    plcs_evaluation_result res =
+        plcs_default_string_evaluator(policy, cmp, process_args.argv[i], description, eval_id);
+    if (res == EVAL_RESULT_TRUE) {
+      return res;
+    }
+  }
+
+  return EVAL_RESULT_FALSE;  // if we reach here, no match was found
 }

@@ -13,7 +13,8 @@ enum CmpTypeNUM : byte {
   CMP_GT,
   CMP_GTE,
   CMP_LT,
-  CMP_LTE
+  CMP_LTE,
+  CMP_COUNT
 }
 
 /// These are the supported comparison operators for String evaluators:
@@ -25,7 +26,8 @@ enum CmpTypeSTR : byte {
   CMP_PREFIX,
   CMP_SUFFIX,
   CMP_CONTAINS,
-  CMP_EXACT
+  CMP_EXACT,
+  CMP_COUNT
 }
 
 /// EvaluatorType is a union of all the evaluators supported by the policy engine.

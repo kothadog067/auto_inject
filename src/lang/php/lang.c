@@ -88,8 +88,7 @@ static const char *php_os_dir() {
 }
 
 // This function is used to get the environment variables to inject the PHP SDK.
-STATIC_UNLESS_TESTS env_t *
-php_inject_envs(arena_t *arena, const char *lang_version, const char *package_path) {
+env_t *php_inject_envs(arena_t *arena, const char *lang_version, const char *package_path) {
   if (!arena || !lang_version || !package_path) {
     return NULL;
   }

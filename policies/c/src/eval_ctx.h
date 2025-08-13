@@ -1,44 +1,48 @@
 #pragma once
 
-#include <action.h>
-#include <error_codes.h>
-#include <evaluator_types.h>
+#include <dd/policies/action.h>
+#include <dd/policies/error_codes.h>
+#include <dd/policies/eval_ctx.h>
+#include "wire/evaluator_types.h"
 
-typedef struct {
-  // Function pointer to the string evaluator function
-  string_evaluator_function_ptr function_ptr;
-  // The value to evaluate against, can be NULL if not set
+/**
+ * @brief String evaluator entry structure.
+ */
+typedef struct string_evaluator_entry {
+  /**< Function pointer to the string evaluator function */
+  plcs_string_evaluator_function_ptr function_ptr;
+  /**< The value to evaluate against, can be NULL if not set */
   const char *value;
-  // Error code if the evaluator is not registered or
-  // fails !NEEDS TO BE RESET EVERY EVALUATION!
-  policies_errors error;
+  /**< Error code if the evaluator is not registered or */
+  /**< fails !NEEDS TO BE RESET EVERY EVALUATION! */
+  plcs_errors error;
 } string_evaluator_entry;
 
-typedef struct {
-  // Function pointer to the numeric evaluator function
-  numeric_evaluator_function_ptr function_ptr;
-  // The value to evaluate against, can be NUM_NOT_SET if not set
+typedef struct numeric_evaluator_entry {
+  /**< Function pointer to the numeric evaluator function */
+  plcs_numeric_evaluator_function_ptr function_ptr;
+  /**< The value to evaluate against, can be NUM_NOT_SET if not set */
   long value;
-  // Error code if the evaluator is not registered or
-  // fails !NEEDS TO BE RESET EVERY EVALUATION!
-  policies_errors error;
+  /**< Error code if the evaluator is not registered or */
+  /**< fails !NEEDS TO BE RESET EVERY EVALUATION! */
+  plcs_errors error;
 } numeric_evaluator_entry;
 
-typedef struct {
-  // Function pointer to the unumeric evaluator function
-  unumeric_evaluator_function_ptr function_ptr;
-  // The value to evaluate against, can be UNUM_NOT_SET if not set
+typedef struct unumeric_evaluator_entry {
+  /**< Function pointer to the unumeric evaluator function */
+  plcs_unumeric_evaluator_function_ptr function_ptr;
+  /**< The value to evaluate against, can be UNUM_NOT_SET if not set */
   unsigned long value;
-  // Error code if the evaluator is not registered or
-  // fails !NEEDS TO BE RESET EVERY EVALUATION!
-  policies_errors error;
+  /**< Error code if the evaluator is not registered or */
+  /**< fails !NEEDS TO BE RESET EVERY EVALUATION! */
+  plcs_errors error;
 } unumeric_evaluator_entry;
 
-typedef struct {
-  // Function pointer to the action function
-  action_function_ptr function_ptr;
-  // Error code if the action is not registered or fails !NEEDS
-  policies_errors error;
+typedef struct action_entry {
+  /**< Function pointer to the action function */
+  plcs_action_function_ptr function_ptr;
+  /**< Error code if the action is not registered or fails !NEEDS */
+  plcs_errors error;
 } action_entry;
 
 /**
@@ -83,21 +87,55 @@ typedef struct {
  * set*.
  *
  */
-typedef struct eval_ctx {
-  // EVALUATORS
-  // (a simple map evaluator id (enum):func_ptr)
-  string_evaluator_entry string_evaluators[STR_EVAL_COUNT];
+typedef struct plcs_eval_ctx {
+  /**< EVALUATORS */
+  /**< (a simple map evaluator id (enum):func_ptr) */
+  string_evaluator_entry string_evaluators[STR_EVAL__COUNT];
 
-  // (a simple map evaluator id (enum):func_ptr)
-  numeric_evaluator_entry numeric_evaluators[NUM_EVAL_COUNT];
+  /**< (a simple map evaluator id (enum):func_ptr) */
+  numeric_evaluator_entry numeric_evaluators[NUM_EVAL__COUNT];
 
-  // (a simple map evaluator id (enum):func_ptr)
-  unumeric_evaluator_entry unumeric_evaluators[NUM_EVAL_COUNT];
+  /**< (a simple map evaluator id (enum):func_ptr) */
+  unumeric_evaluator_entry unumeric_evaluators[NUM_EVAL__COUNT];
 
-  // (a simple map action id (enum):func_ptr)
-  action_entry actions[ACTIONS_COUNT];
+  /**< (a simple map action id (enum):func_ptr) */
+  action_entry actions[ACTIONS__COUNT];
 
-  // TODO: consider implementing this as a stack to preserve history of errors
-  policies_errors error;
+  /**< TODO: consider implementing this as a stack to preserve history of errors */
+  plcs_errors error;
 
-} eval_ctx;
+} plcs_eval_ctx;
+
+/**
+ * @brief Used to set an error in the evaluation context
+ * @param error plcs_errors enum
+ */
+void plcs_eval_ctx_set_error(plcs_errors error);
+
+/**
+ * @brief Sets an error code for an action
+ * @param ix An action ID from plcs_actions enum
+ * @param error plcs_errors enum
+ */
+void plcs_eval_ctx_set_action_error(plcs_actions ix, plcs_errors error);
+
+/**
+ * @brief Sets an error code for a string evaluator
+ * @param ix A plcs_string_evaluators enum ID
+ * @param error plcs_errors enum
+ */
+void plcs_eval_ctx_set_str_eval_error(plcs_string_evaluators ix, plcs_errors error);
+
+/**
+ * @brief Sets an error code for a numeric evaluator
+ * @param id A plcs_numeric_evaluators enum ID
+ * @param error plcs_errors enum
+ */
+void plcs_eval_ctx_set_num_eval_error(plcs_numeric_evaluators id, plcs_errors error);
+
+/**
+ * @brief Sets an error code for an unsigned numeric evaluator
+ * @param ix A plcs_numeric_evaluators enum ID
+ * @param error plcs_errors enum
+ */
+void plcs_eval_ctx_set_unum_eval_error(plcs_numeric_evaluators ix, plcs_errors error);

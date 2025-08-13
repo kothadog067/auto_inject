@@ -1,9 +1,8 @@
 #pragma once
 
 #include <dd/inject.h>
+#include <dd/policies/policies.h>
 #include <dd/process.h>
-#include <evaluator.h>
-#include <evaluator_types.h>
 
 /**
  * @brief read_args reads argc/argv from a specified region and populates args.
@@ -15,10 +14,10 @@
  */
 result_t read_args(args_t *args, void **end_of_argv, int argc_max);
 
-EvaluationResult process_argv_evaluator(
+plcs_evaluation_result process_argv_evaluator(
     const char *policy,
-    const StringComparator cmp,
+    const plcs_string_comparator cmp,
     const char *ctx,
     const char *description __attribute__((unused)),
-    StringEvaluators eval_id __attribute__((unused))
+    plcs_string_evaluators eval_id __attribute__((unused))
 );

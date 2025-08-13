@@ -17,7 +17,7 @@ struct lang_php {
 
 UTEST_F_SETUP(lang_php) {
   SUPRESS_UNUSED_WARNING();
-  platform_init();
+  platform_init(0);
 }
 
 UTEST_F_TEARDOWN(lang_php) {

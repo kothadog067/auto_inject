@@ -18,7 +18,7 @@ INJECTOR_SRC = $(filter-out $(INJECTOR_ENTRY), $(wildcard ./*.c ./lang/*/*.c))
 INJECTOR_OBJ = $(patsubst %.c,%.o,$(INJECTOR_SRC))
 
 # Include headers and source files for formatting
-FILES_TO_FORMAT = $(wildcard ./*.c ./*.h ./include/*/*.h ./lang/*/*.c ./lang/*/*.h)
+FILES_TO_FORMAT = $(wildcard ./*.c ./*.h ./include/*/*.h ./lang/*/*.c ./lang/*/*.h ./test/*.c ./test/*.h)
 
 # Injector configuration
 # Injector version (passed through CI, defaults to unknown)
@@ -109,7 +109,7 @@ diagnostics:
 	@echo "[i] Output dir: $(OUT_DIR)"
 
 # Compile the any source files into object files
-%.o: %.c
+%.o: %.c $(wildcard ./include/*.h ./lang/*/*.h ./test/*.h)
 	@gcc -c $(CFLAGS) $(LDFLAGS) $(C_BUILD_OPTIONS) $< -o $@
 
 # Build the Injector's shared object file

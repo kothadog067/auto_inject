@@ -1,81 +1,88 @@
-#include <boolean_operation.h>
-#include <evaluation_result.h>
-#include <error_codes.h>
-#include <evaluator.h>
-#include <evaluator_default.h>
+#include <policy_reader.h>
 
-EvaluationResult evaluate_rules(dd_ns(NodeTypeWrapper_table_t) node);
+#include <dd/policies/error_codes.h>
+#include <dd/policies/evaluator_default.h>
+#include <dd/policies/policies.h>
 
-EvaluationResult evaluate_string(dd_ns(StrEvaluator_table_t) eval_str, const char *description) {
+#include "eval_ctx.h"
+#include "policy.h"
+#include "wire/action.h"
+#include "wire/boolean_operation.h"
+#include "wire/dd_types.h"
+#include "wire/evaluation_result.h"
+#include <stdio.h>
+plcs_evaluation_result evaluate_rules(dd_ns(NodeTypeWrapper_table_t) node);
+
+plcs_evaluation_result evaluate_string(dd_ns(StrEvaluator_table_t) eval_str, const char *description) {
   if (!eval_str) {
-    return RESULT_ABSTAIN;
+    return EVAL_RESULT_ABSTAIN;
   }
 
-  StringEvaluators eval_id = dd_ns(StrEvaluator_id)(eval_str);
+  plcs_string_evaluators eval_id = dd_ns(StrEvaluator_id)(eval_str);
 
-  const char *param = eval_ctx_get_string_param(eval_id);
+  const char *param = plcs_eval_ctx_get_string_param(eval_id);
 
-  string_evaluator_function_ptr eval = eval_ctx_get_string_evaluator(eval_id);
+  plcs_string_evaluator_function_ptr eval = plcs_eval_ctx_get_string_evaluator(eval_id);
   if (!eval) {
-    eval = default_string_evaluator;
+    eval = plcs_default_string_evaluator;
   }
 
   // parameter could potentially be NULL, so we check if there was an explicit error
-  if (eval_ctx_peek_last_error() == DD_ESUCCESS) {
+  if (plcs_eval_ctx_peek_last_error() == DD_ESUCCESS) {
     return eval(dd_ns(StrEvaluator_value)(eval_str), dd_ns(StrEvaluator_cmp)(eval_str), param, description, eval_id);
   }
 
-  return RESULT_ABSTAIN;
+  return EVAL_RESULT_ABSTAIN;
 }
 
-EvaluationResult evaluate_numeric(dd_ns(NumEvaluator_table_t) eval_num, const char *description) {
+plcs_evaluation_result evaluate_numeric(dd_ns(NumEvaluator_table_t) eval_num, const char *description) {
   if (!eval_num) {
-    return RESULT_ABSTAIN;
+    return EVAL_RESULT_ABSTAIN;
   }
 
-  NumericEvaluators eval_id = dd_ns(NumEvaluator_id)(eval_num);
+  plcs_numeric_evaluators eval_id = dd_ns(NumEvaluator_id)(eval_num);
 
-  const long param = eval_ctx_get_numeric_param(eval_id);
+  const long param = plcs_eval_ctx_get_numeric_param(eval_id);
 
-  numeric_evaluator_function_ptr eval = eval_ctx_get_numeric_evaluator(eval_id);
+  plcs_numeric_evaluator_function_ptr eval = plcs_eval_ctx_get_numeric_evaluator(eval_id);
   if (!eval) {
-    eval = default_numeric_evaluator;
+    eval = plcs_default_numeric_evaluator;
   }
 
   // parameter could potentially be NULL, so we check if there was an explicit error
-  if (eval_ctx_peek_last_error() == DD_ESUCCESS) {
+  if (plcs_eval_ctx_peek_last_error() == DD_ESUCCESS) {
     return eval(dd_ns(NumEvaluator_value)(eval_num), dd_ns(NumEvaluator_cmp)(eval_num), param, description, eval_id);
   }
 
-  return RESULT_ABSTAIN;
+  return EVAL_RESULT_ABSTAIN;
 }
 
-EvaluationResult evaluate_unumeric(dd_ns(UNumEvaluator_table_t) eval_unum, const char *description) {
+plcs_evaluation_result evaluate_unumeric(dd_ns(UNumEvaluator_table_t) eval_unum, const char *description) {
   if (!eval_unum) {
-    return RESULT_ABSTAIN;
+    return EVAL_RESULT_ABSTAIN;
   }
 
-  NumericEvaluators eval_id = dd_ns(UNumEvaluator_id)(eval_unum);
+  plcs_numeric_evaluators eval_id = dd_ns(UNumEvaluator_id)(eval_unum);
 
-  const unsigned long param = eval_ctx_get_unumeric_param(eval_id);
+  const unsigned long param = plcs_eval_ctx_get_unumeric_param(eval_id);
 
-  unumeric_evaluator_function_ptr eval = eval_ctx_get_unumeric_evaluator(eval_id);
+  plcs_unumeric_evaluator_function_ptr eval = plcs_eval_ctx_get_unumeric_evaluator(eval_id);
   if (!eval) {
-    eval = default_unumeric_evaluator;
+    eval = plcs_default_unumeric_evaluator;
   }
 
   // parameter could potentially be NULL, so we check if there was an explicit error
-  if (eval_ctx_peek_last_error() == DD_ESUCCESS) {
+  if (plcs_eval_ctx_peek_last_error() == DD_ESUCCESS) {
     return eval(
         dd_ns(UNumEvaluator_value)(eval_unum), dd_ns(UNumEvaluator_cmp)(eval_unum), param, description, eval_id
     );
   }
 
-  return RESULT_ABSTAIN;
+  return EVAL_RESULT_ABSTAIN;
 }
 
-EvaluationResult node_evaluator(dd_ns(EvaluatorNode_table_t) node) {
-  EvaluationResult result = RESULT_ABSTAIN;
+plcs_evaluation_result node_evaluator(dd_ns(EvaluatorNode_table_t) node) {
+  plcs_evaluation_result result = EVAL_RESULT_ABSTAIN;
   if (!node) {
     return result;  // log error?
   }
@@ -93,91 +100,91 @@ EvaluationResult node_evaluator(dd_ns(EvaluatorNode_table_t) node) {
       return evaluate_unumeric(evaluator.value, dd_ns(EvaluatorNode_description)(node));
   }
 
-  eval_ctx_set_error(DD_EUNKNOWN_EVAL_IX);
+  plcs_eval_ctx_set_error(DD_EUNKNOWN_EVAL_IX);
   return result;
 }
 
-static inline EvaluationResult DoAnd(EvaluationResult a, EvaluationResult b) {
+plcs_evaluation_result DoAnd(plcs_evaluation_result a, plcs_evaluation_result b) {
   // 0 & {0, 1, x} -> 0
-  if (a == RESULT_FALSE || b == RESULT_FALSE) {
-    return RESULT_FALSE;
+  if (a == EVAL_RESULT_FALSE || b == EVAL_RESULT_FALSE) {
+    return EVAL_RESULT_FALSE;
   }
 
   // {1} & {1} -> a & b
-  if (a != RESULT_ABSTAIN && b != RESULT_ABSTAIN) {
-    return RESULT_TRUE;
+  if (a != EVAL_RESULT_ABSTAIN && b != EVAL_RESULT_ABSTAIN) {
+    return EVAL_RESULT_TRUE;
   }
 
   // {1, x} & {x} -> x
-  return RESULT_ABSTAIN;
+  return EVAL_RESULT_ABSTAIN;
 }
 
-static inline EvaluationResult DoOr(EvaluationResult a, EvaluationResult b) {
+plcs_evaluation_result DoOr(plcs_evaluation_result a, plcs_evaluation_result b) {
   // {1} | {0, 1, x} -> 1
-  if (a == RESULT_TRUE || b == RESULT_TRUE) {
-    return RESULT_TRUE;
+  if (a == EVAL_RESULT_TRUE || b == EVAL_RESULT_TRUE) {
+    return EVAL_RESULT_TRUE;
   }
 
   // {0, 1} | {0, 1} -> a | b
-  if (a != RESULT_ABSTAIN && b != RESULT_ABSTAIN) {
-    return RESULT_FALSE;
+  if (a != EVAL_RESULT_ABSTAIN && b != EVAL_RESULT_ABSTAIN) {
+    return EVAL_RESULT_FALSE;
   }
 
   // {0, x} | {x} -> x
-  return RESULT_ABSTAIN;
+  return EVAL_RESULT_ABSTAIN;
 }
 
-static inline EvaluationResult DoNot(EvaluationResult res) {
-  return res == RESULT_ABSTAIN ? RESULT_ABSTAIN : !res;
+plcs_evaluation_result DoNot(plcs_evaluation_result res) {
+  return res == EVAL_RESULT_ABSTAIN ? EVAL_RESULT_ABSTAIN : !res;
 }
 
-EvaluationResult DoOper(BooleanOperation oper, EvaluationResult a, EvaluationResult b) {
+plcs_evaluation_result DoOper(dd_ns(BoolOperation_enum_t) oper, plcs_evaluation_result a, plcs_evaluation_result b) {
   switch (oper) {
-    case BOOL_AND:
+    case dd_ns(BoolOperation_BOOL_AND):
       return DoAnd(a, b);
       break;
 
-    case BOOL_OR:
+    case dd_ns(BoolOperation_BOOL_OR):
       return DoOr(a, b);
       break;
 
-    case BOOL_NOT:
+    case dd_ns(BoolOperation_BOOL_NOT):
       return DoNot(a);
       break;
 
     default:
       // error unknown result
-      return RESULT_ABSTAIN;
+      return EVAL_RESULT_ABSTAIN;
       break;
   }
 }
 
-EvaluationResult composite_evaluator(dd_ns(CompositeNode_table_t) node) {
+plcs_evaluation_result composite_evaluator(dd_ns(CompositeNode_table_t) node) {
   if (!node) {
-    return RESULT_ABSTAIN;
+    return EVAL_RESULT_ABSTAIN;
   }
 
   dd_ns(NodeTypeWrapper_vec_t) children = dd_ns(CompositeNode_children)(node);
   size_t children_len = children ? dd_ns(NodeTypeWrapper_vec_len)(children) : 0;
-  BooleanOperation oper = dd_ns(CompositeNode_op)(node);
+  dd_ns(BoolOperation_enum_t) oper = dd_ns(CompositeNode_op)(node);
 
-  EvaluationResult res;
+  plcs_evaluation_result res;
 
   switch (oper) {
-    case BOOL_OR:
-      res = RESULT_FALSE;
+    case dd_ns(BoolOperation_BOOL_OR):
+      res = EVAL_RESULT_FALSE;
       break;
 
-    case BOOL_AND:
-      res = RESULT_TRUE;
+    case dd_ns(BoolOperation_BOOL_AND):
+      res = EVAL_RESULT_TRUE;
       break;
 
-    case BOOL_NOT:
+    case dd_ns(BoolOperation_BOOL_NOT):
       // CAN ONLY HAVE ONE CHILD!
       // otherwise this is a non valid boolean operation
       if (children_len != 1) {
         // log error
-        return RESULT_ABSTAIN;
+        return EVAL_RESULT_ABSTAIN;
       }
       return DoNot(evaluate_rules(dd_ns(NodeTypeWrapper_vec_at)(children, 0)));
       break;
@@ -186,14 +193,14 @@ EvaluationResult composite_evaluator(dd_ns(CompositeNode_table_t) node) {
   // keep iterating recursively over the tree
   for (size_t ix = 0; ix < children_len; ++ix) {
     res = DoOper(oper, res, evaluate_rules(dd_ns(NodeTypeWrapper_vec_at)(children, ix)));
-  
+
     // short circuit
-    if (oper == BOOL_OR && res == RESULT_TRUE) {
+    if (oper == dd_ns(BoolOperation_BOOL_OR) && res == EVAL_RESULT_TRUE) {
       return res;
     }
 
     // short circuit
-    if (oper == BOOL_AND && res == RESULT_FALSE) {
+    if (oper == dd_ns(BoolOperation_BOOL_AND) && res == EVAL_RESULT_FALSE) {
       return res;
     }
   }
@@ -201,7 +208,7 @@ EvaluationResult composite_evaluator(dd_ns(CompositeNode_table_t) node) {
   return res;
 }
 
-EvaluationResult evaluate_rules(dd_ns(NodeTypeWrapper_table_t) node) {
+plcs_evaluation_result evaluate_rules(dd_ns(NodeTypeWrapper_table_t) node) {
   switch (dd_ns(NodeTypeWrapper_node_type)(node)) {
     case dd_ns(NodeType_EvaluatorNode):
       dd_ns(EvaluatorNode_table_t) evaluator_node = dd_ns(NodeTypeWrapper_node)(node);
@@ -219,18 +226,18 @@ EvaluationResult evaluate_rules(dd_ns(NodeTypeWrapper_table_t) node) {
   }
 
   // log error
-  return RESULT_ABSTAIN;
+  return EVAL_RESULT_ABSTAIN;
 }
 
-static inline policies_errors perform_actions(EvaluationResult eval_res, dd_ns(Action_vec_t) actions_vec) {
-  policies_errors res = DD_ESUCCESS;
+static inline plcs_errors perform_actions(plcs_evaluation_result eval_res, dd_ns(Action_vec_t) actions_vec) {
+  plcs_errors res = DD_ESUCCESS;
 
   // iterate
   size_t len = dd_ns(Action_vec_len)(actions_vec);
   for (size_t ix = 0; ix < len; ++ix) {
     dd_ns(Action_table_t) action = dd_ns(Action_vec_at)(actions_vec, ix);
     int action_id = dd_ns(Action_action)(action);
-    if (action_id >= ACTIONS_COUNT || !eval_ctx_get_action(action_id)) {
+    if (action_id >= dd_ns(ActionId_ACTIONS_COUNT) || !plcs_eval_ctx_get_action(action_id)) {
       continue;
     }
     size_t values_len = flatbuffers_vec_len(dd_ns(Action_values(action)));
@@ -238,10 +245,10 @@ static inline policies_errors perform_actions(EvaluationResult eval_res, dd_ns(A
     for (size_t v_ix = 0; v_ix < values_len; ++v_ix) {
       values[v_ix] = (char *)flatbuffers_string_vec_at(dd_ns(Action_values(action)), v_ix);
     }
-    action_function_ptr action_function = eval_ctx_get_action(action_id);
+    plcs_action_function_ptr action_function = plcs_eval_ctx_get_action(action_id);
     if (action_function) {
       res = action_function(eval_res, values, values_len, dd_ns(Action_description)(action), action_id);
-      eval_ctx_set_action_error(action_id, res);
+      plcs_eval_ctx_set_action_error(action_id, res);
     } else {
       res = DD_EACTIONS_EVAL;
     }
@@ -250,36 +257,36 @@ static inline policies_errors perform_actions(EvaluationResult eval_res, dd_ns(A
   return res;
 }
 
-policies_errors evaluate_policy(dd_ns(Policy_table_t) policy) {
+plcs_errors evaluate_policy(dd_ns(Policy_table_t) policy) {
   // extract actions
   dd_ns(Action_vec_t) actions = dd_ns(Policy_actions)(policy);
 
   // extract rules
   dd_ns(NodeTypeWrapper_table_t) rules = dd_ns(Policy_rules)(policy);
 
-  // // evaluate rules if they exist, otherwise return RESULT_ABSTAIN
-  EvaluationResult eval_res = rules ? evaluate_rules(rules) : RESULT_ABSTAIN;
+  // // evaluate rules if they exist, otherwise return EVAL_RESULT_ABSTAIN
+  plcs_evaluation_result eval_res = rules ? evaluate_rules(rules) : EVAL_RESULT_ABSTAIN;
 
   // perform actions given evaluation result
   return perform_actions(eval_res, actions);
 }
 
-policies_errors evaluate_buffer(const uint8_t *buffer) {
-  dd_ns(Policy_vec_t) policies = get_policies(buffer);
+plcs_errors plcs_evaluate_buffer(const uint8_t *buffer, size_t size) {
+  dd_ns(Policy_vec_t) policies = plcs_get_policies(buffer, size);
   if (!policies) {
     // not necessarily an error, could be empty policies
     return DD_ENO_DATA;
   }
 
   size_t policies_count = dd_ns(Policy_vec_len)(policies);
-  policies_errors total_errors = 0;
+  plcs_errors total_errors = 0;
   for (size_t ix = 0; ix < policies_count; ++ix) {
     dd_ns(Policy_table_t) policy = dd_ns(Policy_vec_at)(policies, ix);
     if (!policy) {
       // not necessarily an error, could be empty policy
       continue;
     }
-    policies_errors res = evaluate_policy(policy);
+    plcs_errors res = evaluate_policy(policy);
     // success is 0, errors are > 0, if total_errors is > 0, it means there was
     // an error
     // TODO: track these errors using an errono style map in the eval_ctx
@@ -287,4 +294,28 @@ policies_errors evaluate_buffer(const uint8_t *buffer) {
   }
 
   return total_errors;
+}
+
+const char *plcs_string_evaluators_to_string(enum plcs_string_evaluators v) {
+  return dd_ns(StringEvaluators_name)(dd_streval_to_wire(v));
+}
+
+const char *plcs_numeric_evaluators_to_string(enum plcs_numeric_evaluators v) {
+  return dd_ns(NumericEvaluators_name)(dd_numeval_to_wire(v));
+}
+
+const char *plcs_string_comparator_to_string(enum plcs_string_comparator v) {
+  return dd_ns(CmpTypeSTR_name)(dd_strcmp_to_wire(v));
+}
+
+const char *plcs_numeric_comparator_to_string(enum plcs_numeric_comparator v) {
+  return dd_ns(CmpTypeNUM_name)(dd_numcmp_to_wire(v));
+}
+
+const char *plcs_evaluation_result_to_string(enum plcs_evaluation_result res) {
+  return dd_ns(EvaluationResult_name)(dd_evalresult_to_wire(res));
+}
+
+const char *plcs_actions_to_string(enum plcs_actions action) {
+  return dd_ns(ActionId_name)(dd_action_to_wire(action));
 }

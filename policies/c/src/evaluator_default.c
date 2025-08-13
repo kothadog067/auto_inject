@@ -1,32 +1,25 @@
-#include <evaluator_default.h>
-#include <eval_ctx.h>
-#include <error_codes.h>
+#include <string.h>
+
+#include <dd/policies/error_codes.h>
+#include <dd/policies/eval_ctx.h>
+#include <dd/policies/evaluator_default.h>
+
+#include "../eval_ctx.h"
 
 /**
  * @brief A string comparison evaluator that checks if the evaluated string
  * matches the provided parameter exactly
  * @param eval The [policy] value
  * @param param The [ctx] parameter to compare against
- * @return RESULT_ABSTAIN if data is corrupt or non existent, RESULT_TRUE if the
- * strings match, RESULT_FALSE otherwise
+ * @return EVAL_RESULT_ABSTAIN if data is corrupt or non existent, EVAL_RESULT_TRUE if the
+ * strings match, EVAL_RESULT_FALSE otherwise
  */
-EvaluationResult string_evaluator_exact(const char *eval, const char *param) {
+plcs_evaluation_result string_evaluator_exact(const char *eval, const char *param) {
   if (!eval || !param) {
-    return RESULT_ABSTAIN;  // 'dont-care' state
+    return EVAL_RESULT_ABSTAIN;  // 'dont-care' state
   }
 
-  size_t eval_len = strlen(eval);
-  size_t param_len = strlen(param);
-
-  if (eval_len != param_len) {
-    return RESULT_FALSE;  // lengths differ, cannot be equal
-  }
-
-  if (strncmp(eval, param, eval_len) == 0) {
-    return RESULT_TRUE;
-  }
-
-  return RESULT_FALSE;
+  return strncmp(eval, param, strlen(eval) + 1) == 0 ? EVAL_RESULT_TRUE : EVAL_RESULT_FALSE;
 }
 
 /**
@@ -34,26 +27,19 @@ EvaluationResult string_evaluator_exact(const char *eval, const char *param) {
  * matches the provided parameter as a prefix
  * @param eval The [policy] value
  * @param param The [ctx] parameter to compare against
- * @return RESULT_ABSTAIN if data is corrupt or non existent, RESULT_TRUE if the
- * strings match, RESULT_FALSE otherwise
+ * @return EVAL_RESULT_ABSTAIN if data is corrupt or non existent, EVAL_RESULT_TRUE if the
+ * strings match, EVAL_RESULT_FALSE otherwise
  */
-EvaluationResult string_evaluator_prefix(const char *eval, const char *param) {
+plcs_evaluation_result string_evaluator_prefix(const char *eval, const char *param) {
   if (!eval || !param) {
-    return RESULT_ABSTAIN;  // 'dont-care' state
+    return EVAL_RESULT_ABSTAIN;  // 'dont-care' state
   }
 
-  size_t eval_len = strlen(eval);
-  size_t param_len = strlen(param);
-
-  if (eval_len > param_len) {
-    return RESULT_FALSE;  // eval is longer than param, cannot be prefix
+  for (; *eval; ++eval, ++param) {
+    if (*eval != *param)
+      return EVAL_RESULT_FALSE;
   }
-
-  if (strncmp(eval, param, eval_len) == 0) {
-    return RESULT_TRUE;
-  }
-
-  return RESULT_FALSE;
+  return EVAL_RESULT_TRUE;
 }
 
 /**
@@ -61,153 +47,166 @@ EvaluationResult string_evaluator_prefix(const char *eval, const char *param) {
  * matches the provided parameter as a suffix
  * @param eval The [policy] value
  * @param param The [ctx] parameter to compare against
- * @return RESULT_ABSTAIN if data is corrupt or non existent, RESULT_TRUE if the
- * strings match, RESULT_FALSE otherwise
+ * @return EVAL_RESULT_ABSTAIN if data is corrupt or non existent, EVAL_RESULT_TRUE if the
+ * strings match, EVAL_RESULT_FALSE otherwise
  */
-EvaluationResult string_evaluator_suffix(const char *eval, const char *param) {
+plcs_evaluation_result string_evaluator_suffix(const char *eval, const char *param) {
   if (!eval || !param) {
-    return RESULT_ABSTAIN;  // 'dont-care' state
+    return EVAL_RESULT_ABSTAIN;  // 'dont-care' state
   }
 
   size_t eval_len = strlen(eval);
   size_t param_len = strlen(param);
 
   if (eval_len > param_len) {
-    return RESULT_FALSE;  // eval is longer than param, cannot be suffix
+    return EVAL_RESULT_FALSE;  // eval is longer than param, cannot be suffix
   }
 
   for (size_t i = 0U; i < eval_len; ++i) {
     if (param[param_len - eval_len + i] != eval[i]) {
-      return RESULT_FALSE;
+      return EVAL_RESULT_FALSE;
     }
   }
 
-  return RESULT_TRUE;
+  return EVAL_RESULT_TRUE;
 }
 
-EvaluationResult string_evaluator_contains(const char *eval, const char *param) {
+plcs_evaluation_result string_evaluator_contains(const char *eval, const char *param) {
   if (!eval || !param) {
-    return RESULT_ABSTAIN;  // 'dont-care' state
+    return EVAL_RESULT_ABSTAIN;  // 'dont-care' state
   }
 
   size_t eval_len = strlen(eval);
   size_t param_len = strlen(param);
 
   if (eval_len > param_len) {
-    return RESULT_FALSE;  // eval is longer than param, cannot be contained in
-                          // param
+    return EVAL_RESULT_FALSE;  // eval is longer than param, cannot be contained in
+                               // param
   }
 
   if (eval_len == 0) {
-    return RESULT_TRUE;  // empty string is contained in any string
+    return EVAL_RESULT_TRUE;  // empty string is contained in any string
   }
 
-  return (strstr(param, eval) != NULL) ? RESULT_TRUE : RESULT_FALSE;
+  return (strstr(param, eval) != NULL) ? EVAL_RESULT_TRUE : EVAL_RESULT_FALSE;
 }
 
-EvaluationResult default_string_evaluator(
+plcs_evaluation_result plcs_default_string_evaluator(
     const char *policy,
-    const StringComparator cmp,
+    const plcs_string_comparator cmp,
     const char *ctx,
     const char *description __attribute__((unused)),
-    StringEvaluators eval_id __attribute__((unused))
+    plcs_string_evaluators eval_id __attribute__((unused))
 ) {
   if (!policy) {
     // log error?
-    return RESULT_ABSTAIN;
+    return EVAL_RESULT_ABSTAIN;
   }
 
   if (!ctx) {
     // log error?
-    return RESULT_ABSTAIN;
+    return EVAL_RESULT_ABSTAIN;
   }
 
   switch (cmp) {
-    case CMP_EXACT:
+    case STR_CMP_EXACT:
       return string_evaluator_exact(policy, ctx);
       break;
 
-    case CMP_PREFIX:
+    case STR_CMP_PREFIX:
       return string_evaluator_prefix(policy, ctx);
       break;
 
-    case CMP_SUFFIX:
+    case STR_CMP_SUFFIX:
       return string_evaluator_suffix(policy, ctx);
       break;
 
-    case CMP_CONTAINS:
+    case STR_CMP_CONTAINS:
       return string_evaluator_contains(policy, ctx);
       break;
+
+    case STR_CMP__COUNT:
+      // error we should not get here!
+      return EVAL_RESULT_ABSTAIN;
+      break;
   }
 
-  eval_ctx_set_str_eval_error(eval_id, DD_EUNKNOWN_CMP);
-  return RESULT_ABSTAIN;
+  plcs_eval_ctx_set_str_eval_error(eval_id, DD_EUNKNOWN_CMP);
+  return EVAL_RESULT_ABSTAIN;
 }
 
-EvaluationResult default_numeric_evaluator(
+plcs_evaluation_result plcs_default_numeric_evaluator(
     const long policy,
-    const NumericComparator cmp,
+    const plcs_numeric_comparator cmp,
     const long ctx,
     const char *description __attribute__((unused)),
-    NumericEvaluators eval_id __attribute__((unused))
+    plcs_numeric_evaluators eval_id __attribute__((unused))
 ) {
   switch (cmp) {
-    case CMP_EQ:
-      return (policy == ctx) ? RESULT_TRUE : RESULT_FALSE;
+    case NUM_CMP_EQ:
+      return (policy == ctx) ? EVAL_RESULT_TRUE : EVAL_RESULT_FALSE;
       break;
 
-    case CMP_GT:
-      return (policy > ctx) ? RESULT_TRUE : RESULT_FALSE;
+    case NUM_CMP_GT:
+      return (policy > ctx) ? EVAL_RESULT_TRUE : EVAL_RESULT_FALSE;
       break;
 
-    case CMP_GTE:
-      return (policy >= ctx) ? RESULT_TRUE : RESULT_FALSE;
+    case NUM_CMP_GTE:
+      return (policy >= ctx) ? EVAL_RESULT_TRUE : EVAL_RESULT_FALSE;
       break;
 
-    case CMP_LT:
-      return (policy < ctx) ? RESULT_TRUE : RESULT_FALSE;
+    case NUM_CMP_LT:
+      return (policy < ctx) ? EVAL_RESULT_TRUE : EVAL_RESULT_FALSE;
       break;
 
-    case CMP_LTE:
-      return (policy <= ctx) ? RESULT_TRUE : RESULT_FALSE;
+    case NUM_CMP_LTE:
+      return (policy <= ctx) ? EVAL_RESULT_TRUE : EVAL_RESULT_FALSE;
       break;
 
-    default:
-      return RESULT_ABSTAIN;  // log error?
+    case NUM_CMP__COUNT:
+      // error we should not get here!
+      return EVAL_RESULT_ABSTAIN;
       break;
   }
+
+  plcs_eval_ctx_set_num_eval_error(eval_id, DD_EUNKNOWN_CMP);
+  return EVAL_RESULT_ABSTAIN;
 }
 
-EvaluationResult default_unumeric_evaluator(
+plcs_evaluation_result plcs_default_unumeric_evaluator(
     const unsigned long policy,
-    const NumericComparator cmp,
+    const plcs_numeric_comparator cmp,
     const unsigned long ctx,
     const char *description __attribute__((unused)),
-    NumericEvaluators eval_id __attribute__((unused))
+    plcs_numeric_evaluators eval_id __attribute__((unused))
 ) {
   switch (cmp) {
-    case CMP_EQ:
-      return (policy == ctx) ? RESULT_TRUE : RESULT_FALSE;
+    case NUM_CMP_EQ:
+      return (policy == ctx) ? EVAL_RESULT_TRUE : EVAL_RESULT_FALSE;
       break;
 
-    case CMP_GT:
-      return (policy > ctx) ? RESULT_TRUE : RESULT_FALSE;
+    case NUM_CMP_GT:
+      return (policy > ctx) ? EVAL_RESULT_TRUE : EVAL_RESULT_FALSE;
       break;
 
-    case CMP_GTE:
-      return (policy >= ctx) ? RESULT_TRUE : RESULT_FALSE;
+    case NUM_CMP_GTE:
+      return (policy >= ctx) ? EVAL_RESULT_TRUE : EVAL_RESULT_FALSE;
       break;
 
-    case CMP_LT:
-      return (policy < ctx) ? RESULT_TRUE : RESULT_FALSE;
+    case NUM_CMP_LT:
+      return (policy < ctx) ? EVAL_RESULT_TRUE : EVAL_RESULT_FALSE;
       break;
 
-    case CMP_LTE:
-      return (policy <= ctx) ? RESULT_TRUE : RESULT_FALSE;
+    case NUM_CMP_LTE:
+      return (policy <= ctx) ? EVAL_RESULT_TRUE : EVAL_RESULT_FALSE;
       break;
 
-    default:
-      return RESULT_ABSTAIN;  // log error?
+    case NUM_CMP__COUNT:
+      // error we should not get here!
+      return EVAL_RESULT_ABSTAIN;
       break;
   }
+
+  plcs_eval_ctx_set_unum_eval_error(eval_id, DD_EUNKNOWN_CMP);
+  return EVAL_RESULT_ABSTAIN;
 }

@@ -85,9 +85,17 @@ const char *platform_os_version();
 const char *platform_hostname();
 
 /**
+ * @brief get a string representation of libc flavor
+ *
+ * @return const char*
+ */
+const char *platform_libc_str();
+
+/**
  * @brief initialize the platform module.
  *
+ * @param release_file path (default : /etc/os-release)
  * @return true
  * @return false
  */
-bool platform_init();
+bool platform_init(const char *release_file);

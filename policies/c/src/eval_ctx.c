@@ -1,21 +1,22 @@
 
-#include <error_codes.h>
-#include <eval_ctx.h>
-#include <evaluator.h>
+#include <dd/policies/error_codes.h>
+#include <dd/policies/eval_ctx.h>
+#include <dd/policies/policies.h>
 
 #include "eval_ctx.h"
 
 #include <stdbool.h>
 
-static eval_ctx ctx;
-bool eval_ctx_initialized = false;
+static plcs_eval_ctx ctx;
+static bool plcs_eval_ctx_initialized = false;
 
-policies_errors eval_ctx_register_str_evaluator(string_evaluator_function_ptr func_ptr, StringEvaluators ix) {
+plcs_errors
+plcs_eval_ctx_register_str_evaluator(plcs_string_evaluator_function_ptr func_ptr, plcs_string_evaluators ix) {
   if (!func_ptr) {
     return DD_EREGISTER_EVAL_PTR;
   }
 
-  if (ix >= STR_EVAL_COUNT) {
+  if (ix >= STR_EVAL__COUNT) {
     return DD_EIX_OVERFLOW;
   }
 
@@ -23,12 +24,13 @@ policies_errors eval_ctx_register_str_evaluator(string_evaluator_function_ptr fu
   return DD_ESUCCESS;
 }
 
-policies_errors eval_ctx_register_num_evaluator(numeric_evaluator_function_ptr func_ptr, NumericEvaluators ix) {
+plcs_errors
+plcs_eval_ctx_register_num_evaluator(plcs_numeric_evaluator_function_ptr func_ptr, plcs_numeric_evaluators ix) {
   if (!func_ptr) {
     return DD_EREGISTER_EVAL_PTR;
   }
 
-  if (ix >= NUM_EVAL_COUNT) {
+  if (ix >= NUM_EVAL__COUNT) {
     return DD_EIX_OVERFLOW;
   }
 
@@ -36,12 +38,13 @@ policies_errors eval_ctx_register_num_evaluator(numeric_evaluator_function_ptr f
   return DD_ESUCCESS;
 }
 
-policies_errors eval_ctx_register_unum_evaluator(unumeric_evaluator_function_ptr func_ptr, NumericEvaluators ix) {
+plcs_errors
+plcs_eval_ctx_register_unum_evaluator(plcs_unumeric_evaluator_function_ptr func_ptr, plcs_numeric_evaluators ix) {
   if (!func_ptr) {
     return DD_EREGISTER_EVAL_PTR;
   }
 
-  if (ix >= NUM_EVAL_COUNT) {
+  if (ix >= NUM_EVAL__COUNT) {
     return DD_EIX_OVERFLOW;
   }
 
@@ -49,8 +52,8 @@ policies_errors eval_ctx_register_unum_evaluator(unumeric_evaluator_function_ptr
   return DD_ESUCCESS;
 }
 
-policies_errors eval_ctx_set_str_eval_param(StringEvaluators ix, const char *value) {
-  if (ix >= STR_EVAL_COUNT) {
+plcs_errors plcs_eval_ctx_set_str_eval_param(plcs_string_evaluators ix, const char *value) {
+  if (ix >= STR_EVAL__COUNT) {
     return DD_EIX_OVERFLOW;
   }
 
@@ -58,8 +61,8 @@ policies_errors eval_ctx_set_str_eval_param(StringEvaluators ix, const char *val
   return DD_ESUCCESS;
 }
 
-policies_errors eval_ctx_set_num_eval_param(NumericEvaluators ix, const long value) {
-  if (ix >= NUM_EVAL_COUNT) {
+plcs_errors plcs_eval_ctx_set_num_eval_param(plcs_numeric_evaluators ix, const long value) {
+  if (ix >= NUM_EVAL__COUNT) {
     return DD_EIX_OVERFLOW;
   }
 
@@ -67,8 +70,8 @@ policies_errors eval_ctx_set_num_eval_param(NumericEvaluators ix, const long val
   return DD_ESUCCESS;
 }
 
-policies_errors eval_ctx_set_unum_eval_param(NumericEvaluators ix, const unsigned long value) {
-  if (ix >= NUM_EVAL_COUNT) {
+plcs_errors plcs_eval_ctx_set_unum_eval_param(plcs_numeric_evaluators ix, const unsigned long value) {
+  if (ix >= NUM_EVAL__COUNT) {
     return DD_EIX_OVERFLOW;
   }
 
@@ -76,8 +79,8 @@ policies_errors eval_ctx_set_unum_eval_param(NumericEvaluators ix, const unsigne
   return DD_ESUCCESS;
 }
 
-policies_errors eval_ctx_register_action(action_function_ptr action, Actions ix) {
-  if (ix >= ACTIONS_COUNT) {
+plcs_errors plcs_eval_ctx_register_action(plcs_action_function_ptr action, plcs_actions ix) {
+  if (ix >= ACTIONS__COUNT) {
     return DD_EIX_OVERFLOW;
   }
 
@@ -85,8 +88,8 @@ policies_errors eval_ctx_register_action(action_function_ptr action, Actions ix)
   return DD_ESUCCESS;
 }
 
-action_function_ptr eval_ctx_get_action(Actions ix) {
-  if (ix >= ACTIONS_COUNT) {
+plcs_action_function_ptr plcs_eval_ctx_get_action(plcs_actions ix) {
+  if (ix >= ACTIONS__COUNT) {
     ctx.error = DD_EIX_OVERFLOW;
     return NULL;
   }
@@ -94,8 +97,8 @@ action_function_ptr eval_ctx_get_action(Actions ix) {
   return ctx.actions[ix].function_ptr;
 }
 
-string_evaluator_function_ptr eval_ctx_get_string_evaluator(StringEvaluators id) {
-  if (id >= STR_EVAL_COUNT) {
+plcs_string_evaluator_function_ptr plcs_eval_ctx_get_string_evaluator(plcs_string_evaluators id) {
+  if (id >= STR_EVAL__COUNT) {
     ctx.error = DD_EIX_OVERFLOW;
     return NULL;
   }
@@ -103,8 +106,8 @@ string_evaluator_function_ptr eval_ctx_get_string_evaluator(StringEvaluators id)
   return ctx.string_evaluators[id].function_ptr;
 }
 
-const char *eval_ctx_get_string_param(StringEvaluators id) {
-  if (id >= STR_EVAL_COUNT) {
+const char *plcs_eval_ctx_get_string_param(plcs_string_evaluators id) {
+  if (id >= STR_EVAL__COUNT) {
     ctx.error = DD_EIX_OVERFLOW;
     return STR_NOT_SET;
   }
@@ -112,8 +115,8 @@ const char *eval_ctx_get_string_param(StringEvaluators id) {
   return ctx.string_evaluators[id].value;
 }
 
-numeric_evaluator_function_ptr eval_ctx_get_numeric_evaluator(NumericEvaluators id) {
-  if (id >= NUM_EVAL_COUNT) {
+plcs_numeric_evaluator_function_ptr plcs_eval_ctx_get_numeric_evaluator(plcs_numeric_evaluators id) {
+  if (id >= NUM_EVAL__COUNT) {
     ctx.error = DD_EIX_OVERFLOW;
     return NULL;
   }
@@ -121,8 +124,8 @@ numeric_evaluator_function_ptr eval_ctx_get_numeric_evaluator(NumericEvaluators 
   return ctx.numeric_evaluators[id].function_ptr;
 }
 
-long eval_ctx_get_numeric_param(NumericEvaluators id) {
-  if (id >= NUM_EVAL_COUNT) {
+long plcs_eval_ctx_get_numeric_param(plcs_numeric_evaluators id) {
+  if (id >= NUM_EVAL__COUNT) {
     ctx.error = DD_EIX_OVERFLOW;
     return NUM_NOT_SET;
   }
@@ -130,8 +133,8 @@ long eval_ctx_get_numeric_param(NumericEvaluators id) {
   return ctx.numeric_evaluators[id].value;
 }
 
-unumeric_evaluator_function_ptr eval_ctx_get_unumeric_evaluator(NumericEvaluators id) {
-  if (id >= NUM_EVAL_COUNT) {
+plcs_unumeric_evaluator_function_ptr plcs_eval_ctx_get_unumeric_evaluator(plcs_numeric_evaluators id) {
+  if (id >= NUM_EVAL__COUNT) {
     ctx.error = DD_EIX_OVERFLOW;
     return NULL;
   }
@@ -139,8 +142,8 @@ unumeric_evaluator_function_ptr eval_ctx_get_unumeric_evaluator(NumericEvaluator
   return ctx.unumeric_evaluators[id].function_ptr;
 }
 
-unsigned long eval_ctx_get_unumeric_param(NumericEvaluators id) {
-  if (id >= NUM_EVAL_COUNT) {
+unsigned long plcs_eval_ctx_get_unumeric_param(plcs_numeric_evaluators id) {
+  if (id >= NUM_EVAL__COUNT) {
     ctx.error = DD_EIX_OVERFLOW;
     return UNUM_NOT_SET;
   }
@@ -149,82 +152,77 @@ unsigned long eval_ctx_get_unumeric_param(NumericEvaluators id) {
 }
 
 // TODO: consider implementing it as a stack to preserve error history
-void eval_ctx_set_error(policies_errors error) {
+void plcs_eval_ctx_set_error(plcs_errors error) {
   ctx.error = error;
 }
 
 // TODO: consider implementing it as a stack to preserve error history
-void eval_ctx_set_action_error(Actions ix, policies_errors error) {
-  if (ix < ACTIONS_COUNT) {
-
+void plcs_eval_ctx_set_action_error(plcs_actions ix, plcs_errors error) {
+  if (ix < ACTIONS__COUNT) {
     ctx.actions[ix].error = error;
   }
 }
 
-
-void eval_ctx_set_str_eval_error(StringEvaluators ix, policies_errors error) {
-  if (ix < STR_EVAL_COUNT) {
-
+void plcs_eval_ctx_set_str_eval_error(plcs_string_evaluators ix, plcs_errors error) {
+  if (ix < STR_EVAL__COUNT) {
     ctx.string_evaluators[ix].error = error;
   }
 }
 
-void eval_ctx_set_num_eval_error(NumericEvaluators ix, policies_errors error) {
-  if (ix < NUM_EVAL_COUNT) {
+plcs_errors plcs_eval_ctx_get_str_eval_error(plcs_string_evaluators ix) {
+  if (ix < STR_EVAL__COUNT) {
+    return ctx.string_evaluators[ix].error;
+  }
+  return DD_EIX_OVERFLOW;
+}
 
+void plcs_eval_ctx_set_num_eval_error(plcs_numeric_evaluators ix, plcs_errors error) {
+  if (ix < NUM_EVAL__COUNT) {
     ctx.numeric_evaluators[ix].error = error;
   }
 }
 
-void eval_ctx_set_unum_eval_error(NumericEvaluators ix, policies_errors error) {
-  if (ix < NUM_EVAL_COUNT) {
+plcs_errors plcs_eval_ctx_get_num_eval_error(plcs_numeric_evaluators ix) {
+  if (ix < NUM_EVAL__COUNT) {
+    return ctx.numeric_evaluators[ix].error;
+  }
+  return DD_EIX_OVERFLOW;
+}
 
+void plcs_eval_ctx_set_unum_eval_error(plcs_numeric_evaluators ix, plcs_errors error) {
+  if (ix < NUM_EVAL__COUNT) {
     ctx.unumeric_evaluators[ix].error = error;
   }
 }
 
-policies_errors eval_ctx_peek_last_error(void) {
+plcs_errors plcs_eval_ctx_get_unum_eval_error(plcs_numeric_evaluators ix) {
+  if (ix < NUM_EVAL__COUNT) {
+    return ctx.unumeric_evaluators[ix].error;
+  }
+  return DD_EIX_OVERFLOW;
+}
+
+plcs_errors plcs_eval_ctx_peek_last_error(void) {
   return ctx.error;
 }
 
-policies_errors eval_ctx_get_last_error(void) {
-  policies_errors error = ctx.error;
+plcs_errors plcs_eval_ctx_get_last_error(void) {
+  plcs_errors error = ctx.error;
   // reset
   ctx.error = DD_ESUCCESS;
   return error;
 }
 
-void eval_ctx_reset(void) {
+void plcs_eval_ctx_reset(void) {
   // Reset all evaluators to NULL and parameters to their 'not set' values
-  for (int i = 0; i < STR_EVAL_COUNT; ++i) {
-    ctx.string_evaluators[i].error = DD_ESUCCESS;
-  }
-
-  for (int i = 0; i < NUM_EVAL_COUNT; ++i) {
-    ctx.numeric_evaluators[i].error = DD_ESUCCESS;
-    ctx.unumeric_evaluators[i].error = DD_ESUCCESS;
-  }
-
-  for (int i = 0; i < ACTIONS_COUNT; ++i) {
-    ctx.actions[i].error = DD_ESUCCESS;
-  }
-
-  ctx.error = DD_ESUCCESS;
-}
-
-int eval_ctx_init(void) {
-  if (eval_ctx_initialized) {
-    return -DD_EINITIZLIED;
-  }
-
   // Initialize all evaluators to NULL
-  for (int i = 0; i < STR_EVAL_COUNT; ++i) {
+  for (int i = 0; i < STR_EVAL__COUNT; ++i) {
     ctx.string_evaluators[i].error = DD_ESUCCESS;
     ctx.string_evaluators[i].function_ptr = NULL;
     ctx.string_evaluators[i].value = STR_NOT_SET;
   }
 
-  for (int i = 0; i < NUM_EVAL_COUNT; ++i) {
+  for (int i = 0; i < NUM_EVAL__COUNT; ++i) {
     ctx.numeric_evaluators[i].error = DD_ESUCCESS;
     ctx.numeric_evaluators[i].function_ptr = NULL;
     ctx.numeric_evaluators[i].value = NUM_NOT_SET;
@@ -234,24 +232,23 @@ int eval_ctx_init(void) {
     ctx.unumeric_evaluators[i].value = NUM_NOT_SET;
   }
 
-  for (int i = 0; i < ACTIONS_COUNT; ++i) {
+  for (int i = 0; i < ACTIONS__COUNT; ++i) {
     ctx.actions[i].function_ptr = NULL;
     ctx.actions[i].error = DD_ESUCCESS;
   }
 
   ctx.error = DD_ESUCCESS;
-
-  eval_ctx_initialized = true;
-  return DD_ESUCCESS;
 }
 
-eval_ctx *get_eval_ctx(void) {
-  if (!eval_ctx_initialized) {
-    int res = eval_ctx_init();
-    if (res != DD_ESUCCESS) {
-      return NULL;  // or handle error
-    }
-    eval_ctx_initialized = true;
+plcs_errors plcs_eval_ctx_init(void) {
+  if (plcs_eval_ctx_initialized) {
+    return DD_EINITIZLIED;
   }
-  return &ctx;
+
+  plcs_eval_ctx_reset();
+
+  ctx.error = DD_ESUCCESS;
+
+  plcs_eval_ctx_initialized = true;
+  return DD_ESUCCESS;
 }

@@ -98,7 +98,7 @@ struct logging {
 
 UTEST_F_SETUP(logging) {
   SUPRESS_UNUSED_WARNING();
-  platform_init();
+  platform_init(0);
 }
 
 UTEST_F_TEARDOWN(logging) {

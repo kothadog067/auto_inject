@@ -13,6 +13,7 @@ typedef struct language_operations {
   int (*get_version_string)(char *out, size_t out_len);
   void (*inject)();
 
+  int (*update_workload_selection)();
   const char *codename;  // Static string containing the language name: "jvm",
                          // "php", "nodejs", "dotnet", "python"
 } language_operations;

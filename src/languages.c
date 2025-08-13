@@ -10,6 +10,7 @@
 #include <dd/languages.h>
 #include <dd/log.h>
 #include <dd/strings.h>
+#include <dd/workload_selection.h>
 
 #include "lang/dotnet/dotnet.h"
 #include "lang/jvm/jvm.h"
@@ -45,6 +46,10 @@ static void set_language_detected() {
 
     detected_language = languages[ix];
     detected_language->get_version_string(version, sizeof(version));
+
+    // update evaluation context (policies)
+    wls_set_process_runtime(detected_language->codename);
+    wls_set_process_runtime_version(version);
     break;
   }
 }

@@ -1,3 +1,4 @@
+#include "cmdline.h"
 #include "jvm.h"
 
 // This should be available in all OpenJDK/OracleJDK derived jvms
@@ -21,4 +22,5 @@ language_operations const jvm_operations = {
     .get_version_string = jvm_get_version_string,
     .is_match = jvm_match,
     .inject = envs_injector_inject_using_go,
+    .update_workload_selection = jvm_populate_evaluators
 };

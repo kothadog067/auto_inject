@@ -31,7 +31,7 @@
                     {
                         "cmp_strategy": "prefix",
                         "value": "/opt/datadog",
-                        "value_type": "prefix",
+                        "value_type": "exe_full_path",
                         "description": "Datadog Agent/Packages Installation Directory (/opt/datadog*)"
                     },
                     {
@@ -148,7 +148,7 @@
                     {
                         "cmp_strategy": "prefix",
                         "value": "solr.solr.home",
-                        "value_type": "dvalue"
+                        "value_type": "class"
                     }
                 ]
             },

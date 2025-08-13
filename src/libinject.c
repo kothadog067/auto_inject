@@ -67,6 +67,7 @@
 #include <dd/runtime_id.h>
 #include <dd/sigsetjmp.h>
 #include <dd/telemetry.h>
+#include <dd/workload_selection.h>
 
 static bool injection_enabled() {
   if (!config_is_enabled()) {
@@ -103,13 +104,16 @@ static void __attribute__((constructor)) init_datadog(void) {
   runtime_id_init();
   config_init();
   log_init();
-  platform_init();
-  process_init();
 
   DD_LOG_DEBUG("injector version: '%s'", INJECT_VERSION);
   DD_LOG_DEBUG("GO Process path: '%s'", PROCESS_PATH);
   DD_LOG_DEBUG("Main executable path: '%s'", process_main_exec_path());
   DD_LOG_DEBUG("debug flag set, running injection");
+
+  wls_init();  // from here on we can start querying workload selection
+
+  process_init();
+  platform_init(0);
 
   if (!injection_enabled() || !injection_safe()) {
     return;
