@@ -6,7 +6,7 @@ SRC = src/compile_policy.cpp
 OUT = bin/dd-compile-policy
 
 CXX = g++
-CXXFLAGS = -std=c++17 -Os -flto -g0 -fno-exceptions -fno-rtti
+CXXFLAGS = -static -std=c++17 -Os -flto -g0 -fno-exceptions -fno-rtti
 INCLUDES = -I$(FLATBUFFERS_DIR)/include -Isrc
 LIBS = $(BUILD_DIR)/libflatbuffers.a
 
