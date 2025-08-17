@@ -15,7 +15,10 @@ build-go:
 build-forwarder:
 	$(DOCKER_RUN) make -C preload_go build-forwarder
 
-build: build-container build-c build-go
+build-dd-compile-policy:
+	$(DOCKER_RUN) make -C policies/dd-compile-policy build
+
+build: build-container build-c build-go build-dd-compile-policy
 
 shell:
 	DOCKER_EXTRA_OPTS=-i; $(DOCKER_RUN_I) sh
@@ -38,6 +41,7 @@ integration_test:
 clean: build-container
 	$(DOCKER_RUN) make -C preload_go clean
 	$(DOCKER_RUN) make -C src clean
+	$(DOCKER_RUN) make -C policies/dd-compile-policy clean
 
 fmt-python:
 	$(DOCKER_RUN) ruff format .

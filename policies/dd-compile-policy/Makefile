@@ -20,17 +20,31 @@ STRIP = strip
 
 .PHONY: all clean flatbuffers strip_binary
 
-all: flatbuffers $(POLICY_BFBS) $(POLICY_BFBS_HEADER) $(OUT) strip_binary
+all: build
+
+build: flatbuffers $(POLICY_BFBS) $(POLICY_BFBS_HEADER) $(OUT) strip_binary
 
 $(FLATBUFFERS_TARBALL):
-	curl -L -o $@ https://github.com/google/flatbuffers/archive/refs/tags/v$(FLATBUFFERS_VERSION).tar.gz
+	wget -O $@ https://github.com/google/flatbuffers/archive/refs/tags/v$(FLATBUFFERS_VERSION).tar.gz
 
 $(FLATBUFFERS_DIR): $(FLATBUFFERS_TARBALL)
 	tar -xzf $<
 
-$(BUILD_DIR)/libflatbuffers.a: $(FLATBUFFERS_DIR)
+# Flatbuffers isn't working too well on musl, so we need to patch it.
+# See https://github.com/sartura/flatbuffers/commit/92bd62407329caacd66e92e5bfd2949f2f137bfe
+patch_flatbuffers_musl:
+	@echo "Patching flatbuffers base.h for musl compatibility..."
+	@if grep -q 'defined(__GLIBC__)' $(FLATBUFFERS_DIR)/include/flatbuffers/base.h; then \
+	  echo "Patch already applied, skipping."; \
+	else \
+	  sed -i.bak '/(defined(_XOPEN_VERSION) && (_XOPEN_VERSION >= 700)) &&/c\
+\t\t\t(defined(_XOPEN_VERSION) && (_XOPEN_VERSION >= 700) && \\\n\t\t\t\tdefined(__GLIBC__) && !defined(__UCLIBC__)) && \\' $(FLATBUFFERS_DIR)/include/flatbuffers/base.h; \
+	  echo "Patch applied."; \
+	fi
+
+$(BUILD_DIR)/libflatbuffers.a: $(FLATBUFFERS_DIR) patch_flatbuffers_musl
 	mkdir -p $(BUILD_DIR)
-	cd $(BUILD_DIR) && cmake -DCMAKE_BUILD_TYPE=Release ..
+	cd $(BUILD_DIR) && cmake -DCMAKE_CXX_FLAGS="-Wno-stringop-overflow" -DCMAKE_BUILD_TYPE=Release ..
 	cd $(BUILD_DIR) && cmake --build . --target flatbuffers
 
 flatbuffers: $(BUILD_DIR)/libflatbuffers.a

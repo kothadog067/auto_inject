@@ -6,7 +6,7 @@ ARG LIBCURL_VER="8.14.0"
 ARG LIBMJSON_VER="1.2.7"
 ARG UTIL_LINUX_VER="2.41"
 
-RUN apk update && apk add musl-dev gcc make python3 patchelf bash clang18-extra-tools ruff
+RUN apk update && apk add musl-dev gcc make python3 patchelf bash clang18-extra-tools ruff xxd g++
 # for some reason clang-format installation dir is not included in PATH
 ENV PATH="$PATH:/usr/lib/llvm18/bin/"
 ARG TARGETPLATFORM
