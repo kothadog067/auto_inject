@@ -29,6 +29,7 @@ all: build
 
 build: flatbuffers $(POLICY_BFBS) $(POLICY_BFBS_HEADER) $(OUT) strip_binary
 
+# Download & extract flatbuffers
 $(FLATBUFFERS_TARBALL):
 	wget -O $@ https://github.com/google/flatbuffers/archive/refs/tags/v$(FLATBUFFERS_VERSION).tar.gz
 
@@ -47,6 +48,7 @@ patch_flatbuffers_musl:
 	  echo "Patch applied."; \
 	fi
 
+# Build Flatbuffers static library
 $(BUILD_DIR)/libflatbuffers.a: $(FLATBUFFERS_DIR) patch_flatbuffers_musl
 	mkdir -p $(BUILD_DIR)
 	cd $(BUILD_DIR) && cmake -DCMAKE_CXX_FLAGS="-Wno-stringop-overflow" -DCMAKE_BUILD_TYPE=Release ..
@@ -54,12 +56,15 @@ $(BUILD_DIR)/libflatbuffers.a: $(FLATBUFFERS_DIR) patch_flatbuffers_musl
 
 flatbuffers: $(BUILD_DIR)/libflatbuffers.a
 
+# Generate Flatbuffers binary schema (bfbs)
 $(POLICY_BFBS): $(SCHEMA_PATH)
 	flatc --binary --schema -o schema $(SCHEMA_PATH)
 
+# Generate Flatbuffers header file from binary schema
 $(POLICY_BFBS_HEADER): $(POLICY_BFBS)
 	xxd -i $< > $@
 
+# Build output binary
 $(OUT): $(SRC) flatbuffers
 	mkdir -p $(MAKEFILE_DIR)/bin
 	$(CXX) $(CXXFLAGS) $(INCLUDES) $(SRC) $(LIBS) -o $@
@@ -71,6 +76,7 @@ else
 	$(STRIP) $(OUT)
 endif
 
+# Verify by unmarshalling compiled policy to JSON
 verify_json:
 ifndef BIN
 	$(error You must specify BIN=<path_to_bin_file>)
