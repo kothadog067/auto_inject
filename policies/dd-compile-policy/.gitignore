@@ -1,0 +1,3 @@
+flatbuffers*
+src/*_bfbs.h
+bin

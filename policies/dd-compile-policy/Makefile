@@ -1,0 +1,63 @@
+FLATBUFFERS_VERSION = 25.2.10
+FLATBUFFERS_TARBALL = flatbuffers-v$(FLATBUFFERS_VERSION).tar.gz
+FLATBUFFERS_DIR = flatbuffers-$(FLATBUFFERS_VERSION)
+BUILD_DIR = $(FLATBUFFERS_DIR)/build
+SRC = src/compile_policy.cpp
+OUT = bin/dd-compile-policy
+
+CXX = g++
+CXXFLAGS = -std=c++17 -Os -flto -g0 -fno-exceptions -fno-rtti
+INCLUDES = -I$(FLATBUFFERS_DIR)/include -Isrc
+LIBS = $(BUILD_DIR)/libflatbuffers.a
+
+# Get the directory of the current Makefile
+MAKEFILE_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
+SCHEMA_PATH = $(MAKEFILE_DIR)/../fbs-schema/policy.fbs
+POLICY_BFBS = schema/policy.bfbs
+POLICY_BFBS_HEADER = src/policy_schema_bfbs.h
+
+STRIP = strip
+
+.PHONY: all clean flatbuffers strip_binary
+
+all: flatbuffers $(POLICY_BFBS) $(POLICY_BFBS_HEADER) $(OUT) strip_binary
+
+$(FLATBUFFERS_TARBALL):
+	curl -L -o $@ https://github.com/google/flatbuffers/archive/refs/tags/v$(FLATBUFFERS_VERSION).tar.gz
+
+$(FLATBUFFERS_DIR): $(FLATBUFFERS_TARBALL)
+	tar -xzf $<
+
+$(BUILD_DIR)/libflatbuffers.a: $(FLATBUFFERS_DIR)
+	mkdir -p $(BUILD_DIR)
+	cd $(BUILD_DIR) && cmake -DCMAKE_BUILD_TYPE=Release ..
+	cd $(BUILD_DIR) && cmake --build . --target flatbuffers
+
+flatbuffers: $(BUILD_DIR)/libflatbuffers.a
+
+$(POLICY_BFBS): $(SCHEMA_PATH)
+	flatc --binary --schema -o schema $(SCHEMA_PATH)
+
+$(POLICY_BFBS_HEADER): $(POLICY_BFBS)
+	xxd -i $< > $@
+
+$(OUT): $(SRC) flatbuffers
+	mkdir -p $(MAKEFILE_DIR)/bin
+	$(CXX) $(CXXFLAGS) $(INCLUDES) $(SRC) $(LIBS) -o $@
+
+strip_binary:
+ifeq (, $(shell which $(STRIP)))
+	@echo "strip not found, skipping binary strip"
+else
+	$(STRIP) $(OUT)
+endif
+
+verify_json:
+ifndef BIN
+	$(error You must specify BIN=<path_to_bin_file>)
+endif
+	flatc --json --strict-json --raw-binary -o . $(SCHEMA_PATH) -- $(BIN)
+	@echo "Verification JSON written to $(BIN:.bin=.json)"
+
+clean:
+	rm -rf $(FLATBUFFERS_TARBALL) $(FLATBUFFERS_DIR) $(OUT) bin schema *.bin *.json $(POLICY_BFBS_HEADER)
