@@ -8,7 +8,10 @@ OUT = bin/dd-compile-policy
 FILES_TO_FORMAT = $(wildcard ./*/*.cpp ./*/*.hpp ./*/*.c ./*/*.h)
 
 CXX = g++
-CXXFLAGS = -static -std=c++17 -Os -flto -g0 -fno-exceptions -fno-rtti
+CXXFLAGS = -std=c++17 -Os -flto -g0 -fno-exceptions -fno-rtti
+ifeq ($(shell uname), Linux)
+	CXXFLAGS += -static
+endif
 INCLUDES = -I$(FLATBUFFERS_DIR)/include -Isrc
 LIBS = $(BUILD_DIR)/libflatbuffers.a
 
