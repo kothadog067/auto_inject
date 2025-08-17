@@ -50,9 +50,11 @@ fmt-python:
 fmt: build-container fmt-python
 	$(DOCKER_RUN) make -C src fmt
 	$(DOCKER_RUN) make -C preload_go fmt
+	$(DOCKER_RUN) make -C policies/dd-compile-policy fmt
 
 fmt-check-c:
 	$(DOCKER_RUN) make -C src fmt-check
+	$(DOCKER_RUN) make -C policies/dd-compile-policy fmt-check
 
 fmt-check-go:
 	$(DOCKER_RUN) make -C preload_go fmt-check

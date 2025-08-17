@@ -4,6 +4,8 @@ FLATBUFFERS_DIR = flatbuffers-$(FLATBUFFERS_VERSION)
 BUILD_DIR = $(FLATBUFFERS_DIR)/build
 SRC = src/compile_policy.cpp
 OUT = bin/dd-compile-policy
+# Include headers and source files for formatting
+FILES_TO_FORMAT = $(wildcard ./*/*.cpp ./*/*.hpp ./*/*.c ./*/*.h)
 
 CXX = g++
 CXXFLAGS = -static -std=c++17 -Os -flto -g0 -fno-exceptions -fno-rtti
@@ -75,3 +77,11 @@ endif
 
 clean:
 	rm -rf $(FLATBUFFERS_TARBALL) $(FLATBUFFERS_DIR) $(OUT) bin schema *.bin *.json $(POLICY_BFBS_HEADER)
+
+fmt:
+	@echo "[i] Formatting source files..."
+	@clang-format -i $(FILES_TO_FORMAT)
+
+fmt-check:
+	@echo -e "[i] Files to format:\n$(FILES_TO_FORMAT)"
+	@clang-format --dry-run --Werror $(FILES_TO_FORMAT)
