@@ -32,35 +32,35 @@ int update_num_param(NumericEvaluators eval_id, const long param) {
 
 int set_process_path(const char *path) {
   if (config_is_debug()) {
-    eval_ctx_register_string_evaluator(debug_string_evaluator, PROCESS_EXE_PATH);
+    eval_ctx_register_str_evaluator(debug_string_evaluator, PROCESS_EXE_FULL_PATH);
   }
-  return update_str_param(PROCESS_EXE_PATH, path);
+  return update_str_param(PROCESS_EXE_FULL_PATH, path);
 }
 
 int set_process_basedir(const char *basedir) {
   if (config_is_debug()) {
-    eval_ctx_register_string_evaluator(debug_string_evaluator, PROCESS_BASEDIR_PATH);
+    eval_ctx_register_str_evaluator(debug_string_evaluator, PROCESS_BASEDIR_PATH);
   }
   return update_str_param(PROCESS_BASEDIR_PATH, basedir);
 }
 
 int set_process_runtime(const char *runtime) {
   if (config_is_debug()) {
-    eval_ctx_register_string_evaluator(debug_string_evaluator, RUNTIME_LANGUAGE);
+    eval_ctx_register_str_evaluator(debug_string_evaluator, RUNTIME_LANGUAGE);
   }
   return update_str_param(RUNTIME_LANGUAGE, runtime);
 }
 
 int set_process_runtime_version(const char *runtime_ver) {
   if (config_is_debug()) {
-    eval_ctx_register_string_evaluator(debug_string_evaluator, RUNTIME_VERSION);
+    eval_ctx_register_str_evaluator(debug_string_evaluator, RUNTIME_VERSION);
   }
   return update_str_param(RUNTIME_VERSION, runtime_ver);
 }
 
 int set_hostname(const char *hostname) {
   if (config_is_debug()) {
-    eval_ctx_register_string_evaluator(debug_string_evaluator, HOST_NAME);
+    eval_ctx_register_str_evaluator(debug_string_evaluator, HOST_NAME);
   }
   return update_str_param(HOST_NAME, hostname);
 }

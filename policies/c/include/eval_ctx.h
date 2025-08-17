@@ -37,7 +37,7 @@ typedef struct eval_ctx eval_ctx;
  * STR_EVAL_COUNT)
  * @return int on success DD_ESUCCESS(0), on error > 0 policies_errors code
  */
-policies_errors eval_ctx_register_string_evaluator(string_evaluator_function_ptr func_ptr, StringEvaluators ix);
+policies_errors eval_ctx_register_str_evaluator(string_evaluator_function_ptr func_ptr, StringEvaluators ix);
 
 /**
  * @brief Registers a new numeric evaluator.
@@ -47,7 +47,7 @@ policies_errors eval_ctx_register_string_evaluator(string_evaluator_function_ptr
  * NUM_EVAL_COUNT)
  * @return int on success DD_ESUCCESS(0), on error > 0 policies_errors code
  */
-policies_errors eval_ctx_register_numeric_evaluator(numeric_evaluator_function_ptr func_ptr, NumericEvaluators ix);
+policies_errors eval_ctx_register_num_evaluator(numeric_evaluator_function_ptr func_ptr, NumericEvaluators ix);
 
 /**
  * @brief Registers a new unsigned numeric evaluator.
@@ -58,7 +58,7 @@ policies_errors eval_ctx_register_numeric_evaluator(numeric_evaluator_function_p
  * UNUM_EVAL_COUNT)
  * @return int on success DD_ESUCCESS(0), on error > 0 policies_errors code
  */
-policies_errors eval_ctx_register_unumeric_evaluator(unumeric_evaluator_function_ptr func_ptr, NumericEvaluators ix);
+policies_errors eval_ctx_register_unum_evaluator(unumeric_evaluator_function_ptr func_ptr, NumericEvaluators ix);
 
 /**
  * @brief Registers a new action.
@@ -212,6 +212,6 @@ void eval_ctx_reset(void);
 
 #define REGISTER_STR_EVAL_PARAM(id, function_ptr, param)                                                               \
   do {                                                                                                                 \
-    eval_ctx_register_string_evaluator(function_ptr, id);                                                              \
+    eval_ctx_register_str_evaluator(function_ptr, id);                                                              \
     eval_ctx_set_str_eval_param(id, param);                                                                            \
   } while (0)

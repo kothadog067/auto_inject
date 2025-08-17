@@ -264,7 +264,7 @@ policies_errors evaluate_policy(dd_ns(Policy_table_t) policy) {
   return perform_actions(eval_res, actions);
 }
 
-policies_errors evaluate_buffer(uint8_t *buffer) {
+policies_errors evaluate_buffer(const uint8_t *buffer) {
   dd_ns(Policy_vec_t) policies = get_policies(buffer);
   if (!policies) {
     // not necessarily an error, could be empty policies

@@ -10,7 +10,7 @@
 static eval_ctx ctx;
 bool eval_ctx_initialized = false;
 
-policies_errors eval_ctx_register_string_evaluator(string_evaluator_function_ptr func_ptr, StringEvaluators ix) {
+policies_errors eval_ctx_register_str_evaluator(string_evaluator_function_ptr func_ptr, StringEvaluators ix) {
   if (!func_ptr) {
     return DD_EREGISTER_EVAL_PTR;
   }
@@ -23,7 +23,7 @@ policies_errors eval_ctx_register_string_evaluator(string_evaluator_function_ptr
   return DD_ESUCCESS;
 }
 
-policies_errors eval_ctx_register_numeric_evaluator(numeric_evaluator_function_ptr func_ptr, NumericEvaluators ix) {
+policies_errors eval_ctx_register_num_evaluator(numeric_evaluator_function_ptr func_ptr, NumericEvaluators ix) {
   if (!func_ptr) {
     return DD_EREGISTER_EVAL_PTR;
   }
@@ -36,7 +36,7 @@ policies_errors eval_ctx_register_numeric_evaluator(numeric_evaluator_function_p
   return DD_ESUCCESS;
 }
 
-policies_errors eval_ctx_register_unumeric_evaluator(unumeric_evaluator_function_ptr func_ptr, NumericEvaluators ix) {
+policies_errors eval_ctx_register_unum_evaluator(unumeric_evaluator_function_ptr func_ptr, NumericEvaluators ix) {
   if (!func_ptr) {
     return DD_EREGISTER_EVAL_PTR;
   }

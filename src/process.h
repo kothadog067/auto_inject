@@ -2,6 +2,8 @@
 
 #include <dd/inject.h>
 #include <dd/process.h>
+#include <evaluator.h>
+#include <evaluator_types.h>
 
 /**
  * @brief read_args reads argc/argv from a specified region and populates args.
@@ -11,4 +13,12 @@
  * @param end_of_argv must point to the last element of argv in the process's stack.
  * @param argc_max must be the maximum number of possible args allowed by the process.
  */
-result read_args(args_t *args, void **end_of_argv, int argc_max);
+result_t read_args(args_t *args, void **end_of_argv, int argc_max);
+
+EvaluationResult process_argv_evaluator(
+    const char *policy,
+    const StringComparator cmp,
+    const char *ctx,
+    const char *description __attribute__((unused)),
+    StringEvaluators eval_id __attribute__((unused))
+);

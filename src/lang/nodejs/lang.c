@@ -35,8 +35,8 @@ int nodejs_get_version(semver_t *node_version_out) {
     return 0;
   }
 
-  napi_status result = napi_get_node_version(env, &node_version);
-  if (result != napi_ok) {
+  napi_status result_t = napi_get_node_version(env, &node_version);
+  if (result_t != napi_ok) {
     return 0;
   }
 

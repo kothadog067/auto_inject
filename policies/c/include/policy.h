@@ -11,4 +11,4 @@
  * object.
  * @return A vector of policies or NULL if the buffer is invalid.
  */
-dd_ns(Policy_vec_t) get_policies(uint8_t *buffer);
+dd_ns(Policy_vec_t) get_policies(const uint8_t *buffer);

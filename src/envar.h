@@ -9,7 +9,7 @@
  * @brief Reads a boolean value from an environment variable and assigns it to `var`.
  * If the variable is not set or contains an invalid value, assigns the fallback.
  *
- * @param var         The variable to assign the result to (int or _Bool).
+ * @param var         The variable to assign the result_t to (int or _Bool).
  * @param envar       The name of the environment variable (string).
  * @param default_val The fallback value to use if the env var is missing or invalid.
  *
@@ -40,7 +40,7 @@
  * @brief Reads a boolean value from an environment variable and assigns it to `var`.
  * If the environment variable is not set, keeps the original value of var.
  *
- * @param var         The variable to assign the result to (int or _Bool).
+ * @param var         The variable to assign the result_t to (int or _Bool).
  * @param envar       The name of the environment variable.
  */
 #define GET_ENVAR_BOOL(var, envar) GET_ENVAR_BOOL_OR_DEFAULT(var, envar, var)
@@ -49,7 +49,7 @@
  * @brief Reads a string from an environment variable and assigns it to `var`.
  * If the variable is not set, assigns the provided default string.
  *
- * @param var         The variable to assign the result to (const char*).
+ * @param var         The variable to assign the result_t to (const char*).
  * @param envar       The name of the environment variable.
  * @param default_val The fallback string if the environment variable is not set.
  */
@@ -63,7 +63,7 @@
  * @brief Reads a string from an environment variable and assigns it to `var`.
  * If the environment variable is not set, keeps the original value of var.
  *
- * @param var         The variable to assign the result to (const char*).
+ * @param var         The variable to assign the result_t to (const char*).
  * @param envar       The name of the environment variable.
  */
 #define GET_ENVAR_STRING(var, envar) GET_ENVAR_STRING_OR_DEFAULT(var, envar, var)
@@ -72,7 +72,7 @@
  * @brief Reads an unsigned integer from an environment variable and assigns it to `var`.
  * If the variable is not set, non-numeric, or out of range, assigns the default.
  *
- * @param var         The variable to assign the result to (unsigned int).
+ * @param var         The variable to assign the result_t to (unsigned int).
  * @param envar       The name of the environment variable.
  * @param default_val The fallback value if the env var is invalid or missing.
  */
@@ -97,7 +97,7 @@
  * @brief Reads an unsigned integer from an environment variable and assigns it to `var`.
  * If the environment variable is not set, keeps the original value of var.
  *
- * @param var         The variable to assign the result to (unsigned int).
+ * @param var         The variable to assign the result_t to (unsigned int).
  * @param envar       The name of the environment variable.
  */
 #define GET_ENVAR_UINT(var, envar) GET_ENVAR_UINT_OR_DEFAULT(var, envar, var)

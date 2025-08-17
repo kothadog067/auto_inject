@@ -40,17 +40,17 @@ static bool execv_self() {
 
   DD_LOG_DEBUG("re-exec required");
 
-  args_t args;
-  if (!process_get_args(&args)) {
+  args_t *args = process_get_args();
+  if (!args) {
     DD_LOG_ERROR("cannot re-exec, failed to identify process args");
     TELEMETRY_INCR("inject.error", "reason:failed_to_find_argv");
     return false;
   }
-  debug_print_args(&args);
+  debug_print_args(args);
   setenv(DD_FORCE_EXECV_ENVAR, pid, 1);
 
   // Run the rexec
-  execv(process_main_exec_path(), args.argv);
+  execv(process_main_exec_path(), args->argv);
 
   // If execv returns, there was an error
   DD_LOG_ERROR("cannot re-exec, returned from execv");
@@ -58,7 +58,7 @@ static bool execv_self() {
   return false;
 }
 
-static result setup_child_process_std_fds(int stdout_pipes[2]) {
+static result_t setup_child_process_std_fds(int stdout_pipes[2]) {
   int res = 0;
 
   // stdout_pipes is of length 2
@@ -95,8 +95,8 @@ static result setup_child_process_std_fds(int stdout_pipes[2]) {
   return result_ok;
 }
 
-static result setup_and_execv_go_bin(char *file, char **args, int stdout_pipes[2]) {
-  result res = setup_child_process_std_fds(stdout_pipes);
+static result_t setup_and_execv_go_bin(char *file, char **args, int stdout_pipes[2]) {
+  result_t res = setup_child_process_std_fds(stdout_pipes);
   if (is_error(res)) {
     return res;
   }
@@ -110,7 +110,7 @@ static result setup_and_execv_go_bin(char *file, char **args, int stdout_pipes[2
   return result_ok;
 }
 
-static result buf_get(char *c, buf_t buf, size_t idx) {
+static result_t buf_get(char *c, buf_t buf, size_t idx) {
   if (idx >= buf.len) {
     return error_msg("out of bound buffer access");
   }
@@ -118,7 +118,7 @@ static result buf_get(char *c, buf_t buf, size_t idx) {
   return result_ok;
 }
 
-static result buf_slice(char **data, buf_t buf, size_t idx, size_t slice_len) {
+static result_t buf_slice(char **data, buf_t buf, size_t idx, size_t slice_len) {
   if (idx + slice_len > buf.len) {
     return error_msg("out of bound buffer slice");
   }
@@ -156,7 +156,7 @@ static void read_to_end(int reader_fd, buf_t *process_out) {
 }
 
 static void spawn_do_child(char *file, char **args, int pipes[2]) {
-  result res = setup_and_execv_go_bin(file, args, pipes);
+  result_t res = setup_and_execv_go_bin(file, args, pipes);
   if (is_error(res)) {
     DD_LOG_ERROR("executing the inject process failed:%s", res.msg ? res.msg : "error is missing");
   } else {
@@ -164,13 +164,13 @@ static void spawn_do_child(char *file, char **args, int pipes[2]) {
   }
 }
 
-static result spawn_do_parent(buf_t *process_out, int pipes[2], pid_t child_pid) {
+static result_t spawn_do_parent(buf_t *process_out, int pipes[2], pid_t child_pid) {
   int res = 0;
   // pipes length is 2
   int pipe_reader = pipes[0], pipe_writer = pipes[1];
   res = close(pipe_writer);
   if (res < 0) {
-    result err = error_from_errno();
+    result_t err = error_from_errno();
     TELEMETRY_INCR("inject.error", "reason:process_close_pipe_writer");
     close(pipe_reader);
     return err;
@@ -246,7 +246,7 @@ static inline void print_cmdline(size_t argc, char **argv) {
   }
 }
 
-static result spawn_with_stdout(buf_t *process_out) {
+static result_t spawn_with_stdout(buf_t *process_out) {
   char *path = (char *)PROCESS_PATH;
 
   char *args[] = {
@@ -262,7 +262,7 @@ static result spawn_with_stdout(buf_t *process_out) {
   int pipes[2] = {0};
   int res = pipe(pipes);
   if (res < 0) {
-    result err = error_from_errno();
+    result_t err = error_from_errno();
     TELEMETRY_INCR("inject.error", "reason:proces_pipe_creation_failed");
     return err;
   }
@@ -271,7 +271,7 @@ static result spawn_with_stdout(buf_t *process_out) {
 
   pid_t child_pid = fork();
   if (child_pid < 0) {
-    result err = error_from_errno();
+    result_t err = error_from_errno();
     TELEMETRY_INCR("inject.error", "reason:process_fork_failed");
     return err;
   }
@@ -289,11 +289,11 @@ static result spawn_with_stdout(buf_t *process_out) {
 }
 
 // decode_u64 reads a big endian encoded 8 byte unsigned integer
-static result decode_u64(buf_t buf, uint64_t *offset, uint64_t *out) {
+static result_t decode_u64(buf_t buf, uint64_t *offset, uint64_t *out) {
   const size_t width = 8;
   uint64_t off = *offset;
   char *len;
-  result res = buf_slice(&len, buf, off, width);
+  result_t res = buf_slice(&len, buf, off, width);
   if (is_error(res)) {
     return res;
   }
@@ -310,10 +310,10 @@ static result decode_u64(buf_t buf, uint64_t *offset, uint64_t *out) {
 // of the input buffer, and offset is updated to point to the next item.
 // We check that the last character of the string is equal to null, so it can be used as a C string
 // without extra copying
-static result read_null_terminated_str(buf_t buf, uint64_t *offset, buf_t *out_str) {
+static result_t read_null_terminated_str(buf_t buf, uint64_t *offset, buf_t *out_str) {
   uint64_t off = *offset;
   uint64_t str_len = 0;
-  result res = decode_u64(buf, &off, &str_len);
+  result_t res = decode_u64(buf, &off, &str_len);
   if (is_error(res)) {
     return res;
   }
@@ -368,7 +368,7 @@ static result read_null_terminated_str(buf_t buf, uint64_t *offset, buf_t *out_s
 // If the output is not correctly formatted, we will set the error flag and return.
 //
 // If a variable is found which requires re-exec to be performed, returns 1, otherwise returns 0
-static result parse_and_set_envs(buf_t buf, int *need_execv, env_t *envs) {
+static result_t parse_and_set_envs(buf_t buf, int *need_execv, env_t *envs) {
   uint64_t offset = 0;
   uint64_t array_len = 0;
   *need_execv = 0;
@@ -381,7 +381,7 @@ static result parse_and_set_envs(buf_t buf, int *need_execv, env_t *envs) {
   bool new_injection_mode = config_new_injection_mode();
 
   // Read the number of envs in the list
-  result res = decode_u64(buf, &offset, &array_len);
+  result_t res = decode_u64(buf, &offset, &array_len);
   if (is_error(res)) {
     TELEMETRY_INCR("inject.error", "reason:parse_envs_decode_u64");
     return res;
@@ -453,7 +453,7 @@ void go_processor_inject(env_t *envs) {
       .len = PROCESSING_OUT_BUF_SIZE,
   };
 
-  result res = spawn_with_stdout(&processing_out);
+  result_t res = spawn_with_stdout(&processing_out);
   if (is_error(res)) {
     DD_LOG_ERROR("error while running inject process: %s", res.msg ? res.msg : "error is missing");
     return;
