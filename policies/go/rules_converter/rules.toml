@@ -1,0 +1,7 @@
+[rule]
+description = "my first rule"
+expression = "process.name:example.exe caca:foo"
+
+[2rule]
+description = "my first rule"
+expression = "process.name:example.exe"
