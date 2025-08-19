@@ -18,15 +18,7 @@ import (
 )
 
 func writeBufferToFile(buffer []byte, fileName string) {
- outDir := "out/"
-
- err := os.MkdirAll(outDir, 0755)
- if err != nil {
-   fmt.Printf("Error creating directory: %v\n", err)
-   return
- }
-
- err = os.WriteFile(outDir+fileName, buffer, 0644)
+  err := os.WriteFile(fileName, buffer, 0644)
  if err != nil {
    log.Fatalf("Failed to write buffer to file: %v", err)
  }
@@ -104,6 +96,8 @@ func createNode(builder *flatbuffers.Builder, key string, value string) (flatbuf
 	  return createStrEvaluatorNode(builder, wls.StringEvaluatorsPROCESS_EXE_PATH, value, wls.CmpTypeSTRCMP_PREFIX, "Check process is "+value), nil
   } else if (key == "runtime") {
 	  return createStrEvaluatorNode(builder, wls.StringEvaluatorsRUNTIME_LANGUAGE, value, wls.CmpTypeSTRCMP_PREFIX, "Check runtime is "+value), nil
+  } else if (key == "os") {
+	  return createStrEvaluatorNode(builder, wls.StringEvaluatorsOS, value, wls.CmpTypeSTRCMP_PREFIX, "Check OS is "+value), nil
   }
 
   return 0, errors.New("unsupported")

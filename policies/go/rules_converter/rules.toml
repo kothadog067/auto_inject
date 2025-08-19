@@ -1,4 +1,11 @@
-[allow-example-exe]
-description = "my first rule"
-expression = "process.name:example.exe runtime:dotnet"
+# Selector supports:
+#  - process.name
+#  - runtime
+#  - os
+[dummy-rules]
+description = "this is an example"
+expression = "runtime:java"
 
+[allow-console-app]
+description = "Allow my .NET 9 console app"
+expression = "process.name:ConsoleApp1.exe runtime:dotnet"
