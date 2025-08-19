@@ -79,25 +79,30 @@ language_check_package_path(char *package_path, const char *package_path_format,
   va_start(args, package_path_format);
 
   if (!package_path || !package_path_format) {
+    va_end(args);
     return false;
   }
 
   char symlink_path[PATH_MAX] = {0};
   if (!snprintf_safer_va((char *)symlink_path, sizeof(symlink_path), package_path_format, args)) {
     DD_LOG_WARNING("failed to format package path");
+    va_end(args);
     return false;
   }
 
   if (realpath(symlink_path, package_path) == NULL) {
     DD_LOG_WARNING("failed to get realpath for %s", symlink_path);
+    va_end(args);
     return false;
   }
 
   if (access(package_path, F_OK) != 0) {
     DD_LOG_WARNING("failed to access %s", package_path);
+    va_end(args);
     return false;
   }
 
+  va_end(args);
   return true;
 }
 
