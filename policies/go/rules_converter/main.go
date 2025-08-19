@@ -82,41 +82,82 @@ func main() {
     i += 1
     fmt.Printf("[%d/%d] Processing rule \"%s\" \n", i, n_rules, id)
     ruleAst := parseLucene(rule.Expression)
-    addRule(builder, id, rule.Description, ruleAst)
+    if err := addRule(builder, id, rule.Description, ruleAst); err != nil {
+      fmt.Printf("Error: %s\n", err)
+      os.Exit(1)
+    }
   }
 
   buffer := schema.PoliciesCreate(builder.builder, builder.offsets)
   writeBufferToFile(buffer, *output_file)
+  os.Exit(0)
+}
+
+func createStrEvaluatorNode(builder *flatbuffers.Builder, evaluatorId wls.StringEvaluators, value string, cmpp wls.CmpTypeSTR, description string) flatbuffers.UOffsetT {
+	evaluator := schema.StrEvaluatorCreate(builder, evaluatorId, value, cmpp)
+	node := schema.EvaluatorNodeCreate(builder, wls.EvaluatorTypeStrEvaluator, description, evaluator)
+	return schema.NodeTypeWrapperCreate(builder, node, wls.NodeTypeEvaluatorNode)
 }
 
 func createNode(builder *flatbuffers.Builder, key string, value string) (flatbuffers.UOffsetT, error) {
   if (key == "process.name") {
-    evaluator := schema.StrEvaluatorCreate(builder, wls.StringEvaluatorsPROCESS_EXE_PATH, value, wls.CmpTypeSTRCMP_EXACT)
-    return schema.EvaluatorNodeCreate(builder, wls.EvaluatorTypeStrEvaluator, "Check process is" + value, evaluator), nil
+	  return createStrEvaluatorNode(builder, wls.StringEvaluatorsPROCESS_EXE_PATH, value, wls.CmpTypeSTRCMP_PREFIX, "Check process is "+value), nil
+  } else if (key == "runtime") {
+	  return createStrEvaluatorNode(builder, wls.StringEvaluatorsRUNTIME_LANGUAGE, value, wls.CmpTypeSTRCMP_PREFIX, "Check runtime is "+value), nil
   }
 
   return 0, errors.New("unsupported")
 }
 
-func createRoot(builder *flatbuffers.Builder, oper wls.BoolOperation, description string, nodes []flatbuffers.UOffsetT) flatbuffers.UOffsetT {
+func createConditionalNode(builder *flatbuffers.Builder, oper wls.BoolOperation, description string, nodes []flatbuffers.UOffsetT) flatbuffers.UOffsetT {
 	nodeRoot := schema.CompositeNodeCreate(builder, oper, description, nodes)
 	return schema.NodeTypeWrapperCreate(builder, nodeRoot, wls.NodeTypeCompositeNode)
 }
 
-func addRule(builder *PolicyBuilder, id string, description string, node Node) {
+func processAST(nodes *[]flatbuffers.UOffsetT, builder *flatbuffers.Builder, node Node) error {
+  switch n:= node.(type) {
+    case *TermNode:
+      if leafNode, err := createNode(builder, n.Field, n.Value); err != nil {
+        return err
+      } else {
+        *nodes = append(*nodes, leafNode)
+        return nil
+      }
+
+    case *AndNode:
+      var nn []flatbuffers.UOffsetT
+      err := processAST(&nn, builder, n.Left);
+      if err != nil {
+        return err
+      }
+
+      err = processAST(&nn, builder, n.Right);
+      if err != nil {
+        return err
+      }
+
+      andNode := createConditionalNode(builder, wls.BoolOperationBOOL_AND, "", nn)
+      *nodes = append(*nodes, andNode)
+      return nil
+  }
+
+  return errors.New("unexpected node type")
+}
+
+func addRule(builder *PolicyBuilder, id string, description string, node Node) error {
   var nodes []flatbuffers.UOffsetT
 
-  switch n := node.(type) {
-    case *TermNode:
-      if policyNode, err := createNode(builder.builder, n.Field, n.Value); err != nil {
-        nodes = append(nodes, policyNode)
-      }
+  // Create tree
+  if err := processAST(&nodes, builder.builder, node); err != nil {
+    fmt.Printf("Error: %s\n", err)
+    return err
   }
 
   // Create root and action nodes
-  nodeRoot := createRoot(builder.builder, wls.BoolOperationBOOL_AND, id, nodes)
+  nodeRoot := createConditionalNode(builder.builder, wls.BoolOperationBOOL_AND, id, nodes)
   action := schema.ActionCreate(builder.builder, wls.ActionIdINJECT_ALLOW, id, []string{})
 
   builder.offsets = append(builder.offsets, schema.PolicyCreate(builder.builder, description, nodeRoot, []flatbuffers.UOffsetT{action}))
+  return nil
 }
 

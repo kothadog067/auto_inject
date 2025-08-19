@@ -1,7 +1,4 @@
-[rule]
+[allow-example-exe]
 description = "my first rule"
-expression = "process.name:example.exe caca:foo"
+expression = "process.name:example.exe runtime:dotnet"
 
-[2rule]
-description = "my first rule"
-expression = "process.name:example.exe"
