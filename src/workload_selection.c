@@ -109,7 +109,7 @@ void init_policies_buffers() {
   mmap_policies(policies_buffers, policies_buffers_count());
 }
 
-plcs_errors my_action_function(
+plcs_errors action_allow_deny_injection(
     plcs_evaluation_result res,
     char *values[],
     size_t value_len,
@@ -121,12 +121,15 @@ plcs_errors my_action_function(
   (void)value_len;
   (void)description;
 
-  if (action_id == INJECT_DENY) {
-    state.injection_allowed = EVAL_RESULT_FALSE;
-  } else if (action_id == INJECT_ALLOW) {
-    state.injection_allowed = EVAL_RESULT_TRUE;
+  // If we match the rules, we apply the action if it's inject / don't inject
+  // Anything else we ignore and fallback to default.
+  if (res == EVAL_RESULT_TRUE) {
+    if (action_id == INJECT_DENY) {
+      state.injection_allowed = EVAL_RESULT_FALSE;
+    } else if (action_id == INJECT_ALLOW) {
+      state.injection_allowed = EVAL_RESULT_TRUE;
+    }
   }
-  // Any other action falls back to the default 
 
   return DD_ESUCCESS;
 }
@@ -138,9 +141,8 @@ bool wls_init(void) {
   init_policies_buffers();
 
   // register actions
-  // TODO: register actions from policies
-  plcs_eval_ctx_register_action(*my_action_function, INJECT_DENY);
-  plcs_eval_ctx_register_action(*my_action_function, INJECT_ALLOW);
+  plcs_eval_ctx_register_action(*action_allow_deny_injection, INJECT_DENY);
+  plcs_eval_ctx_register_action(*action_allow_deny_injection, INJECT_ALLOW);
   return true;
 }
 

@@ -115,6 +115,8 @@ static void __attribute__((constructor)) init_datadog(void) {
   if (allow_injection() == EVAL_RESULT_FALSE) {
     DD_LOG_DEBUG("Workload selection denied injection -- exiting");
     return;
+  } else {
+    DD_LOG_DEBUG("Workload selection allowed injection -- continuing");
   }
 
   process_init();
