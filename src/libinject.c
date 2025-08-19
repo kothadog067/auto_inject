@@ -110,7 +110,12 @@ static void __attribute__((constructor)) init_datadog(void) {
   DD_LOG_DEBUG("Main executable path: '%s'", process_main_exec_path());
   DD_LOG_DEBUG("debug flag set, running injection");
 
-  wls_init();  // from here on we can start querying workload selection
+  // Workload selection
+  wls_init();
+  if (allow_injection() == EVAL_RESULT_FALSE) {
+    DD_LOG_DEBUG("Workload selection denied injection -- exiting");
+    return;
+  }
 
   process_init();
   platform_init(0);

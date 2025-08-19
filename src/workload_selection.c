@@ -11,7 +11,7 @@
 #define COMPONENT_NAME "injector"
 
 #ifndef REMOTE_POLICY_FILE
-#define REMOTE_POLICY_FILE "/etc/datadog-agent/remote_policy.bin"
+#define REMOTE_POLICY_FILE "/etc/datadog-agent/managed/datadog-agent/experiment/apm_workload_selection.bin"
 #endif
 
 #ifndef USER_POLICY_FILE
@@ -32,7 +32,7 @@ policy_buffer hardcoded_policy = {
     .data = NULL,
     .size = 0,
     .type = POLICY_HARDCODED,
-    .optional = false,
+    .optional = true,
     .munmap = false,       // hardcoded policies are compiled into the binary
     .error = DD_ESUCCESS,  // no error by default
 };
@@ -59,7 +59,7 @@ policy_buffer user_policy = {
 
 policy_buffer *policies_buffers[] = {
     &hardcoded_policy,            /* lowest priority */
-    &remote_policy, &user_policy, /* highest priority */
+    &user_policy, &remote_policy, /* highest priority */
 };
 
 static inline size_t policies_buffers_count(void) {
@@ -109,6 +109,28 @@ void init_policies_buffers() {
   mmap_policies(policies_buffers, policies_buffers_count());
 }
 
+plcs_errors my_action_function(
+    plcs_evaluation_result res,
+    char *values[],
+    size_t value_len,
+    const char *description,
+    int action_id
+) {
+  (void)res;
+  (void)values;
+  (void)value_len;
+  (void)description;
+
+  if (action_id == INJECT_DENY) {
+    state.injection_allowed = EVAL_RESULT_FALSE;
+  } else if (action_id == INJECT_ALLOW) {
+    state.injection_allowed = EVAL_RESULT_TRUE;
+  }
+  // Any other action falls back to the default 
+
+  return DD_ESUCCESS;
+}
+
 bool wls_init(void) {
   // set component type
   wls_set_component(COMPONENT_NAME);
@@ -117,6 +139,8 @@ bool wls_init(void) {
 
   // register actions
   // TODO: register actions from policies
+  plcs_eval_ctx_register_action(*my_action_function, INJECT_DENY);
+  plcs_eval_ctx_register_action(*my_action_function, INJECT_ALLOW);
   return true;
 }
 

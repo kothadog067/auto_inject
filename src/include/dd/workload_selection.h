@@ -11,6 +11,8 @@
 int update_str_param(plcs_string_evaluators eval_id, const char *param);
 int update_num_param(plcs_numeric_evaluators eval_id, const long param);
 
+plcs_evaluation_result allow_injection(void);
+
 plcs_evaluation_result debug_string_evaluator(
     const char *policy,
     const plcs_string_comparator cmp,
