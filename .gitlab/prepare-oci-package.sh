@@ -32,4 +32,5 @@ cp ../version sources/
 cp ../$ARCH/preload_go/auto_inject_runc sources/inject/auto_inject_runc
 cp ../$ARCH/preload_go/launcher.preload.so sources/inject/launcher.preload.so
 cp ../$ARCH/preload_go/process sources/inject/process
+cp ../$ARCH/dd-compile-policy sources/dd-compile-policy
 cp generated/ld.so.preload sources/inject/ld.so.preload

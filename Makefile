@@ -15,6 +15,11 @@ build-go:
 build-forwarder:
 	$(DOCKER_RUN) make -C preload_go build-forwarder
 
+build-dd-compile-policy:
+	$(DOCKER_RUN) make -C policies/go build
+
+build: build-container build-c build-go build-dd-compile-policy
+
 build: build-container build-c build-go
 
 shell:
@@ -36,6 +41,7 @@ integration_test:
 	pytest -vvs -n auto $(PYTEST_TMP_DIR) $(ARGS)
 
 clean: build-container
+	$(DOCKER_RUN) make -C policies/go clean
 	$(DOCKER_RUN) make -C preload_go clean
 	$(DOCKER_RUN) make -C src clean
 

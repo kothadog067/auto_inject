@@ -7,7 +7,8 @@ namespace dd.wls;
 /// It can either be a leaf node (which contains an evaluator) or a root node (which contains children nodes).
 /// The NodeType is a union of EvaluatorNode and CompositeNode.
 union NodeType {
-    EvaluatorNode, CompositeNode
+    EvaluatorNode, 
+    CompositeNode
 }
 
 /// Represents a wrapper for NodeType to allow for union vectors in FlatBuffers.

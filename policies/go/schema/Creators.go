@@ -1,7 +1,7 @@
 package schema
 
 import (
-	"dd-fbs/schema/dd/wls"
+	"github.com/DataDog/auto_inject/policies/go/schema/dd/wls"
 
 	flatbuffers "github.com/google/flatbuffers/go"
 )
@@ -32,6 +32,22 @@ func StrEvaluatorCreate(builder *flatbuffers.Builder, evaluator wls.StringEvalua
 	wls.StrEvaluatorAddId(builder, evaluator)
 	wls.StrEvaluatorAddValue(builder, fbValue)
 	return wls.StrEvaluatorEnd(builder)
+}
+
+func NumEvaluatorCreate(builder *flatbuffers.Builder, evaluator wls.NumericEvaluators, value int64, cmp wls.CmpTypeNUM) flatbuffers.UOffsetT {
+	wls.NumEvaluatorStart(builder)
+	wls.NumEvaluatorAddCmp(builder, cmp)
+	wls.NumEvaluatorAddId(builder, evaluator)
+	wls.NumEvaluatorAddValue(builder, value)
+	return wls.NumEvaluatorEnd(builder)
+}
+
+func UNumEvaluatorCreate(builder *flatbuffers.Builder, evaluator wls.NumericEvaluators, value uint64, cmp wls.CmpTypeNUM) flatbuffers.UOffsetT {
+	wls.UNumEvaluatorStart(builder)
+	wls.UNumEvaluatorAddCmp(builder, cmp)
+	wls.UNumEvaluatorAddId(builder, evaluator)
+	wls.UNumEvaluatorAddValue(builder, value)
+	return wls.UNumEvaluatorEnd(builder)
 }
 
 func EvaluatorNodeCreate(builder *flatbuffers.Builder, evaluatorType wls.EvaluatorType, description string, evalOffset flatbuffers.UOffsetT) flatbuffers.UOffsetT {
