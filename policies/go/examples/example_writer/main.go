@@ -10,8 +10,8 @@ import (
 	flatbuffers "github.com/google/flatbuffers/go"
 	// Import the generated FlatBuffers schema packages
 
-	"dd-fbs/schema"
-	wls "dd-fbs/schema/dd/wls"
+	"github.com/DataDog/auto_inject/policies/go/schema"
+	"github.com/DataDog/auto_inject/policies/go/schema/dd/wls"
 )
 
 func writeBufferToFile(buffer []byte, fileName string) {

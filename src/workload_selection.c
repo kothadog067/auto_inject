@@ -11,7 +11,8 @@
 #define COMPONENT_NAME "injector"
 
 #ifndef REMOTE_POLICY_FILE
-#define REMOTE_POLICY_FILE "/etc/datadog-agent/managed/datadog-agent/experiment/apm_workload_selection.bin"
+#define REMOTE_POLICY_FILE                                                                         \
+  "/etc/datadog-agent/managed/datadog-agent/experiment/apm_workload_selection.bin"
 #endif
 
 #ifndef USER_POLICY_FILE

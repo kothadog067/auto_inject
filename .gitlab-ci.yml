@@ -78,11 +78,13 @@ build-library:
     - cp preload_go/bin/process $ARCH/preload_go/
     - cp preload_go/bin/auto_inject_runc $ARCH/preload_go/
     - cp src/*.so $ARCH/preload_go/
+    - cp policies/go/dd-compile-policy $ARCH/dd-compile-policy
   artifacts:
     paths:
       - $ARCH/preload_go/*.so
       - $ARCH/preload_go/process
       - $ARCH/preload_go/auto_inject_runc
+      - $ARCH/dd-compile-policy
 
 package-oci:
   needs:
