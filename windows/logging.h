@@ -2,7 +2,7 @@
 
 #include <stdio.h>
 
-
+/*
 #define DD_LOG_WARNING(format, ...) \
     do { \
         fprintf(stderr, "WARNING: " format "\n", ##__VA_ARGS__); \
@@ -17,3 +17,5 @@
     do { \
         fprintf(stderr, "INFO: " format "\n", ##__VA_ARGS__); \
     } while (0)
+
+*/ 

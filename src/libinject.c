@@ -45,7 +45,7 @@
 #include <dd/log.h>
 #include <dd/memfd.h>
 #include <dd/platform.h>
-#include <dd/process.h>
+#include <dd/processes.h>
 #include <dd/runtime_id.h>
 #include <dd/sigsetjmp.h>
 #include <dd/telemetry.h>

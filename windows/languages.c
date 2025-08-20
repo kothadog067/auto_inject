@@ -6,9 +6,10 @@
 #include <string.h>
 #include <stdlib.h>
 
+#include <dd/log.h>
+
 #include "languages.h"
 #include "strings.h"
-#include "logging.h"
 
 // Package path constants for Windows
 #define DATADOG_OCI_PACKAGES_PATH "C:\\ProgramData\\Datadog\\Installer\\packages"
