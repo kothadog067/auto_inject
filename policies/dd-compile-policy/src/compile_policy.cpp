@@ -11,14 +11,27 @@
 
 #include "policy_schema_bfbs.h" // Contains `schema_policy_bfbs` and `schema_policy_bfbs_len`
 
+// Simple argument parser for named parameters
+bool get_arg(int argc, char *argv[], const std::string &name,
+             std::string &value) {
+  for (int i = 1; i < argc - 1; ++i) {
+    if (std::string(argv[i]) == name) {
+      value = argv[i + 1];
+      return true;
+    }
+  }
+  return false;
+}
+
 int main(int argc, char *argv[]) {
-  if (argc < 3) {
-    std::cerr << "Usage: " << argv[0] << " '<json_string>' <output.bin>\n";
+  std::string json_str, output_path;
+
+  if (!get_arg(argc, argv, "--input-json", json_str) ||
+      !get_arg(argc, argv, "--output", output_path)) {
+    std::cerr << "Usage: " << argv[0]
+              << " --input-json '<json_string>' --output <output.bin>\n";
     return 1;
   }
-
-  const char *json_str = argv[1];
-  const char *output_path = argv[2];
 
   flatbuffers::Parser parser;
 
@@ -30,7 +43,7 @@ int main(int argc, char *argv[]) {
   }
 
   // Parse JSON string
-  if (!parser.Parse(json_str)) {
+  if (!parser.Parse(json_str.c_str())) {
     std::cerr << "Failed to parse JSON: " << parser.error_ << "\n";
     return 1;
   }
