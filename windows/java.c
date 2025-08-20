@@ -1,9 +1,10 @@
 #include <windows.h>
 
+#include <dd/log.h>
+
 #include "java.h"
 #include "languages.h"
 #include "strings.h"
-#include "logging.h"
 
 #define ENV_MAX_SIZE 2048
 

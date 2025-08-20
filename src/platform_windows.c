@@ -1,0 +1,64 @@
+#ifdef _WIN32
+#include <dd/platform.h>
+#include <dd/version.h>
+
+// TODO: Implement Windows-specific platform detection
+
+const char *platform_kernel_name() {
+    // TODO: Implement Windows kernel name detection
+    return "Windows";
+}
+
+const char *platform_kernel_release() {
+    // TODO: Implement Windows kernel release detection
+    return "unknown";
+}
+
+const char *platform_kernel_version() {
+    // TODO: Implement Windows kernel version detection
+    return "unknown";
+}
+
+
+platform_libc_flavor platform_libc() {
+    // TODO: Implement Windows libc flavor detection
+    return LIBC_GLIBC;
+}
+
+const char *platform_libc_version() {
+    // TODO: Implement Windows libc version detection
+    return "MSVCRT unknown";
+}
+
+semver_t platform_libc_version_semver() {
+    // TODO: Implement Windows libc semver detection
+    semver_t version = {0, 0, 0, NULL, NULL};
+    return version;
+}
+
+const char *platform_architecture() {
+    // TODO: Implement Windows architecture detection
+    return "unknown";
+}
+
+const char *platform_os_name() {
+    // TODO: Implement Windows OS name detection
+    return "Windows";
+}
+
+const char *platform_os_version() {
+    // TODO: Implement Windows OS version detection
+    return "unknown";
+}
+
+const char *platform_hostname() {
+    // TODO: Implement Windows hostname detection
+    return "unknown";
+}
+
+bool platform_init() {
+    // TODO: Implement Windows platform initialization
+    return true;
+}
+
+#endif

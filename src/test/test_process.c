@@ -1,9 +1,9 @@
 #include "test.h"
 
 #include <dd/inject.h>
-#include <dd/process.h>
+#include <dd/processes.h>
 #include <dd/version.h>
-#include "../process.h"
+#include "../processes.h"
 
 UTEST(args, expected) {
   // Set up the expected layout

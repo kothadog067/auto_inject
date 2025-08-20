@@ -1,3 +1,4 @@
+#ifndef _WIN32
 #define _GNU_SOURCE
 #include <dd/attrs.h>
 #include <dd/languages.h>
@@ -195,3 +196,4 @@ bool platform_init() {
   set_kernel_infos();
   return true;
 }
+#endif

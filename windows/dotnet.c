@@ -1,9 +1,10 @@
 #include <windows.h>
 
+#include <dd/log.h>
+
 #include "dotnet.h"
 #include "languages.h"
 #include "strings.h"
-#include "logging.h"
 
 bool instrument_dotnet() {
     DD_LOG_INFO("Instrumenting .NET");

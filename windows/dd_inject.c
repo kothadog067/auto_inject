@@ -1,7 +1,8 @@
 #include <windows.h>
+#include <dd/configuration.h>
 #include "java.h"
 #include "dotnet.h"
-#include "logging.h"
+#include "dd/log.h"
 
 /**
  * @brief DLL entry point.
@@ -23,6 +24,8 @@ _Must_inspect_result_ _Success_(return != FALSE) BOOL APIENTRY
   case DLL_PROCESS_ATTACH:
     // Process is attaching to the DLL
     DD_LOG_INFO("DllMain: DLL_PROCESS_ATTACH");
+    config_init();
+    log_init();
     instrument_java();
     instrument_dotnet();
     break;
