@@ -111,8 +111,7 @@ bool telemetry_client_initialize(
 static void initialize_telemetry(telemetry_client_t *client) {
   if (!config_telemetry_is_enabled()) {
     client->status = TELEMETRY_STATUS_DISABLED;
-    DD_LOG_INFO(
-        "telemetry is disabled by environment variable DD_INSTRUMENTATION_TELEMETRY_ENABLED"
+    DD_LOG_INFO("telemetry is disabled by environment variable DD_INSTRUMENTATION_TELEMETRY_ENABLED"
     );
     return;
   }

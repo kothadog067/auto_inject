@@ -38,7 +38,7 @@ typedef struct result {
 static inline result error_from_errno(void) {
   return (result){
 #pragma warning(push)
-#pragma warning(disable: 4996) // Disable "unsafe/non-standard" warnings
+#pragma warning(disable : 4996)  // Disable "unsafe/non-standard" warnings
       .msg = strerror(errno),
 #pragma warning(pop)
   };
