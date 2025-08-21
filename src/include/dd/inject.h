@@ -41,7 +41,6 @@ typedef struct result {
  */
 static inline result error_from_errno(void) {
   return (result){
-// TODO:bertrand that does not seem great on Windows as it's not thread-safe
 #ifdef _WIN32
 #pragma warning(push)
 #pragma warning(disable : 4996)  // Disable "unsafe/non-standard" warnings

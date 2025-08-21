@@ -108,19 +108,17 @@
     <ClCompile Include="dotnet.c" />
     <ClCompile Include="java.c" />
     <ClCompile Include="languages.c" />
-    <ClCompile Include="strings.c" />
     <ClCompile Include="dd_inject.c" />
     <ClCompile Include="platform_windows.c" />
     <ClCompile Include="../src/configuration.c" />
     <ClCompile Include="../src/log_types.c" />
     <ClCompile Include="../src/log.c" />
+    <ClCompile Include="../src/strings.c" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="dotnet.h" />
     <ClInclude Include="java.h" />
     <ClInclude Include="languages.h" />
-    <ClInclude Include="logging.h" />
-    <ClInclude Include="strings.h" />
     <ClInclude Include="../src/configuration.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
