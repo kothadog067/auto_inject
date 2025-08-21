@@ -39,7 +39,7 @@ static inline result error_from_errno(void) {
   return (result){
 #ifdef _WIN32
 #pragma warning(push)
-#pragma warning(disable : 4996)  // Disable "unsafe/non-standard" warnings
+#pragma warning(disable : 4996)
 #endif
       .msg = strerror(errno),
 #ifdef _WIN32
