@@ -19,7 +19,6 @@ _Must_inspect_result_ _Success_(return != FALSE) BOOL APIENTRY
   UNREFERENCED_PARAMETER(HinstDLL);
   UNREFERENCED_PARAMETER(LpvReserved);
 
-  DD_LOG_INFO("DllMain");
   switch (FdwReason) {
   case DLL_PROCESS_ATTACH:
     // Process is attaching to the DLL
