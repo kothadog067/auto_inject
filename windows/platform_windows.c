@@ -1,6 +1,6 @@
 #ifdef _WIN32
-#include <dd/platform.h>
-#include <dd/version.h>
+#include "dd/platform.h"
+#include "dd/version.h"
 
 // TODO: Implement Windows-specific platform detection
 

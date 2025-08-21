@@ -1,0 +1,29 @@
+{
+  "version": 8,
+  "$schema": "https://cmake.org/cmake/help/latest/_downloads/3e2d73bff478d88a7de0de736ba5e361/schema.json",
+  "configurePresets": [
+    {
+      "hidden": true,
+      "name": "windows-base",
+      "generator": "Ninja"
+    },
+    {
+      "hidden": true,
+      "name": "xwin-base-x86_64",
+      "generator": "Ninja",
+      "toolchainFile": "..\\cmake\\toolchain-x86_64-pc-windows-msvc.cmake",
+      "cacheVariables": {
+        "XWIN_ROOT": "TBD",
+        "TOOLCHAIN_ROOT": "TBD"
+      }
+    },
+    {
+      "name": "windows",
+      "displayName": "Windows",
+      "inherits": "windows-base",
+      "cacheVariables": {
+        "BUILD_STATIC_LIBS": "OFF"
+      }
+    }
+  ]
+}

@@ -4,11 +4,24 @@ A simple DLL for injection testing that only depends on ntdll and kernel32.dll.
 
 ## Building
 
-This DLL can be built using Visual Studio:
+```powershell
+cmake -B build --preset windows .
+cmake --build build -j
+```
 
-1. Open the solution file `test_dll.vcxproj` in Visual Studio
-2. Build the project for x64 Debug or Release configuration
-3. The output DLL will be placed in the `x64/Debug/` or `x64/Release/` directory
+To install the DLL 
+```powershell
+cmake --install install --prefix dist
+```
+
+The DLL will be place in `dist/lib/`
+
+### Building on Linux/MacOS
+To cross-compile from linux:
+```shell
+./../scripts/install-xwin-toolchain.py --output-dir $(pwd)/xwin-toolchain
+cmake -B build --preset xwin-clang-x86_64 .
+```
 
 ## Dependencies
 

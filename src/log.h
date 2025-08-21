@@ -3,8 +3,8 @@
 #include <inttypes.h>
 #include <stdio.h>
 #ifdef _WIN32
-#include <win_posix_compat.h>
 #include <windows.h>
+#include "dd/win_posix_compat.h"
 #else
 #include <unistd.h>
 #endif

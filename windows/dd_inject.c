@@ -1,8 +1,8 @@
-#include <windows.h>
-#include <dd/configuration.h>
-#include "java.h"
-#include "dotnet.h"
+#include "dd/configuration.h"
 #include "dd/log.h"
+#include "dotnet.h"
+#include "java.h"
+#include <windows.h>
 
 /**
  * @brief DLL entry point.
