@@ -1,89 +1,93 @@
 #include <windows.h>
 
-#include <dd/log.h>
-
+#include "dd/log.h"
+#include "dd/strings.h"
 #include "dotnet.h"
 #include "languages.h"
-#include "strings.h"
 
 bool instrument_dotnet() {
-    DD_LOG_INFO("Instrumenting .NET");
-    char package_path[MAX_PATH] = {0};
-    char libraryPath[MAX_PATH] = {0};
-    char profilerPath32[MAX_PATH] = {0};
-    char profilerPath64[MAX_PATH] = {0};
-    
-    // Get the .NET tracer home directory
-    if (!language_package_path(package_path, "dotnet", "version")) {
-        DD_LOG_ERROR("Failed to get .NET tracer home directory");
-        return false;
-    }
+  DD_LOG_INFO("Instrumenting .NET");
+  char package_path[MAX_PATH] = {0};
+  char libraryPath[MAX_PATH] = {0};
+  char profilerPath32[MAX_PATH] = {0};
+  char profilerPath64[MAX_PATH] = {0};
 
-    if (!snprintf_safer(libraryPath, MAX_PATH, "%s\\library", package_path)) {
-        DD_LOG_ERROR("Failed to construct library path");
-        return false;
-    }
+  // Get the .NET tracer home directory
+  if (!language_package_path(package_path, "dotnet", "version")) {
+    DD_LOG_ERROR("Failed to get .NET tracer home directory");
+    return false;
+  }
 
-    if (!snprintf_safer(profilerPath32, MAX_PATH, "%s\\win-x86\\Datadog.Trace.ClrProfiler.Native.dll", libraryPath)) {
-        DD_LOG_ERROR("Failed to construct 32-bit profiler path");
-        return false;
-    }
-    
-    if (!snprintf_safer(profilerPath64, MAX_PATH, "%s\\win-x64\\Datadog.Trace.ClrProfiler.Native.dll", libraryPath)) {
-        DD_LOG_ERROR("Failed to construct 64-bit profiler path");
-        return false;
-    }
+  if (!snprintf_safer(libraryPath, MAX_PATH, "%s\\library", package_path)) {
+    DD_LOG_ERROR("Failed to construct library path");
+    return false;
+  }
 
-    // .NET tracer home directory
-    if (!SetEnvironmentVariableA("DD_DOTNET_TRACER_HOME", libraryPath)) {
-        DD_LOG_ERROR("Failed to set DD_DOTNET_TRACER_HOME environment variable");
-        return false;
-    }
-    
-    // .NET Core
-    if (!SetEnvironmentVariableA("CORECLR_ENABLE_PROFILING", "1")) {
-        DD_LOG_ERROR("Failed to set CORECLR_ENABLE_PROFILING environment variable");
-        return false;
-    }
-    
-    if (!SetEnvironmentVariableA("CORECLR_PROFILER", "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}")) {
-        DD_LOG_ERROR("Failed to set CORECLR_PROFILER environment variable");
-        return false;
-    }
+  if (!snprintf_safer(profilerPath32, MAX_PATH,
+                      "%s\\win-x86\\Datadog.Trace.ClrProfiler.Native.dll",
+                      libraryPath)) {
+    DD_LOG_ERROR("Failed to construct 32-bit profiler path");
+    return false;
+  }
 
-    if (!SetEnvironmentVariableA("CORECLR_PROFILER_PATH_32", profilerPath32)) {
-        DD_LOG_ERROR("Failed to set CORECLR_PROFILER_PATH_32 environment variable");
-        return false;
-    }
+  if (!snprintf_safer(profilerPath64, MAX_PATH,
+                      "%s\\win-x64\\Datadog.Trace.ClrProfiler.Native.dll",
+                      libraryPath)) {
+    DD_LOG_ERROR("Failed to construct 64-bit profiler path");
+    return false;
+  }
 
-    if (!SetEnvironmentVariableA("CORECLR_PROFILER_PATH_64", profilerPath64)) {
-        DD_LOG_ERROR("Failed to set CORECLR_PROFILER_PATH_64 environment variable");
-        return false;
-    }
+  // .NET tracer home directory
+  if (!SetEnvironmentVariableA("DD_DOTNET_TRACER_HOME", libraryPath)) {
+    DD_LOG_ERROR("Failed to set DD_DOTNET_TRACER_HOME environment variable");
+    return false;
+  }
 
-    if (!SetEnvironmentVariableA("COR_ENABLE_PROFILING", "1")) {
-        DD_LOG_ERROR("Failed to set COR_ENABLE_PROFILING environment variable");
-        return false;
-    }
-    
-    // .NET Framework
-    if (!SetEnvironmentVariableA("COR_PROFILER", "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}")) {
-        DD_LOG_ERROR("Failed to set COR_PROFILER environment variable");
-        return false;
-    }
-    
-    if (!SetEnvironmentVariableA("COR_PROFILER_PATH_32", profilerPath32)) {
-        DD_LOG_ERROR("Failed to set COR_PROFILER_PATH_32 environment variable");
-        return false;
-    }
-    
-    
-    if (!SetEnvironmentVariableA("COR_PROFILER_PATH_64", profilerPath64)) {
-        DD_LOG_ERROR("Failed to set COR_PROFILER_PATH_64 environment variable");
-        return false;
-    }
+  // .NET Core
+  if (!SetEnvironmentVariableA("CORECLR_ENABLE_PROFILING", "1")) {
+    DD_LOG_ERROR("Failed to set CORECLR_ENABLE_PROFILING environment variable");
+    return false;
+  }
 
-    DD_LOG_INFO(".NET tracing enabled");
-    
-    return true;
+  if (!SetEnvironmentVariableA("CORECLR_PROFILER",
+                               "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}")) {
+    DD_LOG_ERROR("Failed to set CORECLR_PROFILER environment variable");
+    return false;
+  }
+
+  if (!SetEnvironmentVariableA("CORECLR_PROFILER_PATH_32", profilerPath32)) {
+    DD_LOG_ERROR("Failed to set CORECLR_PROFILER_PATH_32 environment variable");
+    return false;
+  }
+
+  if (!SetEnvironmentVariableA("CORECLR_PROFILER_PATH_64", profilerPath64)) {
+    DD_LOG_ERROR("Failed to set CORECLR_PROFILER_PATH_64 environment variable");
+    return false;
+  }
+
+  if (!SetEnvironmentVariableA("COR_ENABLE_PROFILING", "1")) {
+    DD_LOG_ERROR("Failed to set COR_ENABLE_PROFILING environment variable");
+    return false;
+  }
+
+  // .NET Framework
+  if (!SetEnvironmentVariableA("COR_PROFILER",
+                               "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}")) {
+    DD_LOG_ERROR("Failed to set COR_PROFILER environment variable");
+    return false;
+  }
+
+  if (!SetEnvironmentVariableA("COR_PROFILER_PATH_32", profilerPath32)) {
+    DD_LOG_ERROR("Failed to set COR_PROFILER_PATH_32 environment variable");
+    return false;
+  }
+
+  if (!SetEnvironmentVariableA("COR_PROFILER_PATH_64", profilerPath64)) {
+    DD_LOG_ERROR("Failed to set COR_PROFILER_PATH_64 environment variable");
+    return false;
+  }
+
+  DD_LOG_INFO(".NET tracing enabled");
+
+  return true;
 }
