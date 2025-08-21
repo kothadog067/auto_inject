@@ -1,10 +1,10 @@
 #pragma once
 
-#include <stdio.h>
 #include <inttypes.h>
+#include <stdio.h>
 #ifdef _WIN32
-#include <windows.h>
 #include <win_posix_compat.h>
+#include <windows.h>
 #endif
 
 /**
@@ -25,7 +25,6 @@
 #define __LOG_EMIT_SYSLOG(level, fmt, ...)
 #endif
 
-
 /**
  * @brief Emits a log message to the specified stream.
  *
@@ -44,8 +43,8 @@
 #define __LOG_EMIT_STREAM(stream, level, file, line, fmt, ...)                                     \
   do {                                                                                             \
     fprintf(                                                                                       \
-        stream, "<%s>%" PRIdMAX " %s %s[%d]: [%s:%d] ", log_level_to_string(level), (intmax_t)time(NULL),             \
-        platform_hostname(), config_log_syslog_ident(), getpid(), file, line                       \
+        stream, "<%s>%" PRIdMAX " %s %s[%d]: [%s:%d] ", log_level_to_string(level),                \
+        (intmax_t)time(NULL), platform_hostname(), config_log_syslog_ident(), getpid(), file, line \
     );                                                                                             \
     fprintf(stream, fmt __VA_OPT__(, )##__VA_ARGS__);                                              \
     fputc('\n', stream);                                                                           \
