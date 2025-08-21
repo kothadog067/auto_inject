@@ -110,10 +110,10 @@
     <ClCompile Include="languages.c" />
     <ClCompile Include="strings.c" />
     <ClCompile Include="dd_inject.c" />
+    <ClCompile Include="platform_windows.c" />
     <ClCompile Include="../src/configuration.c" />
     <ClCompile Include="../src/log_types.c" />
     <ClCompile Include="../src/log.c" />
-    <ClCompile Include="../src/platform_windows.c" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="dotnet.h" />

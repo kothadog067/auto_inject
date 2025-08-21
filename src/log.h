@@ -5,6 +5,8 @@
 #ifdef _WIN32
 #include <win_posix_compat.h>
 #include <windows.h>
+#else
+#include <unistd.h>
 #endif
 
 /**
