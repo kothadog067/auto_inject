@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.5)
+cmake_minimum_required(VERSION 3.10)
 
 # MSVC does not support C23. Enforce C17 instead.
 set(CMAKE_C_STANDARD 17)
@@ -47,6 +47,8 @@ target_include_directories(auto-inject.lib
     ${CMAKE_CURRENT_SOURCE_DIR}/../src
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/include
 )
+
+set_target_properties(auto-inject.lib PROPERTIES OUTPUT_NAME "auto-inject")
 
 if (MSVC)
   target_compile_options(auto-inject.lib
