@@ -23,16 +23,16 @@ bool instrument_dotnet() {
     return false;
   }
 
-  if (!snprintf_safer(profilerPath32, MAX_PATH,
-                      "%s\\win-x86\\Datadog.Trace.ClrProfiler.Native.dll",
-                      libraryPath)) {
+  if (!snprintf_safer(
+          profilerPath32, MAX_PATH, "%s\\win-x86\\Datadog.Trace.ClrProfiler.Native.dll", libraryPath
+      )) {
     DD_LOG_ERROR("Failed to construct 32-bit profiler path");
     return false;
   }
 
-  if (!snprintf_safer(profilerPath64, MAX_PATH,
-                      "%s\\win-x64\\Datadog.Trace.ClrProfiler.Native.dll",
-                      libraryPath)) {
+  if (!snprintf_safer(
+          profilerPath64, MAX_PATH, "%s\\win-x64\\Datadog.Trace.ClrProfiler.Native.dll", libraryPath
+      )) {
     DD_LOG_ERROR("Failed to construct 64-bit profiler path");
     return false;
   }
@@ -49,8 +49,7 @@ bool instrument_dotnet() {
     return false;
   }
 
-  if (!SetEnvironmentVariableA("CORECLR_PROFILER",
-                               "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}")) {
+  if (!SetEnvironmentVariableA("CORECLR_PROFILER", "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}")) {
     DD_LOG_ERROR("Failed to set CORECLR_PROFILER environment variable");
     return false;
   }
@@ -71,8 +70,7 @@ bool instrument_dotnet() {
   }
 
   // .NET Framework
-  if (!SetEnvironmentVariableA("COR_PROFILER",
-                               "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}")) {
+  if (!SetEnvironmentVariableA("COR_PROFILER", "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}")) {
     DD_LOG_ERROR("Failed to set COR_PROFILER environment variable");
     return false;
   }
