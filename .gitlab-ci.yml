@@ -71,6 +71,7 @@ build-library:
   tags: ["arch:$ARCH"]
   variables:
     FF_KUBERNETES_HONOR_ENTRYPOINT: 1
+    STRIPPED: true
   script:
     - export INJECT_VERSION=$(<version)
     - make

@@ -2,7 +2,9 @@
 
 INJECT_VERSION ?= unknown
 INSTALL_PATH := $(if $(INSTALL_PATH),$(INSTALL_PATH),"/opt/datadog-packages/datadog-apm-inject/$(INJECT_VERSION)")
-GO_BUILD_OPTIONS := -ldflags="-s -w -X 'github.com/datadog/preload_go/common.BaseApmPath=$(INSTALL_PATH)' -X 'github.com/datadog/preload_go/version.InjectorVersion=$(INJECT_VERSION)'"
+STRIPPED ?=
+EXTRA_GO_BUILD_OPTIONS := $(if $(STRIPPED), -s -w,)
+GO_BUILD_OPTIONS := -ldflags=" -X 'github.com/datadog/preload_go/common.BaseApmPath=$(INSTALL_PATH)' -X 'github.com/datadog/preload_go/version.InjectorVersion=$(INJECT_VERSION)'$(EXTRA_GO_BUILD_OPTIONS)"
 
 .PHONY: build generate vet test clean fmt fmt-check install update
 
