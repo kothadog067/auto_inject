@@ -7,7 +7,7 @@
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
-#include "dd/strings.h"
+#include <strings.h>
 #include "envar.h"
 
 // Setters used by init to configure the global config object.

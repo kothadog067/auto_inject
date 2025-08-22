@@ -8,17 +8,19 @@
 
 #include <dd/strings.h>
 
-#ifndef _WIN32
-__attribute__((format(gnu_printf, 3, 0)))
+#ifdef _WIN32
+#define FORMAT_STRING_ATTRIBUTE(STRING_INDEX, FIRST_TO_CHECK)
+#else
+#define FORMAT_STRING_ATTRIBUTE(STRING_INDEX, FIRST_TO_CHECK) __attribute__((format(gnu_printf, STRING_INDEX, FIRST_TO_CHECK)))
 #endif
+
+FORMAT_STRING_ATTRIBUTE(3, 0)
 bool snprintf_safer_va(char *buf, size_t buf_size, const char *format, va_list args) {
   int written = vsnprintf(buf, buf_size, format, args);
   return (written >= 0 && (size_t)written < buf_size);
 }
 
-#ifndef _WIN32
-__attribute__((format(printf, 3, 4)))
-#endif
+FORMAT_STRING_ATTRIBUTE(3, 4)
 bool snprintf_safer(char *buf, size_t buf_size, const char *format, ...) {
   va_list args;
   va_start(args, format);

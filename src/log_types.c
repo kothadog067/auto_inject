@@ -5,7 +5,7 @@
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
-#include "dd/strings.h"
+#include <strings.h>
 
 const char *log_level_to_string(log_level level) {
   switch (level) {
