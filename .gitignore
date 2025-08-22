@@ -19,7 +19,3 @@ target
 /venv
 src/test/test_bin
 test-temp/
-
-windows/x64/
-*.vs/
-*.vcxproj.user
