@@ -31,7 +31,7 @@
       "inherits": "windows-base",
       "cacheVariables": {
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-        "CMAKE_COMPILE_WARNINGS_AS_ERROR": "ON"
+        "CMAKE_COMPILE_WARNING_AS_ERROR": "ON"
       }
     }
   ]

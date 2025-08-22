@@ -22,7 +22,7 @@ target_compile_definitions(auto-inject.lib
   PRIVATE
     LOG_SYSLOG_IDENT="dd_inject"
     # Temporarily disable deprecation warnings.
-    _CRT_SECURE_NO_WARNINGS=""
+    # _CRT_SECURE_NO_WARNINGS=""
 )
 
 target_compile_features(auto-inject.lib
