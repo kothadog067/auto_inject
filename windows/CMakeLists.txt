@@ -9,26 +9,26 @@ set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} /MT")
 set(CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} /MTd")
 
 project(
-  auto-inject
+  dd-inject
   VERSION 0.0.1
   LANGUAGES C
   DESCRIPTION "Windows library for injecting Datadog's SDKs"
 )
 
-add_library(auto-inject.lib SHARED)
-add_library(auto-inject::lib ALIAS auto-inject.lib)
+add_library(dd-inject.lib SHARED)
+add_library(dd-inject::lib ALIAS dd-inject.lib)
 
-target_compile_definitions(auto-inject.lib
+target_compile_definitions(dd-inject.lib
   PRIVATE
     LOG_SYSLOG_IDENT="dd_inject"
 )
 
-target_compile_features(auto-inject.lib
+target_compile_features(dd-inject.lib
   PUBLIC
     c_std_17
 )
 
-target_sources(auto-inject.lib
+target_sources(dd-inject.lib
   PRIVATE
     dd_inject.c
     dotnet.c
@@ -41,17 +41,17 @@ target_sources(auto-inject.lib
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/strings.c
 )
 
-target_include_directories(auto-inject.lib
+target_include_directories(dd-inject.lib
   PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/../src
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/include
 )
 
-set_target_properties(auto-inject.lib PROPERTIES OUTPUT_NAME "auto-inject")
+set_target_properties(dd-inject.lib PROPERTIES OUTPUT_NAME "dd-inject")
 
 if (MSVC)
-  target_compile_options(auto-inject.lib
+  target_compile_options(dd-inject.lib
     PRIVATE
       # Enable the conformant preprocessor. Required for `__VA_FORMAT`.
       /Zc:preprocessor
@@ -59,8 +59,8 @@ if (MSVC)
 endif()
 
 install(
-    TARGETS auto-inject.lib
-    EXPORT auto-inject.exports
+    TARGETS dd-inject.lib
+    EXPORT dd-inject.exports
     DESTINATION ${CMAKE_INSTALL_LIBDIR}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
