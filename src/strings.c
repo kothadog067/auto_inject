@@ -11,7 +11,8 @@
 #ifdef _WIN32
 #define FORMAT_STRING_ATTRIBUTE(STRING_INDEX, FIRST_TO_CHECK)
 #else
-#define FORMAT_STRING_ATTRIBUTE(STRING_INDEX, FIRST_TO_CHECK) __attribute__((format(gnu_printf, STRING_INDEX, FIRST_TO_CHECK)))
+#define FORMAT_STRING_ATTRIBUTE(STRING_INDEX, FIRST_TO_CHECK)                                      \
+  __attribute__((format(gnu_printf, STRING_INDEX, FIRST_TO_CHECK)))
 #endif
 
 FORMAT_STRING_ATTRIBUTE(3, 0)
