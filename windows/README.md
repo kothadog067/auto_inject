@@ -1,6 +1,6 @@
-# Test DLL
+# dd-inject DLL
 
-A simple DLL for injection testing that only depends on ntdll and kernel32.dll.
+The dll that the injection kernel driver loads into all newly created processes.
 
 ## Building
 
@@ -27,9 +27,3 @@ cmake -B build --preset xwin-clang-x86_64 .
 
 - kernel32.lib (implicitly links to kernel32.dll and ntdll.dll)
 - No other external dependencies
-
-## Usage
-
-This DLL contains only a minimal DllMain function that handles all standard DLL entry points but performs no operations. It's designed specifically for testing DLL injection mechanisms.
-
-The DLL will return TRUE for all attachment/detachment events and can be safely injected into target processes for testing purposes.
