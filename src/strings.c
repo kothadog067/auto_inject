@@ -4,8 +4,9 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <string.h>
-
+#ifndef _WIN32
+#include <strings.h>
+#endif
 #include <dd/strings.h>
 
 #ifdef _WIN32
