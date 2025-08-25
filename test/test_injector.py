@@ -145,7 +145,11 @@ def test_busybox_dynamic(build_base, shell):
             "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
         },
     )
-    assert "flag set, not injecting\n" in stderr
+
+    print(logs)
+    print(stderr)
+
+    assert "flag set, not injecting FORCE TO FAIL!!!\n" in stderr
     assert "process" in logs
 
 
