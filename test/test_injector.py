@@ -149,7 +149,6 @@ def test_busybox_dynamic(build_base, shell):
     print(logs)
     print(stderr)
 
-    assert "flag set, not injecting FORCE TO FAIL!!!\n" in stderr
     assert "process" in logs
 
 

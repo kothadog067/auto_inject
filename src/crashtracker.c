@@ -14,7 +14,7 @@
 
 extern __attribute__((weak)) void *dlsym(void *handle, const char *symbol);
 
-extern __attribute__((weak)) void *__libc_dlsym(void *handle, const char *symbol);
+__attribute__((weak)) extern void *_dl_sym(void *handle, const char *name, void *who);
 
 typedef int (*sigaction_func_t)(int, const struct sigaction *, struct sigaction *);
 
@@ -29,9 +29,10 @@ static int call_real_sigaction(int sig, const struct sigaction *act, struct siga
       real_sigaction = (sigaction_func_t)dlsym(RTLD_NEXT, "sigaction");
     }
 
-    if (!real_sigaction && __libc_dlsym) {
-      DD_LOG_INFO("trying __libc_dlsym");
-      real_sigaction = (sigaction_func_t)__libc_dlsym(RTLD_NEXT, "sigaction");
+    if (!real_sigaction && _dl_sym) {
+      DD_LOG_INFO("trying _dl_sym");
+      real_sigaction =
+          (sigaction_func_t)_dl_sym(RTLD_NEXT, "sigaction", __builtin_return_address(0));
       DD_LOG_INFO("end of __libc_dlsym");
     }
 
