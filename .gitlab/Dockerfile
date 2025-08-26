@@ -1,12 +1,12 @@
 FROM alpine:3.22
 
 # Variables
-ARG GO_VER="1.24.4"
-ARG LIBCURL_VER="8.14.0"
+ARG GO_VER="1.25.0"
+ARG LIBCURL_VER="8.14.1"
 ARG LIBMJSON_VER="1.2.7"
 ARG UTIL_LINUX_VER="2.41"
 
-RUN apk update && apk add musl-dev gcc make python3 patchelf bash clang18-extra-tools ruff
+RUN apk update && apk add musl-dev gcc make python3 patchelf bash clang18-extra-tools ruff perl
 # for some reason clang-format installation dir is not included in PATH
 ENV PATH="$PATH:/usr/lib/llvm18/bin/"
 ARG TARGETPLATFORM
@@ -45,14 +45,14 @@ ARG CURL_CONFIGURE_FLAGS="--disable-shared --enable-static \
 	--disable-ldaps --disable-rtsp --disable-proxy --disable-dict \
 	--disable-telnet --disable-tftp --disable-pop3 --disable-imap \
 	--disable-smb --disable-smtp --disable-gopher --disable-mqtt \
-	--disable-manual --disable-docs --disable-pthreads --disable-basic-auth \
+	--disable-manual --disable-docs --disable-basic-auth \
 	--disable-bearer-auth --disable-digest-auth --disable-kerberos-auth \
 	--disable-negotiate-auth --disable-aws --disable-ntlm --disable-tls-srp \
 	--disable-cookies --disable-http-auth --disable-doh --disable-mime \
 	--disable-form-api --disable-dateparse --disable-netrc --disable-sha512-256 \
 	--disable-dnsshuffle --disable-alt-svc --disable-hsts --disable-websockets \
 	--disable-threaded-resolver \
-	--without-ssl --without-hyper --without-zlib \
+	--without-ssl --without-zlib \
 	--without-brotli --without-zstd --without-ca-bundle \
 	--without-ca-embed --without-libpsl --without-libgsasl \
 	--without-librtmp --without-winidn --without-apple-idn \
