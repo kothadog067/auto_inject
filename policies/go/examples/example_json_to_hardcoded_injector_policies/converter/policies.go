@@ -1,8 +1,9 @@
 package converter
 
 import (
-	"dd-fbs/schema"
 	"fmt"
+
+	"github.com/DataDog/dd-policy-engine/go/schema"
 
 	flatbuffers "github.com/google/flatbuffers/go"
 )

@@ -6,7 +6,6 @@ FILES_TO_CLEAN += $(EXAMPLES)
 CFLAGS ?= \
 	-std=c23 \
 	-fPIC \
-	-fvisibility=hidden \
 	-pedantic-errors \
 	-Werror -Wall -Wextra \
 	-fstrict-aliasing \

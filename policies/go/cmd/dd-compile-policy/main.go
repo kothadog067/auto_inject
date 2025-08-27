@@ -6,7 +6,7 @@ import (
 	"log"
 	"os"
 
-	"github.com/DataDog/auto_inject/policies/go/schema/dd/wls"
+	"github.com/DataDog/dd-policy-engine/go/schema/dd/wls"
 
 	flatbuffers "github.com/google/flatbuffers/go"
 	"github.com/urfave/cli/v2"

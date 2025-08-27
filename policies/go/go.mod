@@ -1,4 +1,4 @@
-module github.com/DataDog/auto_inject/policies/go
+module github.com/DataDog/dd-policy-engine/go
 
 go 1.23.5
 

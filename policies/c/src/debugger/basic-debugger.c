@@ -1,14 +1,10 @@
-#include <dd/policies/action.h>
-#include <dd/policies/boolean_operation.h>
-#include <dd/policies/error_codes.h>
+
 #include <dd/policies/evaluator_default.h>
-#include <policy_reader.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include "../policy.h"
-#include "../wire/dd_types.h"
-#include "../wire/evaluation_result.h"
-#include "../wire/evaluator_types.h"
+
+extern dd_ns(Policy_vec_t) plcs_get_policies(const uint8_t *buffer, size_t size);
 
 void print_node_evaluator(dd_ns(EvaluatorNode_table_t) node) {
   if (!node) {
@@ -49,13 +45,13 @@ void print_node_evaluator(dd_ns(EvaluatorNode_table_t) node) {
   }
 }
 
-char get_oper_char(plcs_boolean_operation oper) {
+char get_oper_char(dd_wls_BoolOperation_enum_t oper) {
   switch (oper) {
-    case BOOL_OR:
+    case dd_wls_BoolOperation_BOOL_OR:
       return '|';
-    case BOOL_AND:
+    case dd_wls_BoolOperation_BOOL_AND:
       return '&';
-    case BOOL_NOT:
+    case dd_wls_BoolOperation_BOOL_NOT:
       return '!';
     default:
       return '?';  // unknown operation
@@ -68,7 +64,7 @@ size_t print_node_composite(dd_ns(CompositeNode_table_t) node) {
   }
   dd_ns(NodeTypeWrapper_vec_t) children = dd_ns(CompositeNode_children)(node);
   size_t children_len = children ? dd_ns(NodeTypeWrapper_vec_len)(children) : 0;
-  plcs_boolean_operation oper = dd_ns(CompositeNode_op)(node);
+  dd_wls_BoolOperation_enum_t oper = dd_ns(CompositeNode_op)(node);
   printf("(%c%c)\n", get_oper_char(oper), get_oper_char(oper));
 
   return children_len;  // indicate success
@@ -109,8 +105,8 @@ void printTree(dd_ns(NodeTypeWrapper_table_t) node, const char *prefix, bool is_
     printTree(dd_ns(NodeTypeWrapper_vec_at)(children, i), newPrefix, i == children_len - 1);
 }
 
-void print_policies(const uint8_t *buffer) {
-  dd_ns(Policy_vec_t) policies = get_policies(buffer);
+void print_policies(const uint8_t *buffer, size_t size) {
+  dd_ns(Policy_vec_t) policies = plcs_get_policies(buffer, size);
   if (!policies) {
     // not necessarily an error, could be empty policies
     return;
@@ -193,7 +189,7 @@ int main(int argc, char *argv[]) {
   }
   printf("Successfully read %zu bytes from '%s'\n", buffer_size, argv[1]);
 
-  print_policies(buffer);
+  print_policies(buffer, buffer_size);
   free(buffer);
 
   printf("Policy evaluation completed successfully\n");

@@ -8,4 +8,4 @@
  *
  */
 
-#include "../../go/example_generate_c_header_buffer/out/buffer.h"
+#include "../../go/examples/example_generate_c_header_buffer/out/buffer.h"

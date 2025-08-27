@@ -20,20 +20,22 @@
 
 
 
-/**  Represents an 'optional' Boolean results where RESULT_ABSTAIN is a *dont care* result.
+/**  Represents an 'optional' Boolean results where EVAL_RESULT_ABSTAIN is a *dont care* result.
  *  For more details about the *dont care* results please refer the RFC\Documentation. */
 typedef int8_t dd_wls_EvaluationResult_enum_t;
 __flatbuffers_define_integer_type(dd_wls_EvaluationResult, dd_wls_EvaluationResult_enum_t, 8)
-#define dd_wls_EvaluationResult_RESULT_TRUE ((dd_wls_EvaluationResult_enum_t)INT8_C(1))
-#define dd_wls_EvaluationResult_RESULT_FALSE ((dd_wls_EvaluationResult_enum_t)INT8_C(0))
-#define dd_wls_EvaluationResult_RESULT_ABSTAIN ((dd_wls_EvaluationResult_enum_t)INT8_C(-1))
+#define dd_wls_EvaluationResult_EVAL_RESULT_TRUE ((dd_wls_EvaluationResult_enum_t)INT8_C(1))
+#define dd_wls_EvaluationResult_EVAL_RESULT_FALSE ((dd_wls_EvaluationResult_enum_t)INT8_C(0))
+#define dd_wls_EvaluationResult_EVAL_RESULT_ABSTAIN ((dd_wls_EvaluationResult_enum_t)INT8_C(-1))
+#define dd_wls_EvaluationResult_EVAL_RESULT_COUNT ((dd_wls_EvaluationResult_enum_t)INT8_C(3))
 
 static inline const char *dd_wls_EvaluationResult_name(dd_wls_EvaluationResult_enum_t value)
 {
     switch (value) {
-    case dd_wls_EvaluationResult_RESULT_TRUE: return "RESULT_TRUE";
-    case dd_wls_EvaluationResult_RESULT_FALSE: return "RESULT_FALSE";
-    case dd_wls_EvaluationResult_RESULT_ABSTAIN: return "RESULT_ABSTAIN";
+    case dd_wls_EvaluationResult_EVAL_RESULT_TRUE: return "EVAL_RESULT_TRUE";
+    case dd_wls_EvaluationResult_EVAL_RESULT_FALSE: return "EVAL_RESULT_FALSE";
+    case dd_wls_EvaluationResult_EVAL_RESULT_ABSTAIN: return "EVAL_RESULT_ABSTAIN";
+    case dd_wls_EvaluationResult_EVAL_RESULT_COUNT: return "EVAL_RESULT_COUNT";
     default: return "";
     }
 }
@@ -41,9 +43,10 @@ static inline const char *dd_wls_EvaluationResult_name(dd_wls_EvaluationResult_e
 static inline int dd_wls_EvaluationResult_is_known_value(dd_wls_EvaluationResult_enum_t value)
 {
     switch (value) {
-    case dd_wls_EvaluationResult_RESULT_TRUE: return 1;
-    case dd_wls_EvaluationResult_RESULT_FALSE: return 1;
-    case dd_wls_EvaluationResult_RESULT_ABSTAIN: return 1;
+    case dd_wls_EvaluationResult_EVAL_RESULT_TRUE: return 1;
+    case dd_wls_EvaluationResult_EVAL_RESULT_FALSE: return 1;
+    case dd_wls_EvaluationResult_EVAL_RESULT_ABSTAIN: return 1;
+    case dd_wls_EvaluationResult_EVAL_RESULT_COUNT: return 1;
     default: return 0;
     }
 }

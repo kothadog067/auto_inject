@@ -1,13 +1,14 @@
 package main
 
 import (
-	"dd-fbs/example_json_to_hardcoded_injector_policies/converter"
 	"encoding/json"
 	"fmt"
 	"io"
 	"log"
 	"os"
 	"strings"
+
+	"github.com/DataDog/dd-policy-engine/go/examples/example_json_to_hardcoded_injector_policies/converter"
 
 	flatbuffers "github.com/google/flatbuffers/go"
 )

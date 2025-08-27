@@ -101,10 +101,10 @@ fmt-check:
 	@echo -e "[i] Files to format:\n$(FILES_TO_FORMAT)"
 	@clang-format --dry-run --Werror $(FILES_TO_FORMAT)
 
-debugger: $(SCHEMA_OUTPUT_DIR) $(OBJS)
+debugger: $(SCHEMA_OUTPUT_DIR) lib/libpolicies.a
 	@mkdir -p lib
 	@echo "[i] Building debugger binary..."
-	@$(CC) $(CFLAGS) $(PREFIX)/src/debugger/basic-debugger.c $(OBJS) -o lib/basic-debugger
+	@$(CC) $(CFLAGS) $(PREFIX)/src/debugger/basic-debugger.c -L$(PREFIX)/lib/ -lpolicies -o lib/basic-debugger
 	@echo "[i] Debugger binary built: lib/basic-debugger"
 
 # Unit tests (utest.h)
