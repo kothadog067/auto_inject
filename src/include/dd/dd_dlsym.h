@@ -6,5 +6,6 @@ typedef enum {
   DD_DLSYM_LIBC_DLSYM,
 } dd_dlsym_method_t;
 
-void *dd_dlsym(const char *name, dd_dlsym_method_t *method);
-const char *dd_dlsym_method_name(dd_dlsym_method_t method);
+void *dd_dlsym(const char *name);
+dd_dlsym_method_t dd_dlsym_method_used(void);
+const char *dd_dlsym_method_used_name(void);

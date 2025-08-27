@@ -8,6 +8,8 @@
 #include <dd/dd_dlsym.h>
 #include <dd/log.h>
 
+dd_dlsym_method_t last_method_used = DD_DLSYM_NONE;
+
 Dl_info libc_info = {0};
 extern __attribute__((weak)) void *dlsym(void *handle, const char *symbol);
 extern __attribute__((weak)) void *__libc_dlsym(void *map, const char *name);
@@ -78,32 +80,28 @@ bool try_libc_dlsym(void **result, const char *name) {
  * @brief This function tries to find a symbol even when dlsym is not available
  *
  * @param name the symbol name to search for
- * @param method used to return the method used to find the symbol
  * @return NULL if not found, pointer to the symbol otherwise
  */
-void *dd_dlsym(const char *name, dd_dlsym_method_t *method) {
+void *dd_dlsym(const char *name) {
   void *result = NULL;
-  if (method) {
-    *method = DD_DLSYM_NONE;
-  }
 
   if (try_dlsym(&result, name)) {
-    if (method) {
-      *method = DD_DLSYM_DLSYM;
-    }
+    last_method_used = DD_DLSYM_DLSYM;
     return result;
   }
 
   if (try_libc_dlsym(&result, name)) {
-    if (method) {
-      *method = DD_DLSYM_LIBC_DLSYM;
-    }
+    last_method_used = DD_DLSYM_LIBC_DLSYM;
     return result;
   }
 
   return result;
 }
 
-const char *dd_dlsym_method_name(dd_dlsym_method_t method) {
-  return dd_dlsym_method_names[method];
+dd_dlsym_method_t dd_dlsym_method_used(void) {
+  return last_method_used;
+}
+
+const char *dd_dlsym_method_used_name(void) {
+  return dd_dlsym_method_names[dd_dlsym_method_used()];
 }
