@@ -8,8 +8,6 @@
 #include <dd/dd_dlsym.h>
 #include <dd/log.h>
 
-static const int mode = (int)(RTLD_NOW | RTLD_GLOBAL);
-
 Dl_info libc_info = {0};
 extern __attribute__((weak)) void *dlsym(void *handle, const char *symbol);
 extern __attribute__((weak)) void *__libc_dlsym(void *map, const char *name);
@@ -66,12 +64,9 @@ bool try_libc_dlsym(void **result, const char *name) {
 
   struct link_map *map;
 
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wpedantic"
-  if (_dl_addr((void *)__libc_dlsym, &libc_info, &map, NULL) && libc_info.dli_fname) {
-#pragma GCC diagnostic pop
+  if (_dl_addr((void *)(uintptr_t)__libc_dlsym, &libc_info, &map, NULL) && libc_info.dli_fname) {
     DD_LOG_DEBUG("found libc filename: %s", libc_info.dli_fname);
-    map = (struct link_map *)__libc_dlopen_mode(libc_info.dli_fname, mode);
+    map = (struct link_map *)__libc_dlopen_mode(libc_info.dli_fname, (RTLD_NOW | RTLD_GLOBAL));
     *result = (void *)__libc_dlsym(map, name);
     DD_LOG_DEBUG("found '%s' @ 0x%" PRIxPTR, name, (uintptr_t)*result);
   }
