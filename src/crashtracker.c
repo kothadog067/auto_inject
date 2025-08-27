@@ -3,11 +3,11 @@
 #include <signal.h>
 #include <stdint.h>
 
+#include <dd/dd_dlsym.h>
 #include <dd/log.h>
 #include <dd/telemetry.h>
 
 #include "crashtracker_sigaction_fallback.h"
-#include "dd_dlsym.h"
 
 typedef int (*sigaction_func_t)(int, const struct sigaction *, struct sigaction *);
 

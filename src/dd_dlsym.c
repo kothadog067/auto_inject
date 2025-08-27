@@ -5,9 +5,8 @@
 #include <link.h>
 #include <string.h>
 
+#include <dd/dd_dlsym.h>
 #include <dd/log.h>
-
-#include "dd_dlsym.h"
 
 static const int mode = (int)(RTLD_NOW | RTLD_GLOBAL);
 
@@ -28,7 +27,7 @@ static const char *dd_dlsym_method_names[] = {
 };
 
 // Use dlsym directly if available
-static bool try_dlsym(void **result, const char *name) {
+bool try_dlsym(void **result, const char *name) {
   if (!dlsym) {
     DD_LOG_WARNING("dlsym is not available");
     return false;
@@ -44,7 +43,7 @@ static bool try_dlsym(void **result, const char *name) {
 // dladdr will determines whether the address specified (in __libc_dlsym) is located in one of the
 // shared objects loaded by the calling application.  If it is, then dladdr() returns information
 // about the shared object and symbol that overlaps addr.
-static bool try_libc_dlsym(void **result, const char *name) {
+bool try_libc_dlsym(void **result, const char *name) {
   if (!__libc_dlsym) {
     // if we can't find __libc_dlsym we should bail
     DD_LOG_WARNING("__libc_dlsym is not available");
@@ -191,7 +190,7 @@ int cb(struct dl_phdr_info *info, size_t sz, void *data) {
   return 0;
 }
 
-static bool try_dl_iterate_phdr(void **result, const char *name) {
+bool try_dl_iterate_phdr(void **result, const char *name) {
   if (!dl_iterate_phdr) {
     DD_LOG_WARNING("dl_iterate_phdr is not available");
     return false;
