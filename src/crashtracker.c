@@ -1,4 +1,5 @@
 #define _GNU_SOURCE
+#include <errno.h>
 #include <inttypes.h>
 #include <signal.h>
 #include <stdint.h>
@@ -7,11 +8,22 @@
 #include <dd/log.h>
 #include <dd/telemetry.h>
 
-#include "crashtracker_sigaction_fallback.h"
-
 const char *sigaction_symbol_name = "sigaction";
 
 typedef int (*sigaction_func_t)(int, const struct sigaction *, struct sigaction *);
+
+int crashtracker_sigaction_fallback(
+    int sig,
+    const struct sigaction *act,
+    struct sigaction *oldact
+) {
+  (void)sig;
+  (void)act;
+  (void)oldact;
+
+  errno = ENOSYS;
+  return -1;
+}
 
 static sigaction_func_t get_real_sigaction(dd_dlsym_method_t *method) {
   static sigaction_func_t real_sigaction = NULL;
