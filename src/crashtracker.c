@@ -9,12 +9,14 @@
 
 #include "crashtracker_sigaction_fallback.h"
 
+const char *sigaction_symbol_name = "sigaction";
+
 typedef int (*sigaction_func_t)(int, const struct sigaction *, struct sigaction *);
 
 static sigaction_func_t get_real_sigaction(dd_dlsym_method_t *method) {
   static sigaction_func_t real_sigaction = NULL;
   if (!real_sigaction) {
-    real_sigaction = (sigaction_func_t)(uintptr_t)dd_dlsym("sigaction", method);
+    real_sigaction = (sigaction_func_t)(uintptr_t)dd_dlsym(sigaction_symbol_name, method);
 
     if (!real_sigaction) {
       DD_LOG_WARNING("could not bind to real sigaction, using fallback");
@@ -41,7 +43,7 @@ static void detect_anomalies() {
   dd_dlsym_method_t method = DD_DLSYM_NONE;
   sigaction_func_t sigaction_ptr = get_real_sigaction(&method);
 
-  if (!sigaction_ptr) {
+  if (sigaction_ptr == crashtracker_sigaction_fallback) {
     DD_LOG_WARNING(
         "could not find real sigaction using method %s, using fallback",
         dd_dlsym_method_name(method)
@@ -51,8 +53,9 @@ static void detect_anomalies() {
     return;
   }
 
+  DD_LOG_DEBUG("sigaction found, using method %s", dd_dlsym_method_name(method));
+
   if (method != DD_DLSYM_DLSYM) {
-    DD_LOG_DEBUG("sigaction found, but using method %s", dd_dlsym_method_name(method));
     TELEMETRY_TAG(reason, "reason:sigaction_found_using_%s", dd_dlsym_method_name(method));
     TELEMETRY_INCR("inject.anomaly", reason);
   }
