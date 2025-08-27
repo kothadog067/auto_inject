@@ -55,6 +55,7 @@
 
 #include <dd/arena.h>
 #include <dd/configuration.h>
+#include <dd/crashtracker.h>
 #include <dd/glibc_compat.h>
 #include <dd/go_processor.h>
 #include <dd/inject.h>
@@ -103,6 +104,7 @@ static void __attribute__((constructor)) init_datadog(void) {
   runtime_id_init();
   config_init();
   log_init();
+  crashtracker_init();
   platform_init();
   process_init();
 
