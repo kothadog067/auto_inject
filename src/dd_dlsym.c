@@ -76,12 +76,6 @@ bool try_libc_dlsym(void **result, const char *name) {
   return true;
 }
 
-/**
- * @brief This function tries to find a symbol even when dlsym is not available
- *
- * @param name the symbol name to search for
- * @return NULL if not found, pointer to the symbol otherwise
- */
 void *dd_dlsym(const char *name) {
   void *result = NULL;
 
