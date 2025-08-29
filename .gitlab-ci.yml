@@ -135,6 +135,8 @@ integration-test:
   tags: ["docker-in-docker:amd64"]
   image: $DOCKER_REGISTRY/docker:24.0.5
   stage: build
+  variables:
+    DOCKER_LOOPBACK_SIZE: 250G
   parallel:
     matrix:
       - ARGS: "-k test_injector"
