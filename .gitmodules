@@ -1,0 +1,3 @@
+[submodule "dd-policy-engine"]
+	path = dd-policy-engine
+	url = https://github.com/DataDog/dd-policy-engine.git

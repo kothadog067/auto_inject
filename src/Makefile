@@ -34,7 +34,7 @@ C_BUILD_OPTIONS := $(if $(C_BUILD_OPTIONS), $(C_BUILD_OPTIONS) , "-DINSTALL_PATH
 
 # Libraries
 # Policies library
-POLICIES_DIR := $(CURDIR)/../policies/c/
+POLICIES_DIR := $(CURDIR)/../dd-policy-engine/c/
 CFLAGS +=  \
 	-I$(POLICIES_DIR)/include/ \
 	-I$(POLICIES_DIR)/include/generated
