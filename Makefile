@@ -3,7 +3,7 @@ STRIPPED ?=
 
 include Makefile.docker
 
-.PHONY: all build build-container fmt-python test
+.PHONY: all build build-container fmt-python test update
 
 all: build
 
@@ -53,7 +53,7 @@ fmt-check-c:
 
 fmt-check-go:
 	$(DOCKER_RUN) make -C preload_go fmt-check
-	
+
 fmt-check-python:
 	$(DOCKER_RUN) ruff format --check .
 	$(DOCKER_RUN) ruff check .
@@ -61,7 +61,7 @@ fmt-check-python:
 fmt-check: build-container fmt-check-c fmt-check-go fmt-check-python
 
 release-notes:
-# get the editor used for git commits 
+# get the editor used for git commits
 	@read -p "Enter a short description for the release notes: " desc; \
 	if [ $${#desc} -lt 1 ]; then \
 		echo "Release notes short description can't be empty. Exiting."; \
@@ -75,3 +75,6 @@ build-container:
 ifeq ($(IN_DOCKER),false)
 	docker build -t $(DOCKER_IMAGE) -f ./.gitlab/Dockerfile .
 endif
+
+update:
+	$(DOCKER_RUN) make -C preload_go update

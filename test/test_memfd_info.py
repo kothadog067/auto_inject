@@ -48,6 +48,13 @@ from .common import (
 )
 def test_memfd_info(build_library_image, cmd, language, language_version):
     logs, stderr = build_library_image.run(["bash", "-c", cmd + "; sleep 1"])
+
+    # dd-trace-py 3.12 is broken, see https://github.com/DataDog/dd-trace-py/pull/14421
+    if language == "python":
+        logs = "\n".join(
+            line for line in logs.splitlines() if not line.startswith("Failed to ")
+        )
+
     assert stderr == ""
 
     try:
