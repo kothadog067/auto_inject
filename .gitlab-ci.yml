@@ -134,9 +134,11 @@ requirements_json_test:
     - when: never
 
 integration-test:
-  tags: ["runner:docker"]
+  tags: ["docker-in-docker:amd64"]
   image: $DOCKER_REGISTRY/docker:24.0.5
   stage: build
+  variables:
+    DOCKER_LOOPBACK_SIZE: 100G
   script:
     - apt update 1> /dev/null && apt install -y python3 python3-pip python3-venv 1> /dev/null
     - python3 -m venv venv && source venv/bin/activate
