@@ -1,4 +1,5 @@
 SHELL := /bin/bash
+STRIPPED ?=
 
 include Makefile.docker
 

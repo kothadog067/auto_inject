@@ -71,6 +71,7 @@ build-library:
   tags: ["arch:$ARCH"]
   variables:
     FF_KUBERNETES_HONOR_ENTRYPOINT: 1
+    STRIPPED: true
   script:
     - export INJECT_VERSION=$(<version)
     - make
@@ -91,6 +92,7 @@ build-telemetry-forwarder-windows:
   tags: ["arch:amd64"]
   variables:
     FF_KUBERNETES_HONOR_ENTRYPOINT: 1
+    STRIPPED: true
   script:
     - export INJECT_VERSION=$(<version)
     - GOOS=windows GOARCH=amd64 EXE_SUFFIX=.exe make build-forwarder
