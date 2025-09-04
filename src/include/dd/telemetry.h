@@ -30,7 +30,7 @@
 
 #define TELEMETRY_TAG(varname, fmt, ...)                                                           \
   char varname[MAX_TAG_SIZE];                                                                      \
-  snprintf(varname, sizeof(varname), fmt, __VA_ARGS__)
+  snprintf(varname, sizeof(varname), fmt, ##__VA_ARGS__)
 
 typedef enum {
   METRIC_TYPE_COUNTER,

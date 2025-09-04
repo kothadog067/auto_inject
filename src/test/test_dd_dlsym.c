@@ -5,31 +5,14 @@
 #include "dd/inject.h"
 #include "dd/version.h"
 
-bool try_dlsym(void **result, const char *name);
-bool try_libc_dlsym(void **result, const char *name);
 
-UTEST(dd_dlsym, dlsym) {
-  void *ptr = NULL;
-  bool res = false;
-
-  ptr = NULL;
-  res = try_dlsym(&ptr, "sigaction");
-  ASSERT_TRUE(res);
-  ASSERT_TRUE(ptr != NULL);
-
-  ptr = NULL;
-  res = try_dlsym(&ptr, "sigaction_not_found");
-  ASSERT_TRUE(res);
-  ASSERT_TRUE(ptr == NULL);
-}
+void* libc_dlsym_proxy(void *handle, const char *symbol);
 
 // FIXME: our tests are run on Alpine Linux, which doesn't have __libc_dlsym
 UTEST(dd_dlsym, libc_dlsym) {
   void *ptr = NULL;
-  bool res = false;
 
   ptr = NULL;
-  res = try_libc_dlsym(&ptr, "sigaction");
-  ASSERT_FALSE(res);
+  ptr = libc_dlsym_proxy(NULL, "sigaction");
   ASSERT_TRUE(ptr == NULL);
 }
