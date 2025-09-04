@@ -19,11 +19,10 @@ extern __attribute__((weak)) int
 _dl_addr(const void *address, Dl_info *info, struct link_map **mapp, const ElfW(Sym) * *symbolp);
 extern __attribute__((weak)) void *__libc_dlopen_mode(const char *__name, int __mode);
 
-static const char* dd_dlsym_method_names[] = {
-    FOREACH_DD_DLSYM_METHOD(GENERATE_STRING)
-};
+static const char *dd_dlsym_method_names[] = {FOREACH_DD_DLSYM_METHOD(GENERATE_STRING)};
 
-void* no_dlsym_proxy(void *handle __attribute__((unused)), const char *symbol __attribute__((unused))) {
+void *
+no_dlsym_proxy(void *handle __attribute__((unused)), const char *symbol __attribute__((unused))) {
   return NULL;
 }
 
@@ -33,8 +32,8 @@ void* no_dlsym_proxy(void *handle __attribute__((unused)), const char *symbol __
 // dladdr will determines whether the address specified (in __libc_dlsym) is located in one of the
 // shared objects loaded by the calling application.  If it is, then dladdr() returns information
 // about the shared object and symbol that overlaps addr.
-void* libc_dlsym_proxy(void *handle, const char *symbol) {
-  void* symbol_ptr = NULL;
+void *libc_dlsym_proxy(void *handle, const char *symbol) {
+  void *symbol_ptr = NULL;
   if (!__libc_dlsym) {
     // if we can't find __libc_dlsym we should bail
     DD_LOG_WARNING("__libc_dlsym is not available");
@@ -64,12 +63,11 @@ void* libc_dlsym_proxy(void *handle, const char *symbol) {
     DD_LOG_DEBUG("found libc filename: %s", libc_info.dli_fname);
     map = (struct link_map *)__libc_dlopen_mode(libc_info.dli_fname, (RTLD_NOW | RTLD_GLOBAL));
     symbol_ptr = (void *)__libc_dlsym(handle ? handle : map, symbol);
-    DD_LOG_DEBUG("found '%s' @ 0x%" PRIxPTR, symbol, (uintptr_t) symbol_ptr);
+    DD_LOG_DEBUG("found '%s' @ 0x%" PRIxPTR, symbol, (uintptr_t)symbol_ptr);
   }
 
-  done:
+done:
   return symbol_ptr;
-
 }
 
 void resolve_dlsym_proxy(void) {
@@ -90,8 +88,8 @@ void resolve_dlsym_proxy(void) {
   dlsym_method = DD_DLSYM_NOT_FOUND;
   TELEMETRY_TAG(reason, "reason:could_not_resolve_dlsym_and___libc_dlsym");
   TELEMETRY_INCR("inject.inject_error", reason);
-  done:
-    DD_LOG_DEBUG("using '%s' for dlsym", dd_dlsym_method_used_name());
+done:
+  DD_LOG_DEBUG("using '%s' for dlsym", dd_dlsym_method_used_name());
 }
 
 dd_dlsym_method_t dd_dlsym_method_used(void) {
@@ -108,4 +106,3 @@ void *dd_dlsym(void *handle, const char *symbol) {
   }
   return dlsym_proxy(handle, symbol);
 }
-

@@ -1,19 +1,16 @@
 #pragma once
 
-#define FOREACH_DD_DLSYM_METHOD(OPERATION) \
-    OPERATION(DD_DLSYM_NONE)   \
-    OPERATION(DD_DLSYM_NOT_FOUND) \
-    OPERATION(DD_DLSYM_DLSYM) \
-    OPERATION(DD_DLSYM_LIBC_DLSYM) \
-    OPERATION(DD_DLSYM_COUNT)
-    
+#define FOREACH_DD_DLSYM_METHOD(OPERATION)                                                         \
+  OPERATION(DD_DLSYM_NONE)                                                                         \
+  OPERATION(DD_DLSYM_NOT_FOUND)                                                                    \
+  OPERATION(DD_DLSYM_DLSYM)                                                                        \
+  OPERATION(DD_DLSYM_LIBC_DLSYM)                                                                   \
+  OPERATION(DD_DLSYM_COUNT)
 
 #define GENERATE_ENUM(ENUM) ENUM,
 #define GENERATE_STRING(STRING) #STRING,
 
-typedef enum {
-    FOREACH_DD_DLSYM_METHOD(GENERATE_ENUM)
-} dd_dlsym_method_t;
+typedef enum { FOREACH_DD_DLSYM_METHOD(GENERATE_ENUM) } dd_dlsym_method_t;
 
 /**
  * @brief This function tries to find a symbol even when dlsym is not available
@@ -23,7 +20,7 @@ typedef enum {
  *
  * It will also indicate what method it used which can later be retrieved by
  * `dd_dlsym_method_used` or `dd_dlsym_method_used_name`
- * 
+ *
  * if a failure to resolve dlsym or __libc_dlsym it will fallback to a dummy wrapper
  * that constantly returns NULL (no_dlsym_proxy)
  *
