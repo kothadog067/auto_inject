@@ -62,7 +62,11 @@ void *libc_dlsym_proxy(void *handle, const char *symbol) {
   if (_dl_addr((void *)(uintptr_t)__libc_dlsym, &libc_info, &map, NULL) && libc_info.dli_fname) {
     DD_LOG_DEBUG("found libc filename: %s", libc_info.dli_fname);
     map = (struct link_map *)__libc_dlopen_mode(libc_info.dli_fname, (RTLD_NOW | RTLD_GLOBAL));
-    symbol_ptr = (void *)__libc_dlsym(handle ? handle : map, symbol);
+
+    // FIXME: "handle ? handle : map" makes the app crash
+    (void)handle;
+    symbol_ptr = (void *)__libc_dlsym(map, symbol);
+
     DD_LOG_DEBUG("found '%s' @ 0x%" PRIxPTR, symbol, (uintptr_t)symbol_ptr);
   }
 
