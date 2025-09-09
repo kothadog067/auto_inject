@@ -1,6 +1,7 @@
 .DS_Store
 launcher.iml
 .idea
+*.iml
 .docker
 .vscode/
 *.o

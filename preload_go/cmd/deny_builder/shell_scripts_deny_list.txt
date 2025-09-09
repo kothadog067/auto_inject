@@ -130,3 +130,10 @@ trcasst
 trcsess
 
 # End of Oracle Database JVM Based Tools
+
+# IBM J9 commandline utils
+
+ikeycmd
+ikeyman
+
+# End of IBM J9 commandline utils

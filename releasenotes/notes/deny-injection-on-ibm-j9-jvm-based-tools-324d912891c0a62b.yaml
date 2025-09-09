@@ -1,0 +1,4 @@
+---
+fixes:
+  - |
+    Deny injection on IBM J9 JVM-based tools to prevent unwanted spans from being created by Java tracer injection.

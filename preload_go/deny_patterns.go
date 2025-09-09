@@ -90,6 +90,8 @@ var shellDenyScripts = map[string]bool{
 	"hbase":                                 true,
 	"hdfs":                                  true,
 	"hive":                                  true,
+	"ikeycmd":                               true,
+	"ikeyman":                               true,
 	"invctl":                                true,
 	"kafka-acls.sh":                         true,
 	"kafka-broker-api-versions.sh":          true,
