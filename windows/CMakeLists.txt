@@ -15,20 +15,20 @@ project(
   DESCRIPTION "Windows library for injecting Datadog's SDKs"
 )
 
-add_library(dd-inject.lib SHARED)
-add_library(dd-inject::lib ALIAS dd-inject.lib)
+add_library(dd-inject SHARED)
+add_library(dd-inject::lib ALIAS dd-inject)
 
-target_compile_definitions(dd-inject.lib
+target_compile_definitions(dd-inject
   PRIVATE
     LOG_SYSLOG_IDENT="dd_inject"
 )
 
-target_compile_features(dd-inject.lib
+target_compile_features(dd-inject
   PUBLIC
     c_std_17
 )
 
-target_sources(dd-inject.lib
+target_sources(dd-inject
   PRIVATE
     dd_inject.c
     dotnet.c
@@ -41,17 +41,15 @@ target_sources(dd-inject.lib
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/strings.c
 )
 
-target_include_directories(dd-inject.lib
+target_include_directories(dd-inject
   PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/../src
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/include
 )
 
-set_target_properties(dd-inject.lib PROPERTIES OUTPUT_NAME "dd-inject")
-
 if (MSVC)
-  target_compile_options(dd-inject.lib
+  target_compile_options(dd-inject
     PRIVATE
       # Enable the conformant preprocessor. Required for `__VA_FORMAT`.
       /Zc:preprocessor
@@ -59,7 +57,7 @@ if (MSVC)
 endif()
 
 install(
-    TARGETS dd-inject.lib
+    TARGETS dd-inject
     EXPORT dd-inject.exports
     DESTINATION ${CMAKE_INSTALL_LIBDIR}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
