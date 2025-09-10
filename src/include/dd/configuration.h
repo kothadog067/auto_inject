@@ -78,3 +78,11 @@ bool config_new_injection_mode();
  * @return true if the log level is debug or higher, false otherwise.
  */
 bool config_is_debug(void);
+
+/**
+ * @brief returns true if the crash tracker is enabled.
+ *
+ * @return true
+ * @return false
+ */
+bool config_is_crashtracker_enabled();

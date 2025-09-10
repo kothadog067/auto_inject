@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    Add crash tracker to cover the injector execution.
+    It can be disabled by setting the `DD_CRASHTRACKER_ENABLED` environment variable to `false`.

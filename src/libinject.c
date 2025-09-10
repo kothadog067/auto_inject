@@ -55,6 +55,7 @@
 
 #include <dd/arena.h>
 #include <dd/configuration.h>
+#include <dd/crashtracker.h>
 #include <dd/glibc_compat.h>
 #include <dd/go_processor.h>
 #include <dd/inject.h>
@@ -100,9 +101,10 @@ static bool injection_safe() {
 }
 
 static void __attribute__((constructor)) init_datadog(void) {
-  runtime_id_init();
   config_init();
   log_init();
+  crashtracker_init();
+  runtime_id_init();
   platform_init();
   process_init();
 
@@ -112,7 +114,7 @@ static void __attribute__((constructor)) init_datadog(void) {
   DD_LOG_DEBUG("debug flag set, running injection");
 
   if (!injection_enabled() || !injection_safe()) {
-    return;
+    goto cleanup;
   }
 
   // Language detection
@@ -132,6 +134,8 @@ static void __attribute__((constructor)) init_datadog(void) {
     go_processor_inject(NULL);
   }
 
+cleanup:
   // Cleanup cannot be done in a lib destructor because it's not always called
   telemetry_client_release();
+  crashtracker_uninstall();
 }

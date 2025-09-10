@@ -198,11 +198,12 @@ def test_shell_script_deny(build_library_image, library_dockerfile):
     expected_logs = """.*datadog_preload_hook.* debug flag set, running injection
 .*datadog_preload_hook.* disabled flag set, not injecting"""
     assert re.search(expected_logs, stderr)
-    assert stderr.endswith(
+    assert (
         """Traceback (most recent call last):
   File "<string>", line 1, in <module>
 ModuleNotFoundError: No module named 'ddtrace'
 """
+        in stderr
     )
 
 

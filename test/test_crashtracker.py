@@ -1,0 +1,165 @@
+import pytest
+import subprocess
+from .docker import docker_build
+
+
+@pytest.fixture(scope="session")
+def build_crash_tester_musl(tmp_path_factory):
+    dockerfile = """
+FROM alpine:3.22
+WORKDIR /src
+RUN apk add build-base patchelf
+COPY ./test/crash_tester/ ./crash_tester/
+COPY ./test/crasher_fork/ ./crasher_fork/
+RUN cd crash_tester && make
+RUN cd crasher_fork && make
+"""
+    dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
+    dockerfile_path.write_text(dockerfile)
+
+    return docker_build(
+        "dd-inject-crash-tester-musl",
+        dockerfile_path,
+        ".",
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+
+
+@pytest.fixture(scope="session")
+def build_crash_tester_glibc(tmp_path_factory):
+    dockerfile = """
+FROM ubuntu:22.04
+WORKDIR /src
+RUN apt-get update && apt-get install -y build-essential
+COPY ./test/crash_tester/ ./crash_tester/
+COPY ./test/crasher_fork/ ./crasher_fork/
+RUN cd crash_tester && make
+RUN cd crasher_fork && make
+"""
+    dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
+    dockerfile_path.write_text(dockerfile)
+
+    return docker_build(
+        "dd-inject-crash-tester-glibc",
+        dockerfile_path,
+        ".",
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+
+
+def crash_tester_image(version):
+    return f"""
+FROM {version}
+
+COPY --from=dd-inject-crash-tester-musl /src/crash_tester/crash_tester /usr/bin/crash_tester_musl
+COPY --from=dd-inject-crash-tester-glibc /src/crash_tester/crash_tester /usr/bin/crash_tester_glibc
+
+COPY --from=dd-inject-crash-tester-musl /src/crasher_fork/crasher_fork /usr/bin/crasher_fork_musl
+COPY --from=dd-inject-crash-tester-glibc /src/crasher_fork/crasher_fork /usr/bin/crasher_fork_glibc
+"""
+
+
+@pytest.mark.parametrize(
+    "library_dockerfile,libc",
+    [
+        (crash_tester_image("ubuntu:22.04"), "glibc"),
+        (crash_tester_image("alpine:3.18"), "musl"),
+    ],
+    ids=[
+        "ubuntu:22.04-glibc",
+        "alpine:3.18-musl",
+    ],
+)
+def test_crashtracker_injector_crash(
+    build_library_image,
+    libc,
+    build_crash_tester_musl,
+    build_crash_tester_glibc,
+):
+    if libc == "musl":
+        cmd = "crasher_fork_musl"
+    else:
+        cmd = "crasher_fork_glibc"
+
+    stdout, stderr = build_library_image.run(
+        [
+            "sh",
+            "-c",
+            f"DD_APM_INSTRUMENTATION_DEBUG=true {cmd}; echo EXIT_CODE: $?",
+        ],
+        env={
+            "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
+        },
+    )
+
+    assert "BROKEN fork!!!" in stderr
+    assert "Crash detected for signal 11" in stderr
+    assert "Segmentation fault" in stderr
+    assert "EXIT_CODE: 139" in stdout  # 139 = 128 + 11 (SIGSEGV)
+
+
+@pytest.mark.parametrize(
+    "library_dockerfile,libc",
+    [
+        (crash_tester_image("ubuntu:22.04"), "glibc"),
+        (crash_tester_image("alpine:3.18"), "musl"),
+    ],
+    ids=["ubuntu:22.04-glibc", "alpine:3.18-musl"],
+)
+@pytest.mark.parametrize(
+    "signal_name",
+    ["SIGSEGV", "SIGABRT"],
+)
+@pytest.mark.parametrize(
+    "handler_type",
+    ["simple", "extended", "none"],
+)
+def test_crashtracker_app_crash(
+    signal_name,
+    libc,
+    build_crash_tester_musl,
+    build_crash_tester_glibc,
+    build_library_image,
+    handler_type,
+):
+    if libc == "musl":
+        cmd = "crash_tester_musl"
+    else:
+        cmd = "crash_tester_glibc"
+
+    stdout, stderr = build_library_image.run(
+        [
+            "sh",
+            "-c",
+            f"DD_APM_INSTRUMENTATION_DEBUG=true {cmd} {signal_name} {handler_type}; echo EXIT_CODE: $?",
+        ],
+        env={
+            "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
+        },
+    )
+
+    assert "crash tracker installed" in stderr
+    assert "crash tracker uninstalled" in stderr
+
+    assert "crash_tester signal handlers installed" in stdout
+
+    if handler_type == "simple" or handler_type == "extended":
+        assert (
+            f"Signal {_get_signal_number(signal_name)} received ({handler_type})"
+            in stdout
+        )
+
+    if signal_name == "SIGSEGV":
+        assert "Segmentation fault" in stderr
+        assert "EXIT_CODE: 139" in stdout  # 139 = 128 + 11 (SIGSEGV)
+    elif signal_name == "SIGABRT":
+        assert "Aborted" in stderr
+        assert "EXIT_CODE: 134" in stdout  # 134 = 128 + 6 (SIGABRT)
+
+
+def _get_signal_number(signal_name):
+    """Returns the signal number to verify the output"""
+    signal_numbers = {"SIGSEGV": 11, "SIGABRT": 6, "SIGBUS": 7}
+    return signal_numbers.get(signal_name, 0)

@@ -16,6 +16,7 @@ static void set_log_level();
 static void set_log_sinks();
 static void set_platform();
 static void set_new_injection_mode();
+static void set_crashtracker_is_enabled();
 
 typedef struct config {
   bool is_enabled;
@@ -23,6 +24,7 @@ typedef struct config {
   log_sink log_sinks;
   log_level log_level;
   bool is_telemetry_enabled;
+  bool is_crashtracker_enabled;
   platform_injection_types injection_platform;
 
   // Internal and temporary.
@@ -37,6 +39,7 @@ config cfg = {
     .log_syslog_ident = LOG_SYSLOG_IDENT, /* this is set in the Makefile */
     .injection_platform = PLATFORM_DEFAULT,
     .new_injection_mode = false,
+    .is_crashtracker_enabled = true,
 };
 
 config cfg;
@@ -48,6 +51,7 @@ void config_init() {
   set_log_sinks();
   set_platform();
   set_new_injection_mode();
+  set_crashtracker_is_enabled();
 }
 
 bool config_telemetry_is_enabled() {
@@ -191,4 +195,12 @@ log_level config_log_level() {
 
 bool config_is_debug(void) {
   return cfg.log_level >= LOG_DEBUG;
+}
+
+static void set_crashtracker_is_enabled() {
+  GET_ENVAR_BOOL_OR_DEFAULT(cfg.is_crashtracker_enabled, "DD_CRASHTRACKER_ENABLED", true);
+}
+
+bool config_is_crashtracker_enabled() {
+  return cfg.is_crashtracker_enabled;
 }
