@@ -39,6 +39,26 @@ func TestScrubCommandLine(t *testing.T) {
 			cmdline:  "python script.py --Password secret --Auth_Token abc123",
 			expected: "python script.py --Password ******** --Auth_Token ********",
 		},
+		{
+			name:     "java system property with key",
+			cmdline:  "java -Dzepher.key=exampleKey123",
+			expected: "java -Dzepher.key=********",
+		},
+		{
+			name:     "java system property with token",
+			cmdline:  "java -Dauth.token=abc123",
+			expected: "java -Dauth.token=********",
+		},
+		{
+			name:     "java system property with secret",
+			cmdline:  "java -Dapp.secret.key=value",
+			expected: "java -Dapp.secret.key=********",
+		},
+		{
+			name:     "java system property with password",
+			cmdline:  "java -Dspring.datasource.password=dbpass",
+			expected: "java -Dspring.datasource.password=********",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
