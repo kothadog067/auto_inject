@@ -4,12 +4,12 @@ package processor
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/hashicorp/go-version"
 
 	"github.com/datadog/preload_go/env"
 	"github.com/datadog/preload_go/inject"
+	"github.com/datadog/preload_go/skiprules/python"
 )
 
 func NewPython(ic inject.Config) *Python {
@@ -31,11 +31,9 @@ func (Python) Name() string {
 }
 
 func (Python) Ignore(args []string, envs []string) IgnoreType {
-	// check the command line for .py, see if it contains AnsiballZ
-	for _, v := range args {
-		if strings.HasSuffix(v, ".py") && strings.Contains(v, "AnsiballZ") {
-			return IgnoreTypeNotService
-		}
+	// Check for Ansible playbooks
+	if isIgnored, _ := python.CheckAnsible(args); isIgnored {
+		return IgnoreTypeNotService
 	}
 	return IgnoreTypeNone
 }

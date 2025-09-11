@@ -14,6 +14,7 @@ import (
 	"github.com/datadog/preload_go/env"
 	"github.com/datadog/preload_go/inject"
 	"github.com/datadog/preload_go/reader"
+	"github.com/datadog/preload_go/skiprules/nodejs"
 
 	"go.uber.org/zap"
 )
@@ -76,7 +77,10 @@ func (n Node) Ignore(args []string, envs []string) IgnoreType {
 			}
 			continue
 		}
-		offset, err := reader.Index(f, `"dd-trace"`)
+		// Use skip rules for dependency name
+		searchString := nodejs.GetInstrumentationDependency()
+		
+		offset, err := reader.Index(f, searchString)
 		if err != nil {
 			logger.Debug("error reading package.json", zap.String("path", curPkgJson), zap.Error(err))
 			_ = f.Close()

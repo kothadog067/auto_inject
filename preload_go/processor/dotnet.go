@@ -14,6 +14,7 @@ import (
 	"github.com/datadog/preload_go/env"
 	"github.com/datadog/preload_go/inject"
 	"github.com/datadog/preload_go/reader"
+	"github.com/datadog/preload_go/skiprules/dotnet"
 )
 
 func NewDotNet(ic inject.Config) *DotNet {
@@ -37,53 +38,29 @@ func (DotNet) Name() string {
 const datadogDotNetInstrumented = "Datadog.Trace.ClrProfiler.Native"
 
 func (d DotNet) Ignore(args []string, envs []string) IgnoreType {
-	// if it's just the word `dotnet` by itself, don't instrument
-	if len(args) == 1 && args[0] == "dotnet" {
+	// Check for bare dotnet command
+	if dotnet.CheckBareCommand(args) {
 		return IgnoreTypeNotService
 	}
-
-	// Don't instrument if the tracer is already installed...
-	//
-	// From Kevin Gosse:
-	//    - CORECLR_ENABLE_PROFILING=1
-	//    - CORECLR_PROFILER_PATH environment variables set
-	//
-	// it means that a profiler is attached, it doesn't really matter
-	// if it's ours or another vendor
-	foundFlags := 0
-	for _, v := range envs {
-		if strings.HasPrefix(v, "CORECLR_PROFILER_PATH") {
-			foundFlags |= 1
-		}
-		if v == "CORECLR_ENABLE_PROFILING=1" {
-			foundFlags |= 2
-		}
-	}
-	if foundFlags == 3 {
+	
+	// Check for existing profiler environment variables
+	if dotnet.CheckProfilerEnvVars(envs) {
 		return IgnoreTypeAlreadyInstrumented
 	}
-
-	ignoreArgs := map[string]bool{
-		"build":   true,
-		"clean":   true,
-		"restore": true,
-		"publish": true,
+	
+	// Check ignore subcommands
+	if isIgnored, _ := dotnet.CheckIgnoreSubcommand(args); isIgnored {
+		return IgnoreTypeNotService
 	}
-
+	
+	// Check for existing instrumentation in DLLs
+	marker := dotnet.GetInstrumentationMarker()
 	if len(args) > 1 {
-		// Ignore only if the first arg match with the ignore list
-		if ignoreArgs[args[1]] {
-			return IgnoreTypeNotService
-		}
-		// Check to see if there's a DLL on the command line that
-		// contains the string Datadog.Trace.ClrProfiler.Native
-		// If so, it's already instrumented with Datadog,
-		// ignore the process
 		for _, v := range args[1:] {
 			if strings.HasSuffix(v, ".dll") {
 				if f, err := os.Open(v); err == nil {
 					defer f.Close()
-					offset, err := reader.Index(f, datadogDotNetInstrumented)
+					offset, err := reader.Index(f, marker)
 					if offset != -1 && err == nil {
 						return IgnoreTypeAlreadyInstrumented
 					}
@@ -93,31 +70,25 @@ func (d DotNet) Ignore(args []string, envs []string) IgnoreType {
 	}
 
 	if len(args) >= 1 {
-		// does the binary contain the string Datadog.Trace.ClrProfiler.Native (this should cover all single-file deployments)
-		// if so, it's already instrumented with Datadog, and it is likely to be a trimmed application (which are
-		// generally dangerous for us to instrument) so ignore the process
+		// Check binary for instrumentation marker
 		if f, err := os.Open(args[0]); err == nil {
 			defer f.Close()
-			offset, err := reader.Index(f, datadogDotNetInstrumented)
+			offset, err := reader.Index(f, marker)
 			if offset != -1 && err == nil {
 				return IgnoreTypeAlreadyInstrumented
 			}
 		}
 
-		// check if there's a .dll in the directory with the same name as the binary used to launch it
-		// if so, check if it has the Datadog.Trace.ClrProfiler.Native string
-		// if so, it's already instrumented with Datadog, and it is likely to be a trimmed application (which are
-		// generally dangerous for us to instrument) so ignore the process
+		// Check .dll with same name as binary
 		if f, err := os.Open(args[0] + ".dll"); err == nil {
 			defer f.Close()
-			offset, err := reader.Index(f, datadogDotNetInstrumented)
+			offset, err := reader.Index(f, marker)
 			if offset != -1 && err == nil {
 				return IgnoreTypeAlreadyInstrumented
 			}
 		}
-
 	}
-
+	
 	return IgnoreTypeNone
 }
 

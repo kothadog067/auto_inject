@@ -24,6 +24,7 @@ import (
 	"github.com/datadog/preload_go/inject"
 	"github.com/datadog/preload_go/processor"
 	"github.com/datadog/preload_go/security"
+	"github.com/datadog/preload_go/skiprules/general"
 	"github.com/datadog/preload_go/telemetry"
 )
 
@@ -149,10 +150,19 @@ func InjectCmd(process inject.Process, cfg config.InjectionConfig, logger *zap.L
 }
 
 func processDenied(logger *zap.Logger, langMatched bool, process inject.Process) (bool, []env.Var) {
-	if overrideAndForceInjection(process.Envs) {
+	// Check for force injection override
+	if general.CheckOverrideForceInjection(process.Envs) {
 		return false, nil
 	}
-	denyInfo := Deny(langMatched, process.FileName, process.Args)
+	
+	// Check for skip injection override
+	if general.CheckOverrideSkipInjection(process.Envs) {
+		logger.Debug("skipping injection due to override environment variable")
+		return true, []env.Var{{Key: "DD_INSTRUMENT_SERVICE_WITH_APM", Value: "false"}}
+	}
+	
+	// Use new centralized deny logic
+	denyInfo := general.DenyCentralized(langMatched, process.FileName, process.Args)
 	if !denyInfo.Deny {
 		return false, nil
 	}

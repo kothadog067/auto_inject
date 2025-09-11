@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/datadog/preload_go/env"
 	"github.com/datadog/preload_go/inject"
+	"github.com/datadog/preload_go/skiprules/java"
 )
 
 func NewJava(ic inject.Config) *Java {
@@ -31,44 +31,16 @@ func (Java) Name() string {
 }
 
 func (Java) Ignore(args []string, envs []string) IgnoreType {
-	ignoreArgs := map[string]bool{
-		"-version":     true,
-		"-Xshare:dump": true,
-		"/usr/share/ca-certificates-java/ca-certificates-java.jar": true,
+	// Check ignore args using centralized rules
+	if isIgnored, _ := java.CheckIgnoreArgs(args); isIgnored {
+		return IgnoreTypeBuiltinArg
 	}
-
-	// Check simple args on builtIn list.
-	for _, v := range args {
-		if ignoreArgs[v] {
-			return IgnoreTypeBuiltinArg
-		}
-		// don't instrument if javaagent is already there on the command line
-		if strings.HasPrefix(v, "-javaagent:") && strings.Contains(v, datadogJavaAgent) {
-			return IgnoreTypeAlreadyInstrumented
-		}
+	
+	// Check environment variables for existing instrumentation
+	if isIgnored, _ := java.CheckToolOptions(envs); isIgnored {
+		return IgnoreTypeAlreadyInstrumented
 	}
-
-	// also don't instrument if the javaagent is there in the environment variable JAVA_TOOL_OPTIONS and friends
-	toolOptionEnvs := map[string]bool{
-		// These are the environment variables that are used to pass options to the JVM
-		"JAVA_TOOL_OPTIONS": true,
-		"_JAVA_OPTIONS":     true,
-		"JDK_JAVA_OPTIONS":  true,
-		// I'm pretty sure these won't be necessary, as they should be parsed before the JVM sees them
-		// but there's no harm in including them
-		"JAVA_OPTIONS":  true,
-		"CATALINA_OPTS": true,
-		"JDPA_OPTS":     true,
-	}
-	for _, v := range envs {
-		name, val, _ := strings.Cut(v, "=")
-		if toolOptionEnvs[name] {
-			if strings.Contains(val, "-javaagent:") && strings.Contains(val, datadogJavaAgent) {
-				return IgnoreTypeAlreadyInstrumented
-			}
-		}
-	}
-
+	
 	return IgnoreTypeNone
 }
 
