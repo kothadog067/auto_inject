@@ -10,7 +10,7 @@ bool log_init() {
 }
 
 bool log_shutdown() {
-// Shutdown the log system
+  // Shutdown the log system
   closelog();
   return true;
 }
