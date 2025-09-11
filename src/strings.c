@@ -41,14 +41,7 @@ bool strncpy_safer(char *dest, const char *src, size_t dest_size) {
   if (src_len + 1 > dest_size) {
     return false;
   }
-#ifdef _WIN32
-#pragma warning(push)
-#pragma warning(disable : 4996)
-#endif
   strncpy(dest, src, dest_size);
-#ifdef _WIN32
-#pragma warning(pop)
-#endif
   dest[dest_size - 1] = '\0';
 
   return true;

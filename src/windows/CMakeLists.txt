@@ -34,18 +34,18 @@ target_sources(dd-inject
     dotnet.c
     java.c
     languages.c
-    platform_windows.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/configuration.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/log_types.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/log.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/strings.c
+    platform.c
+    log.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../configuration.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../log_types.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../strings.c
 )
 
 target_include_directories(dd-inject
   PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/../
+    ${CMAKE_CURRENT_SOURCE_DIR}/../include
 )
 
 if (MSVC)
