@@ -47,9 +47,13 @@ fmt-python:
 	$(DOCKER_RUN) ruff format .
 	$(DOCKER_RUN) ruff check --fix .
 
-fmt: build-container fmt-python
+fmt-c:
 	$(DOCKER_RUN) make -C src fmt
+
+fmt-go:
 	$(DOCKER_RUN) make -C preload_go fmt
+
+fmt: build-container fmt-python fmt-c fmt-go
 
 fmt-check-c:
 	$(DOCKER_RUN) make -C src fmt-check
