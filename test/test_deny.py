@@ -111,7 +111,7 @@ def test_deny_python_allowed_shebang(build_library_image, library_dockerfile):
 
 def ubuntu_ruby_dont_ignore():
     return """
-FROM ubuntu:24.10
+FROM ubuntu:24.04
 RUN apt-get update
 RUN apt-get install -y ruby-bundler puma unicorn rainbows thin ruby-sidekiq passenger
 """
