@@ -1,5 +1,7 @@
 #pragma once
 
+#include <errno.h>
+
 // Note:
 // Some functions in this file come from
 // https://github.com/DataDog/nginx-datadog/blob/cf1a29a07853f2c89fb36064ae1e4d836d768ebf/build_env/glibc_compat.c
