@@ -1,0 +1,5 @@
+---
+fixes:
+  - |
+    Fix environment variable name for disabling the crash tracker.
+    The correct environment variable already used by the SDKs is `DD_CRASHTRACKING_ENABLED`, not `DD_CRASHTRACKER_ENABLED`.
