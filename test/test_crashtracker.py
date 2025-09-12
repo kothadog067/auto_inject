@@ -163,3 +163,30 @@ def _get_signal_number(signal_name):
     """Returns the signal number to verify the output"""
     signal_numbers = {"SIGSEGV": 11, "SIGABRT": 6, "SIGBUS": 7}
     return signal_numbers.get(signal_name, 0)
+
+
+@pytest.mark.parametrize(
+    "base_image",
+    [
+        "ubuntu:22.04",
+        "alpine:3.18",
+    ],
+)
+def test_crashtracker_disabled(
+    build_base,
+):
+    stdout, stderr = build_base.run(
+        [
+            "/bin/ls",
+        ],
+        env={
+            "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+            "DD_CRASHTRACKING_ENABLED": "false",
+        },
+    )
+
+    assert "crash tracker installed" not in stderr
+
+    assert "crash tracker is disabled, skipping" in stderr
+    assert "crash tracker is not installed, skipping uninstall" in stderr
