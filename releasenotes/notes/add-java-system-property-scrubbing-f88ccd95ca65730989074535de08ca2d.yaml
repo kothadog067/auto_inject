@@ -1,0 +1,6 @@
+---
+fixes:
+  - |
+    Add support for scrubbing Java system properties passed via -D flags.
+    Include `*token*` and `*key*` patterns to cover sensitive information in
+    Java system properties like API keys, authentication tokens, and database passwords.
