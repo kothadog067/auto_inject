@@ -1,0 +1,6 @@
+
+features:
+  - |
+    The crash tracker now spawns a crash receiver process to handle crashes.
+    The crash receiver process is responsible for sending the crash telemetry
+    to the Datadog backend.

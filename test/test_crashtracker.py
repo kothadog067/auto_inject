@@ -11,8 +11,10 @@ WORKDIR /src
 RUN apk add build-base patchelf
 COPY ./test/crash_tester/ ./crash_tester/
 COPY ./test/crasher_fork/ ./crasher_fork/
+COPY ./test/init_no_reap/ ./init_no_reap/
 RUN cd crash_tester && make
 RUN cd crasher_fork && make
+RUN cd init_no_reap && make
 """
     dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
     dockerfile_path.write_text(dockerfile)
@@ -34,8 +36,10 @@ WORKDIR /src
 RUN apt-get update && apt-get install -y build-essential
 COPY ./test/crash_tester/ ./crash_tester/
 COPY ./test/crasher_fork/ ./crasher_fork/
+COPY ./test/init_no_reap/ ./init_no_reap/
 RUN cd crash_tester && make
 RUN cd crasher_fork && make
+RUN cd init_no_reap && make
 """
     dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
     dockerfile_path.write_text(dockerfile)
@@ -58,6 +62,9 @@ COPY --from=dd-inject-crash-tester-glibc /src/crash_tester/crash_tester /usr/bin
 
 COPY --from=dd-inject-crash-tester-musl /src/crasher_fork/crasher_fork /usr/bin/crasher_fork_musl
 COPY --from=dd-inject-crash-tester-glibc /src/crasher_fork/crasher_fork /usr/bin/crasher_fork_glibc
+
+COPY --from=dd-inject-crash-tester-musl /src/init_no_reap/init_no_reap /usr/bin/init_no_reap_musl
+COPY --from=dd-inject-crash-tester-glibc /src/init_no_reap/init_no_reap /usr/bin/init_no_reap_glibc
 """
 
 
@@ -77,17 +84,25 @@ def test_crashtracker_injector_crash(
     libc,
     build_crash_tester_musl,
     build_crash_tester_glibc,
+    assert_apm_telemetry,
 ):
     if libc == "musl":
+        init = "init_no_reap_musl"
         cmd = "crasher_fork_musl"
     else:
+        init = "init_no_reap_glibc"
         cmd = "crasher_fork_glibc"
 
     stdout, stderr = build_library_image.run(
         [
-            "sh",
+            init,
+            "/bin/sh",
             "-c",
-            f"DD_APM_INSTRUMENTATION_DEBUG=true {cmd}; echo EXIT_CODE: $?",
+            f"DD_APM_INSTRUMENTATION_DEBUG=true {cmd} > /tmp/stdout.txt 2> /tmp/stderr.txt & "
+            "sleep 2; "
+            "echo 'Searching for zombie process...'; ps -eo pid,ppid,stat,args ; "
+            "wait $!; echo EXIT_CODE: $?; "
+            "cat /tmp/stdout.txt; cat /tmp/stderr.txt >&2",
         ],
         env={
             "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
@@ -95,9 +110,25 @@ def test_crashtracker_injector_crash(
     )
 
     assert "BROKEN fork!!!" in stderr
-    assert "Crash detected for signal 11" in stderr
-    assert "Segmentation fault" in stderr
     assert "EXIT_CODE: 139" in stdout  # 139 = 128 + 11 (SIGSEGV)
+
+    assert "defunct" not in stdout  # No zombie process
+
+    # No remaining processes still alive
+    assert "crash_receiver" not in stdout
+    assert "[crasher_fork_" not in stdout
+    assert "[process]" not in stdout
+
+    assert_apm_telemetry(
+        [
+            {
+                "name": "inject.crash",
+                "tags": [
+                    "signal:SIGSEGV",
+                ],
+            },
+        ]
+    )
 
 
 @pytest.mark.parametrize(
@@ -190,3 +221,58 @@ def test_crashtracker_disabled(
 
     assert "crash tracker is disabled, skipping" in stderr
     assert "crash tracker is not installed, skipping uninstall" in stderr
+
+
+@pytest.mark.parametrize(
+    "library_dockerfile,libc",
+    [
+        (crash_tester_image("ubuntu:22.04"), "glibc"),
+        (crash_tester_image("alpine:3.18"), "musl"),
+    ],
+    ids=[
+        "ubuntu:22.04-glibc",
+        "alpine:3.18-musl",
+    ],
+)
+def test_crashtracker_receiver_exceeds_timeout(
+    build_library_image,
+    libc,
+    build_crash_tester_musl,
+    build_crash_tester_glibc,
+    assert_apm_telemetry,
+):
+    if libc == "musl":
+        init = "init_no_reap_musl"
+        cmd = "crasher_fork_musl"
+    else:
+        init = "init_no_reap_glibc"
+        cmd = "crasher_fork_glibc"
+
+    stdout, stderr = build_library_image.run(
+        [
+            init,
+            "/bin/sh",
+            "-c",
+            "cp /opt/datadog/apm/inject/process /opt/datadog/apm/inject/process.real; "
+            "printf '#!/bin/sh\nif [ $1 = crash_'receiver' ]; then\nexec tail -f '/dev/null';\nelse\nexec /opt/datadog/apm/inject/process.real $@\nfi\n' > /opt/datadog/apm/inject/process ; chmod +x /opt/datadog/apm/inject/process; "
+            f"DD_APM_INSTRUMENTATION_DEBUG=true {cmd} > /tmp/stdout.txt 2> /tmp/stderr.txt & "
+            "sleep 2; "
+            "echo 'Searching for zombie process...'; ps -eo pid,ppid,stat,args ; "
+            "wait $!; echo EXIT_CODE: $?; "
+            "cat /tmp/stdout.txt; cat /tmp/stderr.txt >&2",
+        ],
+        env={
+            "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
+        },
+    )
+
+    assert "BROKEN fork!!!" in stderr
+    assert "EXIT_CODE: 139" in stdout  # 139 = 128 + 11 (SIGSEGV)
+
+    assert "defunct" not in stdout  # No zombie process
+
+    # No remaining processes still alive
+    assert "crash_receiver" not in stdout
+    assert "tail -f /dev/null" not in stdout
+    assert "[crasher_fork_" not in stdout
+    assert "[process]" not in stdout
