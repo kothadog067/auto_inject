@@ -40,7 +40,6 @@ target_sources(dd-inject
 
 target_include_directories(dd-inject
   PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/../
     ${CMAKE_CURRENT_SOURCE_DIR}/../include
 )
 
