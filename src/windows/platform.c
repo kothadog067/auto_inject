@@ -1,4 +1,3 @@
-#ifdef _WIN32
 #include "dd/platform.h"
 #include "dd/version.h"
 
@@ -59,5 +58,3 @@ bool platform_init() {
   // TODO: Implement Windows platform initialization
   return true;
 }
-
-#endif

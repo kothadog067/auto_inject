@@ -3,7 +3,7 @@
 #include "configuration.h"
 #include <dd/configuration.h>
 #include <dd/log_types.h>
-#include <dd/win_posix_compat.h>
+#include <dd/os_compat.h>
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>

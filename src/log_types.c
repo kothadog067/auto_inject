@@ -1,5 +1,5 @@
 #include <dd/log_types.h>
-#include <dd/win_posix_compat.h>
+#include <dd/os_compat.h>
 
 #include <ctype.h>
 #include <stdbool.h>
