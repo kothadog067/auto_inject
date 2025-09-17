@@ -6,8 +6,9 @@
 #include <string.h>
 #include <windows.h>
 
-#include "dd/log.h"
-#include "dd/strings.h"
+#include <dd/log.h>
+#include <dd/strings.h>
+
 #include "languages.h"
 
 // Package path constants for Windows

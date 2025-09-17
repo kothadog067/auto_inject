@@ -1,7 +1,8 @@
 #include <windows.h>
 
-#include "dd/log.h"
-#include "dd/strings.h"
+#include <dd/log.h>
+#include <dd/strings.h>
+
 #include "dotnet.h"
 #include "languages.h"
 

@@ -8,9 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "envar.h"
-#ifndef _WIN32
-#include <strings.h>
-#endif
+#include "strings.h"
 
 // Setters used by init to configure the global config object.
 static void set_is_enabled();

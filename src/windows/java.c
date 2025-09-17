@@ -5,8 +5,8 @@
 #include <wchar.h>
 #include <windows.h>
 
-#include "dd/log.h"
-#include "dd/strings.h"
+#include <dd/log.h>
+#include <dd/strings.h>
 
 #include "java.h"
 #include "languages.h"

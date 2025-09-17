@@ -4,10 +4,10 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
-#ifndef _WIN32
-#include <strings.h>
-#endif
+
 #include <dd/strings.h>
+
+#include "strings.h"
 
 #ifdef _WIN32
 #define FORMAT_STRING_ATTRIBUTE(STRING_INDEX, FIRST_TO_CHECK)

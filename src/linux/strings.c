@@ -5,7 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <strings.h>
+#include "strings.h"
 
 bool strncpy_safer(char *dest, const char *src, size_t dest_size) {
   if (!dest || !src) {

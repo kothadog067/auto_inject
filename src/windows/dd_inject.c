@@ -1,6 +1,8 @@
 #include <windows.h>
-#include "dd/configuration.h"
-#include "dd/log.h"
+
+#include <dd/configuration.h>
+#include <dd/log.h>
+
 #include "dotnet.h"
 #include "java.h"
 
