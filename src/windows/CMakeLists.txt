@@ -1,12 +1,10 @@
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.15)
 
 # MSVC does not support C23. Enforce C17 instead.
 set(CMAKE_C_STANDARD 17)
 
-# Enforce CRT
+# Enforce static CRT
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} /MT")
-set(CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} /MTd")
 
 project(
   dd-inject
@@ -35,7 +33,6 @@ target_sources(dd-inject
     java.c
     languages.c
     platform.c
-    log.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../configuration.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../log_types.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../strings.c

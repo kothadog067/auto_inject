@@ -26,7 +26,6 @@ _Must_inspect_result_ _Success_(
       // Process is attaching to the DLL
       DD_LOG_INFO("DllMain: DLL_PROCESS_ATTACH");
       config_init();
-      log_init();
       instrument_java();
       instrument_dotnet();
       break;
