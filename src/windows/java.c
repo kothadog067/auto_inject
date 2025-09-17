@@ -11,7 +11,8 @@
 #include "java.h"
 #include "languages.h"
 
-#define ENV_MAX_SIZE 2048
+// The JVM supports only 1024 characters for the JAVA_TOOL_OPTIONS environment variable https://bugs.openjdk.org/browse/JDK-8288483
+#define ENV_MAX_SIZE 1024
 #define DD_JAVA_AGENT_JAR "dd-java-agent.jar"
 
 // Helper function to check if a wide string contains a substring
