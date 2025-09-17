@@ -11,6 +11,7 @@
 
 #include "languages.h"
 
+// TODO: fetch this from the registry
 // Package path constants for Windows
 #define DATADOG_OCI_PACKAGES_PATH "C:\\ProgramData\\Datadog\\Installer\\packages"
 
