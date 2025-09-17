@@ -37,7 +37,7 @@ int jvm_get_version(UNUSED semver_t *jvm_version_out) {
 int jvm_get_version_string(UNUSED char *out, UNUSED size_t out_max_len) {
   return jvm_match();
 }
-
+c
 bool is_ignore_arg(const char *arg) {
   for (size_t i = 0; i < ARRAY_LENGTH(ignore_args); i++) {
     if (strcmp(arg, ignore_args[i]) == 0) {
