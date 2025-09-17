@@ -6,6 +6,8 @@
 #include "dotnet.h"
 #include "languages.h"
 
+#define CORECLR_PROFILER_GUID "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}"
+
 bool instrument_dotnet() {
   DD_LOG_INFO("Instrumenting .NET");
   char package_path[MAX_PATH] = {0};
@@ -50,7 +52,7 @@ bool instrument_dotnet() {
     return false;
   }
 
-  if (!SetEnvironmentVariableA("CORECLR_PROFILER", "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}")) {
+  if (!SetEnvironmentVariableA("CORECLR_PROFILER", CORECLR_PROFILER_GUID)) {
     DD_LOG_ERROR("Failed to set CORECLR_PROFILER environment variable");
     return false;
   }
@@ -71,7 +73,7 @@ bool instrument_dotnet() {
   }
 
   // .NET Framework
-  if (!SetEnvironmentVariableA("COR_PROFILER", "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}")) {
+  if (!SetEnvironmentVariableA("COR_PROFILER", CORECLR_PROFILER_GUID)) {
     DD_LOG_ERROR("Failed to set COR_PROFILER environment variable");
     return false;
   }

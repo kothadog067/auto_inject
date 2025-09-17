@@ -12,6 +12,7 @@
 #include "languages.h"
 
 #define ENV_MAX_SIZE 2048
+#define DD_JAVA_AGENT_JAR "dd-java-agent.jar"
 
 // Helper function to check if a wide string contains a substring
 static bool wstring_contains(const wchar_t *haystack, const wchar_t *needle) {
@@ -49,7 +50,7 @@ static bool should_ignore_java_instrumentation() {
       }
 
       // Check if javaagent is already present
-      if (wstring_starts_with(arg, L"-javaagent:") && wstring_contains(arg, L"dd-java-agent.jar")) {
+      if (wstring_starts_with(arg, L"-javaagent:") && wstring_contains(arg, L"" DD_JAVA_AGENT_JAR "")) {
         DD_LOG_INFO("Ignoring Java instrumentation - already instrumented with javaagent");
         LocalFree(argv);
         return true;
@@ -66,7 +67,7 @@ static bool should_ignore_java_instrumentation() {
     char env_value[ENV_MAX_SIZE] = {0};
     if (GetEnvironmentVariableA(tool_option_envs[i], env_value, ENV_MAX_SIZE) > 0) {
       if (string_contains(env_value, "-javaagent:") &&
-          string_contains(env_value, "dd-java-agent.jar")) {
+          string_contains(env_value, DD_JAVA_AGENT_JAR)) {
         DD_LOG_INFO(
             "Ignoring Java instrumentation - already instrumented in environment variable %s",
             tool_option_envs[i]
@@ -98,7 +99,7 @@ bool instrument_java() {
   GetEnvironmentVariableA("JAVA_TOOL_OPTIONS", original_java_tool_options, ENV_MAX_SIZE);
 
   char javaagent_path[MAX_PATH] = {0};
-  if (!snprintf_safer(javaagent_path, MAX_PATH, "%s\\dd-java-agent.jar", package_path)) {
+  if (!snprintf_safer(javaagent_path, MAX_PATH, "%s\\" DD_JAVA_AGENT_JAR, package_path)) {
     return false;
   }
 
