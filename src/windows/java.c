@@ -50,7 +50,8 @@ static bool should_ignore_java_instrumentation() {
       }
 
       // Check if javaagent is already present
-      if (wstring_starts_with(arg, L"-javaagent:") && wstring_contains(arg, L"" DD_JAVA_AGENT_JAR "")) {
+      if (wstring_starts_with(arg, L"-javaagent:") &&
+          wstring_contains(arg, L"" DD_JAVA_AGENT_JAR "")) {
         DD_LOG_INFO("Ignoring Java instrumentation - already instrumented with javaagent");
         LocalFree(argv);
         return true;

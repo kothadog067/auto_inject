@@ -1,5 +1,5 @@
 #pragma once
 
 #ifndef _WIN32
- #include <strings.h>
+#include <strings.h>
 #endif
