@@ -1,16 +1,35 @@
 // need to add copyright header!
-#include <assert.h>
-#include <stdio.h>
-#include <stdlib.h>
+#define _GNU_SOURCE
+#include <string.h>
+#include <dd/arena_str.h>
+#include <dd/log.h>
+#include <limits.h>
 
 #include "consts.h"
 #include "nodejs.h"
+
+#define NODE_INIT_JS "/node_modules/dd-trace/init.js"
+#define NODE_INITIALIZE_MJS "/node_modules/dd-trace/initialize.mjs"
+#define ENV_NODE_OPTIONS "NODE_OPTIONS"
+#define ENVS_ARENA_SIZE 65536
 
 typedef char node_api_basic_env[512];
 node_api_basic_env env;
 
 EXTERN_WEAK napi_status
 napi_get_node_version(node_api_basic_env env, const napi_node_version **version);
+
+typedef struct {
+  const char *key;
+  const char *path;
+} node_operations_support;
+
+semver_t node_version16_0_0 = {16, 0, 0, NULL, NULL};
+semver_t node_version20_6_0 = {20, 6, 0, NULL, NULL};
+
+const node_operations_support fallback_node_options_support = {.key = "--require", .path = NODE_INIT_JS};
+const node_operations_support module_supported_with_import_node_support = {.key = "--import", .path = NODE_INITIALIZE_MJS};
+const node_operations_support module_supported_with_loader_node_support = {.key = "--loader", .path = NODE_INITIALIZE_MJS};
 
 /**
  * @brief Try to exploit the linker\loader to find a symbol that is
@@ -56,10 +75,99 @@ int nodejs_get_version_string(char *out, size_t out_max_len) {
   return semver_to_string(out, out_max_len, &node_version);
 }
 
+// HELPER FUNCTIONS
+bool use_esm(void) {
+  char *esm =getenv("DD_NODEJS_EXPERIMENTAL_ESM");
+  if (!esm) {
+    return false;
+  } 
+  return strcmp(esm, "1") || strcmp(esm, "true");
+}
+
+const node_operations_support *opts_support(void) {
+  semver_t lang_version;
+  if (nodejs_get_version(&lang_version)) {
+    if (semver_compare(&lang_version, &node_version20_6_0) >= 0) {
+      return &module_supported_with_import_node_support;
+    }
+
+    if (semver_compare(&lang_version, &node_version16_0_0) >= 0) {
+      return &module_supported_with_loader_node_support;
+    }
+  }
+
+  return NULL;
+}
+
+env_t *nodejs_inject_envs(arena_t *arena, const char *package_path) {
+  if (!arena || !package_path) {
+    return NULL;
+  }
+
+  const node_operations_support *support;
+  const char *js_location;
+
+  if (use_esm()) {
+    support = opts_support();
+
+    if (support != NULL) {
+      js_location = arena_str_concat(arena, package_path, support->path, NULL);
+
+      if (!js_location || access(js_location, F_OK) != 0) {
+        DD_LOG_DEBUG("File initialize.mjs does not exist in path %s, will fallback to --require", js_location);
+        support = NULL;
+      }
+    }
+  }
+
+  // fallback to --require
+  if (support == NULL) {
+    support = &fallback_node_options_support;
+    js_location = arena_str_concat(arena, package_path, support->path, NULL);
+    DD_LOG_DEBUG("Using init.js path: %s", js_location);
+  }
+
+  const char *prev_env_value = getenv(ENV_NODE_OPTIONS);
+  const char *new_env_value;
+  if (prev_env_value && strlen(prev_env_value) > 0) {
+    new_env_value = arena_str_concat(arena, prev_env_value, " ", support->key, " ", js_location, NULL);
+  } else {
+    new_env_value = arena_str_concat(arena, support->key, " ", js_location, NULL);
+  }
+
+  // add an environment variable to the list envs
+  env_t *envs = NULL;
+  if (!envs_add(&envs, arena, ENV_NODE_OPTIONS, new_env_value)) {
+    DD_LOG_ERROR("failed to set NODE_OPTIONS for Node.js");
+    return NULL;
+  }
+
+  return envs;
+}
+
+void nodejs_inject(void) {
+  uint8_t envs_buffer[ENVS_ARENA_SIZE] = {0};
+  arena_t envs_arena = arena_new(envs_buffer, sizeof(envs_buffer));
+  env_t *envs = NULL;
+
+  char package_path_buf[PATH_MAX] = {0};
+  char *package_path = language_package_path(package_path_buf, "datadog-apm-library-js", "version", (const char *[]){"nodejs", NULL});
+
+  if (!package_path) {
+    DD_LOG_INFO("NodeJS package path not found");
+    goto nodejs_inject_end;
+  }
+
+  envs = nodejs_inject_envs(&envs_arena, package_path);
+
+nodejs_inject_end:
+  envs_injector_inject(envs);
+}
+
 language_operations const nodejs_operations = {
     .codename = "nodejs",
     .get_version_semver = nodejs_get_version,
     .get_version_string = nodejs_get_version_string,
     .is_match = nodejs_match,
-    .inject = envs_injector_inject_using_go,
+    .inject = nodejs_inject,
 };
