@@ -31,17 +31,8 @@ _Must_inspect_result_ _Success_(
       break;
 
     case DLL_THREAD_ATTACH:
-      // Thread is attaching to the DLL
-      break;
-
     case DLL_THREAD_DETACH:
-      // Thread is detaching from the DLL
-      break;
-
     case DLL_PROCESS_DETACH:
-      // Process is detaching from the DLL
-      break;
-
     default:
       break;
   }
