@@ -1,0 +1,4 @@
+---
+other:
+  - |
+    Migrated Java injection logic from Go to C.
