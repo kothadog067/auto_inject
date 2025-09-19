@@ -9,8 +9,8 @@ import (
 var (
 	defaultSensitiveWords = []string{
 		"*password*", "*passwd*", "*mysql_pwd*",
-		"*access_token*", "*auth_token*",
-		"*api_key*", "*apikey*",
+		"*access_token*", "*auth_token*", "*token*",
+		"*api_key*", "*apikey*", "*key*",
 		"*secret*", "*credentials*", "stripetoken",
 	}
 
@@ -99,7 +99,7 @@ func CompileStringsToRegex(words []string) []DataScrubberPattern {
 			continue
 		}
 
-		pattern := "(?P<key>( +| -{1,2})(?i)" + enhancedWord.String() + ")(?P<delimiter> +|=|:)(?P<value>(\"([^\"]*)\")|('([^']*)')|[^\\s]*)"
+		pattern := "(?P<key>( +| -{1,2}D?)(?i)" + enhancedWord.String() + ")(?P<delimiter> +|=|:)(?P<value>(\"([^\"]*)\")|('([^']*)')|[^\\s]*)"
 		r, err := regexp.Compile(pattern)
 		if err == nil {
 			compiledRegexps = append(compiledRegexps, DataScrubberPattern{
