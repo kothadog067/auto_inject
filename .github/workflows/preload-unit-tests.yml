@@ -20,7 +20,7 @@ jobs:
           git diff --exit-code
       - name: Test Python Formating
         run: |
-          make fmt-python-check
+          make fmt-check-python
       - name: Test C Formating
         run: |
           make fmt-check-c

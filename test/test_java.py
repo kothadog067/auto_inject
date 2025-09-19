@@ -34,7 +34,11 @@ RUN apt-get update && apt-get install -y default-jre
 @pytest.mark.parametrize(
     "library_dockerfile", [ubuntu_java_image("22.04")], ids=parse_docker_base_image
 )
-@pytest.mark.parametrize("new_injection_mode", [True, False], ids=["new_injection_mode", "old_injection_mode"])
+@pytest.mark.parametrize(
+    "new_injection_mode",
+    [True, False],
+    ids=["new_injection_mode", "old_injection_mode"],
+)
 def test_library_injected(build_library_image, library_dockerfile, new_injection_mode):
     # Java commands without a jar or module fail with an exit code of 1
     stdout, stderr = build_library_image.run(
@@ -61,8 +65,14 @@ def test_library_injected(build_library_image, library_dockerfile, new_injection
 @pytest.mark.parametrize(
     "library_dockerfile", [ubuntu_java_image("22.04")], ids=parse_docker_base_image
 )
-@pytest.mark.parametrize("new_injection_mode", [True, False], ids=["new_injection_mode", "old_injection_mode"])
-def test_crash_tracking_scripts_created(build_library_image, library_dockerfile, new_injection_mode):
+@pytest.mark.parametrize(
+    "new_injection_mode",
+    [True, False],
+    ids=["new_injection_mode", "old_injection_mode"],
+)
+def test_crash_tracking_scripts_created(
+    build_library_image, library_dockerfile, new_injection_mode
+):
     stdout, stderr = build_library_image.run(
         [
             "bash",
@@ -92,8 +102,14 @@ def test_crash_tracking_scripts_created(build_library_image, library_dockerfile,
     [injector_oci_java_migration("22.04")],
     ids=parse_docker_base_image,
 )
-@pytest.mark.parametrize("new_injection_mode", [True, False], ids=["new_injection_mode", "old_injection_mode"])
-def test_java_oci_migration(build_library_image, library_dockerfile, new_injection_mode):
+@pytest.mark.parametrize(
+    "new_injection_mode",
+    [True, False],
+    ids=["new_injection_mode", "old_injection_mode"],
+)
+def test_java_oci_migration(
+    build_library_image, library_dockerfile, new_injection_mode
+):
     stdout, stderr = build_library_image.run(
         [
             "bash",
@@ -118,8 +134,14 @@ def test_java_oci_migration(build_library_image, library_dockerfile, new_injecti
 @pytest.mark.parametrize(
     "library_dockerfile", [ubuntu_java_image("22.04")], ids=parse_docker_base_image
 )
-@pytest.mark.parametrize("new_injection_mode", [True, False], ids=["new_injection_mode", "old_injection_mode"])
-def test_mvn_configuration_default(build_library_image, library_dockerfile, new_injection_mode):
+@pytest.mark.parametrize(
+    "new_injection_mode",
+    [True, False],
+    ids=["new_injection_mode", "old_injection_mode"],
+)
+def test_mvn_configuration_default(
+    build_library_image, library_dockerfile, new_injection_mode
+):
     stdout, stderr = build_library_image.run(
         [
             "bash",
