@@ -1,29 +1,117 @@
 #define _GNU_SOURCE
+#include <fcntl.h>
+#include <sched.h>
 #include <signal.h>
 #include <stdbool.h>
+#include <sys/wait.h>
 
 #include <dd/configuration.h>
+#include <dd/inject.h>
 #include <dd/log.h>
 #include <dd/telemetry.h>
 
-#define EXIT_CODE_SIGACTION_FAILED 125
+#define EXIT_CODE_FAILURE 125
+
+// The crash_receiver has a built-in 1-second timeout, after which it will exit.
+#define REAP_RECEIVER_TIMEOUT_MS 1200
+// Maximum time allowed to reap the process after sending SIGKILL
+#define REAP_KILL_TIMEOUT_MS 500
 
 extern __attribute__((weak)) int
 sigaction(int sig, const struct sigaction *act, struct sigaction *oldact);
 
+// Static stack to remain async-signal-safe
+#define STACK_SIZE (64 * 1024)
+static char receiver_stack[STACK_SIZE];
+
 static bool handlers_enabled = false;
 static struct sigaction orig_handlers[_NSIG] = {0};
 
+// Exec the crash receiver process
+static int crash_receiver_main(void *arg) {
+  int sig = (int)(intptr_t)arg;  // Retrieve the signal number
+
+  char sig_str[32] = {0};
+  snprintf(sig_str, sizeof(sig_str), "%d", sig);
+
+  // Redirect stdin, stdout, stderr to /dev/null to avoid any output
+  int devnull = open("/dev/null", O_RDWR);
+  if (devnull >= STDIN_FILENO) {
+    dup2(devnull, STDIN_FILENO);
+    dup2(devnull, STDOUT_FILENO);
+    dup2(devnull, STDERR_FILENO);
+
+    // open() always returns the lowest available fd, which may be 0, 1, or 2 if one of them was
+    // closed. In that case no extra fd is leaked.
+    // If open() returns > STDERR_FILENO (=2), close it after dup2() to avoid leaking an unused
+    // descriptor.
+    if (devnull > STDERR_FILENO) {
+      close(devnull);
+    }
+  }
+
+  char *path = (char *)PROCESS_PATH;
+  char *args[] = {
+      path,
+      (char *)CRASH_RECEIVER_PROCESS_CMD,
+      (char *)sig_str,
+      NULL,
+  };
+
+  execv(path, args);
+  _exit(EXIT_CODE_FAILURE);  // Exit if execv fails
+}
+
+// Reap child in a non-blocking way (waitpid with WNOHANG), inspired by libdatadog
+// reap_child_non_blocking function. Goal: avoid zombie processes, but kill the child after a
+// timeout to prevent blocking the main process for too long.
+void reap_child_non_blocking(pid_t pid, int timeout_ms, bool kill_process) {
+  struct timespec start;
+  clock_gettime(CLOCK_MONOTONIC, &start);
+
+  while (1) {
+    int status;
+    pid_t ret = waitpid(pid, &status, WNOHANG);
+    if (ret != 0) {  // Process exited or error
+      return;
+    }
+
+    // Process still alive
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    long elapsed_ms =
+        (now.tv_sec - start.tv_sec) * 1000L + (now.tv_nsec - start.tv_nsec) / 1000000L;
+    if (elapsed_ms >= timeout_ms) {
+      // Timeout reached, kill the process
+      if (kill_process) {
+        kill(pid, SIGKILL);
+        reap_child_non_blocking(pid, REAP_KILL_TIMEOUT_MS, false);
+      }
+      return;
+    }
+  }
+}
+
 static void spawn_crash_receiver(int sig) {
-  // Not async-signal-safe, but what can we do?
-  DD_LOG_DEBUG("Crash detected for signal %d", sig);
+  // Use clone instead of fork to avoid triggering atfork handlers.
+  void *stack_top = receiver_stack + STACK_SIZE;
+  int pid = clone(crash_receiver_main, stack_top, SIGCHLD, (void *)(intptr_t)sig);
+  if (pid > 0) {
+    // Try to reap the child to avoid leaving a zombie process, up to REAP_RECEIVER_TIMEOUT_MS
+    // then kill it if still alive
+    reap_child_non_blocking(pid, REAP_RECEIVER_TIMEOUT_MS, true);
+  }
 }
 
 static void crash_handler(int sig, siginfo_t *info, void *context) {
   (void)context;
   (void)info;
 
-  // Defensive: report only once per process
+  // Defensive: ensure we report only once per process.
+  // While a signal handler runs, by default, its signal is blocked, so the same signal
+  // cannot re-enter in parallel. However, different signals may still
+  // invoke our handler concurrently.
+  // In our case, this potential race is benign.
   static bool already_spawned = false;
   if (!already_spawned) {
     already_spawned = true;
@@ -38,7 +126,7 @@ static void crash_handler(int sig, siginfo_t *info, void *context) {
   if (orig.sa_handler == SIG_DFL) {
     if (sigaction(sig, &orig, NULL) != 0) {
       _exit(
-          EXIT_CODE_SIGACTION_FAILED
+          EXIT_CODE_FAILURE
       );  // If sigaction fails here, we exit, as libdatadog does in the same situation
     }
     raise(sig);

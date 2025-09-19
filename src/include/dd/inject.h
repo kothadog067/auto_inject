@@ -15,6 +15,7 @@
 
 #define PROCESS_PATH INSTALL_PATH "/inject/process"
 #define INJECT_PROCESS_CMD "inject"
+#define CRASH_RECEIVER_PROCESS_CMD "crash_receiver"
 
 #define DD_FORCE_EXECV_ENVAR "DD_INTERNAL_FORCE_EXECV"
 

@@ -25,35 +25,17 @@
  *   (1) have a check for the array length associated,
  *                        - or -
  *   (2) have a comment explaining why this is valid.
- *
- * ## 3. Error Handling:
- *
- * Obviously, not handling errors correctly causees logic bugs and unexpected
- * behaviours.
- *
- * - All functions producing errors that need to be handled return a `result`
- *   type.
- *
- * - Every time a function returns a `result`, we must check if it is an error
- *   with `is_error(res)`.
  */
 
 #define _GNU_SOURCE
-#include <dlfcn.h>
-#include <errno.h>
 #include <fcntl.h>
-#include <limits.h>
-#include <signal.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/time.h>
 #include <sys/types.h>
-#include <sys/wait.h>
 #include <unistd.h>
 
-#include <dd/arena.h>
 #include <dd/configuration.h>
 #include <dd/crashtracker.h>
 #include <dd/glibc_compat.h>
@@ -63,7 +45,6 @@
 #include <dd/log.h>
 #include <dd/memfd.h>
 #include <dd/platform.h>
-#include <dd/proc_pid_maps.h>
 #include <dd/process.h>
 #include <dd/runtime_id.h>
 #include <dd/sigsetjmp.h>

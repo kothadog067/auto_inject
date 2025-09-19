@@ -198,7 +198,7 @@ bool config_is_debug(void) {
 }
 
 static void set_crashtracker_is_enabled() {
-  GET_ENVAR_BOOL_OR_DEFAULT(cfg.is_crashtracker_enabled, "DD_CRASHTRACKER_ENABLED", true);
+  GET_ENVAR_BOOL_OR_DEFAULT(cfg.is_crashtracker_enabled, "DD_CRASHTRACKING_ENABLED", true);
 }
 
 bool config_is_crashtracker_enabled() {

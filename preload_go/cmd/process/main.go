@@ -4,9 +4,12 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"os"
+	"strconv"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/datadog/preload_go/config"
@@ -45,6 +48,7 @@ const (
 	Inject            SubCommand = "inject"
 	LibraryEntrypoint SubCommand = "library_entrypoint"
 	ApplyConfig       SubCommand = "apply-config"
+	CrashReceiver     SubCommand = "crash_receiver"
 	Version           SubCommand = "version"
 )
 
@@ -76,7 +80,7 @@ func main() {
 
 	outputWritten := &atomic.Bool{}
 	switch cmd {
-	case Inject, LibraryEntrypoint:
+	case Inject, LibraryEntrypoint, CrashReceiver:
 		setupExitTimeout(outputWritten, processMaxRunTime)
 	}
 
@@ -145,6 +149,31 @@ func main() {
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "error validating and applying the injection configuration: %v", err)
 			exitCode = 1
+		}
+	case CrashReceiver:
+		tc := telemetry.NewDefaultClient(logger)
+		var crashTags []string
+		if len(os.Args) > 2 {
+			signalNum, _ := strconv.Atoi(os.Args[2])
+			sigName := "unknown"
+			switch signalNum {
+			case int(syscall.SIGSEGV):
+				sigName = "SIGSEGV"
+			case int(syscall.SIGABRT):
+				sigName = "SIGABRT"
+			case int(syscall.SIGBUS):
+				sigName = "SIGBUS"
+			}
+			crashTags = append(crashTags, "signal:"+sigName)
+		}
+		tc.Incr(telemetry.Meta{}, telemetry.Inc("inject.crash", crashTags...))
+
+		err = tc.Flush(context.Background())
+		if err != nil {
+			logger.Error("failed to send crash telemetry", zap.Error(err))
+			exitCode = 1
+		} else {
+			logger.Info("crash telemetry sent successfully")
 		}
 	case Version:
 		fmt.Printf("Injector version %s\n", version.InjectorVersion)
