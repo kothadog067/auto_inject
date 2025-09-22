@@ -3,9 +3,7 @@
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
-#ifndef _WIN32
-#include <strings.h>
-#endif
+#include "strings.h"
 
 /**
  * @brief Reads a boolean value from an environment variable and assigns it to `var`.

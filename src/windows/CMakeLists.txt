@@ -33,6 +33,7 @@ target_sources(dd-inject
     java.c
     languages.c
     platform.c
+    strings.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../configuration.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../log_types.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../strings.c
