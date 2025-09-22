@@ -8,6 +8,7 @@
 #include <dd/configuration.h>
 #include <dd/inject.h>
 #include <dd/log.h>
+#include <dd/runtime_id.h>
 #include <dd/telemetry.h>
 
 #define EXIT_CODE_FAILURE 125
@@ -52,10 +53,7 @@ static int crash_receiver_main(void *arg) {
 
   char *path = (char *)PROCESS_PATH;
   char *args[] = {
-      path,
-      (char *)CRASH_RECEIVER_PROCESS_CMD,
-      (char *)sig_str,
-      NULL,
+      path, (char *)CRASH_RECEIVER_PROCESS_CMD, (char *)sig_str, (char *)get_runtime_id(), NULL,
   };
 
   execv(path, args);

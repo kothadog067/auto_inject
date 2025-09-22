@@ -4,15 +4,13 @@ package main
 
 import (
 	"bufio"
-	"context"
 	"fmt"
 	"os"
-	"strconv"
 	"sync/atomic"
-	"syscall"
 	"time"
 
 	"github.com/datadog/preload_go/config"
+	"github.com/datadog/preload_go/crashreceiver"
 
 	"go.uber.org/zap"
 
@@ -152,28 +150,10 @@ func main() {
 		}
 	case CrashReceiver:
 		tc := telemetry.NewDefaultClient(logger)
-		var crashTags []string
-		if len(os.Args) > 2 {
-			signalNum, _ := strconv.Atoi(os.Args[2])
-			sigName := "unknown"
-			switch signalNum {
-			case int(syscall.SIGSEGV):
-				sigName = "SIGSEGV"
-			case int(syscall.SIGABRT):
-				sigName = "SIGABRT"
-			case int(syscall.SIGBUS):
-				sigName = "SIGBUS"
-			}
-			crashTags = append(crashTags, "signal:"+sigName)
-		}
-		tc.Incr(telemetry.Meta{}, telemetry.Inc("inject.crash", crashTags...))
-
-		err = tc.Flush(context.Background())
+		err = crashreceiver.HandleCrashReceiver(logger, tc, os.Args)
 		if err != nil {
-			logger.Error("failed to send crash telemetry", zap.Error(err))
+			logger.Error("error handling crash receiver", zap.Error(err))
 			exitCode = 1
-		} else {
-			logger.Info("crash telemetry sent successfully")
 		}
 	case Version:
 		fmt.Printf("Injector version %s\n", version.InjectorVersion)

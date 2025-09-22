@@ -92,6 +92,7 @@ static void __attribute__((constructor)) init_datadog(void) {
   DD_LOG_DEBUG("injector version: '%s'", INJECT_VERSION);
   DD_LOG_DEBUG("GO Process path: '%s'", PROCESS_PATH);
   DD_LOG_DEBUG("Main executable path: '%s'", process_main_exec_path());
+  DD_LOG_DEBUG("runtime ID: '%s'", get_runtime_id());
   DD_LOG_DEBUG("debug flag set, running injection");
 
   if (!injection_enabled() || !injection_safe()) {

@@ -85,6 +85,7 @@ def test_crashtracker_injector_crash(
     build_crash_tester_musl,
     build_crash_tester_glibc,
     assert_apm_telemetry,
+    test_agent,
 ):
     if libc == "musl":
         init = "init_no_reap_musl"
@@ -129,6 +130,17 @@ def test_crashtracker_injector_crash(
             },
         ]
     )
+
+    events = test_agent.wait_for_num_telemetry_event("injection-metadata", 1)
+    assert "injector" == events[0]["payload"]["component"]
+    assert "error" == events[0]["payload"]["result"]
+    assert "crash" == events[0]["payload"]["result_class"]
+    assert cmd == events[0]["payload"]["command_line"]
+    assert (
+        "The process terminated due to signal 'SIGSEGV'"
+        == events[0]["payload"]["result_reason"]
+    )
+    assert f"runtime ID: '{events[0]['payload']['runtime_id']}'" in stderr
 
 
 @pytest.mark.parametrize(
