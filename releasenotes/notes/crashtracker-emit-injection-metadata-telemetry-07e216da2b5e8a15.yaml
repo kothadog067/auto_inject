@@ -1,0 +1,4 @@
+---
+features:
+  - |
+    Emit an InjectionMetadata telemetry message in case of crash for display in the troubleshooting UI.

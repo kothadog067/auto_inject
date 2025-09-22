@@ -55,6 +55,8 @@ const (
 	// ResultClassSuccess indicates the injection event succeeded successfully. Ex: The Javascript tracer completed
 	// injection successfully.
 	ResultClassSuccess ResultClass = "success"
+	// ResultClassCrash indicates that the process crashed. Ex: The process crashed due to a segmentation fault.
+	ResultClassCrash ResultClass = "crash"
 	// ResultClassUnknown is used as a default value, but should never make it to intake. Ex: The default value for
 	// result class before an appropriate class can be determined.
 	ResultClassUnknown ResultClass = "unknown"
