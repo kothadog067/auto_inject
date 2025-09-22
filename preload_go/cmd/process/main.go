@@ -4,12 +4,9 @@ package main
 
 import (
 	"bufio"
-	"context"
 	"fmt"
 	"os"
-	"strconv"
 	"sync/atomic"
-	"syscall"
 	"time"
 
 	"github.com/datadog/preload_go/config"
