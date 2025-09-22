@@ -2,4 +2,4 @@
 
 #include <stdbool.h>
 
-bool instrument_java();
+bool instrument_java(void);

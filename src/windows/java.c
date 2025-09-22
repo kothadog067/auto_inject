@@ -31,11 +31,10 @@ static bool string_contains(const char *haystack, const char *needle) {
 }
 
 // Check if Java instrumentation should be ignored based on arguments and environment variables
-static bool should_ignore_java_instrumentation() {
+static bool should_ignore_java_instrumentation(void) {
   // Check command line arguments
-  LPWSTR *argv;
   int argc;
-  argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+  LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
 
   if (argv != NULL) {
     // Process wide character arguments directly
@@ -82,7 +81,7 @@ static bool should_ignore_java_instrumentation() {
   return false;
 }
 
-bool instrument_java() {
+bool instrument_java(void) {
   DD_LOG_INFO("Instrumenting Java");
 
   // Check if instrumentation should be ignored
@@ -115,7 +114,5 @@ bool instrument_java() {
     return false;
   }
 
-  SetEnvironmentVariableA("JAVA_TOOL_OPTIONS", updated_java_tool_options);
-
-  return true;
+  return SetEnvironmentVariableA("JAVA_TOOL_OPTIONS", updated_java_tool_options);
 }

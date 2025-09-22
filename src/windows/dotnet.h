@@ -2,4 +2,4 @@
 
 #include <stdbool.h>
 
-bool instrument_dotnet();
+bool instrument_dotnet(void);
