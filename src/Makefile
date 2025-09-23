@@ -32,6 +32,9 @@ LOG_SYSLOG_IDENT ?= datadog_preload_hook
 # C_BUILD_OPTIONS allows passing extra options to the C compiler, such as installer path, version, and syslog identifier for use in the code.
 C_BUILD_OPTIONS := $(if $(C_BUILD_OPTIONS), $(C_BUILD_OPTIONS) , "-DINSTALL_PATH=\"$(INSTALL_PATH)\"" "-DINJECT_VERSION=\"$(INJECT_VERSION)\"" "-DLOG_SYSLOG_IDENT=\"$(LOG_SYSLOG_IDENT)\"")
 
+# Allow passing the process path at build time, useful for development
+C_BUILD_OPTIONS += $(if $(PROCESS_PATH),-DPROCESS_PATH=\"$(PROCESS_PATH)\",)
+
 # Libraries
 # Policies library
 POLICIES_DIR := $(CURDIR)/../policies/c/
@@ -94,10 +97,10 @@ CFLAGS_TEST += $(CFLAGS) \
 
 .PHONY: diagnostics all build test test_bin fmt fmt-check $(POLICIES_DIR)/lib/libpolicies.a
 
-all: build test 
+all: build test
 
 # Policies library target to be included in the build.
-$(POLICIES_DIR)/lib/libpolicies.a: 
+$(POLICIES_DIR)/lib/libpolicies.a:
 	@echo "[i] Building Policies library from: $(POLICIES_DIR)"
 	make clean -C $(POLICIES_DIR)
 	make -C $(POLICIES_DIR)

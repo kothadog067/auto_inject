@@ -13,7 +13,10 @@
 #error "INJECT_VERSION is not set."
 #endif
 
+#ifndef PROCESS_PATH
 #define PROCESS_PATH INSTALL_PATH "/inject/process"
+#endif
+
 #define INJECT_PROCESS_CMD "inject"
 #define CRASH_RECEIVER_PROCESS_CMD "crash_receiver"
 
