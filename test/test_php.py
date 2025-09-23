@@ -144,10 +144,8 @@ def test_php5_is_not_injected(
             "export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; export DD_APM_INSTRUMENTATION_DEBUG=true; php -v",
         ],
         env={
-            "DD_NEW_INJECTION_MODE": "1",
-        }
-        if new_injection_mode
-        else {},
+            "DD_NEW_INJECTION_MODE": "1" if new_injection_mode else "0",
+        },
     )
 
     php_version = re.escape(request.node.callspec._idlist[1])
@@ -193,10 +191,8 @@ def test_php7_is_injected(
             "export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; export DD_APM_INSTRUMENTATION_DEBUG=true; php -v",
         ],
         env={
-            "DD_NEW_INJECTION_MODE": "1",
-        }
-        if new_injection_mode
-        else {},
+            "DD_NEW_INJECTION_MODE": "1" if new_injection_mode else "0",
+        },
     )
 
     php_version = re.escape(request.node.callspec._idlist[1])
@@ -250,10 +246,8 @@ def test_php8_is_injected(
             "export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; export DD_APM_INSTRUMENTATION_DEBUG=true; php -v; sleep 1",
         ],
         env={
-            "DD_NEW_INJECTION_MODE": "1",
-        }
-        if new_injection_mode
-        else {},
+            "DD_NEW_INJECTION_MODE": "1" if new_injection_mode else "0",
+        },
     )
 
     php_version = re.escape(request.node.callspec._idlist[1])
@@ -317,10 +311,8 @@ def test_php_apache(
             "export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; export DD_APM_INSTRUMENTATION_DEBUG=true; apache2 -v",
         ],
         env={
-            "DD_NEW_INJECTION_MODE": "1",
-        }
-        if new_injection_mode
-        else {},
+            "DD_NEW_INJECTION_MODE": "1" if new_injection_mode else "0",
+        },
     )
 
     assert "detected language: 'php'" in stderr

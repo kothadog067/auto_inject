@@ -1,6 +1,7 @@
 #include <assert.h>
 
 #include "test.h"
+#include "utils.h"
 
 #include <stdbool.h>
 
@@ -11,6 +12,7 @@
 #include "dd/version.h"
 
 #include "../telemetry.h"
+#include "../lang/python/python.h"
 
 #include "utils/expect_strmatch.h"
 #include "utils/http_server.h"
@@ -274,6 +276,71 @@ UTEST(telemetry, multi) {
         "        \"tracer_version\": \"unknown\",\n"
         "        \"language_name\": \"unknown\",\n"
         "        \"language_version\": \"unknown\"\n"
+        "    },\n"
+        "    \"host\": {\n"
+        "        \"hostname\": \"%s\",\n"
+        "        \"architecture\": \"%s\",\n"
+        "        \"kernel_name\": \"%s\",\n"
+        "        \"kernel_release\": \"%s\",\n"
+        "        \"kernel_version\": \"%s\",\n"
+        "        \"os\": \"Alpine Linux\",\n"
+        "        \"os_version\": \"3.%s\"\n"
+        "    }\n"
+        "}\n";
+
+  EXPECT_STRMATCH(expected_format, http_server_get_last_request());
+}
+
+UTEST(telemetry, metadata) {
+  runtime_id_init();
+  http_server_run_thread(HTTP_SERVER_PORT);
+
+  telemetry_client_t client = {0};
+
+  assert(telemetry_client_initialize(&client, NULL, NULL));
+
+  client.http_client = http_client_new("http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
+
+  set_language(&python_operations, "3.10.0");
+  set_sdk_version("1.2.3-foobar");
+
+  telemetry_client_send(&client, (dd_telemetry_metric){});
+
+  http_server_stop_thread();
+
+  const char *expected_format =
+      "POST /telemetry/proxy/api/v2/apmtelemetry HTTP/1.1\r\n"
+      "Host: 127.0.0.1:" TOSTRING(
+          HTTP_SERVER_PORT
+      ) "\r\n"
+        "Accept: */*\r\n"
+        "Content-Type: application/json\r\n"
+        "DD-Telemetry-Request-Type: generate-metrics\r\n"
+        "Content-Length: %d\r\n"
+        "\r\n"
+        "{\n"
+        "    \"api_version\": \"v2\",\n"
+        "    \"request_type\": \"generate-metrics\",\n"
+        "    \"seq_id\": 1,\n"
+        "    \"runtime_id\": \"%s\",\n"
+        "    \"tracer_time\": %d,\n"
+        "    \"payload\": {\n"
+        "        \"namespace\": \"tracers\",\n"
+        "        \"series\": [\n"
+        "            {\n"
+        "                \"metric\": \"\",\n"
+        "                \"tags\": [],\n"
+        "                \"points\": [],\n"
+        "                \"type\": \"count\",\n"
+        "                \"common\": false\n"
+        "            }\n"
+        "        ]\n"
+        "    },\n"
+        "    \"application\": {\n"
+        "        \"service_name\": \"unknown\",\n"
+        "        \"tracer_version\": \"1.2.3-foobar\",\n"
+        "        \"language_name\": \"python\",\n"
+        "        \"language_version\": \"3.10.0\"\n"
         "    },\n"
         "    \"host\": {\n"
         "        \"hostname\": \"%s\",\n"

@@ -2,13 +2,23 @@
 #define _GNU_SOURCE
 
 #include <assert.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include <dd/arena.h>
+#include <dd/arena_str.h>
 #include <dd/languages.h>
+#include <dd/log.h>
+#include <dd/process.h>
+#include <dd/telemetry.h>
 
 #include "python.h"
+
+#define ENVS_ARENA_SIZE 65536  // 64KiB
+
+#define ENV_PYTHONPATH "PYTHONPATH"
 
 /*
 ----------------------------------
@@ -87,10 +97,83 @@ int python_get_version_string(char *out, size_t out_max_len) {
   return semver_to_string(out, out_max_len, &python_version);
 }
 
+bool python_inject_ignore() {
+  semver_t *semver = language_version_semver();
+  if (!semver) {
+    DD_LOG_ERROR("failed to parse Python version");
+    return true;
+  }
+
+  if (semver->major < 3 || (semver->major == 3 && semver->minor < 7)) {
+    DD_LOG_INFO("Python 3.6 or older are not supported");
+    return true;
+  }
+
+  args_t *args = process_get_args();
+  if (!args) {
+    DD_LOG_INFO("failed to get process arguments");
+    return true;
+  }
+
+  // check the command line for .py, see if it contains AnsiballZ
+  for (int i = 0; i < args->argc; i++) {
+    if (args->argv[i] && strstr(args->argv[i], ".py") && strstr(args->argv[i], "AnsiballZ")) {
+      DD_LOG_INFO("Python process uses AnsiballZ");
+      return true;
+    }
+  }
+
+  return false;
+}
+
+env_t *python_inject_envs(arena_t *arena, const char *package_path) {
+  if (!arena || !package_path) {
+    return NULL;
+  }
+
+  env_t *envs = NULL;
+  if (!envs_add(
+          &envs, arena, ENV_PYTHONPATH, envs_merge_env(arena, ENV_PYTHONPATH, package_path, ":")
+      )) {
+    DD_LOG_ERROR("failed to set PYTHONPATH");
+    return NULL;
+  }
+
+  return envs;
+}
+
+void python_inject() {
+  uint8_t envs_buffer[ENVS_ARENA_SIZE] = {0};
+  arena_t envs_arena = arena_new(envs_buffer, sizeof(envs_buffer));
+  env_t *envs = NULL;
+
+  // Python specific ignore rules
+  if (python_inject_ignore()) {
+    goto python_inject_end;  // Until we get rid of it, we must always call the go processor
+  }
+
+  char package_path_buf[PATH_MAX] = {0};
+  char *package_path = language_package_path(
+      package_path_buf, "datadog-apm-library-python", "version", (const char *[]){"python", NULL}
+  );
+  if (package_path) {
+    envs = python_inject_envs(&envs_arena, package_path);
+    if (!envs) {
+      DD_LOG_ERROR("failed to get Python environment variables");
+      TELEMETRY_INCR("inject.anomaly", "reason:python_envs_error");
+    }
+  } else {
+    DD_LOG_INFO("Python package path not found");
+  }
+
+python_inject_end:
+  envs_injector_inject(envs);
+}
+
 language_operations const python_operations = {
     .codename = "python",
     .get_version_semver = python_get_version,
     .get_version_string = python_get_version_string,
     .is_match = python_match,
-    .inject = envs_injector_inject_using_go,
+    .inject = python_inject,
 };

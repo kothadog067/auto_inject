@@ -23,15 +23,30 @@ RUN apt-get update && apt-get install -y curl python3
 @pytest.mark.parametrize(
     "library_dockerfile", [ubuntu_python_image("22.04")], ids=parse_docker_base_image
 )
-def test_library_injected(build_library_image, library_dockerfile):
-    logs, _ = build_library_image.run(
+@pytest.mark.parametrize(
+    "new_injection_mode",
+    [True, False],
+    ids=["new_injection_mode", "old_injection_mode"],
+)
+def test_library_injected(build_library_image, library_dockerfile, new_injection_mode):
+    stdout, stderr = build_library_image.run(
         [
             "bash",
             "-c",
             "python3 -c 'import ddtrace'",
         ],
+        env={
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+            "DD_NEW_INJECTION_MODE": "1" if new_injection_mode else "0",
+        },
     )
-    assert logs == ""
+
+    if new_injection_mode:
+        assert "setting envs using new injection mode" in stderr
+    else:
+        assert "injection configs match!" in stderr
+
+    assert stdout == ""
 
 
 @pytest.mark.parametrize(
@@ -42,8 +57,15 @@ def test_library_injected(build_library_image, library_dockerfile):
     ],
     ids=parse_docker_base_image,
 )
-def test_library_traces(build_library_image, library_dockerfile, test_agent):
-    logs, _ = build_library_image.run(
+@pytest.mark.parametrize(
+    "new_injection_mode",
+    [True, False],
+    ids=["new_injection_mode", "old_injection_mode"],
+)
+def test_library_traces(
+    build_library_image, library_dockerfile, test_agent, new_injection_mode
+):
+    stdout, stderr = build_library_image.run(
         [
             "bash",
             "-c",
@@ -51,9 +73,17 @@ def test_library_traces(build_library_image, library_dockerfile, test_agent):
         ],
         env={
             "DD_APM_RECEIVER_SOCKET": "/var/run/datadog/apm.socket",
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+            "DD_NEW_INJECTION_MODE": "1" if new_injection_mode else "0",
         },
     )
-    assert logs == ""
+    assert stdout == ""
+
+    if new_injection_mode:
+        assert "setting envs using new injection mode" in stderr
+    else:
+        assert "injection configs match!" in stderr
+
     span = test_agent.wait_for_num_traces(1)[0][0]
     assert span["name"] == "test"
 
@@ -78,15 +108,31 @@ RUN ln -s /usr/bin/python3 /usr/bin/python
     "library_dockerfile", [ubuntu_multi_exec_image()], ids=parse_docker_base_image
 )
 @pytest.mark.parametrize(
+    "new_injection_mode",
+    [True, False],
+    ids=["new_injection_mode", "old_injection_mode"],
+)
+@pytest.mark.parametrize(
     "exec", ["python", "python3", "python", "python3.10", "/usr/bin/python3"]
 )
-def test_diff_execs(build_library_image, library_dockerfile, exec, test_agent):
-    logs, _ = build_library_image.run(
+def test_diff_execs(
+    build_library_image, library_dockerfile, exec, test_agent, new_injection_mode
+):
+    stdout, stderr = build_library_image.run(
         ["bash", "-c", f"{exec} -c 'import ddtrace; print(ddtrace)'"],
         env={
             "DD_APM_RECEIVER_SOCKET": "/var/run/datadog/apm.socket",
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+            "DD_NEW_INJECTION_MODE": "1" if new_injection_mode else "0",
         },
     )
+
     telemetry_req = test_agent.wait_for_telemetry_event("generate-metrics")
-    assert "<module 'ddtrace'" in logs
+    assert "<module 'ddtrace'" in stdout
+
     assert telemetry_req["application"]["tracer_version"] == python_library_version()
+
+    if new_injection_mode:
+        assert "setting envs using new injection mode" in stderr
+    else:
+        assert "injection configs match!" in stderr

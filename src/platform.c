@@ -56,7 +56,7 @@ const char *platform_architecture() {
 #endif
 }
 
-void set_libc_real(const char *libc_version, bool is_glibc) {
+void set_libc(const char *libc_version, bool is_glibc) {
   if (is_glibc) {
     plat.libc = LIBC_GLIBC;
     if (strlen(libc_version) > sizeof("glibc ") - 1) {
@@ -69,9 +69,9 @@ void set_libc_real(const char *libc_version, bool is_glibc) {
   strncpy(plat.libc_version, MUSL_LIBC, sizeof(plat.libc_version));
 }
 
-static void set_libc() {
+static void detect_libc() {
   size_t size = confstr(_CS_GNU_LIBC_VERSION, plat.libc_version, sizeof(plat.libc_version));
-  set_libc_real(plat.libc_version, size > 0);
+  set_libc(plat.libc_version, size > 0);
 }
 
 platform_libc_flavor platform_libc() {
@@ -191,7 +191,7 @@ const char *platform_os_version() {
 bool platform_init() {
   memset(&plat, 0, sizeof(plat));
   set_hostname();
-  set_libc();
+  detect_libc();
   set_kernel_infos();
   return true;
 }

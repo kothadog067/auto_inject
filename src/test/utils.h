@@ -2,9 +2,12 @@
 
 #pragma once
 
-#include <dd/configuration.h>
 #include <stdio.h>
 #include <stdlib.h>
+
+#include <dd/configuration.h>
+#include <dd/languages.h>
+#include <dd/process.h>
 
 #define SET_SINK(sink)                                                                             \
   do {                                                                                             \
@@ -26,3 +29,8 @@
 #ifndef TESTS_FIXTURES_DIR
 #define TESTS_FIXTURES_DIR "./fixtures/"
 #endif
+
+void set_language(const language_operations *language, const char *language_version);
+void set_sdk_version(const char *raw_version);
+void set_libc(const char *libc_version, bool is_glibc);
+void set_process_args(args_t args);

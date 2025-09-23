@@ -71,3 +71,24 @@ UTEST(language, semver_parse) {
     }
   }
 }
+
+void sanitize_sdk_version(char *version, size_t max_len);
+
+UTEST(language, sanitize_sdk_version) {
+  struct {
+    const char *input_str;
+    const char *expected_str;
+  } tests[] = {
+      {.input_str = "1.2.3\0beta", .expected_str = "1.2.3"},
+      {.input_str = "4\r32", .expected_str = "4 32"},
+      {.input_str = "1.53.0-SNAPSHOT~13674fd821-pipeline.74694417.beta.sha-13674fd8", .expected_str = "1.53.0-SNAPSHOT~13674fd821-pipeline.74694417.beta.sha-13674fd8"},
+  };
+
+  for (size_t i = 0; i < sizeof(tests) / sizeof(tests[0]); i++) {
+    char version[128] = {0};
+    strcpy(version, tests[i].input_str);
+
+    sanitize_sdk_version(version, sizeof(version) - 1);
+    ASSERT_STREQ(tests[i].expected_str, version);
+  }
+}
