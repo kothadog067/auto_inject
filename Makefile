@@ -7,8 +7,11 @@ include Makefile.docker
 
 all: build
 
+# Allow passing the process path at build time, useful for development
+PROCESS_PATH ?=
+
 build-c:
-	$(DOCKER_RUN) make -C src build
+	$(DOCKER_RUN) make -C src build PROCESS_PATH=$(PROCESS_PATH)
 
 build-go:
 	$(DOCKER_RUN) make -C preload_go build
