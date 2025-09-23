@@ -1,4 +1,5 @@
 #define _GNU_SOURCE
+#include <ctype.h>
 #include <limits.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -23,6 +24,8 @@
 #define DATADOG_OCI_PACKAGES_PATH "/opt/datadog-packages"
 #define DATADOG_DEB_RPM_PACKAGES_PATH "/opt/datadog/apm/library"
 
+#define SDK_VERSION_MAX_LEN 127
+
 // clang-format off
 const language_operations *languages[] = {
     &python_operations,
@@ -36,21 +39,33 @@ const language_operations *languages[] = {
 
 const language_operations *detected_language = NULL;
 char version[sizeof(VERSION_STRING_PATTERN)] = {0};
+char sdk_version[SDK_VERSION_MAX_LEN + 1] = {0};
 
-static void set_language_detected() {
+static semver_t semver = {0};
+static bool semver_initialized = false;
+
+void set_language(const language_operations *language, const char *language_version) {
+  detected_language = language;
+  if (language_version) {
+    strcpy(version, language_version);
+    semver_initialized = false;
+  }
+}
+
+static void detect_language() {
   for (size_t ix = 0; ix < ARRAY_LENGTH(languages); ix++) {
     if (!languages[ix]->is_match()) {
       continue;
     }
 
-    detected_language = languages[ix];
-    detected_language->get_version_string(version, sizeof(version));
+    set_language(languages[ix], NULL);
+    languages[ix]->get_version_string(version, sizeof(version));
     break;
   }
 }
 
 void language_init() {
-  set_language_detected();
+  detect_language();
 }
 
 const language_operations *language_detected() {
@@ -71,6 +86,66 @@ const char *language_version() {
   }
 
   return version;
+}
+
+semver_t *language_version_semver() {
+  if (semver_initialized) {
+    return &semver;
+  }
+  semver_initialized = true;
+
+  if (!semver_from_string(language_version(), &semver)) {
+    semver = (semver_t){0};
+    return NULL;
+  }
+
+  return &semver;
+}
+
+const char *language_sdk_version() {
+  return sdk_version;
+}
+
+static int is_safe_version_char(char c) {
+  return isalnum((unsigned char)c) || c == '.' || c == '+' || c == '-' || c == '_' || c == '/' ||
+         c == '~';
+}
+
+void sanitize_sdk_version(char *raw_version, size_t max_len) {
+  size_t i, j = 0;
+  for (i = 0; raw_version[i] != '\0' && j < max_len; i++) {
+    raw_version[i] = is_safe_version_char(raw_version[i]) ? raw_version[i] : ' ';
+  }
+}
+
+void set_sdk_version(char *raw_version) {
+  strncpy_safer(sdk_version, raw_version, sizeof(sdk_version) - 1);
+  sanitize_sdk_version(sdk_version, sizeof(sdk_version) - 1);
+  sdk_version[sizeof(sdk_version) - 1] = '\0';
+}
+
+static void read_sdk_version(const char *package_path) {
+  char sdk_version_path[PATH_MAX] = {0};
+  if (!snprintf_safer(sdk_version_path, sizeof(sdk_version_path), "%s/version", package_path)) {
+    DD_LOG_WARNING("failed to format sdk version path");
+    return;
+  }
+
+  FILE *file = fopen(sdk_version_path, "r");
+  if (!file) {
+    DD_LOG_WARNING("failed to open sdk version file");
+    return;
+  }
+
+  char raw_version[SDK_VERSION_MAX_LEN + 1] = {0};
+  if (!fgets(raw_version, sizeof(raw_version), file)) {
+    fclose(file);
+    DD_LOG_WARNING("failed to read sdk version file");
+    return;
+  }
+  fclose(file);
+
+  set_sdk_version(raw_version);
 }
 
 __attribute__((format(printf, 2, 3))) static bool
@@ -124,7 +199,7 @@ char *language_package_path(
       // we must return the path without the canary file
       package_path[strlen(package_path) - strlen(package_canary_file) - 1] = '\0';
 
-      return package_path;
+      goto found;
     }
   }
 
@@ -133,9 +208,13 @@ char *language_package_path(
     if (language_check_package_path(
             package_path, DATADOG_DEB_RPM_PACKAGES_PATH "/%s", deb_pkg_dirs[i]
         )) {
-      return package_path;
+      goto found;
     }
   }
 
   return NULL;
+
+found:
+  read_sdk_version(package_path);
+  return package_path;
 }

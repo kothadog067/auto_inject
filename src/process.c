@@ -8,6 +8,11 @@
 
 #define PROC_FS_EXE "/proc/self/exe"
 
+typedef enum {
+  PROCESS_ARGS_UNINITIALIZED = -1,
+  PROCESS_ARGS_ERROR = -2,
+} process_args_result_t;
+
 char main_exec_path[PATH_MAX];
 
 // environ is a pointer to the process's environment.
@@ -18,6 +23,8 @@ extern char **environ;
 // We backup the original environment pointer early in the init procedure
 // in order to ensure we can find argv when we need to.
 static char **environ_bkp;
+
+static args_t process_args = {.argc = PROCESS_ARGS_UNINITIALIZED, .argv = NULL};
 
 static result process_populate_main_exec_path() {
   // Read the executable path
@@ -35,17 +42,26 @@ static result process_populate_main_exec_path() {
   return result_ok;
 }
 
-result process_init() {
+void process_init() {
   environ_bkp = environ;
   process_populate_main_exec_path();
-  return result_ok;
 }
 
 char *process_main_exec_path() {
   return main_exec_path;
 }
 
-bool process_get_args(args_t *args) {
+void set_process_args(args_t args) {
+  process_args = args;
+}
+
+args_t *process_get_args() {
+  if (process_args.argc == PROCESS_ARGS_ERROR) {
+    return NULL;
+  } else if (process_args.argc != PROCESS_ARGS_UNINITIALIZED) {
+    return &process_args;
+  }
+
   /**
    * According to the
    *  - kernel source (https://elixir.bootlin.com/linux/v5.19.17/source/fs/binfmt_elf.c#L325)
@@ -74,9 +90,16 @@ bool process_get_args(args_t *args) {
   // indererminate, in which case ERRNO is unchanged In practice the second case shoulnd't happen
   // because the specs requires that ARG_MAX is smaller than 1/4 of the stack size
   if (argc_max_res == -1) {
-    return false;
+    process_args.argc = PROCESS_ARGS_ERROR;
+    return NULL;
   }
-  return is_ok(read_args(args, search_ptr, (int)argc_max_res));
+
+  if (!is_ok(read_args(&process_args, search_ptr, (int)argc_max_res))) {
+    process_args.argc = PROCESS_ARGS_ERROR;
+    return NULL;
+  }
+
+  return &process_args;
 }
 
 result read_args(args_t *args, void **end_of_argv, int argc_max) {

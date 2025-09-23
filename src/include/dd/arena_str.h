@@ -29,3 +29,12 @@ char *arena_str_concat_va(arena_t *arena, va_list args);
  * @return a pointer to the concatenated string stored in the arena
  */
 char *arena_str_concat(arena_t *arena, ...);
+
+/**
+ * @brief duplicates a string into the arena.
+ *
+ * @param arena the arena used for memory allocation
+ * @param str the string to duplicate
+ * @return a pointer to the duplicated string stored in the arena
+ */
+char *arena_str_dup(arena_t *arena, const char *str);

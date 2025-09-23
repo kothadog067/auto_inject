@@ -255,8 +255,15 @@ bool telemetry_client_send(telemetry_client_t *client, dd_telemetry_metric metri
 }
 
 bool telemetry_client_send_multi(telemetry_client_t *client, dd_telemetry_metric *metrics[]) {
-  const char *lang_name = language_detected() ? language_name() : "unknown";
-  const char *lang_version = language_detected() ? language_version() : "unknown";
+  const char *lang_name = "unknown";
+  const char *lang_version = "unknown";
+  const char *sdk_version = "unknown";
+
+  if (language_detected()) {
+    lang_name = language_name();
+    lang_version = language_version();
+    sdk_version = language_sdk_version();
+  }
 
   char content[TELEMETRY_BODY_BUF_SIZE];
   int content_len = mjson_snprintf(
@@ -274,7 +281,7 @@ bool telemetry_client_send_multi(telemetry_client_t *client, dd_telemetry_metric
       "    },\n"
       "    \"application\": {\n"
       "        \"service_name\": \"unknown\",\n"
-      "        \"tracer_version\": \"unknown\",\n"
+      "        \"tracer_version\": %Q,\n"
       "        \"language_name\": %Q,\n"
       "        \"language_version\": %Q\n"
       "    },\n"
@@ -288,8 +295,8 @@ bool telemetry_client_send_multi(telemetry_client_t *client, dd_telemetry_metric
       "        \"os_version\": %Q\n"
       "    }\n"
       "}\n",
-      get_runtime_id(), time(NULL), mjson_metrics_printer, MJSON_CTX(client, metrics), lang_name,
-      lang_version, platform_hostname(), platform_architecture(), platform_kernel_name(),
+      get_runtime_id(), time(NULL), mjson_metrics_printer, MJSON_CTX(client, metrics), sdk_version,
+      lang_name, lang_version, platform_hostname(), platform_architecture(), platform_kernel_name(),
       platform_kernel_release(), platform_kernel_version(), platform_os_name(),
       platform_os_version()
   );

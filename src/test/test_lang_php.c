@@ -2,6 +2,7 @@
 
 #include <dd/arena.h>
 #include <dd/envs_injector.h>
+#include <dd/languages.h>
 #include <dd/platform.h>
 
 #include "../lang/php/php.h"
@@ -9,7 +10,8 @@
 #include "test.h"
 #include "utils.h"
 
-env_t *php_inject_envs(arena_t *arena, const char *lang_version, const char *package_path);
+env_t *php_inject_envs(arena_t *arena, const char *package_path);
+bool php_inject_ignore();
 
 struct lang_php {
   char c;
@@ -21,16 +23,17 @@ UTEST_F_SETUP(lang_php) {
 }
 
 UTEST_F_TEARDOWN(lang_php) {
+  set_language(NULL, NULL);
   SUPRESS_UNUSED_WARNING();
 }
 
-UTEST_F(lang_php, language_support_ok) {
+UTEST_F(lang_php, inject_envs) {
   SUPRESS_UNUSED_WARNING();
 
   uint8_t buffer[65536] = {0};
   arena_t arena = arena_new(buffer, sizeof(buffer));
 
-  env_t *envs = php_inject_envs(&arena, "8", "/foo/bar");
+  env_t *envs = php_inject_envs(&arena, "/foo/bar");
 
   ASSERT_EQ(envs_count(envs), (size_t)2);
 
@@ -55,13 +58,30 @@ UTEST_F(lang_php, language_support_ok) {
   }
 }
 
-UTEST_F(lang_php, language_support_php5) {
+UTEST_F(lang_php, ignore) {
   SUPRESS_UNUSED_WARNING();
 
-  uint8_t buffer[65536] = {0};
-  arena_t arena = arena_new(buffer, sizeof(buffer));
+  set_language(&php_operations, "4");
+  ASSERT_TRUE(php_inject_ignore());
 
-  env_t *envs = php_inject_envs(&arena, "5", "/foo/bar");
+  set_language(&php_operations, "5");
+  ASSERT_TRUE(php_inject_ignore());
 
-  ASSERT_EQ(envs_count(envs), (size_t)0);
+  set_language(&php_operations, "0");
+  ASSERT_FALSE(php_inject_ignore());
+
+  set_language(&php_operations, "7");
+  ASSERT_FALSE(php_inject_ignore());
+
+  set_language(&php_operations, "8");
+  ASSERT_FALSE(php_inject_ignore());
+
+  set_libc("glibc 2.16", true);
+  ASSERT_TRUE(php_inject_ignore());
+
+  set_libc("glibc 2.17", true);
+  ASSERT_FALSE(php_inject_ignore());
+
+  set_libc("1.2.3", false);  // musl
+  ASSERT_FALSE(php_inject_ignore());
 }

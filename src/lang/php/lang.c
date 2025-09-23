@@ -55,15 +55,32 @@ int php_get_version_string(char *out, size_t out_max_len) {
   return 1;
 }
 
-static semver_t *php_semver(const char *lang_version) {
-  static semver_t semver = {0};
-  if (!semver_from_string(lang_version, &semver)) {
-    return NULL;
+static const char *php_os_dir() {
+  switch (platform_libc()) {
+    case LIBC_GLIBC:
+      return "/linux-gnu";
+
+    case LIBC_MUSL:
+      return "/linux-musl";
   }
-  return &semver;
+
+  return NULL;
 }
 
-static const char *php_os_dir() {
+bool php_inject_ignore() {
+  semver_t *semver = language_version_semver();
+  if (!semver) {
+    DD_LOG_ERROR("failed to parse PHP version");
+    return false;
+  }
+
+  if (semver->major == 0) {
+    DD_LOG_INFO("the process potentially uses PHP (e.g. apache2)");
+  } else if (semver->major < 7) {
+    DD_LOG_INFO("PHP 5 or older are not supported");
+    return true;
+  }
+
   switch (platform_libc()) {
     case LIBC_GLIBC:
       semver_t libc_version = platform_libc_version_semver();
@@ -72,43 +89,29 @@ static const char *php_os_dir() {
             "PHP support requires glibc >= 2.17, got %s (%ld . %ld)", platform_libc_version(),
             libc_version.major, libc_version.minor
         );
-        return NULL;
+        return true;
       }
-      return "/linux-gnu";
+      return false;
 
     case LIBC_MUSL:
-      return "/linux-musl";
-
-    // Note: this is future-proof for other libc implementations.
-    // But currently, we assume it's musl if we don't detect glibc.
-    default:
-      DD_LOG_WARNING("PHP support requires musl or glibc, got unknown libc");
-      return NULL;
+      return false;
   }
+
+  // Note: this is future-proof for other libc implementations.
+  // But currently, we assume it's musl if we don't detect glibc.
+  DD_LOG_WARNING("PHP support requires musl or glibc, got unknown libc");
+  return true;
 }
 
 // This function is used to get the environment variables to inject the PHP SDK.
-STATIC_UNLESS_TESTS env_t *
-php_inject_envs(arena_t *arena, const char *lang_version, const char *package_path) {
-  if (!arena || !lang_version || !package_path) {
-    return NULL;
-  }
-
-  semver_t *semver = php_semver(lang_version);
-  if (!semver) {
-    DD_LOG_ERROR("failed to parse PHP version");
-    return NULL;
-  }
-
-  if (semver->major == 0) {
-    DD_LOG_INFO("the process potentially uses PHP (e.g. apache2)");
-  } else if (semver->major < 7) {
-    DD_LOG_INFO("PHP %ld or older are not supported", semver->major);
+env_t *php_inject_envs(arena_t *arena, const char *package_path) {
+  if (!arena || !package_path) {
     return NULL;
   }
 
   const char *os_dir = php_os_dir();
   if (!os_dir) {
+    DD_LOG_ERROR("unknown libc");
     return NULL;
   }
 
@@ -136,12 +139,17 @@ void php_inject() {
   arena_t envs_arena = arena_new(envs_buffer, sizeof(envs_buffer));
   env_t *envs = NULL;
 
+  // PHP specific ignore rules
+  if (php_inject_ignore()) {
+    goto php_inject_end;  // Until we get rid of it, we must always call the go processor
+  }
+
   char package_path_buf[PATH_MAX] = {0};
   char *package_path = language_package_path(
       package_path_buf, "datadog-apm-library-php", "version", (const char *[]){"php", NULL}
   );
   if (package_path) {
-    envs = php_inject_envs(&envs_arena, language_version(), package_path);
+    envs = php_inject_envs(&envs_arena, package_path);
     if (!envs) {
       DD_LOG_ERROR("failed to get PHP environment variables");
       TELEMETRY_INCR("inject.anomaly", "reason:php_envs_error");
@@ -150,6 +158,7 @@ void php_inject() {
     DD_LOG_INFO("PHP package path not found");
   }
 
+php_inject_end:
   envs_injector_inject(envs);
 }
 

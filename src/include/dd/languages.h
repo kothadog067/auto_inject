@@ -21,6 +21,8 @@ void language_init();
 const language_operations *language_detected();
 const char *language_name();
 const char *language_version();
+semver_t *language_version_semver();
+const char *language_sdk_version();
 
 /**
  * @brief Get the path to the package for the detected language

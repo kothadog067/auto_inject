@@ -42,3 +42,11 @@ char *arena_str_concat(arena_t *arena, ...) {
   va_end(args);
   return result;
 }
+
+char *arena_str_dup(arena_t *arena, const char *str) {
+  if (!str) {
+    return NULL;
+  }
+
+  return arena_str_concat(arena, str, NULL);
+}
