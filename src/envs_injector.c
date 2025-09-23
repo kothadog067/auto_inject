@@ -37,6 +37,22 @@ static const char *merge_tags(arena_t *arena) {
   return arena_str_concat(arena, tags, ",", INJECTION_MODE_TAG, platform, NULL);
 }
 
+const char *
+envs_merge_env(arena_t *arena, const char *env_name, const char *env_value, const char *sep) {
+  char *prev_value = getenv(env_name);
+
+  if (!prev_value || prev_value[0] == '\0') {
+    return arena_str_dup(arena, env_value);
+  }
+
+  // Check if the value to merge is already in the previous value
+  if (strstr(prev_value, env_value) != NULL) {
+    return arena_str_dup(arena, prev_value);
+  }
+
+  return arena_str_concat(arena, prev_value, sep, env_value, NULL);
+}
+
 void envs_injector_inject(env_t *envs) {
   uint8_t arena_buffer[COMMON_ENVS_ARENA_SIZE] = {0};
   arena_t arena = arena_new(arena_buffer, sizeof(arena_buffer));
