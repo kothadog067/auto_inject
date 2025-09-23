@@ -1,10 +1,20 @@
-FROM alpine:3.22
+#----------------------------------------------------#
+# Versions
+#----------------------------------------------------#
 
-# Variables
-ARG GO_VER="1.25.0"
-ARG LIBCURL_VER="8.14.1"
+# https://alpinelinux.org/downloads/
+FROM alpine:3.22.1
+
+# https://go.dev/dl/
+ARG GO_VER="1.25.1"
+# https://curl.se/download.html
+ARG LIBCURL_VER="8.16.0"
+# https://github.com/cesanta/mjson/releases
 ARG LIBMJSON_VER="1.2.7"
+# https://www.kernel.org/pub/linux/utils/util-linux/
 ARG UTIL_LINUX_VER="2.41"
+
+#----------------------------------------------------#
 
 RUN apk update && apk add musl-dev gcc make python3 patchelf bash clang18-extra-tools ruff perl
 # for some reason clang-format installation dir is not included in PATH
