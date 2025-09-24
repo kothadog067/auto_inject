@@ -14,11 +14,10 @@
     {
       "hidden": true,
       "name": "xwin-base-x86_64",
-      "generator": "Ninja",
-      "toolchainFile": "..\\cmake\\toolchain-x86_64-pc-windows-msvc.cmake",
+      "toolchainFile": "cmake\\toolchain-x86_64-pc-windows-msvc.cmake",
       "cacheVariables": {
-        "XWIN_ROOT": "TBD",
-        "TOOLCHAIN_ROOT": "TBD"
+        "XWIN_ROOT": "$env{XWIN_ROOT}",
+        "TOOLCHAIN_ROOT": "$env{TOOLCHAIN_ROOT}/bin"
       }
     },
     {
@@ -38,7 +37,12 @@
       }
     },
     {
-      "name": "dev-windows",
+      "name": "clang-xwin",
+      "displayName": "Clang cross-compilation for windows",
+      "inherits": "xwin-base-x86_64"
+    },
+    {
+      "name": "msvc-dev",
       "displayName": "Dev on Windows",
       "inherits": "msvc-base",
       "cacheVariables": {

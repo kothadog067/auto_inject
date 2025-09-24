@@ -15,17 +15,15 @@
  *
  * @return TRUE on success, FALSE on failure
  */
-_Must_inspect_result_ _Success_(
-    return != FALSE
-) BOOL APIENTRY DllMain(_In_ HMODULE HinstDLL, _In_ DWORD FdwReason, _In_opt_ LPVOID LpvReserved) {
+__declspec(dllexport) _Must_inspect_result_ _Success_(return != FALSE) BOOL APIENTRY
+    DllMain(_In_ HMODULE HinstDLL, _In_ DWORD FdwReason, _In_opt_ LPVOID LpvReserved) {
   UNREFERENCED_PARAMETER(HinstDLL);
   UNREFERENCED_PARAMETER(LpvReserved);
 
   switch (FdwReason) {
     case DLL_PROCESS_ATTACH:
-      // Process is attaching to the DLL
-      DD_LOG_INFO("DllMain: DLL_PROCESS_ATTACH");
       config_init();
+      DD_LOG_INFO("DllMain: DLL_PROCESS_ATTACH");
       instrument_java();
       instrument_dotnet();
       break;

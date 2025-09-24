@@ -9,9 +9,15 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 project(
   dd-inject
   VERSION 0.0.1
-  LANGUAGES C
+  LANGUAGES C CXX
   DESCRIPTION "Windows library for injecting Datadog's SDKs"
 )
+
+option(DD_INJECT_BUILD_TOOLS "Enable building tools" ${PROJECT_IS_TOP_LEVEL})
+
+if(DD_INJECT_BUILD_TOOLS)
+  add_subdirectory(tools/injector)
+endif()
 
 add_library(dd-inject SHARED)
 add_library(dd-inject::lib ALIAS dd-inject)
@@ -29,6 +35,7 @@ target_compile_features(dd-inject
 target_sources(dd-inject
   PRIVATE
     dd_inject.c
+    dd_inject.def
     dotnet.c
     java.c
     languages.c
@@ -56,5 +63,6 @@ install(
     TARGETS dd-inject
     EXPORT dd-inject.exports
     DESTINATION ${CMAKE_INSTALL_LIBDIR}
-    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+    RUNTIME DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
 )
