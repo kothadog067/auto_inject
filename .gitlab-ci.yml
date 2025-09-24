@@ -48,6 +48,28 @@ build-ci-image:
     reports:
       dotenv: docker.env
 
+build-windows-ci-image:
+  stage: ci-image
+  allow_failure: true
+  tags: ["windows-v2:2022"]
+  timeout: 20m
+  id_tokens:
+    CI_IDENTITY_GITLAB_JWT:
+      aud: https://vault.us1.ddbuild.io
+  variables:
+    CI_IDENTITY_ROLE_NAME_OVERRIDE: windows-ci-tmp-gitlab-id-token-auto_inject-all-refs
+  script:
+    - $hash = Get-FileHash ".gitlab/Dockerfile" -Algorithm SHA256 | Select-Object -ExpandProperty Hash
+    - Out-File -FilePath "docker.env" -InputObject "DOCKERFILE_HASH=$hash" -Encoding UTF8 -Append
+    - $imageTag = "$env:CI_DOCKER_IMAGE_BASE/windows-amd64:$hash"
+    - $rc = (powershell -Command "docker manifest inspect $imageTag | Out-Null;echo `$LastExitCode;exit 0")
+    - if ($rc -eq 0) { exit 0 }
+    - docker build --tag $imageTag --file ".gitlab/Dockerfile.windows" .gitlab
+    - docker push $imageTag
+  artifacts:
+    reports:
+      dotenv: docker.env
+
 calculate-version:
   stage: build
   tags: ["arch:amd64"]
@@ -100,6 +122,25 @@ build-telemetry-forwarder-windows:
   artifacts:
     paths:
       - telemetry_forwarder.exe
+
+build-library-windows:
+  needs: [build-windows-ci-image]
+  stage: build
+  tags: ["windows-v2:2022"]
+  variables:
+    DOCKER_BUILD_IMAGE: $env:CI_DOCKER_IMAGE_BASE/windows-amd64:$DOCKERFILE_HASH
+  parallel:
+    matrix:
+      - ARCH: x64
+      - ARCH: x86
+  script:
+    - echo $env:DOCKER_BUILD_IMAGE
+    - .\.gitlab\RunInDocker.ps1 -Arch ${ARCH} "cmake -B build --preset msvc-ci src/windows"
+    - .\.gitlab\RunInDocker.ps1 -Arch ${ARCH} "cmake --build build -j"
+    - .\.gitlab\RunInDocker.ps1 -Arch ${ARCH} "cmake --install build --prefix=dist-${ARCH}"
+  artifacts:
+    paths:
+      - dist-${ARCH}
 
 package-oci:
   needs:
