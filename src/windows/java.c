@@ -11,7 +11,8 @@
 #include "java.h"
 #include "languages.h"
 
-// The JVM supports only 1024 characters for the JAVA_TOOL_OPTIONS environment variable https://bugs.openjdk.org/browse/JDK-8288483
+// The JVM supports only 1024 characters for the JAVA_TOOL_OPTIONS environment variable
+// https://bugs.openjdk.org/browse/JDK-8288483
 #define ENV_MAX_SIZE 1024
 #define DD_JAVA_AGENT_JAR "dd-java-agent.jar"
 
@@ -34,7 +35,7 @@ static bool string_contains(const char *haystack, const char *needle) {
 static bool should_ignore_java_instrumentation(void) {
   // Check command line arguments
   int argc;
-  LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+  LPWSTR *argv = CommandLineToArgvW(GetCommandLineW(), &argc);
 
   if (argv != NULL) {
     // Process wide character arguments directly
