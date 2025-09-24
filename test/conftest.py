@@ -10,6 +10,16 @@ import pytest
 from .client import TestAgentClient, TestAgentConnectionError
 from .docker import get_platform, docker_build, docker_run
 
+def pytest_addoption(parser):
+    parser.addoption("--dll-path", action="store", default=None, help="Path to windows DLL")
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "smoke: make smoke tests")
+    config.addinivalue_line("markers", "windows: make test to run only on Windows environment")
+
+@pytest.fixture
+def injector_dll_path(request):
+    return request.config.getoption("--dll-path")
 
 @pytest.fixture(scope="session")
 def log_dir(tmp_path_factory):
@@ -376,3 +386,5 @@ def assert_apm_telemetry(test_agent):
             _assert_series_matches_metric(events, m)
 
     yield _assert_apm_telemetry
+
+
