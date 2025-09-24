@@ -31,11 +31,17 @@ static bool string_contains(const char *haystack, const char *needle) {
   return strstr(haystack, needle) != NULL;
 }
 
+// Can't use CommandLineToArgvW because we are restricted to KERNEL32.dll
+// Implement our own command line to argv inspired from WINE (<TBD>)
+static LPWSTR *cmdline_to_argv(LPWSTR cmdline, int *argc) {
+  return NULL;
+}
+
 // Check if Java instrumentation should be ignored based on arguments and environment variables
 static bool should_ignore_java_instrumentation(void) {
   // Check command line arguments
   int argc;
-  LPWSTR *argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+  LPWSTR *argv = cmdline_to_argv(GetCommandLineW(), &argc);
 
   if (argv != NULL) {
     // Process wide character arguments directly
