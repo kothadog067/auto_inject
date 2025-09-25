@@ -10,6 +10,7 @@
 
 #include "java.h"
 #include "languages.h"
+#include "string_util.h"
 
 // The JVM supports only 1024 characters for the JAVA_TOOL_OPTIONS environment variable
 // https://bugs.openjdk.org/browse/JDK-8288483
@@ -29,12 +30,6 @@ static bool wstring_starts_with(const wchar_t *str, const wchar_t *prefix) {
 // Helper function to check if an ANSI string contains a substring
 static bool string_contains(const char *haystack, const char *needle) {
   return strstr(haystack, needle) != NULL;
-}
-
-// Can't use CommandLineToArgvW because we are restricted to KERNEL32.dll
-// Implement our own command line to argv inspired from WINE (<TBD>)
-static LPWSTR *cmdline_to_argv(LPWSTR cmdline, int *argc) {
-  return NULL;
 }
 
 // Check if Java instrumentation should be ignored based on arguments and environment variables
