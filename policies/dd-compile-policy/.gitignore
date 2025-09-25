@@ -1,4 +1,4 @@
-flatbuffers*
+flatbuffers-*
 src/*_bfbs.h
 bin
 schema

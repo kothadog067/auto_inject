@@ -1,6 +1,7 @@
-FLATBUFFERS_VERSION = 25.2.10
+FLATBUFFERS_VERSION = 25.9.23
 FLATBUFFERS_TARBALL = flatbuffers-v$(FLATBUFFERS_VERSION).tar.gz
 FLATBUFFERS_DIR = flatbuffers-$(FLATBUFFERS_VERSION)
+FLATBUFFERS_PATCH = $(PWD)/flatbuffers.patch
 BUILD_DIR = $(FLATBUFFERS_DIR)/build
 SRC = src/compile_policy.cpp
 OUT = bin/dd-compile-policy
@@ -40,13 +41,7 @@ $(FLATBUFFERS_DIR): $(FLATBUFFERS_TARBALL)
 # See https://github.com/sartura/flatbuffers/commit/92bd62407329caacd66e92e5bfd2949f2f137bfe
 patch_flatbuffers_musl:
 	@echo "Patching flatbuffers base.h for musl compatibility..."
-	@if grep -q 'defined(__GLIBC__)' $(FLATBUFFERS_DIR)/include/flatbuffers/base.h; then \
-	  echo "Patch already applied, skipping."; \
-	else \
-	  sed -i.bak '/(defined(_XOPEN_VERSION) && (_XOPEN_VERSION >= 700)) &&/c\
-\t\t\t(defined(_XOPEN_VERSION) && (_XOPEN_VERSION >= 700) && \\\n\t\t\t\tdefined(__GLIBC__) && !defined(__UCLIBC__)) && \\' $(FLATBUFFERS_DIR)/include/flatbuffers/base.h; \
-	  echo "Patch applied."; \
-	fi
+	@cd ./$(FLATBUFFERS_DIR) && git apply -p0 $(FLATBUFFERS_PATCH) ; cd -
 
 # Build Flatbuffers static library
 $(BUILD_DIR)/libflatbuffers.a: $(FLATBUFFERS_DIR) patch_flatbuffers_musl
@@ -58,7 +53,7 @@ flatbuffers: $(BUILD_DIR)/libflatbuffers.a
 
 # Generate Flatbuffers binary schema (bfbs)
 $(POLICY_BFBS): $(SCHEMA_PATH)
-	flatc --binary --schema -o schema $(SCHEMA_PATH)
+	flatc --binary --force-defaults --schema -o schema $(SCHEMA_PATH)
 
 # Generate Flatbuffers header file from binary schema
 $(POLICY_BFBS_HEADER): $(POLICY_BFBS)
