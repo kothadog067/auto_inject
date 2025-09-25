@@ -1,0 +1,3 @@
+other:
+  - |
+    Added ignore logic to Java injection in C to detect existing javaagent configurations.
