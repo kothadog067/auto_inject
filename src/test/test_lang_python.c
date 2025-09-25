@@ -4,7 +4,7 @@
 #include <dd/envs_injector.h>
 #include <dd/languages.h>
 #include <dd/platform.h>
-#include <dd/process.h>
+#include <dd/processes.h>
 
 #include "../lang/python/python.h"
 
@@ -45,8 +45,14 @@ UTEST_F(lang_python, inject_envs) {
   } tests[] = {
       {NULL, "/foo/bar", 1, {{"PYTHONPATH", "/foo/bar"}}},
       {"/python/path", "/foo/bar", 1, {{"PYTHONPATH", "/python/path:/foo/bar"}}},
-      {"/python/path:/foo/bar:/bim/baz", "/foo/bar", 1, {{"PYTHONPATH", "/python/path:/foo/bar:/bim/baz"}}},
-      {"/foo/bar/python/path:/bim/baz", "/foo/bar", 1, {{"PYTHONPATH", "/foo/bar/python/path:/bim/baz"}}},
+      {"/python/path:/foo/bar:/bim/baz",
+       "/foo/bar",
+       1,
+       {{"PYTHONPATH", "/python/path:/foo/bar:/bim/baz"}}},
+      {"/foo/bar/python/path:/bim/baz",
+       "/foo/bar",
+       1,
+       {{"PYTHONPATH", "/foo/bar/python/path:/bim/baz"}}},
   };
   for (size_t i = 0; i < sizeof(tests) / sizeof(tests[0]); i++) {
     if (tests[i].orig_pythonpath) {
