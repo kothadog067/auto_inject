@@ -20,7 +20,11 @@ from .common import (
 def test_injection_metadata(
     build_library_image, cmd, language, language_version, test_agent
 ):
-    build_library_image.run(["bash", "-c", cmd], detach=True)
+    build_library_image.run(
+        ["bash", "-c", cmd],
+        env={"DD_ENTITY_ID": "entity-id", "DD_EXTERNAL_ENV": "external-env"},
+        detach=True,
+    )
 
     events = test_agent.wait_for_num_telemetry_event("injection-metadata", 2)
     events = sorted(events, key=lambda e: e["payload"]["timestamp_millis"])
@@ -36,3 +40,8 @@ def test_injection_metadata(
     assert events[1]["payload"]["result"] == "success"
     assert events[1]["payload"]["result_class"] == "success"
     assert events[1]["payload"]["result_reason"] != ""
+
+    # ensure our headers are correct
+    for r in test_agent.raw_telemetry():
+        assert r["headers"]["Datadog-Entity-Id"] == "entity-id"
+        assert r["headers"]["Datadog-External-Env"] == "external-env"
