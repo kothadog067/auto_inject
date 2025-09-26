@@ -9,31 +9,37 @@
 #include <string>
 #include <vector>
 
+#include "cxxopts.hpp"
 #include "policy_schema_bfbs.h" // Contains `schema_policy_bfbs` and `schema_policy_bfbs_len`
-
-// Simple argument parser for named parameters
-bool get_arg(int argc, char *argv[], const std::string &name,
-             std::string &value) {
-  for (int i = 1; i < argc - 1; ++i) {
-    if (std::string(argv[i]) == name) {
-      value = argv[i + 1];
-      return true;
-    }
-  }
-  return false;
-}
 
 int main(int argc, char *argv[]) {
   std::string json_str;
   std::string json_file;
   std::string output_path;
 
-  if (!get_arg(argc, argv, "--input-json", json_file) ||
-      !get_arg(argc, argv, "--output", output_path)) {
-    std::cerr << "Usage: " << argv[0]
-              << " --input-json '<json_string>' --output <output.bin>" << std::endl;
+  // Parse command line arguments
+  cxxopts::Options options("dd-compile-policy", "Compile policy JSON to FlatBuffer binary");
+  
+  options.add_options()
+    ("input-json", "Input JSON file path", cxxopts::value<std::string>())
+    ("output", "Output binary file path", cxxopts::value<std::string>())
+    ("h,help", "Print usage");
+
+  auto result = options.parse(argc, argv);
+
+  if (result.count("help")) {
+    std::cout << options.help() << std::endl;
+    return EXIT_SUCCESS;
+  }
+
+  if (!result.count("input-json") || !result.count("output")) {
+    std::cerr << "Error: Both --input-json and --output are required." << std::endl;
+    std::cerr << options.help() << std::endl;
     return EXIT_FAILURE;
   }
+
+  json_file = result["input-json"].as<std::string>();
+  output_path = result["output"].as<std::string>();
 
   flatbuffers::Parser parser;
 

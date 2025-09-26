@@ -2,6 +2,8 @@ FLATBUFFERS_VERSION = 25.9.23
 FLATBUFFERS_TARBALL = flatbuffers-v$(FLATBUFFERS_VERSION).tar.gz
 FLATBUFFERS_DIR = flatbuffers-$(FLATBUFFERS_VERSION)
 FLATBUFFERS_PATCH = ../flatbuffers.patch # relative to FLATBUFFERS_DIR
+
+CXXOPTS_VERSION = 3.2.1
 BUILD_DIR = $(FLATBUFFERS_DIR)/build
 SRC = src/compile_policy.cpp
 OUT = bin/dd-compile-policy
@@ -9,12 +11,13 @@ OUT = bin/dd-compile-policy
 FILES_TO_FORMAT = $(wildcard ./*/*.cpp ./*/*.hpp ./*/*.c ./*/*.h)
 
 CXX = g++
-CXXFLAGS = -std=c++17 -Os -flto -g0 -fno-exceptions -fno-rtti
+CXXFLAGS = -std=c++17 -Os -flto -g0 -fno-exceptions -fno-rtti -DCXXOPTS_NO_EXCEPTIONS -DCXXOPTS_NO_RTTI
 ifeq ($(shell uname), Linux)
 	CXXFLAGS += -static
 endif
-INCLUDES = -I$(FLATBUFFERS_DIR)/include -Isrc
+INCLUDES = -I$(FLATBUFFERS_DIR)/include -Isrc -Iinclude
 LIBS = $(BUILD_DIR)/libflatbuffers.a
+CXXOPTS_HEADER = include/cxxopts.hpp
 
 # Get the directory of the current Makefile
 MAKEFILE_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
@@ -28,7 +31,12 @@ STRIP = strip
 
 all: build
 
-build: flatbuffers $(POLICY_BFBS) $(POLICY_BFBS_HEADER) $(OUT) strip_binary
+build: flatbuffers $(CXXOPTS_HEADER) $(POLICY_BFBS) $(POLICY_BFBS_HEADER) $(OUT) strip_binary
+
+# Download cxxopts header (pinned to version $(CXXOPTS_VERSION))
+$(CXXOPTS_HEADER):
+	mkdir -p include
+	wget -O $@ https://raw.githubusercontent.com/jarro2783/cxxopts/v$(CXXOPTS_VERSION)/include/cxxopts.hpp
 
 # Download & extract flatbuffers
 $(FLATBUFFERS_TARBALL):
@@ -59,8 +67,8 @@ $(POLICY_BFBS): $(SCHEMA_PATH)
 $(POLICY_BFBS_HEADER): $(POLICY_BFBS)
 	xxd -i $< > $@
 
-# Build output binary
-$(OUT): $(SRC) flatbuffers
+# Build output binary
+$(OUT): $(SRC) flatbuffers $(CXXOPTS_HEADER)
 	mkdir -p $(MAKEFILE_DIR)/bin
 	$(CXX) $(CXXFLAGS) $(INCLUDES) $(SRC) $(LIBS) -o $@
 
@@ -80,7 +88,7 @@ endif
 	@echo "Verification JSON written to $(BIN:.bin=.json)"
 
 clean:
-	rm -rf $(FLATBUFFERS_TARBALL) $(FLATBUFFERS_DIR) $(OUT) bin schema *.bin *.json $(POLICY_BFBS_HEADER)
+	rm -rf $(FLATBUFFERS_TARBALL) $(FLATBUFFERS_DIR) $(OUT) bin schema include *.bin *.json $(POLICY_BFBS_HEADER)
 
 fmt:
 	@echo "[i] Formatting source files..."
