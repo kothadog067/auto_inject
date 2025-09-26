@@ -18,12 +18,13 @@ int main(int argc, char *argv[]) {
   std::string output_path;
 
   // Parse command line arguments
-  cxxopts::Options options("dd-compile-policy", "Compile policy JSON to FlatBuffer binary");
-  
-  options.add_options()
-    ("input-json", "Input JSON file path", cxxopts::value<std::string>())
-    ("output", "Output binary file path", cxxopts::value<std::string>())
-    ("h,help", "Print usage");
+  cxxopts::Options options("dd-compile-policy",
+                           "Compile policy JSON to FlatBuffer binary");
+
+  options.add_options()("input-json", "Input JSON file path",
+                        cxxopts::value<std::string>())(
+      "output", "Output binary file path",
+      cxxopts::value<std::string>())("h,help", "Print usage");
 
   auto result = options.parse(argc, argv);
 
@@ -33,7 +34,8 @@ int main(int argc, char *argv[]) {
   }
 
   if (!result.count("input-json") || !result.count("output")) {
-    std::cerr << "Error: Both --input-json and --output are required." << std::endl;
+    std::cerr << "Error: Both --input-json and --output are required."
+              << std::endl;
     std::cerr << options.help() << std::endl;
     return EXIT_FAILURE;
   }
