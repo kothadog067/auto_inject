@@ -16,21 +16,6 @@
 #define ENV_MAX_SIZE 1024
 #define DD_JAVA_AGENT_JAR "dd-java-agent.jar"
 
-// Helper function to check if a wide string contains a substring
-static bool wstring_contains(const wchar_t *haystack, const wchar_t *needle) {
-  return wcsstr(haystack, needle) != NULL;
-}
-
-// Helper function to check if a wide string starts with a prefix
-static bool wstring_starts_with(const wchar_t *str, const wchar_t *prefix) {
-  return wcsncmp(str, prefix, wcslen(prefix)) == 0;
-}
-
-// Helper function to check if an ANSI string contains a substring
-static bool string_contains(const char *haystack, const char *needle) {
-  return strstr(haystack, needle) != NULL;
-}
-
 // Check if Java instrumentation should be ignored based on arguments and environment variables
 static bool should_ignore_java_instrumentation(void) {
   // Check command line arguments
@@ -51,8 +36,8 @@ static bool should_ignore_java_instrumentation(void) {
       }
 
       // Check if javaagent is already present
-      if (wstring_starts_with(arg, L"-javaagent:") &&
-          wstring_contains(arg, L"" DD_JAVA_AGENT_JAR "")) {
+      if (wcsncmp(arg, L"-javaagent:", wcslen(L"-javaagent:")) == 0 &&
+          wcsstr(arg, L"" DD_JAVA_AGENT_JAR "") != NULL) {
         DD_LOG_INFO("Ignoring Java instrumentation - already instrumented with javaagent");
         LocalFree(argv);
         return true;
@@ -68,8 +53,8 @@ static bool should_ignore_java_instrumentation(void) {
   for (int i = 0; i < ARRAY_LENGTH(tool_option_envs); i++) {
     char env_value[ENV_MAX_SIZE] = {0};
     if (GetEnvironmentVariableA(tool_option_envs[i], env_value, ENV_MAX_SIZE) > 0) {
-      if (string_contains(env_value, "-javaagent:") &&
-          string_contains(env_value, DD_JAVA_AGENT_JAR)) {
+      if (strstr(env_value, "-javaagent:") != NULL &&
+          strstr(env_value, DD_JAVA_AGENT_JAR) != NULL) {
         DD_LOG_INFO(
             "Ignoring Java instrumentation - already instrumented in environment variable %s",
             tool_option_envs[i]
