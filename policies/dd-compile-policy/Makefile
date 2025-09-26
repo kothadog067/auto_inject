@@ -1,7 +1,7 @@
 FLATBUFFERS_VERSION = 25.9.23
 FLATBUFFERS_TARBALL = flatbuffers-v$(FLATBUFFERS_VERSION).tar.gz
 FLATBUFFERS_DIR = flatbuffers-$(FLATBUFFERS_VERSION)
-FLATBUFFERS_PATCH = $(PWD)/flatbuffers.patch
+FLATBUFFERS_PATCH = ../flatbuffers.patch # relative to FLATBUFFERS_DIR
 BUILD_DIR = $(FLATBUFFERS_DIR)/build
 SRC = src/compile_policy.cpp
 OUT = bin/dd-compile-policy
