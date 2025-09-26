@@ -11,9 +11,11 @@ OUT = bin/dd-compile-policy
 FILES_TO_FORMAT = $(wildcard ./*/*.cpp ./*/*.hpp ./*/*.c ./*/*.h)
 
 CXX = g++
-CXXFLAGS = -std=c++17 -Os -flto -g0 -fno-exceptions -fno-rtti -DCXXOPTS_NO_EXCEPTIONS -DCXXOPTS_NO_RTTI
+CXXFLAGS = -std=c++17 -Os -flto -g0 -fno-exceptions -fno-rtti -ffunction-sections -fdata-sections -fvisibility=hidden -fvisibility-inlines-hidden -DCXXOPTS_NO_EXCEPTIONS -DCXXOPTS_NO_RTTI
+LDFLAGS = 
 ifeq ($(shell uname), Linux)
-	CXXFLAGS += -static
+	CXXFLAGS += -static -static-libgcc -static-libstdc++
+	LDFLAGS += -Wl,--gc-sections -Wl,--strip-all -Wl,--as-needed
 endif
 INCLUDES = -I$(FLATBUFFERS_DIR)/include -Isrc -Iinclude
 LIBS = $(BUILD_DIR)/libflatbuffers.a
@@ -54,7 +56,11 @@ patch_flatbuffers_musl:
 # Build Flatbuffers static library
 $(BUILD_DIR)/libflatbuffers.a: $(FLATBUFFERS_DIR) patch_flatbuffers_musl
 	mkdir -p $(BUILD_DIR)
-	cd $(BUILD_DIR) && cmake -DCMAKE_CXX_FLAGS="-Wno-stringop-overflow" -DCMAKE_BUILD_TYPE=Release ..
+ifeq ($(shell uname), Linux)
+	cd $(BUILD_DIR) && cmake -DCMAKE_CXX_FLAGS="-Os -flto -fno-exceptions -fno-rtti -ffunction-sections -fdata-sections -fvisibility=hidden -Wno-stringop-overflow" -DCMAKE_BUILD_TYPE=MinSizeRel -DFLATBUFFERS_BUILD_TESTS=OFF -DFLATBUFFERS_BUILD_FLATC=OFF -DFLATBUFFERS_BUILD_FLATHASH=OFF ..
+else
+	cd $(BUILD_DIR) && cmake -DCMAKE_CXX_FLAGS="-Os -fno-exceptions -fno-rtti -fvisibility=hidden -Wno-stringop-overflow" -DCMAKE_BUILD_TYPE=MinSizeRel -DFLATBUFFERS_BUILD_TESTS=OFF -DFLATBUFFERS_BUILD_FLATC=OFF -DFLATBUFFERS_BUILD_FLATHASH=OFF ..
+endif
 	cd $(BUILD_DIR) && cmake --build . --target flatbuffers
 
 flatbuffers: $(BUILD_DIR)/libflatbuffers.a
@@ -70,7 +76,11 @@ $(POLICY_BFBS_HEADER): $(POLICY_BFBS)
 # Build output binary
 $(OUT): $(SRC) flatbuffers $(CXXOPTS_HEADER)
 	mkdir -p $(MAKEFILE_DIR)/bin
+ifeq ($(shell uname), Linux)
+	$(CXX) $(CXXFLAGS) $(INCLUDES) $(SRC) $(LIBS) $(LDFLAGS) -o $@
+else
 	$(CXX) $(CXXFLAGS) $(INCLUDES) $(SRC) $(LIBS) -o $@
+endif
 
 strip_binary:
 ifeq (, $(shell which $(STRIP)))
@@ -78,6 +88,7 @@ ifeq (, $(shell which $(STRIP)))
 else
 	$(STRIP) $(OUT)
 endif
+
 
 # Verify by unmarshalling compiled policy to JSON
 verify_json:
