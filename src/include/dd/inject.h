@@ -4,7 +4,7 @@
 #include <stdbool.h>
 #include <string.h>
 
-#ifndef _WIN32
+#ifdef __linux__
 #ifndef INSTALL_PATH
 #error "INSTALL_PATH is not set."
 #endif
