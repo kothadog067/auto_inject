@@ -2,11 +2,8 @@
 
 #include <stdbool.h>
 #include <stddef.h>
-#ifdef _WIN32
-#include "win_syslog_compat.h"
-#else
-#include <syslog.h>
-#endif
+
+#include <dd/os_compat.h>
 
 // add a new log level to support unknown/or no logging
 #define LOG_NONE LOG_EMERG
