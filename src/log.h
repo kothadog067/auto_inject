@@ -18,13 +18,13 @@
  * @param fmt The format string for the log message.
  * @param ... The arguments for the format string.
  */
-#ifndef _WIN32
+#ifdef _WIN32
+#define __LOG_EMIT_SYSLOG(level, fmt, ...)
+#else
 #define __LOG_EMIT_SYSLOG(level, fmt, ...)                                                         \
   do {                                                                                             \
     syslog(level, fmt, ##__VA_ARGS__);                                                             \
   } while (0)
-#else
-#define __LOG_EMIT_SYSLOG(level, fmt, ...)
 #endif
 
 /**
