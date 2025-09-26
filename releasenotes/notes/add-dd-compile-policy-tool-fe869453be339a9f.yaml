@@ -1,7 +1,7 @@
 ---
 features:
   - |
-    This PR introduces a new tool `dd-compile-policy` for compiling a JSON
+    Introduces a new tool `dd-compile-policy` for compiling a JSON
     policy into a Flatbuffers binary. It is shipped as part of the OCI and 
     will be used by the Datadog Installer to remotely receive injection 
     policies.
