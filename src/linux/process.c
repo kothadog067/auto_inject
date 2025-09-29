@@ -3,8 +3,8 @@
 
 #include <dd/log.h>
 #include <dd/proc_pid_maps.h>
-#include <dd/processes.h>
-#include "processes.h"
+#include <dd/process.h>
+#include "process.h"
 
 #define PROC_FS_EXE "/proc/self/exe"
 

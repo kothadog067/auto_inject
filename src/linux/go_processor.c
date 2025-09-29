@@ -8,7 +8,7 @@
 #include <dd/envs_injector.h>
 #include <dd/languages.h>
 #include <dd/log.h>
-#include <dd/processes.h>
+#include <dd/process.h>
 #include <dd/runtime_id.h>
 #include <dd/telemetry.h>
 #include <dd/version.h>

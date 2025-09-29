@@ -1,7 +1,7 @@
 #pragma once
 
 #include <dd/inject.h>
-#include <dd/processes.h>
+#include <dd/process.h>
 
 /**
  * @brief read_args reads argc/argv from a specified region and populates args.

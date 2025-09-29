@@ -7,7 +7,7 @@
 
 #include <dd/configuration.h>
 #include <dd/languages.h>
-#include <dd/processes.h>
+#include <dd/process.h>
 
 #define SET_SINK(sink)                                                                             \
   do {                                                                                             \
