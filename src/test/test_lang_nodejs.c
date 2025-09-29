@@ -79,6 +79,7 @@ UTEST_F_SETUP(lang_nodejs) {
 
 UTEST_F_TEARDOWN(lang_nodejs) {
   SUPRESS_UNUSED_WARNING();
+  unsetenv("DD_NODEJS_EXPERIMENTAL_ESM");
 }
 
 UTEST_F(lang_nodejs, inject_envs_v20_6_0) {
