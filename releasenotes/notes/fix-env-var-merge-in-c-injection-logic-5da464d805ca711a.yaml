@@ -1,0 +1,4 @@
+---
+fixes:
+  - |
+    Fix environment variable merge in C injection logic.

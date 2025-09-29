@@ -31,26 +31,10 @@ static const char *merge_tags(arena_t *arena) {
 
   // If the injection mode tag is already present, return the original tags
   if (strstr(tags, INJECTION_MODE_TAG) != NULL) {
-    return tags;
+    return arena_str_dup(arena, tags);
   }
 
   return arena_str_concat(arena, tags, ",", INJECTION_MODE_TAG, platform, NULL);
-}
-
-const char *
-envs_merge_env(arena_t *arena, const char *env_name, const char *env_value, const char *sep) {
-  char *prev_value = getenv(env_name);
-
-  if (!prev_value || prev_value[0] == '\0') {
-    return arena_str_dup(arena, env_value);
-  }
-
-  // Check if the value to merge is already in the previous value
-  if (strstr(prev_value, env_value) != NULL) {
-    return arena_str_dup(arena, prev_value);
-  }
-
-  return arena_str_concat(arena, prev_value, sep, env_value, NULL);
 }
 
 void envs_injector_inject(env_t *envs) {
@@ -137,4 +121,56 @@ size_t envs_count(env_t *envs) {
     envs = envs->next;
   }
   return count;
+}
+
+env_t *envs_merge(
+    env_t **envs,
+    arena_t *arena,
+    const char *name,
+    const char *injected_value,
+    const char *separator,
+    bool prepend,
+    size_t max_len
+) {
+  if (!arena || !name || !injected_value) {
+    return NULL;
+  }
+
+  char *cur_value = getenv(name);
+
+  // No value already set
+  if (!cur_value) {
+    return envs_add(envs, arena, name, injected_value);
+  }
+
+  char *found_pos = strstr(cur_value, injected_value);
+
+  // Our value is already present in the current value
+  if (found_pos != NULL) {
+    cur_value = arena_str_dup(arena, cur_value);
+    if (!cur_value) {
+      return NULL;
+    }
+
+    // Found, and at the right position
+    if (prepend && found_pos == cur_value) {
+      return envs_add(envs, arena, name, cur_value);
+    }
+
+    // Remove the value to merge from the current value
+    str_remove(cur_value, arena_str_concat(arena, separator, injected_value, NULL));
+  } else if (max_len > 0 &&
+             strlen(cur_value) + strlen(separator) + strlen(injected_value) > max_len) {
+    return NULL;
+  }
+
+  if (prepend) {
+    return envs_add(
+        envs, arena, name, arena_str_concat(arena, injected_value, separator, cur_value, NULL)
+    );
+  }
+
+  return envs_add(
+      envs, arena, name, arena_str_concat(arena, cur_value, separator, injected_value, NULL)
+  );
 }
