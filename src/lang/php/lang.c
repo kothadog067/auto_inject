@@ -116,11 +116,9 @@ env_t *php_inject_envs(arena_t *arena, const char *package_path) {
   }
 
   env_t *envs = NULL;
-  if (!envs_add(
+  if (!envs_merge(
           &envs, arena, ENV_PHP_INI_SCAN_DIR,
-          arena_str_concat(
-              arena, GETENV_OR(ENV_PHP_INI_SCAN_DIR, ""), ":", package_path, os_dir, "/loader", NULL
-          )
+          arena_str_concat(arena, ":", package_path, os_dir, "/loader", NULL), "", ENV_APPEND, 0
       )) {
     DD_LOG_ERROR("failed to set PHP_INI_SCAN_DIR");
     return NULL;
