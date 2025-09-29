@@ -181,13 +181,15 @@ env_t *nodejs_inject_envs(arena_t *arena, const char *package_path) {
     DD_LOG_DEBUG("using ESM mode");
     support = opts_support();
 
-    js_location = arena_str_concat(arena, package_path, support->path, NULL);
+    if (support != NULL) {
+      js_location = arena_str_concat(arena, package_path, support->path, NULL);
 
-    if (!js_location || access(js_location, F_OK) != 0) {
-      DD_LOG_DEBUG(
-          "file initialize.mjs does not exist in path %s, will fallback to --require", js_location
-      );
-      support = NULL;
+      if (!js_location || access(js_location, F_OK) != 0) {
+        DD_LOG_DEBUG(
+            "file initialize.mjs does not exist in path %s, will fallback to --require", js_location
+        );
+        support = NULL;
+      }
     }
   }
 

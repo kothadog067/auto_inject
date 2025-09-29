@@ -31,6 +31,7 @@ napi_status napi_get_node_version(node_api_basic_env fake_env, const napi_node_v
   return napi_ok;
 }
 
+
 UTEST_F_SETUP(lang_nodejs) {
   SUPRESS_UNUSED_WARNING();
   platform_init();
@@ -80,7 +81,7 @@ UTEST_F_TEARDOWN(lang_nodejs) {
   SUPRESS_UNUSED_WARNING();
 }
 
-UTEST_F(lang_nodejs, inject_envs_import) {
+UTEST_F(lang_nodejs, inject_envs_v20_6_0) {
   SUPRESS_UNUSED_WARNING();
 
   // Set specific Node.js version for this test
@@ -89,84 +90,116 @@ UTEST_F(lang_nodejs, inject_envs_import) {
   mock_node_version.patch = 0;
   mock_node_version.release = 0;
 
-  setenv("DD_NODEJS_EXPERIMENTAL_ESM", "1", 1);  // Force ESM mode
-
-  uint8_t buffer[65536] = {0};
-  arena_t arena = arena_new(buffer, sizeof(buffer));
-
-  env_t *envs = nodejs_inject_envs(&arena, TESTS_TEMP_DIR);
-
-  ASSERT_EQ(envs_count(envs), (size_t)1);
-
-  char expected_node_options[PATH_MAX];
-  snprintf(expected_node_options, sizeof(expected_node_options), 
-           "--import %s/node_modules/dd-trace/initialize.mjs", TESTS_TEMP_DIR);
-
-  struct {
-    const char *name;
-    const char *value;
-  } envs_expected = {"NODE_OPTIONS", expected_node_options};
-
-  EXPECT_STREQ(envs_expected.name, envs->name);
-  EXPECT_STREQ(envs_expected.value, envs->value);
-}
-
-UTEST_F(lang_nodejs, inject_envs_loader) {
-  SUPRESS_UNUSED_WARNING();
-
-  mock_node_version.major = 16;
-  mock_node_version.minor = 0;
-  mock_node_version.patch = 0;
-  mock_node_version.release = 0;
-
-  setenv("DD_NODEJS_EXPERIMENTAL_ESM", "1", 1);  // Force ESM mode
-
-  uint8_t buffer[65536] = {0};
-  arena_t arena = arena_new(buffer, sizeof(buffer));
-
-  env_t *envs = nodejs_inject_envs(&arena, TESTS_TEMP_DIR);
-
-  ASSERT_EQ(envs_count(envs), (size_t)1);
-
-  char expected_node_options[PATH_MAX];
-  snprintf(expected_node_options, sizeof(expected_node_options), 
-           "--loader %s/node_modules/dd-trace/initialize.mjs", TESTS_TEMP_DIR);
-
-  struct {
-    const char *name;
-    const char *value;
-  } envs_expected = {"NODE_OPTIONS", expected_node_options};
-
-  EXPECT_STREQ(envs_expected.name, envs->name);
-  EXPECT_STREQ(envs_expected.value, envs->value);
-}
-
-UTEST_F(lang_nodejs, inject_envs_require) {
-  SUPRESS_UNUSED_WARNING();
-
-  mock_node_version.major = 16;
-  mock_node_version.minor = 0;
-  mock_node_version.patch = 0;
-  mock_node_version.release = 0;
-
-  setenv("DD_NODEJS_EXPERIMENTAL_ESM", "0", 1);  // Disable ESM mode (use --require)
-
-  uint8_t buffer[65536] = {0};
-  arena_t arena = arena_new(buffer, sizeof(buffer));
-
-  env_t *envs = nodejs_inject_envs(&arena, TESTS_TEMP_DIR);
-
-  ASSERT_EQ(envs_count(envs), (size_t)1);
-
-  char expected_node_options[PATH_MAX];
-  snprintf(expected_node_options, sizeof(expected_node_options), 
+  char expected_node_options_require[PATH_MAX];
+  snprintf(expected_node_options_require, sizeof(expected_node_options_require), 
            "--require %s/node_modules/dd-trace/init.js", TESTS_TEMP_DIR);
 
-  struct {
-    const char *name;
-    const char *value;
-  } envs_expected = {"NODE_OPTIONS", expected_node_options};
+  char expected_node_options_import[PATH_MAX];
+  snprintf(expected_node_options_import, sizeof(expected_node_options_import), 
+           "--import %s/node_modules/dd-trace/initialize.mjs", TESTS_TEMP_DIR);
 
-  EXPECT_STREQ(envs_expected.name, envs->name);
-  EXPECT_STREQ(envs_expected.value, envs->value);
+  // 1 test for each ESM mode
+  struct {
+    bool esm;
+    size_t envs_expected_count;
+    struct {
+      const char *name;
+      const char *value;
+    } env_expected;
+  } tests[] = {
+    {false, 1, {"NODE_OPTIONS", expected_node_options_require}},
+    {true, 1, {"NODE_OPTIONS", expected_node_options_import}},
+  };
+
+  for (size_t i = 0; i < sizeof(tests) / sizeof(tests[0]); i++) {
+    setenv("DD_NODEJS_EXPERIMENTAL_ESM", tests[i].esm ? "1" : "0", 1);
+    uint8_t buffer[65536] = {0};
+    arena_t arena = arena_new(buffer, sizeof(buffer));
+
+    env_t *envs = nodejs_inject_envs(&arena, TESTS_TEMP_DIR);
+
+    ASSERT_EQ(envs_count(envs), tests[i].envs_expected_count);
+    ASSERT_STREQ(tests[i].env_expected.name, envs->name);
+    ASSERT_STREQ(tests[i].env_expected.value, envs->value);
+  }
+}
+
+UTEST_F(lang_nodejs, inject_envs_v20_0_0) {
+  SUPRESS_UNUSED_WARNING();
+
+  mock_node_version.major = 20;
+  mock_node_version.minor = 0;
+  mock_node_version.patch = 0;
+  mock_node_version.release = 0;
+
+  char expected_node_options_require[PATH_MAX];
+  snprintf(expected_node_options_require, sizeof(expected_node_options_require), 
+           "--require %s/node_modules/dd-trace/init.js", TESTS_TEMP_DIR);
+
+  char expected_node_options_loader[PATH_MAX];
+  snprintf(expected_node_options_loader, sizeof(expected_node_options_loader), 
+           "--loader %s/node_modules/dd-trace/initialize.mjs", TESTS_TEMP_DIR);
+
+  // 1 test for each ESM mode
+  struct {
+    bool esm;
+    size_t envs_expected_count;
+    struct {
+      const char *name;
+      const char *value;
+    } env_expected;
+  } tests[] = {
+    {false, 1, {"NODE_OPTIONS", expected_node_options_require}},
+    {true, 1, {"NODE_OPTIONS", expected_node_options_loader}},
+  };
+
+  for (size_t i = 0; i < sizeof(tests) / sizeof(tests[0]); i++) {
+    setenv("DD_NODEJS_EXPERIMENTAL_ESM", tests[i].esm ? "1" : "0", 1);
+    uint8_t buffer[65536] = {0};
+    arena_t arena = arena_new(buffer, sizeof(buffer));
+
+    env_t *envs = nodejs_inject_envs(&arena, TESTS_TEMP_DIR);
+
+    ASSERT_EQ(envs_count(envs), tests[i].envs_expected_count);
+    ASSERT_STREQ(tests[i].env_expected.name, envs->name);
+    ASSERT_STREQ(tests[i].env_expected.value, envs->value);
+  }
+}
+
+UTEST_F(lang_nodejs, inject_envs_v15_0_0) {
+  SUPRESS_UNUSED_WARNING();
+
+  mock_node_version.major = 15;
+  mock_node_version.minor = 0;
+  mock_node_version.patch = 0;
+  mock_node_version.release = 0;
+
+  char expected_node_options_require[PATH_MAX];
+  snprintf(expected_node_options_require, sizeof(expected_node_options_require), 
+           "--require %s/node_modules/dd-trace/init.js", TESTS_TEMP_DIR);
+
+  // 1 test for each ESM mode
+  struct {
+    bool esm;
+    size_t envs_expected_count;
+    struct {
+      const char *name;
+      const char *value;
+    } env_expected;
+  } tests[] = {
+    {false, 1, {"NODE_OPTIONS", expected_node_options_require}},
+    {true, 1, {"NODE_OPTIONS", expected_node_options_require}},
+  };
+
+  for (size_t i = 0; i < sizeof(tests) / sizeof(tests[0]); i++) {
+    setenv("DD_NODEJS_EXPERIMENTAL_ESM", tests[i].esm ? "1" : "0", 1);
+    uint8_t buffer[65536] = {0};
+    arena_t arena = arena_new(buffer, sizeof(buffer));
+
+    env_t *envs = nodejs_inject_envs(&arena, TESTS_TEMP_DIR);
+
+    ASSERT_EQ(envs_count(envs), tests[i].envs_expected_count);
+    ASSERT_STREQ(tests[i].env_expected.name, envs->name);
+    ASSERT_STREQ(tests[i].env_expected.value, envs->value);
+  }
 }
