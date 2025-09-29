@@ -3,8 +3,8 @@
 #include <errno.h>
 #include <stdbool.h>
 #include <string.h>
-#include <unistd.h>
 
+#ifdef __linux__
 #ifndef INSTALL_PATH
 #error "INSTALL_PATH is not set."
 #endif
@@ -19,6 +19,7 @@
 
 #define INJECT_PROCESS_CMD "inject"
 #define CRASH_RECEIVER_PROCESS_CMD "crash_receiver"
+#endif
 
 #define DD_FORCE_EXECV_ENVAR "DD_INTERNAL_FORCE_EXECV"
 
@@ -40,7 +41,14 @@ typedef struct result {
  */
 static inline result error_from_errno(void) {
   return (result){
+#ifdef _WIN32
+#pragma warning(push)
+#pragma warning(disable : 4996)
+#endif
       .msg = strerror(errno),
+#ifdef _WIN32
+#pragma warning(pop)
+#endif
   };
 }
 

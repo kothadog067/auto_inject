@@ -3,7 +3,7 @@
 #include <dd/inject.h>
 #include <dd/process.h>
 #include <dd/version.h>
-#include "../process.h"
+#include "../linux/process.h"
 
 UTEST(args, expected) {
   // Set up the expected layout

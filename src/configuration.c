@@ -3,11 +3,12 @@
 #include "configuration.h"
 #include <dd/configuration.h>
 #include <dd/log_types.h>
+#include <dd/os_compat.h>
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
-#include <strings.h>
 #include "envar.h"
+#include "strings.h"
 
 // Setters used by init to configure the global config object.
 static void set_is_enabled();

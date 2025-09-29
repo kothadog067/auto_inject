@@ -12,13 +12,13 @@ SO_FILENAME := $(OUT_DIR)/launcher.preload.so
 INJECTOR_ENTRY = $(OUT_DIR)/libinject.c
 
 # The Injector source files used in the build
-INJECTOR_SRC = $(filter-out $(INJECTOR_ENTRY), $(wildcard ./*.c ./lang/*/*.c))
+INJECTOR_SRC = $(filter-out $(INJECTOR_ENTRY), $(wildcard ./*.c ./lang/*/*.c ./linux/*.c))
 
 # The object files generated from the Injector source files (*.c to *.o)
 INJECTOR_OBJ = $(patsubst %.c,%.o,$(INJECTOR_SRC))
 
 # Include headers and source files for formatting
-FILES_TO_FORMAT = $(wildcard ./*.c ./*.h ./include/*/*.h ./lang/*/*.c ./lang/*/*.h)
+FILES_TO_FORMAT = $(wildcard ./*.c ./*.h ./include/*/*.h ./lang/*/*.c ./lang/*/*.h ./linux/*.c ./linux/*.h ./windows/*.c ./windows/*.h)
 
 # Injector configuration
 # Injector version (passed through CI, defaults to unknown)
