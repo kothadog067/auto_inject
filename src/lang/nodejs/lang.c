@@ -1,9 +1,10 @@
 // need to add copyright header!
 #define _GNU_SOURCE
-#include <string.h>
 #include <dd/arena_str.h>
 #include <dd/log.h>
 #include <limits.h>
+#include <string.h>
+#include <unistd.h>
 
 #include "consts.h"
 #include "nodejs.h"
@@ -27,9 +28,18 @@ typedef struct {
 semver_t node_version16_0_0 = {16, 0, 0, NULL, NULL};
 semver_t node_version20_6_0 = {20, 6, 0, NULL, NULL};
 
-const node_operations_support fallback_node_options_support = {.key = "--require", .path = NODE_INIT_JS};
-const node_operations_support module_supported_with_import_node_support = {.key = "--import", .path = NODE_INITIALIZE_MJS};
-const node_operations_support module_supported_with_loader_node_support = {.key = "--loader", .path = NODE_INITIALIZE_MJS};
+const node_operations_support fallback_node_options_support = {
+    .key = "--require",
+    .path = NODE_INIT_JS
+};
+const node_operations_support module_supported_with_import_node_support = {
+    .key = "--import",
+    .path = NODE_INITIALIZE_MJS
+};
+const node_operations_support module_supported_with_loader_node_support = {
+    .key = "--loader",
+    .path = NODE_INITIALIZE_MJS
+};
 
 /**
  * @brief Try to exploit the linker\loader to find a symbol that is
@@ -51,6 +61,7 @@ int nodejs_match(void) {
 int nodejs_get_version(semver_t *node_version_out) {
   const napi_node_version *node_version;
   if (!nodejs_match()) {
+    DD_LOG_DEBUG("nodejs_match is false");
     return 0;
   }
 
@@ -76,28 +87,39 @@ int nodejs_get_version_string(char *out, size_t out_max_len) {
 }
 
 // HELPER FUNCTIONS
+// check if ESM mode is enabled
 bool use_esm(void) {
-  char *esm =getenv("DD_NODEJS_EXPERIMENTAL_ESM");
-  if (!esm) {
-    return false;
-  } 
-  return strcmp(esm, "1") || strcmp(esm, "true");
+  char *esm = getenv("DD_NODEJS_EXPERIMENTAL_ESM");
+
+  if (strcmp(esm, "1") == 0 || strcmp(esm, "true") == 0) {
+    return true;
+  }
+
+  return false;
 }
 
 const node_operations_support *opts_support(void) {
   semver_t lang_version;
   if (nodejs_get_version(&lang_version)) {
     if (semver_compare(&lang_version, &node_version20_6_0) >= 0) {
+      DD_LOG_DEBUG("using import node support");
       return &module_supported_with_import_node_support;
     }
 
     if (semver_compare(&lang_version, &node_version16_0_0) >= 0) {
+      DD_LOG_DEBUG("using loader node support");
       return &module_supported_with_loader_node_support;
     }
   }
 
   return NULL;
 }
+
+// bool nodejs_inject_ignore() {
+//   char cwd[PATH_MAX];
+
+//   return false;
+// }
 
 env_t *nodejs_inject_envs(arena_t *arena, const char *package_path) {
   if (!arena || !package_path) {
@@ -108,15 +130,16 @@ env_t *nodejs_inject_envs(arena_t *arena, const char *package_path) {
   const char *js_location;
 
   if (use_esm()) {
+    DD_LOG_DEBUG("using ESM mode");
     support = opts_support();
 
-    if (support != NULL) {
-      js_location = arena_str_concat(arena, package_path, support->path, NULL);
+    js_location = arena_str_concat(arena, package_path, support->path, NULL);
 
-      if (!js_location || access(js_location, F_OK) != 0) {
-        DD_LOG_DEBUG("File initialize.mjs does not exist in path %s, will fallback to --require", js_location);
-        support = NULL;
-      }
+    if (!js_location || access(js_location, F_OK) != 0) {
+      DD_LOG_DEBUG(
+          "file initialize.mjs does not exist in path %s, will fallback to --require", js_location
+      );
+      support = NULL;
     }
   }
 
@@ -130,7 +153,8 @@ env_t *nodejs_inject_envs(arena_t *arena, const char *package_path) {
   const char *prev_env_value = getenv(ENV_NODE_OPTIONS);
   const char *new_env_value;
   if (prev_env_value && strlen(prev_env_value) > 0) {
-    new_env_value = arena_str_concat(arena, prev_env_value, " ", support->key, " ", js_location, NULL);
+    new_env_value =
+        arena_str_concat(arena, prev_env_value, " ", support->key, " ", js_location, NULL);
   } else {
     new_env_value = arena_str_concat(arena, support->key, " ", js_location, NULL);
   }
@@ -151,7 +175,9 @@ void nodejs_inject(void) {
   env_t *envs = NULL;
 
   char package_path_buf[PATH_MAX] = {0};
-  char *package_path = language_package_path(package_path_buf, "datadog-apm-library-js", "version", (const char *[]){"nodejs", NULL});
+  char *package_path = language_package_path(
+      package_path_buf, "datadog-apm-library-js", "version", (const char *[]){"nodejs", NULL}
+  );
 
   if (!package_path) {
     DD_LOG_INFO("NodeJS package path not found");
