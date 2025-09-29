@@ -618,6 +618,18 @@ func Test_PythonLanguageSupport(t *testing.T) {
 			version: version.Must(version.NewVersion("3.7.0")),
 		},
 		{
+			name:    "existing python path 2",
+			env:     []string{"PYTHONPATH=/python/path:" + pyPath + ":/bim/baz"},
+			out:     []env.Var{{Key: "PYTHONPATH", Value: "/python/path:/bim/baz:" + pyPath}},
+			version: version.Must(version.NewVersion("3.7.0")),
+		},
+		{
+			name:    "existing python path 3",
+			env:     []string{"PYTHONPATH=" + pyPath + "/python/path:/bim/baz"},
+			out:     []env.Var{{Key: "PYTHONPATH", Value: pyPath + "/python/path:/bim/baz:" + pyPath}},
+			version: version.Must(version.NewVersion("3.7.0")),
+		},
+		{
 			name:    "existing python path",
 			env:     []string{"PYTHONPATH=/some/path"},
 			out:     nil,
@@ -822,12 +834,21 @@ func Test_RubyLanguageSupport(t *testing.T) {
 }
 
 func Test_PHPLanguageSupport(t *testing.T) {
+	installerBasePath := os.TempDir()
+	packageDir := filepath.Join(installerBasePath, "datadog-apm-library-php", "stable")
+	err := os.MkdirAll(packageDir, 0o755)
+	assert.NoError(t, err)
+	err = os.WriteFile(filepath.Join(packageDir, "version"), []byte("1.15"), 0o644)
+	assert.NoError(t, err)
+
 	ic := inject.Config{
-		InstallerPackagePath: os.TempDir(),
+		InstallerPackagePath: installerBasePath,
 		Logger:               zap.NewNop(),
 	}
+
 	php := PHP{Config: ic}
 	iniScanDir := php.InstallationLocation()
+
 	// If the install location doesn't exist skip, this is expected when running locally
 	if _, err := os.Stat(iniScanDir); os.IsNotExist(err) {
 		t.Skip("PHP installation location not found")
@@ -835,15 +856,15 @@ func Test_PHPLanguageSupport(t *testing.T) {
 	data := []struct {
 		name string
 		env  []string
-		out  []string
+		out  []env.Var
 		libc inject.LibC
 	}{
 		{
 			name: "empty env",
 			env:  []string{},
-			out: []string{
-				"PHP_INI_SCAN_DIR=:" + iniScanDir + "/linux-gnu/loader",
-				"DD_LOADER_PACKAGE_PATH=" + iniScanDir,
+			out: []env.Var{
+				{Key: "PHP_INI_SCAN_DIR", Value: ":" + iniScanDir + "/linux-gnu/loader"},
+				{Key: "DD_LOADER_PACKAGE_PATH", Value: iniScanDir},
 			},
 			libc: inject.LibC("glibc:2.35"),
 		},
@@ -853,18 +874,29 @@ func Test_PHPLanguageSupport(t *testing.T) {
 				"PHP_INI_SCAN_DIR=/some/path",
 				"DD_LOADER_PACKAGE_PATH=/some/other/path",
 			},
-			out: []string{
-				"PHP_INI_SCAN_DIR=/some/path:" + iniScanDir + "/linux-gnu/loader",
-				"DD_LOADER_PACKAGE_PATH=" + iniScanDir,
+			out: []env.Var{
+				{Key: "PHP_INI_SCAN_DIR", Value: "/some/path:" + iniScanDir + "/linux-gnu/loader"},
+				{Key: "DD_LOADER_PACKAGE_PATH", Value: iniScanDir},
+			},
+			libc: inject.LibC("glibc:2.17"),
+		},
+		{
+			name: "existing php scan dir with loader (identical)",
+			env: []string{
+				"PHP_INI_SCAN_DIR=:" + iniScanDir + "/linux-gnu/loader",
+			},
+			out: []env.Var{
+				{Key: "PHP_INI_SCAN_DIR", Value: ":" + iniScanDir + "/linux-gnu/loader"},
+				{Key: "DD_LOADER_PACKAGE_PATH", Value: iniScanDir},
 			},
 			libc: inject.LibC("glibc:2.17"),
 		},
 		{
 			name: "musl libc",
 			env:  []string{},
-			out: []string{
-				"PHP_INI_SCAN_DIR=:" + iniScanDir + "/linux-musl/loader",
-				"DD_LOADER_PACKAGE_PATH=" + iniScanDir,
+			out: []env.Var{
+				{Key: "PHP_INI_SCAN_DIR", Value: ":" + iniScanDir + "/linux-musl/loader"},
+				{Key: "DD_LOADER_PACKAGE_PATH", Value: iniScanDir},
 			},
 			libc: inject.LibC("musl"),
 		},

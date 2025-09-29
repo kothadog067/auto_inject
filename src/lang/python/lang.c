@@ -132,9 +132,7 @@ env_t *python_inject_envs(arena_t *arena, const char *package_path) {
   }
 
   env_t *envs = NULL;
-  if (!envs_add(
-          &envs, arena, ENV_PYTHONPATH, envs_merge_env(arena, ENV_PYTHONPATH, package_path, ":")
-      )) {
+  if (!envs_merge(&envs, arena, ENV_PYTHONPATH, package_path, ":", ENV_APPEND, 0)) {
     DD_LOG_ERROR("failed to set PYTHONPATH");
     return NULL;
   }

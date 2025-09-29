@@ -45,14 +45,8 @@ UTEST_F(lang_python, inject_envs) {
   } tests[] = {
       {NULL, "/foo/bar", 1, {{"PYTHONPATH", "/foo/bar"}}},
       {"/python/path", "/foo/bar", 1, {{"PYTHONPATH", "/python/path:/foo/bar"}}},
-      {"/python/path:/foo/bar:/bim/baz",
-       "/foo/bar",
-       1,
-       {{"PYTHONPATH", "/python/path:/foo/bar:/bim/baz"}}},
-      {"/foo/bar/python/path:/bim/baz",
-       "/foo/bar",
-       1,
-       {{"PYTHONPATH", "/foo/bar/python/path:/bim/baz"}}},
+      {"/python/path:/foo/bar:/bim/baz", "/foo/bar", 1, {{"PYTHONPATH", "/python/path:/bim/baz:/foo/bar"}}},
+      {"/foo/bar/python/path:/bim/baz", "/foo/bar", 1, {{"PYTHONPATH", "/foo/bar/python/path:/bim/baz:/foo/bar"}}},
   };
   for (size_t i = 0; i < sizeof(tests) / sizeof(tests[0]); i++) {
     if (tests[i].orig_pythonpath) {
@@ -68,8 +62,8 @@ UTEST_F(lang_python, inject_envs) {
 
     ASSERT_EQ(envs_count(envs), tests[i].envs_expected_count);
     for (size_t j = 0; j < tests[i].envs_expected_count; j++) {
-      ASSERT_STREQ(envs->name, tests[i].envs_expected[j].name);
-      ASSERT_STREQ(envs->value, tests[i].envs_expected[j].value);
+      ASSERT_STREQ(tests[i].envs_expected[j].name, envs->name);
+      ASSERT_STREQ(tests[i].envs_expected[j].value, envs->value);
       envs = envs->next;
     }
   }

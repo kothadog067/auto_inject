@@ -39,3 +39,19 @@ bool str_equal(const char *str1, const char *str2) {
 
   return strcmp(str1, str2) == 0;
 }
+
+void str_remove(char *str, const char *sub) {
+  if (!str || !sub) {
+    return;
+  }
+
+  size_t len_sub = strlen(sub);
+  if (len_sub == 0) {
+    return;
+  }
+
+  char *pos;
+  while ((pos = strstr(str, sub)) != NULL) {
+    memmove(pos, pos + len_sub, strlen(pos + len_sub) + 1);
+  }
+}
