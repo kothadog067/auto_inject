@@ -39,3 +39,15 @@ _Must_inspect_result_ _Success_(
 
   return TRUE;
 }
+
+/**
+ * @brief Dummy function for ordinal export.
+ *
+ * @details
+ * This function is exported at ordinal #1 to satisfy import resolution
+ * from the injected import directory entry. The function does nothing
+ * but allows the PE loader to successfully resolve the import.
+ */
+VOID ExportedFunction(void) {
+  // Empty function - exists only for import resolution
+}
