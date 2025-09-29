@@ -115,11 +115,58 @@ const node_operations_support *opts_support(void) {
   return NULL;
 }
 
-// bool nodejs_inject_ignore() {
-//   char cwd[PATH_MAX];
+bool nodejs_inject_ignore() {
+  char cwd[PATH_MAX];
 
-//   return false;
-// }
+  if (getcwd(cwd, sizeof(cwd)) == NULL) {
+    DD_LOG_DEBUG("failed to get current working directory, assuming injection should happen");
+    return false;
+  }
+
+  for (;;) {
+    char candidate[PATH_MAX] = {0};
+    int n = snprintf(candidate, sizeof(candidate), "%s/package.json", cwd);
+
+    if (n >= 0 && n < (int)sizeof(candidate)) {
+      if (access(candidate, F_OK) == 0) {
+        DD_LOG_DEBUG("found package.json at %s", candidate);
+  
+        // Found package.json, now check for dd-trace
+        FILE *f = fopen(candidate, "r");
+        if (f == NULL) {
+          DD_LOG_DEBUG("error opening package.json at %s", candidate);
+          return false;
+        }
+        
+        char buffer[4096];
+        while (fgets(buffer, sizeof(buffer), f) != NULL) {
+          if (strstr(buffer, "\"dd-trace\"") != NULL) {
+            fclose(f);
+            DD_LOG_DEBUG("found dd-trace dependency in %s, skipping injection", candidate);
+            return true;
+          }
+        }
+      
+        fclose(f);
+        DD_LOG_DEBUG("no dd-trace dependency found in %s, continuing search", candidate);
+      } else {
+        DD_LOG_DEBUG("package.json not found at %s, searching parent directory", candidate);
+      }
+    }
+
+    if (strcmp(cwd, "/") == 0) {
+      DD_LOG_DEBUG("checked root; no package.json found");
+      return false;
+    }
+
+    char *slash = strrchr(cwd, '/');
+    if (slash == cwd) {
+      cwd[1] = '\0'; // parent of "/x" is "/"
+    } else {
+      *slash = '\0'; // parent of "/x/y" is "/x"
+    }    
+  }
+}
 
 env_t *nodejs_inject_envs(arena_t *arena, const char *package_path) {
   if (!arena || !package_path) {
