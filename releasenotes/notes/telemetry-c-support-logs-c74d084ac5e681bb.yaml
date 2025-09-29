@@ -1,0 +1,4 @@
+---
+features:
+  - |
+    Add support for logs in the C telemetry client.

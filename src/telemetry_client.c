@@ -29,7 +29,9 @@
 #define TELEMETRY_CLIENT_TIMEOUT_MS 1000
 
 #define TELEMETRY_URL_BUF_SIZE 1024
-#define TELEMETRY_BODY_BUF_SIZE 2048
+#define TELEMETRY_TAGS_BUF_SIZE 1024
+#define TELEMETRY_BODY_BUF_SIZE 4096
+#define TELEMETRY_PAYLOAD_BUF_SIZE 2048
 
 #define API_VERSION "v2"
 
@@ -104,6 +106,11 @@ static dd_http_client_header generate_metrics_request_type_header = {
     .value = "generate-metrics",
 };
 
+static dd_http_client_header logs_request_type_header = {
+    .key = "DD-Telemetry-Request-Type",
+    .value = "logs",
+};
+
 bool telemetry_client_initialize(telemetry_client_t *client) {
   dd_http_client *http_client = initialize_http_client();
   if (!http_client) {
@@ -131,18 +138,15 @@ bool telemetry_client_initialize(telemetry_client_t *client) {
 
 static int mjson_tags_printer(mjson_print_fn_t fn, void *fndata, va_list *ap) {
   combined_tags_t tags = va_arg(*ap, combined_tags_t);
-  if (!tags.base_tags[0] && !tags.tags) {
-    return mjson_printf(fn, fndata, "[]");
-  }
 
   int tag_count = 0;
   int count = 0;
   count += mjson_printf(fn, fndata, "[");
-  for (int i = 0; tags.base_tags[i] != NULL; i++) {
+  for (int i = 0; tags.base_tags && tags.base_tags[i] != NULL; i++) {
     const char *fmt = (tag_count++) ? ",%Q" : "%Q";
     count += mjson_printf(fn, fndata, fmt, tags.base_tags[i]);
   }
-  for (int i = 0; tags.tags[i] != NULL; i++) {
+  for (int i = 0; tags.tags && tags.tags[i] != NULL; i++) {
     const char *fmt = (tag_count++) ? ",%Q" : "%Q";
     count += mjson_printf(fn, fndata, fmt, tags.tags[i]);
   }
@@ -151,8 +155,45 @@ static int mjson_tags_printer(mjson_print_fn_t fn, void *fndata, va_list *ap) {
   return count;
 }
 
+static bool
+append_str_array_to_buffer(char *buf, size_t buf_size, size_t *offset, const char **array) {
+  if (!array) {
+    return true;
+  }
+
+  for (int i = 0; array[i] != NULL; i++) {
+    const char *fmt = (*offset > 0) ? "," : "";
+    size_t remaining = buf_size - *offset;
+
+    size_t len = strlen(fmt) + strlen(array[i]);
+    if (len > remaining) {
+      return false;
+    }
+    int written = snprintf(buf + *offset, remaining, "%s%s", fmt, array[i]);
+    if (written < 0 || (size_t)written >= remaining) {
+      return false;
+    }
+    *offset += (size_t)written;
+  }
+
+  return true;
+}
+
+static int mjson_tags_inlined_printer(mjson_print_fn_t fn, void *fndata, va_list *ap) {
+  combined_tags_t tags = va_arg(*ap, combined_tags_t);
+
+  char tags_buf[TELEMETRY_TAGS_BUF_SIZE] = {0};
+  size_t offset = 0;
+
+  if (!append_str_array_to_buffer(tags_buf, TELEMETRY_TAGS_BUF_SIZE - 1, &offset, tags.base_tags) ||
+      !append_str_array_to_buffer(tags_buf, TELEMETRY_TAGS_BUF_SIZE - 1, &offset, tags.tags)) {
+    DD_LOG_WARNING("telemetry tags buffer overflow, truncating tags");
+  }
+
+  return mjson_printf(fn, fndata, "%Q", tags_buf);
+}
+
 static int mjson_points_printer(mjson_print_fn_t fn, void *fndata, va_list *ap) {
-  UNUSED(ap);
   const dd_telemetry_client_metric_point **points =
       va_arg(*ap, const dd_telemetry_client_metric_point **);
   if (!points) {
@@ -172,7 +213,6 @@ static int mjson_points_printer(mjson_print_fn_t fn, void *fndata, va_list *ap) 
 }
 
 static int mjson_metrics_printer(mjson_print_fn_t fn, void *fndata, va_list *ap) {
-  UNUSED(ap);
   mjson_ctx_t ctx = va_arg(*ap, mjson_ctx_t);
   const dd_telemetry_client_metric **metrics = (const dd_telemetry_client_metric **)ctx.payload;
 
@@ -208,14 +248,49 @@ static int mjson_metrics_printer(mjson_print_fn_t fn, void *fndata, va_list *ap)
   return count;
 }
 
-bool telemetry_client_send_metric(telemetry_client_t *client, dd_telemetry_client_metric metric) {
-  dd_telemetry_client_metric *metrics[] = {&metric, NULL};
-  return telemetry_client_send_metric_multi(client, metrics);
+static int mjson_logs_printer(mjson_print_fn_t fn, void *fndata, va_list *ap) {
+  mjson_ctx_t ctx = va_arg(*ap, mjson_ctx_t);
+  const dd_telemetry_client_log **logs = (const dd_telemetry_client_log **)ctx.payload;
+
+  if (!logs) {
+    return mjson_printf(fn, fndata, "[]");
+  }
+
+  int count = 0;
+  count += mjson_printf(fn, fndata, "[\n");
+  for (int i = 0; logs[i] != NULL; i++) {
+    if (i) {
+      count += mjson_printf(fn, fndata, ",\n");
+    }
+
+    const dd_telemetry_client_log *log = logs[i];
+    combined_tags_t combined_tags = {.tags = log->tags, .base_tags = ctx.client->base_tags};
+
+    count += mjson_printf(
+        fn, fndata,
+        "            {\n"
+        "                \"message\": %Q,\n"
+        "                \"level\": %Q,\n"
+        "                \"count\": %d,\n"
+        "                \"stack_trace\": %Q,\n"
+        "                \"tags\": %M,\n"
+        "                \"is_sensitive\": %B,\n"
+        "                \"is_crash\": %B\n"
+        "            }",
+        log->message, log->level, log->count, log->stack_trace, mjson_tags_inlined_printer,
+        combined_tags, log->is_sensitive, log->is_crash
+    );
+  }
+  count += mjson_printf(fn, fndata, "\n        ]");
+
+  return count;
 }
 
-bool telemetry_client_send_metric_multi(
+static bool send_request(
     telemetry_client_t *client,
-    dd_telemetry_client_metric *metrics[]
+    const char *request_type,
+    const char *payload,
+    dd_http_client_header request_type_header
 ) {
   const char *lang_name = "unknown";
   const char *lang_version = "unknown";
@@ -227,20 +302,17 @@ bool telemetry_client_send_metric_multi(
     sdk_version = language_sdk_version();
   }
 
-  char content[TELEMETRY_BODY_BUF_SIZE];
+  char content[TELEMETRY_BODY_BUF_SIZE] = {0};
   int content_len = mjson_snprintf(
       content, sizeof(content),
       "{\n"
       "    \"api_version\": \"" API_VERSION
       "\",\n"
-      "    \"request_type\": \"generate-metrics\",\n"
+      "    \"request_type\": %Q,\n"
       "    \"seq_id\": 1,\n"
       "    \"runtime_id\": %Q,\n"
       "    \"tracer_time\": %ld,\n"
-      "    \"payload\": {\n"
-      "        \"namespace\": \"tracers\",\n"
-      "        \"series\": %M\n"
-      "    },\n"
+      "    \"payload\": %s,\n"
       "    \"application\": {\n"
       "        \"service_name\": \"unknown\",\n"
       "        \"tracer_version\": %Q,\n"
@@ -257,10 +329,10 @@ bool telemetry_client_send_metric_multi(
       "        \"os_version\": %Q\n"
       "    }\n"
       "}\n",
-      get_runtime_id(), time(NULL), mjson_metrics_printer, MJSON_CTX(client, metrics), sdk_version,
-      lang_name, lang_version, platform_hostname(), platform_architecture_str(),
-      platform_kernel_name(), platform_kernel_release(), platform_kernel_version(),
-      platform_os_name(), platform_os_version()
+      request_type, get_runtime_id(), time(NULL), payload, sdk_version, lang_name, lang_version,
+      platform_hostname(), platform_architecture_str(), platform_kernel_name(),
+      platform_kernel_release(), platform_kernel_version(), platform_os_name(),
+      platform_os_version()
   );
 
   dd_http_client_request request = {
@@ -275,7 +347,7 @@ bool telemetry_client_send_metric_multi(
     goto error_cleanup;
   }
 
-  if (!http_client_headers_add(&request, generate_metrics_request_type_header)) {
+  if (!http_client_headers_add(&request, request_type_header)) {
     goto error_cleanup;
   }
 
@@ -310,6 +382,46 @@ bool telemetry_client_send_metric_multi(
 error_cleanup:
   http_client_request_release(&request);
   return false;
+}
+
+bool telemetry_client_send_metric(telemetry_client_t *client, dd_telemetry_client_metric metric) {
+  dd_telemetry_client_metric *metrics[] = {&metric, NULL};
+  return telemetry_client_send_metric_multi(client, metrics);
+}
+
+bool telemetry_client_send_metric_multi(
+    telemetry_client_t *client,
+    dd_telemetry_client_metric *metrics[]
+) {
+  char payload[TELEMETRY_PAYLOAD_BUF_SIZE] = {0};
+  mjson_snprintf(
+      payload, sizeof(payload),
+      "{\n"
+      "        \"namespace\": \"tracers\",\n"
+      "        \"series\": %M\n"
+      "    }",
+      mjson_metrics_printer, MJSON_CTX(client, metrics)
+  );
+
+  return send_request(client, "generate-metrics", payload, generate_metrics_request_type_header);
+}
+
+bool telemetry_client_send_log(telemetry_client_t *client, dd_telemetry_client_log log) {
+  dd_telemetry_client_log *logs[] = {&log, NULL};
+  return telemetry_client_send_log_multi(client, logs);
+}
+
+bool telemetry_client_send_log_multi(telemetry_client_t *client, dd_telemetry_client_log *logs[]) {
+  char payload[TELEMETRY_PAYLOAD_BUF_SIZE] = {0};
+  mjson_snprintf(
+      payload, sizeof(payload),
+      "{\n"
+      "        \"logs\": %M\n"
+      "    }",
+      mjson_logs_printer, MJSON_CTX(client, logs)
+  );
+
+  return send_request(client, "logs", payload, logs_request_type_header);
 }
 
 void telemetry_client_release(telemetry_client_t *client) {

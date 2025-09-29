@@ -27,6 +27,16 @@ typedef struct {
   bool common;
 } dd_telemetry_client_metric;
 
+typedef struct {
+  const char *message;
+  const char *level;
+  uint32_t count;
+  const char *stack_trace;
+  const char **tags;  // NULL terminated array of tags
+  bool is_sensitive;
+  bool is_crash;
+} dd_telemetry_client_log;
+
 bool telemetry_client_initialize(telemetry_client_t *client);
 void telemetry_client_release(telemetry_client_t *client);
 
@@ -35,3 +45,6 @@ bool telemetry_client_send_metric_multi(
     telemetry_client_t *client,
     dd_telemetry_client_metric *metrics[]
 );
+
+bool telemetry_client_send_log(telemetry_client_t *client, dd_telemetry_client_log log);
+bool telemetry_client_send_log_multi(telemetry_client_t *client, dd_telemetry_client_log *logs[]);

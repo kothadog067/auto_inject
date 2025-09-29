@@ -6,6 +6,7 @@
 
 #include <stdbool.h>
 #include <stdlib.h>
+#include <mjson.h>
 
 #include "dd/telemetry_client.h"
 #include "dd/inject.h"
@@ -217,9 +218,7 @@ UTEST_F(telemetry_client, with_entity_id_and_external_env) {
   http_client_release(client.http_client);
 }
 
-UTEST_F(telemetry_client, multi) {
-  SUPRESS_UNUSED_WARNING();
-
+UTEST(telemetry, multi_metrics) {
   runtime_id_init();
   http_server_run_thread(HTTP_SERVER_PORT);
 
@@ -376,5 +375,186 @@ UTEST_F(telemetry_client, metadata) {
         "}\n";
 
   EXPECT_STRMATCH(expected_format, http_server_get_last_request());
+  http_client_release(client.http_client);
+}
+
+UTEST(telemetry, single_log) {
+  runtime_id_init();
+  http_server_run_thread(HTTP_SERVER_PORT);
+
+  telemetry_client_t client = {0};
+  client.http_client = http_client_new("http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
+
+  set_language(&python_operations, "3.10.0");
+  set_sdk_version("1.2.3-foobar");
+
+  dd_telemetry_client_log log = {
+    .message = "test",
+    .level = "INFO",
+    .count = 1,
+    .stack_trace = NULL,
+    .is_sensitive = false,
+    .is_crash = false
+  };
+  telemetry_client_send_log(&client, log);
+
+  http_server_stop_thread();
+
+  const char *expected_format =
+      "POST /telemetry/proxy/api/v2/apmtelemetry HTTP/1.1\r\n"
+      "Host: 127.0.0.1:" TOSTRING(
+          HTTP_SERVER_PORT
+      ) "\r\n"
+        "Accept: */*\r\n"
+        "Content-Type: application/json\r\n"
+        "DD-Telemetry-Request-Type: logs\r\n"
+        "Content-Length: %d\r\n"
+        "\r\n"
+        "{\n"
+        "    \"api_version\": \"v2\",\n"
+        "    \"request_type\": \"logs\",\n"
+        "    \"seq_id\": 1,\n"
+        "    \"runtime_id\": \"%s\",\n"
+        "    \"tracer_time\": %d,\n"
+        "    \"payload\": {\n"
+        "        \"logs\": [\n"
+        "            {\n"
+        "                \"message\": \"test\",\n"
+        "                \"level\": \"INFO\",\n"
+        "                \"count\": 1,\n"
+        "                \"stack_trace\": \"\",\n"
+        "                \"tags\": \"\",\n"
+        "                \"is_sensitive\": false,\n"
+        "                \"is_crash\": false\n"
+        "            }\n"
+        "        ]\n"
+        "    },\n"
+        "    \"application\": {\n"
+        "        \"service_name\": \"unknown\",\n"
+        "        \"tracer_version\": \"1.2.3-foobar\",\n"
+        "        \"language_name\": \"python\",\n"
+        "        \"language_version\": \"3.10.0\"\n"
+        "    },\n"
+        "    \"host\": {\n"
+        "        \"hostname\": \"%s\",\n"
+        "        \"architecture\": \"%s\",\n"
+        "        \"kernel_name\": \"%s\",\n"
+        "        \"kernel_release\": \"%s\",\n"
+        "        \"kernel_version\": \"%s\",\n"
+        "        \"os\": \"Alpine Linux\",\n"
+        "        \"os_version\": \"3.%s\"\n"
+        "    }\n"
+        "}\n";
+
+  const char *full_request = http_server_get_last_request();
+  EXPECT_STRMATCH(expected_format, full_request);
+
+  char *body = strstr(full_request, "\r\n\r\n");
+  const char *p;
+  int n;
+  EXPECT_TRUE(mjson_find(body + 4, (int)strlen(body + 4), "$.payload", &p, &n) == MJSON_TOK_OBJECT);
+  http_client_release(client.http_client);
+}
+
+UTEST(telemetry, multi_logs) {
+  runtime_id_init();
+  http_server_run_thread(HTTP_SERVER_PORT);
+
+  telemetry_client_t client = {0};
+  client.http_client = http_client_new("http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
+
+  set_language(&python_operations, "3.10.0");
+  set_sdk_version("1.2.3-foobar");
+
+  client.base_tags[0] = "global_foo:bar";
+  const char *tags[] = {"tag1:bim", "tag2:bam", NULL};
+
+  dd_telemetry_client_log log1 = {
+    .message = "test",
+    .level = "INFO",
+    .count = 1,
+    .stack_trace = NULL,
+    .tags = NULL,
+    .is_sensitive = false,
+    .is_crash = false
+  };
+  dd_telemetry_client_log log2 = {
+    .message = "test2",
+    .level = "ERROR",
+    .count = 2,
+    .stack_trace = "foo,bar",
+    .tags = tags,
+    .is_sensitive = true,
+    .is_crash = true
+  };
+
+  dd_telemetry_client_log *logs[] = {&log1, &log2, NULL};
+
+  telemetry_client_send_log_multi(&client, logs);
+
+  http_server_stop_thread();
+
+  const char *expected_format =
+      "POST /telemetry/proxy/api/v2/apmtelemetry HTTP/1.1\r\n"
+      "Host: 127.0.0.1:" TOSTRING(
+          HTTP_SERVER_PORT
+      ) "\r\n"
+        "Accept: */*\r\n"
+        "Content-Type: application/json\r\n"
+        "DD-Telemetry-Request-Type: logs\r\n"
+        "Content-Length: %d\r\n"
+        "\r\n"
+        "{\n"
+        "    \"api_version\": \"v2\",\n"
+        "    \"request_type\": \"logs\",\n"
+        "    \"seq_id\": 1,\n"
+        "    \"runtime_id\": \"%s\",\n"
+        "    \"tracer_time\": %d,\n"
+        "    \"payload\": {\n"
+        "        \"logs\": [\n"
+        "            {\n"
+        "                \"message\": \"test\",\n"
+        "                \"level\": \"INFO\",\n"
+        "                \"count\": 1,\n"
+        "                \"stack_trace\": \"\",\n"
+        "                \"tags\": \"global_foo:bar\",\n"
+        "                \"is_sensitive\": false,\n"
+        "                \"is_crash\": false\n"
+        "            },\n"
+        "            {\n"
+        "                \"message\": \"test2\",\n"
+        "                \"level\": \"ERROR\",\n"
+        "                \"count\": 2,\n"
+        "                \"stack_trace\": \"foo,bar\",\n"
+        "                \"tags\": \"global_foo:bar,tag1:bim,tag2:bam\",\n"
+        "                \"is_sensitive\": true,\n"
+        "                \"is_crash\": true\n"
+        "            }\n"
+        "        ]\n"
+        "    },\n"
+        "    \"application\": {\n"
+        "        \"service_name\": \"unknown\",\n"
+        "        \"tracer_version\": \"1.2.3-foobar\",\n"
+        "        \"language_name\": \"python\",\n"
+        "        \"language_version\": \"3.10.0\"\n"
+        "    },\n"
+        "    \"host\": {\n"
+        "        \"hostname\": \"%s\",\n"
+        "        \"architecture\": \"%s\",\n"
+        "        \"kernel_name\": \"%s\",\n"
+        "        \"kernel_release\": \"%s\",\n"
+        "        \"kernel_version\": \"%s\",\n"
+        "        \"os\": \"Alpine Linux\",\n"
+        "        \"os_version\": \"3.%s\"\n"
+        "    }\n"
+        "}\n";
+
+  const char *full_request = http_server_get_last_request();
+  EXPECT_STRMATCH(expected_format, full_request);
+
+  char *body = strstr(full_request, "\r\n\r\n");
+  const char *p;
+  int n;
+  EXPECT_TRUE(mjson_find(body + 4, (int)strlen(body + 4), "$.payload", &p, &n) == MJSON_TOK_OBJECT);
   http_client_release(client.http_client);
 }
