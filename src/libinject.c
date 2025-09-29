@@ -118,6 +118,6 @@ static void __attribute__((constructor)) init_datadog(void) {
 
 cleanup:
   // Cleanup cannot be done in a lib destructor because it's not always called
-  telemetry_client_release();
+  telemetry_release();
   crashtracker_uninstall();
 }
