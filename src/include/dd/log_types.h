@@ -2,7 +2,8 @@
 
 #include <stdbool.h>
 #include <stddef.h>
-#include <syslog.h>
+
+#include <dd/os_compat.h>
 
 // add a new log level to support unknown/or no logging
 #define LOG_NONE LOG_EMERG

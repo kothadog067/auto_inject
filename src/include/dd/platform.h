@@ -5,7 +5,6 @@
 
 #include <limits.h>
 #include <stdbool.h>
-#include <unistd.h>
 
 /**
  * @brief get the kernel name.

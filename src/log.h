@@ -1,6 +1,13 @@
 #pragma once
 
+#include <inttypes.h>
 #include <stdio.h>
+#ifdef _WIN32
+#include <dd/os_compat.h>
+#include <windows.h>
+#else
+#include <unistd.h>
+#endif
 
 /**
  * @brief Emit a log message to the syslog.
@@ -11,10 +18,14 @@
  * @param fmt The format string for the log message.
  * @param ... The arguments for the format string.
  */
+#ifdef _WIN32
+#define __LOG_EMIT_SYSLOG(level, fmt, ...)
+#else
 #define __LOG_EMIT_SYSLOG(level, fmt, ...)                                                         \
   do {                                                                                             \
     syslog(level, fmt, ##__VA_ARGS__);                                                             \
   } while (0)
+#endif
 
 /**
  * @brief Emits a log message to the specified stream.
@@ -34,8 +45,8 @@
 #define __LOG_EMIT_STREAM(stream, level, file, line, fmt, ...)                                     \
   do {                                                                                             \
     fprintf(                                                                                       \
-        stream, "<%s>%lu %s %s[%d]: [%s:%d] ", log_level_to_string(level), time(NULL),             \
-        platform_hostname(), config_log_syslog_ident(), getpid(), file, line                       \
+        stream, "<%s>%" PRIdMAX " %s %s[%d]: [%s:%d] ", log_level_to_string(level),                \
+        (intmax_t)time(NULL), platform_hostname(), config_log_syslog_ident(), getpid(), file, line \
     );                                                                                             \
     fprintf(stream, fmt __VA_OPT__(, )##__VA_ARGS__);                                              \
     fputc('\n', stream);                                                                           \
