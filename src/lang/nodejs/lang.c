@@ -227,7 +227,12 @@ void nodejs_inject(void) {
   );
 
   if (!package_path) {
-    DD_LOG_INFO("NodeJS package path not found");
+    DD_LOG_INFO("node.js package path not found");
+    goto nodejs_inject_end;
+  }
+
+  if (nodejs_inject_ignore()) {
+    DD_LOG_INFO("node.js injection ignored due to existing dd-trace dependency");
     goto nodejs_inject_end;
   }
 
