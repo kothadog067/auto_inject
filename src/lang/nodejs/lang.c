@@ -98,6 +98,7 @@ bool use_esm(void) {
   return false;
 }
 
+// check if the node.js version supports the --import or --loader option
 const node_operations_support *opts_support(void) {
   semver_t lang_version;
   if (nodejs_get_version(&lang_version)) {

@@ -35,16 +35,15 @@ UTEST_F_SETUP(lang_nodejs) {
   SUPRESS_UNUSED_WARNING();
   platform_init();
 
-  // create test directory structure once for all tests
-  char *node_modules_path = malloc(strlen(TESTS_TEMP_DIR) + strlen("node_modules") + 2);
-  sprintf(node_modules_path, "%s/node_modules", TESTS_TEMP_DIR);
+  // create test directory structure once for all tests (using stack allocation)
+  char node_modules_path[PATH_MAX];
+  snprintf(node_modules_path, sizeof(node_modules_path), "%s/node_modules", TESTS_TEMP_DIR);
 
-  char *dd_trace_path = malloc(strlen(TESTS_TEMP_DIR) + strlen("node_modules/dd-trace") + 2);
-  sprintf(dd_trace_path, "%s/node_modules/dd-trace", TESTS_TEMP_DIR);
+  char dd_trace_path[PATH_MAX];
+  snprintf(dd_trace_path, sizeof(dd_trace_path), "%s/node_modules/dd-trace", TESTS_TEMP_DIR);
 
   // create node_modules directory (ignore EEXIST error)
   int result1 = mkdir(node_modules_path, 0700);
-
   if (result1 != 0 && errno != EEXIST) {
     DD_LOG_ERROR("failed to create node_modules directory: %s", node_modules_path);
   }
@@ -52,17 +51,15 @@ UTEST_F_SETUP(lang_nodejs) {
   // create dd-trace directory (ignore EEXIST error)
   int result2 = mkdir(dd_trace_path, 0700);
   if (result2 != 0 && errno != EEXIST) {
-    // Log error but don't fail setup - let individual tests handle it
     DD_LOG_ERROR("failed to create dd-trace directory: %s", dd_trace_path);
   }
 
   // create test files that Node.js injection might need
-  char *init_js_path = malloc(strlen(TESTS_TEMP_DIR) + strlen("node_modules/dd-trace/init.js") + 2);
-  sprintf(init_js_path, "%s/node_modules/dd-trace/init.js", TESTS_TEMP_DIR);
+  char init_js_path[PATH_MAX];
+  snprintf(init_js_path, sizeof(init_js_path), "%s/node_modules/dd-trace/init.js", TESTS_TEMP_DIR);
 
-  char *initialize_mjs_path =
-      malloc(strlen(TESTS_TEMP_DIR) + strlen("node_modules/dd-trace/initialize.mjs") + 2);
-  sprintf(initialize_mjs_path, "%s/node_modules/dd-trace/initialize.mjs", TESTS_TEMP_DIR);
+  char initialize_mjs_path[PATH_MAX];
+  snprintf(initialize_mjs_path, sizeof(initialize_mjs_path), "%s/node_modules/dd-trace/initialize.mjs", TESTS_TEMP_DIR);
 
   // create init.js file (for --require)
   FILE *init_js = fopen(init_js_path, "w");
@@ -77,12 +74,6 @@ UTEST_F_SETUP(lang_nodejs) {
     fprintf(initialize_mjs, "// Test initialize.mjs file for Node.js ESM injection\n");
     fclose(initialize_mjs);
   }
-
-  // free allocated memory
-  free(node_modules_path);
-  free(dd_trace_path);
-  free(init_js_path);
-  free(initialize_mjs_path);
 }
 
 UTEST_F_TEARDOWN(lang_nodejs) {
@@ -107,13 +98,9 @@ UTEST_F(lang_nodejs, inject_envs_import) {
 
   ASSERT_EQ(envs_count(envs), (size_t)1);
 
-  char *expected_node_options = malloc(
-      strlen("--import ") + strlen(TESTS_TEMP_DIR) +
-      strlen("node_modules/dd-trace/initialize.mjs") + 2
-  );
-  sprintf(
-      expected_node_options, "--import %s/node_modules/dd-trace/initialize.mjs", TESTS_TEMP_DIR
-  );
+  char expected_node_options[PATH_MAX];
+  snprintf(expected_node_options, sizeof(expected_node_options), 
+           "--import %s/node_modules/dd-trace/initialize.mjs", TESTS_TEMP_DIR);
 
   struct {
     const char *name;
@@ -122,8 +109,6 @@ UTEST_F(lang_nodejs, inject_envs_import) {
 
   EXPECT_STREQ(envs_expected.name, envs->name);
   EXPECT_STREQ(envs_expected.value, envs->value);
-
-  free(expected_node_options);
 }
 
 UTEST_F(lang_nodejs, inject_envs_loader) {
@@ -143,13 +128,9 @@ UTEST_F(lang_nodejs, inject_envs_loader) {
 
   ASSERT_EQ(envs_count(envs), (size_t)1);
 
-  char *expected_node_options = malloc(
-      strlen("--loader ") + strlen(TESTS_TEMP_DIR) +
-      strlen("node_modules/dd-trace/initialize.mjs") + 2
-  );
-  sprintf(
-      expected_node_options, "--loader %s/node_modules/dd-trace/initialize.mjs", TESTS_TEMP_DIR
-  );
+  char expected_node_options[PATH_MAX];
+  snprintf(expected_node_options, sizeof(expected_node_options), 
+           "--loader %s/node_modules/dd-trace/initialize.mjs", TESTS_TEMP_DIR);
 
   struct {
     const char *name;
@@ -158,8 +139,6 @@ UTEST_F(lang_nodejs, inject_envs_loader) {
 
   EXPECT_STREQ(envs_expected.name, envs->name);
   EXPECT_STREQ(envs_expected.value, envs->value);
-
-  free(expected_node_options);
 }
 
 UTEST_F(lang_nodejs, inject_envs_require) {
@@ -179,10 +158,9 @@ UTEST_F(lang_nodejs, inject_envs_require) {
 
   ASSERT_EQ(envs_count(envs), (size_t)1);
 
-  char *expected_node_options = malloc(
-      strlen("--require ") + strlen(TESTS_TEMP_DIR) + strlen("node_modules/dd-trace/init.js") + 2
-  );
-  sprintf(expected_node_options, "--require %s/node_modules/dd-trace/init.js", TESTS_TEMP_DIR);
+  char expected_node_options[PATH_MAX];
+  snprintf(expected_node_options, sizeof(expected_node_options), 
+           "--require %s/node_modules/dd-trace/init.js", TESTS_TEMP_DIR);
 
   struct {
     const char *name;
@@ -191,6 +169,4 @@ UTEST_F(lang_nodejs, inject_envs_require) {
 
   EXPECT_STREQ(envs_expected.name, envs->name);
   EXPECT_STREQ(envs_expected.value, envs->value);
-
-  free(expected_node_options);
 }
