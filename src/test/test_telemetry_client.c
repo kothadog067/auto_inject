@@ -5,13 +5,12 @@
 
 #include <stdbool.h>
 
-#include "dd/http_client.h"
+#include "dd/telemetry_client.h"
 #include "dd/inject.h"
 #include "dd/runtime_id.h"
 #include "dd/telemetry.h"
 #include "dd/version.h"
 
-#include "../telemetry.h"
 #include "../lang/python/python.h"
 
 #include "utils/expect_strmatch.h"
@@ -27,19 +26,19 @@ UTEST(telemetry, counter) {
   http_server_run_thread(HTTP_SERVER_PORT);
 
   telemetry_client_t client = {0};
-  assert(telemetry_client_initialize(&client, NULL, NULL));
+  telemetry_client_configure(&client, NULL, NULL);
   client.http_client = http_client_new("http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
 
   client.base_tags[0] = "global_foo:bar";
 
-  dd_telemetry_metric_point telemetry_point = {.timestamp = 1744364680, .value = 1};
+  dd_telemetry_client_metric_point telemetry_point = {.timestamp = 1744364680, .value = 1};
   const char *tags[] = {"tag1:bim", "tag2:bam", NULL};
-  bool res = telemetry_client_send(
+  bool res = telemetry_client_send_metric(
       &client,
-      (dd_telemetry_metric){.name = "my_counter_metric",
+      (dd_telemetry_client_metric){.name = "my_counter_metric",
                             .type = METRIC_TYPE_COUNTER,
                             .common = true,
-                            .points = (const dd_telemetry_metric_point *[]){&telemetry_point, NULL},
+                            .points = (const dd_telemetry_client_metric_point *[]){&telemetry_point, NULL},
                             .tags = tags}
   );
   ASSERT_TRUE(res);
@@ -99,19 +98,19 @@ UTEST(telemetry, distribution) {
   http_server_run_thread(HTTP_SERVER_PORT);
 
   telemetry_client_t client = {0};
-  assert(telemetry_client_initialize(&client, NULL, NULL));
+  telemetry_client_configure(&client, NULL, NULL);
   client.http_client = http_client_new("http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
 
   client.base_tags[0] = "global_foo:bar";
 
-  dd_telemetry_metric_point telemetry_point = {.timestamp = 1744364680, .value = 6.42};
+  dd_telemetry_client_metric_point telemetry_point = {.timestamp = 1744364680, .value = 6.42};
   const char *tags[] = {"tag1:bim", "tag2:bam", NULL};
-  bool res = telemetry_client_send(
+  bool res = telemetry_client_send_metric(
       &client,
-      (dd_telemetry_metric){.name = "my_distribution_metric",
+      (dd_telemetry_client_metric){.name = "my_distribution_metric",
                             .type = METRIC_TYPE_DISTRIBUTION,
                             .common = true,
-                            .points = (const dd_telemetry_metric_point *[]){&telemetry_point, NULL},
+                            .points = (const dd_telemetry_client_metric_point *[]){&telemetry_point, NULL},
                             .tags = tags}
   );
   ASSERT_TRUE(res);
@@ -172,11 +171,11 @@ UTEST(telemetry, with_entity_id_and_external_env) {
 
   telemetry_client_t client = {0};
 
-  assert(telemetry_client_initialize(&client, "test", "1234567890"));
+  telemetry_client_configure(&client, "test", "1234567890");
 
   client.http_client = http_client_new("http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
 
-  telemetry_client_send(&client, (dd_telemetry_metric){});
+  telemetry_client_send_metric(&client, (dd_telemetry_client_metric){});
 
   http_server_stop_thread();
 
@@ -202,36 +201,36 @@ UTEST(telemetry, multi) {
   http_server_run_thread(HTTP_SERVER_PORT);
 
   telemetry_client_t client = {0};
-  assert(telemetry_client_initialize(&client, NULL, NULL));
+  telemetry_client_configure(&client, NULL, NULL);
   client.http_client = http_client_new("http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
 
   client.base_tags[0] = "global_foo:bar";
 
-  dd_telemetry_metric_point telemetry_point1 = {.timestamp = 1744364680, .value = 1};
+  dd_telemetry_client_metric_point telemetry_point1 = {.timestamp = 1744364680, .value = 1};
   const char *tags1[] = {"tag1:bim", "tag2:bam", NULL};
-  dd_telemetry_metric metric1 = {
+  dd_telemetry_client_metric metric1 = {
       .name = "my_counter_metric",
       .type = METRIC_TYPE_COUNTER,
       .common = true,
-      .points = (const dd_telemetry_metric_point *[]){&telemetry_point1, NULL},
+      .points = (const dd_telemetry_client_metric_point *[]){&telemetry_point1, NULL},
       .tags = tags1
   };
 
-  dd_telemetry_metric_point telemetry_point2_1 = {.timestamp = 1744364777, .value = 2};
-  dd_telemetry_metric_point telemetry_point2_2 = {.timestamp = 1744364778, .value = 3};
+  dd_telemetry_client_metric_point telemetry_point2_1 = {.timestamp = 1744364777, .value = 2};
+  dd_telemetry_client_metric_point telemetry_point2_2 = {.timestamp = 1744364778, .value = 3};
   const char *tags2[] = {"tag2:bim", "tag2:bam", NULL};
-  dd_telemetry_metric metric2 = {
+  dd_telemetry_client_metric metric2 = {
       .name = "my_distribution_metric",
       .type = METRIC_TYPE_DISTRIBUTION,
       .common = true,
       .points =
-          (const dd_telemetry_metric_point *[]){&telemetry_point2_1, &telemetry_point2_2, NULL},
+          (const dd_telemetry_client_metric_point *[]){&telemetry_point2_1, &telemetry_point2_2, NULL},
       .tags = tags2
   };
 
-  dd_telemetry_metric *metrics[] = {&metric1, &metric2, NULL};
+  dd_telemetry_client_metric *metrics[] = {&metric1, &metric2, NULL};
 
-  bool res = telemetry_client_send_multi(&client, metrics);
+  bool res = telemetry_client_send_metric_multi(&client, metrics);
   ASSERT_TRUE(res);
 
   http_server_stop_thread();
@@ -297,14 +296,14 @@ UTEST(telemetry, metadata) {
 
   telemetry_client_t client = {0};
 
-  assert(telemetry_client_initialize(&client, NULL, NULL));
+  telemetry_client_configure(&client, NULL, NULL);
 
   client.http_client = http_client_new("http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
 
   set_language(&python_operations, "3.10.0");
   set_sdk_version("1.2.3-foobar");
 
-  telemetry_client_send(&client, (dd_telemetry_metric){});
+  telemetry_client_send_metric(&client, (dd_telemetry_client_metric){});
 
   http_server_stop_thread();
 
