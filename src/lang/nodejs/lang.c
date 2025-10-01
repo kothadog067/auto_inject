@@ -123,13 +123,11 @@ bool nodejs_inject_ignore() {
   char cwd[PATH_MAX];
 
   if (getcwd(cwd, sizeof(cwd)) == NULL) {
-    DD_LOG_DEBUG("failed to get current working directory, assuming injection should happen");
     return false;
   }
 
   for (;;) {
     if (strcmp(cwd, "/") == 0) {
-      DD_LOG_DEBUG("checked root directory; no package.json with dd-trace found");
       return false;
     }
 
@@ -138,12 +136,9 @@ bool nodejs_inject_ignore() {
 
     if (n >= 0 && n < (int)sizeof(candidate)) {
       if (access(candidate, F_OK) == 0) {
-        DD_LOG_DEBUG("found package.json at %s", candidate);
-  
         // Found package.json, now check for dd-trace
         FILE *f = fopen(candidate, "r");
         if (f == NULL) {
-          DD_LOG_DEBUG("error opening package.json at %s", candidate);
           return false;
         }
         
@@ -168,6 +163,7 @@ bool nodejs_inject_ignore() {
     }    
   }
 
+  DD_LOG_DEBUG("no package.json with dd-trace found, continuing injection");
   return false;
 }
 
@@ -196,7 +192,6 @@ env_t *nodejs_inject_envs(arena_t *arena, const char *package_path) {
 
   // fallback to --require
   if (support == NULL) {
-    DD_LOG_DEBUG("support is NULL, falling back to --require");
     support = &fallback_node_options_support;
     js_location = arena_str_concat(arena, package_path, support->path, NULL);
   }
