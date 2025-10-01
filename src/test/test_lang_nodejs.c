@@ -200,3 +200,27 @@ UTEST_F(lang_nodejs, inject_envs_v15_0_0) {
     ASSERT_STREQ(tests[i].env_expected.value, envs->value);
   }
 }
+
+UTEST_F(lang_nodejs, ignore) {
+  SUPRESS_UNUSED_WARNING();
+
+  // change the working directory to the test directory
+  chdir(TESTS_TEMP_DIR);
+
+  // no package.json, so injection should not be ignored
+  ASSERT_FALSE(nodejs_inject_ignore());
+
+  // create package.json with dd-trace dependency
+  char *package_json_path = malloc(strlen(TESTS_TEMP_DIR) + strlen("package.json") + 2);
+  sprintf(package_json_path, "%s/package.json", TESTS_TEMP_DIR);
+
+  FILE *package_json = fopen(package_json_path, "w");
+  fprintf(package_json, "{\"dependencies\": {\"dd-trace\": \"^4.20.0\"}}");
+  fclose(package_json);
+
+  ASSERT_TRUE(nodejs_inject_ignore());
+
+  int status = remove(package_json_path);
+  ASSERT_EQ(status, 0);
+  free(package_json_path);
+}
