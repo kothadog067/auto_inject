@@ -61,7 +61,6 @@ int nodejs_match(void) {
 int nodejs_get_version(semver_t *node_version_out) {
   const napi_node_version *node_version;
   if (!nodejs_match()) {
-    DD_LOG_DEBUG("nodejs_match is false");
     return 0;
   }
 
@@ -90,6 +89,10 @@ int nodejs_get_version_string(char *out, size_t out_max_len) {
 // check if ESM mode is enabled
 bool use_esm(void) {
   char *esm = getenv("DD_NODEJS_EXPERIMENTAL_ESM");
+
+  if (esm == NULL) {
+    return false;
+  }
 
   if (strcmp(esm, "1") == 0 || strcmp(esm, "true") == 0) {
     return true;
@@ -125,6 +128,11 @@ bool nodejs_inject_ignore() {
   }
 
   for (;;) {
+    if (strcmp(cwd, "/") == 0) {
+      DD_LOG_DEBUG("checked root directory; no package.json with dd-trace found");
+      return false;
+    }
+
     char candidate[PATH_MAX] = {0};
     int n = snprintf(candidate, sizeof(candidate), "%s/package.json", cwd);
 
@@ -149,15 +157,7 @@ bool nodejs_inject_ignore() {
         }
       
         fclose(f);
-        DD_LOG_DEBUG("no dd-trace dependency found in %s, continuing search", candidate);
-      } else {
-        DD_LOG_DEBUG("package.json not found at %s, searching parent directory", candidate);
       }
-    }
-
-    if (strcmp(cwd, "/") == 0) {
-      DD_LOG_DEBUG("checked root; no package.json found");
-      return false;
     }
 
     char *slash = strrchr(cwd, '/');
@@ -167,6 +167,8 @@ bool nodejs_inject_ignore() {
       *slash = '\0'; // parent of "/x/y" is "/x"
     }    
   }
+
+  return false;
 }
 
 env_t *nodejs_inject_envs(arena_t *arena, const char *package_path) {
@@ -174,11 +176,10 @@ env_t *nodejs_inject_envs(arena_t *arena, const char *package_path) {
     return NULL;
   }
 
-  const node_operations_support *support;
+  const node_operations_support *support = NULL;
   const char *js_location;
 
   if (use_esm()) {
-    DD_LOG_DEBUG("using ESM mode");
     support = opts_support();
 
     if (support != NULL) {
@@ -195,9 +196,9 @@ env_t *nodejs_inject_envs(arena_t *arena, const char *package_path) {
 
   // fallback to --require
   if (support == NULL) {
+    DD_LOG_DEBUG("support is NULL, falling back to --require");
     support = &fallback_node_options_support;
     js_location = arena_str_concat(arena, package_path, support->path, NULL);
-    DD_LOG_DEBUG("Using init.js path: %s", js_location);
   }
 
   const char *prev_env_value = getenv(ENV_NODE_OPTIONS);
@@ -226,7 +227,7 @@ void nodejs_inject(void) {
 
   char package_path_buf[PATH_MAX] = {0};
   char *package_path = language_package_path(
-      package_path_buf, "datadog-apm-library-js", "version", (const char *[]){"nodejs", NULL}
+      package_path_buf, "datadog-apm-library-js", "version", (const char *[]){"js", NULL}
   );
 
   if (!package_path) {
