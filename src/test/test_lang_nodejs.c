@@ -36,7 +36,7 @@ UTEST_F_SETUP(lang_nodejs) {
   SUPRESS_UNUSED_WARNING();
   platform_init();
 
-  // create test directory structure once for all tests (using stack allocation)
+  // create test directory structure once for all tests
   char node_modules_path[PATH_MAX];
   snprintf(node_modules_path, sizeof(node_modules_path), "%s/node_modules", TESTS_TEMP_DIR);
 
@@ -64,17 +64,13 @@ UTEST_F_SETUP(lang_nodejs) {
 
   // create init.js file (for --require)
   FILE *init_js = fopen(init_js_path, "w");
-  if (init_js) {
-    fprintf(init_js, "// Test init.js file for Node.js injection\n");
-    fclose(init_js);
-  }
+  ASSERT_NE((intptr_t)init_js, (intptr_t)NULL);
+  fclose(init_js);
 
   // create initialize.mjs file (for --import/--loader)
   FILE *initialize_mjs = fopen(initialize_mjs_path, "w");
-  if (initialize_mjs) {
-    fprintf(initialize_mjs, "// Test initialize.mjs file for Node.js ESM injection\n");
-    fclose(initialize_mjs);
-  }
+  ASSERT_NE((intptr_t)initialize_mjs, (intptr_t)NULL);
+  fclose(initialize_mjs);
 }
 
 UTEST_F_TEARDOWN(lang_nodejs) {

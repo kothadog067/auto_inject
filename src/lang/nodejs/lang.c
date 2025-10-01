@@ -205,7 +205,6 @@ env_t *nodejs_inject_envs(arena_t *arena, const char *package_path) {
     new_env_value = arena_str_concat(arena, support->key, " ", js_location, NULL);
   }
 
-  // add an environment variable to the list envs
   env_t *envs = NULL;
   if (!envs_add(&envs, arena, ENV_NODE_OPTIONS, new_env_value)) {
     DD_LOG_ERROR("failed to set NODE_OPTIONS for Node.js");
