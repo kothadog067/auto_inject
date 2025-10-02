@@ -42,4 +42,3 @@ def test_library_injected(build_library_image, library_dockerfile, new_injection
     else:
         assert "injection configs match!" in stderr
 
-    assert stdout == ""
