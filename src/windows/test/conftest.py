@@ -8,10 +8,10 @@ TEST_ROOT = os.path.dirname(os.path.realpath(__file__))
 
 def pytest_addoption(parser):
     parser.addoption(
-        "--dll-path",
+        "--datadog-path",
         action="store",
         default=None,
-        help="Path to windows DLL",
+        help="Path of Datadog tools and injector",
         required=True,
     )
 
@@ -45,15 +45,13 @@ class _DockerImage:
 
 @pytest.fixture
 def dll_path(request):
-    dd_dir = request.config.getoption("--dll-path")
+    dd_dir = request.config.getoption("--datadog-path")
     return os.path.join(dd_dir, 'bin', 'dd-inject.dll')
 
 
 @pytest.fixture
 def ctx(request):
-    #img = docker_build(tag = "win-it", dockerfile = os.path.join(TEST_ROOT, "Dockerfile"), context = TEST_ROOT)
-    dll = request.config.getoption("--dll-path")
-
+    dll = request.config.getoption("--datadog-path")
     volumes = [f"{dll}:C:\\datadog"]
-    img = DockerImage(image="win-it", default_detach=False, default_volumes=volumes)
+    img = docker_build(tag = "win-it", dockerfile = os.path.join(TEST_ROOT, "Dockerfile"), context = TEST_ROOT, default_detach=False, default_volumes=volumes)
     return _DockerImage(img)

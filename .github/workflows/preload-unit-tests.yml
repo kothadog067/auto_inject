@@ -77,6 +77,15 @@ jobs:
       - uses: actions/checkout@f43a0e5ff2bd294095638e18286ca9a3d1956744 # v3.6.0
         with:
           repository: "DataDog/auto_inject"
+      - name: Install Dependency Manager (scoop)
+        run: |
+          Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+          Invoke-RestMethod -Uri https://get.scoop.sh | Invoke-Expression
+          Join-Path (Resolve-Path ~).Path "scoop\shims" >> $Env:GITHUB_PATH
+      - name: Install Dependencies
+        run: |
+          scoop install main/python
+          python -m pip install pefile pytest
       - name: Setup MSVC
         uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
         with:
@@ -85,7 +94,9 @@ jobs:
         run: cmake -B build --preset msvc-ci . 
         working-directory: src/windows
       - name: Build
-        run: cmake --build build -j
+        run: |
+          cmake --build build -j
+          cmake --install build --prefix=dist
         working-directory: src/windows
-      - name: Smoke tests
-        run: pytest -m smoke -m windows --dll-path src/windows/build/dd-inject.dll src/windows/test
+      - name: Integration tests
+        run: pytest -m windows --datadog-path ${pwd}/src/windows/dist src/windows/test
