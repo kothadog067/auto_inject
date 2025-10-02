@@ -99,4 +99,4 @@ jobs:
           cmake --install build --prefix=dist
         working-directory: src/windows
       - name: Integration tests
-        run: pytest -m windows --datadog-path ${pwd}/src/windows/dist src/windows/test
+        run: python -m pytest -m windows --datadog-path ${pwd}/src/windows/dist src/windows/test
