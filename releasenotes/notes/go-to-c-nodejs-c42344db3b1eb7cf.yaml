@@ -1,0 +1,3 @@
+other:
+  - |
+    Migrated Node.js injection logic from Go to C.
