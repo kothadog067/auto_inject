@@ -87,3 +87,5 @@ jobs:
       - name: Build
         run: cmake --build build -j
         working-directory: src/windows
+      - name: Smoke tests
+        run: pytest -m smoke -m windows --dll-path src/windows/build/dd-inject.dll src/windows/test
