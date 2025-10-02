@@ -3,15 +3,19 @@ import re
 DATADOG_INSTALLER_UBUNTU = """
 RUN apt-get update
 RUN apt-get install -y curl
-RUN DD_APM_INSTRUMENTATION_ENABLED=host DD_INSTALLER=true DD_NO_AGENT_INSTALL=true bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script_agent7.sh)"
-RUN ln -s /opt/datadog-packages/tmp/installer /usr/bin/datadog-installer
+# DD_APM_INSTRUMENTATION_LIBRARIES='none' is a trick to install no library, it's done later in tests
+RUN DD_APM_INSTRUMENTATION_ENABLED=host DD_APM_INSTRUMENTATION_LIBRARIES='none' DD_NO_AGENT_INSTALL=true bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script_agent7.sh)"
+RUN ln -s /opt/datadog-packages/run/datadog-installer-ssi /usr/bin/datadog-installer
+RUN datadog-installer remove datadog-apm-inject # We don't want to install the injector, it's done later in tests
 """
 
 DATADOG_INSTALLER_FEDORA = """
 RUN yum update -y
 RUN yum install -y curl
-RUN DD_APM_INSTRUMENTATION_ENABLED=host DD_INSTALLER=true DD_NO_AGENT_INSTALL=true bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script_agent7.sh)"
-RUN ln -s /opt/datadog-packages/tmp/installer /usr/bin/datadog-installer
+# DD_APM_INSTRUMENTATION_LIBRARIES='none' is a trick to install no library, it's done later in tests
+RUN DD_APM_INSTRUMENTATION_ENABLED=host DD_APM_INSTRUMENTATION_LIBRARIES='none' DD_NO_AGENT_INSTALL=true bash -c "$(curl -L https://s3.amazonaws.com/dd-agent/scripts/install_script_agent7.sh)"
+RUN ln -s /opt/datadog-packages/run/datadog-installer-ssi /usr/bin/datadog-installer
+RUN datadog-installer remove datadog-apm-inject # We don't want to install the injector, it's done later in tests
 """
 
 DOTNET_PRINT_ENV_BUILD = """
