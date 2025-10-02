@@ -21,6 +21,7 @@ int start_process_with_dll(char *cmdline, char *dll) {
   si.cb = sizeof(si);
 
   printf("Starting: `%s`\n", cmdline);
+  fflush(stdout);
 
   const char *dlls[] = {dll};
   if (!DetourCreateProcessWithDllsA(
