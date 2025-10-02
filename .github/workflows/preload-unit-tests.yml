@@ -87,7 +87,7 @@ jobs:
         with:
           arch: ${{ matrix.arch }}
       - name: Configure
-        run: cmake -B build --preset msvc-ci . 
+        run: cmake -B build --preset msvc . 
         working-directory: src/windows
       - name: Build
         run: |

@@ -21,7 +21,7 @@
       }
     },
     {
-      "name": "windows",
+      "name": "msvc",
       "displayName": "Windows",
       "inherits": "msvc-base"
     },
