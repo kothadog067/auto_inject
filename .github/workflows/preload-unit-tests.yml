@@ -82,10 +82,6 @@ jobs:
           Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
           Invoke-RestMethod -Uri https://get.scoop.sh | Invoke-Expression
           Join-Path (Resolve-Path ~).Path "scoop\shims" >> $Env:GITHUB_PATH
-      - name: Install Dependencies
-        run: |
-          scoop install main/python
-          python -m pip install pefile pytest
       - name: Setup MSVC
         uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
         with:
@@ -99,4 +95,7 @@ jobs:
           cmake --install build --prefix=dist
         working-directory: src/windows
       - name: Integration tests
-        run: python -m pytest -m windows --datadog-path ${pwd}/src/windows/dist src/windows/test
+        run: |
+          scoop install main/python
+          python -m pip install pefile pytest
+          python -m pytest -m windows --datadog-path ${pwd}/src/windows/dist src/windows/test
