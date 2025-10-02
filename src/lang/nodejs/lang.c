@@ -141,7 +141,7 @@ bool nodejs_inject_ignore() {
         if (f == NULL) {
           return false;
         }
-        
+
         char buffer[4096];
         while (fgets(buffer, sizeof(buffer), f) != NULL) {
           if (strstr(buffer, "\"dd-trace\"") != NULL) {
@@ -150,17 +150,17 @@ bool nodejs_inject_ignore() {
             return true;
           }
         }
-      
+
         fclose(f);
       }
     }
 
     char *slash = strrchr(cwd, '/');
     if (slash == cwd) {
-      cwd[1] = '\0'; // parent of "/x" is "/"
+      cwd[1] = '\0';  // parent of "/x" is "/"
     } else {
-      *slash = '\0'; // parent of "/x/y" is "/x"
-    }    
+      *slash = '\0';  // parent of "/x/y" is "/x"
+    }
   }
 
   DD_LOG_DEBUG("no package.json with dd-trace found, continuing injection");
