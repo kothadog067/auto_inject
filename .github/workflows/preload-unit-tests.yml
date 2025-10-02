@@ -65,7 +65,7 @@ jobs:
         run: make test-c
   libinject-windows:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -98,4 +98,4 @@ jobs:
         run: |
           scoop install main/python
           python -m pip install pefile pytest
-          python -m pytest -m windows --datadog-path ${pwd}/src/windows/dist src/windows/test
+          python -m pytest -s -m windows --datadog-path ${pwd}/src/windows/dist src/windows/test
