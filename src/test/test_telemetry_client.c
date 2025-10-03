@@ -1,9 +1,11 @@
+#define _GNU_SOURCE
 #include <assert.h>
 
 #include "test.h"
 #include "utils.h"
 
 #include <stdbool.h>
+#include <stdlib.h>
 
 #include "dd/telemetry_client.h"
 #include "dd/inject.h"
@@ -21,12 +23,27 @@
 #define STRINGIFY(x) #x
 #define TOSTRING(x) STRINGIFY(x)
 
-UTEST(telemetry, counter) {
+struct telemetry_client {
+  char c;
+};
+
+UTEST_F_SETUP(telemetry_client) {
+  SUPRESS_UNUSED_WARNING();
+}
+
+UTEST_F_TEARDOWN(telemetry_client) {
+  SUPRESS_UNUSED_WARNING();
+  unsetenv("DD_EXTERNAL_ENV");
+  unsetenv("DD_ENTITY_ID");
+}
+
+UTEST_F(telemetry_client, counter) {
+  SUPRESS_UNUSED_WARNING();
+
   runtime_id_init();
   http_server_run_thread(HTTP_SERVER_PORT);
 
   telemetry_client_t client = {0};
-  telemetry_client_configure(&client, NULL, NULL);
   client.http_client = http_client_new("http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
 
   client.base_tags[0] = "global_foo:bar";
@@ -93,12 +110,13 @@ UTEST(telemetry, counter) {
   EXPECT_STRMATCH(expected_format, http_server_get_last_request());
 }
 
-UTEST(telemetry, distribution) {
+UTEST_F(telemetry_client, distribution) {
+  SUPRESS_UNUSED_WARNING();
+
   runtime_id_init();
   http_server_run_thread(HTTP_SERVER_PORT);
 
   telemetry_client_t client = {0};
-  telemetry_client_configure(&client, NULL, NULL);
   client.http_client = http_client_new("http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
 
   client.base_tags[0] = "global_foo:bar";
@@ -165,13 +183,16 @@ UTEST(telemetry, distribution) {
   EXPECT_STRMATCH(expected_format, http_server_get_last_request());
 }
 
-UTEST(telemetry, with_entity_id_and_external_env) {
+UTEST_F(telemetry_client, with_entity_id_and_external_env) {
+  SUPRESS_UNUSED_WARNING();
+
   runtime_id_init();
   http_server_run_thread(HTTP_SERVER_PORT);
 
   telemetry_client_t client = {0};
 
-  telemetry_client_configure(&client, "test", "1234567890");
+  setenv("DD_EXTERNAL_ENV", "test", 1);
+  setenv("DD_ENTITY_ID", "1234567890", 1);
 
   client.http_client = http_client_new("http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
 
@@ -196,12 +217,13 @@ UTEST(telemetry, with_entity_id_and_external_env) {
   EXPECT_STRMATCH(expected_format, http_server_get_last_request());
 }
 
-UTEST(telemetry, multi) {
+UTEST_F(telemetry_client, multi) {
+  SUPRESS_UNUSED_WARNING();
+
   runtime_id_init();
   http_server_run_thread(HTTP_SERVER_PORT);
 
   telemetry_client_t client = {0};
-  telemetry_client_configure(&client, NULL, NULL);
   client.http_client = http_client_new("http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
 
   client.base_tags[0] = "global_foo:bar";
@@ -290,13 +312,13 @@ UTEST(telemetry, multi) {
   EXPECT_STRMATCH(expected_format, http_server_get_last_request());
 }
 
-UTEST(telemetry, metadata) {
+UTEST_F(telemetry_client, metadata) {
+  SUPRESS_UNUSED_WARNING();
+
   runtime_id_init();
   http_server_run_thread(HTTP_SERVER_PORT);
 
   telemetry_client_t client = {0};
-
-  telemetry_client_configure(&client, NULL, NULL);
 
   client.http_client = http_client_new("http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
 

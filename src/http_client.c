@@ -132,7 +132,7 @@ bool http_client_headers_add(dd_http_client_request *request, dd_http_client_hea
   return true;
 }
 
-void http_client_headers_release(dd_http_client_request *request) {
+void http_client_request_release(dd_http_client_request *request) {
   if (request->headers) {
     curl_slist_free_all(request->headers);
     request->headers = NULL;

@@ -26,7 +26,7 @@ typedef struct http_client_t dd_http_client;
 
 bool http_client_headers_add(dd_http_client_request *req, dd_http_client_header header);
 
-void http_client_headers_release(dd_http_client_request *request);
+void http_client_request_release(dd_http_client_request *request);
 
 dd_http_client *http_client_new(const char *base_url, long connect_timeout_ms, long timeout_ms);
 

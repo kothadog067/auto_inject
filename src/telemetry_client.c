@@ -106,18 +106,7 @@ static dd_http_client_header generate_metrics_request_type_header = {
     .value = "generate-metrics",
 };
 
-void telemetry_client_configure(
-    telemetry_client_t *client,
-    const char *dd_external_env,
-    const char *dd_entity_id
-) {
-  client->dd_external_env = dd_external_env;
-  client->dd_entity_id = dd_entity_id;
-}
-
 bool telemetry_client_initialize(telemetry_client_t *client) {
-  telemetry_client_configure(client, getenv(EXTERNAL_ENV_ENV_VAR), getenv(ENTITY_ID_ENV_VAR));
-
   dd_http_client *http_client = initialize_http_client();
   if (!http_client) {
     DD_LOG_WARNING("failed to initialize telemetry HTTP client");
@@ -283,37 +272,39 @@ bool telemetry_client_send_metric_multi(
   };
 
   if (!http_client_headers_add(&request, json_content_type_header)) {
-    return false;
+    goto error_cleanup;
   }
 
   if (!http_client_headers_add(&request, generate_metrics_request_type_header)) {
-    return false;
+    goto error_cleanup;
   }
 
-  if (client->dd_entity_id) {
+  const char *dd_entity_id = getenv(ENTITY_ID_ENV_VAR);
+  if (dd_entity_id) {
     dd_http_client_header header = {
         .key = ENTITY_ID_HEADER,
-        .value = client->dd_entity_id,
+        .value = dd_entity_id,
     };
     if (!http_client_headers_add(&request, header)) {
-      return false;
+      goto error_cleanup;
     }
   }
 
-  if (client->dd_external_env) {
+  const char *dd_external_env = getenv(EXTERNAL_ENV_ENV_VAR);
+  if (dd_external_env) {
     dd_http_client_header header = {
         .key = EXTERNAL_ENV_HEADER,
-        .value = client->dd_external_env,
+        .value = dd_external_env,
     };
     if (!http_client_headers_add(&request, header)) {
-      return false;
+      goto error_cleanup;
     }
   }
 
   dd_http_client_response response = {0};
 
   result res = http_client_send(client->http_client, &request, &response);
-  http_client_headers_release(&request);
+  http_client_request_release(&request);
 
   if (is_error(res)) {
     DD_LOG_WARNING("unable to send the HTTP telemetry request: %s", res.msg);
@@ -326,10 +317,15 @@ bool telemetry_client_send_metric_multi(
   }
 
   return true;
+
+error_cleanup:
+  http_client_request_release(&request);
+  return false;
 }
 
 void telemetry_client_release(telemetry_client_t *client) {
   if (client->http_client) {
     http_client_release(client->http_client);
+    client->http_client = NULL;
   }
 }

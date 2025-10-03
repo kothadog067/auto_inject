@@ -1,0 +1,4 @@
+---
+fixes:
+  - |
+    Fix potential dangling pointer issue in the C telemetry client.

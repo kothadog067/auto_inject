@@ -7,9 +7,6 @@
 typedef struct {
   dd_http_client *http_client;
   const char *base_tags[MAX_BASE_TAGS];  // NULL terminated array of base tags
-
-  const char *dd_external_env;
-  const char *dd_entity_id;
 } telemetry_client_t;
 
 typedef enum {
@@ -31,11 +28,6 @@ typedef struct {
 } dd_telemetry_client_metric;
 
 bool telemetry_client_initialize(telemetry_client_t *client);
-void telemetry_client_configure(
-    telemetry_client_t *client,
-    const char *dd_external_env,
-    const char *dd_entity_id
-);
 void telemetry_client_release(telemetry_client_t *client);
 
 bool telemetry_client_send_metric(telemetry_client_t *client, dd_telemetry_client_metric metric);
