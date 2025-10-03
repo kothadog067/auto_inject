@@ -68,10 +68,8 @@ UTEST_F_TEARDOWN(lang_nodejs) {
   unsetenv("DD_NODEJS_EXPERIMENTAL_ESM");
 }
 
-void set_config(log_level level, log_sink sinks);
 UTEST_F(lang_nodejs, inject_envs_v20_6_0) {
   SUPRESS_UNUSED_WARNING();
-  set_config(LOG_DEBUG, LOG_SINK_STDOUT);
 
   // Set specific Node.js version for this test
   mock_node_version.major = 20;
@@ -110,7 +108,6 @@ UTEST_F(lang_nodejs, inject_envs_v20_6_0) {
   for (size_t i = 0; i < sizeof(tests) / sizeof(tests[0]); i++) {
     if (i == 2) {
       // create initialize.mjs file (for --import/--loader) for test case 2
-      DD_LOG_DEBUG("creating initialize.mjs file: %s", initialize_mjs_path);
       FILE *initialize_mjs = fopen(initialize_mjs_path, "w");
       ASSERT_NE((intptr_t)initialize_mjs, (intptr_t)NULL);
       fclose(initialize_mjs);
@@ -172,7 +169,6 @@ UTEST_F(lang_nodejs, inject_envs_v20_0_0) {
   for (size_t i = 0; i < sizeof(tests) / sizeof(tests[0]); i++) {
     if (i == 2) {
       // create initialize.mjs file (for --import/--loader) for test case 2
-      DD_LOG_DEBUG("creating initialize.mjs file: %s", initialize_mjs_path);
       FILE *initialize_mjs = fopen(initialize_mjs_path, "w");
       ASSERT_NE((intptr_t)initialize_mjs, (intptr_t)NULL);
       fclose(initialize_mjs);
