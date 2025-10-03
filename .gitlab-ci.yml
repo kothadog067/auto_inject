@@ -140,7 +140,7 @@ integration-test:
   variables:
     # Configure the loopback volume where the Docker daemon storage.
     # https://datadoghq.atlassian.net/wiki/spaces/K8S/pages/2874901299/How+to+use+Micro+VMs#GBI-DinD
-    DOCKER_LOOPBACK_SIZE: "50G"
+    DOCKER_LOOPBACK_SIZE: "60G"
     DOCKER_LOOPBACK_PATH: ""
   script:
     - apt update 1> /dev/null && apt install -y python3 python3-pip python3-venv 1> /dev/null
