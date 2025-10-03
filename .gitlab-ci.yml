@@ -118,6 +118,7 @@ create-arch-specific-lib-injection-image:
       --tag ${INTERNAL_K8S_REGISTRY_BASE}/${LIB_INJECTION_NAME}:glci${CI_PIPELINE_ID}-${ARCH}
       --tag ${INTERNAL_K8S_REGISTRY_BASE}/${LIB_INJECTION_NAME}:glci${CI_PIPELINE_ID}-g${CI_COMMIT_SHA}-${ARCH}
       --platform $DOCKER_PLATFORM
+      --annotation "manifest,manifest-descriptor:target=prod"
       --push
       --file ./packaging/lib-init.Dockerfile
       --build-arg INJECT_VERSION="${INJECT_VERSION}"
