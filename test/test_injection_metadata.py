@@ -43,5 +43,5 @@ def test_injection_metadata(
 
     # ensure our headers are correct
     for r in test_agent.raw_telemetry():
-        assert ["Datadog-Entity-Id"] not in r["headers"]
+        assert "Datadog-Entity-Id" not in r["headers"]
         assert r["headers"]["Datadog-External-Env"] == "external-env"
