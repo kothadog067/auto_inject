@@ -1,0 +1,8 @@
+---
+fixes:
+  - |
+    Stop propagating ``DD_ENTITY_ID`` as header ``Datadog-Entity-ID``. This short circuited
+    Origin Detection in the telemetry forwarder. We should be able to rely on ``DD_EXTERNAL_ENV``
+    for the functionality.
+
+

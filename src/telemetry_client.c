@@ -24,8 +24,6 @@
 
 #define EXTERNAL_ENV_ENV_VAR "DD_EXTERNAL_ENV"
 #define EXTERNAL_ENV_HEADER "Datadog-External-Env"
-#define ENTITY_ID_ENV_VAR "DD_ENTITY_ID"
-#define ENTITY_ID_HEADER "Datadog-Entity-ID"
 
 #define TELEMETRY_CLIENT_CONNECT_TIMEOUT_MS 1000
 #define TELEMETRY_CLIENT_TIMEOUT_MS 1000
@@ -277,17 +275,6 @@ bool telemetry_client_send_metric_multi(
 
   if (!http_client_headers_add(&request, generate_metrics_request_type_header)) {
     goto error_cleanup;
-  }
-
-  const char *dd_entity_id = getenv(ENTITY_ID_ENV_VAR);
-  if (dd_entity_id) {
-    dd_http_client_header header = {
-        .key = ENTITY_ID_HEADER,
-        .value = dd_entity_id,
-    };
-    if (!http_client_headers_add(&request, header)) {
-      goto error_cleanup;
-    }
   }
 
   const char *dd_external_env = getenv(EXTERNAL_ENV_ENV_VAR);

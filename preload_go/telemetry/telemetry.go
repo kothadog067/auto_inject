@@ -38,9 +38,6 @@ func NewDefaultClient(logger *zap.Logger) Client {
 // in a containerized environment).
 func originDetectionHeaders() map[string]string {
 	headers := map[string]string{}
-	if val, ok := os.LookupEnv("DD_ENTITY_ID"); ok {
-		headers["Datadog-Entity-ID"] = val
-	}
 	if val, ok := os.LookupEnv("DD_EXTERNAL_ENV"); ok {
 		headers["Datadog-External-Env"] = val
 	}
