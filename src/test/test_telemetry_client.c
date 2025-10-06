@@ -34,7 +34,6 @@ UTEST_F_SETUP(telemetry_client) {
 UTEST_F_TEARDOWN(telemetry_client) {
   SUPRESS_UNUSED_WARNING();
   unsetenv("DD_EXTERNAL_ENV");
-  unsetenv("DD_ENTITY_ID");
 }
 
 UTEST_F(telemetry_client, counter) {
@@ -192,7 +191,6 @@ UTEST_F(telemetry_client, with_entity_id_and_external_env) {
   telemetry_client_t client = {0};
 
   setenv("DD_EXTERNAL_ENV", "test", 1);
-  setenv("DD_ENTITY_ID", "1234567890", 1);
 
   client.http_client = http_client_new("http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
 
@@ -208,7 +206,6 @@ UTEST_F(telemetry_client, with_entity_id_and_external_env) {
         "Accept: */*\r\n"
         "Content-Type: application/json\r\n"
         "DD-Telemetry-Request-Type: generate-metrics\r\n"
-        "Datadog-Entity-ID: 1234567890\r\n"
         "Datadog-External-Env: test\r\n"
         "Content-Length: %d\r\n"
         "\r\n"
