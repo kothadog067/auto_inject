@@ -1,4 +1,7 @@
 include:
+  - local: .adms/npm/gitlab.yaml
+  - local: .adms/go/gitlab.yaml
+  - local: .adms/python/gitlab.yaml
   - local: ".gitlab/one-pipeline.locked.yml"
 
 variables:
@@ -123,7 +126,6 @@ create-arch-specific-lib-injection-image:
       --file ./packaging/lib-init.Dockerfile
       --build-arg INJECT_VERSION="${INJECT_VERSION}"
       scripts/lib-injection
-
 # Disable the deploy to reliability env job as it's unrelated to the injector
 deploy_to_reliability_env:
   rules:

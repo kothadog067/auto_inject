@@ -2,3 +2,5 @@
 # This repo is owned by team-injection-platform.
 
 * @DataDog/injection-platform
+
+/.adms/ @DataDog/dependency-management
