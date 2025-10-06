@@ -1,9 +1,7 @@
 import base64
 import hashlib
-import shutil
 import socket
 import subprocess
-import uuid
 
 import pytest
 
@@ -56,7 +54,7 @@ def apm_socket_docker_volume(apm_socket_uds_dir):
 
 
 @pytest.fixture(scope="session")
-def _test_agent(docker_network, testagent_port, apm_socket_docker_volume):
+def _test_agent(testagent_port, apm_socket_docker_volume):
     """
     Run a test agent for the duration of the test session.
 
@@ -72,7 +70,7 @@ def _test_agent(docker_network, testagent_port, apm_socket_docker_volume):
         },
         volumes=[apm_socket_docker_volume],
         ports={testagent_port: testagent_port},
-        network=docker_network,
+        network="bridge",
     )
 
     c = docker_run(**docker_args, detach=True)
@@ -132,7 +130,6 @@ RUN make
 def build_inject_image(
     build_inject,
     tmp_path_factory,
-    docker_network,
     apm_socket_uds_dir,
     build_print_env,
     _test_agent,
@@ -182,25 +179,12 @@ RUN echo "/opt/datadog/apm/inject/launcher.preload.so" >> /etc/ld.so.preload
                 dockerfile_path,
                 ".",
                 default_volumes=[f"{apm_socket_uds_dir}:/var/run/datadog/"],
-                default_network=docker_network,
+                default_network="bridge",
                 default_detach=False,
             )
         )
 
     yield _build_wrapper_inject_image
-
-
-@pytest.fixture(scope="session")
-def docker_network_name():
-    return f"ddinject-{str(uuid.uuid4())[0:8]}"
-
-
-@pytest.fixture(scope="session")
-def docker_network(docker_network_name):
-    docker = shutil.which("docker")
-    subprocess.run([docker, "network", "create", docker_network_name], check=True)
-    yield docker_network_name
-    subprocess.run([docker, "network", "rm", docker_network_name], check=True)
 
 
 @pytest.fixture(scope="session")
