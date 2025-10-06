@@ -193,17 +193,10 @@ env_t *nodejs_inject_envs(arena_t *arena, const char *package_path) {
     js_location = arena_str_concat(arena, package_path, support->path, NULL);
   }
 
-  const char *prev_env_value = getenv(ENV_NODE_OPTIONS);
-  const char *new_env_value;
-  if (prev_env_value && strlen(prev_env_value) > 0) {
-    new_env_value =
-        arena_str_concat(arena, prev_env_value, " ", support->key, " ", js_location, NULL);
-  } else {
-    new_env_value = arena_str_concat(arena, support->key, " ", js_location, NULL);
-  }
+  const char *injected_value = arena_str_concat(arena, support->key, " ", js_location, NULL);
 
   env_t *envs = NULL;
-  if (!envs_add(&envs, arena, ENV_NODE_OPTIONS, new_env_value)) {
+  if (!envs_merge(&envs, arena, ENV_NODE_OPTIONS, injected_value, " ", ENV_APPEND, 0)) {
     DD_LOG_ERROR("failed to set NODE_OPTIONS for Node.js");
     return NULL;
   }
