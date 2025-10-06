@@ -2,10 +2,10 @@
 #define _GNU_SOURCE
 #include <dd/arena_str.h>
 #include <dd/log.h>
+#include <libgen.h>
 #include <limits.h>
 #include <string.h>
 #include <unistd.h>
-#include <libgen.h>
 
 #include "consts.h"
 #include "nodejs.h"
@@ -128,7 +128,6 @@ bool nodejs_inject_ignore() {
   }
 
   for (;;) {
-
     char candidate[PATH_MAX] = {0};
     int n = snprintf(candidate, sizeof(candidate), "%s/package.json", cwd);
 
