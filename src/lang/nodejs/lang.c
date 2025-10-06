@@ -5,6 +5,7 @@
 #include <limits.h>
 #include <string.h>
 #include <unistd.h>
+#include <libgen.h>
 
 #include "consts.h"
 #include "nodejs.h"
@@ -127,9 +128,6 @@ bool nodejs_inject_ignore() {
   }
 
   for (;;) {
-    if (strcmp(cwd, "/") == 0) {
-      return false;
-    }
 
     char candidate[PATH_MAX] = {0};
     int n = snprintf(candidate, sizeof(candidate), "%s/package.json", cwd);
@@ -155,12 +153,12 @@ bool nodejs_inject_ignore() {
       }
     }
 
-    char *slash = strrchr(cwd, '/');
-    if (slash == cwd) {
-      cwd[1] = '\0';  // parent of "/x" is "/"
-    } else {
-      *slash = '\0';  // parent of "/x/y" is "/x"
+    if (strcmp(cwd, "/") == 0) {
+      return false;
     }
+
+    char *dir = dirname(cwd);
+    strcpy(cwd, dir);
   }
 
   DD_LOG_DEBUG("no package.json with dd-trace found, continuing injection");
