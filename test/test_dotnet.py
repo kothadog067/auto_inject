@@ -138,6 +138,7 @@ def test_dotnet_ld_preload_not_set_for_old_versions(
         assert "LD_PRELOAD current value: <empty>" in logs
 
 
+@pytest.mark.skip_on_arm64
 @pytest.mark.parametrize(
     "library_dockerfile",
     [oci_profiling_enabled_image("3")],

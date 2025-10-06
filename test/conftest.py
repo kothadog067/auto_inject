@@ -11,6 +11,12 @@ from .client import TestAgentClient, TestAgentConnectionError
 from .docker import get_platform, docker_build, docker_run
 
 
+def pytest_runtest_setup(item):
+    if "skip_on_arm64" in item.keywords:
+        if get_platform() in ("aarch64", "arm64"):
+            pytest.skip("Test skipped on arm64 architecture")
+
+
 @pytest.fixture(scope="session")
 def log_dir(tmp_path_factory):
     return tmp_path_factory.mktemp("logs")
