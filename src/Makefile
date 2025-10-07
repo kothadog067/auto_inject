@@ -76,6 +76,7 @@ CFLAGS += \
 	-Wparentheses \
 	-Wsign-conversion \
 	-Wenum-conversion \
+	-Wstrict-prototypes \
 	-Wvla \
 	-I$(CURDIR)/include/
 
