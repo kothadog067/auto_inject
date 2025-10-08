@@ -7,6 +7,8 @@
 #include <string.h>
 #include <unistd.h>
 
+#include <dd/crashtracker.h>
+
 #include "consts.h"
 #include "nodejs.h"
 
@@ -49,6 +51,8 @@ const node_operations_support module_supported_with_loader_node_support = {
  * @return int true/false if the symbol was resolved by the linker/loader
  */
 int nodejs_match(void) {
+  DD_STAGE(NODEJS_MATCH);
+
   return napi_get_node_version ? 1 : 0;
 }
 
@@ -77,6 +81,8 @@ int nodejs_get_version(semver_t *node_version_out) {
 }
 
 int nodejs_get_version_string(char *out, size_t out_max_len) {
+  DD_STAGE(NODEJS_GET_VERSION_STRING);
+
   semver_t node_version;
 
   if (out_max_len < 1 || !out || !nodejs_get_version(&node_version)) {

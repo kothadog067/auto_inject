@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include <dd/attrs.h>
+#include <dd/crashtracker.h>
 #include <dd/languages.h>
 #include <dd/platform.h>
 #include <dd/version.h>
@@ -189,6 +190,7 @@ const char *platform_os_version() {
 }
 
 bool platform_init() {
+  DD_STAGE(PLATFORM_INIT);
   memset(&plat, 0, sizeof(plat));
   set_hostname();
   detect_libc();

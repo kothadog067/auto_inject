@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 #include <limits.h>
 
+#include <dd/crashtracker.h>
 #include <dd/log.h>
 #include <dd/proc_pid_maps.h>
 #include <dd/process.h>
@@ -43,6 +44,8 @@ static result process_populate_main_exec_path() {
 }
 
 void process_init() {
+  DD_STAGE(PROCESS_INIT);
+
   environ_bkp = environ;
   process_populate_main_exec_path();
 }

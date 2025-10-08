@@ -9,6 +9,7 @@
 #include <dd/arena.h>
 #include <dd/arena_str.h>
 #include <dd/attrs.h>
+#include <dd/crashtracker.h>
 #include <dd/envs_injector.h>
 #include <dd/languages.h>
 #include <dd/log.h>
@@ -36,10 +37,14 @@ EXTERN_WEAK void *zend_ce_stringable;
 EXTERN_WEAK const char *apr_version_string();
 
 int php_match(void) {
+  DD_STAGE(PHP_MATCH);
+
   return (zend_startup_module || apr_version_string) ? 1 : 0;
 }
 
 int php_get_version_string(char *out, size_t out_max_len) {
+  DD_STAGE(PHP_GET_VERSION_STRING);
+
   if (&zend_ce_stringable) {
     strncpy_safer(out, "8", out_max_len);
   } else if (zend_get_call_trampoline_func) {
@@ -133,6 +138,8 @@ env_t *php_inject_envs(arena_t *arena, const char *package_path) {
 }
 
 void php_inject() {
+  DD_STAGE(PHP_INJECT);
+
   uint8_t envs_buffer[ENVS_ARENA_SIZE] = {0};
   arena_t envs_arena = arena_new(envs_buffer, sizeof(envs_buffer));
   env_t *envs = NULL;

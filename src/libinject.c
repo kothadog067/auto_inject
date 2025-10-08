@@ -51,6 +51,8 @@
 #include <dd/telemetry.h>
 
 static bool injection_enabled() {
+  DD_STAGE(INJECTION_ENABLED);
+
   if (!config_is_enabled()) {
     DD_LOG_DEBUG("disabled flag set, not injecting");
     return false;
@@ -73,6 +75,8 @@ static bool injection_enabled() {
 }
 
 static bool injection_safe() {
+  DD_STAGE(INJECTION_SAFE);
+
   if (strstr(process_main_exec_path(), "/ksh9")) {
     DD_LOG_WARNING("unsafe executable 'ksh' detected, aborting");
     return false;
@@ -82,6 +86,7 @@ static bool injection_safe() {
 }
 
 static void __attribute__((constructor)) init_datadog(void) {
+  DD_STAGE(START);
   config_init();
   log_init();
   crashtracker_init();
@@ -120,4 +125,5 @@ cleanup:
   // Cleanup cannot be done in a lib destructor because it's not always called
   telemetry_release();
   crashtracker_uninstall();
+  DD_STAGE(END);
 }

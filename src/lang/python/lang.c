@@ -9,6 +9,7 @@
 
 #include <dd/arena.h>
 #include <dd/arena_str.h>
+#include <dd/crashtracker.h>
 #include <dd/languages.h>
 #include <dd/log.h>
 #include <dd/process.h>
@@ -51,6 +52,8 @@ EXTERN_WEAK const char *Py_GetVersion();
  * 'unique[ish]' to python
  */
 int python_match(void) {
+  DD_STAGE(PYTHON_MATCH);
+
   return (&Py_Version || Py_GetVersion) ? 1 : 0;
 }
 
@@ -88,6 +91,8 @@ int python_get_version(semver_t *python_version_out) {
 }
 
 int python_get_version_string(char *out, size_t out_max_len) {
+  DD_STAGE(PYTHON_GET_VERSION_STRING);
+
   semver_t python_version;
 
   if (out_max_len < 1 || !out || !python_get_version(&python_version)) {
@@ -141,6 +146,8 @@ env_t *python_inject_envs(arena_t *arena, const char *package_path) {
 }
 
 void python_inject() {
+  DD_STAGE(PYTHON_INJECT);
+
   uint8_t envs_buffer[ENVS_ARENA_SIZE] = {0};
   arena_t envs_arena = arena_new(envs_buffer, sizeof(envs_buffer));
   env_t *envs = NULL;

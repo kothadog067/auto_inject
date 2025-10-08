@@ -2,10 +2,12 @@
 #include <fcntl.h>
 #include <sched.h>
 #include <signal.h>
+#include <stdarg.h>
 #include <stdbool.h>
 #include <sys/wait.h>
 
 #include <dd/configuration.h>
+#include <dd/crashtracker.h>
 #include <dd/inject.h>
 #include <dd/log.h>
 #include <dd/runtime_id.h>
@@ -27,6 +29,15 @@ static char receiver_stack[STACK_SIZE];
 
 static bool handlers_enabled = false;
 static struct sigaction orig_handlers[_NSIG] = {0};
+
+#define DEFINE_STRING(name, str) str,
+static const char *dd_stage_names[] = {DD_STAGE_LIST(DEFINE_STRING)};
+
+static dd_stage stage = DD_STAGE_UNINITIALIZED;
+
+static const char *stage_name() {
+  return dd_stage_names[stage];
+}
 
 // Exec the crash receiver process
 static int crash_receiver_main(void *arg) {
@@ -53,7 +64,12 @@ static int crash_receiver_main(void *arg) {
 
   char *path = (char *)PROCESS_PATH;
   char *args[] = {
-      path, (char *)CRASH_RECEIVER_PROCESS_CMD, (char *)sig_str, (char *)get_runtime_id(), NULL,
+      path,
+      (char *)CRASH_RECEIVER_PROCESS_CMD,
+      (char *)sig_str,
+      (char *)get_runtime_id(),
+      (char *)stage_name(),
+      NULL,
   };
 
   execv(path, args);
@@ -198,6 +214,8 @@ static void uninstall_crash_handler(int sig) {
 }
 
 void crashtracker_init() {
+  DD_STAGE(CRASH_TRACKER_INIT);
+
   if (!config_is_crashtracker_enabled()) {
     DD_LOG_INFO("crash tracker is disabled, skipping");
     return;
@@ -218,6 +236,8 @@ void crashtracker_init() {
 }
 
 void crashtracker_uninstall() {
+  DD_STAGE(CRASH_TRACKER_UNINSTALL);
+
   if (!handlers_enabled) {
     DD_LOG_INFO("crash tracker is not installed, skipping uninstall");
     return;
@@ -229,4 +249,8 @@ void crashtracker_uninstall() {
 
   handlers_enabled = false;
   DD_LOG_INFO("crash tracker uninstalled");
+}
+
+void crashtracker_set_stage(dd_stage new_stage) {
+  stage = new_stage;
 }

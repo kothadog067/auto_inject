@@ -14,12 +14,13 @@ import (
 )
 
 func HandleCrashReceiver(logger *zap.Logger, tc telemetry.Client, args []string) error {
-	if len(args) < 4 {
+	if len(args) < 5 {
 		return fmt.Errorf("crash receiver called with not enough arguments")
 	}
 
 	sigName := args[2]
 	runtimeID := args[3]
+	stage := args[4]
 
 	// Convert the signal number to a signal name
 	if signalNum, err := strconv.Atoi(sigName); err == nil {
@@ -38,7 +39,7 @@ func HandleCrashReceiver(logger *zap.Logger, tc telemetry.Client, args []string)
 	}
 
 	// 'inject.crash' metric
-	tc.Incr(ti, telemetry.Inc("inject.crash", "signal:"+sigName))
+	tc.Incr(ti, telemetry.Inc("inject.crash", "signal:"+sigName, "stage:"+stage))
 
 	// InjectionMetadata is used for troubleshooting
 	im := metadata.NewInjectionMetadata(int32(os.Getppid()))

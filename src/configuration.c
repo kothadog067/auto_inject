@@ -2,6 +2,7 @@
 #define _GNU_SOURCE
 #include "configuration.h"
 #include <dd/configuration.h>
+#include <dd/crashtracker.h>
 #include <dd/log_types.h>
 #include <dd/os_compat.h>
 #include <stdbool.h>
@@ -46,6 +47,8 @@ config cfg = {
 config cfg;
 
 void config_init() {
+  DD_STAGE(CONFIG_INIT);
+
   set_is_enabled();
   set_telemetry_is_enabled();
   set_log_level();

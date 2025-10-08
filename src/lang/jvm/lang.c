@@ -2,6 +2,7 @@
 #include "jvm.h"
 
 #include <dd/arena_str.h>
+#include <dd/crashtracker.h>
 #include <dd/log.h>
 #include <dd/process.h>
 #include <dd/telemetry.h>
@@ -27,6 +28,8 @@ const char *tool_option_envs[] = {
 };
 
 int jvm_match() {
+  DD_STAGE(JVM_MATCH);
+
   return JLI_Launch ? 1 : 0;
 }
 
@@ -35,6 +38,8 @@ int jvm_get_version(UNUSED semver_t *jvm_version_out) {
 }
 
 int jvm_get_version_string(UNUSED char *out, UNUSED size_t out_max_len) {
+  DD_STAGE(JVM_GET_VERSION_STRING);
+
   return jvm_match();
 }
 
@@ -155,6 +160,8 @@ env_t *jvm_inject_envs(arena_t *arena, const char *package_path) {
 }
 
 void jvm_inject() {
+  DD_STAGE(JVM_INJECT);
+
   uint8_t envs_buffer[ENVS_ARENA_SIZE] = {0};
   arena_t envs_arena = arena_new(envs_buffer, sizeof(envs_buffer));
   env_t *envs = NULL;

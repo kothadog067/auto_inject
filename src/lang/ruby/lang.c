@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <dd/crashtracker.h>
 #include <dd/languages.h>
 
 #include "ruby.h"
@@ -21,6 +22,8 @@ int ruby_semver(semver_t *out) {
 }
 
 int ruby_version_string(char *out, size_t len) {
+  DD_STAGE(RUBY_GET_VERSION_STRING);
+
   semver_t v;
 
   if (len < 1 || !out || !ruby_semver(&v)) {
@@ -31,6 +34,8 @@ int ruby_version_string(char *out, size_t len) {
 }
 
 int ruby_match(void) {
+  DD_STAGE(RUBY_MATCH);
+
   return (&ruby_version) ? 1 : 0;
 }
 

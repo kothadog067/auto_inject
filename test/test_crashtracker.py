@@ -126,6 +126,7 @@ def test_crashtracker_injector_crash(
                 "name": "inject.crash",
                 "tags": [
                     "signal:SIGSEGV",
+                    "stage:go_processor_inject",
                 ],
             },
         ]
@@ -251,7 +252,6 @@ def test_crashtracker_receiver_exceeds_timeout(
     libc,
     build_crash_tester_musl,
     build_crash_tester_glibc,
-    assert_apm_telemetry,
 ):
     if libc == "musl":
         init = "init_no_reap_musl"

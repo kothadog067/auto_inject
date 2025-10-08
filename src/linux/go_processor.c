@@ -5,6 +5,7 @@
 #include <unistd.h>
 
 #include <dd/configuration.h>
+#include <dd/crashtracker.h>
 #include <dd/envs_injector.h>
 #include <dd/languages.h>
 #include <dd/log.h>
@@ -446,6 +447,8 @@ static result parse_and_set_envs(buf_t buf, int *need_execv, env_t *envs) {
 }
 
 void go_processor_inject(env_t *envs) {
+  DD_STAGE(GO_PROCESSOR_INJECT);
+
   // Spawn the Go process
   char processing_out_buf[PROCESSING_OUT_BUF_SIZE] = {0};
   buf_t processing_out = {

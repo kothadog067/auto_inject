@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <dd/crashtracker.h>
 #include <dd/languages.h>
 
 #include "consts.h"
@@ -70,6 +71,8 @@ static int find_signature_in_data_sections() {
  * 'unique[ish]' to dotnet
  */
 inline int dotnet_match() {
+  DD_STAGE(DOTNET_MATCH);
+
   return find_signature_in_data_sections();
 }
 
@@ -93,6 +96,8 @@ inline int dotnet_get_version(__attribute__((unused)) semver_t *dotnet_version_o
 }
 
 int dotnet_get_version_string(char *out, size_t out_max_len) {
+  DD_STAGE(DOTNET_GET_VERSION_STRING);
+
   semver_t dotnet_version;
 
   if (out_max_len < 1 || !out || !dotnet_get_version(&dotnet_version)) {

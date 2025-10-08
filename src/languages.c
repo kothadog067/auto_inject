@@ -7,6 +7,7 @@
 
 #include <dd/arena.h>
 #include <dd/arena_str.h>
+#include <dd/crashtracker.h>
 #include <dd/inject.h>
 #include <dd/languages.h>
 #include <dd/log.h>
@@ -65,6 +66,8 @@ static void detect_language() {
 }
 
 void language_init() {
+  DD_STAGE(LANGUAGE_INIT);
+
   detect_language();
 }
 

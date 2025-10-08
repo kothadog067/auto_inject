@@ -1,0 +1,4 @@
+---
+features:
+  - |
+    Track the injector stage and include it in the crash telemetry

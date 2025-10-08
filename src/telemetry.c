@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 
 #include <dd/configuration.h>
+#include <dd/crashtracker.h>
 #include <dd/log.h>
 #include <dd/telemetry.h>
 
@@ -45,6 +46,8 @@ void telemetry_send_metric(dd_telemetry_client_metric metric) {
 }
 
 void telemetry_release() {
+  DD_STAGE(TELEMETRY_RELEASE);
+
   telemetry_client_release(&global_client);
   global_client_status = TELEMETRY_STATUS_UNINITIALIZED;
 }
