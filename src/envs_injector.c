@@ -21,22 +21,6 @@
 
 #define COMMON_ENVS_ARENA_SIZE 2048
 
-static const char *merge_tags(arena_t *arena) {
-  const char *tags = getenv(ENV_DD_TAGS);
-  const char *platform = config_injection_platform_str();
-
-  if (!tags) {
-    return arena_str_concat(arena, INJECTION_MODE_TAG, platform, NULL);
-  }
-
-  // If the injection mode tag is already present, return the original tags
-  if (strstr(tags, INJECTION_MODE_TAG) != NULL) {
-    return arena_str_dup(arena, tags);
-  }
-
-  return arena_str_concat(arena, tags, ",", INJECTION_MODE_TAG, platform, NULL);
-}
-
 void envs_injector_inject(env_t *envs) {
   uint8_t arena_buffer[COMMON_ENVS_ARENA_SIZE] = {0};
   arena_t arena = arena_new(arena_buffer, sizeof(arena_buffer));
@@ -46,9 +30,11 @@ void envs_injector_inject(env_t *envs) {
   }
 
   // Add the common injection env vars
-  if (!envs_add(&envs, &arena, "DD_INJECTION_ENABLED", "tracer") ||
+  const char *platform_tag =
+      arena_str_concat(&arena, INJECTION_MODE_TAG, config_injection_platform_str(), NULL);
+  if (!platform_tag || !envs_add(&envs, &arena, "DD_INJECTION_ENABLED", "tracer") ||
       !envs_add(&envs, &arena, "DD_TELEMETRY_FORWARDER_PATH", PROCESS_PATH) ||
-      !envs_add(&envs, &arena, "DD_TAGS", merge_tags(&arena))) {
+      !envs_merge(&envs, &arena, "DD_TAGS", platform_tag, ",", ENV_PREPEND, 0)) {
     DD_LOG_ERROR("failed to set common env vars");
     TELEMETRY_INCR("inject.anomaly", "reason:common_envs_error");
     envs = NULL;
@@ -147,17 +133,16 @@ env_t *envs_merge(
 
   // Our value is already present in the current value
   if (found_pos != NULL) {
+    // Found, and at the right position
+    if (prepend && found_pos == cur_value) {
+      return envs_add(envs, arena, name, arena_str_dup(arena, cur_value));
+    }
+
+    // Remove the value to merge from the current value
     cur_value = arena_str_dup(arena, cur_value);
     if (!cur_value) {
       return NULL;
     }
-
-    // Found, and at the right position
-    if (prepend && found_pos == cur_value) {
-      return envs_add(envs, arena, name, cur_value);
-    }
-
-    // Remove the value to merge from the current value
     str_remove(cur_value, arena_str_concat(arena, separator, injected_value, NULL));
   } else if (max_len > 0 &&
              strlen(cur_value) + strlen(separator) + strlen(injected_value) > max_len) {
