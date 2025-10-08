@@ -3,14 +3,16 @@ FROM public.ecr.aws/docker/library/alpine:latest
 LABEL org.opencontainers.image.vendor="Datadog"
 
 ARG LIBRARY_VERSION
+ARG TARGETARCH
+
 RUN test -n "$LIBRARY_VERSION" || (echo "INJECT_VERSION not set" && false)
 
 RUN mkdir -p /opt/datadog-packages/datadog-apm-inject/${LIBRARY_VERSION}
 RUN mkdir -p /tmp/sources
 
-COPY ./decomposed/contents/inject/launcher.preload.so /tmp/sources/inject/launcher.preload.so
-COPY ./decomposed/contents/inject/process /tmp/sources/inject/process
-COPY ./decomposed/contents/inject/ld.so.preload /tmp/sources/inject/ld.so.preload
+COPY ./decomposed-${TARGETARCH}/contents/inject/launcher.preload.so /tmp/sources/inject/launcher.preload.so
+COPY ./decomposed-${TARGETARCH}/contents/inject/process /tmp/sources/inject/process
+COPY ./decomposed-${TARGETARCH}/contents/inject/ld.so.preload /tmp/sources/inject/ld.so.preload
 
 RUN mv /tmp/sources/* /opt/datadog-packages/datadog-apm-inject/${LIBRARY_VERSION}
 RUN chmod -R o-w ./opt/datadog-packages/datadog-apm-inject/${LIBRARY_VERSION}
