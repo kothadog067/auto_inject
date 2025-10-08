@@ -1,7 +1,6 @@
 #pragma once
 #include <stdbool.h>
 
-
 bool policies_init(void);
 
 /**

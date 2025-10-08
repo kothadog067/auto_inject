@@ -15,9 +15,8 @@
  *
  * @return TRUE on success, FALSE on failure
  */
-_Must_inspect_result_ _Success_(
-    return != FALSE
-) BOOL APIENTRY DllMain(_In_ HMODULE HinstDLL, _In_ DWORD FdwReason, _In_opt_ LPVOID LpvReserved) {
+_Must_inspect_result_ _Success_(return != FALSE) BOOL APIENTRY
+    DllMain(_In_ HMODULE HinstDLL, _In_ DWORD FdwReason, _In_opt_ LPVOID LpvReserved) {
   UNREFERENCED_PARAMETER(HinstDLL);
   UNREFERENCED_PARAMETER(LpvReserved);
 

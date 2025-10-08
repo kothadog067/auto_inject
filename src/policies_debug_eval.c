@@ -1,7 +1,6 @@
 
 #include <dd/policies/policies.h>
 
-
 plcs_evaluation_result debug_string_evaluator(
     const char *policy,
     const plcs_string_comparator cmp,

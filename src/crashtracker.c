@@ -139,8 +139,7 @@ static void crash_handler(int sig, siginfo_t *info, void *context) {
 
   if (orig.sa_handler == SIG_DFL) {
     if (sigaction(sig, &orig, NULL) != 0) {
-      _exit(
-          EXIT_CODE_FAILURE
+      _exit(EXIT_CODE_FAILURE
       );  // If sigaction fails here, we exit, as libdatadog does in the same situation
     }
     raise(sig);

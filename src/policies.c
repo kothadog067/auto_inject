@@ -31,14 +31,18 @@ int update_num_param(plcs_numeric_evaluators eval_id, const long param) {
 
 int set_process_path(const char *path) {
   if (config_is_debug()) {
-    plcs_eval_ctx_register_str_evaluator(debug_string_evaluator, PLCS_STR_EVAL_PROCESS_EXE_FULL_PATH);
+    plcs_eval_ctx_register_str_evaluator(
+        debug_string_evaluator, PLCS_STR_EVAL_PROCESS_EXE_FULL_PATH
+    );
   }
   return update_str_param(PLCS_STR_EVAL_PROCESS_EXE_FULL_PATH, path);
 }
 
 int set_process_basedir(const char *basedir) {
   if (config_is_debug()) {
-    plcs_eval_ctx_register_str_evaluator(debug_string_evaluator, PLCS_STR_EVAL_PROCESS_BASEDIR_PATH);
+    plcs_eval_ctx_register_str_evaluator(
+        debug_string_evaluator, PLCS_STR_EVAL_PROCESS_BASEDIR_PATH
+    );
   }
   return update_str_param(PLCS_STR_EVAL_PROCESS_BASEDIR_PATH, basedir);
 }

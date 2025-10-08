@@ -8,13 +8,12 @@
   do {                                                                                             \
     const char *tags[] = {TELEMETRY_TAGS(__VA_ARGS__)};                                            \
     dd_telemetry_client_metric_point telemetry_point = {.timestamp = time(NULL), .value = val};    \
-    telemetry_send_metric((dd_telemetry_client_metric){                                            \
-        .name = metric_name,                                                                       \
-        .type = metric_type,                                                                       \
-        .common = true,                                                                            \
-        .points = (const dd_telemetry_client_metric_point *[]){&telemetry_point, NULL},            \
-        .tags = tags                                                                               \
-    });                                                                                            \
+    telemetry_send_metric((dd_telemetry_client_metric                                              \
+    ){.name = metric_name,                                                                         \
+      .type = metric_type,                                                                         \
+      .common = true,                                                                              \
+      .points = (const dd_telemetry_client_metric_point *[]){&telemetry_point, NULL},              \
+      .tags = tags});                                                                              \
   } while (0)
 
 #define TELEMETRY_TAGS(...) __VA_OPT__(__VA_ARGS__, ) NULL
