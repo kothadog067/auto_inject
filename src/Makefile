@@ -37,13 +37,14 @@ C_BUILD_OPTIONS += $(if $(PROCESS_PATH),-DPROCESS_PATH=\"$(PROCESS_PATH)\",)
 
 # Libraries
 # Policies library
-POLICIES_DIR := $(CURDIR)/../policies/c/
+LIBPOLICIES_PREFIX  ?= /usr/local
+LIBPOLICIES_INCLUDE ?= $(LIBPOLICIES_PREFIX)/include
+LIBPOLICIES_LIB     ?= $(LIBPOLICIES_PREFIX)/lib
 CFLAGS +=  \
-	-I$(POLICIES_DIR)/include/ \
-	-I$(POLICIES_DIR)/include/generated
+	-I$(LIBPOLICIES_INCLUDE) 
 
 LDFLAGS += \
-	-L$(POLICIES_DIR)/lib/ \
+	-L$(LIBPOLICIES_LIB) \
 	-lpolicies
 
 # 3rd party libraries
@@ -99,12 +100,6 @@ CFLAGS_TEST += $(CFLAGS) \
 
 all: build test
 
-# Policies library target to be included in the build.
-$(POLICIES_DIR)/lib/libpolicies.a:
-	@echo "[i] Building Policies library from: $(POLICIES_DIR)"
-	make clean -C $(POLICIES_DIR)
-	make -C $(POLICIES_DIR)
-
 diagnostics:
 	@echo "[i] INJECT_VERSION: $(INJECT_VERSION)"
 	@echo "[i] INSTALL_PATH: $(INSTALL_PATH)"
@@ -116,7 +111,7 @@ diagnostics:
 	@gcc -c $(CFLAGS) $(LDFLAGS) $(C_BUILD_OPTIONS) $< -o $@
 
 # Build the Injector's shared object file
-build: $(POLICIES_DIR)/lib/libpolicies.a $(INJECTOR_OBJ) diagnostics
+build: $(INJECTOR_OBJ) diagnostics
 	@mkdir -p $(OUT_DIR)/
 	@echo -e "\n[i] compiling into $(SO_FILENAME): "
 	@gcc -shared -o $(SO_FILENAME) $(INJECTOR_ENTRY) $(INJECTOR_OBJ) $(CFLAGS) $(LDFLAGS) $(C_BUILD_OPTIONS)
