@@ -28,6 +28,7 @@ target_compile_features(dd-inject
 
 target_sources(dd-inject
   PRIVATE
+    dd_inject.def
     dd_inject.c
     dotnet.c
     java.c
