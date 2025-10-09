@@ -1,22 +1,26 @@
 FROM public.ecr.aws/docker/library/alpine:latest
 
-ARG INJECT_VERSION
-RUN test -n "$INJECT_VERSION" || (echo "INJECT_VERSION not set" && false)
+LABEL org.opencontainers.image.vendor="Datadog"
 
-RUN mkdir -p /opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}
+ARG LIBRARY_VERSION
+ARG TARGETARCH
+
+RUN test -n "$LIBRARY_VERSION" || (echo "INJECT_VERSION not set" && false)
+
+RUN mkdir -p /opt/datadog-packages/datadog-apm-inject/${LIBRARY_VERSION}
 RUN mkdir -p /tmp/sources
 
-COPY ./decomposed/contents/inject/launcher.preload.so /tmp/sources/inject/launcher.preload.so
-COPY ./decomposed/contents/inject/process /tmp/sources/inject/process
-COPY ./decomposed/contents/inject/ld.so.preload /tmp/sources/inject/ld.so.preload
+COPY ./decomposed-${TARGETARCH}/contents/inject/launcher.preload.so /tmp/sources/inject/launcher.preload.so
+COPY ./decomposed-${TARGETARCH}/contents/inject/process /tmp/sources/inject/process
+COPY ./decomposed-${TARGETARCH}/contents/inject/ld.so.preload /tmp/sources/inject/ld.so.preload
 
-RUN mv /tmp/sources/* /opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}
-RUN chmod -R o-w ./opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}
-RUN chmod -R g-w ./opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}
-RUN ln -s /opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION} /opt/datadog-packages/datadog-apm-inject/stable
+RUN mv /tmp/sources/* /opt/datadog-packages/datadog-apm-inject/${LIBRARY_VERSION}
+RUN chmod -R o-w ./opt/datadog-packages/datadog-apm-inject/${LIBRARY_VERSION}
+RUN chmod -R g-w ./opt/datadog-packages/datadog-apm-inject/${LIBRARY_VERSION}
+RUN ln -s /opt/datadog-packages/datadog-apm-inject/${LIBRARY_VERSION} /opt/datadog-packages/datadog-apm-inject/stable
 
 # Used for system tests
-RUN echo "${INJECT_VERSION}" > /opt/datadog-packages/datadog-apm-inject/version
+RUN echo "${LIBRARY_VERSION}" > /opt/datadog-packages/datadog-apm-inject/version
 
 FROM public.ecr.aws/docker/library/alpine:latest
 

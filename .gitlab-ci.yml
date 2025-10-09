@@ -107,22 +107,9 @@ package-oci:
     - calculate-version
 
 # Override the one pipeline job to change the Dockerfile & build tag
-# as the injector is version-dependent & and needs a build arg
-create-arch-specific-lib-injection-image:
-  script:
-    - datadog-package decompose --single-manifest-image packaging/*linux*${ARCH}*.tar scripts/lib-injection/decomposed
-    - export INJECT_VERSION=$(<scripts/lib-injection/decomposed/contents/version)
-    - >
-      docker buildx build
-      --tag ${INTERNAL_K8S_REGISTRY_BASE}/${LIB_INJECTION_NAME}:$CI_COMMIT_SHA-${ARCH}
-      --tag ${INTERNAL_K8S_REGISTRY_BASE}/${LIB_INJECTION_NAME}:glci${CI_PIPELINE_ID}-${ARCH}
-      --tag ${INTERNAL_K8S_REGISTRY_BASE}/${LIB_INJECTION_NAME}:glci${CI_PIPELINE_ID}-g${CI_COMMIT_SHA}-${ARCH}
-      --platform $DOCKER_PLATFORM
-      --annotation "manifest,manifest-descriptor:target=prod"
-      --push
-      --file ./packaging/lib-init.Dockerfile
-      --build-arg INJECT_VERSION="${INJECT_VERSION}"
-      scripts/lib-injection
+create-multiarch-lib-injection-image:
+  variables:
+    ADDITIONAL_DOCKER_ARGS: "--file ./packaging/lib-init.Dockerfile"
 
 # Disable the deploy to reliability env job as it's unrelated to the injector
 deploy_to_reliability_env:
