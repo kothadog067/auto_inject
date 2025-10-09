@@ -25,8 +25,7 @@ void telemetry_send_metric(dd_telemetry_client_metric metric) {
 
   if (!config_telemetry_is_enabled()) {
     global_client_status = TELEMETRY_STATUS_DISABLED;
-    DD_LOG_INFO(
-        "telemetry is disabled by environment variable DD_INSTRUMENTATION_TELEMETRY_ENABLED"
+    DD_LOG_INFO("telemetry is disabled by environment variable DD_INSTRUMENTATION_TELEMETRY_ENABLED"
     );
     return;
   }

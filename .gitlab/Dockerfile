@@ -13,19 +13,20 @@ ARG LIBCURL_VER="8.16.0"
 ARG LIBMJSON_VER="1.2.7"
 # https://www.kernel.org/pub/linux/utils/util-linux/
 ARG UTIL_LINUX_VER="2.41"
+# https://github.com/DataDog/dd-policy-engine
+ARG DD_POLICIES_VER=v0.0.1-release-test
 
 #----------------------------------------------------#
 
 RUN apk update && apk add musl-dev gcc make python3 patchelf bash clang18-extra-tools ruff perl
 # for some reason clang-format installation dir is not included in PATH
 ENV PATH="$PATH:/usr/lib/llvm18/bin/"
-ARG TARGETPLATFORM
-RUN echo "TARGETPLATFORM: '$TARGETPLATFORM'"
-RUN echo `echo $TARGETPLATFORM | cut -d "/" -f 2 `
+ARG TARGETARCH
+RUN echo "Running on: '${TARGETARCH}'"
 
 # Download & Install GO
-RUN wget https://go.dev/dl/go$GO_VER.linux-`echo $TARGETPLATFORM | cut -d "/" -f 2 `.tar.gz
-RUN tar -C /usr/local -xzf ./go$GO_VER.linux-`echo $TARGETPLATFORM | cut -d "/" -f 2 `.tar.gz
+RUN wget https://go.dev/dl/go$GO_VER.linux-$TARGETARCH.tar.gz
+RUN tar -C /usr/local -xzf ./go$GO_VER.linux-$TARGETARCH.tar.gz
 ENV PATH="$PATH:/usr/local/go/bin"
 # verify go installed succesfully (othwerwise the docker build will fail)
 RUN go version
@@ -121,12 +122,9 @@ RUN cd $UTIL_LINUX_SRC_FILE && ./configure $UTIL_LINUX_CONFIGURE_FLAGS CFLAGS="$
 # verify util-linux installed succesfully (othwerwise the docker build will fail)
 RUN ls -al /usr/lib/libuuid.a
 
-# Add flatcc
-RUN apk add cmake ninja-build git clang-dev
-ARG FLATCC_COMMIT_ID=47af7e6
-RUN cd ~ && git clone https://github.com/dvidelabs/flatcc.git && cd flatcc && git reset --hard $FLATCC_COMMIT_ID && scripts/initbuild.sh make-concurrent && ./scripts/build.sh
-RUN cp ~/flatcc/bin/flatcc /usr/bin/
-RUN cp -r ~/flatcc/include/flatcc /usr/include/
-
-# Add flatbuffers
-RUN apk add flatbuffers flatbuffers-dev
+# add dd-policies-engine
+ARG DD_POLICIES_TAR=libpolicies-linux-$TARGETARCH.tar.gz
+ARG DD_POLICIES_LIB="https://github.com/DataDog/dd-policy-engine/releases/download/${DD_POLICIES_VER}/${DD_POLICIES_TAR}"
+RUN wget ${DD_POLICIES_LIB} && \ 
+	tar -xvf ./${DD_POLICIES_TAR} && \ 
+	install -d /usr/local/include /usr/local/lib && cp -a /tmp/libpolicies/include/* /usr/local/include/ && cp -a /tmp/libpolicies/lib/* /usr/local/lib/
