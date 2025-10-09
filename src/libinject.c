@@ -45,6 +45,7 @@
 #include <dd/log.h>
 #include <dd/memfd.h>
 #include <dd/platform.h>
+#include <dd/policies.h>
 #include <dd/process.h>
 #include <dd/runtime_id.h>
 #include <dd/sigsetjmp.h>
@@ -87,9 +88,13 @@ static bool injection_safe() {
 
 static void __attribute__((constructor)) init_datadog(void) {
   DD_STAGE(START);
+  // critical init - think well if you need to init in this step
   config_init();
   log_init();
   crashtracker_init();
+
+  // normal init
+  policies_init();
   runtime_id_init();
   platform_init();
   process_init();

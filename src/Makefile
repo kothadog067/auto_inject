@@ -4,12 +4,14 @@
 # If OUT_DIR is not set, it defaults to the current directory
 OUT_DIR ?= .
 
+REAL_CUR_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
+
 # The Injector output shared object filename
 SO_FILENAME := $(OUT_DIR)/launcher.preload.so
 
 # The Injector entry point source file
 # This file contains the main function and is the entry point for the shared object
-INJECTOR_ENTRY = $(OUT_DIR)/libinject.c
+INJECTOR_ENTRY = ./libinject.c
 
 # The Injector source files used in the build
 INJECTOR_SRC = $(filter-out $(INJECTOR_ENTRY), $(wildcard ./*.c ./lang/*/*.c ./linux/*.c))
@@ -34,6 +36,12 @@ C_BUILD_OPTIONS := $(if $(C_BUILD_OPTIONS), $(C_BUILD_OPTIONS) , "-DINSTALL_PATH
 
 # Allow passing the process path at build time, useful for development
 C_BUILD_OPTIONS += $(if $(PROCESS_PATH),-DPROCESS_PATH=\"$(PROCESS_PATH)\",)
+
+# Tools
+# Policies convert json to flatbuffers
+JSON_TO_FB_CONVERT ?= $(REAL_CUR_DIR)/../tools/json_to_hardcoded_fb_policies
+JSON_HARDCODED_POLICIES ?= $(REAL_CUR_DIR)/policies/hardcoded.json
+JSON_HARDCODED_POLICIES_OUT ?= $(REAL_CUR_DIR)/policies/hardcoded.h
 
 # Libraries
 # Policies library
@@ -110,8 +118,11 @@ diagnostics:
 %.o: %.c
 	@gcc -c $(CFLAGS) $(LDFLAGS) $(C_BUILD_OPTIONS) $< -o $@
 
+hardcoded_policies:
+	cd $(JSON_TO_FB_CONVERT) && go run ./main.go $(JSON_HARDCODED_POLICIES) $(JSON_HARDCODED_POLICIES_OUT); cd -
+
 # Build the Injector's shared object file
-build: $(INJECTOR_OBJ) diagnostics
+build: hardcoded_policies $(INJECTOR_OBJ) diagnostics
 	@mkdir -p $(OUT_DIR)/
 	@echo -e "\n[i] compiling into $(SO_FILENAME): "
 	@gcc -shared -o $(SO_FILENAME) $(INJECTOR_ENTRY) $(INJECTOR_OBJ) $(CFLAGS) $(LDFLAGS) $(C_BUILD_OPTIONS)
