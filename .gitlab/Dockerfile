@@ -13,6 +13,8 @@ ARG LIBCURL_VER="8.16.0"
 ARG LIBMJSON_VER="1.2.7"
 # https://www.kernel.org/pub/linux/utils/util-linux/
 ARG UTIL_LINUX_VER="2.41"
+# https://github.com/DataDog/dd-policy-engine
+ARG DD_POLICIES_VER=v0.0.1-release-test
 
 #----------------------------------------------------#
 
@@ -121,10 +123,8 @@ RUN cd $UTIL_LINUX_SRC_FILE && ./configure $UTIL_LINUX_CONFIGURE_FLAGS CFLAGS="$
 RUN ls -al /usr/lib/libuuid.a
 
 # add dd-policies-engine
-ARG DD_POLICIES_VER=v0.0.1-release-test
 ARG DD_POLICIES_TAR=libpolicies-linux-$TARGETARCH.tar.gz
 ARG DD_POLICIES_LIB="https://github.com/DataDog/dd-policy-engine/releases/download/${DD_POLICIES_VER}/${DD_POLICIES_TAR}"
-WORKDIR /tmp
 RUN wget ${DD_POLICIES_LIB} && \ 
 	tar -xvf ./${DD_POLICIES_TAR} && \ 
 	install -d /usr/local/include /usr/local/lib && cp -a /tmp/libpolicies/include/* /usr/local/include/ && cp -a /tmp/libpolicies/lib/* /usr/local/lib/
