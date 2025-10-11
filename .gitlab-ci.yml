@@ -184,7 +184,7 @@ integration-test:
     - make integration_test
 
 windows-integration-test:
-  needs: build-library-windows
+  needs: [build-library-windows]
   stage: build
   tags: ["windows-v2:2022"]
   parallel:
