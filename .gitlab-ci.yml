@@ -183,6 +183,17 @@ integration-test:
     - python3 -m pip install -r requirements.txt 1> /dev/null
     - make integration_test
 
+windows-integration-test:
+  needs: build-library-windows
+  stage: build
+  tags: ["windows-v2:2022"]
+  parallel:
+    matrix:
+      - ARCH: x64
+      - ARCH: x86
+  script:
+    - .\.gitlab\RunInDocker.ps1 -Arch ${ARCH} "pip install -r requirements-windows.txt;pytest .\src\windows\test\ --dll-path dist-${ARCH}\bin\dd-inject.dll"
+
 configure_system_tests:
   variables:
     SYSTEM_TESTS_SCENARIOS_GROUPS: "onboarding,docker-ssi,lib-injection"
