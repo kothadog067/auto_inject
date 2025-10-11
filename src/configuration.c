@@ -47,7 +47,9 @@ config cfg = {
 config cfg;
 
 void config_init() {
+#ifndef _WIN32
   DD_STAGE(CONFIG_INIT);
+#endif
 
   set_is_enabled();
   set_telemetry_is_enabled();
