@@ -192,7 +192,7 @@ windows-integration-test:
       - ARCH: x64
       - ARCH: x86
   script:
-    - .\.gitlab\RunInDocker.ps1 -Arch ${ARCH} "pip install -r requirements-windows.txt;pytest .\src\windows\test\ --dll-path dist-${ARCH}\bin\dd-inject.dll"
+    - .\.gitlab\RunInDocker.ps1 -Arch ${ARCH} "pip install -r requirements-windows.txt;cd src\windows\test;pytest . --dll-path dist-${ARCH}\bin\dd-inject.dll"
 
 configure_system_tests:
   variables:
