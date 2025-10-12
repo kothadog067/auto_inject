@@ -11,6 +11,7 @@ import (
 	"io"
 	"log"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/Datadog/auto_inject/tools/json_to_hardcoded_fb_policies/converter"
@@ -18,16 +19,17 @@ import (
 	flatbuffers "github.com/google/flatbuffers/go"
 )
 
-func writeBufferToFile(buffer []byte, fileName string) {
-	outDir := "out/"
+func writeBufferToFile(buffer []byte, fileName string, outDir string) {
+	binDir := filepath.Join(outDir, "out")
 
-	err := os.MkdirAll(outDir, 0755)
+	err := os.MkdirAll(binDir, 0755)
 	if err != nil {
 		fmt.Printf("Error creating directory: %v\n", err)
 		return
 	}
 
-	err = os.WriteFile(outDir+fileName, buffer, 0644)
+	binPath := filepath.Join(binDir, fileName)
+	err = os.WriteFile(binPath, buffer, 0644)
 	if err != nil {
 		log.Fatalf("Failed to write buffer to file: %v", err)
 	}
@@ -80,7 +82,7 @@ func finalizePolicies(builder *flatbuffers.Builder, policies flatbuffers.UOffset
 		log.Fatalf("Failed to write header file: %v", err)
 	}
 
-	writeBufferToFile(buffer, fileName+".bin")
+	writeBufferToFile(buffer, fileName+".bin", outDir)
 }
 
 func main() {

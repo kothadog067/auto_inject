@@ -119,7 +119,7 @@ diagnostics:
 	@gcc -c $(CFLAGS) $(LDFLAGS) $(C_BUILD_OPTIONS) $< -o $@
 
 hardcoded_policies:
-	cd $(JSON_TO_FB_CONVERT) && go run ./main.go $(JSON_HARDCODED_POLICIES) $(JSON_HARDCODED_POLICIES_OUT); cd -
+	cd $(JSON_TO_FB_CONVERT) && go run ./main.go $(JSON_HARDCODED_POLICIES) $(JSON_HARDCODED_POLICIES_OUT)
 
 # Build the Injector's shared object file
 build: hardcoded_policies $(INJECTOR_OBJ) diagnostics

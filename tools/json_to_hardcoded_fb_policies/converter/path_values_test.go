@@ -13,37 +13,51 @@ func TestJsonStrValueTypeToWls(t *testing.T) {
 		name        string
 		valueType   string
 		expected    wls.StringEvaluators
+		expectError bool
 		description string
 	}{
 		{
 			name:        "exe_full_path",
 			valueType:   "exe_full_path",
 			expected:    wls.StringEvaluatorsPROCESS_EXE_FULL_PATH,
+			expectError: false,
 			description: "Full path of the executable",
 		},
 		{
 			name:        "class",
 			valueType:   "class",
 			expected:    wls.StringEvaluatorsRUNTIME_ENTRY_POINT_CLASS,
+			expectError: false,
 			description: "Runtime entry point class",
 		},
 		{
 			name:        "entry_file",
 			valueType:   "entry_file",
 			expected:    wls.StringEvaluatorsRUNTIME_ENTRY_POINT_FILE,
+			expectError: false,
 			description: "Runtime entry point file",
 		},
 		{
-			name:        "default",
+			name:        "unknown_type",
 			valueType:   "unknown",
-			expected:    wls.StringEvaluatorsPROCESS_EXE_FULL_PATH,
-			description: "Default case for unknown value type",
+			expected:    wls.StringEvaluatorsSTRING_EVAL_UNKNOWN,
+			expectError: true,
+			description: "Unknown value type should return error",
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := JsonStrValueTypeToWls(tt.valueType)
+			result, err := JsonStrValueTypeToWls(tt.valueType)
+
+			if tt.expectError && err == nil {
+				t.Errorf("Expected error for JsonStrValueTypeToWls(%s) but got none", tt.valueType)
+			}
+
+			if !tt.expectError && err != nil {
+				t.Errorf("Unexpected error for JsonStrValueTypeToWls(%s): %v", tt.valueType, err)
+			}
+
 			if result != tt.expected {
 				t.Errorf("JsonStrValueTypeToWls(%s) = %v, want %v", tt.valueType, result, tt.expected)
 			}
@@ -56,17 +70,27 @@ func TestJsonStrCompareStrategyToWls(t *testing.T) {
 		name        string
 		cmpStrategy string
 		expected    wls.CmpTypeSTR
+		expectError bool
 	}{
-		{"prefix", "prefix", wls.CmpTypeSTRCMP_PREFIX},
-		{"suffix", "suffix", wls.CmpTypeSTRCMP_SUFFIX},
-		{"contains", "contains", wls.CmpTypeSTRCMP_CONTAINS},
-		{"equals", "equals", wls.CmpTypeSTRCMP_EXACT},
-		{"default", "unknown", wls.CmpTypeSTRCMP_EXACT},
+		{"prefix", "prefix", wls.CmpTypeSTRCMP_PREFIX, false},
+		{"suffix", "suffix", wls.CmpTypeSTRCMP_SUFFIX, false},
+		{"contains", "contains", wls.CmpTypeSTRCMP_CONTAINS, false},
+		{"equals", "equals", wls.CmpTypeSTRCMP_EXACT, false},
+		{"unknown", "unknown", wls.CmpTypeSTRCMP_STR_UNKNOWN, true},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := JsonStrCompareStrategyToWls(tt.cmpStrategy)
+			result, err := JsonStrCompareStrategyToWls(tt.cmpStrategy)
+
+			if tt.expectError && err == nil {
+				t.Errorf("Expected error for JsonStrCompareStrategyToWls(%s) but got none", tt.cmpStrategy)
+			}
+
+			if !tt.expectError && err != nil {
+				t.Errorf("Unexpected error for JsonStrCompareStrategyToWls(%s): %v", tt.cmpStrategy, err)
+			}
+
 			if result != tt.expected {
 				t.Errorf("JsonStrCompareStrategyToWls(%s) = %v, want %v", tt.cmpStrategy, result, tt.expected)
 			}
@@ -97,6 +121,15 @@ func TestJSONPathValueConvertToWLS(t *testing.T) {
 				Value_type:   "class",
 			},
 			expectError: false,
+		},
+		{
+			name: "Invalid value type",
+			pathValue: JSONPathValue{
+				Cmp_strategy: "equals",
+				Value:        "test_value",
+				Value_type:   "unknown_type",
+			},
+			expectError: true,
 		},
 	}
 

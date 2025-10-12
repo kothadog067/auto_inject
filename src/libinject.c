@@ -94,7 +94,6 @@ static void __attribute__((constructor)) init_datadog(void) {
   crashtracker_init();
 
   // normal init
-  policies_init();
   runtime_id_init();
   platform_init();
   process_init();
@@ -104,6 +103,8 @@ static void __attribute__((constructor)) init_datadog(void) {
   DD_LOG_DEBUG("Main executable path: '%s'", process_main_exec_path());
   DD_LOG_DEBUG("runtime ID: '%s'", get_runtime_id());
   DD_LOG_DEBUG("debug flag set, running injection");
+
+  policies_init();  // from this point on it's safe to query policies (ie: allow_injection())
 
   if (!injection_enabled() || !injection_safe()) {
     goto cleanup;
