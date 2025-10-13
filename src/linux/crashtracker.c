@@ -30,15 +30,6 @@ static char receiver_stack[STACK_SIZE];
 static bool handlers_enabled = false;
 static struct sigaction orig_handlers[_NSIG] = {0};
 
-#define DEFINE_STRING(name, str) str,
-static const char *dd_stage_names[] = {DD_STAGE_LIST(DEFINE_STRING)};
-
-static dd_stage stage = DD_STAGE_UNINITIALIZED;
-
-static const char *stage_name() {
-  return dd_stage_names[stage];
-}
-
 // Exec the crash receiver process
 static int crash_receiver_main(void *arg) {
   int sig = (int)(intptr_t)arg;  // Retrieve the signal number
@@ -68,7 +59,7 @@ static int crash_receiver_main(void *arg) {
       (char *)CRASH_RECEIVER_PROCESS_CMD,
       (char *)sig_str,
       (char *)get_runtime_id(),
-      (char *)stage_name(),
+      (char *)crashtracker_get_stage_name(),
       NULL,
   };
 
@@ -248,8 +239,4 @@ void crashtracker_uninstall() {
 
   handlers_enabled = false;
   DD_LOG_INFO("crash tracker uninstalled");
-}
-
-void crashtracker_set_stage(dd_stage new_stage) {
-  stage = new_stage;
 }

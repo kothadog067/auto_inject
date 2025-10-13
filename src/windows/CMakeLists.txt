@@ -35,9 +35,11 @@ target_sources(dd-inject
     languages.c
     platform.c
     strings.c
+    crashtracker.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../configuration.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../log_types.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../strings.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../crashtracker.c
 )
 
 target_include_directories(dd-inject
