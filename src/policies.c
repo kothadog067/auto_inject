@@ -5,6 +5,9 @@
 
 #include "policies_debug_eval.h"
 
+// auto generated
+#include "policies/hardcoded.h"
+
 char registered_str_evaluators[PLCS_STR_EVAL__COUNT];
 char registered_num_evaluators[PLCS_NUM_EVAL__COUNT];
 
