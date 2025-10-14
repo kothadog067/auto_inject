@@ -3,10 +3,10 @@
 #----------------------------------------------------#
 
 # https://alpinelinux.org/downloads/
-FROM alpine:3.22.1
+FROM alpine:3.22.2
 
 # https://go.dev/dl/
-ARG GO_VER="1.25.1"
+ARG GO_VER="1.25.3"
 # https://curl.se/download.html
 ARG LIBCURL_VER="8.16.0"
 # https://github.com/cesanta/mjson/releases
@@ -125,6 +125,6 @@ RUN ls -al /usr/lib/libuuid.a
 # add dd-policies-engine
 ARG DD_POLICIES_TAR=libpolicies-linux-$TARGETARCH.tar.gz
 ARG DD_POLICIES_LIB="https://github.com/DataDog/dd-policy-engine/releases/download/${DD_POLICIES_VER}/${DD_POLICIES_TAR}"
-RUN wget ${DD_POLICIES_LIB} && \ 
-	tar -xvf ./${DD_POLICIES_TAR} && \ 
+RUN wget ${DD_POLICIES_LIB} && \
+	tar -xvf ./${DD_POLICIES_TAR} && \
 	install -d /usr/local/include /usr/local/lib && cp -a /tmp/libpolicies/include/* /usr/local/include/ && cp -a /tmp/libpolicies/lib/* /usr/local/lib/
