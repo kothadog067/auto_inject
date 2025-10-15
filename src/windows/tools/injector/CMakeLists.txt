@@ -3,7 +3,7 @@ include(FetchContent)
 FetchContent_Declare(
   detours
   GIT_REPOSITORY https://github.com/microsoft/Detours.git
-  GIT_TAG e4bfd6b03e50de46b47abfbd1e46b384f0c5f833
+  GIT_TAG e4bfd6b03e50de46b47abfbd1e46b384f0c5f833 #v4.0.1
 )
 
 if(NOT detours_POPULATED)
