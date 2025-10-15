@@ -112,8 +112,8 @@ def build_inject(tmp_path_factory, platform):
 # Cache dependencies to speed up builds
 {base}
 COPY ./tools /auto_inject/tools
-COPY ./src /auto_inject/src
-COPY ./preload_go /auto_inject/preload_go
+COPY --exclude=**/*.o ./src /auto_inject/src
+COPY --exclude=preload_go/bin/** ./preload_go /auto_inject/preload_go
 COPY ./Makefile* /auto_inject/
 WORKDIR /auto_inject
 ENV INSTALL_PATH=/opt/datadog/apm
