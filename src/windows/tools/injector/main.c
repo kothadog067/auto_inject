@@ -50,17 +50,11 @@ int main(int argc, char *argv[]) {
 
   char dll_path[MAX_PATH];
   char *filepath = NULL;
-  // TODO: Fix `GetFullPathName`
   if (GetFullPathName(argv[1], MAX_PATH, dll_path, &filepath) == 0) {
     fprintf(stderr, "Error: %s is not a valid dll path: %ld\n", argv[1], GetLastError());
     return 2;
   }
 
-  HMODULE hDll = LoadLibraryExA(dll_path, NULL, DONT_RESOLVE_DLL_REFERENCES);
-  if (hDll == NULL) {
-    fprintf(stderr, "Error: %s failed to load (%ld)", dll_path, GetLastError());
-    return 3;
-  }
 
   char cmdline[MAX_PATH];
   cmdline[0] = '\0';
