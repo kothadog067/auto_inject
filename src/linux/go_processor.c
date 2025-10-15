@@ -268,7 +268,7 @@ static result spawn_with_stdout(buf_t *process_out) {
     return err;
   }
 
-  print_cmdline(ARRAY_LENGTH(args), args);
+  print_cmdline(ARRAY_LENGTH(args) - 1, args);
 
   pid_t child_pid = fork();
   if (child_pid < 0) {
