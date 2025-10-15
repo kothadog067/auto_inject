@@ -13,6 +13,7 @@
 #include <dd/log.h>
 #include <dd/strings.h>
 #include <dd/version.h>
+#include <dd/workload_selection.h>
 
 #include "lang/dotnet/dotnet.h"
 #include "lang/jvm/jvm.h"
@@ -52,6 +53,11 @@ void set_language(const language_operations *language, const char *language_vers
     strcpy(version, language_version);
     semver_initialized = false;
   }
+
+  if (language) {
+    wls_set_process_runtime(language->codename);
+  }
+  wls_set_process_runtime_version(language_version);
 }
 
 static void detect_language() {

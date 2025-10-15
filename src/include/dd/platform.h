@@ -84,9 +84,9 @@ const char *platform_os_version();
 const char *platform_hostname();
 
 /**
- * @brief initialize the platform module.
- *
- * @return true
- * @return false
+ * @brief initialize the platform module
+ * @param release_file path to the file containing the os information, if null it will fallback to
+ * /etc/os-release
+ * @return
  */
-bool platform_init();
+bool platform_init(const char *release_file);

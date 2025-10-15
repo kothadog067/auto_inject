@@ -2,7 +2,7 @@
 
 #include <stdbool.h>
 
-void process_init();
+bool process_init(void);
 
 typedef struct args {
   int argc;
