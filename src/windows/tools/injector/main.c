@@ -25,13 +25,12 @@ int start_process_with_dll(char *cmdline, char *dll) {
 
   const char *dlls[] = {dll};
   if (!DetourCreateProcessWithDllsA(
-          NULL, cmdline, NULL, NULL, TRUE, CREATE_DEFAULT_ERROR_MODE | CREATE_SUSPENDED, NULL, NULL,
+          NULL, cmdline, NULL, NULL, TRUE, CREATE_DEFAULT_ERROR_MODE, NULL, NULL,
           &si, &pi, 1, dlls, NULL
       )) {
     return GetLastError();
   }
 
-  ResumeThread(pi.hThread);
   WaitForSingleObject(pi.hProcess, INFINITE);
 
   DWORD dwResult = 0;
