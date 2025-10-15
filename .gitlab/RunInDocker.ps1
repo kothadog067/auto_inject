@@ -20,5 +20,4 @@ if ($LastExitCode -ne 0) {
   docker build -t $dockerImage -f .gitlab\Dockerfile.windows .gitlab
 }
 
-#echo "Command: ${commandString}"
 docker run --rm -v "${PWD}:C:\workspace" -w "C:\workspace" --entrypoint cmd.exe $dockerImage /c "C:\\BuildTools\\VC\\Auxiliary\\Build\\vcvarsall.bat ${Arch} && powershell.exe -NoLogo -ExecutionPolicy Bypass -Command "$Cmd""
