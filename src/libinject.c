@@ -131,5 +131,6 @@ cleanup:
   // Cleanup cannot be done in a lib destructor because it's not always called
   telemetry_release();
   crashtracker_uninstall();
+  DD_LOG_DEBUG("injector finished");
   DD_STAGE(END);
 }
