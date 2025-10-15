@@ -1,15 +1,19 @@
 #include <dd/crashtracker.h>
+#include <dd/log.h>
 #include <dd/runtime_id.h>
-#include <uuid/uuid.h>
+#include <dd/telemetry.h>
+#include <dd/uuid.h>
 
 static char runtime_id[37];
 
 void runtime_id_init() {
   DD_STAGE(RUNTIME_ID_INIT);
 
-  uuid_t bin_uuid;
-  uuid_generate_random(bin_uuid);
-  uuid_unparse_lower(bin_uuid, runtime_id);
+  if (!generate_uuid(runtime_id)) {
+    DD_LOG_ERROR("failed to generate runtime_id");
+    TELEMETRY_INCR("inject.anomaly", "reason:runtime_id_generation_failed");
+    return;
+  }
 }
 
 const char *get_runtime_id() {

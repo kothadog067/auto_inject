@@ -11,8 +11,6 @@ ARG GO_VER="1.25.3"
 ARG LIBCURL_VER="8.16.0"
 # https://github.com/cesanta/mjson/releases
 ARG LIBMJSON_VER="1.2.7"
-# https://www.kernel.org/pub/linux/utils/util-linux/
-ARG UTIL_LINUX_VER="2.41"
 # https://github.com/DataDog/dd-policy-engine
 ARG DD_POLICIES_VER=v0.0.1-release-test
 
@@ -102,25 +100,6 @@ RUN cd mjson-${LIBMJSON_VER}/src \
 	&& ar rcs libmjson.a mjson.o \
 	&& cp libmjson.a /usr/lib/ \
 	&& cp mjson.h /usr/include/
-
-# Add util-linux
-RUN apk add linux-headers
-ARG UTIL_LINUX_SRC_FILE=util-linux-$UTIL_LINUX_VER
-ARG UTIL_LINUX_TARBALL=$UTIL_LINUX_SRC_FILE.tar.xz
-ARG UTIL_LINUX_DOWNLOAD_URL=https://www.kernel.org/pub/linux/utils/util-linux/v$UTIL_LINUX_VER/$UTIL_LINUX_TARBALL
-ARG UTIL_LINUX_CONFIGURE_FLAGS="--enable-static --disable-shared \
-	--disable-all-programs --enable-libuuid"
-ARG UTIL_LINUX_CFLAGS="-std=c99 -fPIC -O0 -fvisibility=hidden"
-WORKDIR /tmp
-RUN wget $UTIL_LINUX_DOWNLOAD_URL
-RUN tar -xvf $UTIL_LINUX_TARBALL
-RUN cd $UTIL_LINUX_SRC_FILE && ./configure $UTIL_LINUX_CONFIGURE_FLAGS CFLAGS="$UTIL_LINUX_CFLAGS" && \
-	sed -i '/#define HAVE_LIBPTHREAD 1/d' config.h && \
-	make -j$(nproc) && \
-	make install && \
-	cd .. && rm -rf $UTIL_LINUX_SRC_FILE $UTIL_LINUX_TARBALL
-# verify util-linux installed succesfully (othwerwise the docker build will fail)
-RUN ls -al /usr/lib/libuuid.a
 
 # add dd-policies-engine
 ARG DD_POLICIES_TAR=libpolicies-linux-$TARGETARCH.tar.gz
