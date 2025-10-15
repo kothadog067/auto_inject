@@ -23,6 +23,6 @@ RUN irm get.scoop.sh -outfile 'install.ps1'; \
     .\install.ps1 -RunAsAdmin; \
     Remove-Item install.ps1
 
-RUN scoop install git cmake ninja
+RUN scoop install git cmake@4.0.0 ninja@1.13.1
 
 ENTRYPOINT ["powershell.exe"]
