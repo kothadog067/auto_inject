@@ -60,7 +60,7 @@ int sections_cb(
   return DL_ITERATE_PHDR_STOP;
 }
 
-static int find_signature_in_data_sections() {
+int find_signature_in_data_sections() {
   int result;
   dl_iterate_phdr(sections_cb, &result);
   return result;
@@ -76,7 +76,7 @@ inline int dotnet_match() {
   return find_signature_in_data_sections();
 }
 
-inline int dotnet_get_version(__attribute__((unused)) semver_t *dotnet_version_out) {
+int dotnet_get_version(__attribute__((unused)) semver_t *dotnet_version_out) {
   if (!dotnet_version_out) {
     return 0;
   }

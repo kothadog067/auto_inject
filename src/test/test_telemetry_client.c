@@ -107,6 +107,7 @@ UTEST_F(telemetry_client, counter) {
         "}\n";
 
   EXPECT_STRMATCH(expected_format, http_server_get_last_request());
+  http_client_release(client.http_client);
 }
 
 UTEST_F(telemetry_client, distribution) {
@@ -180,6 +181,7 @@ UTEST_F(telemetry_client, distribution) {
         "}\n";
 
   EXPECT_STRMATCH(expected_format, http_server_get_last_request());
+  http_client_release(client.http_client);
 }
 
 UTEST_F(telemetry_client, with_entity_id_and_external_env) {
@@ -212,6 +214,7 @@ UTEST_F(telemetry_client, with_entity_id_and_external_env) {
         "%A";
 
   EXPECT_STRMATCH(expected_format, http_server_get_last_request());
+  http_client_release(client.http_client);
 }
 
 UTEST_F(telemetry_client, multi) {
@@ -307,6 +310,7 @@ UTEST_F(telemetry_client, multi) {
         "}\n";
 
   EXPECT_STRMATCH(expected_format, http_server_get_last_request());
+  http_client_release(client.http_client);
 }
 
 UTEST_F(telemetry_client, metadata) {
@@ -372,4 +376,5 @@ UTEST_F(telemetry_client, metadata) {
         "}\n";
 
   EXPECT_STRMATCH(expected_format, http_server_get_last_request());
+  http_client_release(client.http_client);
 }

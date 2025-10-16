@@ -108,6 +108,7 @@ result http_client_send(
     curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &response->status_code);
   }
 
+  curl_easy_cleanup(curl);
   if (res != CURLE_OK) {
     return error_msg(curl_easy_strerror(res));
   }

@@ -55,7 +55,7 @@ bool is_ignore_arg(const char *arg) {
 
 bool is_tool_option_env(const char *env_name, size_t env_name_len) {
   for (size_t i = 0; i < ARRAY_LENGTH(tool_option_envs); i++) {
-    if (memcmp(env_name, tool_option_envs[i], env_name_len) == 0) {
+    if (strncmp(env_name, tool_option_envs[i], env_name_len) == 0) {
       return true;
     }
   }

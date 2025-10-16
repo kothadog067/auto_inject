@@ -107,3 +107,7 @@ ARG DD_POLICIES_LIB="https://github.com/DataDog/dd-policy-engine/releases/downlo
 RUN wget ${DD_POLICIES_LIB} && \
 	tar -xvf ./${DD_POLICIES_TAR} && \
 	install -d /usr/local/include /usr/local/lib && cp -a /tmp/libpolicies/include/* /usr/local/include/ && cp -a /tmp/libpolicies/lib/* /usr/local/lib/
+
+# add unit test stack trace support
+RUN apk add --no-cache llvm clang lld compiler-rt llvm-libunwind
+
