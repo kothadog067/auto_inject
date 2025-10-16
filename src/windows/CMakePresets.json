@@ -45,6 +45,18 @@
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
         "CMAKE_COMPILE_WARNING_AS_ERROR": "ON"
       }
+    },
+    {
+      "name": "dev-cursor",
+      "displayName": "Dev in Cursor",
+      "description": "Using vs code generator that works natively in Cursor",
+      "generator": "Visual Studio 17 2022",
+      "binaryDir": "${sourceDir}/out/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/out/install/${presetName}",
+        "CMAKE_C_COMPILER": "cl.exe",
+        "CMAKE_CXX_COMPILER": "cl.exe"
+      }
     }
   ]
 }

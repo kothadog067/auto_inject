@@ -1,0 +1,5 @@
+---
+fixes:
+  - |
+    Fix a crash when running a glibc-linked binary (like "aws") on Alpine Linux using a compatibility layer.
+    Replace the dependency on libuuid with an internal implementation of generate_uuid().
