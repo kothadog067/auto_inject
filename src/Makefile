@@ -110,18 +110,19 @@ all: build test
 diagnostics:
 	@echo "[i] INJECT_VERSION: $(INJECT_VERSION)"
 	@echo "[i] INSTALL_PATH: $(INSTALL_PATH)"
+	@echo "[i] LOG_SYSLOG_IDENT: $(LOG_SYSLOG_IDENT)"
 	@echo "[i] C_BUILD_OPTIONS: $(C_BUILD_OPTIONS)"
 	@echo "[i] Output dir: $(OUT_DIR)"
 
 # Compile the any source files into object files
 %.o: %.c
-	@gcc -c $(CFLAGS) $(LDFLAGS) $(C_BUILD_OPTIONS) $< -o $@
+	@gcc -c $(CFLAGS) $(C_BUILD_OPTIONS) $< -o $@
 
 hardcoded_policies:
 	cd $(JSON_TO_FB_CONVERT) && go run ./main.go $(JSON_HARDCODED_POLICIES) $(JSON_HARDCODED_POLICIES_OUT)
 
 # Build the Injector's shared object file
-build: hardcoded_policies $(INJECTOR_OBJ) diagnostics
+build: diagnostics hardcoded_policies $(INJECTOR_OBJ) 
 	@mkdir -p $(OUT_DIR)/
 	@echo -e "\n[i] compiling into $(SO_FILENAME): "
 	@gcc -shared -o $(SO_FILENAME) $(INJECTOR_ENTRY) $(INJECTOR_OBJ) $(CFLAGS) $(LDFLAGS) $(C_BUILD_OPTIONS)
