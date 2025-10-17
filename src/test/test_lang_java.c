@@ -50,9 +50,10 @@ UTEST_F(lang_jvm, java_language_support) {
       "-XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log "
       "-XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\"";
 
-  char *expected_java_tool_options =
-      malloc(strlen("-javaagent:") + strlen(tmp_path) + strlen(constant_tool_options) + 1);
-  sprintf(expected_java_tool_options, "-javaagent:%s %s", tmp_path, constant_tool_options);
+  // '-javaagent:%s %s' + NULL (don't forget the whitespace!)
+  size_t expected_java_tool_len = strlen("-javaagent:") + strlen(tmp_path) + 1 + strlen(constant_tool_options) + 1;
+  char *expected_java_tool_options = malloc(expected_java_tool_len);
+  snprintf(expected_java_tool_options, expected_java_tool_len, "-javaagent:%s %s", tmp_path, constant_tool_options);
 
   struct {
     const char *name;
@@ -61,6 +62,9 @@ UTEST_F(lang_jvm, java_language_support) {
 
   EXPECT_STREQ(env_expected.name, envs->name);
   EXPECT_STREQ(env_expected.value, envs->value);
+
+  free(expected_java_tool_options);
+  free(tmp_path);
 }
 
 UTEST_F(lang_jvm, java_missing_jar) {

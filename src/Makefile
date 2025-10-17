@@ -139,15 +139,36 @@ test-clean:
 	@rm -rf $(TESTS_TEMP_DIR) $(TEST_BIN)
 
 # Build and execute the test binary
+SYMBOLIZER := $(firstword $(wildcard /usr/bin/llvm-symbolizer /usr/lib/llvm-*/bin/llvm-symbolizer))
+@ASAN_OPTIONS=abort_on_error=1:symbolize=1:external_symbolizer_path=$(SYMBOLIZER) \
+ UBSAN_OPTIONS=print_stacktrace=1 \
+ $(TEST_BIN)
+ASAN_CFLAGS := -g -O0 -fno-omit-frame-pointer -fsanitize=address,undefined \
+               -fno-sanitize-recover=all \
+               -Wno-gnu-zero-variadic-macro-arguments \
+               -Wno-ignored-attributes \
+               -Wno-format-nonliteral \
+               -Wno-error=sign-conversion \
+               -DCURL_DISABLE_TYPECHECK=1
+
+ASAN_LDFLAGS := -fsanitize=address,undefined -rdynamic
+
 test: build $(wildcard test/*.c test/utils/*.c)
-	@echo "[i] Building tests..."
+	@echo "[i] Building tests (clang + ASan/UBSan)..."
 	@echo "[i] Generating temp test directory: $(TESTS_TEMP_DIR)"
 	@mkdir -p $(TESTS_TEMP_DIR)
-	@gcc -o $(TEST_BIN) $(filter %.c,$^) $(INJECTOR_OBJ) $(CFLAGS_TEST) $(LDFLAGS) $(C_BUILD_OPTIONS) -DTESTS=1 "-DTESTS_TEMP_DIR=\"$(TESTS_TEMP_DIR)\"" "-DTESTS_FIXTURES_DIR=\"$(TESTS_FIXTURES_DIR)\""
-	@echo "[i] Executing tests..."
-	@$(TEST_BIN)
+	# instrument both test sources and injector sources; leave the .so build untouched
+	@clang -fuse-ld=lld -o $(TEST_BIN) \
+		$(filter %.c,$^) $(INJECTOR_SRC) \
+		$(CFLAGS_TEST) $(ASAN_CFLAGS) \
+		$(LDFLAGS) $(ASAN_LDFLAGS) \
+		$(C_BUILD_OPTIONS) \
+		-DTESTS=1 "-DTESTS_TEMP_DIR=\"$(TESTS_TEMP_DIR)\"" "-DTESTS_FIXTURES_DIR=\"$(TESTS_FIXTURES_DIR)\""
+	@echo "[i] Executing tests with ASan..."
+	@ASAN_OPTIONS=abort_on_error=1:symbolize=1:detect_leaks=1 $(TEST_BIN)
 	@echo "[i] Tests completed."
 	@echo "[i] Test binary created at: $(TEST_BIN)"
+
 
 # List the available tests in the test binary
 # To run specific tests run $(TEST_BIN) --filter=<filter>

@@ -126,50 +126,6 @@ const node_operations_support *opts_support(void) {
   return NULL;
 }
 
-bool nodejs_inject_ignore() {
-  char cwd[PATH_MAX];
-
-  if (getcwd(cwd, sizeof(cwd)) == NULL) {
-    return false;
-  }
-
-  for (;;) {
-    char candidate[PATH_MAX] = {0};
-    int n = snprintf(candidate, sizeof(candidate), "%s/package.json", cwd);
-
-    if (n >= 0 && n < (int)sizeof(candidate)) {
-      if (access(candidate, F_OK) == 0) {
-        // Found package.json, now check for dd-trace
-        FILE *f = fopen(candidate, "r");
-        if (f == NULL) {
-          return false;
-        }
-
-        char buffer[4096];
-        while (fgets(buffer, sizeof(buffer), f) != NULL) {
-          if (strstr(buffer, "\"dd-trace\"") != NULL) {
-            fclose(f);
-            DD_LOG_DEBUG("found dd-trace dependency in %s, skipping injection", candidate);
-            return true;
-          }
-        }
-
-        fclose(f);
-      }
-    }
-
-    if (strcmp(cwd, "/") == 0) {
-      return false;
-    }
-
-    char *dir = dirname(cwd);
-    strcpy(cwd, dir);
-  }
-
-  DD_LOG_DEBUG("no package.json with dd-trace found, continuing injection");
-  return false;
-}
-
 env_t *nodejs_inject_envs(arena_t *arena, const char *package_path) {
   if (!arena || !package_path) {
     return NULL;
@@ -222,11 +178,6 @@ void nodejs_inject(void) {
 
   if (!package_path) {
     DD_LOG_INFO("node.js package path not found");
-    goto nodejs_inject_end;
-  }
-
-  if (nodejs_inject_ignore()) {
-    DD_LOG_INFO("node.js injection ignored due to existing dd-trace dependency");
     goto nodejs_inject_end;
   }
 

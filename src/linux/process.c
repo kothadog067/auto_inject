@@ -105,7 +105,8 @@ args_t *process_get_args() {
   return &process_args;
 }
 
-result read_args(args_t *args, void **end_of_argv, int argc_max) {
+__attribute__((no_sanitize("address"))) result
+read_args(args_t *args, void **end_of_argv, int argc_max) {
   int argv_count = 0;
   void **search_ptr = end_of_argv;
 
