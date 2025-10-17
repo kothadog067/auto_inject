@@ -8,19 +8,8 @@
 #include <sys/syscall.h>
 #include <unistd.h>
 
+#include <dd/glibc_compat.h>
 #include <dd/log.h>
-
-// glibc macro not available in musl
-#ifndef TEMP_FAILURE_RETRY
-#define TEMP_FAILURE_RETRY(expression)                                                             \
-  (__extension__({                                                                                 \
-    long int __result;                                                                             \
-    do                                                                                             \
-      __result = (long int)(expression);                                                           \
-    while (__result == -1L && errno == EINTR);                                                     \
-    __result;                                                                                      \
-  }))
-#endif
 
 // getrandom() wrapper added in glibc 2.25 (released in 2017),
 // but we must support glibc 2.17+ (Red Hat/CentOS 7).

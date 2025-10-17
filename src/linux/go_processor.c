@@ -7,6 +7,7 @@
 #include <dd/configuration.h>
 #include <dd/crashtracker.h>
 #include <dd/envs_injector.h>
+#include <dd/glibc_compat.h>
 #include <dd/languages.h>
 #include <dd/log.h>
 #include <dd/process.h>
@@ -187,9 +188,10 @@ static result spawn_do_parent(buf_t *process_out, int pipes[2], pid_t child_pid)
   }
 
   int fork_status = 0;
-  res = waitpid(child_pid, &fork_status, 0);
-  if (res < 0) {
-    TELEMETRY_INCR("inject.error", "reason:process_wait");
+  pid_t wait_res = (pid_t)TEMP_FAILURE_RETRY(waitpid(child_pid, &fork_status, 0));
+  if (wait_res < 0) {
+    TELEMETRY_TAG(tag_reason, "reason:process_waitpid_errno_%d", errno);
+    TELEMETRY_INCR("inject.error", tag_reason);
     return error_msg("failed to wait on inject process");
   }
   if (WIFEXITED(fork_status)) {
@@ -234,16 +236,17 @@ static result spawn_do_parent(buf_t *process_out, int pipes[2], pid_t child_pid)
     TELEMETRY_TAG(tag_reason, "reason:process_signal_%d", WTERMSIG(fork_status));
     TELEMETRY_INCR("inject.error", tag_reason);
     return error_msg("inject process killed by signal");
+  } else {
+    DD_LOG_WARNING("inject process wait status unknown");
+    TELEMETRY_INCR("inject.anomaly", "reason:process_waitpid_unknown_status");
   }
   return result_ok;
 }
 
 static inline void print_cmdline(size_t argc, char **argv) {
   DD_LOG_DEBUG("executing: '");
-  for (size_t i = 0; i < argc; i++) {
-    if (argv[i]) {
-      DD_LOG_DEBUG("%s ", argv[i]);
-    }
+  for (size_t i = 0; i < argc && argv[i]; i++) {
+    DD_LOG_DEBUG("%s ", argv[i]);
   }
 }
 
@@ -264,7 +267,7 @@ static result spawn_with_stdout(buf_t *process_out) {
   int res = pipe(pipes);
   if (res < 0) {
     result err = error_from_errno();
-    TELEMETRY_INCR("inject.error", "reason:proces_pipe_creation_failed");
+    TELEMETRY_INCR("inject.error", "reason:process_pipe_creation_failed");
     return err;
   }
 

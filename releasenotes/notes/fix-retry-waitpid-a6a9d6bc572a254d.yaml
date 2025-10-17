@@ -1,0 +1,4 @@
+---
+fixes:
+  - |
+    Retry waitpid to handle EINTR errors when waiting for the Go process.
