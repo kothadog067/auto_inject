@@ -240,10 +240,8 @@ static result spawn_do_parent(buf_t *process_out, int pipes[2], pid_t child_pid)
 
 static inline void print_cmdline(size_t argc, char **argv) {
   DD_LOG_DEBUG("executing: '");
-  for (size_t i = 0; i < argc; i++) {
-    if (argv[i]) {
-      DD_LOG_DEBUG("%s ", argv[i]);
-    }
+  for (size_t i = 0; i < argc && argv[i]; i++) {
+    DD_LOG_DEBUG("%s ", argv[i]);
   }
 }
 
