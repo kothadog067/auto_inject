@@ -134,6 +134,7 @@ static result buf_slice(char **data, buf_t buf, size_t idx, size_t slice_len) {
 //
 // In particular, it is interrupted by EINTR, and never returns an error
 static void read_to_end(int reader_fd, buf_t *process_out) {
+  DD_STAGE(GO_PROCESSOR_INJECT_PARENT_READ_PIPE);
   size_t buf_capacity = process_out->len, buf_len = 0;
   char *buf = process_out->data;
 
@@ -158,6 +159,7 @@ static void read_to_end(int reader_fd, buf_t *process_out) {
 }
 
 static void spawn_do_child(char *file, char **args, int pipes[2]) {
+  DD_STAGE(GO_PROCESSOR_INJECT_CHILD);
   result res = setup_and_execv_go_bin(file, args, pipes);
   if (is_error(res)) {
     DD_LOG_ERROR("executing the inject process failed:%s", res.msg ? res.msg : "error is missing");
@@ -167,6 +169,7 @@ static void spawn_do_child(char *file, char **args, int pipes[2]) {
 }
 
 static result spawn_do_parent(buf_t *process_out, int pipes[2], pid_t child_pid) {
+  DD_STAGE(GO_PROCESSOR_INJECT_PARENT);
   int res = 0;
   // pipes length is 2
   int pipe_reader = pipes[0], pipe_writer = pipes[1];
@@ -187,6 +190,7 @@ static result spawn_do_parent(buf_t *process_out, int pipes[2], pid_t child_pid)
     return error_msg("failed to close read end of the pipe");
   }
 
+  DD_STAGE(GO_PROCESSOR_INJECT_PARENT_WAITPID);
   int fork_status = 0;
   pid_t wait_res = (pid_t)TEMP_FAILURE_RETRY(waitpid(child_pid, &fork_status, 0));
   if (wait_res < 0) {
@@ -373,6 +377,7 @@ static result read_null_terminated_str(buf_t buf, uint64_t *offset, buf_t *out_s
 //
 // If a variable is found which requires re-exec to be performed, returns 1, otherwise returns 0
 static result parse_and_set_envs(buf_t buf, int *need_execv, env_t *envs) {
+  DD_STAGE(GO_PROCESSOR_INJECT_PARENT_PARSE_AND_SET_ENVS);
   uint64_t offset = 0;
   uint64_t array_len = 0;
   *need_execv = 0;
