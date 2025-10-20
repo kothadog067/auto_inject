@@ -47,7 +47,7 @@
       }
     },
     {
-      "name": "dev-cursor",
+      "name": "msvc-dev-vs",
       "displayName": "Dev in Cursor",
       "description": "Using vs code generator that works natively in Cursor",
       "generator": "Visual Studio 17 2022",
