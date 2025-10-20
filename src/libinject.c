@@ -38,7 +38,6 @@
 
 #include <dd/configuration.h>
 #include <dd/crashtracker.h>
-#include <dd/glibc_compat.h>
 #include <dd/go_processor.h>
 #include <dd/inject.h>
 #include <dd/languages.h>

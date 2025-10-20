@@ -15,6 +15,12 @@
   X(DD_STAGE_LANGUAGE_INIT, "language_init")                                                       \
   X(DD_STAGE_RECORD_MEMFD_INFO, "record_memfd_info")                                               \
   X(DD_STAGE_GO_PROCESSOR_INJECT, "go_processor_inject")                                           \
+  X(DD_STAGE_GO_PROCESSOR_INJECT_CHILD, "go_processor_inject_child")                               \
+  X(DD_STAGE_GO_PROCESSOR_INJECT_PARENT, "go_processor_inject_parent")                             \
+  X(DD_STAGE_GO_PROCESSOR_INJECT_PARENT_READ_PIPE, "go_processor_inject_parent_read_pipe")         \
+  X(DD_STAGE_GO_PROCESSOR_INJECT_PARENT_WAITPID, "go_processor_inject_parent_waitpid")             \
+  X(DD_STAGE_GO_PROCESSOR_INJECT_PARENT_PARSE_AND_SET_ENVS,                                        \
+    "go_processor_inject_parent_parse_and_set_envs")                                               \
   X(DD_STAGE_TELEMETRY_RELEASE, "telemetry_release")                                               \
   X(DD_STAGE_CRASH_TRACKER_UNINSTALL, "crashtracker_uninstall")                                    \
   X(DD_STAGE_INJECTION_ENABLED, "injection_enabled")                                               \

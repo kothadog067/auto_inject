@@ -12,6 +12,7 @@
 #include <dd/languages.h>
 #include <dd/log.h>
 #include <dd/strings.h>
+#include <dd/version.h>
 
 #include "lang/dotnet/dotnet.h"
 #include "lang/jvm/jvm.h"
