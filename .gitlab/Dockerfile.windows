@@ -1,0 +1,28 @@
+FROM mcr.microsoft.com/windows/servercore:ltsc2022
+
+SHELL ["powershell", "-Command", "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue';"]
+
+# VS Build Tools (C and C++ Toolchain)
+ADD --checksum=sha256:662a2d989b56cce5ff88da7ebbe353c288a1dd3ddc4d2977a9b5d2e6e0d69a19 https://download.visualstudio.microsoft.com/download/pr/a5f47ff8-ce7c-40ca-9680-001a0bdf0a11/662a2d989b56cce5ff88da7ebbe353c288a1dd3ddc4d2977a9b5d2e6e0d69a19/vs_BuildTools.exe C:\\vs_BuildTools.exe
+
+# I tried running this installer using Powershell, but the installation failed. After investigating for too long,
+# I found _Install Build Tools into a container_ <https://learn.microsoft.com/en-us/visualstudio/install/build-tools-container?view=vs-2022>
+# tried to convert it to Powershell... guess what? Still failing. Desperate as I was, I just called the old `CMD`, suprisingly (or not?) it works.
+# Anyway, the following line is black magic.
+RUN cmd /c "start /w vs_buildtools.exe --quiet --wait --norestart --nocache --installPath \"C:\\BuildTools\" --add Microsoft.VisualStudio.Workload.MSBuildTools --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+
+RUN [Environment]::SetEnvironmentVariable(\"BUILD_TOOLS\", \"C:\BuildTools\", \"Machine\")
+RUN [Environment]::SetEnvironmentVariable(\"VS_DEV_SHELL\", \"${env:BUILD_TOOLS}\Common7\Tools\Launch-VsDevShell.ps1\", \"Machine\")
+
+RUN if (!(Test-Path $env:VS_DEV_SHELL)) { \
+      Write-Error 'VS Build Tools installation failed!'; \
+      exit 1 \
+    }
+
+ADD --checksum=sha256:ef65c5a3d9f224d7c69a0e5d43008291f677e60c2f7898b132edbca4aaff021c https://raw.githubusercontent.com/scoopinstaller/install/ff4eedda58d832b8225d7697510f097ebe8ab071/install.ps1 C:\\install.ps1
+RUN C:\\install.ps1 -RunAsAdmin; \
+    Remove-Item C:\\install.ps1
+
+RUN scoop install git cmake@4.0.0 ninja@1.13.1
+
+ENTRYPOINT ["powershell.exe"]

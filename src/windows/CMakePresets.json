@@ -4,10 +4,11 @@
   "configurePresets": [
     {
       "hidden": true,
-      "name": "windows-base",
+      "name": "msvc-base",
       "generator": "Ninja",
       "cacheVariables": {
-        "BUILD_STATIC_LIBS": "OFF"
+        "BUILD_STATIC_LIBS": "OFF",
+        "CMAKE_C_FLAGS": "$env{ADDITIONAL_C_FLAGS}"
       }
     },
     {
@@ -23,12 +24,23 @@
     {
       "name": "windows",
       "displayName": "Windows",
-      "inherits": "windows-base"
+      "inherits": "msvc-base"
+    },
+    {
+      "name": "msvc-ci",
+      "displayName": "Configure MSVC Toolchain in CI context",
+      "inherits": "msvc-base",
+      "cacheVariables": {
+        "CMAKE_COMPILE_WARNING_AS_ERROR": "ON"
+      },
+      "environment": {
+        "ADDITIONAL_C_FLAGS": "/fsanitize=address"
+      }
     },
     {
       "name": "dev-windows",
       "displayName": "Dev on Windows",
-      "inherits": "windows-base",
+      "inherits": "msvc-base",
       "cacheVariables": {
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
         "CMAKE_COMPILE_WARNING_AS_ERROR": "ON"
