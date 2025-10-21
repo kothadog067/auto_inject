@@ -3,7 +3,7 @@ FROM mcr.microsoft.com/windows/servercore:ltsc2022
 SHELL ["powershell", "-Command", "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue';"]
 
 # VS Build Tools (C and C++ Toolchain)
-ADD https://aka.ms/vs/17/release/vs_BuildTools.exe C:\\vs_BuildTools.exe
+ADD  --checksum=sha256:97be09e4fb3c38fd6b35e9057ed3a5301d5d1d27e6ba51067309fc1d052b9c43  https://aka.ms/vs/17/release/vs_BuildTools.exe C:\\vs_BuildTools.exe
 
 # I tried running this installer using Powershell, but the installation failed. After investigating for too long,
 # I found _Install Build Tools into a container_ <https://learn.microsoft.com/en-us/visualstudio/install/build-tools-container?view=vs-2022>
@@ -19,8 +19,8 @@ RUN if (!(Test-Path $env:VS_DEV_SHELL)) { \
       exit 1 \
     }
 
-RUN irm get.scoop.sh -outfile 'install.ps1'; \
-    .\install.ps1 -RunAsAdmin; \
+ADD --checksum=sha256:ef65c5a3d9f224d7c69a0e5d43008291f677e60c2f7898b132edbca4aaff021c https://raw.githubusercontent.com/scoopinstaller/install/master/install.ps1
+RUN install.ps1 \
     Remove-Item install.ps1
 
 RUN scoop install git cmake@4.0.0 ninja@1.13.1
