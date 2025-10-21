@@ -1,4 +1,7 @@
 #include <windows.h>
+// clang-format off
+#include "forbidden.h"
+// clang-format on
 
 #include <dd/configuration.h>
 #include <dd/log.h>
