@@ -3,7 +3,7 @@ FROM mcr.microsoft.com/windows/servercore:ltsc2022
 SHELL ["powershell", "-Command", "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue';"]
 
 # VS Build Tools (C and C++ Toolchain)
-ADD  --checksum=sha256:97be09e4fb3c38fd6b35e9057ed3a5301d5d1d27e6ba51067309fc1d052b9c43  https://aka.ms/vs/17/release/vs_BuildTools.exe C:\\vs_BuildTools.exe
+ADD --checksum=sha256:97be09e4fb3c38fd6b35e9057ed3a5301d5d1d27e6ba51067309fc1d052b9c43 https://aka.ms/vs/17/release/vs_BuildTools.exe C:\\vs_BuildTools.exe
 
 # I tried running this installer using Powershell, but the installation failed. After investigating for too long,
 # I found _Install Build Tools into a container_ <https://learn.microsoft.com/en-us/visualstudio/install/build-tools-container?view=vs-2022>

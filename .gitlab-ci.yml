@@ -59,7 +59,7 @@ build-windows-ci-image:
   variables:
     CI_IDENTITY_ROLE_NAME_OVERRIDE: windows-ci-tmp-gitlab-id-token-auto_inject-all-refs
   script:
-    - $hash = Get-FileHash ".gitlab/Dockerfile" -Algorithm SHA256 | Select-Object -ExpandProperty Hash
+    - $hash = Get-FileHash ".gitlab/Dockerfile.windows" -Algorithm SHA256 | Select-Object -ExpandProperty Hash
     - $imageTag = "$env:CI_DOCKER_IMAGE_BASE/windows-amd64:$hash"
     - Out-File -FilePath "docker.env" -InputObject "DOCKER_BUILD_IMAGE=$imageTag" -Encoding UTF8 -Append
     - $rc = (powershell -Command "docker manifest inspect $imageTag | Out-Null;echo `$LastExitCode;exit 0")
