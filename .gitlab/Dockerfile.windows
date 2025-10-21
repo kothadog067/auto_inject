@@ -20,7 +20,7 @@ RUN if (!(Test-Path $env:VS_DEV_SHELL)) { \
     }
 
 ADD --checksum=sha256:ef65c5a3d9f224d7c69a0e5d43008291f677e60c2f7898b132edbca4aaff021c https://raw.githubusercontent.com/scoopinstaller/install/master/install.ps1 C:\\install.ps1
-RUN C:\\install.ps1 -RunAsAdmin \
+RUN C:\\install.ps1 -RunAsAdmin; \
     Remove-Item C:\\install.ps1
 
 RUN scoop install git cmake@4.0.0 ninja@1.13.1
