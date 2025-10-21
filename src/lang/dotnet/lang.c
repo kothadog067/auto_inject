@@ -61,7 +61,7 @@ int sections_cb(
 }
 
 int find_signature_in_data_sections() {
-  int result;
+  int result = 0;
   dl_iterate_phdr(sections_cb, &result);
   return result;
 }

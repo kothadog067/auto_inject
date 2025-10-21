@@ -49,7 +49,7 @@ LIBPOLICIES_PREFIX  ?= /usr/local
 LIBPOLICIES_INCLUDE ?= $(LIBPOLICIES_PREFIX)/include
 LIBPOLICIES_LIB     ?= $(LIBPOLICIES_PREFIX)/lib
 CFLAGS +=  \
-	-I$(LIBPOLICIES_INCLUDE) 
+	-I$(LIBPOLICIES_INCLUDE)
 
 LDFLAGS += \
 	-L$(LIBPOLICIES_LIB) \
@@ -71,6 +71,7 @@ CFLAGS += \
 	-fvisibility=hidden \
 	-pedantic-errors \
 	-Werror -Wall -Wextra \
+	-ftrivial-auto-var-init=zero \
 	-fstrict-aliasing \
 	-funsigned-char \
 	-fwrapv \
@@ -122,7 +123,7 @@ hardcoded_policies:
 	cd $(JSON_TO_FB_CONVERT) && go run ./main.go $(JSON_HARDCODED_POLICIES) $(JSON_HARDCODED_POLICIES_OUT)
 
 # Build the Injector's shared object file
-build: diagnostics hardcoded_policies $(INJECTOR_OBJ) 
+build: diagnostics hardcoded_policies $(INJECTOR_OBJ)
 	@mkdir -p $(OUT_DIR)/
 	@echo -e "\n[i] compiling into $(SO_FILENAME): "
 	@gcc -shared -o $(SO_FILENAME) $(INJECTOR_ENTRY) $(INJECTOR_OBJ) $(CFLAGS) $(LDFLAGS) $(C_BUILD_OPTIONS)
@@ -143,7 +144,7 @@ SYMBOLIZER := $(firstword $(wildcard /usr/bin/llvm-symbolizer /usr/lib/llvm-*/bi
 @ASAN_OPTIONS=abort_on_error=1:symbolize=1:external_symbolizer_path=$(SYMBOLIZER) \
  UBSAN_OPTIONS=print_stacktrace=1 \
  $(TEST_BIN)
-ASAN_CFLAGS := -g -O0 -fno-omit-frame-pointer -fsanitize=address,undefined \
+ASAN_CFLAGS := -g -O0 -fno-omit-frame-pointer -fsanitize=address,undefined  \
                -fno-sanitize-recover=all \
                -Wno-gnu-zero-variadic-macro-arguments \
                -Wno-ignored-attributes \

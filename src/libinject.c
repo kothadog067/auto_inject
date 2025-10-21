@@ -62,8 +62,8 @@ static bool injection_enabled() {
   // to the pid of the current process. Check here to avoid recursion
   const char *force_exec_env = getenv(DD_FORCE_EXECV_ENVAR);
   if (force_exec_env) {
-    char pid[8];
-    sprintf(pid, "%d", getpid());
+    char pid[8] = {0};
+    snprintf(pid, sizeof(pid), "%d", getpid());
     if (strcmp(force_exec_env, pid) == 0) {
       DD_LOG_DEBUG("re-execution of library, not re-injecting");
       unsetenv(DD_FORCE_EXECV_ENVAR);

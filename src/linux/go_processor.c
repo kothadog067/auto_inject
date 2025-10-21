@@ -37,8 +37,8 @@ static void debug_print_args(args_t *args) {
 }
 
 static bool execv_self() {
-  char pid[8];
-  sprintf(pid, "%d", getpid());
+  char pid[8] = {0};
+  snprintf(pid, sizeof(pid), "%d", getpid());
 
   DD_LOG_DEBUG("re-exec required");
 
@@ -470,7 +470,7 @@ void go_processor_inject(env_t *envs) {
     return;
   }
 
-  int need_execv;
+  int need_execv = 0;
   res = parse_and_set_envs(processing_out, &need_execv, envs);
   if (is_error(res)) {
     DD_LOG_ERROR("error while setting envs: %s", res.msg ? res.msg : "error is missing");
