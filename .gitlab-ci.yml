@@ -143,6 +143,7 @@ build-library-windows:
 package-oci:
   needs:
     - build-library
+    - build-library-windows
     - calculate-version
 
 # Override the one pipeline job to change the Dockerfile & build tag
