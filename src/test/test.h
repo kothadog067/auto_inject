@@ -1,6 +1,12 @@
 #include <stdio.h>
 #include <utest/utest.h>
 
+// NOTE(@dmehala): Workaround until we define cross-platform `setenv` and `unsetenv`
+#if _MSC_VER
+#define setenv(a, b, c) _putenv_s(a, b)
+#define unsetenv(a) _putenv_s(a, "")
+#endif
+
 #define ASSERT_EQ_MSG_N(a, b, test_idx, msg)                                                       \
   do {                                                                                             \
     char msg_buf[128] = {0};                                                                       \
