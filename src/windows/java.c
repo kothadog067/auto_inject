@@ -8,6 +8,7 @@
 #include <dd/log.h>
 #include <dd/strings.h>
 
+#include "cmd_util.h"
 #include "java.h"
 #include "languages.h"
 
@@ -40,7 +41,7 @@ static bool set_crt_env(const char *name, const char *value) {
 static bool should_ignore_java_instrumentation(void) {
   // Check command line arguments
   int argc;
-  LPWSTR *argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+  LPWSTR *argv = cmdline_to_argv(GetCommandLineW(), &argc);
 
   if (argv != NULL) {
     // Process wide character arguments directly

@@ -43,6 +43,7 @@ target_sources(dd-inject.obj
     platform.c
     strings.c
     crashtracker.c
+    cmd_util.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../configuration.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../log_types.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../strings.c
@@ -96,11 +97,13 @@ if (DD_INJECT_BUILD_TEST)
       $<TARGET_OBJECTS:dd-inject.obj>
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_main.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_config.c
+      ${CMAKE_CURRENT_SOURCE_DIR}/../test/windows/test_cmd_util.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_configuration.c
   )
 
   target_include_directories(dd-inject.unit-test
     PRIVATE
+      ${CMAKE_CURRENT_SOURCE_DIR}
       ${CMAKE_CURRENT_SOURCE_DIR}/..
       ${CMAKE_CURRENT_SOURCE_DIR}/../test
       ${CMAKE_CURRENT_SOURCE_DIR}/../include
