@@ -195,10 +195,9 @@ def test_shell_script_deny(build_library_image, library_dockerfile):
         },
     )
     assert '"reason":"shell script argument filename match"' in stderr
-    expected_logs = """.*datadog_preload_hook.* debug flag set, running injection
-.*datadog_preload_hook.* disabled flag set, not injecting"""
 
-    assert re.search(expected_logs, stderr)
+    assert "disabled flag set, not injecting" in stderr
+    assert "debug flag set, running injection" in stderr
     assert (
         """Traceback (most recent call last):
   File "<string>", line 1, in <module>

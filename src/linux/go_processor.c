@@ -51,7 +51,8 @@ static bool execv_self() {
   debug_print_args(args);
   setenv(DD_FORCE_EXECV_ENVAR, pid, 1);
 
-  unsetenv("DD_INTERNAL_INJECTOR_REEXEC");
+  // Unset the crash tracker re-exec flag
+  crashtracker_disallow_reexec();
 
   // Run the rexec
   execv(process_main_exec_path(), args->argv);

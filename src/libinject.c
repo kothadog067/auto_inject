@@ -86,14 +86,12 @@ static bool injection_safe() {
 }
 
 static void __attribute__((constructor)) init_datadog(void) {
-  // If DD_INTERNAL_INJECTOR_REEXEC is set here, it means we are being re-executed by the crash
-  // tracker
-  const char *injector_reexec = getenv("DD_INTERNAL_INJECTOR_REEXEC");
-  if (injector_reexec) {
+  DD_STAGE(START);
+
+  // Check if we are being re-executed by the crash tracker
+  if (crashtracker_is_reexec()) {
     return;
   }
-
-  DD_STAGE(START);
 
   // critical init - think well if you need to init in this step. Order matters!
   config_init();
@@ -105,7 +103,7 @@ static void __attribute__((constructor)) init_datadog(void) {
   if (!injection_enabled() || !injection_safe()) {
     goto cleanup;
   }
-  crashtracker_prepare_reexec();
+  crashtracker_allow_reexec();
 
   // normal init
   runtime_id_init();

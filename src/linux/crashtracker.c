@@ -16,6 +16,8 @@
 
 #define EXIT_CODE_FAILURE 125
 
+#define INJECTOR_REEXEC_ENVAR "DD_INTERNAL_INJECTOR_REEXEC"
+
 // The crash_receiver has a built-in 1-second timeout, after which it will exit.
 #define REAP_RECEIVER_TIMEOUT_MS 1200
 // Maximum time allowed to reap the process after sending SIGKILL
@@ -111,13 +113,8 @@ static void spawn_crash_receiver(int sig) {
   }
 }
 
-static void reexec_injector_disabled() {
-  if (!config_should_crashtracker_reexec() || !reexec_ready) {
-    return;
-  }
-
-  dd_stage stage = crashtracker_get_stage();
-  if (stage < DD_STAGE_START || stage >= DD_STAGE_CRASH_TRACKER_UNINSTALL) {
+static void reexec_process() {
+  if (!reexec_ready) {
     return;
   }
 
@@ -146,8 +143,8 @@ static void crash_handler(int sig, siginfo_t *info, void *context) {
   }
 
   // If the crash occurred in the injector, try to re-execute the process while disabling the
-  // injector If re-exec fails, execute the original handler
-  reexec_injector_disabled();
+  // injector. If re-exec fails, execute the original handler
+  reexec_process();
 
   // Call original handler
   // The logic here is a copy of the libdatadog code at
@@ -251,16 +248,6 @@ void crashtracker_init() {
   DD_LOG_INFO("crash tracker installed");
 }
 
-void crashtracker_prepare_reexec() {
-  if (!handlers_enabled) {
-    return;
-  }
-
-  // Used to bail out of the init sequence if the process is being re-executed by the crash tracker
-  setenv("DD_INTERNAL_INJECTOR_REEXEC", "1", 1);
-  reexec_ready = true;
-}
-
 void crashtracker_uninstall() {
   DD_STAGE(CRASH_TRACKER_UNINSTALL);
 
@@ -269,12 +256,32 @@ void crashtracker_uninstall() {
     return;
   }
 
-  unsetenv("DD_INTERNAL_INJECTOR_REEXEC");
-
   uninstall_crash_handler(SIGSEGV);
   uninstall_crash_handler(SIGABRT);
   uninstall_crash_handler(SIGBUS);
 
   handlers_enabled = false;
+
+  crashtracker_disallow_reexec();
+
   DD_LOG_INFO("crash tracker uninstalled");
+}
+
+void crashtracker_allow_reexec() {
+  if (!handlers_enabled || !config_should_crashtracker_reexec()) {
+    return;
+  }
+
+  // Used to bail out of the init sequence if the process is being re-executed by the crash tracker
+  setenv(INJECTOR_REEXEC_ENVAR, "1", 1);
+  reexec_ready = true;
+}
+
+void crashtracker_disallow_reexec() {
+  reexec_ready = false;
+  unsetenv(INJECTOR_REEXEC_ENVAR);
+}
+
+bool crashtracker_is_reexec() {
+  return getenv(INJECTOR_REEXEC_ENVAR) != NULL;
 }
