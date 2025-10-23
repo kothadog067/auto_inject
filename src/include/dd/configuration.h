@@ -86,3 +86,12 @@ bool config_is_debug(void);
  * @return false
  */
 bool config_is_crashtracker_enabled();
+
+/**
+ * @brief returns true if the crash tracker should re-execute the process when a crash occurs in the
+ * injector.
+ *
+ * @return true
+ * @return false
+ */
+bool config_should_crashtracker_reexec();

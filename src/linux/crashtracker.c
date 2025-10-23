@@ -10,6 +10,7 @@
 #include <dd/crashtracker.h>
 #include <dd/inject.h>
 #include <dd/log.h>
+#include <dd/process.h>
 #include <dd/runtime_id.h>
 #include <dd/telemetry.h>
 
@@ -22,6 +23,8 @@
 
 extern __attribute__((weak)) int
 sigaction(int sig, const struct sigaction *act, struct sigaction *oldact);
+
+static bool reexec_ready = false;
 
 // Static stack to remain async-signal-safe
 #define STACK_SIZE (64 * 1024)
@@ -108,6 +111,25 @@ static void spawn_crash_receiver(int sig) {
   }
 }
 
+static void reexec_injector_disabled() {
+  if (!config_should_crashtracker_reexec() || !reexec_ready) {
+    return;
+  }
+
+  dd_stage stage = crashtracker_get_stage();
+  if (stage < DD_STAGE_START || stage >= DD_STAGE_CRASH_TRACKER_UNINSTALL) {
+    return;
+  }
+
+  char *main_exec_path = process_main_exec_path();
+  args_t *args = process_get_args();
+  if (!main_exec_path || !args) {
+    return;
+  }
+
+  execv(main_exec_path, args->argv);
+}
+
 static void crash_handler(int sig, siginfo_t *info, void *context) {
   (void)context;
   (void)info;
@@ -122,6 +144,10 @@ static void crash_handler(int sig, siginfo_t *info, void *context) {
     already_spawned = true;
     spawn_crash_receiver(sig);
   }
+
+  // If the crash occurred in the injector, try to re-execute the process while disabling the
+  // injector If re-exec fails, execute the original handler
+  reexec_injector_disabled();
 
   // Call original handler
   // The logic here is a copy of the libdatadog code at
@@ -225,6 +251,16 @@ void crashtracker_init() {
   DD_LOG_INFO("crash tracker installed");
 }
 
+void crashtracker_prepare_reexec() {
+  if (!handlers_enabled) {
+    return;
+  }
+
+  // Used to bail out of the init sequence if the process is being re-executed by the crash tracker
+  setenv("DD_INTERNAL_INJECTOR_REEXEC", "1", 1);
+  reexec_ready = true;
+}
+
 void crashtracker_uninstall() {
   DD_STAGE(CRASH_TRACKER_UNINSTALL);
 
@@ -232,6 +268,8 @@ void crashtracker_uninstall() {
     DD_LOG_INFO("crash tracker is not installed, skipping uninstall");
     return;
   }
+
+  unsetenv("DD_INTERNAL_INJECTOR_REEXEC");
 
   uninstall_crash_handler(SIGSEGV);
   uninstall_crash_handler(SIGABRT);

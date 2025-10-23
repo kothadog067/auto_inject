@@ -19,6 +19,7 @@ static void set_log_sinks();
 static void set_platform();
 static void set_new_injection_mode();
 static void set_crashtracker_is_enabled();
+static void set_crashtracker_should_reexec();
 
 typedef struct config {
   bool is_enabled;
@@ -27,6 +28,7 @@ typedef struct config {
   log_level log_level;
   bool is_telemetry_enabled;
   bool is_crashtracker_enabled;
+  bool should_crashtracker_reexec;
   platform_injection_types injection_platform;
 
   // Internal and temporary.
@@ -56,6 +58,7 @@ void config_init() {
   set_platform();
   set_new_injection_mode();
   set_crashtracker_is_enabled();
+  set_crashtracker_should_reexec();
 }
 
 bool config_telemetry_is_enabled() {
@@ -207,4 +210,12 @@ static void set_crashtracker_is_enabled() {
 
 bool config_is_crashtracker_enabled() {
   return cfg.is_crashtracker_enabled;
+}
+
+static void set_crashtracker_should_reexec() {
+  GET_ENVAR_BOOL_OR_DEFAULT(cfg.should_crashtracker_reexec, "DD_CRASHTRACKING_REEXEC", true);
+}
+
+bool config_should_crashtracker_reexec() {
+  return cfg.should_crashtracker_reexec;
 }

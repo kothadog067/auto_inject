@@ -51,6 +51,8 @@ static bool execv_self() {
   debug_print_args(args);
   setenv(DD_FORCE_EXECV_ENVAR, pid, 1);
 
+  unsetenv("DD_INTERNAL_INJECTOR_REEXEC");
+
   // Run the rexec
   execv(process_main_exec_path(), args->argv);
 
@@ -128,9 +130,8 @@ static result buf_slice(char **data, buf_t buf, size_t idx, size_t slice_len) {
   return result_ok;
 }
 
-// read_to_end reads from the buffer and returns a variable size buffer.
+// read_to_end reads from the pipe and fills the buffer.
 // It reads until it reaches EOF, or the first error and returns what it has read until then.
-// The buffer capacity is doubled everytime length reaches capacity.
 //
 // In particular, it is interrupted by EINTR, and never returns an error
 static void read_to_end(int reader_fd, buf_t *process_out) {

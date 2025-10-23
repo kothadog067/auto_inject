@@ -86,16 +86,30 @@ static bool injection_safe() {
 }
 
 static void __attribute__((constructor)) init_datadog(void) {
+  // If DD_INTERNAL_INJECTOR_REEXEC is set here, it means we are being re-executed by the crash
+  // tracker
+  const char *injector_reexec = getenv("DD_INTERNAL_INJECTOR_REEXEC");
+  if (injector_reexec) {
+    return;
+  }
+
   DD_STAGE(START);
-  // critical init - think well if you need to init in this step
+
+  // critical init - think well if you need to init in this step. Order matters!
   config_init();
   log_init();
   crashtracker_init();
+  process_init();  // process_init() must be called before we mutate the environment (e.g. setenv)
+
+  // This must be checked before we call setenv as we know it crashes with ksh
+  if (!injection_enabled() || !injection_safe()) {
+    goto cleanup;
+  }
+  crashtracker_prepare_reexec();
 
   // normal init
   runtime_id_init();
   platform_init();
-  process_init();
 
   DD_LOG_DEBUG("injector version: '%s'", INJECT_VERSION);
   DD_LOG_DEBUG("GO Process path: '%s'", PROCESS_PATH);
@@ -104,10 +118,6 @@ static void __attribute__((constructor)) init_datadog(void) {
   DD_LOG_DEBUG("debug flag set, running injection");
 
   policies_init();  // from this point on it's safe to query policies (ie: allow_injection())
-
-  if (!injection_enabled() || !injection_safe()) {
-    goto cleanup;
-  }
 
   // Language detection
   language_init();

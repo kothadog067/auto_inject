@@ -69,19 +69,24 @@ COPY --from=dd-inject-crash-tester-glibc /src/init_no_reap/init_no_reap /usr/bin
 
 
 @pytest.mark.parametrize(
-    "library_dockerfile,libc",
+    "library_dockerfile,libc,reexec",
     [
-        (crash_tester_image("ubuntu:22.04"), "glibc"),
-        (crash_tester_image("alpine:3.18"), "musl"),
+        (crash_tester_image("ubuntu:22.04"), "glibc", True),
+        (crash_tester_image("alpine:3.18"), "musl", True),
+        (crash_tester_image("ubuntu:22.04"), "glibc", False),
+        (crash_tester_image("alpine:3.18"), "musl", False),
     ],
     ids=[
         "ubuntu:22.04-glibc",
         "alpine:3.18-musl",
+        "ubuntu:22.04-glibc-no-reexec",
+        "alpine:3.18-musl-no-reexec",
     ],
 )
 def test_crashtracker_injector_crash(
     build_library_image,
     libc,
+    reexec,
     build_crash_tester_musl,
     build_crash_tester_glibc,
     assert_apm_telemetry,
@@ -107,11 +112,18 @@ def test_crashtracker_injector_crash(
         ],
         env={
             "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
+            "DD_CRASHTRACKING_REEXEC": "1" if reexec else "0",
         },
     )
 
     assert "BROKEN fork!!!" in stderr
-    assert "EXIT_CODE: 139" in stdout  # 139 = 128 + 11 (SIGSEGV)
+
+    if reexec:
+        assert "EXIT_CODE: 0" in stdout
+        assert "Hello from crasher_fork!!" in stderr
+    else:
+        assert "EXIT_CODE: 139" in stdout  # 139 = 128 + 11 (SIGSEGV)
+        assert "Hello from crasher_fork!!" not in stderr
 
     assert "defunct" not in stdout  # No zombie process
 
@@ -275,6 +287,7 @@ def test_crashtracker_receiver_exceeds_timeout(
         ],
         env={
             "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
+            "DD_CRASHTRACKING_REEXEC": "0",
         },
     )
 
