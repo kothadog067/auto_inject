@@ -44,7 +44,7 @@ windows_setup() {
   mkdir -p sources/dll
 
   cp ../version sources/
-  cp ../dist-x64/bin/ddinjector_x64.dll sources/ddinjector_x64.dll
+  cp ../dist-x64/bin/ddinjector_x64.dll sources/dll/ddinjector_x64.dll
 }
 
 main() {
