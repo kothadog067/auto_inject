@@ -61,6 +61,11 @@ if (MSVC)
   )
 endif()
 
+set_target_properties(dd-inject
+  PROPERTIES
+    OUTPUT_NAME "ddinjector_x64"
+)
+
 install(
     TARGETS dd-inject
     EXPORT dd-inject.exports
