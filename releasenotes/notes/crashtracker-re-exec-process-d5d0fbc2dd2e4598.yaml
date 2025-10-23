@@ -1,0 +1,4 @@
+---
+features:
+  - |
+    Re-execute the process automatically with the injector disabled when a crash occurs in the injector.
