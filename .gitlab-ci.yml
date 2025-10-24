@@ -144,7 +144,7 @@ build-library-windows:
 package-oci:
   needs:
     - build-library
-    - build-library-windows
+    - windows-sign
     - calculate-version
 
 # Override the one pipeline job to change the Dockerfile & build tag
@@ -187,7 +187,7 @@ configure_system_tests:
   variables:
     SYSTEM_TESTS_SCENARIOS_GROUPS: "onboarding,docker-ssi,lib-injection"
 
-windows_sign:
+windows-sign:
   stage: sign
   tags: ["windows-v2:2022"]
   needs: ["build-library-windows"]
