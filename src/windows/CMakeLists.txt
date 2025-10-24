@@ -61,9 +61,18 @@ if (MSVC)
   )
 endif()
 
+# Set the output name based on the target architecture
+if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+  set(DD_INJECT_ARCH "x64")
+elseif(CMAKE_SIZEOF_VOID_P EQUAL 4)
+  set(DD_INJECT_ARCH "x86")
+else()
+  message(FATAL_ERROR "Unsupported architecture")
+endif()
+
 set_target_properties(dd-inject
   PROPERTIES
-    OUTPUT_NAME "ddinjector_x64"
+    OUTPUT_NAME "ddinjector_${DD_INJECT_ARCH}"
 )
 
 install(

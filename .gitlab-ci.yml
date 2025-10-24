@@ -13,6 +13,7 @@ variables:
 stages:
   - ci-image
   - build
+  - sign
   - shared-pipeline
 
 build-ci-image:
@@ -186,7 +187,7 @@ configure_system_tests:
   variables:
     SYSTEM_TESTS_SCENARIOS_GROUPS: "onboarding,docker-ssi,lib-injection"
 
-ddinjector_sign:
+windows_sign:
   stage: sign
   tags: ["windows-v2:2022"]
   needs: ["build-library-windows"]
@@ -196,7 +197,3 @@ ddinjector_sign:
     paths:
       - dist-signed-x64
       - dist-signed-x86
-  rules:
-    - when: on_success
-    - when: manual
-      allow_failure: true
