@@ -133,10 +133,10 @@ build-library-windows:
       - ARCH: x86
   script:
     - powershell -Command "Remove-Item -Recurse -Force dist-${ARCH} | Out-Null; exit 0"
-    - $distDir = [System.IO.Path]::GetTempPath()
-    - .\.gitlab\RunInDocker.ps1 -Arch ${ARCH} "cmake -B ${buildDir} --preset msvc-ci src/windows"
-    - .\.gitlab\RunInDocker.ps1 -Arch ${ARCH} "cmake --build ${buildDir} -j"
-    - .\.gitlab\RunInDocker.ps1 -Arch ${ARCH} "cmake --install ${buildDir} --prefix=dist-${ARCH}"
+    - powershell -Command "Remove-Item -Recurse -Force build | Out-Null; exit 0"
+    - .\.gitlab\RunInDocker.ps1 -Arch ${ARCH} "cmake -B build --preset msvc-ci src/windows"
+    - .\.gitlab\RunInDocker.ps1 -Arch ${ARCH} "cmake --build build -j"
+    - .\.gitlab\RunInDocker.ps1 -Arch ${ARCH} "cmake --install build --prefix=dist-${ARCH}"
   artifacts:
     paths:
       - dist-${ARCH}
