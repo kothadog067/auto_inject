@@ -16,8 +16,4 @@ if ($env:DOCKER_BUILD_IMAGE) {
 }
 
 docker image inspect $dockerImage *>$null
-if ($LastExitCode -ne 0) {
-  docker build -t $dockerImage -f .gitlab\Dockerfile.windows .gitlab
-}
-
 docker run --rm -v "${PWD}:C:\workspace" -w "C:\workspace" --entrypoint cmd.exe $dockerImage /c "C:\\BuildTools\\VC\\Auxiliary\\Build\\vcvarsall.bat ${Arch} && powershell.exe -NoLogo -ExecutionPolicy Bypass -Command "$Cmd""
