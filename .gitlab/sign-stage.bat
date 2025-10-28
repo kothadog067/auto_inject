@@ -19,22 +19,22 @@ copy "c:\mnt\dist-x86\bin\ddinjector_x86.dll" "c:\mnt\dist-signed-x86\bin\" || e
 REM Generate manifests
 echo.
 echo Generating manifest for ddinjector_x64.dll...
-python generate_manifest.py "c:\mnt\dist-signed-x64\bin\ddinjector_x64.dll" "c:\mnt\dist-signed-x64\bin\ddinjector_x64.dll.manifest" || exit /b 5
+python generate_manifest.py "c:\mnt\dist-signed-x64\bin\ddinjector_x64.dll" "c:\mnt\dist-signed-x64\bin\manifest_64.bin" || exit /b 5
 
 echo Generating manifest for ddinjector_x86.dll...
-python generate_manifest.py "c:\mnt\dist-signed-x86\bin\ddinjector_x86.dll" "c:\mnt\dist-signed-x86\bin\ddinjector_x86.dll.manifest" || exit /b 6
+python generate_manifest.py "c:\mnt\dist-signed-x86\bin\ddinjector_x86.dll" "c:\mnt\dist-signed-x86\bin\manifest_32.bin" || exit /b 6
 
 
 REM Verify manifests were created
 echo.
 echo ===== Verification =====
-if exist "c:\mnt\dist-signed-x64\bin\ddinjector_x64.dll.manifest" (
+if exist "c:\mnt\dist-signed-x64\bin\manifest_64.bin" (
     echo Manifest x64 size:
-    for %%A in ("c:\mnt\dist-signed-x64\bin\ddinjector_x64.dll.manifest") do echo %%~zA bytes
+    for %%A in ("c:\mnt\dist-signed-x64\bin\manifest_64.bin") do echo %%~zA bytes
 )
-if exist "c:\mnt\dist-signed-x86\bin\ddinjector_x86.dll.manifest" (
+if exist "c:\mnt\dist-signed-x86\bin\manifest_32.bin" (
     echo Manifest x86 size:
-    for %%A in ("c:\mnt\dist-signed-x86\bin\ddinjector_x86.dll.manifest") do echo %%~zA bytes
+    for %%A in ("c:\mnt\dist-signed-x86\bin\manifest_32.bin") do echo %%~zA bytes
 )
 
 echo.
