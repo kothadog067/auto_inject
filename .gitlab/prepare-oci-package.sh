@@ -62,6 +62,7 @@ windows_setup() {
 
   cp ../dist-signed-x64/bin/ddinjector_x64.dll sources/dlls/ddinjector_x64.dll
   cp ../dist-signed-x64/bin/manifest_64.bin sources/dlls/manifest_64.bin
+  cp ../src/policies/windows/default-skiplist.yaml sources/default-skiplist.yaml
 
   # Download and verify driver zip from S3
   DRIVER_VERSION="0.2.1"
