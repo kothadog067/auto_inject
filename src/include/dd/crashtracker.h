@@ -39,7 +39,8 @@
   X(DD_STAGE_PYTHON_GET_VERSION_STRING, "python_get_version_string")                               \
   X(DD_STAGE_PYTHON_INJECT, "python_inject")                                                       \
   X(DD_STAGE_RUBY_MATCH, "ruby_match")                                                             \
-  X(DD_STAGE_RUBY_GET_VERSION_STRING, "ruby_get_version_string")
+  X(DD_STAGE_RUBY_GET_VERSION_STRING, "ruby_get_version_string")                                   \
+  X(DD_STAGE_RUBY_INJECT, "ruby_inject")
 
 #define DEFINE_ENUM(name, str) name,
 typedef enum { DD_STAGE_LIST(DEFINE_ENUM) DD_STAGE_COUNT } dd_stage;
