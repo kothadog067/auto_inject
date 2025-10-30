@@ -16,6 +16,7 @@
 
 #include "lang/dotnet/dotnet.h"
 #include "lang/jvm/jvm.h"
+#include "lang/nginx/nginx.h"
 #include "lang/nodejs/nodejs.h"
 #include "lang/php/php.h"
 #include "lang/python/python.h"
@@ -35,7 +36,8 @@ const language_operations *languages[] = {
     &jvm_operations,
     &php_operations,
     &ruby_operations,
-    &dotnet_operations // as dotnet is the slowest, let's keep it last :)
+    &dotnet_operations, // as dotnet is the slowest, let's keep it last :)
+    &nginx_operations,
 };
 // clang-format on
 
