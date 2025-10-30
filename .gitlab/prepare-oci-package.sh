@@ -72,7 +72,7 @@ windows_setup() {
   curl -fsSL "${DRIVER_ZIP_URL}" -o ddinjector.zip
   verify_checksum "ddinjector.zip" "$EXPECTED_ZIP_SHA256"
 
-  unzip -q ddinjector.zip -d zip-extract
+  unzip ddinjector.zip -d zip-extract
 
   mv zip-extract/ddinjector.cat sources/driver/ddinjector.cat
   mv zip-extract/ddinjector.sys sources/driver/ddinjector.sys
