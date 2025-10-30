@@ -1,2 +1,8 @@
 skiplist:
   - datadog-installer.exe
+  - ddinjector-installer.exe
+  - datadog-agent.exe
+  - process-agent.exe
+  - trace-agent.exe
+  - system-probe.exe
+  - security-agent.exe
