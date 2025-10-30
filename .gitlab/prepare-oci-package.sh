@@ -63,21 +63,23 @@ windows_setup() {
   cp ../dist-signed-x64/bin/ddinjector_x64.dll sources/dlls/ddinjector_x64.dll
   cp ../dist-signed-x64/bin/manifest_64.bin sources/dlls/manifest_64.bin
 
-  # Download and verify driver files from S3
+  # Download and verify driver zip from S3
   DRIVER_VERSION="0.2.1"
-  DRIVER_BASE_URL="https://dd-windowsfilter.s3.us-east-1.amazonaws.com/builds/ddinjector-${DRIVER_VERSION}"
+  DRIVER_ZIP_URL="https://dd-windowsfilter.s3.us-east-1.amazonaws.com/builds/ddinjector-${DRIVER_VERSION}.zip"
+  EXPECTED_ZIP_SHA256="7d6d743108e471520e0692b1532cb48806123b1931a768a612aec823dc49408f"
 
-  EXPECTED_CAT_SHA256="4bb4f5c9e5a73eef0bcf767927673a735efba4dd2684f145cbfcd9a2ad880278"
-  EXPECTED_SYS_SHA256="a019136edbf0e854e967e2df05d62fad9a6b565e5095b09162dece56595fdff0"
-  EXPECTED_INF_SHA256="4fe093acbf996c4336b5e3d27b698ffe3a9c80930f742a724f4ff2858e8093f4"
+  curl -fsSL "${DRIVER_ZIP_URL}" -o ddinjector.zip
+  verify_checksum "ddinjector.zip" "$EXPECTED_ZIP_SHA256"
 
-  curl -fsSL "${DRIVER_BASE_URL}/ddinjector.cat" -o sources/driver/ddinjector.cat
-  curl -fsSL "${DRIVER_BASE_URL}/ddinjector.sys" -o sources/driver/ddinjector.sys
-  curl -fsSL "${DRIVER_BASE_URL}/ddinjector.inf" -o sources/driver/ddinjector.inf
+  unzip -q ddinjector.zip -d zip-extract
 
-  verify_checksum "sources/driver/ddinjector.cat" "$EXPECTED_CAT_SHA256"
-  verify_checksum "sources/driver/ddinjector.sys" "$EXPECTED_SYS_SHA256"
-  verify_checksum "sources/driver/ddinjector.inf" "$EXPECTED_INF_SHA256"
+  mv zip-extract/ddinjector.cat sources/driver/ddinjector.cat
+  mv zip-extract/ddinjector.sys sources/driver/ddinjector.sys
+  mv zip-extract/ddinjector.inf sources/driver/ddinjector.inf
+  mv zip-extract/ddinjector-installer.exe sources/driver/ddinjector-installer.exe
+
+  rm -rf zip-extract
+  rm ddinjector.zip
 
 }
 
