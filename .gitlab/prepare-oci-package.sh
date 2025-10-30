@@ -76,7 +76,7 @@ windows_setup() {
   mv zip-extract/ddinjector.cat sources/driver/ddinjector.cat
   mv zip-extract/ddinjector.sys sources/driver/ddinjector.sys
   mv zip-extract/ddinjector.inf sources/driver/ddinjector.inf
-  mv zip-extract/ddinjector-installer.exe sources/driver/ddinjector-installer.exe
+  mv zip-extract/ddinjector-installer.exe sources/ddinjector-installer.exe
 
   rm -rf zip-extract
   rm ddinjector.zip
