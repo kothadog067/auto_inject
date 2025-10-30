@@ -67,7 +67,7 @@ windows_setup() {
   # Download and verify driver zip from S3
   DRIVER_VERSION="0.2.1"
   DRIVER_ZIP_URL="https://dd-windowsfilter.s3.us-east-1.amazonaws.com/builds/ddinjector-${DRIVER_VERSION}.zip"
-  EXPECTED_ZIP_SHA256="7d6d743108e471520e0692b1532cb48806123b1931a768a612aec823dc49408f"
+  EXPECTED_ZIP_SHA256="05ff8540bf2d70f19ec5b439b6468ad438acf4395f12e35b4e28a8559fb07134"
 
   curl -fsSL "${DRIVER_ZIP_URL}" -o ddinjector.zip
   verify_checksum "ddinjector.zip" "$EXPECTED_ZIP_SHA256"
