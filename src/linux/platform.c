@@ -53,7 +53,7 @@ const char *platform_hostname() {
   return plat.hostname;
 }
 
-const char *platform_architecture() {
+const char *platform_architecture_str() {
 #if defined(__x86_64__)
   return "x86_64";
 #elif defined(__aarch64__)
@@ -61,6 +61,17 @@ const char *platform_architecture() {
 #else
 #error "Unsupported architecture: compilation aborted"
   return NULL;
+#endif
+}
+
+platform_architecture_type platform_architecture() {
+#if defined(__x86_64__)
+  return ARCH_X86_64;
+#elif defined(__aarch64__)
+  return ARCH_AARCH64;
+#else
+#error "Unsupported architecture: compilation aborted"
+  return ARCH_UNKNOWN;
 #endif
 }
 
@@ -100,6 +111,13 @@ static void set_kernel_infos() {
 
 const char *platform_kernel_name() {
   return plat.kernel_infos.sysname;
+}
+
+platform_os_type platform_kernel() {
+  if (plat.kernel_infos.sysname[0] != '\0' && strcmp(plat.kernel_infos.sysname, "Linux") == 0) {
+    return PLATFORM_LINUX;
+  }
+  return PLATFORM_UNKNOWN;
 }
 
 const char *platform_kernel_release() {

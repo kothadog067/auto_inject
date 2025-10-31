@@ -256,9 +256,9 @@ bool telemetry_client_send_metric_multi(
       "    }\n"
       "}\n",
       get_runtime_id(), time(NULL), mjson_metrics_printer, MJSON_CTX(client, metrics), sdk_version,
-      lang_name, lang_version, platform_hostname(), platform_architecture(), platform_kernel_name(),
-      platform_kernel_release(), platform_kernel_version(), platform_os_name(),
-      platform_os_version()
+      lang_name, lang_version, platform_hostname(), platform_architecture_str(),
+      platform_kernel_name(), platform_kernel_release(), platform_kernel_version(),
+      platform_os_name(), platform_os_version()
   );
 
   dd_http_client_request request = {

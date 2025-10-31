@@ -27,6 +27,7 @@
   X(DD_STAGE_INJECTION_SAFE, "injection_safe")                                                     \
   X(DD_STAGE_DOTNET_MATCH, "dotnet_match")                                                         \
   X(DD_STAGE_DOTNET_GET_VERSION_STRING, "dotnet_get_version_string")                               \
+  X(DD_STAGE_DOTNET_INJECT, "dotnet_inject")                                                       \
   X(DD_STAGE_JVM_MATCH, "jvm_match")                                                               \
   X(DD_STAGE_JVM_GET_VERSION_STRING, "jvm_get_version_string")                                     \
   X(DD_STAGE_JVM_INJECT, "jvm_inject")                                                             \

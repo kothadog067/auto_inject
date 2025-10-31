@@ -30,3 +30,10 @@ bool is_environ_original_envp();
  * @brief process_main_exec_path returns the path to the main executable of the process.
  */
 char *process_main_exec_path();
+
+/**
+ * @brief execv_self re-executes the current process with its original arguments.
+ * This is required when LD_PRELOAD needs to be set, as it must be set before the process starts.
+ * Returns true if successful, false otherwise.
+ */
+bool execv_self();

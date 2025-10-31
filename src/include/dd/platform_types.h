@@ -12,6 +12,24 @@
 typedef enum { LIBC_GLIBC, LIBC_MUSL } platform_libc_flavor;
 
 /**
+ * @brief defines an enum value for the different supported architectures.
+ *
+ * currently supported architectures are:
+ * - x86_64 (ARCH_X86_64)
+ * - aarch64 (ARCH_AARCH64)
+ * - unknown (ARCH_UNKNOWN)
+ */
+typedef enum { ARCH_X86_64, ARCH_AARCH64, ARCH_UNKNOWN } platform_architecture_type;
+
+/**
+ * @brief defines an enum value for the different supported operating systems.
+ *
+ * currently supported operating systems are:
+ * - linux (PLATFORM_LINUX)
+ */
+typedef enum { PLATFORM_LINUX, PLATFORM_UNKNOWN } platform_os_type;
+
+/**
  * @brief defines an enum value for the different supported injection platforms.
  *
  * currently supported platforms are:

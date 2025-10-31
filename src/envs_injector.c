@@ -12,6 +12,7 @@
 #include <dd/inject.h>
 #include <dd/languages.h>
 #include <dd/log.h>
+#include <dd/process.h>
 #include <dd/strings.h>
 #include <dd/telemetry.h>
 #include <dd/version.h>
@@ -52,8 +53,20 @@ void envs_injector_inject(env_t *envs) {
   // Inject the envs var computed in the C code
   if (config_new_injection_mode()) {
     DD_LOG_DEBUG("setting envs using new injection mode");
+    bool need_execv = false;
     for (env_t *env = envs; env; env = env->next) {
+      if (strcmp(env->name, "LD_PRELOAD") == 0) {
+        need_execv = true;
+      }
       setenv(env->name, env->value, 1);
+    }
+
+    if (need_execv) {
+      if (is_environ_original_envp()) {
+        if (!execv_self()) {
+          DD_LOG_ERROR("error while re-executing with execv");
+        }
+      }
     }
 
     TELEMETRY_INCR("inject.success");

@@ -1,11 +1,15 @@
 #define _GNU_SOURCE
 #include <libgen.h>
 #include <limits.h>
+#include <stdio.h>
+#include <unistd.h>
 
 #include <dd/crashtracker.h>
+#include <dd/inject.h>
 #include <dd/log.h>
 #include <dd/proc_pid_maps.h>
 #include <dd/process.h>
+#include <dd/telemetry.h>
 #include <dd/workload_selection.h>
 #include "process.h"
 
@@ -185,6 +189,29 @@ bool is_environ_original_envp(void) {
   if (populate_regions_from_self_maps(&stack)) {
     return (uintptr_t)environ_bkp >= stack.low && (uintptr_t)environ_bkp <= stack.high;
   }
+  return false;
+}
+
+bool execv_self() {
+  char pid[8] = {0};
+  snprintf(pid, sizeof(pid), "%d", getpid());
+
+  DD_LOG_DEBUG("re-exec required");
+
+  args_t *args = process_get_args();
+  if (!args) {
+    DD_LOG_ERROR("cannot re-exec, failed to identify process args");
+    TELEMETRY_INCR("inject.error", "reason:failed_to_find_argv");
+    return false;
+  }
+  setenv(DD_FORCE_EXECV_ENVAR, pid, 1);
+
+  // Run the rexec
+  execv(process_main_exec_path(), args->argv);
+
+  // If execv returns, there was an error
+  DD_LOG_ERROR("cannot re-exec, returned from execv");
+  TELEMETRY_INCR("inject.error", "reason:execv_self_execv");
   return false;
 }
 

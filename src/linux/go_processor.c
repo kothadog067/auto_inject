@@ -30,36 +30,6 @@ typedef struct buf_t {
   size_t len;
 } buf_t;
 
-static void debug_print_args(args_t *args) {
-  for (int i = 0; i < args->argc; i++) {
-    DD_LOG_DEBUG("argv[%d]: '%s'\n", i, args->argv[i]);
-  }
-}
-
-static bool execv_self() {
-  char pid[8] = {0};
-  snprintf(pid, sizeof(pid), "%d", getpid());
-
-  DD_LOG_DEBUG("re-exec required");
-
-  args_t *args = process_get_args();
-  if (!args) {
-    DD_LOG_ERROR("cannot re-exec, failed to identify process args");
-    TELEMETRY_INCR("inject.error", "reason:failed_to_find_argv");
-    return false;
-  }
-  debug_print_args(args);
-  setenv(DD_FORCE_EXECV_ENVAR, pid, 1);
-
-  // Run the rexec
-  execv(process_main_exec_path(), args->argv);
-
-  // If execv returns, there was an error
-  DD_LOG_ERROR("cannot re-exec, returned from execv");
-  TELEMETRY_INCR("inject.error", "reason:execv_self_execv");
-  return false;
-}
-
 static result setup_child_process_std_fds(int stdout_pipes[2]) {
   int res = 0;
 
