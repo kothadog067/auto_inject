@@ -33,7 +33,7 @@ napi_status napi_get_node_version(node_api_basic_env fake_env, const napi_node_v
 
 UTEST_F_SETUP(lang_nodejs) {
   SUPRESS_UNUSED_WARNING();
-  platform_init();
+  platform_init(NULL);
 
   // create test directory structure once for all tests
   char node_modules_path[PATH_MAX];

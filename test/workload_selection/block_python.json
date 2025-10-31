@@ -1,0 +1,46 @@
+{
+  "policies": [
+    {
+      "description": "Workload Selection Policy / default",
+      "rules": {
+        "node_type": "EvaluatorNode",
+        "node": {
+          "description": "catch-all",
+          "eval_type": "StrEvaluator",
+          "eval": {
+            "id": "RUNTIME_LANGUAGE",
+            "cmp": "CMP_CONTAINS",
+            "value": ""
+          }
+        }
+      },
+      "actions": [
+        {
+          "action": "INJECT_ALLOW",
+          "description": "default"
+        }
+      ]
+    },
+    {
+      "description": "language eqs",
+      "rules": {
+        "node_type": "EvaluatorNode",
+        "node": {
+          "description": "41ee6015-dfa0-477b-9c5d-82e66e63d586",
+          "eval_type": "StrEvaluator",
+          "eval": {
+            "id": "RUNTIME_LANGUAGE",
+            "cmp": "CMP_EXACT",
+            "value": "python"
+          }
+        }
+      },
+      "actions": [
+        {
+          "action": "INJECT_DENY",
+          "description": "1989e410-e79d-46ed-9b48-267e14a260c7"
+        }
+      ]
+    }
+  ]
+}

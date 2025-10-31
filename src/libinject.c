@@ -49,6 +49,7 @@
 #include <dd/runtime_id.h>
 #include <dd/sigsetjmp.h>
 #include <dd/telemetry.h>
+#include <dd/workload_selection.h>
 
 static bool injection_enabled() {
   DD_STAGE(INJECTION_ENABLED);
@@ -92,18 +93,25 @@ static void __attribute__((constructor)) init_datadog(void) {
   log_init();
   crashtracker_init();
 
+  workload_selection_init();
+  // from this point on it's safe to query workload selection (ie: wls_allow_injection())
+
   // normal init
   runtime_id_init();
-  platform_init();
-  process_init();
+
+  if (platform_init(NULL) && !wls_allow_injection(false)) {
+    goto cleanup;
+  }
+
+  if (process_init() && !wls_allow_injection(false)) {
+    goto cleanup;
+  }
 
   DD_LOG_DEBUG("injector version: '%s'", INJECT_VERSION);
   DD_LOG_DEBUG("GO Process path: '%s'", PROCESS_PATH);
   DD_LOG_DEBUG("Main executable path: '%s'", process_main_exec_path());
   DD_LOG_DEBUG("runtime ID: '%s'", get_runtime_id());
   DD_LOG_DEBUG("debug flag set, running injection");
-
-  policies_init();  // from this point on it's safe to query policies (ie: allow_injection())
 
   if (!injection_enabled() || !injection_safe()) {
     goto cleanup;
@@ -116,6 +124,10 @@ static void __attribute__((constructor)) init_datadog(void) {
 
   // Record metadata
   record_memfd_info();
+
+  if (!wls_allow_injection(true)) {
+    goto cleanup;
+  }
 
   const language_operations *language = language_detected();
   if (language) {
@@ -130,6 +142,7 @@ cleanup:
   // Cleanup cannot be done in a lib destructor because it's not always called
   telemetry_release();
   crashtracker_uninstall();
+  workload_selection_teardown();
   DD_LOG_DEBUG("injector finished");
   DD_STAGE(END);
 }
