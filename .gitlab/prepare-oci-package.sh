@@ -60,12 +60,10 @@ windows_setup() {
 
   cp ../version sources/
 
-  cp ../dist-signed-x64/bin/ddinjector_x64.dll sources/dlls/ddinjector_x64.dll
-  cp ../dist-signed-x64/bin/manifest_64.bin sources/dlls/manifest_64.bin
   cp ../src/policies/windows/default-skiplist.yaml sources/default-skiplist.yaml
 
   # Download and verify driver zip from S3
-  DRIVER_VERSION="0.2.1"
+  DRIVER_VERSION="0.2.1-2"
   DRIVER_ZIP_URL="https://dd-windowsfilter.s3.us-east-1.amazonaws.com/builds/ddinjector-${DRIVER_VERSION}.zip"
   EXPECTED_ZIP_SHA256="05ff8540bf2d70f19ec5b439b6468ad438acf4395f12e35b4e28a8559fb07134"
 
@@ -74,10 +72,16 @@ windows_setup() {
 
   unzip ddinjector.zip -d zip-extract
 
-  mv zip-extract/ddinjector.cat sources/driver/ddinjector.cat
-  mv zip-extract/ddinjector.sys sources/driver/ddinjector.sys
-  mv zip-extract/ddinjector.inf sources/driver/ddinjector.inf
-  mv zip-extract/ddinjector-installer.exe sources/ddinjector-installer.exe
+  EXTRACTED_DIR="zip-extract/ddinjector-0.2.1"
+  
+  cp "$EXTRACTED_DIR/test_dll_64.dll" sources/dlls/ddinjector_x64.dll
+  cp "$EXTRACTED_DIR/manifest_64.bin" sources/dlls/manifest_64.bin
+  
+  # Copy driver files
+  mv "$EXTRACTED_DIR/ddinjector.cat" sources/driver/ddinjector.cat
+  mv "$EXTRACTED_DIR/ddinjector.sys" sources/driver/ddinjector.sys
+  mv "$EXTRACTED_DIR/ddinjector.inf" sources/driver/ddinjector.inf
+  mv "$EXTRACTED_DIR/ddinjector-installer.exe" sources/ddinjector-installer.exe
 
   rm -rf zip-extract
   rm ddinjector.zip
