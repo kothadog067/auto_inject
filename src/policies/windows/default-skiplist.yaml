@@ -6,3 +6,4 @@ skiplist:
   - trace-agent.exe
   - system-probe.exe
   - security-agent.exe
+  - sshd.exe
