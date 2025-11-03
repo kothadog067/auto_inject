@@ -9,7 +9,27 @@
  * - musl (LIBC_MUSL)
  *
  */
-typedef enum { LIBC_GLIBC, LIBC_MUSL } platform_libc_flavor;
+#define LIST_LIBC_FLAVORS(X)                                                                       \
+  X(LIBC_GLIBC)                                                                                    \
+  X(LIBC_MUSL)                                                                                     \
+  X(LIBC_MSVCRT)                                                                                   \
+  X(LIBC_UCRT)                                                                                     \
+  X(LIBC_UNKNOWN)
+
+#define ENUM_VALUES(X) X,
+typedef enum { LIST_LIBC_FLAVORS(ENUM_VALUES) } platform_libc_flavor;
+#undef ENUM_VALUES
+
+#define SWITCH_VALUES(X)                                                                           \
+  case X:                                                                                          \
+    return #X;
+inline const char *platform_libc_flavor_str(platform_libc_flavor flavor) {
+  switch (flavor) { LIST_LIBC_FLAVORS(SWITCH_VALUES) }
+  return "";
+}
+#undef SWITCH_VALUES
+
+#undef LIST_LIBC_FLAVORS
 
 /**
  * @brief defines an enum value for the different supported architectures.

@@ -5,6 +5,7 @@
 #include <dd/envs_injector.h>
 #include <dd/languages.h>
 #include <dd/log.h>
+#include <dd/platform.h>
 #include <dd/process.h>
 #include <dd/workload_selection.h>
 #include "install_paths.h"
@@ -38,6 +39,7 @@ _Must_inspect_result_ _Success_(return != FALSE) BOOL APIENTRY
         DD_LOG_ERROR("failed to initialize process module");
         break;
       }
+      platform_init(NULL);
 
       DD_LOG_DEBUG("main executable path: '%s'", process_main_exec_path());
 
