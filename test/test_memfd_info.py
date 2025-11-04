@@ -37,7 +37,7 @@ from .common import (
         # but we want to see compile errors.
         (
             language_test_image(
-                "openjdk:23-slim-bullseye", "java", "/memfd:dd_inject_info"
+                "eclipse-temurin:23-jdk", "java", "/memfd:dd_inject_info"
             ),
             "java -cp . memfd_check 2>/dev/null",
             "jvm",

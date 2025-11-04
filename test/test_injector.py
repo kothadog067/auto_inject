@@ -643,7 +643,7 @@ def test_injection(
         # N.B. java will output lots of warnings about stuff being wired up and we don't care,
         # but we want to see compile errors.
         (
-            language_test_image("openjdk:23-slim-bullseye", "java"),
+            language_test_image("eclipse-temurin:23-jdk", "java"),
             "java -cp . memfd_check 2>/dev/null",
             "jvm",
         ),
