@@ -109,18 +109,23 @@ static void spawn_crash_receiver(int sig) {
 }
 
 static void crash_handler(int sig, siginfo_t *info, void *context) {
-  (void)context;
-  (void)info;
-
-  // Defensive: ensure we report only once per process.
-  // While a signal handler runs, by default, its signal is blocked, so the same signal
-  // cannot re-enter in parallel. However, different signals may still
-  // invoke our handler concurrently.
-  // In our case, this potential race is benign.
-  static bool already_spawned = false;
-  if (!already_spawned) {
-    already_spawned = true;
-    spawn_crash_receiver(sig);
+  // Make sure to not report externally sent signals.
+  // These are always pure noise. (Note that si_pid is only set for some specific si_code values.)
+#ifndef SI_TKILL
+#define SI_TKILL SI_USER
+#endif
+  if (info &&
+      ((info->si_code != SI_USER && info->si_code != SI_TKILL) || info->si_pid == getpid())) {
+    // Defensive: ensure we report only once per process.
+    // While a signal handler runs, by default, its signal is blocked, so the same signal
+    // cannot re-enter in parallel. However, different signals may still
+    // invoke our handler concurrently.
+    // In our case, this potential race is benign.
+    static bool already_spawned = false;
+    if (!already_spawned) {
+      already_spawned = true;
+      spawn_crash_receiver(sig);
+    }
   }
 
   // Call original handler

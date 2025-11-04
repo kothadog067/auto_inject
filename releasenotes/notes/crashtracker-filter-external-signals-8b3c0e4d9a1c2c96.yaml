@@ -1,0 +1,4 @@
+---
+other:
+  - |
+    Don't emit crash reports when triggered by external processes.
