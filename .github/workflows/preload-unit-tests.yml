@@ -63,3 +63,27 @@ jobs:
           repository: "DataDog/auto_inject"
       - name: Run C unit tests
         run: make test-c
+  libinject-windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ["x86", "x64"]
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@f43a0e5ff2bd294095638e18286ca9a3d1956744 # v3.6.0
+        with:
+          repository: "DataDog/auto_inject"
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: ${{ matrix.arch }}
+      - name: Configure
+        run: cmake -B build --preset msvc-ci src/windows
+      - name: Build
+        run: cmake --build build -j
+      - name: Test
+        run: .\build\dd-inject.unit-test.exe --output libinject-windows-report.xml --random-order

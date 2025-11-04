@@ -47,6 +47,6 @@ _Must_inspect_result_ _Success_(return != FALSE) BOOL APIENTRY
  * from the injected import directory entry. The function does nothing
  * but allows the PE loader to successfully resolve the import.
  */
-VOID ExportedFunction(void) {
+__declspec(dllexport) VOID ExportedFunction(void) {
   // Empty function - exists only for import resolution
 }

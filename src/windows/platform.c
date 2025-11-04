@@ -59,7 +59,8 @@ const char *platform_hostname() {
   return "unknown";
 }
 
-bool platform_init() {
+bool platform_init(const char *release_file) {
+  (void)release_file;
   // TODO: Implement Windows platform initialization
   return true;
 }
