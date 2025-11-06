@@ -5,7 +5,9 @@
 #include <dd/log.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef _MSC_VER
 #include <sys/time.h>
+#endif
 
 #include "http_client.h"
 
