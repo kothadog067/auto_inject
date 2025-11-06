@@ -13,6 +13,7 @@ variables:
 stages:
   - ci-image
   - build
+  - sign
   - shared-pipeline
 
 build-ci-image:
@@ -153,7 +154,7 @@ build-library-windows:
 package-oci:
   needs:
     - build-library
-    - build-library-windows
+    - windows-sign
     - calculate-version
 
 # Override the one pipeline job to change the Dockerfile & build tag
@@ -195,3 +196,14 @@ integration-test:
 configure_system_tests:
   variables:
     SYSTEM_TESTS_SCENARIOS_GROUPS: "onboarding,docker-ssi,lib-injection"
+
+windows-sign:
+  stage: sign
+  tags: ["windows-v2:2022"]
+  needs: ["build-library-windows"]
+  script:
+    - docker run --rm -v "$(Get-Location):c:\mnt" registry.ddbuild.io/windows-code-signer/ltsc2022:v0.3.3 c:\mnt\.gitlab\sign-stage.bat
+  artifacts:
+    paths:
+      - dist-signed-x64
+      - dist-signed-x86
