@@ -20,7 +20,7 @@ if(DD_INJECT_BUILD_TOOLS)
   add_subdirectory(tools/injector)
 endif()
 
-add_library(dd-inject.obj SHARED)
+add_library(dd-inject.obj OBJECT)
 add_library(dd-inject::obj ALIAS dd-inject.obj)
 
 target_compile_features(dd-inject.obj
@@ -70,11 +70,6 @@ target_compile_features(dd-inject
     c_std_17
 )
 
-target_sources(dd-inject
-  PRIVATE
-    $<TARGET_OBJECTS:dd-inject.obj>
-)
-
 target_link_libraries(dd-inject
   PRIVATE
     dd-inject::obj
@@ -107,7 +102,6 @@ if (DD_INJECT_BUILD_TEST)
 
   target_sources(dd-inject.unit-test
     PRIVATE
-      $<TARGET_OBJECTS:dd-inject.obj>
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_main.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_config.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_configuration.c
@@ -120,7 +114,7 @@ if (DD_INJECT_BUILD_TEST)
       ${CMAKE_CURRENT_SOURCE_DIR}/../include
   )
     
-  target_link_libraries(dd-inject
+  target_link_libraries(dd-inject.unit-test
     PRIVATE
       dd-inject::obj
   )
