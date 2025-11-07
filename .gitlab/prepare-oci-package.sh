@@ -7,6 +7,20 @@ if [ -z "${ARCH}" ]; then
   exit 1
 fi
 
+verify_checksum() {
+  local file="$1"
+  local expected="$2"
+  local actual=$(shasum -a 256 "$file" | awk '{print $1}')
+
+  if [ "$actual" != "$expected" ]; then
+    echo "ERROR: Checksum mismatch for $file"
+    echo "  Expected: $expected"
+    echo "  Got:      $actual"
+    exit 1
+  fi
+  echo "  ✓ $file"
+}
+
 linux_setup() {
   export INJECT_VERSION=$(<../version)
 
@@ -41,11 +55,33 @@ windows_setup() {
     exit 0
   fi
 
-  mkdir -p sources/dll
+  mkdir -p sources/driver
+  mkdir -p sources/dlls
 
   cp ../version sources/
-  cp ../dist-signed-x64/bin/ddinjector_x64.dll sources/dll/ddinjector_x64.dll
-  cp ../dist-signed-x64/bin/manifest_64.bin sources/dll/manifest_64.bin
+
+  cp ../dist-signed-x64/bin/ddinjector_x64.dll sources/dlls/ddinjector_x64.dll
+  cp ../dist-signed-x64/bin/manifest_64.bin sources/dlls/manifest_64.bin
+  cp ../src/policies/windows/default-skiplist.yaml sources/default-skiplist.yaml
+
+  # Download and verify driver zip from S3
+  DRIVER_VERSION="0.2.1"
+  DRIVER_ZIP_URL="https://dd-windowsfilter.s3.us-east-1.amazonaws.com/builds/ddinjector-${DRIVER_VERSION}.zip"
+  EXPECTED_ZIP_SHA256="05ff8540bf2d70f19ec5b439b6468ad438acf4395f12e35b4e28a8559fb07134"
+
+  curl -fsSL "${DRIVER_ZIP_URL}" -o ddinjector.zip
+  verify_checksum "ddinjector.zip" "$EXPECTED_ZIP_SHA256"
+
+  unzip ddinjector.zip -d zip-extract
+
+  mv zip-extract/ddinjector.cat sources/driver/ddinjector.cat
+  mv zip-extract/ddinjector.sys sources/driver/ddinjector.sys
+  mv zip-extract/ddinjector.inf sources/driver/ddinjector.inf
+  mv zip-extract/ddinjector-installer.exe sources/ddinjector-installer.exe
+
+  rm -rf zip-extract
+  rm ddinjector.zip
+
 }
 
 main() {
