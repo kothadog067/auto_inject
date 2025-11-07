@@ -1,0 +1,4 @@
+---
+fixes:
+  - |
+    Fix incorrect return value from process_get_args when arguments extraction fails.

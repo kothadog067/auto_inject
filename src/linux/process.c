@@ -67,6 +67,10 @@ const char *process_exe() {
 }
 
 args_t *process_get_args() {
+  if (process_args.argc <= 0) {
+    return NULL;
+  }
+
   return &process_args;
 }
 

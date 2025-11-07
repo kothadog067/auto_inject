@@ -11,7 +11,11 @@ plcs_evaluation_result process_argv_evaluator(
     plcs_string_evaluators eval_id __attribute__((unused))
 ) {
   args_t *process_args = process_get_args();
-  for (size_t i = 0; i < (size_t)process_args->argc; i++) {
+  if (!process_args) {
+    return PLCS_EVAL_RESULT_ABSTAIN;
+  }
+
+  for (int i = 0; i < process_args->argc; i++) {
     plcs_evaluation_result res =
         plcs_default_string_evaluator(policy, cmp, process_args->argv[i], description, eval_id);
     if (res == PLCS_EVAL_RESULT_TRUE) {
