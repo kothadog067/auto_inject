@@ -41,7 +41,14 @@
   X(DD_STAGE_PYTHON_INJECT, "python_inject")                                                       \
   X(DD_STAGE_RUBY_MATCH, "ruby_match")                                                             \
   X(DD_STAGE_RUBY_GET_VERSION_STRING, "ruby_get_version_string")                                   \
-  X(DD_STAGE_RUBY_INJECT, "ruby_inject")
+  X(DD_STAGE_RUBY_INJECT, "ruby_inject")                                                           \
+  X(DD_STAGE_WLS_PLATFORM, "wls_platform")                                                         \
+  X(DD_STAGE_WLS_PROCESS, "wls_process")                                                           \
+  X(DD_STAGE_WLS_LANGUAGE, "wls_language")                                                         \
+  X(DD_STAGE_INJECTOR_PRINT_DEBUG, "injector_print_debug")                                         \
+  X(DD_STAGE_PROCESS_POPULATE_MAIN_EXEC_PATH, "process_populate_main_exec_path")                   \
+  X(DD_STAGE_PROCESS_UPDATE_POLICIES, "process_update_policies")                                   \
+  X(DD_STAGE_PROCESS_EXTRACT_ARGV_ARGC, "process_extract_argv_argc")
 
 #define DEFINE_ENUM(name, str) name,
 typedef enum { DD_STAGE_LIST(DEFINE_ENUM) DD_STAGE_COUNT } dd_stage;

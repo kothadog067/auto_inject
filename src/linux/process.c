@@ -35,6 +35,7 @@ char main_exec_path[PATH_MAX];  // main executable path, e.g. "/usr/bin/myapp"
 char *main_exec = NULL;         // main executable name, e.g. "myapp"
 
 static bool populate_main_exec_path() {
+  DD_STAGE(PROCESS_POPULATE_MAIN_EXEC_PATH);
   if (main_exec_path[0]) {
     return true;
   }
@@ -45,6 +46,7 @@ static bool populate_main_exec_path() {
     // TODO: implement a solution that does not rely solely on procfs (as it might be
     // inaccessible/absent)
     DD_LOG_ERROR("could not read " PROC_FS_EXE);
+    TELEMETRY_INCR("inject.anomaly", "reason:failed_to_read_proc_fs_exe");
     return false;
   }
 
@@ -75,6 +77,8 @@ args_t *process_get_args() {
 }
 
 static void update_policies() {
+  DD_STAGE(PROCESS_UPDATE_POLICIES);
+
   wls_set_process_exe(process_exe());
   wls_set_process_exe_full_path(process_exe_path());
   // the value is ignored, but we need to set it to ensure the evaluator is registered
@@ -90,6 +94,7 @@ void set_process_args(args_t args) {
 }
 
 void extract_argv_argc() {
+  DD_STAGE(PROCESS_EXTRACT_ARGV_ARGC);
   if (process_args.argc != PROCESS_ARGS_UNINITIALIZED) {
     return;
   }
@@ -123,11 +128,13 @@ void extract_argv_argc() {
   // because the specs requires that ARG_MAX is smaller than 1/4 of the stack size
   if (argc_max_res == -1) {
     process_args.argc = PROCESS_ARGS_ERROR;
+    TELEMETRY_INCR("inject.anomaly", "reason:failed_to_determine_argc_max");
     return;
   }
 
   if (!is_ok(read_args(&process_args, search_ptr, (int)argc_max_res))) {
     process_args.argc = PROCESS_ARGS_ERROR;
+    TELEMETRY_INCR("inject.anomaly", "reason:failed_to_read_args");
     return;
   }
 }

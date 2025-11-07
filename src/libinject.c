@@ -99,14 +99,19 @@ static void __attribute__((constructor)) init_datadog(void) {
   // normal init
   runtime_id_init();
 
-  if (platform_init(NULL) && !wls_allow_injection(false)) {
+  platform_init(NULL);
+  DD_STAGE(WLS_PLATFORM);
+  if (!wls_allow_injection(false)) {
     goto cleanup;
   }
 
-  if (process_init() && !wls_allow_injection(false)) {
+  process_init();
+  DD_STAGE(WLS_PROCESS);
+  if (!wls_allow_injection(false)) {
     goto cleanup;
   }
 
+  DD_STAGE(INJECTOR_PRINT_DEBUG);
   DD_LOG_DEBUG("injector version: '%s'", INJECT_VERSION);
   DD_LOG_DEBUG("GO Process path: '%s'", PROCESS_PATH);
   DD_LOG_DEBUG("Main executable path: '%s'", process_main_exec_path());
@@ -125,6 +130,7 @@ static void __attribute__((constructor)) init_datadog(void) {
   // Record metadata
   record_memfd_info();
 
+  DD_STAGE(WLS_LANGUAGE);
   if (!wls_allow_injection(true)) {
     goto cleanup;
   }
