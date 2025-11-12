@@ -23,6 +23,9 @@ ADD --checksum=sha256:ef65c5a3d9f224d7c69a0e5d43008291f677e60c2f7898b132edbca4aa
 RUN C:\\install.ps1 -RunAsAdmin; \
     Remove-Item C:\\install.ps1
 
-RUN scoop install git cmake@4.0.0 ninja@1.13.1
+RUN scoop install git cmake@4.0.0 ninja@1.13.1 python@3.14.0
+
+RUN Start-Process -Wait -PassThru msiexec -ArgumentList '/qn /i "https://windows-agent.datadoghq.com/datadog-agent-7-latest.amd64.msi"'; \
+    [Environment]::SetEnvironmentVariable('Path', $env:Path + ';C:\\Program Files\\Datadog\\Datadog Agent\\bin', [EnvironmentVariableTarget]::Machine)
 
 ENTRYPOINT ["powershell.exe"]

@@ -1,0 +1,19 @@
+import pytest
+import subprocess
+
+
+def run(cmd: str, cwd: str):
+    p = subprocess.run(cmd, shell=True, capture_output=True, cwd=cwd, text=True)
+    return p.stdout, p.stderr
+
+
+@pytest.mark.windows
+def test_java(with_dll):
+    cmd = "java HelloWorld"
+    cwd = "C:\\apps\\java"
+    out, err = run(cmd, cwd)
+    assert not err
+    assert "Datadog Tracer is NOT available." in out
+
+    out, err = run(with_dll(cmd), cwd)
+    assert "Datadog Tracer is available." in out
