@@ -3,6 +3,9 @@
 // This product includes software developed at Datadog (https://www.datadoghq.com/).
 // Copyright 2022 Datadog, Inc.
 
+// This packages the definitions of the telemetry APM messages as defined at
+// https://github.com/DataDog/instrumentation-telemetry-api-docs/blob/main/GeneratedDocumentation/ApiDocs/v2/development.md
+
 package message
 
 // Request is the common high-level structure encapsulating a telemetry request
@@ -36,6 +39,8 @@ const (
 	RequestTypeAppClosing RequestType = "app-closing"
 	// RequestTypeInjectionMetadata is sent when the telemetry client sends injection metadata
 	RequestTypeInjectionMetadata RequestType = "injection-metadata"
+	// RequestTypeLogs is used to send logs and crash reports
+	RequestTypeLogs RequestType = "logs"
 )
 
 // Application is identifying information about the app itself
@@ -117,4 +122,37 @@ type Series struct {
 	// the metric is common. So we can't "omitempty" even though the
 	// field is technically optional.
 	Common bool `json:"common"`
+}
+
+// Log types copied from
+// https://github.com/DataDog/dd-go/blob/42edae5f104a457bc7af51ffd0601c770e9a473e/trace/apps/tracer-telemetry-intake/telemetry-payload/logs.go#L54-L66
+
+type LogLevel string
+
+const (
+	LogLevelError     LogLevel = "ERROR"
+	LogLevelWarn      LogLevel = "WARN"
+	LogLevelDebug     LogLevel = "DEBUG"
+	LogLevelInfo      LogLevel = "INFO"
+	LogLevelDebugLogs LogLevel = "debug-logs"
+)
+
+type Log struct {
+	Message    string   `json:"message"`
+	Tags       string   `json:"tags"`
+	Level      LogLevel `json:"level"`
+	StackTrace string   `json:"stack_trace"`
+	TracerTime int64    `json:"tracer_time"`
+	Count      int      `json:"count"`
+	TraceID    string   `json:"trace_id"`
+	SpanID     string   `json:"span_id"`
+	IsCrash    bool     `json:"is_crash"`
+}
+
+type LogsPayload struct {
+	Logs []Log `json:"logs"`
+}
+
+type Logs struct {
+	Payload LogsPayload `json:"payload"`
 }

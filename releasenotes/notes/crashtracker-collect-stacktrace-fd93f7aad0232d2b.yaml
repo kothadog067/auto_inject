@@ -1,0 +1,4 @@
+---
+features:
+  - |
+    Crash tracker now collects the stacktrace and includes it in the crash report

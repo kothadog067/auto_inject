@@ -35,6 +35,7 @@ type ClientConfig struct {
 
 type Client interface {
 	Incr(ti Meta, series ...Series)
+	Log(ti Meta, log *message.Log)
 	Flush(ctx context.Context) error
 	AddDefaultMetricTags([]string)
 	AddInjectionMetadata(ti Meta, im *metadata.InjectionMetadata)
@@ -75,6 +76,16 @@ func (c *bufferedClient) Incr(ti Meta, series ...Series) {
 	c.reqs = append(c.reqs, c.newMetricsRequest(
 		ti.Normalized(unknownValue),
 		series,
+	))
+}
+
+func (c *bufferedClient) Log(ti Meta, log *message.Log) {
+	c.reqs = append(c.reqs, c.newRequest(
+		message.RequestTypeLogs,
+		ti,
+		message.LogsPayload{
+			Logs: []message.Log{*log},
+		},
 	))
 }
 
@@ -158,6 +169,8 @@ func NewNoopClient() *noopClient {
 }
 
 func (c *noopClient) Incr(ti Meta, series ...Series) {}
+
+func (c *noopClient) Log(ti Meta, log *message.Log) {}
 
 func (c *noopClient) AddDefaultMetricTags(tags []string) {}
 

@@ -247,6 +247,10 @@ static result spawn_with_stdout(buf_t *process_out) {
 
   print_cmdline(ARRAY_LENGTH(args) - 1, args);
 
+  // Note: if the parent crashes after forking but before reaping the child,
+  // the child may remain as a zombie process until.
+  // In most cases, however, it will be reparented to the init process,
+  // which will eventually reap it.
   pid_t child_pid = fork();
   if (child_pid < 0) {
     result err = error_from_errno();

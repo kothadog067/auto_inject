@@ -6,6 +6,9 @@ OUT_DIR ?= .
 
 REAL_CUR_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
 
+# The current architecture
+ARCH = $(shell uname -m)
+
 # The Injector output shared object filename
 SO_FILENAME := $(OUT_DIR)/launcher.preload.so
 
@@ -14,13 +17,13 @@ SO_FILENAME := $(OUT_DIR)/launcher.preload.so
 INJECTOR_ENTRY = ./libinject.c
 
 # The Injector source files used in the build
-INJECTOR_SRC = $(filter-out $(INJECTOR_ENTRY), $(wildcard ./*.c ./lang/*/*.c ./linux/*.c))
+INJECTOR_SRC = $(filter-out $(INJECTOR_ENTRY), $(wildcard ./*.c ./lang/*/*.c ./linux/*.c ./linux/$(ARCH)/*.c))
 
 # The object files generated from the Injector source files (*.c to *.o)
 INJECTOR_OBJ = $(patsubst %.c,%.o,$(INJECTOR_SRC))
 
 # Include headers and source files for formatting
-FILES_TO_FORMAT = $(wildcard ./*.c ./*.h ./include/*/*.h ./lang/*/*.c ./lang/*/*.h ./linux/*.c ./linux/*.h ./windows/*.c ./windows/*.h)
+FILES_TO_FORMAT = $(wildcard ./*.c ./*.h ./include/*/*.h ./lang/*/*.c ./lang/*/*.h ./linux/*.c ./linux/*/*.c ./linux/*.h ./linux/$(ARCH)/*.h ./windows/*.c ./windows/*.h)
 
 # Injector configuration
 # Injector version (passed through CI, defaults to unknown)
@@ -68,6 +71,8 @@ LDFLAGS += \
 CFLAGS += \
 	-std=c23 \
 	-fPIC \
+	-fno-omit-frame-pointer \
+	-fno-optimize-sibling-calls \
 	-fvisibility=hidden \
 	-pedantic-errors \
 	-Werror -Wall -Wextra \
