@@ -79,6 +79,11 @@ static const char *php_os_dir() {
 
     case LIBC_MUSL:
       return "/linux-musl";
+
+    case LIBC_MSVCRT:
+    case LIBC_UCRT:
+    case LIBC_UNKNOWN:
+      return NULL;
   }
 
   return NULL;
@@ -110,6 +115,11 @@ bool php_inject_ignore(const semver_t *semver) {
       return false;
 
     case LIBC_MUSL:
+      return false;
+
+    case LIBC_MSVCRT:
+    case LIBC_UCRT:
+    case LIBC_UNKNOWN:
       return false;
   }
 
