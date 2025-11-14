@@ -19,3 +19,5 @@ target
 /venv
 src/test/test_bin
 test-temp/
+src/windows/build
+src/windows/out

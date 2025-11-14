@@ -16,13 +16,21 @@ echo Copying DLLs...
 copy "c:\mnt\dist-x64\bin\ddinjector_x64.dll" "c:\mnt\dist-signed-x64\bin\" || exit /b 3
 copy "c:\mnt\dist-x86\bin\ddinjector_x86.dll" "c:\mnt\dist-signed-x86\bin\" || exit /b 4
 
+REM Sign DLLs
+echo.
+echo ===== Signing DLLs with dd-wcs =====
+echo Signing ddinjector_x64.dll...
+dd-wcs sign --replace-signature "c:\mnt\dist-signed-x64\bin\ddinjector_x64.dll" || exit /b 5
+echo Signing ddinjector_x86.dll...
+dd-wcs sign --replace-signature "c:\mnt\dist-signed-x86\bin\ddinjector_x86.dll" || exit /b 6
+
 REM Generate manifests
 echo.
 echo Generating manifest for ddinjector_x64.dll...
-python generate_manifest.py "c:\mnt\dist-signed-x64\bin\ddinjector_x64.dll" "c:\mnt\dist-signed-x64\bin\manifest_64.bin" || exit /b 5
+python generate_manifest.py "c:\mnt\dist-signed-x64\bin\ddinjector_x64.dll" "c:\mnt\dist-signed-x64\bin\manifest_64.bin" || exit /b 7
 
 echo Generating manifest for ddinjector_x86.dll...
-python generate_manifest.py "c:\mnt\dist-signed-x86\bin\ddinjector_x86.dll" "c:\mnt\dist-signed-x86\bin\manifest_32.bin" || exit /b 6
+python generate_manifest.py "c:\mnt\dist-signed-x86\bin\ddinjector_x86.dll" "c:\mnt\dist-signed-x86\bin\manifest_32.bin" || exit /b 8
 
 
 REM Verify manifests were created
