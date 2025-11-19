@@ -149,6 +149,7 @@ cleanup:
   telemetry_release();
   crashtracker_uninstall();
   workload_selection_teardown();
+  process_teardown();
   DD_LOG_DEBUG("injector finished");
   DD_STAGE(END);
 }

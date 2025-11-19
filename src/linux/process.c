@@ -11,14 +11,10 @@
 #include <dd/process.h>
 #include <dd/telemetry.h>
 #include <dd/workload_selection.h>
-#include "process.h"
+
+#include "../process.h"
 
 #define PROC_FS_EXE "/proc/self/exe"
-
-typedef enum {
-  PROCESS_ARGS_UNINITIALIZED = -1,
-  PROCESS_ARGS_ERROR = -2,
-} process_args_result_t;
 
 // environ is a pointer to the process's environment.
 extern char **environ;
@@ -33,6 +29,8 @@ static args_t process_args = {.argc = PROCESS_ARGS_UNINITIALIZED, .argv = NULL};
 
 char main_exec_path[PATH_MAX];  // main executable path, e.g. "/usr/bin/myapp"
 char *main_exec = NULL;         // main executable name, e.g. "myapp"
+
+result read_args(args_t *args, void **end_of_argv, int argc_max);
 
 static bool populate_main_exec_path() {
   DD_STAGE(PROCESS_POPULATE_MAIN_EXEC_PATH);
@@ -68,7 +66,7 @@ const char *process_exe() {
   return main_exec;
 }
 
-args_t *process_get_args() {
+args_t *process_get_args(void) {
   if (process_args.argc <= 0) {
     return NULL;
   }
@@ -85,7 +83,7 @@ static void update_policies() {
   wls_set_process_argv("");
 }
 
-char *process_main_exec_path() {
+char *process_main_exec_path(void) {
   return main_exec_path;
 }
 
@@ -203,7 +201,7 @@ bool is_environ_original_envp(void) {
   return false;
 }
 
-bool execv_self() {
+bool execv_self(void) {
   char pid[8] = {0};
   snprintf(pid, sizeof(pid), "%d", getpid());
 
@@ -226,7 +224,7 @@ bool execv_self() {
   return false;
 }
 
-bool process_init() {
+bool process_init(void) {
   DD_STAGE(PROCESS_INIT);
 
   environ_bkp = environ;
@@ -234,4 +232,11 @@ bool process_init() {
   extract_argv_argc();
   update_policies();
   return true;
+}
+
+void process_teardown(void) {
+  process_args.argv = NULL;
+  process_args.argc = PROCESS_ARGS_UNINITIALIZED;
+  main_exec_path[0] = '\0';
+  main_exec = NULL;
 }

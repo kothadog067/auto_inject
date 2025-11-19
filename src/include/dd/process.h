@@ -2,18 +2,35 @@
 
 #include <stdbool.h>
 
-bool process_init(void);
-
 typedef struct args {
   int argc;
   char **argv;
 } args_t;
 
 /**
+ * @brief Initialize the process module.
+ *
+ * This function performs all required setup for the process module,
+ *
+ * @return true  if initialization completed successfully.
+ *         false if an error occurred during initialization.
+ *
+ * @note Make sure to call `process_teardown` if the initialization is valid.
+ */
+bool process_init(void);
+
+/**
+ * @brief clean up the process module.
+ *
+ * This function releases all resources allocated by the process module.
+ */
+void process_teardown(void);
+
+/**
  * @brief process_get_args retrieves the program's argv and argc.
  * The function examines the process's stack and attempts to find argv and argc.
  */
-args_t *process_get_args();
+args_t *process_get_args(void);
 
 /**
  * @brief is_environ_original_envp reports whether we have access to the process's original envp
@@ -24,16 +41,16 @@ args_t *process_get_args();
  * TODO: This should be encapsulated within the process module, and should disappear from
  * the public interface as we move more functionality into the process module.
  */
-bool is_environ_original_envp();
+bool is_environ_original_envp(void);
 
 /**
  * @brief process_main_exec_path returns the path to the main executable of the process.
  */
-char *process_main_exec_path();
+char *process_main_exec_path(void);
 
 /**
  * @brief execv_self re-executes the current process with its original arguments.
  * This is required when LD_PRELOAD needs to be set, as it must be set before the process starts.
  * Returns true if successful, false otherwise.
  */
-bool execv_self();
+bool execv_self(void);

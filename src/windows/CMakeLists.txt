@@ -40,6 +40,7 @@ target_sources(dd-inject.obj
     java.c
     languages.c
     platform.c
+    process.c
     strings.c
     crashtracker.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../configuration.c
@@ -60,7 +61,6 @@ if (MSVC)
       /Zc:preprocessor
   )
 endif()
-
 
 add_library(dd-inject SHARED)
 add_library(dd-inject::lib ALIAS dd-inject)

@@ -2,6 +2,7 @@
 
 #include <dd/configuration.h>
 #include <dd/log.h>
+#include <dd/process.h>
 
 #include "dotnet.h"
 #include "java.h"
@@ -23,10 +24,19 @@ _Must_inspect_result_ _Success_(return != FALSE) BOOL APIENTRY
   switch (FdwReason) {
     case DLL_PROCESS_ATTACH:
       // Process is attaching to the DLL
-      DD_LOG_INFO("DllMain: DLL_PROCESS_ATTACH");
       config_init();
+      if (!process_init()) {
+        DD_LOG_ERROR("Failed to initialize process module");
+        break;
+      }
+
+      DD_LOG_DEBUG("Main executable path: '%s'", process_main_exec_path());
+      DD_LOG_DEBUG("debug flag set, running injection");
+
       instrument_java();
       instrument_dotnet();
+
+      process_teardown();
       break;
 
     case DLL_THREAD_ATTACH:

@@ -6,6 +6,7 @@
 #include <windows.h>
 
 #include <dd/log.h>
+#include <dd/process.h>
 #include <dd/strings.h>
 
 #include "java.h"
@@ -39,31 +40,29 @@ static bool set_crt_env(const char *name, const char *value) {
 // Check if Java instrumentation should be ignored based on arguments and environment variables
 static bool should_ignore_java_instrumentation(void) {
   // Check command line arguments
-  int argc;
-  LPWSTR *argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+  args_t *args = process_get_args();
+  if (args == NULL) {
+    DD_LOG_ERROR("Unable to read program arguments, skipping java instrumentation");
+    return true;
+  }
 
-  if (argv != NULL) {
-    // Process wide character arguments directly
-    for (int i = 0; i < argc; i++) {
-      wchar_t *arg = argv[i];
+  // Process wide character arguments directly
+  for (int i = 0; i < args->argc; i++) {
+    const char *arg = args->argv[i];
 
-      // Check for built-in arguments that should be ignored
-      if (wcscmp(arg, L"-version") == 0 || wcscmp(arg, L"-Xshare:dump") == 0 ||
-          wcscmp(arg, L"/usr/share/ca-certificates-java/ca-certificates-java.jar") == 0) {
-        DD_LOG_INFO("Ignoring Java instrumentation due to built-in argument");
-        LocalFree(argv);
-        return true;
-      }
-
-      // Check if javaagent is already present
-      if (wcsncmp(arg, L"-javaagent:", wcslen(L"-javaagent:")) == 0 &&
-          wcsstr(arg, L"" DD_JAVA_AGENT_JAR "") != NULL) {
-        DD_LOG_INFO("Ignoring Java instrumentation - already instrumented with javaagent");
-        LocalFree(argv);
-        return true;
-      }
+    // Check for built-in arguments that should be ignored
+    if (strcmp(arg, "-version") == 0 || strcmp(arg, "-Xshare:dump") == 0 ||
+        strcmp(arg, "/usr/share/ca-certificates-java/ca-certificates-java.jar") == 0) {
+      DD_LOG_INFO("Ignoring Java instrumentation due to built-in argument");
+      return true;
     }
-    LocalFree(argv);
+
+    // Check if javaagent is already present
+    if (strncmp(arg, "-javaagent:", sizeof("-javaagent:") - 1) == 0 &&
+        strstr(arg, DD_JAVA_AGENT_JAR) != NULL) {
+      DD_LOG_INFO("Ignoring Java instrumentation - already instrumented with javaagent");
+      return true;
+    }
   }
 
   // Check environment variables for javaagent
