@@ -1,3 +1,4 @@
+#include <dd/attrs.h>
 #include <dd/process.h>
 #include <dd/workload_selection.h>
 
@@ -6,10 +7,13 @@
 plcs_evaluation_result process_argv_evaluator(
     const char *policy,
     const plcs_string_comparator cmp,
-    const char *ctx __attribute__((unused)),
-    const char *description __attribute__((unused)),
-    plcs_string_evaluators eval_id __attribute__((unused))
+    const char *ctx,
+    const char *description,
+    plcs_string_evaluators eval_id
 ) {
+  UNUSED(ctx);
+  UNUSED(description);
+  UNUSED(eval_id);
   args_t *process_args = process_get_args();
   if (!process_args) {
     return PLCS_EVAL_RESULT_ABSTAIN;

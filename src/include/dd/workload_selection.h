@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stdbool.h>
+
 /**
  * @brief For simplicity, this function reevaluates all the buffers so use it wisely,
  * future versions will try to cache results and only reevaluate on new data.
@@ -88,3 +90,8 @@ STR_EVALUATOR_SIGNATURE(os_kernel_name);
 STR_EVALUATOR_SIGNATURE(process_argv);
 
 // STR_EVALUATOR_SIGNATURE(runtime_doptions);
+
+// These functions return the platform-specific paths for policy files
+const char *wls_get_rc_orgwide_policies_path(void);
+const char *wls_get_rc_targeted_policies_path(void);
+const char *wls_get_user_policies_path(void);

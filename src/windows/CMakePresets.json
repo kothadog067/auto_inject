@@ -34,7 +34,7 @@
         "CMAKE_COMPILE_WARNING_AS_ERROR": "ON"
       },
       "environment": {
-        "ADDITIONAL_C_FLAGS": "/fsanitize=address"
+        "ADDITIONAL_C_FLAGS": "/fsanitize=address /Zi"
       }
     },
     {

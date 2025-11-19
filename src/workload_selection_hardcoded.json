@@ -173,16 +173,6 @@
                 ]
             },
             {
-                "description": "ElasticSearch",
-                "values": [
-                    {
-                        "cmp_strategy": "prefix",
-                        "value": "org.elasticsearch.launcher.CliToolLauncher",
-                        "value_type": "class"
-                    }
-                ]
-            },
-            {
                 "description": "Kafka CLI scripts",
                 "values": [
                     {

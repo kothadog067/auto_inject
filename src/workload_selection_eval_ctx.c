@@ -1,3 +1,5 @@
+#include <dd/attrs.h>
+
 #include "workload_selection_debug_eval.h"
 #include "workload_selection_macros.h"
 
@@ -93,9 +95,9 @@ ADD_BASIC_STR_EVALUATOR_PARAM_SETTER(os_user_group, PLCS_STR_EVAL_OS_USER_GROUP)
 plcs_evaluation_result process_argv_evaluator(
     const char *policy,
     const plcs_string_comparator cmp,
-    const char *ctx __attribute__((unused)),
-    const char *description __attribute__((unused)),
-    plcs_string_evaluators eval_id __attribute__((unused))
+    const char *ctx,
+    const char *description,
+    plcs_string_evaluators eval_id
 );
 
 ADD_STR_EVALUATOR_PARAM_SETTER(process_argv, PLCS_STR_EVAL_PROCESS_ARGV, process_argv_evaluator)

@@ -22,15 +22,6 @@ typedef struct policies_buffer {
 // !IMPORTANT! it also dictates the PRIORITY! !IMPORTANT!
 policies_buffer policies_buffer_order[WLS_MAX_POLICIES_PRIORITY];
 
-// ORG-WIDE REMOTE CONFIG WORKLOAD SELECTION POLICIES
-#define RC_ORGWIDE_POLICIES_PATH "/etc/datadog-agent/managed/rc-orgwide-wls-policy.bin"
-
-// TARGETED REMOTE CONFIG WORKLOAD SELECTION POLICIES
-#define RC_TARGETED_POLICIES_PATH "/etc/datadog-agent/managed/rc-targeted-wls-policy.bin"
-
-// BREAK-THE-GLASS (user defined) CONFIG WORKLOAD SELECTION POLICIES
-#define USER_POLICIES_PATH "/etc/datadog-agent/user-wls-policy.bin"
-
 void populate_buffer(
     policies_buffer *buffer,
     const uint8_t *buffer_src,
@@ -86,7 +77,7 @@ void populate_buffer_with_policy_file(
   }
 
   DD_LOG_DEBUG(
-      "Succesfully loaded policy: '%s' from '%s' [size: %ld]", description, path, bytes_read
+      "Succesfully loaded policy: '%s' from '%s' [size: %zu]", description, path, bytes_read
   );
 
   populate_buffer(policy_buffer, buffer, (size_t)file_len, description, true);
@@ -136,17 +127,17 @@ bool workload_selection_init() {
   // files to load (order doesnt matter as this will just populate the buffer, order is set in the
   // array 'policies_buffer_order')
   populate_buffer_with_policy_file(
-      RC_ORGWIDE_POLICIES_PATH, &policies_buffer_order[WLS_RC_ORGWIDE_POLICIES],
+      wls_get_rc_orgwide_policies_path(), &policies_buffer_order[WLS_RC_ORGWIDE_POLICIES],
       "Remote Config, Organization wide policies."
   );
 
   populate_buffer_with_policy_file(
-      USER_POLICIES_PATH, &policies_buffer_order[WLS_USER_BREAKGLASS_POLICIES],
+      wls_get_user_policies_path(), &policies_buffer_order[WLS_USER_BREAKGLASS_POLICIES],
       "User provided 'break-the-glass' override policy."
   );
 
   populate_buffer_with_policy_file(
-      RC_TARGETED_POLICIES_PATH, &policies_buffer_order[WLS_RC_TARGETED_POLICIES],
+      wls_get_rc_targeted_policies_path(), &policies_buffer_order[WLS_RC_TARGETED_POLICIES],
       "Remote Config targeted policies."
   );
 

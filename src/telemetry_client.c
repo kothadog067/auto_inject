@@ -151,7 +151,8 @@ static int mjson_tags_printer(mjson_print_fn_t fn, void *fndata, va_list *ap) {
   return count;
 }
 
-static int mjson_points_printer(mjson_print_fn_t fn, void *fndata, UNUSED va_list *ap) {
+static int mjson_points_printer(mjson_print_fn_t fn, void *fndata, va_list *ap) {
+  UNUSED(ap);
   const dd_telemetry_client_metric_point **points =
       va_arg(*ap, const dd_telemetry_client_metric_point **);
   if (!points) {
@@ -170,7 +171,8 @@ static int mjson_points_printer(mjson_print_fn_t fn, void *fndata, UNUSED va_lis
   return count;
 }
 
-static int mjson_metrics_printer(mjson_print_fn_t fn, void *fndata, UNUSED va_list *ap) {
+static int mjson_metrics_printer(mjson_print_fn_t fn, void *fndata, va_list *ap) {
+  UNUSED(ap);
   mjson_ctx_t ctx = va_arg(*ap, mjson_ctx_t);
   const dd_telemetry_client_metric **metrics = (const dd_telemetry_client_metric **)ctx.payload;
 

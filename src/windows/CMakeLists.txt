@@ -1,4 +1,5 @@
 cmake_minimum_required(VERSION 3.15)
+include(cmake/Dependencies.cmake)
 
 # MSVC does not support C23. Enforce C17 instead.
 set(CMAKE_C_STANDARD 17)
@@ -47,6 +48,12 @@ target_sources(dd-inject.obj
     ${CMAKE_CURRENT_SOURCE_DIR}/../log_types.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../strings.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../crashtracker.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../workload_selection.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../workload_selection_actions.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../workload_selection_eval_ctx.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../workload_selection_debug_eval.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../workload_selection_process.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/workload_selection_paths.c
 )
 
 target_include_directories(dd-inject.obj
@@ -61,6 +68,11 @@ if (MSVC)
       /Zc:preprocessor
   )
 endif()
+
+target_link_libraries(dd-inject.obj
+  PRIVATE
+    dd-policy-engine::static-lib
+)
 
 add_library(dd-inject SHARED)
 add_library(dd-inject::lib ALIAS dd-inject)

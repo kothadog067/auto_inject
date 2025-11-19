@@ -44,7 +44,7 @@ C_BUILD_OPTIONS += $(if $(PROCESS_PATH),-DPROCESS_PATH=\"$(PROCESS_PATH)\",)
 # Policies convert json to flatbuffers
 JSON_TO_FB_CONVERT ?= $(REAL_CUR_DIR)/../tools/json_to_hardcoded_fb_policies
 JSON_HARDCODED_POLICIES ?= $(REAL_CUR_DIR)/workload_selection_hardcoded.json
-JSON_HARDCODED_POLICIES_OUT ?= $(REAL_CUR_DIR)/workload_selection_hardcoded.h
+JSON_HARDCODED_POLICIES_OUT ?= $(REAL_CUR_DIR)/linux/workload_selection_hardcoded.h
 
 # Libraries
 # Policies library
