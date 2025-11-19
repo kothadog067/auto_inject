@@ -1,4 +1,5 @@
 #define _GNU_SOURCE
+#include <fcntl.h>
 #include <libgen.h>
 #include <limits.h>
 #include <stdio.h>
@@ -99,87 +100,74 @@ void extract_argv_argc() {
     return;
   }
 
-  /**
-   * According to the
-   *  - kernel source (https://elixir.bootlin.com/linux/v5.19.17/source/fs/binfmt_elf.c#L325)
-   *  - musl (https://elixir.bootlin.com/musl/v1.2.5/source/src/env/__libc_start_main.c#L75)
-   *  - glibc (https://elixir.bootlin.com/glibc/glibc-2.40.9000/source/sysdeps/x86_64/start.S#L46)
-   *
-   * argc, argv, and envp have the following layout:
-   *
-   *  ??                ????
-   *  sp                argc   // a small number (under ARG_MAX)
-   *  sp + 1            argv
-   *  sp + 1 + argc     NULL (0)
-   *  sp + 1 + argc + 1 envp
-   *
-   * We have a pointer to envp (extern char** envp) so all we're left to do is trace back:
-   *
-   */
-
-  // we want search_ptr to point to the latest char* in argv, it is guarenteed to have at least one
-  // ptr in argv to represent the executed file.
-  void **search_ptr = (void **)environ_bkp - 2;
-
-  ssize_t argc_max_res = sysconf(_SC_ARG_MAX);
-  // According to https://man7.org/linux/man-pages/man3/sysconf.3.html#RETURN_VALUE this happens in
-  // two cases Either there is an error, in which case ERRNO is non zero Or if the limit is
-  // indererminate, in which case ERRNO is unchanged In practice the second case shoulnd't happen
-  // because the specs requires that ARG_MAX is smaller than 1/4 of the stack size
-  if (argc_max_res == -1) {
-    process_args.argc = PROCESS_ARGS_ERROR;
-    TELEMETRY_INCR("inject.anomaly", "reason:failed_to_determine_argc_max");
-    return;
-  }
-
-  if (!is_ok(read_args(&process_args, search_ptr, (int)argc_max_res))) {
+  if (!is_ok(read_args(&process_args))) {
     process_args.argc = PROCESS_ARGS_ERROR;
     TELEMETRY_INCR("inject.anomaly", "reason:failed_to_read_args");
     return;
   }
 }
 
-__attribute__((no_sanitize("address"))) result
-read_args(args_t *args, void **end_of_argv, int argc_max) {
-  int argv_count = 0;
-  void **search_ptr = end_of_argv;
+#define CMDLINE_BUF_SIZE 65536
+static char g_cmdline_buf[CMDLINE_BUF_SIZE];
 
-  /**
-   * The layout of argc,argv looks like this (high to low) (3-argument example):
-   *
-   * [end_of_argv     ] 0xffffaaaabbbbcccc (argv[2])
-   * [end_of_argv - 16] 0xeeeeffffaaaabbbb (argv[1])
-   * [end_of_argv - 32] 0xddddeeeeffffaaaa (argv[0])
-   * [end_of_argv - 48] 0x00000000 (padding)
-   * [end_of_argv - 56] 0x30000000 ((int)3 argc
-   *
-   *
-   * We are tracing back `argv` (an array of `char*`) all the way back to `argc`.
-   * To ensure we don't accidentally trace too far, we limit it to known values:
-   * `search_ptr` should eventually point to `argc`, so we check if at any given point,
-   * the value we get after dereferencing the pointer is below the maximum argument count
-   * the system supports (`_SC_ARG_MAX`). No valid pointer should have a value that low, so
-   * this indicates that we have found argc. We also ensure that the number of pointers we
-   * iterated over in the array is less than the maximum supported argument count, and that
-   * the argc we find matches the number of argv pointers we've found.
-   *
-   * While looping, we cast search_ptr to (size_t *) before dereferencing it, relying on the
-   * zero padding that is present on the stack to make a valid 64-bit integer out of the 32-bit
-   * int. This allows us to treat each pointer element as an integer, where all pointers will
-   * be large and the argc we are searching for will be small.
-   */
-  while (*((size_t *)search_ptr) > (size_t)argc_max && argv_count < argc_max) {
-    search_ptr--;
-    argv_count++;
+#ifndef MAX_ARGV
+#define MAX_ARGV 4096
+#endif
+static char *g_argv_buf[MAX_ARGV];
+
+static ssize_t read_full(int fd, char *buf, size_t maxlen) {
+  size_t total = 0;
+  while (total < maxlen) {
+    ssize_t n = read(fd, buf + total, maxlen - total);
+    if (n > 0) {
+      total += (size_t)n;
+    } else if (n == 0) {
+      break;  // EOF
+    } else {
+      if (errno == EINTR)
+        continue;
+      return -1;  // error
+    }
   }
-  args->argc = *((int *)search_ptr);
-  if (argv_count != args->argc) {
-    return error_msg(
-        "Something bad happened while trying to parse argc & argv,\n \
-            argc doesn't agree with the difference between **environ and **search_ptr"
-    );
+  return (ssize_t)total;
+}
+
+result read_args(args_t *args) {
+  int fd = open("/proc/self/cmdline", O_RDONLY | O_CLOEXEC);
+  if (fd < 0) {
+    return error_msg("Failed to open /proc/self/cmdline");
   }
-  args->argv = ((char **)search_ptr + 1);
+
+  ssize_t n = read_full(fd, g_cmdline_buf, CMDLINE_BUF_SIZE - 1);
+  int saved_errno = errno;
+  close(fd);
+
+  if (n <= 0) {
+    errno = saved_errno;
+    return error_msg("Failed to read /proc/self/cmdline");
+  }
+
+  g_cmdline_buf[n] = '\0';  // defensive
+
+  int argc = 0;
+  char *p = g_cmdline_buf;
+  char *end = g_cmdline_buf + n;
+
+  while (p < end && argc < MAX_ARGV) {
+    g_argv_buf[argc++] = p;
+
+    /* Skip until the next \0 */
+    while (p < end && *p != '\0') {
+      p++;
+    }
+    p++;  // skip the \0
+  }
+
+  g_argv_buf[argc] = NULL;
+
+  args->argc = argc;
+  args->argv = g_argv_buf;
+
   return result_ok;
 }
 
