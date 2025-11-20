@@ -60,6 +60,13 @@ func Deny(langMatched bool, executablePath string, args []string) DenyInfo {
 				Reason:        "spark launcher",
 				Match:         arg,
 			}
+		} else if strings.Contains(arg, "com.ibm.ws.admin.services.WsAdmin") || strings.Contains(arg, "com.ibm.ws.logging.hpel.viewer.LogViewer") {
+			return DenyInfo{
+				Deny:          true,
+				BlockChildren: false,
+				Reason:        "websphere tools",
+				Match:         arg,
+			}
 		}
 	}
 
