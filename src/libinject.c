@@ -105,18 +105,25 @@ static void __attribute__((constructor)) init_datadog(void) {
     goto cleanup;
   }
 
-  process_init();
-  DD_STAGE(WLS_PROCESS);
-  if (!wls_allow_injection(false)) {
-    goto cleanup;
-  }
+  bool process_init_res = process_init();
 
-  DD_STAGE(INJECTOR_PRINT_DEBUG);
   DD_LOG_DEBUG("injector version: '%s'", INJECT_VERSION);
   DD_LOG_DEBUG("GO Process path: '%s'", go_processor_path());
   DD_LOG_DEBUG("Main executable path: '%s'", process_main_exec_path());
   DD_LOG_DEBUG("runtime ID: '%s'", get_runtime_id());
-  DD_LOG_DEBUG("debug flag set, running injection");
+  DD_LOG_DEBUG("machine arch: '%s'", platform_architecture_str());
+  DD_LOG_DEBUG("os: %s", platform_os_name());
+  DD_LOG_DEBUG("os-kernel: %s", platform_kernel_name());
+  DD_LOG_DEBUG("debug flag set");
+
+  if (!process_init_res) {
+    DD_LOG_DEBUG("process_init failed!");
+  }
+
+  DD_STAGE(WLS_PROCESS);
+  if (!process_init_res || !wls_allow_injection(false)) {
+    goto cleanup;
+  }
 
   if (!injection_enabled() || !injection_safe()) {
     goto cleanup;

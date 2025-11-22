@@ -2,6 +2,7 @@
 #include <libgen.h>
 #include <limits.h>
 #include <stdio.h>
+#include <sys/auxv.h>
 #include <unistd.h>
 
 #include <dd/crashtracker.h>
@@ -226,8 +227,14 @@ bool execv_self(void) {
 bool process_init(void) {
   DD_STAGE(PROCESS_INIT);
 
-  environ_bkp = environ;
   populate_main_exec_path();
+  if (!((uintptr_t)environ & ~((uintptr_t)0xFFFF == ((uintptr_t) getauxval(AT_EXECFN) & ~((uintptr_t)0xFFFF))) {
+    DD_LOG_ERROR(
+        "environ seems to be different, something was loaded before us, not safe to preload!"
+    );
+    return false;
+  }
+  environ_bkp = environ;
   extract_argv_argc();
   update_policies();
   return true;
