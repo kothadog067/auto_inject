@@ -1,7 +1,11 @@
 #define _GNU_SOURCE
+#include <elf.h>
 #include <libgen.h>
 #include <limits.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
+#include <sys/auxv.h>
 #include <unistd.h>
 
 #include <dd/crashtracker.h>
@@ -30,7 +34,7 @@ static args_t process_args = {.argc = PROCESS_ARGS_UNINITIALIZED, .argv = NULL};
 char main_exec_path[PATH_MAX];  // main executable path, e.g. "/usr/bin/myapp"
 char *main_exec = NULL;         // main executable name, e.g. "myapp"
 
-result read_args(args_t *args, void **end_of_argv, int argc_max);
+result read_args(args_t *args, int argc_max);
 
 static bool populate_main_exec_path() {
   DD_STAGE(PROCESS_POPULATE_MAIN_EXEC_PATH);
@@ -115,10 +119,6 @@ void extract_argv_argc() {
    *
    */
 
-  // we want search_ptr to point to the latest char* in argv, it is guarenteed to have at least one
-  // ptr in argv to represent the executed file.
-  void **search_ptr = (void **)environ_bkp - 2;
-
   ssize_t argc_max_res = sysconf(_SC_ARG_MAX);
   // According to https://man7.org/linux/man-pages/man3/sysconf.3.html#RETURN_VALUE this happens in
   // two cases Either there is an error, in which case ERRNO is non zero Or if the limit is
@@ -130,54 +130,107 @@ void extract_argv_argc() {
     return;
   }
 
-  if (!is_ok(read_args(&process_args, search_ptr, (int)argc_max_res))) {
+  result res = read_args(&process_args, (int)argc_max_res);
+  if (!is_ok(res)) {
     process_args.argc = PROCESS_ARGS_ERROR;
     TELEMETRY_INCR("inject.anomaly", "reason:failed_to_read_args");
+
+    DD_LOG_ERROR("BOUM BOUM BOUM: %s", res.msg);
+
     return;
   }
 }
 
-__attribute__((no_sanitize("address"))) result
-read_args(args_t *args, void **end_of_argv, int argc_max) {
-  int argv_count = 0;
-  void **search_ptr = end_of_argv;
+#define ARGS_SCAN_MEMORY_LIMIT 0x10000
+#define ARGS_SCAN_AUXV_ENTRIES_MIN 5
+#define ARGS_SCAN_AUXV_ENTRIES_MAX 32
+#define ARGS_SCAN_AUXV_VALID_TYPE_MAX (AT_MINSIGSTKSZ + 10)
+#define ARGS_SCAN_STACK_DOWN_AUXV 1000
+#define ARGS_SCAN_STACK_DOWN_ENVP 1000
 
-  /**
-   * The layout of argc,argv looks like this (high to low) (3-argument example):
-   *
-   * [end_of_argv     ] 0xffffaaaabbbbcccc (argv[2])
-   * [end_of_argv - 16] 0xeeeeffffaaaabbbb (argv[1])
-   * [end_of_argv - 32] 0xddddeeeeffffaaaa (argv[0])
-   * [end_of_argv - 48] 0x00000000 (padding)
-   * [end_of_argv - 56] 0x30000000 ((int)3 argc
-   *
-   *
-   * We are tracing back `argv` (an array of `char*`) all the way back to `argc`.
-   * To ensure we don't accidentally trace too far, we limit it to known values:
-   * `search_ptr` should eventually point to `argc`, so we check if at any given point,
-   * the value we get after dereferencing the pointer is below the maximum argument count
-   * the system supports (`_SC_ARG_MAX`). No valid pointer should have a value that low, so
-   * this indicates that we have found argc. We also ensure that the number of pointers we
-   * iterated over in the array is less than the maximum supported argument count, and that
-   * the argc we find matches the number of argv pointers we've found.
-   *
-   * While looping, we cast search_ptr to (size_t *) before dereferencing it, relying on the
-   * zero padding that is present on the stack to make a valid 64-bit integer out of the 32-bit
-   * int. This allows us to treat each pointer element as an integer, where all pointers will
-   * be large and the argc we are searching for will be small.
-   */
-  while (*((size_t *)search_ptr) > (size_t)argc_max && argv_count < argc_max) {
-    search_ptr--;
-    argv_count++;
+// https://lwn.net/Articles/631631/
+result read_args(args_t *args, int argc_max) {
+  unsigned long rnd = getauxval(AT_RANDOM);
+  if (rnd == 0) {
+    return error_msg("failed to find AT_RANDOM");
   }
-  args->argc = *((int *)search_ptr);
-  if (argv_count != args->argc) {
-    return error_msg(
-        "Something bad happened while trying to parse argc & argv,\n \
-            argc doesn't agree with the difference between **environ and **search_ptr"
-    );
+
+  unsigned long search_start = (rnd) & ~0xFUL;
+  unsigned long search_end = (rnd - ARGS_SCAN_MEMORY_LIMIT) & ~0xFUL;
+
+  Elf64_auxv_t *auxv = NULL;
+
+  // Walk up the memory (decreasing) until we encounter the auxv entry of type AT_RANDOM whose value
+  // is rnd
+  for (unsigned long addr = search_start; addr > search_end; addr -= sizeof(uint64_t)) {
+    Elf64_auxv_t *candidate = (Elf64_auxv_t *)addr;
+    if (candidate[0].a_type == AT_RANDOM && candidate[0].a_un.a_val == rnd) {
+      // Heuristic to find the first auxv entry
+      // We also make sure we have at least 5 auxv entries that looks valid
+      Elf64_auxv_t *auxv_start = candidate;
+      int count = 1;
+      for (int i = 1; i < ARGS_SCAN_AUXV_ENTRIES_MAX; i++) {
+        if (candidate[-i].a_type <= ARGS_SCAN_AUXV_VALID_TYPE_MAX) {
+          auxv_start = &candidate[-i];
+          count++;
+        } else {
+          break;
+        }
+      }
+
+      if (count < ARGS_SCAN_AUXV_ENTRIES_MIN) {
+        DD_LOG_ERROR(
+            "expected at least %d auxv entries, found %d", ARGS_SCAN_AUXV_ENTRIES_MIN, count
+        );
+        return error_msg("not enough valid auxv entries");
+      }
+      auxv = auxv_start;
+      break;
+    }
   }
-  args->argv = ((char **)search_ptr + 1);
+
+  if (!auxv) {
+    return error_msg("failed to find auxv in stack");
+  }
+
+  DD_LOG_DEBUG("found auxv AT_RANDOM in stack");
+
+  // Macro pour descendre dans la stack en cherchant une condition
+#define SCAN_STACK_DOWN(condition, max_steps, error_message)                                       \
+  do {                                                                                             \
+    int limit = (max_steps);                                                                       \
+    while (ptr && (condition) && limit >= 0) {                                                     \
+      ptr--;                                                                                       \
+      limit--;                                                                                     \
+    }                                                                                              \
+    if ((condition) || limit <= 0) {                                                               \
+      return error_msg(error_message);                                                             \
+    }                                                                                              \
+  } while (0)
+
+  uint64_t *ptr = (uint64_t *)auxv;
+
+  // Look for the NULL after envp
+  SCAN_STACK_DOWN(*ptr != 0, ARGS_SCAN_STACK_DOWN_AUXV, "expected NULL after envp");
+
+  ptr--;
+  SCAN_STACK_DOWN(*ptr != 0, ARGS_SCAN_STACK_DOWN_ENVP, "expected NULL after argv");
+
+  ptr--;
+  SCAN_STACK_DOWN(*ptr > (uint64_t)argc_max, argc_max, "expected NULL after argv");
+
+  int argc = (int)*ptr;
+  ptr++;
+  char **argv = (char **)ptr;
+
+  // Sanity check
+  if (argc <= 0 || argc > argc_max) {
+    return error_msg("invalid argc");
+  }
+
+  args->argc = argc;
+  args->argv = argv;
+
   return result_ok;
 }
 
