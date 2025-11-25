@@ -15,6 +15,8 @@
 #include <sys/utsname.h>
 #include <unistd.h>
 
+#define UNKNOWN_VALUE "unknown"
+
 #define LIBC_VERSION_MAX_SIZE 32
 #define OS_NAME_MAX_SIZE 32
 #define OS_VERSION_MAX_SIZE 32
@@ -40,11 +42,18 @@ typedef struct {
   char os_release_file[PATH_MAX];
 } platform;
 
-platform plat = {0};
+platform plat = {
+    .hostname = UNKNOWN_VALUE,
+    .os_name = UNKNOWN_VALUE,
+    .os_version = UNKNOWN_VALUE,
+    .kernel_infos.sysname = UNKNOWN_VALUE,
+    .kernel_infos.release = UNKNOWN_VALUE,
+    .kernel_infos.version = UNKNOWN_VALUE,
+};
 
 static void set_hostname() {
   if (gethostname(plat.hostname, sizeof(plat.hostname)) != 0) {
-    strncpy(plat.hostname, "unknown", sizeof(plat.hostname) - 1);
+    strncpy(plat.hostname, UNKNOWN_VALUE, sizeof(plat.hostname) - 1);
     plat.hostname[sizeof(plat.hostname) - 1] = '\0';
   }
 }
@@ -161,8 +170,6 @@ void copy_value_trim_quotes(char *dest, size_t dest_size, const char *src) {
 }
 
 static void set_os_release_file(const char *filename) {
-  memset(&plat, 0, sizeof(plat));
-
   if (filename == NULL || filename[0] == '\0') {
     strncpy(plat.os_release_file, OS_RELEASE_FILE, PATH_MAX);
   } else {
@@ -190,6 +197,7 @@ void set_os_info() {
   }
   buf[len] = '\0';  // Ensure null-terminated
 
+  bool version_found = false;
   char *saveptr = NULL;
   char *line = strtok_r(buf, "\n", &saveptr);
   while (line != NULL) {
@@ -199,8 +207,9 @@ void set_os_info() {
       copy_value_trim_quotes(
           plat.os_version, sizeof(plat.os_version), line + sizeof(VERSION_KEY) - 1
       );
-    } else if (strncmp(line, VERSION_ID_KEY, sizeof(VERSION_ID_KEY) - 1) == 0 &&
-               plat.os_version[0] == '\0') {
+      version_found = true;
+    } else if (strncmp(line, VERSION_ID_KEY, sizeof(VERSION_ID_KEY) - 1) == 0 && !version_found) {
+      // Use the version_id key only as a fallback if the version key is not found
       copy_value_trim_quotes(
           plat.os_version, sizeof(plat.os_version), line + sizeof(VERSION_ID_KEY) - 1
       );
@@ -232,8 +241,19 @@ static void update_policies() {
   wls_set_os_kernel_name(platform_kernel_name());
 }
 
+void platform_reset() {
+  memset(&plat, 0, sizeof(plat));
+  strncpy(plat.hostname, UNKNOWN_VALUE, sizeof(plat.hostname));
+  strncpy(plat.os_name, UNKNOWN_VALUE, sizeof(plat.os_name));
+  strncpy(plat.os_version, UNKNOWN_VALUE, sizeof(plat.os_version));
+  strncpy(plat.kernel_infos.sysname, UNKNOWN_VALUE, sizeof(plat.kernel_infos.sysname));
+  strncpy(plat.kernel_infos.release, UNKNOWN_VALUE, sizeof(plat.kernel_infos.release));
+  strncpy(plat.kernel_infos.version, UNKNOWN_VALUE, sizeof(plat.kernel_infos.version));
+}
+
 bool platform_init(const char *release_file) {
   DD_STAGE(PLATFORM_INIT);
+  platform_reset();
   set_os_release_file(release_file);
   set_os_info();
   set_hostname();

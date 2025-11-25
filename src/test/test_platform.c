@@ -59,9 +59,9 @@ UTEST_F(platform, os_infos) {
       {"platform/etc_os_release_rhel_8.5", "Red Hat Enterprise Linux", "8.5 (Ootpa)"},
       {"platform/etc_os_release_oracle_8.4", "Oracle Linux Server", "8.4"},
       {"platform/etc_os_release_corrupted_1", "Ubuntu", "22.04.5 LTS (Jammy Jellyfish)"},
-      {"platform/etc_os_release_corrupted_2", "", ""},
+      {"platform/etc_os_release_corrupted_2", "unknown", "unknown"},
       {"platform/etc_os_release_no_new_line_at_eof", "Ubuntu", "22.04"},
-      {"platform/file_not_found", "", ""},
+      {"platform/file_not_found", "unknown", "unknown"},
   };
 
   for (size_t i = 0; i < sizeof(tests) / sizeof(tests[0]); ++i) {
