@@ -37,7 +37,6 @@ _Must_inspect_result_ _Success_(return != FALSE) BOOL APIENTRY
       }
 
       DD_LOG_DEBUG("Main executable path: '%s'", process_main_exec_path());
-      DD_LOG_DEBUG("debug flag set, running injection");
 
       // check right before instrumentation
       if (!wls_allow_injection(true)) {

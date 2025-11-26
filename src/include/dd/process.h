@@ -49,6 +49,11 @@ bool is_environ_original_envp(void);
 char *process_main_exec_path(void);
 
 /**
+ * @brief process_exe returns the name of the main executable of the process.
+ */
+const char *process_exe(void);
+
+/**
  * @brief execv_self re-executes the current process with its original arguments.
  * This is required when LD_PRELOAD needs to be set, as it must be set before the process starts.
  * Returns true if successful, false otherwise.

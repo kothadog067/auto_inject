@@ -32,6 +32,45 @@ cd ../../tools/json_to_hardcoded_fb_policies
 go run main.go ../../src/windows/workload_selection_hardcoded.json ../../src/windows/workload_selection_hardcoded.h
 ```
 
+## Integration tests
+
+Integration tests are located in `test/windows/`. Make sure to build the DLL and injector tool first.
+
+### Setup
+
+Create a virtual environment and install dependencies:
+
+```powershell
+python -m venv .venv
+
+.\.venv\Scripts\Activate.ps1
+
+pip install -r ../../requirements.txt
+```
+
+### Running Tests
+
+Navigate to the test directory:
+
+```powershell
+cd test\windows
+```
+
+Run all tests:
+
+```powershell
+$env:DD_INJECT_LOG_LEVEL = "debug"
+$env:DD_INJECT_LOG_SINKS = "stdout"
+
+# Adjust paths based on your build directory
+# If using Visual Studio (out/build/msvc-dev-vs):
+pytest . -v -s `
+  --dll-path="..\..\src\windows\out\build\msvc-dev-vs\Debug\ddinjector_x64.dll" `
+  --detour-injector="..\..\src\windows\out\build\msvc-dev-vs\tools\injector\Debug\runWithDll.exe"
+```
+
+Note: The exact paths depend on your build configuration and generator.
+
 ## Dependencies
 
 - kernel32.lib (implicitly links to kernel32.dll and ntdll.dll)

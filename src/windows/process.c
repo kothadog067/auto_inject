@@ -6,9 +6,11 @@
 // clang-format off
 #include <windows.h>
 #include <shellapi.h>
+#include <string.h>
 // clang-format on
 
-static char process_name[MAX_PATH + 1] = {0};
+static char process_path[MAX_PATH + 1] = {0};  // main executable path
+static char *process_exec_name = NULL;         // main executable name
 static args_t process_args = {.argc = PROCESS_ARGS_UNINITIALIZED, .argv = NULL};
 
 static void free_array(char **arr, size_t size) {
@@ -47,12 +49,19 @@ static char *wchar_to_utf8(wchar_t *wstr) {
 }
 
 bool process_init(void) {
-  // Init `process_name`.
+  // Init `process_path`.
   // The last byte is reserved for the null-terminator (that can be missing on Windows XP), so we
-  // need to pass sizeof(process_name) - 1
-  if (!GetModuleFileNameA(NULL, process_name, sizeof(process_name) - 1)) {
-    process_name[0] = '\0';
+  // need to pass sizeof(process_path) - 1
+  if (!GetModuleFileNameA(NULL, process_path, sizeof(process_path) - 1)) {
+    process_path[0] = '\0';
   }
+
+  // Extract just the filename from the full path
+  process_exec_name = strrchr(process_path, '\\');
+  if (!process_exec_name) {
+    process_exec_name = strrchr(process_path, '/');
+  }
+  process_exec_name = process_exec_name ? process_exec_name + 1 : process_path;
 
   // Init `process_args`.
   int argc = 0;
@@ -91,7 +100,8 @@ void process_teardown(void) {
   free_array(process_args.argv, process_args.argc);
   process_args.argc = PROCESS_ARGS_UNINITIALIZED;
   process_args.argv = NULL;
-  process_name[0] = '\0';
+  process_path[0] = '\0';
+  process_exec_name = NULL;
 }
 
 args_t *process_get_args(void) {
@@ -108,5 +118,9 @@ bool is_environ_original_envp(void) {
 }
 
 char *process_main_exec_path(void) {
-  return process_name;
+  return process_path;
+}
+
+const char *process_exe() {
+  return process_exec_name;
 }
