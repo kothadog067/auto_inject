@@ -1,0 +1,4 @@
+---
+features:
+  - |
+    Introduced a workload selection (WLS) engine that replaces the legacy policy pipeline for deciding whether auto-injection is allowed. The injector now evaluates hardcoded rules alongside break-glass and Remote Config policies compiled via dd-compile-policy, enabling org-wide or targeted overrides without shipping new binaries.

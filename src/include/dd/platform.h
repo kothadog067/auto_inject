@@ -14,6 +14,13 @@
 const char *platform_kernel_name();
 
 /**
+ * @brief get the kernel os as a platform_os_type.
+ *
+ * @return platform_os_type
+ */
+platform_os_type platform_kernel();
+
+/**
  * @brief get the kernel release.
  *
  * @return const char*
@@ -56,11 +63,18 @@ const char *platform_libc_version();
 semver_t platform_libc_version_semver();
 
 /**
- * @brief get the machine architecture.
+ * @brief get the machine architecture as a string.
  *
  * @return const char*
  */
-const char *platform_architecture();
+const char *platform_architecture_str();
+
+/**
+ * @brief get the machine architecture as a platform_architecture_type.
+ *
+ * @return platform_architecture_type
+ */
+platform_architecture_type platform_architecture();
 
 /**
  * @brief get the os name.
@@ -84,9 +98,9 @@ const char *platform_os_version();
 const char *platform_hostname();
 
 /**
- * @brief initialize the platform module.
- *
- * @return true
- * @return false
+ * @brief initialize the platform module
+ * @param release_file path to the file containing the os information, if null it will fallback to
+ * /etc/os-release
+ * @return
  */
-bool platform_init();
+bool platform_init(const char *release_file);

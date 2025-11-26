@@ -23,6 +23,15 @@ To cross-compile from linux:
 cmake -B build --preset xwin-clang-x86_64 .
 ```
 
+## Regenerating workload_selection_hardcoded.h
+
+If you need to regenerate the `workload_selection_hardcoded.h` header after modifying the `workload_selection_hardcoded.json`, run from the `src/windows/` directory:
+
+```powershell
+cd ../../tools/json_to_hardcoded_fb_policies
+go run main.go ../../src/windows/workload_selection_hardcoded.json ../../src/windows/workload_selection_hardcoded.h
+```
+
 ## Dependencies
 
 - kernel32.lib (implicitly links to kernel32.dll and ntdll.dll)

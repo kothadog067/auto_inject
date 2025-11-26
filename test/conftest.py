@@ -251,15 +251,34 @@ def build_library_image(request, build_inject_image, library_dockerfile, log_dir
     image_name = f"inject-base-library-{dockerfile_hash}"
     test_name = base64.urlsafe_b64encode(request.node.name.encode()).decode()
     log_file_name = log_dir / f"{test_name}.log"
+    # Attach metadata to the node so we can surface it reliably in reports
+    setattr(request.node, "_lib_image_log_path", str(log_file_name))
+    setattr(request.node, "_lib_image_name", image_name)
     yield build_inject_image(
         image_name,
         library_dockerfile,
         log_file_name,
     )
-    print(f"To debug this test case check the logs in: {log_file_name}")
-    print(
-        f"To debug inspect test case run:\n docker run -it -e DD_APM_INSTRUMENTATION_DEBUG=true {image_name}"
-    )
+
+
+# Ensure debug hints always appear in the test report (esp. with xdist)
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    outcome = yield
+    rep = outcome.get_result()
+    if rep.when != "call":
+        return
+    # Attach our section once per phase; show most importantly on failures
+    log_path = getattr(item, "_lib_image_log_path", None)
+    img = getattr(item, "_lib_image_name", None)
+    if not log_path:
+        return
+    hints = [
+        f"Logging container output to: {log_path}",
+        "To debug inspect run:",
+        f"  docker run -it -e DD_APM_INSTRUMENTATION_DEBUG=true {img}",
+    ]
+    rep.sections.append(("build_library_image", "\n".join(hints)))
 
 
 @pytest.fixture(scope="session")

@@ -34,9 +34,14 @@ semver_t platform_libc_version_semver() {
   return version;
 }
 
-const char *platform_architecture() {
+const char *platform_architecture_str() {
   // TODO: Implement Windows architecture detection
   return "unknown";
+}
+
+platform_architecture_type platform_architecture() {
+  // TODO: Implement Windows architecture detection
+  return ARCH_UNKNOWN;
 }
 
 const char *platform_os_name() {
@@ -54,7 +59,8 @@ const char *platform_hostname() {
   return "unknown";
 }
 
-bool platform_init() {
+bool platform_init(const char *release_file) {
+  (void)release_file;
   // TODO: Implement Windows platform initialization
   return true;
 }

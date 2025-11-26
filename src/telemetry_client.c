@@ -151,7 +151,8 @@ static int mjson_tags_printer(mjson_print_fn_t fn, void *fndata, va_list *ap) {
   return count;
 }
 
-static int mjson_points_printer(mjson_print_fn_t fn, void *fndata, UNUSED va_list *ap) {
+static int mjson_points_printer(mjson_print_fn_t fn, void *fndata, va_list *ap) {
+  UNUSED(ap);
   const dd_telemetry_client_metric_point **points =
       va_arg(*ap, const dd_telemetry_client_metric_point **);
   if (!points) {
@@ -170,7 +171,8 @@ static int mjson_points_printer(mjson_print_fn_t fn, void *fndata, UNUSED va_lis
   return count;
 }
 
-static int mjson_metrics_printer(mjson_print_fn_t fn, void *fndata, UNUSED va_list *ap) {
+static int mjson_metrics_printer(mjson_print_fn_t fn, void *fndata, va_list *ap) {
+  UNUSED(ap);
   mjson_ctx_t ctx = va_arg(*ap, mjson_ctx_t);
   const dd_telemetry_client_metric **metrics = (const dd_telemetry_client_metric **)ctx.payload;
 
@@ -256,9 +258,9 @@ bool telemetry_client_send_metric_multi(
       "    }\n"
       "}\n",
       get_runtime_id(), time(NULL), mjson_metrics_printer, MJSON_CTX(client, metrics), sdk_version,
-      lang_name, lang_version, platform_hostname(), platform_architecture(), platform_kernel_name(),
-      platform_kernel_release(), platform_kernel_version(), platform_os_name(),
-      platform_os_version()
+      lang_name, lang_version, platform_hostname(), platform_architecture_str(),
+      platform_kernel_name(), platform_kernel_release(), platform_kernel_version(),
+      platform_os_name(), platform_os_version()
   );
 
   dd_http_client_request request = {

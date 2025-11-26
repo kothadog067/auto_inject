@@ -89,7 +89,6 @@ def test_crashtracker_injector_crash(
     reexec,
     build_crash_tester_musl,
     build_crash_tester_glibc,
-    assert_apm_telemetry,
     test_agent,
 ):
     if libc == "musl":
@@ -132,16 +131,27 @@ def test_crashtracker_injector_crash(
     assert "[crasher_fork_" not in stdout
     assert "[process]" not in stdout
 
-    assert_apm_telemetry(
-        [
-            {
-                "name": "inject.crash",
-                "tags": [
-                    "signal:SIGSEGV",
-                    "stage:go_processor_inject",
-                ],
-            },
-        ]
+    events = test_agent.wait_for_num_telemetry_event("generate-metrics", 1)
+    assert "inject.crash" == events[0]["payload"]["series"][0]["metric"]
+    assert "signal:SIGSEGV" == events[0]["payload"]["series"][0]["tags"][0]
+    assert "stage:go_processor_inject" == events[0]["payload"]["series"][0]["tags"][1]
+
+    events = test_agent.wait_for_num_telemetry_event("logs", 1)
+    assert (
+        "Injector crash tracker caught a signal"
+        == events[0]["payload"]["logs"][0]["message"]
+    )
+    assert (
+        "signal:SIGSEGV,stage:go_processor_inject"
+        == events[0]["payload"]["logs"][0]["tags"]
+    )
+    assert (
+        "go_processor_inject [/opt/datadog/apm/inject/launcher.preload.so +0x"
+        in events[0]["payload"]["logs"][0]["stack_trace"]
+    )
+    assert (
+        "init_datadog [/opt/datadog/apm/inject/launcher.preload.so +0x"
+        in events[0]["payload"]["logs"][0]["stack_trace"]
     )
 
     events = test_agent.wait_for_num_telemetry_event("injection-metadata", 1)

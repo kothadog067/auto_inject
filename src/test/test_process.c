@@ -3,7 +3,10 @@
 #include <dd/inject.h>
 #include <dd/process.h>
 #include <dd/version.h>
-#include "../linux/process.h"
+
+#include "../process.h"
+
+result read_args(args_t *args, void **end_of_argv, int argc_max);
 
 UTEST(args, expected) {
   // Set up the expected layout

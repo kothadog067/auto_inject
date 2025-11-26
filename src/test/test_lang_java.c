@@ -19,7 +19,7 @@ struct lang_jvm {
 
 UTEST_F_SETUP(lang_jvm) {
   SUPRESS_UNUSED_WARNING();
-  platform_init();
+  platform_init(NULL);
 }
 
 UTEST_F_TEARDOWN(lang_jvm) {

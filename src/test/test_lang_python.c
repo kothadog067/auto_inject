@@ -20,7 +20,7 @@ struct lang_python {
 
 UTEST_F_SETUP(lang_python) {
   SUPRESS_UNUSED_WARNING();
-  platform_init();
+  platform_init(NULL);
   process_init();
   set_language(&python_operations, "3.10");
 }

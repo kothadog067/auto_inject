@@ -4,7 +4,7 @@
 #include <dd/telemetry.h>
 #include <dd/uuid.h>
 
-static char runtime_id[37];
+static char runtime_id[37] = "00000000-0000-0000-0000-000000000000";
 
 void runtime_id_init() {
   DD_STAGE(RUNTIME_ID_INIT);

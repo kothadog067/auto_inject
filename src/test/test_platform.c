@@ -21,7 +21,7 @@ UTEST_F_SETUP(platform) {
 
 UTEST_F_TEARDOWN(platform) {
   SUPRESS_UNUSED_WARNING();
-  platform_init();
+  platform_init(NULL);
 }
 
 // ----------------------------
@@ -36,7 +36,7 @@ UTEST_F(platform, hostname) {
   if (res) {
     perror("sethostname");
   }
-  platform_init();
+  platform_init(NULL);
   const char *hostname = platform_hostname();
   ASSERT_TRUE(hostname != NULL);
   ASSERT_STREQ(TEST_HOSTNAME, hostname);
@@ -59,15 +59,14 @@ UTEST_F(platform, os_infos) {
       {"platform/etc_os_release_rhel_8.5", "Red Hat Enterprise Linux", "8.5 (Ootpa)"},
       {"platform/etc_os_release_oracle_8.4", "Oracle Linux Server", "8.4"},
       {"platform/etc_os_release_corrupted_1", "Ubuntu", "22.04.5 LTS (Jammy Jellyfish)"},
-      {"platform/etc_os_release_corrupted_2", "", ""},
+      {"platform/etc_os_release_corrupted_2", "unknown", "unknown"},
       {"platform/etc_os_release_no_new_line_at_eof", "Ubuntu", "22.04"},
-      {"platform/file_not_found", "", ""},
+      {"platform/file_not_found", "unknown", "unknown"},
   };
 
   for (size_t i = 0; i < sizeof(tests) / sizeof(tests[0]); ++i) {
-    platform_init();
-    sprintf(os_release_path, "%s%s", TESTS_FIXTURES_DIR, tests[i].path);
-    set_os_infos(os_release_path);
+    snprintf(os_release_path, sizeof(os_release_path), "%s%s", TESTS_FIXTURES_DIR, tests[i].path);
+    platform_init(os_release_path);
     ASSERT_STREQ(tests[i].os_name, platform_os_name());
     ASSERT_STREQ(tests[i].os_version, platform_os_version());
   }
@@ -100,7 +99,7 @@ UTEST_F(platform, os_infos_read) {
 
 UTEST_F(platform, kernel_infos) {
   SUPRESS_UNUSED_WARNING();
-  platform_init();
+  platform_init(NULL);
   const char *kernel_name = platform_kernel_name();
   ASSERT_TRUE(kernel_name != NULL);
   ASSERT_STREQ("Linux", kernel_name);
@@ -115,14 +114,14 @@ UTEST_F(platform, kernel_infos) {
 UTEST_F(platform, libc) {
   SUPRESS_UNUSED_WARNING();
 
-  platform_init();
+  platform_init(NULL);
   set_libc("glibc 2.35", true);
   ASSERT_EQ(platform_libc(), (platform_libc_flavor)LIBC_GLIBC);
   ASSERT_EQ(platform_libc_version_semver().major, 2);
   ASSERT_EQ(platform_libc_version_semver().minor, 35);
   ASSERT_EQ(platform_libc_version_semver().patch, 0);
 
-  platform_init();
+  platform_init(NULL);
   set_libc("", false);  // musl
   ASSERT_EQ(platform_libc(), (platform_libc_flavor)LIBC_MUSL);
   ASSERT_EQ(platform_libc_version_semver().major, 0);

@@ -2,6 +2,8 @@
 
 #include <dd/configuration.h>
 #include <dd/log.h>
+#include <dd/process.h>
+#include <dd/workload_selection.h>
 
 #include "dotnet.h"
 #include "java.h"
@@ -23,10 +25,31 @@ _Must_inspect_result_ _Success_(return != FALSE) BOOL APIENTRY
   switch (FdwReason) {
     case DLL_PROCESS_ATTACH:
       // Process is attaching to the DLL
-      DD_LOG_INFO("DllMain: DLL_PROCESS_ATTACH");
       config_init();
+      crashtracker_init();
+
+      workload_selection_init();
+      // From this point on it's safe to query workload selection (ie: wls_allow_injection())
+
+      if (!process_init()) {
+        DD_LOG_ERROR("Failed to initialize process module");
+        break;
+      }
+
+      DD_LOG_DEBUG("Main executable path: '%s'", process_main_exec_path());
+      DD_LOG_DEBUG("debug flag set, running injection");
+
+      // check right before instrumentation
+      if (!wls_allow_injection(true)) {
+        DD_LOG_INFO("Workload selection denied injection");
+        break;
+      }
+
       instrument_java();
       instrument_dotnet();
+
+      workload_selection_teardown();
+      process_teardown();
       break;
 
     case DLL_THREAD_ATTACH:
@@ -47,6 +70,6 @@ _Must_inspect_result_ _Success_(return != FALSE) BOOL APIENTRY
  * from the injected import directory entry. The function does nothing
  * but allows the PE loader to successfully resolve the import.
  */
-VOID ExportedFunction(void) {
+__declspec(dllexport) VOID ExportedFunction(void) {
   // Empty function - exists only for import resolution
 }

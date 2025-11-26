@@ -33,11 +33,14 @@ int jvm_match() {
   return JLI_Launch ? 1 : 0;
 }
 
-int jvm_get_version(UNUSED semver_t *jvm_version_out) {
+int jvm_get_version(semver_t *jvm_version_out) {
+  UNUSED(jvm_version_out);
   return jvm_match();
 }
 
-int jvm_get_version_string(UNUSED char *out, UNUSED size_t out_max_len) {
+int jvm_get_version_string(char *out, size_t out_max_len) {
+  UNUSED(out);
+  UNUSED(out_max_len);
   DD_STAGE(JVM_GET_VERSION_STRING);
 
   return jvm_match();
