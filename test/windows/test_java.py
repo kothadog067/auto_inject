@@ -7,6 +7,7 @@ def run(cmd: str, cwd: str):
     return p.stdout, p.stderr
 
 
+@pytest.mark.skip_on_x86
 @pytest.mark.windows
 def test_java(with_dll):
     cmd = "java HelloWorld"

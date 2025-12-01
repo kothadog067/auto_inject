@@ -215,10 +215,11 @@ windows-integration-test:
         Image = $TEST_IMAGE_TAG
         Cmd = @(
           "pip install -r requirements-windows.txt",
-          "pytest test\windows --confcutdir=test\windows --dll-path C:\workspace\dist-${ARCH}\bin\ddinjector_${ARCH}.dll --detour-injector C:\workspace\dist-${ARCH}\bin\runWithDll.exe"
+          "pytest test\windows --arch $ARCH --confcutdir=test\windows --dll-path C:\workspace\dist-${ARCH}\bin\ddinjector_${ARCH}.dll --detour-injector C:\workspace\dist-${ARCH}\bin\runWithDll.exe"
         )
       }
     - .\.gitlab\RunInDocker.ps1 @testParams
+    - if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 configure_system_tests:
   variables:

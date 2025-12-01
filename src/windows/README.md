@@ -59,9 +59,6 @@ cd test\windows
 Run all tests:
 
 ```powershell
-$env:DD_INJECT_LOG_LEVEL = "debug"
-$env:DD_INJECT_LOG_SINKS = "stdout"
-
 # Adjust paths based on your build directory
 # If using Visual Studio (out/build/msvc-dev-vs):
 pytest . -v -s `

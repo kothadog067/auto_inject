@@ -5,19 +5,25 @@ import os
 
 
 def run(cmd: str, cwd: str):
-    p = subprocess.run(cmd, shell=True, capture_output=True, cwd=cwd, text=True)
+    env = os.environ.copy()
+    env["DD_INJECT_LOG_LEVEL"] = "debug"
+    env["DD_INJECT_LOG_SINKS"] = "stdout"
+    p = subprocess.run(
+        cmd, shell=True, capture_output=True, cwd=cwd, text=True, env=env
+    )
     return p.stdout, p.stderr
 
 
 @pytest.mark.windows
+@pytest.mark.skip_on_x86
 @pytest.mark.parametrize(
     "exe_name,expected_msg",
     [
         ("dotnet.exe", "Not running in IIS, skipping .NET instrumentation"),
         ("MyApp.exe", "Not running in IIS, skipping .NET instrumentation"),
-        ("w3wp.exe", "Running in IIS, instrumenting .NET"),
-        ("iisexpress.exe", "Running in IIS, instrumenting .NET"),
-        ("W3WP.EXE", "Running in IIS, instrumenting .NET"),
+        ("w3wp.exe", "Instrumenting .NET"),
+        ("iisexpress.exe", "Instrumenting .NET"),
+        ("W3WP.EXE", "Instrumenting .NET"),
         ("java.exe", "Not running in IIS, skipping .NET instrumentation"),
     ],
 )

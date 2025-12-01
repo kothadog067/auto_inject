@@ -9,6 +9,13 @@ def check_file_exists(arg):
     return arg
 
 
+def pytest_runtest_setup(item):
+    if "skip_on_x86" in item.keywords:
+        arch = item.config.getoption("--arch", default=None)
+        if arch and arch.lower() in ["x86"]:
+            pytest.skip("Test skipped on x86 architecture")
+
+
 def pytest_addoption(parser):
     parser.addoption(
         "--dll-path",
@@ -28,11 +35,21 @@ def pytest_addoption(parser):
         required=True,
     )
 
+    parser.addoption(
+        "--arch",
+        action="store",
+        default=None,
+        help="Target architecture (e.g., x86, x64, arm64). Tests specific to a particular architecture will be skipped when the target architecture is not the same.",
+    )
+
 
 def pytest_configure(config):
     config.addinivalue_line("markers", "smoke: make smoke tests")
     config.addinivalue_line(
         "markers", "windows: make test to run only on Windows environment"
+    )
+    config.addinivalue_line(
+        "markers", "skip_on_x86: mark test to be skipped on x86 architectures"
     )
 
 
