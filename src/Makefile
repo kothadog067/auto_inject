@@ -159,7 +159,9 @@ ASAN_CFLAGS := -g -O0 -fno-omit-frame-pointer -fsanitize=address,undefined  \
 
 ASAN_LDFLAGS := -fsanitize=address,undefined -rdynamic
 
-test: build $(wildcard test/*.c test/utils/*.c)
+TEST_LDFLAGS := -lpcre2-8
+
+test: build $(filter-out %_windows.c, $(wildcard test/*.c test/utils/*.c))
 	@echo "[i] Building tests (clang + ASan/UBSan)..."
 	@echo "[i] Generating temp test directory: $(TESTS_TEMP_DIR)"
 	@mkdir -p $(TESTS_TEMP_DIR)
@@ -167,7 +169,7 @@ test: build $(wildcard test/*.c test/utils/*.c)
 	@clang -fuse-ld=lld -o $(TEST_BIN) \
 		$(filter %.c,$^) $(INJECTOR_SRC) \
 		$(CFLAGS_TEST) $(ASAN_CFLAGS) \
-		$(LDFLAGS) $(ASAN_LDFLAGS) \
+		$(LDFLAGS) $(ASAN_LDFLAGS) $(TEST_LDFLAGS) \
 		$(C_BUILD_OPTIONS) \
 		-DTESTS=1 "-DTESTS_TEMP_DIR=\"$(TESTS_TEMP_DIR)\"" "-DTESTS_FIXTURES_DIR=\"$(TESTS_FIXTURES_DIR)\""
 	@echo "[i] Executing tests with ASan..."

@@ -1,11 +1,11 @@
 #include <windows.h>
 
+#include <dd/languages.h>
 #include <dd/log.h>
 #include <dd/process.h>
 #include <dd/strings.h>
 
 #include "dotnet.h"
-#include "languages.h"
 
 #define CORECLR_PROFILER_GUID "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}"
 
@@ -32,7 +32,7 @@ bool instrument_dotnet() {
   char profilerPath64[MAX_PATH] = {0};
 
   // Get the .NET tracer home directory
-  if (!language_package_path(package_path, "dotnet", "version")) {
+  if (!language_package_path(package_path, "dotnet", "version", NULL)) {
     DD_LOG_ERROR("Failed to get .NET tracer home directory");
     return false;
   }

@@ -12,5 +12,6 @@
 #else
 
 #include <syslog.h>
+#include <unistd.h>
 
 #endif

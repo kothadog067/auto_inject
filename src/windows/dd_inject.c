@@ -1,8 +1,10 @@
 #include <windows.h>
 
 #include <dd/configuration.h>
+#include <dd/crashtracker.h>
 #include <dd/log.h>
 #include <dd/process.h>
+#include <dd/telemetry.h>
 #include <dd/workload_selection.h>
 
 #include "dotnet.h"
@@ -25,6 +27,7 @@ _Must_inspect_result_ _Success_(return != FALSE) BOOL APIENTRY
   switch (FdwReason) {
     case DLL_PROCESS_ATTACH:
       // Process is attaching to the DLL
+      DD_LOG_INFO("datadog injector version: %s", INJECT_VERSION);
       config_init();
       crashtracker_init();
 
@@ -32,11 +35,11 @@ _Must_inspect_result_ _Success_(return != FALSE) BOOL APIENTRY
       // From this point on it's safe to query workload selection (ie: wls_allow_injection())
 
       if (!process_init()) {
-        DD_LOG_ERROR("Failed to initialize process module");
+        DD_LOG_ERROR("failed to initialize process module");
         break;
       }
 
-      DD_LOG_DEBUG("Main executable path: '%s'", process_main_exec_path());
+      DD_LOG_DEBUG("main executable path: '%s'", process_main_exec_path());
 
       // check right before instrumentation
       if (!wls_allow_injection(true)) {
@@ -44,8 +47,12 @@ _Must_inspect_result_ _Success_(return != FALSE) BOOL APIENTRY
         break;
       }
 
-      instrument_java();
-      instrument_dotnet();
+      bool injected = false;
+      injected |= instrument_java();
+      injected |= instrument_dotnet();
+      if (injected) {
+        TELEMETRY_INCR("inject.success");
+      }
 
       workload_selection_teardown();
       process_teardown();

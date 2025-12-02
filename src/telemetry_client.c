@@ -1,14 +1,13 @@
 #define _GNU_SOURCE
 #include <stdbool.h>
 #include <stdio.h>
-#include <sys/time.h>
 #include <time.h>
-#include <unistd.h>
 
 #include <mjson.h>
 
 #include <dd/languages.h>
 #include <dd/log.h>
+#include <dd/os_compat.h>
 #include <dd/platform.h>
 #include <dd/runtime_id.h>
 #include <dd/strings.h>
@@ -37,7 +36,7 @@
 #define TOSTRING(x) STRINGIFY(x)
 
 #define MJSON_CTX(_client, _payload)                                                               \
-  (mjson_ctx_t) {                                                                                  \
+  &(mjson_ctx_t) {                                                                                 \
     .client = (_client), .payload = (_payload)                                                     \
   }
 
@@ -66,9 +65,11 @@ static bool get_agent_url(char *url_buf, size_t url_buf_size) {
     return snprintf_safer(url_buf, url_buf_size, "http://%s:%d", host, port);
   }
 
+#ifndef _WIN32
   if (access(TRACE_AGENT_UNIX_DOMAIN_SOCKET_PATH, F_OK) == 0) {
     return strncpy_safer(url_buf, "unix://" TRACE_AGENT_UNIX_DOMAIN_SOCKET_PATH, url_buf_size);
   }
+#endif
 
   return strncpy_safer(
       url_buf, "http://" AGENT_DEFAULT_HOST ":" TOSTRING(TRACE_AGENT_DEFAULT_PORT), url_buf_size
@@ -130,29 +131,37 @@ bool telemetry_client_initialize(telemetry_client_t *client) {
 }
 
 static int mjson_tags_printer(mjson_print_fn_t fn, void *fndata, va_list *ap) {
-  combined_tags_t tags = va_arg(*ap, combined_tags_t);
-  if (!tags.base_tags[0] && !tags.tags) {
-    return mjson_printf(fn, fndata, "[]");
-  }
+  combined_tags_t *tags = va_arg(*ap, combined_tags_t *);
 
   int tag_count = 0;
   int count = 0;
   count += mjson_printf(fn, fndata, "[");
-  for (int i = 0; tags.base_tags[i] != NULL; i++) {
-    const char *fmt = (tag_count++) ? ",%Q" : "%Q";
-    count += mjson_printf(fn, fndata, fmt, tags.base_tags[i]);
+  if (tags->base_tags) {
+    for (int i = 0; tags->base_tags[i] != NULL; i++) {
+      const char *fmt = (tag_count++) ? ",%Q" : "%Q";
+      count += mjson_printf(fn, fndata, fmt, tags->base_tags[i]);
+    }
   }
-  for (int i = 0; tags.tags[i] != NULL; i++) {
-    const char *fmt = (tag_count++) ? ",%Q" : "%Q";
-    count += mjson_printf(fn, fndata, fmt, tags.tags[i]);
+  if (tags->tags) {
+    for (int i = 0; tags->tags[i] != NULL; i++) {
+      const char *fmt = (tag_count++) ? ",%Q" : "%Q";
+      count += mjson_printf(fn, fndata, fmt, tags->tags[i]);
+    }
   }
   count += mjson_printf(fn, fndata, "]");
 
   return count;
 }
 
+// Custom printer for timestamps to handle 64-bit time_t on all platforms
+static int mjson_timestamp_printer(mjson_print_fn_t fn, void *fndata, va_list *ap) {
+  time_t timestamp = va_arg(*ap, time_t);
+  char buf[32];
+  snprintf(buf, sizeof(buf), "%lld", (long long)timestamp);
+  return fn(buf, (int)strlen(buf), fndata);
+}
+
 static int mjson_points_printer(mjson_print_fn_t fn, void *fndata, va_list *ap) {
-  UNUSED(ap);
   const dd_telemetry_client_metric_point **points =
       va_arg(*ap, const dd_telemetry_client_metric_point **);
   if (!points) {
@@ -162,9 +171,11 @@ static int mjson_points_printer(mjson_print_fn_t fn, void *fndata, va_list *ap) 
   int count = 0;
   count += mjson_printf(fn, fndata, "[");
   for (int i = 0; points[i] != NULL; i++) {
-    const char *fmt = i ? ",[%ld, %.*g]" : "[%ld, %.*g]";
-    count +=
-        mjson_printf(fn, fndata, fmt, points[i]->timestamp, 6 /* precision */, points[i]->value);
+    const char *fmt = i ? ",[%M, %.*g]" : "[%M, %.*g]";
+    count += mjson_printf(
+        fn, fndata, fmt, mjson_timestamp_printer, points[i]->timestamp, 6 /* precision */,
+        points[i]->value
+    );
   }
   count += mjson_printf(fn, fndata, "]");
 
@@ -172,9 +183,8 @@ static int mjson_points_printer(mjson_print_fn_t fn, void *fndata, va_list *ap) 
 }
 
 static int mjson_metrics_printer(mjson_print_fn_t fn, void *fndata, va_list *ap) {
-  UNUSED(ap);
-  mjson_ctx_t ctx = va_arg(*ap, mjson_ctx_t);
-  const dd_telemetry_client_metric **metrics = (const dd_telemetry_client_metric **)ctx.payload;
+  mjson_ctx_t *ctx = va_arg(*ap, mjson_ctx_t *);
+  const dd_telemetry_client_metric **metrics = (const dd_telemetry_client_metric **)ctx->payload;
 
   if (!metrics) {
     return mjson_printf(fn, fndata, "[]");
@@ -188,7 +198,7 @@ static int mjson_metrics_printer(mjson_print_fn_t fn, void *fndata, va_list *ap)
     }
 
     const dd_telemetry_client_metric *metric = metrics[i];
-    combined_tags_t combined_tags = {.tags = metric->tags, .base_tags = ctx.client->base_tags};
+    combined_tags_t combined_tags = {.tags = metric->tags, .base_tags = ctx->client->base_tags};
 
     count += mjson_printf(
         fn, fndata,
@@ -199,7 +209,7 @@ static int mjson_metrics_printer(mjson_print_fn_t fn, void *fndata, va_list *ap)
         "                \"type\": %Q,\n"
         "                \"common\": %B\n"
         "            }",
-        metric->name, mjson_tags_printer, combined_tags, mjson_points_printer, metric->points,
+        metric->name, mjson_tags_printer, &combined_tags, mjson_points_printer, metric->points,
         metric->type == METRIC_TYPE_COUNTER ? "count" : "distribution", metric->common
     );
   }
@@ -228,6 +238,7 @@ bool telemetry_client_send_metric_multi(
   }
 
   char content[TELEMETRY_BODY_BUF_SIZE];
+  time_t current_time = time(NULL);
   int content_len = mjson_snprintf(
       content, sizeof(content),
       "{\n"
@@ -236,7 +247,7 @@ bool telemetry_client_send_metric_multi(
       "    \"request_type\": \"generate-metrics\",\n"
       "    \"seq_id\": 1,\n"
       "    \"runtime_id\": %Q,\n"
-      "    \"tracer_time\": %ld,\n"
+      "    \"tracer_time\": %M,\n"
       "    \"payload\": {\n"
       "        \"namespace\": \"tracers\",\n"
       "        \"series\": %M\n"
@@ -257,10 +268,10 @@ bool telemetry_client_send_metric_multi(
       "        \"os_version\": %Q\n"
       "    }\n"
       "}\n",
-      get_runtime_id(), time(NULL), mjson_metrics_printer, MJSON_CTX(client, metrics), sdk_version,
-      lang_name, lang_version, platform_hostname(), platform_architecture_str(),
-      platform_kernel_name(), platform_kernel_release(), platform_kernel_version(),
-      platform_os_name(), platform_os_version()
+      get_runtime_id(), mjson_timestamp_printer, current_time, mjson_metrics_printer,
+      MJSON_CTX(client, metrics), sdk_version, lang_name, lang_version, platform_hostname(),
+      platform_architecture_str(), platform_kernel_name(), platform_kernel_release(),
+      platform_kernel_version(), platform_os_name(), platform_os_version()
   );
 
   dd_http_client_request request = {

@@ -18,7 +18,9 @@ ARG DD_POLICIES_VER=v0.0.1-release-test
 
 RUN apk update && apk add musl-dev gcc make python3 patchelf bash clang18-extra-tools ruff perl \
 	# AddressSanitizer (ASan) dependencies
-	llvm clang lld compiler-rt llvm-libunwind
+	llvm clang lld compiler-rt llvm-libunwind \
+	# PCRE2 for regex matching in tests
+	pcre2-dev
 
 # for some reason clang-format installation dir is not included in PATH
 ENV PATH="$PATH:/usr/lib/llvm18/bin/"

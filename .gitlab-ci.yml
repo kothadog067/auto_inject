@@ -125,7 +125,7 @@ build-telemetry-forwarder-windows:
       - telemetry_forwarder.exe
 
 build-library-windows:
-  needs: [build-windows-ci-image]
+  needs: [calculate-version, build-windows-ci-image]
   stage: build
   tags: ["windows-v2:2022"]
   parallel:
@@ -136,17 +136,21 @@ build-library-windows:
     - powershell -Command "Remove-Item -Recurse -Force dist-${ARCH} | Out-Null; exit 0"
     - powershell -Command "Remove-Item -Recurse -Force build | Out-Null; exit 0"
     - |
+      $version = (Get-Content version -Raw).Trim()
+      Write-Host "Building version: $version"
+      $cmakeCmd = 'cmake -B build --preset msvc-release "-DINJECT_VERSION=' + $version + '" src/windows'
+      Write-Host "CMake command: $cmakeCmd"
       $params = @{
           Arch = $ARCH
           Image = $DOCKER_WINDOWS_BUILD_IMAGE
           Cmd = @(
-            "cmake -B build --preset msvc-release src/windows",
+            $cmakeCmd,
             "cmake --build build -j",
             "cmake --install build --prefix=dist-${ARCH} --config Release"
           )
         }
     - .\.gitlab\RunInDocker.ps1 @params
-    - if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; 
+    - if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE };
   artifacts:
     paths:
       - dist-${ARCH}

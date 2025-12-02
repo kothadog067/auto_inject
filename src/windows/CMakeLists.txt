@@ -1,11 +1,15 @@
 cmake_minimum_required(VERSION 3.15)
-include(cmake/Dependencies.cmake)
 
 # MSVC does not support C23. Enforce C17 instead.
 set(CMAKE_C_STANDARD 17)
 
 # Enforce static CRT
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
+# Include dependencies after setting compiler/linker options
+include(cmake/DDPolicyEngine.cmake)
+include(cmake/Curl.cmake)
+include(cmake/Mjson.cmake)
 
 project(
   dd-inject
@@ -17,9 +21,20 @@ project(
 option(DD_INJECT_BUILD_TOOLS "Enable building tools" ${PROJECT_IS_TOP_LEVEL})
 option(DD_INJECT_BUILD_TEST "Enable building tests" ${PROJECT_IS_TOP_LEVEL})
 
+set(INJECT_VERSION ${INJECT_VERSION})
+if(NOT INJECT_VERSION)
+  set(INJECT_VERSION "unknown")
+endif()
+
+message(STATUS "INJECT_VERSION: ${INJECT_VERSION}")
+
 if(DD_INJECT_BUILD_TOOLS)
   add_subdirectory(tools/injector)
 endif()
+
+# ============================================================================
+# dd-inject.obj
+# ============================================================================
 
 add_library(dd-inject.obj OBJECT)
 add_library(dd-inject::obj ALIAS dd-inject.obj)
@@ -32,6 +47,8 @@ target_compile_features(dd-inject.obj
 target_compile_definitions(dd-inject.obj
   PRIVATE
     LOG_SYSLOG_IDENT="dd_inject"
+    INJECT_VERSION="${INJECT_VERSION}"
+    CURL_STATICLIB
 )
 
 target_sources(dd-inject.obj
@@ -44,10 +61,14 @@ target_sources(dd-inject.obj
     process.c
     strings.c
     crashtracker.c
+    runtime_id.c
+    telemetry.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../configuration.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../log_types.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../strings.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../crashtracker.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../http_client.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../telemetry_client.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../workload_selection.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../workload_selection_actions.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../workload_selection_eval_ctx.c
@@ -59,6 +80,12 @@ target_sources(dd-inject.obj
 target_include_directories(dd-inject.obj
   PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../include
+    ${curl_SOURCE_DIR}/include
+)
+
+target_link_libraries(dd-inject.obj
+  PUBLIC
+    mjson::lib
 )
 
 if (MSVC)
@@ -74,6 +101,10 @@ target_link_libraries(dd-inject.obj
     dd-policy-engine::static-lib
 )
 
+# ============================================================================
+# dd-inject
+# ============================================================================
+
 add_library(dd-inject SHARED)
 add_library(dd-inject::lib ALIAS dd-inject)
 
@@ -85,6 +116,8 @@ target_compile_features(dd-inject
 target_link_libraries(dd-inject
   PRIVATE
     dd-inject::obj
+    mjson::lib
+    CURL::libcurl
 )
 
 # Set the output name based on the target architecture
@@ -108,8 +141,14 @@ install(
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
 
-# Test
+# ============================================================================
+# dd-inject.unit-test
+# ============================================================================
+
 if (DD_INJECT_BUILD_TEST)
+  # Include PCRE2 only for tests
+  include(cmake/PCRE2.cmake)
+
   add_executable(dd-inject.unit-test)
 
   target_sources(dd-inject.unit-test
@@ -117,6 +156,9 @@ if (DD_INJECT_BUILD_TEST)
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_main.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_config.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_configuration.c
+      ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_telemetry_client.c
+      ${CMAKE_CURRENT_SOURCE_DIR}/../test/utils/expect_strmatch.c
+      ${CMAKE_CURRENT_SOURCE_DIR}/../test/utils/http_server_windows.c
   )
 
   target_include_directories(dd-inject.unit-test
@@ -125,9 +167,21 @@ if (DD_INJECT_BUILD_TEST)
       ${CMAKE_CURRENT_SOURCE_DIR}/../test
       ${CMAKE_CURRENT_SOURCE_DIR}/../include
   )
-    
+
+  target_compile_definitions(dd-inject.unit-test
+    PRIVATE
+      CURL_STATICLIB
+      USE_PCRE2
+      PCRE2_CODE_UNIT_WIDTH=8
+      PCRE2_STATIC
+  )
+
   target_link_libraries(dd-inject.unit-test
     PRIVATE
       dd-inject::obj
+      mjson::lib
+      CURL::libcurl
+      pcre2-8-static
+      ws2_32
   )
 endif()

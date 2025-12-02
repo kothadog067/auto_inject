@@ -5,7 +5,6 @@
 #include <dd/log.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/time.h>
 
 #include "http_client.h"
 

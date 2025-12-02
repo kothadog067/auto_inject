@@ -5,12 +5,13 @@
 #include <wchar.h>
 #include <windows.h>
 
+#include <dd/inject.h>
+#include <dd/languages.h>
 #include <dd/log.h>
 #include <dd/process.h>
 #include <dd/strings.h>
 
 #include "java.h"
-#include "languages.h"
 
 // The JVM supports only 1024 characters for the JAVA_TOOL_OPTIONS environment variable
 // https://bugs.openjdk.org/browse/JDK-8288483
@@ -97,7 +98,7 @@ bool instrument_java(void) {
 
   char package_path[MAX_PATH] = {0};
 
-  if (!language_package_path(package_path, "java", "version")) {
+  if (!language_package_path(package_path, "java", "version", NULL)) {
     return false;
   }
 

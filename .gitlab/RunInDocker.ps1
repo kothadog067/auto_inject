@@ -4,7 +4,7 @@
 
   .PARAMETER Arch
   The CPU architecture.
-  
+
   .PARAMETER Image
   Docker image to start the docker container on.
 
@@ -43,4 +43,8 @@ if (-not $Image) {
 
 $Cmd = $Cmd -join '; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; '
 
-docker run --rm -v "${PWD}:C:\workspace" -w "C:\workspace" --entrypoint cmd.exe $Image /c "C:\\BuildTools\\VC\\Auxiliary\\Build\\vcvarsall.bat ${Arch} && powershell.exe -NoLogo -ExecutionPolicy Bypass -Command "$Cmd""
+# Encode command in Base64 to avoid escaping issues with quotes
+$bytes = [System.Text.Encoding]::Unicode.GetBytes($Cmd)
+$encodedCmd = [Convert]::ToBase64String($bytes)
+
+docker run --rm -v "${PWD}:C:\workspace" -w "C:\workspace" --entrypoint cmd.exe $Image /c "C:\\BuildTools\\VC\\Auxiliary\\Build\\vcvarsall.bat ${Arch} && powershell.exe -NoLogo -ExecutionPolicy Bypass -EncodedCommand $encodedCmd"

@@ -1,6 +1,17 @@
 import pytest
 import os
 import argparse
+import threading
+from http.server import HTTPServer
+
+from .fake_agent import TestAgentStore, TestAgentHandler, SimpleTestAgentClient
+from ..conftest_common import (  # noqa: F401
+    available_port,
+    testagent_port,
+    test_agent,
+    assert_apm_telemetry,
+    assert_apm_no_telemetry,
+)
 
 
 def check_file_exists(arg):
@@ -33,6 +44,14 @@ def pytest_addoption(parser):
         help="path of the Detour injector",
         type=check_file_exists,
         required=True,
+    )
+
+    parser.addoption(
+        "--apps-path",
+        action="store",
+        default="C:\\apps",
+        help="path of the test apps",
+        required=False,
     )
 
     parser.addoption(
@@ -72,3 +91,57 @@ def with_dll(request):
         return f"{injector} {dll} {cmd}"
 
     return inject
+
+
+@pytest.fixture
+def test_app_path(request):
+    path = request.config.getoption("--apps-path")
+
+    def get_app_path(app_name):
+        return os.path.join(path, app_name)
+
+    return get_app_path
+
+
+@pytest.fixture(scope="session")
+def _test_agent(testagent_port):  # noqa: F811
+    """
+    Run a test agent for the duration of the test session.
+
+    On Windows, we use a simple HTTP server instead of Docker.
+    The server listens on a TCP port and records all requests.
+
+    A client is returned to interact with the test agent.
+    """
+    port = int(testagent_port)
+    host = "127.0.0.1"
+
+    # Create data storage
+    agent_store = TestAgentStore()
+
+    # Create handler with shared data
+    TestAgentHandler.agent_store = agent_store
+
+    # Create and start HTTP server
+    server = HTTPServer((host, port), TestAgentHandler)
+    server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    server_thread.start()
+
+    try:
+        # Create client
+        agent = SimpleTestAgentClient(host, port, agent_store)
+
+        # Wait for the server to start
+        agent.wait_to_start(num_tries=10, delay=0.1)
+
+        yield agent
+    finally:
+        # Stop the server
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.fixture(scope="session")
+def test_agent_ensure_uds(_test_agent):
+    """Dummy fixture for Windows compatibility (no UDS check needed)."""
+    pass

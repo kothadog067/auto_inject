@@ -9,9 +9,9 @@ def run(cmd: str, cwd: str):
 
 @pytest.mark.skip_on_x86
 @pytest.mark.windows
-def test_java(with_dll):
+def test_java(with_dll, test_app_path):
     cmd = "java HelloWorld"
-    cwd = "C:\\apps\\java"
+    cwd = test_app_path("java")
     out, err = run(cmd, cwd)
     assert not err
     assert "Datadog Tracer is NOT available." in out
