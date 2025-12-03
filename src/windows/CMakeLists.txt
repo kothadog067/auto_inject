@@ -61,6 +61,7 @@ target_sources(dd-inject.obj
     process.c
     strings.c
     crashtracker.c
+    arg_parsing.c
     runtime_id.c
     telemetry.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../configuration.c
@@ -156,6 +157,7 @@ if (DD_INJECT_BUILD_TEST)
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_main.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_config.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_configuration.c
+      ${CMAKE_CURRENT_SOURCE_DIR}/../test/windows/test_arg_parsing.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_telemetry_client.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/utils/expect_strmatch.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/utils/http_server_windows.c

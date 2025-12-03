@@ -37,7 +37,6 @@ def test_dll_dependencies(dll_path):
         "ws2_32.dll",
         "bcrypt.dll",
         "kernel32.dll",
-        "shell32.dll",
     ]
 
 

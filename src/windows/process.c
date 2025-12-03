@@ -9,6 +9,8 @@
 #include <string.h>
 // clang-format on
 
+#include "arg_parsing.h"
+
 static char process_path[MAX_PATH + 1] = {0};  // main executable path
 static char *process_exec_name = NULL;         // main executable name
 static args_t process_args = {.argc = PROCESS_ARGS_UNINITIALIZED, .argv = NULL};
@@ -40,7 +42,7 @@ static char *wchar_to_utf8(wchar_t *wstr) {
   }
 
   if (0 == WideCharToMultiByte(CP_UTF8, 0, wstr, -1, cstr, size_required, NULL, NULL)) {
-    DD_LOG_WARNING("conversion to UTF-8 failed (error code = %ld)", GetLastError());
+    DD_LOG_ERROR("conversion to UTF-8 failed (error code = %ld)", GetLastError());
     free(cstr);
     return NULL;
   }
@@ -65,27 +67,31 @@ bool process_init(void) {
 
   // Init `process_args`.
   int argc = 0;
-  wchar_t **argv_w = CommandLineToArgvW(GetCommandLineW(), &argc);
+  wchar_t *command_line = GetCommandLineW();
+  wchar_t **argv_w = parse_command_line_to_argv(command_line, &argc);
   if (argv_w == NULL) {
     return false;
   }
 
+  // Convert from wide-char to UTF-8
   char **argv = calloc(argc, sizeof(char *));
   if (argv == NULL) {
-    LocalFree(argv_w);
+    DD_LOG_ERROR("failed to allocate argv array");
+    free(argv_w);
     return false;
   }
 
   for (size_t i = 0; i < argc; ++i) {
     argv[i] = wchar_to_utf8(argv_w[i]);
     if (argv[i] == NULL) {
-      LocalFree(argv_w);
+      DD_LOG_ERROR("failed to convert argv[%zu] from wide-char to UTF-8", i);
       free_array(argv, i);
+      free(argv_w);
       return false;
     }
   }
 
-  LocalFree(argv_w);
+  free(argv_w);
 
   process_args.argc = argc;
   process_args.argv = argv;

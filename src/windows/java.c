@@ -20,24 +20,6 @@
 
 typedef errno_t (*putenv_s_t)(const char *varname, const char *value_string);
 
-static bool set_crt_env(const char *name, const char *value) {
-  // We can assume that ucrtbase.dll is initialized because we transitively depend on it
-  // through shell32.dll. It makes it safe to call _putenv_s.
-  HMODULE crt = GetModuleHandleA("ucrtbase.dll");
-  if (!crt) {
-    DD_LOG_ERROR("Failed to get ucrtbase.dll");
-    return false;
-  }
-
-  putenv_s_t putenv_s = (putenv_s_t)GetProcAddress(crt, "_putenv_s");
-  if (!putenv_s) {
-    DD_LOG_ERROR("Failed to get _putenv_s");
-    return false;
-  }
-
-  return putenv_s(name, value) == 0;
-}
-
 // Check if Java instrumentation should be ignored based on arguments and environment variables
 static bool should_ignore_java_instrumentation(void) {
   // Check command line arguments
@@ -120,18 +102,11 @@ bool instrument_java(void) {
     return false;
   }
 
-  bool success = true;
-
-  if (!set_crt_env("JAVA_TOOL_OPTIONS", updated_java_tool_options)) {
-    DD_LOG_ERROR("Failed to set JAVA_TOOL_OPTIONS environment variable in dynamic CRT");
-    success = false;
-  }
-
   if (!SetEnvironmentVariableA("JAVA_TOOL_OPTIONS", updated_java_tool_options)) {
     DD_LOG_ERROR("Failed to set JAVA_TOOL_OPTIONS environment variable in static CRT");
-    success = false;
+    return false;
   }
 
   DD_LOG_INFO("Java instrumentation completed");
-  return success;
+  return true;
 }
