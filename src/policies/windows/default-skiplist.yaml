@@ -1,9 +1,21 @@
 skiplist:
+  - agent.exe
+  - chrome.exe
+  - datadog-agent.exe
   - datadog-installer.exe
   - ddinjector-installer.exe
-  - datadog-agent.exe
+  - docker.exe
   - process-agent.exe
-  - trace-agent.exe
-  - system-probe.exe
   - security-agent.exe
+  - sentinelagent.exe
+  - sentinelhelperservice.exe
+  - sentinelmemoryscanner.exe
+  - sentinelservicehost.exe
+  - sentinelstaticengine.exe
+  - sentinelstaticenginescanner.exe
+  - sentinelui.exe
+  - ssh.exe
   - sshd.exe
+  - system-probe.exe
+  - trace-agent.exe
+  - virtualbox.exe
