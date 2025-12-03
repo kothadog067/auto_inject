@@ -4,6 +4,10 @@
 
 #define MAX_BASE_TAGS 16
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 typedef struct {
   dd_http_client *http_client;
   const char *base_tags[MAX_BASE_TAGS];  // NULL terminated array of base tags
@@ -35,3 +39,7 @@ bool telemetry_client_send_metric_multi(
     telemetry_client_t *client,
     dd_telemetry_client_metric *metrics[]
 );
+
+#ifdef __cplusplus
+}
+#endif

@@ -17,10 +17,20 @@ SO_FILENAME := $(OUT_DIR)/launcher.preload.so
 INJECTOR_ENTRY = ./libinject.c
 
 # The Injector source files used in the build
-INJECTOR_SRC = $(filter-out $(INJECTOR_ENTRY), $(wildcard ./*.c ./lang/*/*.c ./linux/*.c ./linux/$(ARCH)/*.c))
+INJECTOR_C_SRC = $(filter-out $(INJECTOR_ENTRY), $(wildcard ./*.c ./lang/*/*.c ./linux/*.c ./linux/$(ARCH)/*.c))
+
+# The Injector source files used in the build
+INJECTOR_CPP_SRC = $(filter-out $(INJECTOR_ENTRY), $(wildcard ./*.cpp))
+
+INJECTOR_SRC = $(INJECTOR_CPP_SRC) $(INJECTOR_C_SRC)
 
 # The object files generated from the Injector source files (*.c to *.o)
-INJECTOR_OBJ = $(patsubst %.c,%.o,$(INJECTOR_SRC))
+INJECTOR_C_OBJ = $(patsubst %.c,%.o,$(INJECTOR_C_SRC))
+
+# The object files generated from the Injector source files (*.c to *.o)
+INJECTOR_CPP_OBJ = $(patsubst %.cpp,%.o,$(INJECTOR_CPP_SRC))
+
+INJECTOR_OBJ = $(INJECTOR_CPP_OBJ) $(INJECTOR_C_OBJ)
 
 # Include headers and source files for formatting
 FILES_TO_FORMAT = $(wildcard ./*.c ./*.h ./include/*/*.h ./lang/*/*.c ./lang/*/*.h ./linux/*.c ./linux/*/*.c ./linux/*.h ./linux/$(ARCH)/*.h ./windows/*.c ./windows/*.h)
@@ -64,12 +74,10 @@ LDFLAGS += \
 	-lcurl \
 	-lmjson
 
-
 # Compiler flags
 # These flags are used to ensure the code is compiled with strict standards and warnings
 # NOTE: Please DO NOT remove any flags unless you know what you're doing!
-CFLAGS += \
-	-std=c23 \
+COMMON_FLAGS = \
 	-fPIC \
 	-fno-omit-frame-pointer \
 	-fno-optimize-sibling-calls \
@@ -95,6 +103,18 @@ CFLAGS += \
 	-Wenum-conversion \
 	-Wvla \
 	-I$(CURDIR)/include/
+
+CFLAGS += \
+	-std=c23 \
+	${COMMON_FLAGS}
+
+CXXFLAGS =  \
+	-std=c++23 \
+	-ffreestanding \
+	-fno-exceptions \
+	-fno-rtti \
+	-fno-threadsafe-statics \
+	${COMMON_FLAGS}
 
 # allow building on macOS (might require more work for dependencies though)
 ifeq ($(shell uname -s),Darwin)
@@ -122,7 +142,12 @@ diagnostics:
 
 # Compile the any source files into object files
 %.o: %.c
+	@echo -e "[i] compiling C file $<"
 	@gcc -c $(CFLAGS) $(C_BUILD_OPTIONS) $< -o $@
+
+%.o: %.cpp
+	@echo -e "[i] compiling C++ file $<"
+	@g++ -c $(CXXFLAGS) $(C_BUILD_OPTIONS) $< -o $@
 
 hardcoded_policies:
 	cd $(JSON_TO_FB_CONVERT) && go run ./main.go $(JSON_HARDCODED_POLICIES) $(JSON_HARDCODED_POLICIES_OUT)
@@ -131,7 +156,7 @@ hardcoded_policies:
 build: diagnostics hardcoded_policies $(INJECTOR_OBJ)
 	@mkdir -p $(OUT_DIR)/
 	@echo -e "\n[i] compiling into $(SO_FILENAME): "
-	@gcc -shared -o $(SO_FILENAME) $(INJECTOR_ENTRY) $(INJECTOR_OBJ) $(CFLAGS) $(LDFLAGS) $(C_BUILD_OPTIONS)
+	@gcc -shared -o $(SO_FILENAME) $(CFLAGS) $(INJECTOR_ENTRY) $(INJECTOR_OBJ) $(LDFLAGS) $(C_BUILD_OPTIONS)
 
 	@# The following line patches the shared object to use any libc version
 	@patchelf --replace-needed $$(ldd "$(SO_FILENAME)" | grep -o 'libc\.musl-[^ ]*') libc.so.6 $(SO_FILENAME)
@@ -167,16 +192,16 @@ test: build $(filter-out %_windows.c, $(wildcard test/*.c test/utils/*.c))
 	@mkdir -p $(TESTS_TEMP_DIR)
 	# instrument both test sources and injector sources; leave the .so build untouched
 	@clang -fuse-ld=lld -o $(TEST_BIN) \
-		$(filter %.c,$^) $(INJECTOR_SRC) \
+		$(filter %.c,$^) $(INJECTOR_C_SRC) \
 		$(CFLAGS_TEST) $(ASAN_CFLAGS) \
 		$(LDFLAGS) $(ASAN_LDFLAGS) $(TEST_LDFLAGS) \
+		$(INJECTOR_CPP_OBJ) \
 		$(C_BUILD_OPTIONS) \
 		-DTESTS=1 "-DTESTS_TEMP_DIR=\"$(TESTS_TEMP_DIR)\"" "-DTESTS_FIXTURES_DIR=\"$(TESTS_FIXTURES_DIR)\""
 	@echo "[i] Executing tests with ASan..."
 	@ASAN_OPTIONS=abort_on_error=1:symbolize=1:detect_leaks=1 $(TEST_BIN)
 	@echo "[i] Tests completed."
 	@echo "[i] Test binary created at: $(TEST_BIN)"
-
 
 # List the available tests in the test binary
 # To run specific tests run $(TEST_BIN) --filter=<filter>

@@ -16,7 +16,7 @@ ARG DD_POLICIES_VER=v0.0.1-release-test
 
 #----------------------------------------------------#
 
-RUN apk update && apk add musl-dev gcc make python3 patchelf bash clang18-extra-tools ruff perl \
+RUN apk update && apk add musl-dev gcc g++ make python3 patchelf bash clang18-extra-tools ruff perl \
 	# AddressSanitizer (ASan) dependencies
 	llvm clang lld compiler-rt llvm-libunwind \
 	# PCRE2 for regex matching in tests
@@ -112,4 +112,3 @@ ARG DD_POLICIES_LIB="https://github.com/DataDog/dd-policy-engine/releases/downlo
 RUN wget ${DD_POLICIES_LIB} && \
 	tar -xvf ./${DD_POLICIES_TAR} && \
 	install -d /usr/local/include /usr/local/lib && cp -a /tmp/libpolicies/include/* /usr/local/include/ && cp -a /tmp/libpolicies/lib/* /usr/local/lib/
-

@@ -40,7 +40,7 @@ typedef struct result {
  *   error.
  */
 static inline result error_from_errno(void) {
-  return (result){
+  result res = {
 #ifdef _WIN32
 #pragma warning(push)
 #pragma warning(disable : 4996)
@@ -50,6 +50,7 @@ static inline result error_from_errno(void) {
 #pragma warning(pop)
 #endif
   };
+  return res;
 }
 
 /**
@@ -57,9 +58,10 @@ static inline result error_from_errno(void) {
  *   be a static string, as error messages are not freed.
  */
 static inline result error_msg(const char *msg) {
-  return (result){
+  result res = {
       .msg = msg,
   };
+  return res;
 }
 
 /**

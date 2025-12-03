@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 3.15)
 
 # MSVC does not support C23. Enforce C17 instead.
 set(CMAKE_C_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20)
 
 # Enforce static CRT
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
@@ -74,7 +75,7 @@ target_sources(dd-inject.obj
     ${CMAKE_CURRENT_SOURCE_DIR}/../strings.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../crashtracker.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../http_client.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/../telemetry_client.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../telemetry_client.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../workload_selection.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../workload_selection_actions.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../workload_selection_eval_ctx.c

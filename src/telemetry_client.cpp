@@ -1,17 +1,21 @@
-#define _GNU_SOURCE
-#include <stdbool.h>
-#include <stdio.h>
-#include <time.h>
-
-#include <mjson.h>
-
-#include <dd/languages.h>
-#include <dd/log.h>
-#include <dd/os_compat.h>
-#include <dd/platform.h>
-#include <dd/runtime_id.h>
-#include <dd/strings.h>
-#include <dd/telemetry_client.h>
+extern "C" {
+    #include <stdlib.h>
+    #include <stdbool.h>
+    #include <stdio.h>
+    #include <time.h>
+    #include <mjson.h>
+    int atoi(const char* str);
+    char* getenv(const char* name);
+    long strtol(const char* str, char** endptr, int base);
+    
+    #include <dd/languages.h>
+    #include <dd/log.h>
+    #include <dd/os_compat.h>
+    #include <dd/platform.h>
+    #include <dd/runtime_id.h>
+    #include <dd/strings.h>
+    #include <dd/telemetry_client.h>    
+}
 
 #define AGENT_DEFAULT_HOST "localhost"
 #define TRACE_AGENT_DEFAULT_PORT 8126
@@ -34,11 +38,6 @@
 
 #define STRINGIFY(x) #x
 #define TOSTRING(x) STRINGIFY(x)
-
-#define MJSON_CTX(_client, _payload)                                                               \
-  &(mjson_ctx_t) {                                                                                 \
-    .client = (_client), .payload = (_payload)                                                     \
-  }
 
 typedef struct {
   const char **tags;
@@ -80,7 +79,7 @@ static dd_http_client *initialize_http_client() {
   char url_buf[TELEMETRY_URL_BUF_SIZE];
   if (!get_agent_url(url_buf, sizeof(url_buf))) {
     DD_LOG_WARNING("failed to get agent URL, the URL buffer is too small");
-    return NULL;
+    return nullptr;
   }
 
   DD_LOG_DEBUG("using agent URL: %s", url_buf);
@@ -89,20 +88,20 @@ static dd_http_client *initialize_http_client() {
       http_client_new(url_buf, TELEMETRY_CLIENT_CONNECT_TIMEOUT_MS, TELEMETRY_CLIENT_TIMEOUT_MS);
   if (!http_client) {
     DD_LOG_WARNING("failed to create HTTP client");
-    return NULL;
+    return nullptr;
   }
 
   return http_client;
 }
 
 static dd_http_client_header json_content_type_header = {
-    .key = "Content-Type",
     .value = "application/json",
+    .key = "Content-Type",
 };
 
 static dd_http_client_header generate_metrics_request_type_header = {
-    .key = "DD-Telemetry-Request-Type",
     .value = "generate-metrics",
+    .key = "DD-Telemetry-Request-Type",
 };
 
 bool telemetry_client_initialize(telemetry_client_t *client) {
@@ -137,13 +136,13 @@ static int mjson_tags_printer(mjson_print_fn_t fn, void *fndata, va_list *ap) {
   int count = 0;
   count += mjson_printf(fn, fndata, "[");
   if (tags->base_tags) {
-    for (int i = 0; tags->base_tags[i] != NULL; i++) {
+    for (int i = 0; tags->base_tags[i] != nullptr; i++) {
       const char *fmt = (tag_count++) ? ",%Q" : "%Q";
       count += mjson_printf(fn, fndata, fmt, tags->base_tags[i]);
     }
   }
   if (tags->tags) {
-    for (int i = 0; tags->tags[i] != NULL; i++) {
+    for (int i = 0; tags->tags[i] != nullptr; i++) {
       const char *fmt = (tag_count++) ? ",%Q" : "%Q";
       count += mjson_printf(fn, fndata, fmt, tags->tags[i]);
     }
@@ -170,7 +169,7 @@ static int mjson_points_printer(mjson_print_fn_t fn, void *fndata, va_list *ap) 
 
   int count = 0;
   count += mjson_printf(fn, fndata, "[");
-  for (int i = 0; points[i] != NULL; i++) {
+  for (int i = 0; points[i] != nullptr; i++) {
     const char *fmt = i ? ",[%M, %.*g]" : "[%M, %.*g]";
     count += mjson_printf(
         fn, fndata, fmt, mjson_timestamp_printer, points[i]->timestamp, 6 /* precision */,
@@ -192,7 +191,7 @@ static int mjson_metrics_printer(mjson_print_fn_t fn, void *fndata, va_list *ap)
 
   int count = 0;
   count += mjson_printf(fn, fndata, "[\n");
-  for (int i = 0; metrics[i] != NULL; i++) {
+  for (int i = 0; metrics[i] != nullptr; i++) {
     if (i) {
       count += mjson_printf(fn, fndata, ",\n");
     }
@@ -202,13 +201,13 @@ static int mjson_metrics_printer(mjson_print_fn_t fn, void *fndata, va_list *ap)
 
     count += mjson_printf(
         fn, fndata,
-        "            {\n"
-        "                \"metric\": %Q,\n"
-        "                \"tags\": %M,\n"
-        "                \"points\": %M,\n"
-        "                \"type\": %Q,\n"
-        "                \"common\": %B\n"
-        "            }",
+R"(            {
+                "metric": %Q,
+                "tags": %M,
+                "points": %M,
+                "type": %Q,
+                "common": %B
+            })",
         metric->name, mjson_tags_printer, &combined_tags, mjson_points_printer, metric->points,
         metric->type == METRIC_TYPE_COUNTER ? "count" : "distribution", metric->common
     );
@@ -219,7 +218,7 @@ static int mjson_metrics_printer(mjson_print_fn_t fn, void *fndata, va_list *ap)
 }
 
 bool telemetry_client_send_metric(telemetry_client_t *client, dd_telemetry_client_metric metric) {
-  dd_telemetry_client_metric *metrics[] = {&metric, NULL};
+  dd_telemetry_client_metric *metrics[] = {&metric, nullptr};
   return telemetry_client_send_metric_multi(client, metrics);
 }
 
@@ -238,48 +237,49 @@ bool telemetry_client_send_metric_multi(
   }
 
   char content[TELEMETRY_BODY_BUF_SIZE];
-  time_t current_time = time(NULL);
+  time_t current_time = time(nullptr);
+  mjson_ctx_t ctx = {.client = client, .payload = metrics};
   int content_len = mjson_snprintf(
       content, sizeof(content),
-      "{\n"
-      "    \"api_version\": \"" API_VERSION
-      "\",\n"
-      "    \"request_type\": \"generate-metrics\",\n"
-      "    \"seq_id\": 1,\n"
-      "    \"runtime_id\": %Q,\n"
-      "    \"tracer_time\": %M,\n"
-      "    \"payload\": {\n"
-      "        \"namespace\": \"tracers\",\n"
-      "        \"series\": %M\n"
-      "    },\n"
-      "    \"application\": {\n"
-      "        \"service_name\": \"unknown\",\n"
-      "        \"tracer_version\": %Q,\n"
-      "        \"language_name\": %Q,\n"
-      "        \"language_version\": %Q\n"
-      "    },\n"
-      "    \"host\": {\n"
-      "        \"hostname\": %Q,\n"
-      "        \"architecture\": %Q,\n"
-      "        \"kernel_name\": %Q,\n"
-      "        \"kernel_release\": %Q,\n"
-      "        \"kernel_version\": %Q,\n"
-      "        \"os\": %Q,\n"
-      "        \"os_version\": %Q\n"
-      "    }\n"
-      "}\n",
+      R"({
+    "api_version": ")" API_VERSION R"(",
+    "request_type": "generate-metrics",
+    "seq_id": 1,
+    "runtime_id": %Q,
+    "tracer_time": %M,
+    "payload": {
+        "namespace": "tracers",
+        "series": %M
+    },
+    "application": {
+        "service_name": "unknown",
+        "tracer_version": %Q,
+        "language_name": %Q,
+        "language_version": %Q
+    },
+    "host": {
+        "hostname": %Q,
+        "architecture": %Q,
+        "kernel_name": %Q,
+        "kernel_release": %Q,
+        "kernel_version": %Q,
+        "os": %Q,
+        "os_version": %Q
+    }
+}
+)",
       get_runtime_id(), mjson_timestamp_printer, current_time, mjson_metrics_printer,
-      MJSON_CTX(client, metrics), sdk_version, lang_name, lang_version, platform_hostname(),
+      &ctx, sdk_version, lang_name, lang_version, platform_hostname(),
       platform_architecture_str(), platform_kernel_name(), platform_kernel_release(),
       platform_kernel_version(), platform_os_name(), platform_os_version()
   );
 
   dd_http_client_request request = {
       .path = "/telemetry/proxy/api/" API_VERSION "/apmtelemetry",
+      .method = "POST",
       .content = content,
       .conten_len = content_len,
-      .method = "POST",
-      .headers = NULL,
+      .headers = nullptr,
   };
 
   if (!http_client_headers_add(&request, json_content_type_header)) {
@@ -290,33 +290,38 @@ bool telemetry_client_send_metric_multi(
     goto error_cleanup;
   }
 
-  const char *dd_external_env = getenv(EXTERNAL_ENV_ENV_VAR);
-  if (dd_external_env) {
-    dd_http_client_header header = {
-        .key = EXTERNAL_ENV_HEADER,
-        .value = dd_external_env,
-    };
-    if (!http_client_headers_add(&request, header)) {
-      goto error_cleanup;
+  {
+    const char *dd_external_env = getenv(EXTERNAL_ENV_ENV_VAR);
+    if (dd_external_env) {
+      dd_http_client_header header = {
+          .value = dd_external_env,
+          .key = EXTERNAL_ENV_HEADER,
+      };
+      if (!http_client_headers_add(&request, header)) {
+        goto error_cleanup;
+      }
     }
   }
 
-  dd_http_client_response response = {0};
+  // Send response
+  {
+    dd_http_client_response response = {0};
 
-  result res = http_client_send(client->http_client, &request, &response);
-  http_client_request_release(&request);
+    result res = http_client_send(client->http_client, &request, &response);
+    http_client_request_release(&request);
 
-  if (is_error(res)) {
-    DD_LOG_WARNING("unable to send the HTTP telemetry request: %s", res.msg);
-    return false;
+    if (is_error(res)) {
+      DD_LOG_WARNING("unable to send the HTTP telemetry request: %s", res.msg);
+      return false;
+    }
+
+    if (response.status_code < 200 || response.status_code >= 300) {
+      DD_LOG_WARNING("invalid status code received: %d", response.status_code);
+      return false;
+    }
+
+    return true;
   }
-
-  if (response.status_code < 200 || response.status_code >= 300) {
-    DD_LOG_WARNING("invalid status code received: %d", response.status_code);
-    return false;
-  }
-
-  return true;
 
 error_cleanup:
   http_client_request_release(&request);
@@ -326,6 +331,6 @@ error_cleanup:
 void telemetry_client_release(telemetry_client_t *client) {
   if (client->http_client) {
     http_client_release(client->http_client);
-    client->http_client = NULL;
+    client->http_client = nullptr;
   }
 }

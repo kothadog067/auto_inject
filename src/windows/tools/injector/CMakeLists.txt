@@ -21,6 +21,13 @@ target_sources(detours
     ${detours_SOURCE_DIR}/src/creatwth.cpp
 )
 
+# Doesn't compile with Werror
+set_target_properties(detours PROPERTIES
+  COMPILE_FLAGS "/W0"
+  CXX_STANDARD 14
+)
+target_compile_options(detours PRIVATE /permissive)
+
 target_include_directories(detours
   PUBLIC
     ${detours_SOURCE_DIR}/src 
