@@ -16,6 +16,10 @@ echo Copying DLLs...
 copy "c:\mnt\dist-x64\bin\ddinjector_x64.dll" "c:\mnt\dist-signed-x64\bin\" || exit /b 3
 copy "c:\mnt\dist-x86\bin\ddinjector_x86.dll" "c:\mnt\dist-signed-x86\bin\" || exit /b 4
 
+REM Copy Telemetry Forwarder
+echo Copying Telemetry Forwarder...
+copy "c:\mnt\telemetry_forwarder.exe" "c:\mnt\dist-signed-x64\bin\" || exit /b 9
+
 REM Sign DLLs
 echo.
 echo ===== Signing DLLs with dd-wcs =====
@@ -23,6 +27,8 @@ echo Signing ddinjector_x64.dll...
 dd-wcs sign --replace-signature "c:\mnt\dist-signed-x64\bin\ddinjector_x64.dll" || exit /b 5
 echo Signing ddinjector_x86.dll...
 dd-wcs sign --replace-signature "c:\mnt\dist-signed-x86\bin\ddinjector_x86.dll" || exit /b 6
+echo Signing telemetry_forwarder.exe...
+dd-wcs sign --replace-signature "c:\mnt\dist-signed-x64\bin\telemetry_forwarder.exe" || exit /b 10
 
 REM Generate manifests
 echo.

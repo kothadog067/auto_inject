@@ -232,7 +232,7 @@ configure_system_tests:
 windows-sign:
   stage: sign
   tags: ["windows-v2:2022"]
-  needs: ["build-library-windows"]
+  needs: ["build-library-windows", "build-telemetry-forwarder-windows"]
   script:
     - docker run --rm -v "$(Get-Location):c:\mnt" registry.ddbuild.io/windows-code-signer/ltsc2022:v0.3.3 c:\mnt\.gitlab\sign-stage.bat
   artifacts:
