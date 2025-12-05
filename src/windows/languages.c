@@ -12,16 +12,21 @@
 #include <dd/strings.h>
 #include <dd/version.h>
 
+#include "dotnet.h"
+#include "java.h"
+
+#define SDK_VERSION_MAX_LEN 127
+#define VERSION_STRING_PATTERN "MMM.bbb.ppp"
+
 // TODO: fetch this from the registry
 // Package path constants for Windows
 #define DATADOG_OCI_PACKAGES_PATH "C:\\ProgramData\\Datadog\\Installer\\packages"
 
-#define VERSION_STRING_PATTERN "MMM.bbb.ppp"
-#define SDK_VERSION_MAX_LEN 127
-
 const language_operations *detected_language = NULL;
 static char lang_version[sizeof(VERSION_STRING_PATTERN)] = {0};
 static char sdk_version[SDK_VERSION_MAX_LEN + 1] = {0};
+static semver_t semver = {0};
+static bool semver_initialized = false;
 
 // Windows-converted version of language_check_package_path
 static bool language_check_package_path(char *package_path, const char *package_path_format, ...) {
@@ -56,7 +61,75 @@ static bool language_check_package_path(char *package_path, const char *package_
   return true;
 }
 
-// Windows-converted version of language_package_path
+// clang-format off
+static const language_operations *languages[] = {
+    &jvm_operations,
+  &dotnet_operations, 
+};
+// clang-format on
+
+static void detect_language() {
+  for (size_t i = 0; i < ARRAY_LENGTH(languages); ++i) {
+    if (languages[i]->is_match()) {
+      detected_language = languages[i];
+      detected_language->get_version_string(lang_version, sizeof(lang_version));
+      return;
+    }
+  }
+
+  return;
+}
+
+void language_init() {
+  detect_language();
+  if (detected_language == NULL) {
+    DD_LOG_WARNING("no language detected");
+    return;
+  }
+
+  DD_LOG_DEBUG("detected language: '%s'", language_name());
+  DD_LOG_DEBUG("detected language version: '%s'", language_version());
+  return;
+}
+
+const language_operations *language_detected() {
+  return detected_language;
+}
+
+const char *language_name() {
+  if (detected_language == NULL) {
+    return "";
+  }
+
+  return detected_language->codename;
+}
+
+const char *language_version() {
+  if (detected_language == NULL || lang_version[0] == '\0') {
+    return "";
+  }
+
+  return lang_version;
+}
+
+semver_t *language_version_semver() {
+  if (semver_initialized) {
+    return &semver;
+  }
+  semver_initialized = true;
+
+  if (!semver_from_string(language_version(), &semver)) {
+    semver = (semver_t){0};
+    return NULL;
+  }
+
+  return &semver;
+}
+
+const char *language_sdk_version() {
+  return sdk_version;
+}
+
 char *language_package_path(
     char *package_path,
     const char *package_name,
@@ -97,24 +170,4 @@ void set_language(const language_operations *op, const char *version) {
 
 void set_sdk_version(char *raw_version) {
   strncpy_safer(sdk_version, raw_version, sizeof(sdk_version) - 1);
-}
-
-const language_operations *language_detected() {
-  return detected_language;
-}
-
-const char *language_name() {
-  if (!detected_language) {
-    return "";
-  }
-
-  return detected_language->codename;
-}
-
-const char *language_version() {
-  return lang_version;
-}
-
-const char *language_sdk_version() {
-  return sdk_version;
 }

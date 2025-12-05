@@ -2,13 +2,10 @@
 
 #include <dd/configuration.h>
 #include <dd/crashtracker.h>
+#include <dd/languages.h>
 #include <dd/log.h>
 #include <dd/process.h>
-#include <dd/telemetry.h>
 #include <dd/workload_selection.h>
-
-#include "dotnet.h"
-#include "java.h"
 
 /**
  * @brief DLL entry point.
@@ -25,6 +22,7 @@ _Must_inspect_result_ _Success_(return != FALSE) BOOL APIENTRY
   UNREFERENCED_PARAMETER(LpvReserved);
 
   switch (FdwReason) {
+    // Process is attaching to the DLL
     case DLL_PROCESS_ATTACH:
       // Process is attaching to the DLL
       DD_LOG_INFO("datadog injector version: %s", INJECT_VERSION);
@@ -41,21 +39,24 @@ _Must_inspect_result_ _Success_(return != FALSE) BOOL APIENTRY
 
       DD_LOG_DEBUG("main executable path: '%s'", process_main_exec_path());
 
+      language_init();
+
       // check right before instrumentation
       if (!wls_allow_injection(true)) {
         DD_LOG_INFO("Workload selection denied injection");
-        break;
+        goto cleanup;
       }
 
-      bool injected = false;
-      injected |= instrument_java();
-      injected |= instrument_dotnet();
-      if (injected) {
-        TELEMETRY_INCR("inject.success");
+      const language_operations *language = language_detected();
+      if (language == NULL) {
+        goto cleanup;
       }
 
-      workload_selection_teardown();
+      language->inject();
+
+    cleanup:
       process_teardown();
+      workload_selection_teardown();
       break;
 
     case DLL_THREAD_ATTACH:

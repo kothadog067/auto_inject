@@ -10,6 +10,7 @@
 #include <dd/log.h>
 #include <dd/process.h>
 #include <dd/strings.h>
+#include <dd/telemetry.h>
 
 #include "java.h"
 
@@ -110,3 +111,34 @@ bool instrument_java(void) {
   DD_LOG_INFO("Java instrumentation completed");
   return true;
 }
+
+int jvm_match() {
+  const char *progname = process_exe();
+  if (progname == NULL) {
+    return 0;
+  }
+
+  return _stricmp(progname, "java.exe") == 0;
+}
+
+int jvm_get_version(semver_t *jvm_version_out) {
+  return jvm_match();
+}
+
+int jvm_get_version_string(char *out, size_t out_max_len) {
+  return jvm_match();
+}
+
+void jvm_inject() {
+  if (instrument_java()) {
+    TELEMETRY_INCR("inject.success");
+  }
+}
+
+language_operations const jvm_operations = {
+    .codename = "jvm",
+    .get_version_semver = jvm_get_version,
+    .get_version_string = jvm_get_version_string,
+    .is_match = jvm_match,
+    .inject = jvm_inject,
+};

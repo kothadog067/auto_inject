@@ -1,30 +1,16 @@
 #include <windows.h>
 
+#include "dotnet.h"
+
 #include <dd/languages.h>
 #include <dd/log.h>
 #include <dd/process.h>
 #include <dd/strings.h>
-
-#include "dotnet.h"
+#include <dd/telemetry.h>
 
 #define CORECLR_PROFILER_GUID "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}"
 
-bool process_is_iis(void) {
-  const char *exec_name = process_exe();
-  if (!exec_name || exec_name[0] == '\0') {
-    DD_LOG_DEBUG("Could not determine process executable name");
-    return false;
-  }
-
-  return _stricmp(exec_name, "w3wp.exe") == 0 || _stricmp(exec_name, "iisexpress.exe") == 0;
-}
-
 bool instrument_dotnet() {
-  if (!process_is_iis()) {
-    DD_LOG_INFO("Not running in IIS, skipping .NET instrumentation");
-    return false;
-  }
-
   DD_LOG_INFO("Instrumenting .NET");
   char package_path[MAX_PATH] = {0};
   char libraryPath[MAX_PATH] = {0};
@@ -108,3 +94,40 @@ bool instrument_dotnet() {
 
   return true;
 }
+
+int dotnet_match() {
+  const char *exec_name = process_exe();
+  if (!exec_name || exec_name[0] == '\0') {
+    DD_LOG_DEBUG("Could not determine process executable name");
+    return 0;
+  }
+
+  bool res = _stricmp(exec_name, "w3wp.exe") == 0 || _stricmp(exec_name, "iisexpress.exe") == 0;
+  if (!res) {
+    DD_LOG_DEBUG("Not running in IIS, skipping .NET instrumentation");
+  }
+
+  return res;
+}
+
+int dotnet_get_version(semver_t *jvm_version_out) {
+  return dotnet_match();
+}
+
+int dotnet_get_version_string(char *out, size_t out_max_len) {
+  return dotnet_match();
+}
+
+void dotnet_inject() {
+  if (instrument_dotnet()) {
+    TELEMETRY_INCR("inject.success");
+  }
+}
+
+language_operations const dotnet_operations = {
+    .codename = "dotnet",
+    .get_version_semver = dotnet_get_version,
+    .get_version_string = dotnet_get_version_string,
+    .is_match = dotnet_match,
+    .inject = dotnet_inject,
+};

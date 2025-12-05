@@ -33,11 +33,13 @@ def get_ordinal_functions(dllpath: str) -> list[str]:
 @pytest.mark.windows
 def test_dll_dependencies(dll_path):
     imported_dlls = get_imported_dlls(dll_path)
-    assert imported_dlls == [
-        "ws2_32.dll",
-        "bcrypt.dll",
-        "kernel32.dll",
-    ]
+    assert sorted(imported_dlls) == sorted(
+        [
+            "ws2_32.dll",
+            "bcrypt.dll",
+            "kernel32.dll",
+        ]
+    )
 
 
 @pytest.mark.smoke

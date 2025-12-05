@@ -24,7 +24,6 @@ def run(cmd: str, cwd: str):
         ("w3wp.exe", "Instrumenting .NET"),
         ("iisexpress.exe", "Instrumenting .NET"),
         ("W3WP.EXE", "Instrumenting .NET"),
-        ("java.exe", "Not running in IIS, skipping .NET instrumentation"),
     ],
 )
 def test_dotnet_iis_detection(with_dll, tmp_path, exe_name, expected_msg):

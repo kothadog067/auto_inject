@@ -7,9 +7,13 @@ set(CMAKE_C_STANDARD 17)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 # Include dependencies after setting compiler/linker options
+set(OLD_CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
+
 include(cmake/DDPolicyEngine.cmake)
 include(cmake/Curl.cmake)
 include(cmake/Mjson.cmake)
+
+set(CMAKE_C_FLAGS ${OLD_CMAKE_C_FLAGS})
 
 project(
   dd-inject
@@ -48,6 +52,7 @@ target_compile_definitions(dd-inject.obj
   PRIVATE
     LOG_SYSLOG_IDENT="dd_inject"
     INJECT_VERSION="${INJECT_VERSION}"
+  PUBLIC
     CURL_STATICLIB
 )
 
@@ -81,12 +86,13 @@ target_sources(dd-inject.obj
 target_include_directories(dd-inject.obj
   PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../include
-    ${curl_SOURCE_DIR}/include
 )
 
 target_link_libraries(dd-inject.obj
-  PUBLIC
+  PRIVATE
     mjson::lib
+    CURL::libcurl
+    dd-policy-engine::static-lib
 )
 
 if (MSVC)
@@ -96,11 +102,6 @@ if (MSVC)
       /Zc:preprocessor
   )
 endif()
-
-target_link_libraries(dd-inject.obj
-  PRIVATE
-    dd-policy-engine::static-lib
-)
 
 # ============================================================================
 # dd-inject
@@ -117,8 +118,6 @@ target_compile_features(dd-inject
 target_link_libraries(dd-inject
   PRIVATE
     dd-inject::obj
-    mjson::lib
-    CURL::libcurl
 )
 
 # Set the output name based on the target architecture
@@ -148,7 +147,9 @@ install(
 
 if (DD_INJECT_BUILD_TEST)
   # Include PCRE2 only for tests
+  set(OLD_CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
   include(cmake/PCRE2.cmake)
+  set(CMAKE_C_FLAGS ${OLD_CMAKE_C_FLAGS})
 
   add_executable(dd-inject.unit-test)
 
@@ -172,7 +173,6 @@ if (DD_INJECT_BUILD_TEST)
 
   target_compile_definitions(dd-inject.unit-test
     PRIVATE
-      CURL_STATICLIB
       USE_PCRE2
       PCRE2_CODE_UNIT_WIDTH=8
       PCRE2_STATIC
@@ -181,9 +181,8 @@ if (DD_INJECT_BUILD_TEST)
   target_link_libraries(dd-inject.unit-test
     PRIVATE
       dd-inject::obj
-      mjson::lib
-      CURL::libcurl
       pcre2-8-static
       ws2_32
+      shell32
   )
 endif()
