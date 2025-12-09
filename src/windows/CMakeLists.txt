@@ -91,10 +91,11 @@ target_include_directories(dd-inject.obj
 
 target_link_libraries(dd-inject.obj
   PRIVATE
-    delayimp
     mjson::lib
     CURL::libcurl
     dd-policy-engine::static-lib
+  PUBLIC
+    delayimp
 )
 
 target_link_options(dd-inject.obj
