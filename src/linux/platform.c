@@ -99,7 +99,19 @@ void set_libc(const char *libc_version, bool is_glibc) {
 
 static void detect_libc(void) {
   size_t size = confstr(_CS_GNU_LIBC_VERSION, plat.libc_version, sizeof(plat.libc_version));
-  set_libc(plat.libc_version, size > 0);
+  // confstr will return size > 0 only if it could find _CS_GNU_LIBC_VERSION - which will only
+  // succeeed in glibc (GNU libc)
+  if (size > 0) {
+    plat.libc = LIBC_GLIBC;
+    if (strlen(plat.libc_version) > sizeof("glibc ") - 1) {
+      semver_from_string(plat.libc_version + sizeof("glibc ") - 1, &plat.libc_version_semver);
+    }
+  } else {
+    // fallback to musl by default
+    plat.libc = LIBC_MUSL;
+    // no version for musl for now
+    strncpy(plat.libc_version, platform_libc_flavor_str[plat.libc], sizeof(plat.libc_version));
+  }
 }
 
 platform_libc_flavor platform_libc(void) {
@@ -261,5 +273,11 @@ bool platform_init(const char *release_file) {
   detect_libc();
   set_kernel_infos();
   update_policies();
+
+  DD_LOG_DEBUG("machine arch: '%s'", platform_architecture_str());
+  DD_LOG_DEBUG("os: %s", platform_os_name());
+  DD_LOG_DEBUG("os-kernel: %s", platform_kernel_name());
+  DD_LOG_DEBUG("glibc flavor: %s", plat.libc_version);
+
   return true;
 }

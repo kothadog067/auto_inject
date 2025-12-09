@@ -399,6 +399,45 @@ func Test_mergedEnvVars(t *testing.T) {
 			result: []env.Var{{Key: "FOO", Value: "BAZ "}},
 		},
 		{
+			name: "LD_PRELOAD prepend",
+			envs: []string{"LD_PRELOAD=A"},
+			toMerge: []env.ValMerge{
+				{
+					Name:    "LD_PRELOAD",
+					Val:     "BAZ",
+					Sep:     " ",
+					Prepend: true,
+				},
+			},
+			result: []env.Var{{Key: "LD_PRELOAD", Value: "BAZ A"}},
+		},
+		{
+			name: "LD_PRELOAD prepend with launcher in PATH",
+			envs: []string{"LD_PRELOAD=A launcher.preload.so B"},
+			toMerge: []env.ValMerge{
+				{
+					Name:    "LD_PRELOAD",
+					Val:     "BAZ",
+					Sep:     " ",
+					Prepend: true,
+				},
+			},
+			result: []env.Var{{Key: "LD_PRELOAD", Value: "launcher.preload.so BAZ A B"}},
+		},
+		{
+			name: "LD_PRELOAD prepend with launcher",
+			envs: []string{"LD_PRELOAD=A /a/b/c/launcher.preload.so"},
+			toMerge: []env.ValMerge{
+				{
+					Name:    "LD_PRELOAD",
+					Val:     "BAZ",
+					Sep:     " ",
+					Prepend: true,
+				},
+			},
+			result: []env.Var{{Key: "LD_PRELOAD", Value: "/a/b/c/launcher.preload.so BAZ A"}},
+		},
+		{
 			name: "single merge",
 			envs: []string{"FOO=BAR", "OTHER=VAL"},
 			toMerge: []env.ValMerge{

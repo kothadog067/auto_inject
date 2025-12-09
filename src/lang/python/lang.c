@@ -103,20 +103,20 @@ bool python_inject_ignore(const semver_t *semver) {
   }
 
   if (semver->major < 3 || (semver->major == 3 && semver->minor < 7)) {
-    DD_LOG_INFO("Python 3.6 or older are not supported");
+    DD_LOG_WARNING("Python 3.6 or older are not supported");
     return true;
   }
 
-  args_t *args = process_get_args();
+  const args_t *args = process_get_args();
   if (!args) {
-    DD_LOG_INFO("failed to get process arguments");
+    DD_LOG_WARNING("failed to get process arguments");
     return true;
   }
 
   // check the command line for .py, see if it contains AnsiballZ
   for (int i = 0; i < args->argc; i++) {
     if (args->argv[i] && strstr(args->argv[i], ".py") && strstr(args->argv[i], "AnsiballZ")) {
-      DD_LOG_INFO("Python process uses AnsiballZ");
+      DD_LOG_WARNING("Python process uses AnsiballZ");
       return true;
     }
   }

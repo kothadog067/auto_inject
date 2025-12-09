@@ -32,7 +32,46 @@ func ToString(vars []Var) []string {
 // - If Prepend is true, the value will be prepended to currentVal (<Value>[Sep]<currentVal.Value>)
 // - If Prepend is false, the value will be appended to currentVal value (or left unchanged if it already exists) (<currentVal.Value>[Sep]<Value>)
 func MergeEnvVar(currentVal Var, valueToMerge Var, strategy MergeStrategy) (Var, error) {
+	// LD_PRELOAD special case when prepending:
+	// keep *launcher.preload.so* first, then the new value, then the rest.
+	if strategy.Prepend && currentVal.Key == "LD_PRELOAD" && strings.Contains(currentVal.Value, "launcher.preload.so") {
+		parts := strings.Split(currentVal.Value, strategy.Sep)
+		var launcher string
+		rest := make([]string, 0, len(parts))
 
+		for _, p := range parts {
+			if p == "" {
+				continue
+			}
+			if strings.Contains(p, "launcher.preload.so") && launcher == "" {
+				launcher = p
+				continue
+			}
+			// remove existing occurrences of the value to merge
+			if p == valueToMerge.Value {
+				continue
+			}
+			rest = append(rest, p)
+		}
+
+		if launcher != "" {
+			newParts := []string{launcher}
+
+			// don't duplicate the launcher token
+			if valueToMerge.Value != "" && valueToMerge.Value != launcher {
+				newParts = append(newParts, valueToMerge.Value)
+			}
+
+			newParts = append(newParts, rest...)
+			merged := strings.Join(newParts, strategy.Sep)
+
+			if strategy.MaxLen > 0 && len(merged) > strategy.MaxLen {
+				return Var{}, fmt.Errorf("env var %s is too long to merge", currentVal.Key)
+			}
+
+			return Var{Key: currentVal.Key, Value: merged}, nil
+		}
+	}
 	// check if currentVal.Value already contains the value to merge
 	if mergeIndex := strings.Index(currentVal.Value, valueToMerge.Value); mergeIndex != -1 {
 		// if it's already prefixed with what we need, we don't need to do anything

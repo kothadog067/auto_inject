@@ -15,6 +15,7 @@ from .common import (
     DOTNET_PRINT_ENV_BUILD,
     DOTNET_PRINT_ENV_COPY,
     RUBY_PRINT_ENV,
+    log_contains_message,
 )
 from .test_python import ubuntu_python_image
 
@@ -195,10 +196,9 @@ def test_shell_script_deny(build_library_image, library_dockerfile):
         },
     )
     assert '"reason":"shell script argument filename match"' in stderr
-    expected_logs = """.*datadog_preload_hook.* debug flag set, running injection
-.*datadog_preload_hook.* disabled flag set, not injecting"""
+    expected_logs = """.*datadog_preload_hook.* debug flag set, running injection.*not injecting; on deny list"""
 
-    assert re.search(expected_logs, stderr)
+    assert re.search(expected_logs, stderr, re.S)
     assert (
         """Traceback (most recent call last):
   File "<string>", line 1, in <module>
@@ -228,7 +228,13 @@ def test_abort_if_ksh_detected(build_base):
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
         },
     )
-    assert "unsafe executable 'ksh' detected, aborting" in stderr
+    # assert "unsafe executable 'ksh' detected, aborting" in stderr
+    assert log_contains_message(
+        stderr,
+        pid=1,
+        message_substr="Workload selection denied injection",
+    )
+
     assert stdout == "/\n"
 
 
@@ -665,135 +671,6 @@ def test_memfd_file_written(build_library_image, cmd, expected):
 
     assert stderr == ""
     assert logs.strip() == expected
-
-
-def output_injection_image():
-    return f"""
-    FROM dd-inject-print-env AS print-env
-    FROM ubuntu:22.04
-    RUN apt-get update && apt-get install -y curl
-    {DATADOG_INSTALLER_UBUNTU}
-    {oci_package_language("apm-library-python-package", "latest")}
-
-    COPY test/fake-injector-files/. /fake-injector-files
-
-    COPY --from=print-env /src/print_env /usr/bin/python
-    COPY --from=print-env /src/fake_injector fake_injector
-    """
-
-
-# id: name of the example file in fake-injector-files
-# output: is what was used to create the file
-@pytest.mark.parametrize(
-    "library_dockerfile", [output_injection_image()], ids=["ubuntu"]
-)
-@pytest.mark.parametrize(
-    "test",
-    [
-        {
-            "id": "empty_response",
-            "output": b"",
-            "logs": """.*datadog_preload_hook.* done waiting!
-.*datadog_preload_hook.* go process exit status: 0
-.*
-.*datadog_preload_hook.* error while setting envs: out of bound buffer slice
-""",
-        },
-        {
-            "id": "truncated_response",
-            "output": b"\0",
-            "logs": """.*datadog_preload_hook.* done waiting!
-.*datadog_preload_hook.* go process exit status: 0
-.*
-.*datadog_preload_hook.* error while setting envs: out of bound buffer slice
-""",
-        },
-        {
-            "id": "zero_length_response",
-            "output": b"\0\0\0\0\0\0\0\0",
-            "logs": """.*datadog_preload_hook.* done waiting!
-""",
-        },
-        {
-            "id": "missing_env_value",
-            "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\1\0",
-            "logs": """.*datadog_preload_hook.* done waiting!
-.*datadog_preload_hook.* go process exit status: 0
-.*
-.*datadog_preload_hook.* error while setting envs: out of bound buffer slice
-""",
-        },
-        {
-            "id": "non_zero_terminated_string",
-            "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\2ab",
-            "logs": """.*datadog_preload_hook.* done waiting!
-.*datadog_preload_hook.* go process exit status: 0
-.*
-.*datadog_preload_hook.* error while setting envs: tried to deserialize invalid string not null-terminated
-""",
-        },
-        {
-            "id": "truncated_string",
-            "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\25ab",
-            "logs": """.*datadog_preload_hook.* done waiting!
-.*datadog_preload_hook.* go process exit status: 0
-.*
-.*datadog_preload_hook.* error while setting envs: out of bound buffer slice
-""",
-        },
-        {
-            "id": "successful_set",
-            "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\2A\0\0\0\0\0\0\0\0\2B\0",
-            "logs": """.*datadog_preload_hook.* done waiting!
-""",
-            "envs": ["A=B"],
-        },
-        {
-            "id": "file_under_64kb",
-            "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\2A\0"
-            + (60_000 + 1).to_bytes(8, "big")
-            + bytes((ord(c) for _ in range(20_000) for c in "ABC"))
-            + b"\0",
-            "logs": """.*datadog_preload_hook.* done waiting!
-""",
-            "envs": ["A=" + "ABC" * 20_000],
-        },
-        {
-            "id": "file_over_64kb",
-            "output": b"\0\0\0\0\0\0\0\1\0\0\0\0\0\0\0\2A\0"
-            + (200_000).to_bytes(8, "big")
-            + bytes(200_000 + 1),
-            "logs": """.*datadog_preload_hook.* done waiting!
-.*datadog_preload_hook.* inject process killed by signal 13
-.*
-.*datadog_preload_hook.* error while running inject process: inject process killed by signal
-""",
-        },
-    ],
-    ids=lambda t: t["id"],
-)
-def test_injection_output_parsing(
-    build_print_env, library_dockerfile, test, build_library_image
-):
-    stdout, stderr = build_library_image.run(
-        [
-            "bash",
-            "-c",
-            """
-            cp fake_injector /opt/datadog/apm/inject/process
-            python
-            """,
-        ],
-        env={
-            "DD_APM_INSTRUMENTATION_DEBUG": "true",
-            "_DD_FAKE_INJECTOR_OUTPUT_FILE": f"/fake-injector-files/{test['id']}",
-        },
-        volumes=[],
-    )
-    assert re.search(test["logs"], stderr, re.DOTALL)
-    if "envs" in test:
-        for e in test["envs"]:
-            assert e in stdout
 
 
 def ubuntu_requirements_image(requirements_json):

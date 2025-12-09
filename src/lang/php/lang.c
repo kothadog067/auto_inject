@@ -77,6 +77,7 @@ static const char *php_os_dir() {
     case LIBC_GLIBC:
       return "/linux-gnu";
 
+    case LIBC_COUNT:  // fallback
     case LIBC_MUSL:
       return "/linux-musl";
   }
@@ -109,6 +110,7 @@ bool php_inject_ignore(const semver_t *semver) {
       }
       return false;
 
+    case LIBC_COUNT:  // fallback
     case LIBC_MUSL:
       return false;
   }

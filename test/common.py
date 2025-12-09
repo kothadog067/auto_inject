@@ -81,3 +81,31 @@ RUN datadog-installer install oci://install.datadoghq/{package}:{tag}
 
 def parse_docker_base_image(dockerfile):
     return dockerfile.strip().split("\n")[0].split(" ")[1]
+
+
+def extract_message(line: str):
+    """
+    Extract the message portion of a datadog_preload_hook log line.
+    Everything before the final ']' after the pid is ignored.
+    """
+    # Split only at the first occurrence of "]:"
+    if "]:" in line:
+        return line.split("]:", 1)[1].strip()
+    return line.strip()
+
+
+def log_contains_message(log_text: str, pid: int, message_substr: str) -> bool:
+    """
+    Return True if any message for the given PID contains message_substr.
+    """
+    pid_pattern = f"datadog_preload_hook[{pid}]:"
+
+    for line in log_text.splitlines():
+        if pid_pattern not in line:
+            continue
+
+        msg = extract_message(line)
+        if message_substr in msg:
+            return True
+
+    return False

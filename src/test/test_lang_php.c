@@ -8,6 +8,8 @@
 
 #include "../lang/php/php.h"
 
+#include "mocks/mock_confstr.h"
+
 #include "test.h"
 #include "utils.h"
 
@@ -133,12 +135,12 @@ UTEST_F(lang_php, ignore) {
   set_language(&php_operations);
   ASSERT_FALSE(php_inject_ignore(&php_version_800.semver));
 
-  set_libc("glibc 2.16", true);
+  set_global_conf_glibc_string("glibc 2.16");
   ASSERT_TRUE(php_inject_ignore(&php_version_700.semver));
 
-  set_libc("glibc 2.17", true);
+  set_global_conf_glibc_string("glibc 2.17");
   ASSERT_FALSE(php_inject_ignore(&php_version_700.semver));
 
-  set_libc("1.2.3", false);  // musl
+  void set_global_conf_musl();
   ASSERT_FALSE(php_inject_ignore(&php_version_700.semver));
 }

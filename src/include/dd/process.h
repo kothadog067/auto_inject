@@ -2,9 +2,19 @@
 
 #include <stdbool.h>
 
+typedef enum {
+  PROCESS_ARGS_MAX_ERROR = -4,
+  PROCESS_ENVIRON_IS_BAD = -3,
+  PROCESS_ARGS_MISSMATCH_ERROR = -2,
+  PROCESS_ARGS_UNINITIALIZED = -1,
+  PROCESS_ARGS_PARSED = 0,
+  PROCESS_ARGS_STATUS_MAX
+} process_args_result_t;
+
 typedef struct args {
   int argc;
   char **argv;
+  process_args_result_t status;
 } args_t;
 
 /**
@@ -30,7 +40,7 @@ void process_teardown(void);
  * @brief process_get_args retrieves the program's argv and argc.
  * The function examines the process's stack and attempts to find argv and argc.
  */
-args_t *process_get_args(void);
+const args_t *process_get_args(void);
 
 /**
  * @brief is_environ_original_envp reports whether we have access to the process's original envp
@@ -46,7 +56,7 @@ bool is_environ_original_envp(void);
 /**
  * @brief process_main_exec_path returns the path to the main executable of the process.
  */
-char *process_main_exec_path(void);
+const char *process_main_exec_path(void);
 
 /**
  * @brief process_exe returns the name of the main executable of the process.

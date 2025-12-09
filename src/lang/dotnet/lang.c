@@ -59,7 +59,7 @@ bool check_for_datadog_dotnet_instrumented(const char *arg) {
 }
 
 bool dotnet_inject_ignore() {
-  args_t *args = process_get_args();
+  const args_t *args = process_get_args();
   if (!args) {
     DD_LOG_INFO("failed to get process arguments");
     return true;

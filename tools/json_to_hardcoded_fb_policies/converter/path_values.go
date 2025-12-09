@@ -27,6 +27,8 @@ func strOrEmpty(s *string) string {
 
 func JsonStrValueTypeToWls(value_type string) (wls.StringEvaluators, error) {
 	switch value_type {
+	case "process_exe":
+		return wls.StringEvaluatorsPROCESS_EXE, nil
 	case "exe_full_path":
 		return wls.StringEvaluatorsPROCESS_EXE_FULL_PATH, nil
 	case "class":

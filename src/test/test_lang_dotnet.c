@@ -9,6 +9,8 @@
 
 #include "../lang/dotnet/dotnet.h"
 
+#include "mocks/mock_confstr.h"
+
 #include "test.h"
 #include "utils.h"
 
@@ -523,7 +525,7 @@ UTEST_F(lang_dotnet, inject_envs_version_3_0_glibc) {
 
   // Test 3.0.0 with glibc - should include LD_PRELOAD
   set_sdk_version("3.0.0");
-  set_libc("glibc 2.17", true);
+  set_global_conf_glibc_string("glibc 2.17");
 
   uint8_t buffer[65536] = {0};
   arena_t arena = arena_new(buffer, sizeof(buffer));

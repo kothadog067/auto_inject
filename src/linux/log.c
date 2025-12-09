@@ -9,6 +9,7 @@ bool log_init(void) {
     openlog(config_log_syslog_ident(), LOG_PID, LOG_USER);
   }
 
+  DD_LOG_DEBUG("debug flag set, running injection");
   return true;
 }
 
