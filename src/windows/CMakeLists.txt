@@ -91,9 +91,16 @@ target_include_directories(dd-inject.obj
 
 target_link_libraries(dd-inject.obj
   PRIVATE
+    delayimp
     mjson::lib
     CURL::libcurl
     dd-policy-engine::static-lib
+)
+
+target_link_options(dd-inject.obj
+  PUBLIC
+    /DELAYLOAD:ws2_32
+    /DELAYLOAD:bcrypt
 )
 
 if (MSVC)
