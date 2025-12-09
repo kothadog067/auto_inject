@@ -18,3 +18,12 @@ def test_java(with_dll, test_app_path):
 
     out, err = run(with_dll(cmd), cwd)
     assert "Datadog Tracer is available." in out
+
+
+@pytest.mark.skip_on_x86
+@pytest.mark.windows
+def test_java_workload_selection_entrypoint_skip(with_dll, test_app_path):
+    cmd = "java kafka.tools.FakeClass"
+    cwd = test_app_path("java")
+    out, err = run(with_dll(cmd), cwd)
+    assert "Datadog Tracer is NOT available." in out

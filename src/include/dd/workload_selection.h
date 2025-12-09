@@ -1,5 +1,6 @@
 #pragma once
 
+#include <dd/policies/error_codes.h>
 #include <stdbool.h>
 
 /**
@@ -27,9 +28,9 @@ bool workload_selection_init();
  */
 bool workload_selection_teardown();
 
-#define STR_EVALUATOR_SIGNATURE(name) int wls_set_##name(const char *name)
-#define NUM_EVALUATOR_SIGNATURE(name) int wls_set_##name(long name)
-#define UNUM_EVALUATOR_SIGNATURE(name) int wls_set_##name(unsigned long name)
+#define STR_EVALUATOR_SIGNATURE(name) plcs_errors wls_set_##name(const char *name)
+#define NUM_EVALUATOR_SIGNATURE(name) plcs_errors wls_set_##name(long name)
+#define UNUM_EVALUATOR_SIGNATURE(name) plcs_errors wls_set_##name(unsigned long name)
 
 // The following macros generate a signature for each evaluator
 // We use macros to get the same signature in the declaration (here) and the definition
@@ -89,7 +90,7 @@ STR_EVALUATOR_SIGNATURE(os_kernel_name);
 // special evaluators (implementation will follow in a separate PR)
 STR_EVALUATOR_SIGNATURE(process_argv);
 
-// STR_EVALUATOR_SIGNATURE(runtime_doptions);
+STR_EVALUATOR_SIGNATURE(runtime_doptions);
 
 // These functions return the platform-specific paths for policy files
 const char *wls_get_rc_orgwide_policies_path(void);

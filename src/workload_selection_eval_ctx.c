@@ -3,12 +3,12 @@
 #include "workload_selection_debug_eval.h"
 #include "workload_selection_macros.h"
 
-int update_str_param(plcs_string_evaluators eval_id, const char *param) {
+plcs_errors update_str_param(plcs_string_evaluators eval_id, const char *param) {
   return plcs_eval_ctx_set_str_eval_param(eval_id, param);
   // TODO: add a map of all used evaluators and trigger a reevaluation if needed
 }
 
-int update_num_param(plcs_numeric_evaluators eval_id, const long param) {
+plcs_errors update_num_param(plcs_numeric_evaluators eval_id, const long param) {
   return plcs_eval_ctx_set_num_eval_param(eval_id, param);
   // TODO: add a map of all used evaluators and trigger a reevaluation if needed
 }
@@ -102,6 +102,18 @@ plcs_evaluation_result process_argv_evaluator(
 
 ADD_STR_EVALUATOR_PARAM_SETTER(process_argv, PLCS_STR_EVAL_PROCESS_ARGV, process_argv_evaluator)
 
-// // This evaluator is used to compare JVM -D options against a given value
-// ADD_STR_EVALUATOR_PARAM_SETTER(runtime_doptions, PLCS_STR_EVAL_RUNTIME_DOPTION,
-// jvm_doptions_evaluator)
+// This evaluator is used to compare JVM -D options against a given value
+// declared here, implemented in lang/jvm/cmdline.c !
+plcs_evaluation_result jvm_doptions_evaluator(
+    const char *policy,
+    const plcs_string_comparator cmp,
+    const char *ctx,
+    const char *description,
+    plcs_string_evaluators eval_id
+);
+
+ADD_STR_EVALUATOR_PARAM_SETTER(
+    runtime_doptions,
+    PLCS_STR_EVAL_RUNTIME_DOPTION,
+    jvm_doptions_evaluator
+)

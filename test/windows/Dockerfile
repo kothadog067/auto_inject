@@ -11,3 +11,4 @@ RUN scoop install java/openjdk
 
 # Build sample apps
 RUN cd C:\\apps\\java; javac HelloWorld.java
+RUN cd C:\\apps\\java; javac kafka\\tools\\FakeClass.java

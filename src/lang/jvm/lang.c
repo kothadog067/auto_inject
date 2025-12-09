@@ -1,4 +1,5 @@
 #define _GNU_SOURCE
+#include "cmdline.h"
 #include "jvm.h"
 
 #include <dd/arena_str.h>
@@ -201,4 +202,5 @@ language_operations const jvm_operations = {
     .get_version_string = jvm_get_version_string,
     .is_match = jvm_match,
     .inject = jvm_inject,
+    .update_workload_selection = jvm_populate_evaluators
 };

@@ -181,4 +181,5 @@ language_operations const python_operations = {
     .get_version_string = python_get_version_string,
     .is_match = python_match,
     .inject = python_inject,
+    .update_workload_selection = python_populate_evaluators
 };

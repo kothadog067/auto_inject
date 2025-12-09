@@ -68,6 +68,12 @@ static void detect_language() {
 
     set_language(languages[ix], NULL);
     languages[ix]->get_version_string(version, sizeof(version));
+
+    // Populate workload selection evaluators if the language supports it
+    if (languages[ix]->update_workload_selection) {
+      languages[ix]->update_workload_selection();
+    }
+
     break;
   }
 }

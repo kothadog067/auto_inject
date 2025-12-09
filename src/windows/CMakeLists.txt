@@ -81,6 +81,7 @@ target_sources(dd-inject.obj
     ${CMAKE_CURRENT_SOURCE_DIR}/../workload_selection_debug_eval.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../workload_selection_process.c
     ${CMAKE_CURRENT_SOURCE_DIR}/workload_selection_paths.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../lang/jvm/cmdline.c
 )
 
 target_include_directories(dd-inject.obj
@@ -158,10 +159,12 @@ if (DD_INJECT_BUILD_TEST)
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_main.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_config.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_configuration.c
+      ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_java_eval.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/windows/test_arg_parsing.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_telemetry_client.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/utils/expect_strmatch.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/utils/http_server_windows.c
+      ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_workload_selection.c
   )
 
   target_include_directories(dd-inject.unit-test
@@ -181,6 +184,7 @@ if (DD_INJECT_BUILD_TEST)
   target_link_libraries(dd-inject.unit-test
     PRIVATE
       dd-inject::obj
+      dd-policy-engine::static-lib
       pcre2-8-static
       ws2_32
       shell32
