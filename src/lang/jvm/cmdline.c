@@ -127,7 +127,7 @@ void reset_jvm_cmdline_params(void) {
   jvm_params.entrypoint_source = NULL;
 }
 
-void jvm_parse_cmdline(args_t *args) {
+void jvm_parse_cmdline(const args_t *args) {
   reset_jvm_cmdline_params();
   if (!args) {
     DD_LOG_DEBUG("failed to parse java command line");
@@ -218,8 +218,8 @@ plcs_evaluation_result jvm_doptions_evaluator(
   return PLCS_EVAL_RESULT_FALSE;  // if we reach here, no match was found
 }
 
-int jvm_populate_evaluators(void) {
-  args_t *args = process_get_args();
+int jvm_populate_evaluators() {
+  const args_t *args = process_get_args();
   jvm_parse_cmdline(args);
   wls_set_runtime_doptions("");
 
