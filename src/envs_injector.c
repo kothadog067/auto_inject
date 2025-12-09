@@ -35,7 +35,35 @@ bool add_common_envs(env_t **envs, arena_t *arena) {
     goto handle_error;
   }
 
-  return true;
+  // Inject the envs var computed in the C code
+  if (config_new_injection_mode()) {
+    DD_LOG_DEBUG("setting envs using new injection mode");
+    bool need_execv = false;
+    for (env_t *env = envs; env; env = env->next) {
+      if (strcmp(env->name, "LD_PRELOAD") == 0) {
+        need_execv = true;
+      }
+      setenv(env->name, env->value, 1);
+    }
+
+    if (need_execv) {
+      if (!execv_self()) {
+        DD_LOG_ERROR("error while re-executing with execv");
+      }
+    }
+
+    TELEMETRY_INCR("inject.success");
+    return;
+  }
+
+out:
+  // Inject the env vars computed by the Go process.
+  // We pass the envs computed above to compare with the ones from the Go process.
+  go_processor_inject(envs);
+}
+
+void envs_injector_inject_using_go() {
+  go_processor_inject(NULL);
 }
 
 env_t *envs_add(env_t **envs, arena_t *arena, const char *name, const char *value) {
