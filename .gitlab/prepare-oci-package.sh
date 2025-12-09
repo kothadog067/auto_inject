@@ -67,9 +67,9 @@ windows_setup() {
   cp ../src/policies/windows/default-skiplist.yaml sources/default-skiplist.yaml
 
   # Download and verify driver zip from S3
-  DRIVER_VERSION="0.3.0"
+  DRIVER_VERSION="0.4.0"
   DRIVER_ZIP_URL="https://dd-windowsfilter.s3.us-east-1.amazonaws.com/builds/ddinjector-${DRIVER_VERSION}.zip"
-  EXPECTED_ZIP_SHA256="99fdf218beacf4c05e1d870e220d90b45c3b58d2749d5c9c9aa52c94f7500b89"
+  EXPECTED_ZIP_SHA256="f01d621d46d09715dd17b0c1e8199f35cf23e38fd416cbba5e4440d1bf6dbf0e"
 
   curl -fsSL "${DRIVER_ZIP_URL}" -o ddinjector.zip
   verify_checksum "ddinjector.zip" "$EXPECTED_ZIP_SHA256"
