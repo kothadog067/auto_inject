@@ -300,7 +300,14 @@ bool is_environ_original_envp(void) {
     return false;
   }
 
-  stack_region.low = (void *)((uintptr_t)stack_region.high - rl.rlim_cur);
+  if (rl.rlim_cur == RLIM_INFINITY || (uintptr_t)rl.rlim_cur > (uintptr_t)stack_region.high) {
+    // if the stack is unlimited, or the max is larger than available (prevent underflow) we'll set
+    // low to zero.
+    stack_region.low = (void *)0;
+  } else {
+    stack_region.low = (void *)((uintptr_t)stack_region.high - (uintptr_t)rl.rlim_cur);
+  }
+
   DD_LOG_DEBUG("low: %p high: %p", stack_region.low, stack_region.high);
 
   if ((uintptr_t)environ < (uintptr_t)stack_region.low ||
@@ -312,7 +319,6 @@ bool is_environ_original_envp(void) {
     return false;
   }
 
-  DD_LOG_DEBUG("low: %p high: %p", stack_region.low, stack_region.high);
   environ_bkp = environ;
   return true;
 }
