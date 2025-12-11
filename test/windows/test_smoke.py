@@ -29,14 +29,26 @@ def get_ordinal_functions(dllpath: str) -> list[str]:
     return res
 
 
+def get_delay_load_dlls(dllpath: str) -> list[str]:
+    res = []
+    pe = pefile.PE(dllpath)
+    if not pe.is_dll():
+        raise Exception(f"invalid file type: expected a DLL at '{dllpath}'")
+
+    pe.parse_data_directories()
+    if hasattr(pe, "DIRECTORY_ENTRY_DELAY_IMPORT"):
+        for e in pe.DIRECTORY_ENTRY_DELAY_IMPORT:
+            res.append(e.dll.decode().lower())
+
+    return res
+
+
 @pytest.mark.smoke
 @pytest.mark.windows
 def test_dll_dependencies(dll_path):
     imported_dlls = get_imported_dlls(dll_path)
     assert sorted(imported_dlls) == sorted(
         [
-            "ws2_32.dll",
-            "bcrypt.dll",
             "kernel32.dll",
         ]
     )
@@ -52,3 +64,15 @@ def test_ordinal_exports(dll_path):
     """
     ordinal_func = get_ordinal_functions(dll_path)
     assert len(ordinal_func) == 1
+
+
+@pytest.mark.smoke
+@pytest.mark.windows
+def test_delay_load_dependencies(dll_path):
+    delay_load_dlls = get_delay_load_dlls(dll_path)
+    assert sorted(delay_load_dlls) == sorted(
+        [
+            "bcrypt.dll",
+            "ws2_32.dll",
+        ]
+    )

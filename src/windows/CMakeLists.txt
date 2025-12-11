@@ -119,6 +119,13 @@ target_compile_features(dd-inject
 target_link_libraries(dd-inject
   PRIVATE
     dd-inject::obj
+    delayimp
+)
+
+target_link_options(dd-inject
+  PRIVATE
+    /DELAYLOAD:bcrypt.dll
+    /DELAYLOAD:ws2_32.dll
 )
 
 # Set the output name based on the target architecture
