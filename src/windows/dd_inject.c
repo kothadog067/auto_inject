@@ -24,9 +24,8 @@ _Must_inspect_result_ _Success_(return != FALSE) BOOL APIENTRY
   switch (FdwReason) {
     // Process is attaching to the DLL
     case DLL_PROCESS_ATTACH:
-      // Process is attaching to the DLL
-      DD_LOG_INFO("datadog injector version: %s", INJECT_VERSION);
       config_init();
+      DD_LOG_INFO("datadog injector version: %s", INJECT_VERSION);
       crashtracker_init();
 
       workload_selection_init();
@@ -34,7 +33,7 @@ _Must_inspect_result_ _Success_(return != FALSE) BOOL APIENTRY
 
       if (!process_init()) {
         DD_LOG_ERROR("failed to initialize process module");
-        break;
+        goto cleanup;
       }
 
       DD_LOG_DEBUG("main executable path: '%s'", process_main_exec_path());
