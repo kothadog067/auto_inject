@@ -7,8 +7,64 @@
 #include <dd/process.h>
 #include <dd/strings.h>
 #include <dd/telemetry.h>
+#include <stdbool.h>
 
 #define CORECLR_PROFILER_GUID "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}"
+
+const char *get_dotnet_dll(args_t *args) {
+  if (!args) {
+    return NULL;
+  }
+
+  if (args->argc < 2) {
+    return NULL;
+  }
+
+  if (strcmp(args->argv[0], "dotnet") != 0 && strcmp(args->argv[0], "dotnet.exe") != 0) {
+    return NULL;
+  }
+
+  const char *dll_arg = args->argv[1];
+
+  if (strcmp(args->argv[1], "exec") == 0) {
+    if (args->argc < 3) {
+      return NULL;
+    }
+
+    dll_arg = args->argv[2];
+  }
+
+  if (dll_arg[0] == '\0' || _stricmp(dll_arg + strlen(dll_arg) - 4, ".dll") != 0) {
+    return NULL;
+  }
+
+  const char *filename = strrchr(dll_arg, '\\');
+  if (!filename) {
+    filename = strrchr(dll_arg, '/');
+  }
+
+  return filename ? filename + 1 : dll_arg;
+}
+
+int dotnet_populate_evaluators() {
+  args_t *args = process_get_args();
+  if (!args) {
+    DD_LOG_DEBUG("failed to get process arguments for .NET workload selection");
+    return -1;
+  }
+
+  const char *dll_entrypoint = get_dotnet_dll(args);
+  if (!dll_entrypoint) {
+    DD_LOG_DEBUG("no .NET DLL entrypoint found");
+    return -1;
+  }
+
+  wls_set_language_entrypoint_dll(dll_entrypoint);
+  
+
+
+  return 0;
+}
 
 bool instrument_dotnet() {
   DD_LOG_INFO("Instrumenting .NET");
