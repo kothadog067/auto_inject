@@ -1,8 +1,6 @@
 // need to add copyright header!
 #define _GNU_SOURCE
 #include <link.h>
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include <dd/arena_str.h>
@@ -12,12 +10,10 @@
 #include <dd/process.h>
 #include <dd/strings.h>
 #include <dd/telemetry.h>
+#include <dd/version.h>
 
 #include "consts.h"
 #include "dotnet.h"
-
-#define DL_ITERATE_PHDR_STOP 1
-#define DL_ITERATE_PHDR_CONTINUE 0
 
 #define ENVS_ARENA_SIZE 65536  // 64KiB
 #define DOTNET_SO "Datadog.Trace.ClrProfiler.Native.so"
@@ -32,6 +28,7 @@ typedef struct dotnet_signature {
 } dotnet_signature_t;
 
 dotnet_signature_t *dotnet_signature;
+static version_tuple_t version = {.init = false};
 
 typedef struct {
   const char *lib_version;
@@ -151,7 +148,7 @@ bool dotnet_core_is_supported_environment(dotnet_core_environment_info *env) {
       if (env->lib_version[0] == '\0') {
         return true;
       } else if (semver_from_string(env->lib_version, &semver) == 1 &&
-                 semver_compare(&semver, &(semver_t){3, 2, 0, NULL, NULL}) >= 0) {
+                 semver_compare(&semver, &(semver_t){3, 2, 0}) >= 0) {
         return true;
       }
     }
@@ -179,8 +176,8 @@ const char *dotnet_core_CLR_profiler_path(arena_t *arena, dotnet_core_environmen
     if (!semver_from_string(env->lib_version, &semver)) {
       DD_LOG_ERROR("invalid .NET version: %s", env->lib_version);
       return NULL;
-    } else if (semver_compare(&semver, &(semver_t){2, 56, 0, NULL, NULL}) >= 0 &&
-               semver_compare(&semver, &(semver_t){3, 0, 0, NULL, NULL}) < 0) {
+    } else if (semver_compare(&semver, &(semver_t){2, 56, 0}) >= 0 &&
+               semver_compare(&semver, &(semver_t){3, 0, 0}) < 0) {
       user_arch_specific_folder = true;
     }
   }
@@ -239,7 +236,7 @@ const char *dotnet_core_ld_preload_path(arena_t *arena, dotnet_core_environment_
   } else if (!semver_from_string(env->lib_version, &semver)) {
     DD_LOG_ERROR("invalid .NET version: %s", env->lib_version);
     return NULL;
-  } else if (semver_compare(&semver, &(semver_t){3, 0, 0, NULL, NULL}) < 0) {
+  } else if (semver_compare(&semver, &(semver_t){3, 0, 0}) < 0) {
     return NULL;
   }
 
@@ -254,21 +251,18 @@ const char *dotnet_core_ld_preload_path(arena_t *arena, dotnet_core_environment_
   return ld_preload_path;
 }
 
-static int find_signature_in_buffer(void *buffer, size_t buffer_len) {
+static bool find_signature_in_buffer(void *buffer, size_t buffer_len) {
   dotnet_signature =
       memmem(buffer, buffer_len, &bundleHeaderPlaceholder, sizeof(bundleHeaderPlaceholder));
 
   if (dotnet_signature == NULL) {
     dotnet_signature = memmem(buffer, buffer_len, &testVarPlaceholder, sizeof(testVarPlaceholder));
   }
-  return dotnet_signature == NULL ? 0 : 1;
+  return dotnet_signature != NULL;
 }
 
-int sections_cb(
-    struct dl_phdr_info *info,
-    __attribute__((unused)) size_t size,
-    __attribute__((unused)) void *data
-) {
+static int sections_cb(struct dl_phdr_info *info, __attribute__((unused)) size_t size, void *data) {
+  bool *res = (bool *)data;
   for (size_t i = 0; i < info->dlpi_phnum; i++) {
     // find the a data section (Writable, Readable, NOT eXectuable, and PT_LOAD)
     if (((uintmax_t)info->dlpi_phdr[i].p_flags & (PF_R | PF_W)) != (PF_R | PF_W)) {
@@ -280,19 +274,21 @@ int sections_cb(
     }
 
     // we do p_filesz to make sure we dont waste time on parsing bss
-    *((int *)data) = find_signature_in_buffer(
+    *res = find_signature_in_buffer(
         (void *)(info->dlpi_addr + info->dlpi_phdr[i].p_vaddr), info->dlpi_phdr[i].p_filesz
     );
-    if (*((int *)data) == 1) {
-      return DL_ITERATE_PHDR_STOP;
+    if (*res) {
+      return 1;
     }
   }
-  return DL_ITERATE_PHDR_STOP;
+  return 1;
 }
 
-static int find_signature_in_data_sections() {
-  int res = 0;
+static bool find_signature_in_data_sections() {
+  bool res = false;
   dl_iterate_phdr(sections_cb, &res);
+  // we don't expect (for now) for anything to change during the injectors lifetime
+  version.init = true;
   return res;
 }
 
@@ -300,41 +296,26 @@ static int find_signature_in_data_sections() {
  * @brief Try to exploit the linker\loader to find a symbol that is
  * 'unique[ish]' to dotnet
  */
-int dotnet_match() {
+bool dotnet_match() {
   DD_STAGE(DOTNET_MATCH);
 
   return find_signature_in_data_sections();
 }
 
-int dotnet_get_version(__attribute__((unused)) semver_t *dotnet_version_out) {
-  if (!dotnet_version_out) {
-    return 0;
+void dotnet_version_extraction() {
+  if (!dotnet_signature->version) {
+    DD_LOG_DEBUG("could not find version string!");
+    return;
   }
-
-  if (!dotnet_signature) {
-    INIT_VERSION_TO_ZERO(dotnet_version_out);
-    return 0;
-  }
-
-  char *dotnet_version_ptr = strchr((char *)&dotnet_signature->version, ' ') + 1;
-  if (dotnet_version_ptr == (char *)0x1) {  // we couldn't find "@(#)Version 8.0"
-    INIT_VERSION_TO_ZERO(dotnet_version_out);
-    return 0;
-  }
-  int res = semver_from_string(dotnet_version_ptr, dotnet_version_out);
-  return res;
+  semver_from_string(dotnet_signature->version, &version.semver);
+  strncpy_safer(version.string, dotnet_signature->version, VERSION_STRING_MAX);
 }
 
-int dotnet_get_version_string(char *out, size_t out_max_len) {
-  DD_STAGE(DOTNET_GET_VERSION_STRING);
-
-  semver_t dotnet_version;
-
-  if (out_max_len < 1 || !out || !dotnet_get_version(&dotnet_version)) {
-    return 0;
+const version_tuple_t *dotnet_get_version(void) {
+  if (!version.init) {
+    dotnet_version_extraction();
   }
-
-  return semver_to_string(out, out_max_len, &dotnet_version);
+  return (const version_tuple_t *)&version;
 }
 
 env_t *dotnet_inject_envs(arena_t *arena, const char *package_path) {
@@ -427,8 +408,7 @@ dotnet_inject_end:
 
 language_operations const dotnet_operations = {
     .codename = "dotnet",
-    .get_version_semver = dotnet_get_version,
-    .get_version_string = dotnet_get_version_string,
+    .get_version = dotnet_get_version,
     .is_match = dotnet_match,
     .inject = dotnet_inject,
 };

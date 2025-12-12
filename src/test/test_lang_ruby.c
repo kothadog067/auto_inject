@@ -25,7 +25,7 @@ UTEST_F_SETUP(lang_ruby) {
 
 UTEST_F_TEARDOWN(lang_ruby) {
     SUPRESS_UNUSED_WARNING();
-    set_language(NULL, NULL);
+    set_language(NULL);
 }
 
 UTEST_F(lang_ruby, ruby_language_support) {

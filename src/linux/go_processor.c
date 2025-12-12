@@ -227,12 +227,17 @@ static inline void print_cmdline(size_t argc, char **argv) {
 static result spawn_with_stdout(buf_t *process_out) {
   char *path = (char *)PROCESS_PATH;
 
+  // the version string sometimes contains additional information that is not needed for the go
+  // process.
+  char semver_string[VERSION_STRING_MAX];
+  semver_to_string(semver_string, VERSION_STRING_MAX, language_version_semver());
+
   char *args[] = {
       path,
       (char *)INJECT_PROCESS_CMD,
       (char *)platform_libc_version(),
       (char *)language_name(),
-      (char *)language_version(),
+      (char *)semver_string,
       (char *)get_runtime_id(),
       NULL,
   };

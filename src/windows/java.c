@@ -21,6 +21,8 @@
 
 typedef errno_t (*putenv_s_t)(const char *varname, const char *value_string);
 
+static version_tuple_t version = {.init = false};
+
 // Check if Java instrumentation should be ignored based on arguments and environment variables
 static bool should_ignore_java_instrumentation(void) {
   // Check command line arguments
@@ -112,7 +114,7 @@ bool instrument_java(void) {
   return true;
 }
 
-int jvm_match() {
+bool jvm_match() {
   const char *progname = process_exe();
   if (progname == NULL) {
     return 0;
@@ -121,12 +123,16 @@ int jvm_match() {
   return _stricmp(progname, "java.exe") == 0;
 }
 
-int jvm_get_version(semver_t *jvm_version_out) {
-  return jvm_match();
+void jvm_version_extraction(version_tuple_t *ver) {
+  // TODO: implement
+  ver->init = true;
 }
 
-int jvm_get_version_string(char *out, size_t out_max_len) {
-  return jvm_match();
+const version_tuple_t *jvm_get_version(void) {
+  if (!version.init) {
+    jvm_version_extraction(&version);
+  }
+  return (const version_tuple_t *)&version;
 }
 
 void jvm_inject() {
@@ -137,8 +143,7 @@ void jvm_inject() {
 
 language_operations const jvm_operations = {
     .codename = "jvm",
-    .get_version_semver = jvm_get_version,
-    .get_version_string = jvm_get_version_string,
+    .get_version = jvm_get_version,
     .is_match = jvm_match,
     .inject = jvm_inject,
 };

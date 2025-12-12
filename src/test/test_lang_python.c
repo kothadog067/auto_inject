@@ -7,12 +7,13 @@
 #include <dd/process.h>
 
 #include "../lang/python/python.h"
+#include "../process.h"
 
 #include "test.h"
 #include "utils.h"
 
 env_t *python_inject_envs(arena_t *arena, const char *package_path);
-bool python_inject_ignore();
+bool python_inject_ignore(const semver_t *semver);
 
 struct lang_python {
   char c;
@@ -22,12 +23,15 @@ UTEST_F_SETUP(lang_python) {
   SUPRESS_UNUSED_WARNING();
   platform_init(NULL);
   process_init();
-  set_language(&python_operations, "3.10");
+  
+  static args_t process_args = {.argc = PROCESS_ARGS_UNINITIALIZED, .argv = NULL};
+  set_process_args(process_args);
+  set_language(&python_operations);
 }
 
 UTEST_F_TEARDOWN(lang_python) {
   SUPRESS_UNUSED_WARNING();
-  set_language(NULL, NULL);
+  set_language(NULL);
   unsetenv("PYTHONPATH");
 }
 
@@ -75,20 +79,23 @@ UTEST_F(lang_python, ignore) {
   args_t args = {.argc = 2, .argv = (char *[]){(char *)"foo", (char *)"bar", NULL}};
   set_process_args(args);
 
-  set_language(&python_operations, "2.8.0");
-  ASSERT_TRUE(python_inject_ignore());
+  static const version_tuple_t python_version_2_8_0 = GEN_SEMVER_VERSION_VAR(2, 8, 0);
+  set_language(&python_operations);
+  ASSERT_TRUE(python_inject_ignore(&python_version_2_8_0.semver));
 
-  set_language(&python_operations, "3.6.8");
-  ASSERT_TRUE(python_inject_ignore());
+  static const version_tuple_t python_version_3_6_8 = GEN_SEMVER_VERSION_VAR(3, 6, 8);
+  set_language(&python_operations);
+  ASSERT_TRUE(python_inject_ignore(&python_version_3_6_8.semver));
 
-  set_language(&python_operations, "3.7.0");
-  ASSERT_FALSE(python_inject_ignore());
+  static const version_tuple_t python_version_3_7_0 = GEN_SEMVER_VERSION_VAR(3, 7, 0);
+  set_language(&python_operations);
+  ASSERT_FALSE(python_inject_ignore(&python_version_3_7_0.semver));
 
   args = (args_t){.argc = 2, .argv = (char *[]){(char *)"python", (char *)"AnsiballZ.py", NULL}};
   set_process_args(args);
-  ASSERT_TRUE(python_inject_ignore());
+  ASSERT_TRUE(python_inject_ignore(&python_version_3_7_0.semver));
 
   args = (args_t){.argc = 2, .argv = (char *[]){(char *)"python", (char *)"DragonballZ.py", NULL}};
   set_process_args(args);
-  ASSERT_FALSE(python_inject_ignore());
+  ASSERT_FALSE(python_inject_ignore(&python_version_3_7_0.semver));
 }

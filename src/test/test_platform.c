@@ -117,14 +117,14 @@ UTEST_F(platform, libc) {
   platform_init(NULL);
   set_libc("glibc 2.35", true);
   ASSERT_EQ(platform_libc(), (platform_libc_flavor)LIBC_GLIBC);
-  ASSERT_EQ(platform_libc_version_semver().major, 2);
-  ASSERT_EQ(platform_libc_version_semver().minor, 35);
-  ASSERT_EQ(platform_libc_version_semver().patch, 0);
+  ASSERT_EQ(platform_libc_version_semver().major, (size_t) 2);
+  ASSERT_EQ(platform_libc_version_semver().minor, (size_t) 35);
+  ASSERT_EQ(platform_libc_version_semver().patch, (size_t) 0);
 
   platform_init(NULL);
   set_libc("", false);  // musl
   ASSERT_EQ(platform_libc(), (platform_libc_flavor)LIBC_MUSL);
-  ASSERT_EQ(platform_libc_version_semver().major, 0);
-  ASSERT_EQ(platform_libc_version_semver().minor, 0);
-  ASSERT_EQ(platform_libc_version_semver().patch, 0);
+  ASSERT_EQ(platform_libc_version_semver().major, (size_t) 0);
+  ASSERT_EQ(platform_libc_version_semver().minor, (size_t) 0);
+  ASSERT_EQ(platform_libc_version_semver().patch, (size_t) 0);
 }

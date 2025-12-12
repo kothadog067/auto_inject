@@ -30,7 +30,7 @@ const char *platform_libc_version() {
 
 semver_t platform_libc_version_semver() {
   // TODO: Implement Windows libc semver detection
-  semver_t version = {0, 0, 0, NULL, NULL};
+  semver_t version = {0, 0, 0};
   return version;
 }
 
