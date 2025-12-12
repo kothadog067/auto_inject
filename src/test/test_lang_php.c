@@ -136,11 +136,14 @@ UTEST_F(lang_php, ignore) {
   ASSERT_FALSE(php_inject_ignore(&php_version_800.semver));
 
   set_global_conf_glibc_string("glibc 2.16");
+  platform_init(NULL);
   ASSERT_TRUE(php_inject_ignore(&php_version_700.semver));
 
   set_global_conf_glibc_string("glibc 2.17");
+  platform_init(NULL);
   ASSERT_FALSE(php_inject_ignore(&php_version_700.semver));
 
-  void set_global_conf_musl();
+  set_global_conf_musl();
+  platform_init(NULL);
   ASSERT_FALSE(php_inject_ignore(&php_version_700.semver));
 }

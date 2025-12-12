@@ -7,7 +7,6 @@
 #include <dd/process.h>
 
 #include "../lang/python/python.h"
-#include "../process.h"
 
 #include "test.h"
 #include "utils.h"
