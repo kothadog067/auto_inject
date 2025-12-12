@@ -11,37 +11,20 @@
 
 #include <dd/crashtracker.h>
 #include <dd/languages.h>
+#include <dd/strings.h>
 
 #include "ruby.h"
 
 #define ENVS_ARENA_SIZE 65536  // 64KiB
 
+static version_tuple_t version = {.init = false};
+
 EXTERN_WEAK const char ruby_version[];
 
-int ruby_semver(semver_t *out) {
-  if (ruby_version == NULL) {
-    return 0;
-  }
-
-  return semver_from_string(ruby_version, out);
-}
-
-int ruby_version_string(char *out, size_t len) {
-  DD_STAGE(RUBY_GET_VERSION_STRING);
-
-  semver_t v;
-
-  if (len < 1 || !out || !ruby_semver(&v)) {
-    return 0;
-  }
-
-  return semver_to_string(out, len, &v);
-}
-
-int ruby_match(void) {
+bool ruby_match(void) {
   DD_STAGE(RUBY_MATCH);
 
-  return (&ruby_version) ? 1 : 0;
+  return ruby_version;
 }
 
 env_t *ruby_inject_envs(arena_t *arena, const char *package_path) {
@@ -105,10 +88,28 @@ ruby_inject_end:
   envs_injector_inject(envs);
 }
 
+static void ruby_version_extract(void) {
+  version.init = true;
+
+  if (ruby_version != NULL) {
+    strncpy_safer(version.string, ruby_version, VERSION_STRING_MAX);
+    semver_from_string(ruby_version, &version.semver);
+  }
+}
+
+const version_tuple_t *ruby_get_version(void) {
+  DD_STAGE(RUBY_GET_VERSION_STRING);
+
+  if (!version.init) {
+    ruby_version_extract();
+  }
+
+  return &version;
+}
+
 language_operations const ruby_operations = {
     .codename = "ruby",
-    .get_version_semver = ruby_semver,
-    .get_version_string = ruby_version_string,
+    .get_version = ruby_get_version,
     .is_match = ruby_match,
     .inject = ruby_inject,
 };

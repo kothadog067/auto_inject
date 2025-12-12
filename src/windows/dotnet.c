@@ -65,6 +65,7 @@ int dotnet_populate_evaluators() {
 
   return 0;
 }
+static version_tuple_t version = {.init = false};
 
 bool instrument_dotnet() {
   DD_LOG_INFO("Instrumenting .NET");
@@ -151,27 +152,34 @@ bool instrument_dotnet() {
   return true;
 }
 
-int dotnet_match() {
+bool dotnet_match() {
   const char *exec_name = process_exe();
   if (!exec_name || exec_name[0] == '\0') {
     DD_LOG_DEBUG("Could not determine process executable name");
-    return 0;
+    return false;
   }
 
   bool res = _stricmp(exec_name, "w3wp.exe") == 0 || _stricmp(exec_name, "iisexpress.exe") == 0;
   if (!res) {
     DD_LOG_DEBUG("Not running in IIS, skipping .NET instrumentation");
+    return false;
   }
+
+  version.init = true;
 
   return res;
 }
 
-int dotnet_get_version(semver_t *jvm_version_out) {
-  return dotnet_match();
+void dotnet_version_extraction(version_tuple_t *ver) {
+  // TODO: implement
+  ver->init = true;
 }
 
-int dotnet_get_version_string(char *out, size_t out_max_len) {
-  return dotnet_match();
+const version_tuple_t *dotnet_get_version(void) {
+  if (!version.init) {
+    dotnet_version_extraction(&version);
+  }
+  return (const version_tuple_t *)&version;
 }
 
 void dotnet_inject() {
@@ -182,8 +190,7 @@ void dotnet_inject() {
 
 language_operations const dotnet_operations = {
     .codename = "dotnet",
-    .get_version_semver = dotnet_get_version,
-    .get_version_string = dotnet_get_version_string,
+    .get_version = dotnet_get_version,
     .is_match = dotnet_match,
     .inject = dotnet_inject,
 };

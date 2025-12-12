@@ -76,6 +76,9 @@ UTEST_F(lang_nodejs, inject_envs_v20_6_0) {
   mock_node_version.patch = 0;
   mock_node_version.release = 0;
 
+  // reset version (and verify node is detected)
+  ASSERT_TRUE(nodejs_operations.is_match());
+
   char expected_node_options_require[PATH_MAX];
   snprintf(expected_node_options_require, sizeof(expected_node_options_require), 
            "--require %s/node_modules/dd-trace/init.js", TESTS_TEMP_DIR);
@@ -110,6 +113,8 @@ UTEST_F(lang_nodejs, inject_envs_v20_6_0) {
       FILE *initialize_mjs = fopen(initialize_mjs_path, "w");
       ASSERT_NE((intptr_t)initialize_mjs, (intptr_t)NULL);
       fclose(initialize_mjs);
+    } else {
+      remove(initialize_mjs_path);
     }
 
     setenv("DD_NODEJS_EXPERIMENTAL_ESM", tests[i].esm ? "1" : "0", 1);
@@ -121,12 +126,6 @@ UTEST_F(lang_nodejs, inject_envs_v20_6_0) {
     ASSERT_EQ(envs_count(envs), tests[i].envs_expected_count);
     ASSERT_STREQ(tests[i].env_expected.name, envs->name);
     ASSERT_STREQ(tests[i].env_expected.value, envs->value);
-
-    if (i == 2) {
-      // remove initialize.mjs file
-      int status = remove(initialize_mjs_path);
-      ASSERT_EQ(status, 0);
-    }
   }
 }
 
@@ -137,6 +136,9 @@ UTEST_F(lang_nodejs, inject_envs_v20_0_0) {
   mock_node_version.minor = 0;
   mock_node_version.patch = 0;
   mock_node_version.release = 0;
+
+  // reset version (and verify node is detected)
+  ASSERT_TRUE(nodejs_operations.is_match());
 
   char expected_node_options_require[PATH_MAX];
   snprintf(expected_node_options_require, sizeof(expected_node_options_require), 
@@ -171,6 +173,8 @@ UTEST_F(lang_nodejs, inject_envs_v20_0_0) {
       FILE *initialize_mjs = fopen(initialize_mjs_path, "w");
       ASSERT_NE((intptr_t)initialize_mjs, (intptr_t)NULL);
       fclose(initialize_mjs);
+    } else {
+      remove(initialize_mjs_path);
     }
 
     setenv("DD_NODEJS_EXPERIMENTAL_ESM", tests[i].esm ? "1" : "0", 1);
@@ -183,11 +187,6 @@ UTEST_F(lang_nodejs, inject_envs_v20_0_0) {
     ASSERT_STREQ(tests[i].env_expected.name, envs->name);
     ASSERT_STREQ(tests[i].env_expected.value, envs->value);
 
-    if (i == 2) {
-      // remove initialize.mjs file
-      int status = remove(initialize_mjs_path);
-      ASSERT_EQ(status, 0);
-    }
   }
 }
 
@@ -198,6 +197,9 @@ UTEST_F(lang_nodejs, inject_envs_v15_0_0) {
   mock_node_version.minor = 0;
   mock_node_version.patch = 0;
   mock_node_version.release = 0;
+
+  // reset version (and verify node is detected)
+  ASSERT_TRUE(nodejs_operations.is_match());
 
   char expected_node_options_require[PATH_MAX];
   snprintf(expected_node_options_require, sizeof(expected_node_options_require), 
