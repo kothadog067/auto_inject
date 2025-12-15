@@ -38,7 +38,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@be3c94b385c4f180051c996d336f57a34c397495 # v3.6.1
         with:
-          go-version: "1.25.3"
+          go-version: "1.25.5"
       - name: Verify workload_selection_hardcoded.h is up to date
         shell: pwsh
         run: |
@@ -61,7 +61,7 @@ jobs:
       - name: Checkout Go
         uses: actions/setup-go@be3c94b385c4f180051c996d336f57a34c397495 # v3.6.1
         with:
-          go-version: "1.25.3"
+          go-version: "1.25.5"
       - name: Run Go unit tests
         run: make test-go
   go-unit-tests-windows:
@@ -73,7 +73,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@be3c94b385c4f180051c996d336f57a34c397495 # v3.6.1
         with:
-          go-version: "1.25.3"
+          go-version: "1.25.5"
       - name: Run Go unit tests
         shell: pwsh
         run: |
