@@ -22,6 +22,8 @@ INJECTOR_SRC = $(filter-out $(INJECTOR_ENTRY), $(wildcard ./*.c ./lang/*/*.c ./l
 # The object files generated from the Injector source files (*.c to *.o)
 INJECTOR_OBJ = $(patsubst %.c,%.o,$(INJECTOR_SRC))
 
+INJECTOR_DB = $(patsubst %.c,%.db,$(INJECTOR_SRC))
+
 # Include headers and source files for formatting
 FILES_TO_FORMAT = $(wildcard ./*.c ./*.h ./include/*/*.h ./lang/*/*.c ./lang/*/*.h ./linux/*.c ./linux/*/*.c ./linux/*.h ./linux/$(ARCH)/*.h ./windows/*.c ./windows/*.h)
 
@@ -136,6 +138,22 @@ build: diagnostics hardcoded_policies $(INJECTOR_OBJ)
 	@# The following line patches the shared object to use any libc version
 	@patchelf --replace-needed $$(ldd "$(SO_FILENAME)" | grep -o 'libc\.musl-[^ ]*') libc.so.6 $(SO_FILENAME)
 	@echo -e "[i] DONE\n"
+
+compile_commands.json: compile_commands.json-beg $(INJECTOR_DB)
+	@echo "[i] compile_commands.json"
+	@echo "{}]" >> compile_commands.json
+
+compile_commands.json-beg:
+	@echo "[" > compile_commands.json
+
+%.db: %.c
+	@CMD="gcc -c $(CFLAGS) $(C_BUILD_OPTIONS) $< -o $@"; \
+	CMD_ESCAPED=$$(printf '%s' "$$CMD" | sed 's/"/\\"/g'); \
+	echo "{" >> compile_commands.json; \
+	echo "  \"file\": \"$<\"," >> compile_commands.json; \
+	echo "  \"directory\": \"$(CURDIR)\"," >> compile_commands.json; \
+	echo "  \"command\": \"$$CMD_ESCAPED\"" >> compile_commands.json; \
+	echo "}," >> compile_commands.json;
 
 clean: test-clean
 	@rm -rf $(SO_FILENAME) $(INJECTOR_OBJ)
