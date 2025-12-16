@@ -89,6 +89,7 @@ target_sources(dd-inject.obj
 target_include_directories(dd-inject.obj
   PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../include
+    ${CMAKE_CURRENT_SOURCE_DIR}/../lang
 )
 
 target_link_libraries(dd-inject.obj

@@ -13,6 +13,7 @@
 #include <dd/telemetry.h>
 
 #include "java.h"
+#include "jvm/cmdline.h"
 
 // The JVM supports only 1024 characters for the JAVA_TOOL_OPTIONS environment variable
 // https://bugs.openjdk.org/browse/JDK-8288483
@@ -146,4 +147,5 @@ language_operations const jvm_operations = {
     .get_version = jvm_get_version,
     .is_match = jvm_match,
     .inject = jvm_inject,
+    .update_workload_selection = jvm_populate_evaluators
 };

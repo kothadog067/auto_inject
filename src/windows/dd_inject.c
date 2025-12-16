@@ -39,9 +39,6 @@ _Must_inspect_result_ _Success_(return != FALSE) BOOL APIENTRY
 
       DD_LOG_DEBUG("main executable path: '%s'", process_main_exec_path());
 
-      // Populate Java workload selection evaluators
-      jvm_populate_evaluators();
-
       language_init();
 
       // check right before instrumentation
