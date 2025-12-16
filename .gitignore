@@ -21,3 +21,11 @@ src/test/test_bin
 test-temp/
 src/windows/build
 src/windows/out
+tools/research/nginx_versions/output
+
+# ignore python artifacts 
+__pycache__/
+*.egg-info/
+tools/research/nginx_versions/py_elf_scanner/build/
+tools/research/nginx_versions/py_elf_scanner/dist/
+tools/research/nginx_versions/py_elf_scanner/*.spec

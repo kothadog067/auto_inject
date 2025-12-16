@@ -1,0 +1,6 @@
+# ignore python artifacts 
+__pycache__/
+*.egg-info/
+build/
+dist/
+*.spec

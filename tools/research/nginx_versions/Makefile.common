@@ -1,0 +1,204 @@
+#
+# Makefile.common - Container image scanning framework
+#
+# This Makefile provides rules for:
+#   - Resolving container image tags to digests
+#   - Extracting files from container images
+#   - Running configurable scanners on extracted files
+#   - Collecting results into CSV format
+#
+# Required variables (set by including Makefile):
+#   FILE_EXTRACTOR  - Script to extract files from images
+#   FILE_SCANNERS   - List of scanner_name:scanner_script pairs
+#
+# Optional variables:
+#   TAGS_FILE           - File containing image tags (default: interesting_versions.txt)
+#   BUILD_DIR           - Output directory (default: build)
+#   SUPPORTED_PLATFORMS - Platforms to extract (default: linux/amd64 linux/arm64)
+#
+
+# ==============================================================================
+# Configuration
+# ==============================================================================
+
+TAGS_FILE ?= interesting_versions.txt
+BUILD_DIR ?= build
+SUPPORTED_PLATFORMS ?= linux/amd64 linux/arm64
+
+SCRIPTS_DIR := $(dir $(lastword $(MAKEFILE_LIST)))scripts
+
+# ==============================================================================
+# Computed Variables
+# ==============================================================================
+
+TAGS := $(shell cat $(TAGS_FILE) 2>/dev/null)
+
+# Convert tag to directory path: docker.io/library/nginx:1.24.0 -> docker.io__library__nginx_1.24.0
+tag_to_dir = $(BUILD_DIR)/$(subst :,_,$(subst /,__,$(1)))/tag
+
+TAG_TARGETS := $(foreach tag,$(TAGS),$(call tag_to_dir,$(tag)))
+DIGEST_TARGETS := $(TAG_TARGETS:/tag=/digest)
+TARGETS := $(TAG_TARGETS) $(DIGEST_TARGETS)
+
+# Scanner configuration
+scanner_name = $(word 1,$(subst :, ,$(1)))
+scanner_script = $(word 2,$(subst :, ,$(1)))
+SCANNER_NAMES := $(foreach scanner,$(FILE_SCANNERS),$(call scanner_name,$(scanner)))
+
+# ==============================================================================
+# Phony Targets
+# ==============================================================================
+
+.PHONY: all clean list tags_extracted tags_scanned
+
+all: $(BUILD_DIR)/all_scanned.csv
+
+clean:
+	rm -rf $(BUILD_DIR)
+
+list:
+	@cat $(TAGS_FILE)
+
+tags_extracted: $(TAG_TARGETS:/tag=/tag_extracted)
+
+tags_scanned: $(TAG_TARGETS:/tag=/tag_scanned)
+
+# ==============================================================================
+# Includes
+# ==============================================================================
+
+include py_elf_scanner/Makefile.pyapp
+
+# ==============================================================================
+# Intermediate File Preservation
+# ==============================================================================
+
+.PRECIOUS: %/platform_extracted %/platform_scanned %/digest_extracted %/digest_scanned %/tag_extracted %/tag_scanned
+.PRECIOUS: $(foreach s,$(SCANNER_NAMES),%/scanned_$(s))
+
+# ==============================================================================
+# Tag and Digest Resolution
+# ==============================================================================
+
+# Create tag file from directory name
+$(BUILD_DIR)/%/tag: $(TAGS_FILE)
+	@mkdir -p $(dir $@)
+	@echo '$*' | sed 's|__|/|g; s|_|:|' > $@
+
+# Fetch current digest for tag (only updates if changed)
+$(BUILD_DIR)/%/__src_digest: $(BUILD_DIR)/%/tag
+	@tag=$$(cat $<); \
+	new_digest=$$(crane digest $$tag); \
+	if [ -f $@ ]; then \
+		old_digest=$$(cat $@); \
+		[ "$$new_digest" = "$$old_digest" ] && exit 0; \
+	fi; \
+	echo "$$new_digest" > $@
+
+# Resolve digest and create platform directories
+$(BUILD_DIR)/%/digest: $(BUILD_DIR)/%/__src_digest
+	@SUPPORTED_PLATFORMS="$(SUPPORTED_PLATFORMS)" $(SCRIPTS_DIR)/populate-digest-data.sh "$$(cat $(dir $@)tag)" "$$(cat $<)" "$(dir $@)"
+	@cp $< $@
+
+# ==============================================================================
+# File Extraction
+# ==============================================================================
+
+# List all files in an image (for debugging)
+# Example: build/docker.io__library__nginx_1.24.0/_digest_sha256_abc123/platform_linux_amd64/files
+%/files: %/platform_digest_tag
+	@digest_tag=$$(cat $<); \
+	echo "Listing files for: $$digest_tag"; \
+	crane export $$digest_tag - | tar -tf - | sort > $@
+
+# Populate platform directory with tag info and extracted files
+# Example: build/docker.io__library__nginx_1.24.0/_digest_sha256_abc123/platform_linux_amd64/platform_extracted
+%/platform_extracted: %/platform_digest_tag
+	@digest_tag=$$(cat $<); \
+	tag=$$(cat $$(dirname $$(dirname $(@D)))/tag 2>/dev/null || echo "unknown"); \
+	platform=$$(basename $(@D) | sed 's/platform_//;s/_/\//'); \
+	$(SCRIPTS_DIR)/populate-platform-data.sh "$$digest_tag" "$$tag" "$$platform" "$(@D)" "$(FILE_EXTRACTOR)"
+	@touch $@
+
+# ==============================================================================
+# Scanner Rules
+# ==============================================================================
+
+# Template for generating scanner rules
+# $(1) = scanner name, $(2) = scanner script
+# Example: build/docker.io__library__nginx_1.24.0/_digest_sha256_abc123/platform_linux_amd64/scanned_elf
+define scanner_rule
+%/scanned_$(1): %/platform_extracted $(DEP_ELF_SCANNER_TOOL)
+	@DEP_ELF_SCANNER_TOOL="$(DEP_ELF_SCANNER_TOOL)" $(SCRIPTS_DIR)/run-scanner.sh "$$$$(dirname $$<)" "$(1)" "$(2)"
+endef
+
+$(foreach scanner,$(FILE_SCANNERS),$(eval $(call scanner_rule,$(call scanner_name,$(scanner)),$(call scanner_script,$(scanner)))))
+
+# ==============================================================================
+# Result Collection
+# ==============================================================================
+
+.SECONDEXPANSION:
+
+# platform_digest_tag is created by populate-digest-data.sh (via digest rule)
+# Example: build/docker.io__library__nginx_1.24.0/_digest_sha256_abc123/platform_linux_amd64/platform_digest_tag
+%/platform_digest_tag: $$(dir $$(@D))platforms
+	@test -f $@ || (echo "Error: $@ should have been created by populate-digest-data.sh" && exit 1)
+
+# Collect all scanner results for a platform
+# Example: build/docker.io__library__nginx_1.24.0/_digest_sha256_abc123/platform_linux_amd64/platform_scanned
+%/platform_scanned: $$(foreach s,$(SCANNER_NAMES),$$(@D)/scanned_$$(s))
+	@> $@; \
+	for scanner in $(SCANNER_NAMES); do \
+		$(SCRIPTS_DIR)/prepend-lines.sh "$$scanner" "$(@D)/scanned_$$scanner" "$@"; \
+	done
+
+# Extract all platforms in a digest
+# Example: build/docker.io__library__nginx_1.24.0/_digest_sha256_abc123/digest_extracted
+%/digest_extracted: %/platforms
+	@while read -r platform; do \
+		[ -z "$$platform" ] && continue; \
+		platform_dir=$$(echo "$$platform" | tr '/' '_'); \
+		$(MAKE) --no-print-directory "$(@D)/platform_$${platform_dir}/platform_extracted"; \
+	done < $<
+	@touch $@
+
+# Scan all platforms in a digest
+# Example: build/docker.io__library__nginx_1.24.0/_digest_sha256_abc123/digest_scanned
+%/digest_scanned: %/platforms
+	@> $@; \
+	while read -r platform; do \
+		[ -z "$$platform" ] && continue; \
+		platform_dir=$$(echo "$$platform" | tr '/' '_'); \
+		$(MAKE) --no-print-directory "$(@D)/platform_$${platform_dir}/platform_scanned"; \
+		$(SCRIPTS_DIR)/prepend-lines.sh "$$platform" "$(@D)/platform_$${platform_dir}/platform_scanned" "$@"; \
+	done < $<
+
+# Extract all digests for a tag
+$(BUILD_DIR)/%/tag_extracted: $(BUILD_DIR)/%/digest
+	@digest_dir=$$(ls -d $(BUILD_DIR)/$*/_digest_* 2>/dev/null | head -1); \
+	[ -n "$$digest_dir" ] && $(MAKE) --no-print-directory "$$digest_dir/digest_extracted" || true
+	@touch $@
+
+# Scan all digests for a tag
+$(BUILD_DIR)/%/tag_scanned: $(BUILD_DIR)/%/digest
+	@> $@; \
+	for digest_dir in $(BUILD_DIR)/$*/_digest_*; do \
+		[ -d "$$digest_dir" ] || continue; \
+		$(MAKE) --no-print-directory "$$digest_dir/digest_scanned"; \
+		digest=$$(basename "$$digest_dir" | sed 's/_digest_//'); \
+		$(SCRIPTS_DIR)/prepend-lines.sh "$$digest" "$$digest_dir/digest_scanned" "$@"; \
+	done
+
+# ==============================================================================
+# Final Output
+# ==============================================================================
+
+# Collect all scan results into a single CSV file
+$(BUILD_DIR)/all_scanned.csv: $(TAGS_FILE) $(TAG_TARGETS:/tag=/tag_scanned)
+	@> $@; \
+	for tag_dir in $(BUILD_DIR)/*/tag; do \
+		[ -f "$$tag_dir" ] || continue; \
+		tag=$$(cat "$$tag_dir"); \
+		$(SCRIPTS_DIR)/prepend-lines.sh "$$tag" "$$(dirname $$tag_dir)/tag_scanned" "$@"; \
+	done

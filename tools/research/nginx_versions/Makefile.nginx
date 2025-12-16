@@ -1,0 +1,11 @@
+# Makefile.nginx - nginx-specific configuration
+#
+# Usage: make -f Makefile.nginx [target]
+
+# nginx-specific file extractor
+FILE_EXTRACTOR := ./nginx_interesting_file_extractor.sh
+
+# nginx-specific file scanners (name:script pairs)
+FILE_SCANNERS := nginx_version:./nginx_file_scanner.sh
+
+include Makefile.common

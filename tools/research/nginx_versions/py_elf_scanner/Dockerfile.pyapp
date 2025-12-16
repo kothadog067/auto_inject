@@ -1,0 +1,136 @@
+# Dockerfile for building distributable binaries using PyApp
+# Builds for Linux (x86_64 and aarch64) and macOS (cross-compiled via zigbuild)
+#
+# Usage:
+#   docker buildx bake macos-arm64
+#   docker buildx bake all
+
+ARG PYTHON_VERSION=3.11
+ARG PYAPP_VERSION=0.29.0
+
+# =============================================================================
+# Wheel builder stage
+# =============================================================================
+FROM python:3.11-slim AS wheel-builder
+
+RUN pip install --no-cache-dir uv
+
+WORKDIR /app
+COPY pyproject.toml ./
+COPY src/ src/
+
+RUN uv build --wheel
+
+# =============================================================================
+# Base Rust stage with zigbuild for cross-compilation
+# =============================================================================
+FROM rust:slim-bookworm AS base
+
+ARG PYTHON_VERSION
+ARG PYAPP_VERSION
+
+# Install dependencies including zig for cross-compilation
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    xz-utils \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install zig
+RUN curl -LO https://ziglang.org/download/0.11.0/zig-linux-aarch64-0.11.0.tar.xz \
+    && tar -xf zig-linux-aarch64-0.11.0.tar.xz \
+    && mkdir -p /opt && mv zig-linux-aarch64-0.11.0 /opt/zig \
+    && rm zig-linux-aarch64-0.11.0.tar.xz
+ENV PATH="/opt/zig:$PATH"
+
+# Install cargo-zigbuild
+RUN cargo install cargo-zigbuild
+
+# Add all targets
+RUN rustup target add \
+    x86_64-unknown-linux-gnu \
+    aarch64-unknown-linux-gnu \
+    x86_64-apple-darwin \
+    aarch64-apple-darwin
+
+WORKDIR /build
+
+# Download PyApp source
+RUN curl -LO https://github.com/ofek/pyapp/releases/download/v${PYAPP_VERSION}/source.tar.gz \
+    && tar -xzf source.tar.gz \
+    && rm source.tar.gz
+
+# Copy wheel from builder
+COPY --from=wheel-builder /app/dist/*.whl /build/
+
+# Set PyApp environment
+ENV PYAPP_PROJECT_PATH=/build/elf_scanner-0.1.0-py3-none-any.whl
+ENV PYAPP_PYTHON_VERSION=${PYTHON_VERSION}
+ENV PYAPP_EXEC_SPEC=elf_scanner.main:main
+
+# =============================================================================
+# Linux aarch64 build (native)
+# =============================================================================
+FROM base AS build-linux-arm64
+
+ARG PYAPP_VERSION
+WORKDIR /build/pyapp-v${PYAPP_VERSION}
+
+RUN cargo build --release
+RUN mkdir -p /output && cp target/release/pyapp /output/elf-scanner-linux-arm64
+
+# =============================================================================
+# Linux x86_64 build
+# =============================================================================
+FROM base AS build-linux-amd64
+
+ARG PYAPP_VERSION
+WORKDIR /build/pyapp-v${PYAPP_VERSION}
+
+RUN cargo zigbuild --release --target x86_64-unknown-linux-gnu
+RUN mkdir -p /output && cp target/x86_64-unknown-linux-gnu/release/pyapp /output/elf-scanner-linux-amd64
+
+# =============================================================================
+# macOS x86_64 build (cross-compiled via zigbuild)
+# =============================================================================
+FROM base AS build-macos-amd64
+
+ARG PYAPP_VERSION
+WORKDIR /build/pyapp-v${PYAPP_VERSION}
+
+RUN cargo zigbuild --release --target x86_64-apple-darwin
+RUN mkdir -p /output && cp target/x86_64-apple-darwin/release/pyapp /output/elf-scanner-macos-amd64
+
+# =============================================================================
+# macOS aarch64 build (cross-compiled via zigbuild)
+# =============================================================================
+FROM base AS build-macos-arm64
+
+ARG PYAPP_VERSION
+WORKDIR /build/pyapp-v${PYAPP_VERSION}
+
+RUN cargo zigbuild --release --target aarch64-apple-darwin
+RUN mkdir -p /output && cp target/aarch64-apple-darwin/release/pyapp /output/elf-scanner-macos-arm64
+
+# =============================================================================
+# Output stages
+# =============================================================================
+FROM scratch AS linux-amd64
+COPY --from=build-linux-amd64 /output/elf-scanner-linux-amd64 /
+
+FROM scratch AS linux-arm64
+COPY --from=build-linux-arm64 /output/elf-scanner-linux-arm64 /
+
+FROM scratch AS macos-amd64
+COPY --from=build-macos-amd64 /output/elf-scanner-macos-amd64 /
+
+FROM scratch AS macos-arm64
+COPY --from=build-macos-arm64 /output/elf-scanner-macos-arm64 /
+
+# =============================================================================
+# All targets combined
+# =============================================================================
+FROM scratch AS all
+COPY --from=build-linux-amd64 /output/elf-scanner-linux-amd64 /
+COPY --from=build-linux-arm64 /output/elf-scanner-linux-arm64 /
+COPY --from=build-macos-amd64 /output/elf-scanner-macos-amd64 /
+COPY --from=build-macos-arm64 /output/elf-scanner-macos-arm64 /

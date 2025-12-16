@@ -1,0 +1,103 @@
+# Makefile.pyapp - Build rules for elf_scanner native binary via PyApp
+#
+# This file should be included from the main Makefile:
+#   include Makefile.pyapp
+#
+# Can also be invoked directly from any directory:
+#   make -f path/to/Makefile.pyapp
+
+# Directory where this Makefile is located (all paths relative to this)
+PYAPP_DIR := $(dir $(lastword $(MAKEFILE_LIST)))
+
+# Build directory (relative to Makefile location)
+PYAPP_BUILDDIR := $(PYAPP_DIR)build
+PYAPP_DISTDIR := $(PYAPP_DIR)dist
+
+# Detect OS and architecture
+UNAME_S := $(shell uname -s)
+UNAME_M := $(shell uname -m)
+
+# Map to docker target and binary name
+ifeq ($(UNAME_S),Darwin)
+    ifeq ($(UNAME_M),arm64)
+        PYAPP_TARGET := macos-arm64
+        PYAPP_BINARY_NAME := elf-scanner-macos-arm64
+    else
+        PYAPP_TARGET := macos-amd64
+        PYAPP_BINARY_NAME := elf-scanner-macos-amd64
+    endif
+else ifeq ($(UNAME_S),Linux)
+    ifeq ($(UNAME_M),aarch64)
+        PYAPP_TARGET := linux-arm64
+        PYAPP_BINARY_NAME := elf-scanner-linux-arm64
+    else
+        PYAPP_TARGET := linux-amd64
+        PYAPP_BINARY_NAME := elf-scanner-linux-amd64
+    endif
+endif
+
+# Use this variable to access the binary from other makefiles
+DEP_ELF_SCANNER_TOOL := $(PYAPP_DISTDIR)/$(PYAPP_BINARY_NAME)
+
+# Source files the build depends on
+PYAPP_DOCKERFILE := $(PYAPP_DIR)Dockerfile.pyapp
+PYAPP_BAKEFILE := $(PYAPP_DIR)docker-bake.hcl
+PYAPP_PYPROJECT := $(PYAPP_DIR)pyproject.toml
+PYAPP_SRC_DIR := $(PYAPP_DIR)src
+PYAPP_SRCS := $(shell find $(PYAPP_SRC_DIR) -type f -name '*.py' 2>/dev/null)
+
+# All dependencies for the build
+PYAPP_DEPS := $(PYAPP_DOCKERFILE) $(PYAPP_BAKEFILE) $(PYAPP_PYPROJECT) $(PYAPP_SRCS)
+PYAPP_DEPS_REL := $(patsubst $(PYAPP_DIR)%,%,$(PYAPP_DEPS))
+
+.PHONY: pyapp pyapp-clean pyapp-all pyapp-linux pyapp-macos pyapp-info
+
+pyapp: $(DEP_ELF_SCANNER_TOOL)
+
+# Step 1: Generate sorted list of dependency paths
+$(PYAPP_BUILDDIR)/pyapp.deps: $(PYAPP_DEPS) | $(PYAPP_BUILDDIR)
+	@printf '%s\n' $(PYAPP_DEPS_REL) | sort > $@
+
+# Step 2: Hash all dependency files (only update if changed)
+$(PYAPP_BUILDDIR)/pyapp.hash: $(PYAPP_BUILDDIR)/pyapp.deps
+	@echo "Computing content hash..."
+	@NEW_HASH=$$(cd $(PYAPP_DIR) && cat $$(cat $(abspath $<)) | shasum -a 256 | cut -d' ' -f1); \
+	if [ ! -f $@ ] || [ "$$NEW_HASH" != "$$(cat $@)" ]; then \
+		echo "$$NEW_HASH" > $@; \
+		echo "Hash updated: $$NEW_HASH"; \
+	else \
+		echo "Hash unchanged: $$NEW_HASH"; \
+	fi
+
+# Step 3: Build native binary via docker buildx bake
+$(DEP_ELF_SCANNER_TOOL): $(PYAPP_BUILDDIR)/pyapp.hash
+	@echo "Building $(PYAPP_BINARY_NAME)..."
+	@cd $(PYAPP_DIR) && docker buildx bake $(PYAPP_TARGET)
+	@echo "Built: $@"
+
+$(PYAPP_BUILDDIR):
+	@mkdir -p $(PYAPP_BUILDDIR)
+
+# Build all platforms
+pyapp-all:
+	@cd $(PYAPP_DIR) && docker buildx bake all
+
+# Build all Linux variants
+pyapp-linux:
+	@cd $(PYAPP_DIR) && docker buildx bake linux
+
+# Build all macOS variants
+pyapp-macos:
+	@cd $(PYAPP_DIR) && docker buildx bake macos
+
+# Show detected platform info
+pyapp-info:
+	@echo "OS:      $(UNAME_S)"
+	@echo "Arch:    $(UNAME_M)"
+	@echo "Target:  $(PYAPP_TARGET)"
+	@echo "Binary:  $(DEP_ELF_SCANNER_TOOL)"
+
+pyapp-clean:
+	@rm -f $(PYAPP_BUILDDIR)/pyapp.deps $(PYAPP_BUILDDIR)/pyapp.hash
+	@rm -f $(PYAPP_DISTDIR)/elf-scanner-*
+	@echo "Cleaned pyapp build artifacts"
