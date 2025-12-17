@@ -48,7 +48,7 @@ def docker_build(
     stdout=subprocess.PIPE,
     stderr=subprocess.PIPE,
 ):
-    clean_cmd = [shutil.which("docker"), "rmi", tag]
+    clean_cmd = [shutil.which("docker"), "rmi", f"{tag}:latest"]
     subprocess.run(clean_cmd, stdout=stdout, stderr=stderr)
     if platform is None:
         platform = docker_platform()
