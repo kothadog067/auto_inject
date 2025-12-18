@@ -84,7 +84,7 @@ ARG CURL_CONFIGURE_FLAGS="--disable-shared --enable-static \
 ARG CURL_CFLAGS="-std=c99 -fPIC -O0"
 WORKDIR /tmp
 RUN wget $CURL_DOWNLOAD_URL
-RUN tar -xvf $CURL_TARBALL
+RUN tar -xf $CURL_TARBALL
 
 RUN cd $CURL_SRC_FILE && ./configure $CURL_CONFIGURE_FLAGS CFLAGS="$CURL_CFLAGS" && \
 	make -j$(nproc) && \
@@ -99,7 +99,7 @@ ENV LIBS_BASE_PATH="/usr/lib/"
 ## Add mjson
 ARG MJSON_CFLAGS="-std=c99 -fPIC -O0 -include alloca.h -fvisibility=hidden"
 RUN wget https://github.com/cesanta/mjson/archive/refs/tags/${LIBMJSON_VER}.tar.gz
-RUN tar -xvf ${LIBMJSON_VER}.tar.gz
+RUN tar -xf ${LIBMJSON_VER}.tar.gz
 RUN cd mjson-${LIBMJSON_VER}/src \
 	&& gcc -c mjson.c -o mjson.o ${MJSON_CFLAGS} \
 	&& ar rcs libmjson.a mjson.o \
@@ -110,6 +110,6 @@ RUN cd mjson-${LIBMJSON_VER}/src \
 ARG DD_POLICIES_TAR=libpolicies-linux-$TARGETARCH.tar.gz
 ARG DD_POLICIES_LIB="https://github.com/DataDog/dd-policy-engine/releases/download/${DD_POLICIES_VER}/${DD_POLICIES_TAR}"
 RUN wget ${DD_POLICIES_LIB} && \
-	tar -xvf ./${DD_POLICIES_TAR} && \
+	tar -xf ./${DD_POLICIES_TAR} && \
 	install -d /usr/local/include /usr/local/lib && cp -a /tmp/libpolicies/include/* /usr/local/include/ && cp -a /tmp/libpolicies/lib/* /usr/local/lib/
 
