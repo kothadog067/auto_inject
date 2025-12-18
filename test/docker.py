@@ -1,4 +1,5 @@
 import dataclasses
+import uuid
 import platform
 import shutil
 import subprocess
@@ -48,8 +49,7 @@ def docker_build(
     stdout=subprocess.PIPE,
     stderr=subprocess.PIPE,
 ):
-    clean_cmd = [shutil.which("docker"), "rmi", f"{tag}:latest"]
-    subprocess.run(clean_cmd, stdout=stdout, stderr=stderr)
+    img_uuid = uuid.uuid4()
     if platform is None:
         platform = docker_platform()
     cmd = [
@@ -57,7 +57,7 @@ def docker_build(
         "build",
         f"--platform={platform}",
         "--progress=plain",
-        f"--tag={tag}",
+        f"--tag={tag}:{img_uuid}",
         f"--file={dockerfile}",
         context,
     ]
