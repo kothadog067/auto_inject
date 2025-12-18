@@ -1,4 +1,5 @@
 import dataclasses
+import os
 import platform
 import shutil
 import subprocess
@@ -50,24 +51,33 @@ def docker_build(
 ):
     if platform is None:
         platform = docker_platform()
+    
+    # For pytest-xdist parallel execution, append worker ID to image tag
+    # to avoid concurrent build conflicts with Docker 27.3.1+
+    worker_id = os.environ.get("PYTEST_XDIST_WORKER", "")
+    if worker_id:
+        unique_tag = f"{tag}-{worker_id}"
+    else:
+        unique_tag = tag
+    
     cmd = [
         shutil.which("docker"),
         "build",
         f"--platform={platform}",
         "--progress=plain",
-        f"--tag={tag}",
+        f"--tag={unique_tag}",
         f"--file={dockerfile}",
         context,
     ]
     p = subprocess.run(cmd, stdout=stdout, stderr=stderr)
     if p.returncode != 0:
         raise DockerBuildError(
-            image=tag,
+            image=unique_tag,
             stdout=p.stdout.decode(errors="replace") if p.stdout else None,
             stderr=p.stderr.decode(errors="replace") if p.stderr else None,
         )
     return DockerImage(
-        image=tag,
+        image=unique_tag,
         default_volumes=default_volumes,
         default_network=default_network,
         default_detach=default_detach,
