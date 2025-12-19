@@ -51,7 +51,7 @@ def docker_build(
 ):
     if platform is None:
         platform = docker_platform()
-    
+
     # For pytest-xdist parallel execution, append worker ID to image tag
     # to avoid concurrent build conflicts with Docker 27.3.1+
     worker_id = os.environ.get("PYTEST_XDIST_WORKER", "")
@@ -59,12 +59,15 @@ def docker_build(
         unique_tag = f"{tag}-{worker_id}"
     else:
         unique_tag = tag
-    
+
     cmd = [
         shutil.which("docker"),
+        "buildx",
         "build",
         f"--platform={platform}",
-        "--progress=plain",
+        "--provenance=false",
+        "--sbom=false",
+        "--output=type=docker",
         f"--tag={unique_tag}",
         f"--file={dockerfile}",
         context,
@@ -76,6 +79,22 @@ def docker_build(
             stdout=p.stdout.decode(errors="replace") if p.stdout else None,
             stderr=p.stderr.decode(errors="replace") if p.stderr else None,
         )
+
+    # If we added worker ID suffix, also tag the image without suffix
+    # This allows COPY --from=image to work in Dockerfiles
+    if worker_id:
+        result = subprocess.run(
+            [shutil.which("docker"), "tag", unique_tag, tag],
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode != 0:
+            raise DockerBuildError(
+                image=tag,
+                stdout=result.stdout,
+                stderr=f"Failed to tag {unique_tag} as {tag}: {result.stderr}",
+            )
+
     return DockerImage(
         image=unique_tag,
         default_volumes=default_volumes,
