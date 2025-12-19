@@ -4,6 +4,7 @@
 #include <dd/envs_injector.h>
 #include <dd/languages.h>
 #include <dd/platform.h>
+#include <dd/version.h>
 
 #include "../lang/php/php.h"
 
@@ -13,7 +14,7 @@
 #define ARRAY_LENGTH(arr) (sizeof(arr) / sizeof(arr[0]))
 
 env_t *php_inject_envs(arena_t *arena, const char *package_path);
-bool php_inject_ignore();
+bool php_inject_ignore(const semver_t *semver);
 
 typedef struct {
   const char *name;
@@ -30,7 +31,7 @@ UTEST_F_SETUP(lang_php) {
 }
 
 UTEST_F_TEARDOWN(lang_php) {
-  set_language(NULL, NULL);
+  set_language(NULL);
   SUPRESS_UNUSED_WARNING();
 }
 
@@ -112,27 +113,32 @@ UTEST_F(lang_php, inject_envs) {
 UTEST_F(lang_php, ignore) {
   SUPRESS_UNUSED_WARNING();
 
-  set_language(&php_operations, "4");
-  ASSERT_TRUE(php_inject_ignore());
+  static const version_tuple_t php_version_000 = GEN_SEMVER_VERSION_VAR(0, 0, 0);
+  set_language(&php_operations);
+  ASSERT_FALSE(php_inject_ignore(&php_version_000.semver));
 
-  set_language(&php_operations, "5");
-  ASSERT_TRUE(php_inject_ignore());
+  static const version_tuple_t php_version_400 = GEN_SEMVER_VERSION_VAR(4, 0, 0);
+  set_language(&php_operations);
+  ASSERT_TRUE(php_inject_ignore(&php_version_400.semver));
 
-  set_language(&php_operations, "0");
-  ASSERT_FALSE(php_inject_ignore());
+  static const version_tuple_t php_version_500 = GEN_SEMVER_VERSION_VAR(5, 0, 0);
+  set_language(&php_operations);
+  ASSERT_TRUE(php_inject_ignore(&php_version_500.semver));
 
-  set_language(&php_operations, "7");
-  ASSERT_FALSE(php_inject_ignore());
+  static const version_tuple_t php_version_700 = GEN_SEMVER_VERSION_VAR(7, 0, 0);
+  set_language(&php_operations);
+  ASSERT_FALSE(php_inject_ignore(&php_version_700.semver));
 
-  set_language(&php_operations, "8");
-  ASSERT_FALSE(php_inject_ignore());
+  static const version_tuple_t php_version_800 = GEN_SEMVER_VERSION_VAR(8, 0, 0);
+  set_language(&php_operations);
+  ASSERT_FALSE(php_inject_ignore(&php_version_800.semver));
 
   set_libc("glibc 2.16", true);
-  ASSERT_TRUE(php_inject_ignore());
+  ASSERT_TRUE(php_inject_ignore(&php_version_700.semver));
 
   set_libc("glibc 2.17", true);
-  ASSERT_FALSE(php_inject_ignore());
+  ASSERT_FALSE(php_inject_ignore(&php_version_700.semver));
 
   set_libc("1.2.3", false);  // musl
-  ASSERT_FALSE(php_inject_ignore());
+  ASSERT_FALSE(php_inject_ignore(&php_version_700.semver));
 }

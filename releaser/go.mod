@@ -1,6 +1,6 @@
 module github.com/DataDog/auto_inject/releaser
 
-go 1.25.3
+go 1.25.5
 
 require (
 	github.com/google/go-github/v71 v71.0.0

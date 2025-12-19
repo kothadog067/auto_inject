@@ -132,8 +132,7 @@ void extract_argv_argc() {
 
   if (!is_ok(read_args(&process_args, search_ptr, (int)argc_max_res))) {
     process_args.argc = PROCESS_ARGS_ERROR;
-    TELEMETRY_INCR("inject.anomaly", "reason:failed_to_read_args");
-    return;
+    DD_LOG_DEBUG("failed to read_args");
   }
 }
 

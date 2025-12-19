@@ -3,16 +3,16 @@
 #----------------------------------------------------#
 
 # https://alpinelinux.org/downloads/
-FROM alpine:3.22.2
+FROM alpine:3.23.0
 
 # https://go.dev/dl/
-ARG GO_VER="1.25.3"
+ARG GO_VER="1.25.5"
 # https://curl.se/download.html
-ARG LIBCURL_VER="8.16.0"
+ARG LIBCURL_VER="8.17.0"
 # https://github.com/cesanta/mjson/releases
 ARG LIBMJSON_VER="1.2.7"
 # https://github.com/DataDog/dd-policy-engine
-ARG DD_POLICIES_VER=v0.0.1-release-test
+ARG DD_POLICIES_VER=v0.1.3
 
 #----------------------------------------------------#
 

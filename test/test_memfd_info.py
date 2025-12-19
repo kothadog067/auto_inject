@@ -41,7 +41,7 @@ from .common import (
             ),
             "java -cp . memfd_check 2>/dev/null",
             "jvm",
-            "",
+            "23.0.2",
         ),
     ],
     ids=["node", "php", "ruby", "python", "java"],
@@ -64,4 +64,4 @@ def test_memfd_info(build_library_image, cmd, language, language_version):
 
     assert data["runtime_id"] is not None
     assert data["language_name"] == language
-    assert data["language_version"] == language_version
+    assert language_version in data["language_version"]

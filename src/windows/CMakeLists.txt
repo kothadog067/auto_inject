@@ -61,6 +61,7 @@ target_sources(dd-inject.obj
     dd_inject.c
     dotnet.c
     java.c
+    python.c
     languages.c
     platform.c
     process.c
@@ -74,6 +75,7 @@ target_sources(dd-inject.obj
     ${CMAKE_CURRENT_SOURCE_DIR}/../strings.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../crashtracker.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../http_client.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../languages.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../telemetry_client.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../workload_selection.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../workload_selection_actions.c
@@ -87,6 +89,7 @@ target_sources(dd-inject.obj
 target_include_directories(dd-inject.obj
   PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../include
+    ${CMAKE_CURRENT_SOURCE_DIR}/../lang
 )
 
 target_link_libraries(dd-inject.obj
