@@ -1,6 +1,7 @@
 import pytest
 import os
 import argparse
+import shutil
 import threading
 from http.server import HTTPServer
 
@@ -101,6 +102,53 @@ def test_app_path(request):
         return os.path.join(path, app_name)
 
     return get_app_path
+
+
+def _symlink_package(packages_path, package_name):
+    """
+    Symlink a package into the mock packages directory if it exists.
+    Returns True if symlinked, False if package not found.
+    """
+    source_path = rf"C:\ProgramData\Datadog\Installer\packages\{package_name}"
+    if not os.path.isdir(source_path):
+        return False
+
+    dest_path = packages_path / package_name
+    try:
+        os.symlink(source_path, dest_path, target_is_directory=True)
+    except OSError:
+        # fallback to copying if symlinks aren't available
+        shutil.copytree(source_path, dest_path)
+    return True
+
+
+@pytest.fixture(scope="session")
+def mock_datadog_env(request, tmp_path_factory):
+    """
+    Sets up a mock Datadog directory structure for injection tests.
+    Runs once per test session and is shared across all tests.
+
+    Symlink the DLL into <tmp_path>/Datadog/Installer/packages/datadog-apm-inject/stable/dll/ddinjector_x64.dll
+    and the available packages into <tmp_path>/Datadog/Installer/packages/.
+    """
+    tmp_path = tmp_path_factory.mktemp("datadog_mock")
+    dll_path = os.path.abspath(request.config.getoption("--dll-path"))
+    injector = os.path.abspath(request.config.getoption("--detour-injector"))
+
+    packages_path = tmp_path / "ProgramData" / "Datadog" / "Installer" / "packages"
+    packages_path.mkdir(parents=True, exist_ok=True)
+
+    inject_dll_path = packages_path / "datadog-apm-inject" / "stable" / "dll"
+    inject_dll_path.mkdir(parents=True, exist_ok=True)
+
+    # Symlink available packages
+    _symlink_package(packages_path, "datadog-apm-library-java")
+    _symlink_package(packages_path, "datadog-apm-library-dotnet")
+
+    mock_dll = inject_dll_path / "ddinjector_x64.dll"
+    shutil.copy(dll_path, mock_dll)
+
+    return mock_dll, injector
 
 
 @pytest.fixture(scope="session")

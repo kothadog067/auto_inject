@@ -1,6 +1,7 @@
 #include <dd/log.h>
 #include <dd/process.h>
 
+#include <dd/strings.h>
 #include "../process.h"
 
 // clang-format off
@@ -20,34 +21,6 @@ static void free_array(char **arr, size_t size) {
     free(arr[i]);
   }
   free(arr);
-}
-
-// Converts a wide-character (wchar_t) string to a standard C (char) string
-// using UTF-8 encoding.
-static char *wchar_to_utf8(wchar_t *wstr) {
-  if (wstr == NULL) {
-    return NULL;
-  }
-
-  size_t size_required = WideCharToMultiByte(CP_UTF8, 0, wstr, -1, NULL, 0, NULL, NULL);
-
-  char *cstr = (char *)malloc(size_required);
-  if (cstr == NULL) {
-    DD_LOG_ERROR(
-        "failed to allocate memory for wide-to-multibyte string conversion (requested size: %zu "
-        "bytes)",
-        size_required
-    );
-    return NULL;
-  }
-
-  if (0 == WideCharToMultiByte(CP_UTF8, 0, wstr, -1, cstr, size_required, NULL, NULL)) {
-    DD_LOG_ERROR("conversion to UTF-8 failed (error code = %ld)", GetLastError());
-    free(cstr);
-    return NULL;
-  }
-
-  return cstr;
 }
 
 bool process_init(void) {

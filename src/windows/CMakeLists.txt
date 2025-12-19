@@ -60,6 +60,7 @@ target_sources(dd-inject.obj
   PRIVATE
     dd_inject.c
     dotnet.c
+    install_paths.c
     java.c
     python.c
     languages.c

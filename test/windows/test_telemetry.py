@@ -21,9 +21,14 @@ def run(cmd: str, cwd: str, env: dict[str, str] = None):
 
 @pytest.mark.skip_on_x86
 @pytest.mark.windows
-def test_telemetry(with_dll, assert_apm_telemetry, testagent_port, test_app_path):
+def test_telemetry(
+    mock_datadog_env, assert_apm_telemetry, testagent_port, test_app_path
+):
+    mock_dll, injector = mock_datadog_env
+    cmd = f"{injector} {mock_dll} java HelloWorld"
+
     stdout, stderr = run(
-        with_dll("java HelloWorld"),
+        cmd,
         test_app_path("java"),
         env={
             "DD_TRACE_AGENT_PORT": testagent_port,
@@ -38,13 +43,16 @@ def test_telemetry(with_dll, assert_apm_telemetry, testagent_port, test_app_path
 @pytest.mark.skip_on_x86
 @pytest.mark.windows
 def test_telemetry_disabled(
-    with_dll, assert_apm_no_telemetry, testagent_port, test_app_path
+    mock_datadog_env, assert_apm_no_telemetry, testagent_port, test_app_path
 ):
+    mock_dll, injector = mock_datadog_env
+    cmd = f"{injector} {mock_dll} java HelloWorld"
+
     stdout, stderr = run(
-        with_dll("java HelloWorld"),
+        cmd,
         test_app_path("java"),
         env={
-            "DD_INJECT_LOG_SINK": "stderr",
+            "DD_INJECT_LOG_SINKS": "stderr",
             "DD_INJECT_LOG_LEVEL": "debug",
             "DD_INSTRUMENTATION_TELEMETRY_ENABLED": "false",
             "DD_TRACE_AGENT_PORT": testagent_port,
