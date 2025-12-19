@@ -14,11 +14,8 @@
 
 #include "../languages.h"
 #include "dotnet.h"
+#include "install_paths.h"
 #include "java.h"
-
-// TODO: fetch this from the registry
-// Package path constants for Windows
-#define DATADOG_OCI_PACKAGES_PATH "C:\\ProgramData\\Datadog\\Installer\\packages"
 
 const language_operations *languages[] = {
     &jvm_operations,
@@ -71,7 +68,12 @@ char *language_package_path(
     return NULL;
   }
 
-  // First try the OCI packages path
+  const char *datadog_path = get_datadog_path();
+  if (!datadog_path) {
+    DD_LOG_ERROR("failed to get Datadog base path");
+    return NULL;
+  }
+
   const char *subdir[] = {
       "experiment",
       "stable",
@@ -79,13 +81,14 @@ char *language_package_path(
 
   for (size_t ix = 0; ix < ARRAY_LENGTH(subdir); ix++) {
     if (language_check_package_path(
-            package_path, DATADOG_OCI_PACKAGES_PATH "\\datadog-apm-library-%s\\%s\\%s",
+            package_path, "%s\\Installer\\packages\\datadog-apm-library-%s\\%s\\%s", datadog_path,
             package_name, subdir[ix], package_canary_file
         )) {
       // we must return the path without the canary file
       size_t path_len = strlen(package_path);
       size_t canary_len = strlen(package_canary_file);
       package_path[path_len - canary_len - 1] = '\0';
+      DD_LOG_DEBUG("Package path found: %s", package_path);
       return package_path;
     }
   }
