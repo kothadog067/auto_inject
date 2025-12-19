@@ -44,7 +44,7 @@ RUN apt-get update && apt-get install -y curl python3 wget
 {oci_package_language("apm-library-python-package", python_library_version())}
 ARG TARGETARCH
 RUN echo "Running on: '$TARGETARCH'"
-RUN curl -L -o dd-compile-policy-linux-$TARGETARCH.tar.gz https://github.com/DataDog/dd-policy-engine/releases/latest/download/dd-compile-policy-linux-$TARGETARCH.tar.gz && tar -xf ./dd-compile-policy-linux-$TARGETARCH.tar.gz
+RUN curl -L -o dd-compile-policy-linux-$TARGETARCH.tar.gz https://github.com/DataDog/dd-policy-engine/releases/latest/download/dd-compile-policy-linux-$TARGETARCH.tar.gz && tar -xvf ./dd-compile-policy-linux-$TARGETARCH.tar.gz
 {copies_and_runs}
 RUN mkdir -p /opt/datadog && \
     cp "$(readlink -f "$(command -v python3)")" /opt/datadog/python-allow && \
