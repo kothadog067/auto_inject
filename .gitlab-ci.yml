@@ -177,7 +177,7 @@ requirements_json_test:
     - when: never
 
 integration-test:
-  image: $DOCKER_REGISTRY/docker:24.0.5
+  image: $DOCKER_REGISTRY/docker:27.3.1
   stage: build
   parallel:
     matrix:
