@@ -83,17 +83,13 @@ def docker_build(
     # If we added worker ID suffix, also tag the image without suffix
     # This allows COPY --from=image to work in Dockerfiles
     if worker_id:
-        result = subprocess.run(
+        # Ignore all errors (e.g., race condition when multiple workers tag simultaneously)
+        subprocess.run(
             [shutil.which("docker"), "tag", unique_tag, tag],
-            capture_output=True,
-            text=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
         )
-        if result.returncode != 0:
-            raise DockerBuildError(
-                image=tag,
-                stdout=result.stdout,
-                stderr=f"Failed to tag {unique_tag} as {tag}: {result.stderr}",
-            )
 
     return DockerImage(
         image=unique_tag,
