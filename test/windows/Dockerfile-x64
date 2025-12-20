@@ -9,6 +9,9 @@ RUN & datadog-installer install "oci://install.datadoghq.com/apm-library-java-pa
 RUN scoop bucket add java
 RUN scoop install java/openjdk
 
+# Symlinks
+RUN New-item -Itemtype SymbolicLink -Value C:\Windows\System32\cmd.exe -path C:\apps\cmd.exe
+
 # Build sample apps
 RUN cd C:\\apps\\java; javac HelloWorld.java
 RUN cd C:\\apps\\java; javac kafka\\tools\\FakeClass.java

@@ -15,7 +15,6 @@ def run(cmd: str, cwd: str):
 
 
 @pytest.mark.windows
-@pytest.mark.skip_on_x86
 @pytest.mark.parametrize(
     "exe_name,expected_msg",
     [
@@ -32,7 +31,7 @@ def test_dotnet_iis_detection(mock_datadog_env, tmp_path, exe_name, expected_msg
 
     # Create a fake executable
     exe_path = tmp_path / exe_name
-    shutil.copy("C:\\Windows\\System32\\cmd.exe", exe_path)
+    shutil.copy("C:\\apps\\cmd.exe", exe_path)
 
     # Run with DLL injection
     cmd = f'{injector} {mock_dll} "{str(exe_path)}" /c echo Test'

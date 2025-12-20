@@ -19,7 +19,6 @@ def run(cmd: str, cwd: str, env: dict[str, str] = None):
     return p.stdout, p.stderr
 
 
-@pytest.mark.skip_on_x86
 @pytest.mark.windows
 def test_telemetry(
     mock_datadog_env, assert_apm_telemetry, testagent_port, test_app_path
@@ -27,7 +26,7 @@ def test_telemetry(
     mock_dll, injector = mock_datadog_env
     cmd = f"{injector} {mock_dll} java HelloWorld"
 
-    stdout, stderr = run(
+    stdout, _ = run(
         cmd,
         test_app_path("java"),
         env={
@@ -40,7 +39,6 @@ def test_telemetry(
     assert_apm_telemetry([{"name": "inject.success", "type": "count"}])
 
 
-@pytest.mark.skip_on_x86
 @pytest.mark.windows
 def test_telemetry_disabled(
     mock_datadog_env, assert_apm_no_telemetry, testagent_port, test_app_path
