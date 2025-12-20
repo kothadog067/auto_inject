@@ -212,7 +212,7 @@ windows-integration-test:
     TEST_IMAGE_TAG: test-windows-amd64
     CI_IDENTITY_ROLE_NAME_OVERRIDE: windows-ci-tmp-gitlab-id-token-auto_inject-all-refs
   script:
-    - docker build --build-arg BASE_IMAGE=$env:DOCKER_WINDOWS_BUILD_IMAGE --tag $env:TEST_IMAGE_TAG --file "test/windows/Dockerfile" test/windows/
+    - docker build --build-arg BASE_IMAGE=$env:DOCKER_WINDOWS_BUILD_IMAGE --tag $env:TEST_IMAGE_TAG --file "test/windows/Dockerfile-${ARCH}" test/windows/
     - |
       $testParams = @{
         Arch = $ARCH

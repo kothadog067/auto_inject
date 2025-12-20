@@ -13,7 +13,6 @@ def run(cmd: str, cwd: str):
     return p.stdout, p.stderr
 
 
-@pytest.mark.skip_on_x86
 @pytest.mark.windows
 def test_java(mock_datadog_env, test_app_path):
     mock_dll, injector = mock_datadog_env
@@ -30,7 +29,6 @@ def test_java(mock_datadog_env, test_app_path):
     assert "Datadog Tracer is available." in out
 
 
-@pytest.mark.skip_on_x86
 @pytest.mark.windows
 def test_java_workload_selection_entrypoint_skip(mock_datadog_env, test_app_path):
     mock_dll, injector = mock_datadog_env
@@ -38,6 +36,6 @@ def test_java_workload_selection_entrypoint_skip(mock_datadog_env, test_app_path
     cwd = test_app_path("java")
 
     inject_cmd = f"{injector} {mock_dll} {cmd}"
-    out, err = run(inject_cmd, cwd)
+    out, _ = run(inject_cmd, cwd)
 
     assert "Datadog Tracer is NOT available." in out
