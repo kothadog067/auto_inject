@@ -1,4 +1,5 @@
 #define _GNU_SOURCE
+#include <dlfcn.h>
 #include <fcntl.h>
 #include <stdlib.h>
 #include <sys/wait.h>
@@ -224,6 +225,20 @@ static inline void print_cmdline(size_t argc, char **argv) {
   }
 }
 
+static pid_t libc_fork(void) {
+  static pid_t (*libc_fork_ptr)(void) = NULL;
+  if (!libc_fork_ptr) {
+    void *libc = dlopen("/lib/x86_64-linux-gnu/libc.so.6", RTLD_LAZY);
+    if (!libc) {
+      libc = dlopen("libc.so.6", RTLD_LAZY);
+    }
+    if (libc) {
+      libc_fork_ptr = (pid_t(*)(void))(uintptr_t)dlsym(libc, "fork");
+    }
+  }
+  return libc_fork_ptr ? libc_fork_ptr() : -1;
+}
+
 static result spawn_with_stdout(buf_t *process_out) {
   char *path = (char *)PROCESS_PATH;
 
@@ -256,7 +271,7 @@ static result spawn_with_stdout(buf_t *process_out) {
   // the child may remain as a zombie process until.
   // In most cases, however, it will be reparented to the init process,
   // which will eventually reap it.
-  pid_t child_pid = fork();
+  pid_t child_pid = libc_fork();
   if (child_pid < 0) {
     result err = error_from_errno();
     TELEMETRY_INCR("inject.error", "reason:process_fork_failed");
