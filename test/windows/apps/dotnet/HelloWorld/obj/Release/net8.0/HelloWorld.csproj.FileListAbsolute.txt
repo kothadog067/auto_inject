@@ -1,0 +1,15 @@
+C:\Users\Administrator\anna_auto_inject\test\windows\apps\dotnet\HelloWorld\bin\Release\net8.0\HelloWorld.exe
+C:\Users\Administrator\anna_auto_inject\test\windows\apps\dotnet\HelloWorld\bin\Release\net8.0\HelloWorld.deps.json
+C:\Users\Administrator\anna_auto_inject\test\windows\apps\dotnet\HelloWorld\bin\Release\net8.0\HelloWorld.runtimeconfig.json
+C:\Users\Administrator\anna_auto_inject\test\windows\apps\dotnet\HelloWorld\bin\Release\net8.0\HelloWorld.dll
+C:\Users\Administrator\anna_auto_inject\test\windows\apps\dotnet\HelloWorld\bin\Release\net8.0\HelloWorld.pdb
+C:\Users\Administrator\anna_auto_inject\test\windows\apps\dotnet\HelloWorld\obj\Release\net8.0\HelloWorld.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\Administrator\anna_auto_inject\test\windows\apps\dotnet\HelloWorld\obj\Release\net8.0\HelloWorld.AssemblyInfoInputs.cache
+C:\Users\Administrator\anna_auto_inject\test\windows\apps\dotnet\HelloWorld\obj\Release\net8.0\HelloWorld.AssemblyInfo.cs
+C:\Users\Administrator\anna_auto_inject\test\windows\apps\dotnet\HelloWorld\obj\Release\net8.0\HelloWorld.csproj.CoreCompileInputs.cache
+C:\Users\Administrator\anna_auto_inject\test\windows\apps\dotnet\HelloWorld\obj\Release\net8.0\HelloWorld.sourcelink.json
+C:\Users\Administrator\anna_auto_inject\test\windows\apps\dotnet\HelloWorld\obj\Release\net8.0\HelloWorld.dll
+C:\Users\Administrator\anna_auto_inject\test\windows\apps\dotnet\HelloWorld\obj\Release\net8.0\refint\HelloWorld.dll
+C:\Users\Administrator\anna_auto_inject\test\windows\apps\dotnet\HelloWorld\obj\Release\net8.0\HelloWorld.pdb
+C:\Users\Administrator\anna_auto_inject\test\windows\apps\dotnet\HelloWorld\obj\Release\net8.0\HelloWorld.genruntimeconfig.cache
+C:\Users\Administrator\anna_auto_inject\test\windows\apps\dotnet\HelloWorld\obj\Release\net8.0\ref\HelloWorld.dll

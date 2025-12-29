@@ -11,6 +11,78 @@
 
 #define CORECLR_PROFILER_GUID "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}"
 
+static const char *get_dotnet_dll(args_t *args) {
+  if (!args) {
+    return NULL;
+  }
+
+  if (args->argc < 2) {
+    return NULL;
+  }
+
+  if (strcmp(args->argv[0], "dotnet") != 0 && strcmp(args->argv[0], "dotnet.exe") != 0) {
+    return NULL;
+  }
+
+  const char *dll_arg = args->argv[1];
+
+  if (strcmp(args->argv[1], "exec") == 0) {
+    if (args->argc < 3) {
+      return NULL;
+    }
+
+    dll_arg = args->argv[2];
+  }
+
+  if (dll_arg[0] == '\0' || _stricmp(dll_arg + strlen(dll_arg) - 4, ".dll") != 0) {
+    return NULL;
+  }
+
+  const char *filename = strrchr(dll_arg, '\\');
+  if (!filename) {
+    filename = strrchr(dll_arg, '/');
+  }
+
+  return filename ? filename + 1 : dll_arg;
+}
+
+static char *get_application_pool(args_t *args) {
+  static char app_pool_id[MAX_PATH] = {0};
+  DWORD result = GetEnvironmentVariableA("APP_POOL_ID", app_pool_id, MAX_PATH);
+
+  if (result > 0 && result < sizeof(app_pool_id)) {
+    return app_pool_id;
+  }
+
+  for (size_t i = 0; i < args->argc; i++) {
+    const char *arg = args->argv[i];
+    if (strcmp(arg, "-ap") == 0) {
+      if (i + 1 >= args->argc)
+        return NULL;
+      if (args->argv[i + 1][0] == '\0')
+        return NULL;
+      return args->argv[i + 1];
+    }
+  }
+
+  return NULL;
+}
+
+int dotnet_populate_evaluators() {
+  args_t *args = process_get_args();
+  if (!args) {
+    DD_LOG_DEBUG("failed to get process arguments for .NET workload selection");
+    return -1;
+  }
+
+  wls_set_process_runtime("dotnet");
+  wls_set_process_exe(process_exe());
+  wls_set_iis_application_pool(get_application_pool(args));
+  wls_set_language_entrypoint_file(get_dotnet_dll(args));
+
+  return 0;
+}
+static version_tuple_t version = {.init = false};
 const char *get_dotnet_dll(args_t *args) {
   if (!args) {
     return NULL;
@@ -46,6 +118,28 @@ const char *get_dotnet_dll(args_t *args) {
   return filename ? filename + 1 : dll_arg;
 }
 
+static char *get_application_pool(args_t *args) {
+  static char app_pool_id[MAX_PATH] = {0};
+  DWORD result = GetEnvironmentVariableA("APP_POOL_ID", app_pool_id, MAX_PATH);
+
+  if (result > 0 && result < sizeof(app_pool_id)) {
+    return app_pool_id;
+  }
+
+  for (size_t i = 0; i < args->argc; i++) {
+    const char *arg = args->argv[i];
+    if (strcmp(arg, "-ap") == 0) {
+      if (i + 1 >= args->argc)
+        return NULL;
+      if (args->argv[i + 1][0] == '\0')
+        return NULL;
+      return args->argv[i + 1];
+    }
+  }
+
+  return NULL;
+}
+
 int dotnet_populate_evaluators() {
   args_t *args = process_get_args();
   if (!args) {
@@ -53,15 +147,10 @@ int dotnet_populate_evaluators() {
     return -1;
   }
 
-  const char *dll_entrypoint = get_dotnet_dll(args);
-  if (!dll_entrypoint) {
-    DD_LOG_DEBUG("no .NET DLL entrypoint found");
-    return -1;
-  }
-
-  wls_set_language_entrypoint_dll(dll_entrypoint);
-  
-
+  wls_set_process_runtime("dotnet");
+  wls_set_process_exe(process_exe());
+  wls_set_iis_application_pool(get_application_pool(args));
+  wls_set_language_entrypoint_file(get_dotnet_dll(args));
 
   return 0;
 }
@@ -247,4 +336,5 @@ language_operations const dotnet_operations = {
     .get_version = dotnet_get_version,
     .is_match = dotnet_match,
     .inject = dotnet_inject,
+    .update_workload_selection = dotnet_populate_evaluators,
 };
