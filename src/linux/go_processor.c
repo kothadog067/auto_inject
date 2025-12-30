@@ -4,9 +4,11 @@
 #include <stdlib.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <sys/syscall.h>
 
 #include <dd/configuration.h>
 #include <dd/crashtracker.h>
+#include <dd/dd_dlsym.h>
 #include <dd/envs_injector.h>
 #include <dd/glibc_compat.h>
 #include <dd/languages.h>
@@ -225,34 +227,38 @@ static inline void print_cmdline(size_t argc, char **argv) {
   }
 }
 
-static pid_t libc_fork(void) {
+pid_t libc_fork(void) {
   static pid_t (*libc_fork_ptr)(void) = NULL;
+  /*
   if (!libc_fork_ptr) {
     void *libc = dlopen("/lib/x86_64-linux-gnu/libc.so.6", RTLD_LAZY);
     if (!libc) {
       libc = dlopen("libc.so.6", RTLD_LAZY);
     }
     if (libc) {
-      libc_fork_ptr = (pid_t(*)(void))(uintptr_t)dlsym(libc, "fork");
+      //libc_fork_ptr = (pid_t(*)(void))(uintptr_t)dlsym(libc, "fork");
+      libc_fork_ptr = (pid_t(*)(void))(uintptr_t)dd_dlsym(libc, "fork");
     }
   }
+  */
+  libc_fork_ptr = (pid_t(*)(void))(uintptr_t)dd_dlsym(NULL, "fork");
   return libc_fork_ptr ? libc_fork_ptr() : -1;
 }
 
+pid_t syscall_fork(void) {
+    return (pid_t)syscall(SYS_clone, SIGCHLD, 0);
+}
+
+
 static result spawn_with_stdout(buf_t *process_out) {
   char *path = (char *)PROCESS_PATH;
-
-  // the version string sometimes contains additional information that is not needed for the go
-  // process.
-  char semver_string[VERSION_STRING_MAX];
-  semver_to_string(semver_string, VERSION_STRING_MAX, language_version_semver());
 
   char *args[] = {
       path,
       (char *)INJECT_PROCESS_CMD,
       (char *)platform_libc_version(),
       (char *)language_name(),
-      (char *)semver_string,
+      (char *)language_version(),
       (char *)get_runtime_id(),
       NULL,
   };
@@ -271,7 +277,7 @@ static result spawn_with_stdout(buf_t *process_out) {
   // the child may remain as a zombie process until.
   // In most cases, however, it will be reparented to the init process,
   // which will eventually reap it.
-  pid_t child_pid = libc_fork();
+  pid_t child_pid = syscall_fork();
   if (child_pid < 0) {
     result err = error_from_errno();
     TELEMETRY_INCR("inject.error", "reason:process_fork_failed");

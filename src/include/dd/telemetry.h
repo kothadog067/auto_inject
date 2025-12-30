@@ -29,7 +29,7 @@
 
 #define TELEMETRY_TAG(varname, fmt, ...)                                                           \
   char varname[MAX_TAG_SIZE];                                                                      \
-  snprintf(varname, sizeof(varname), fmt, __VA_ARGS__)
+  snprintf(varname, sizeof(varname), fmt, ##__VA_ARGS__)
 
 void telemetry_send_metric(dd_telemetry_client_metric metric);
 void telemetry_release();
