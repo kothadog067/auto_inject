@@ -3,12 +3,15 @@
 #include <dd/arena_str.h>
 #include <dd/log.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include <dd/crashtracker.h>
 
 #include "consts.h"
 #include "nodejs.h"
 
+#define NODE_MODULES_DD_TRACE "/node_modules/dd-trace"
 #define NODE_INIT_JS "/node_modules/dd-trace/init.js"
 #define NODE_INITIALIZE_MJS "/node_modules/dd-trace/initialize.mjs"
 #define ENV_NODE_OPTIONS "NODE_OPTIONS"
@@ -163,10 +166,60 @@ env_t *nodejs_inject_envs(arena_t *arena, const char *package_path) {
   return envs;
 }
 
+/**
+ * @brief Check if dd-trace is already installed by looking for node_modules/dd-trace folder.
+ * Traverses up the directory tree from the current working directory.
+ * @return true if dd-trace is already installed, false otherwise
+ */
+static bool nodejs_ddtrace_already_installed(void) {
+  char cwd[PATH_MAX];
+  if (getcwd(cwd, sizeof(cwd)) == NULL) {
+    DD_LOG_DEBUG("failed to get current working directory, assuming injection should happen");
+    return false;
+  }
+
+  char check_path[PATH_MAX];
+  char *current_dir = cwd;
+
+  // Traverse up the directory tree looking for node_modules/dd-trace
+  while (current_dir != NULL && strlen(current_dir) > 1) {
+    // Construct path to node_modules/dd-trace
+    int written =
+        snprintf(check_path, sizeof(check_path), "%s%s", current_dir, NODE_MODULES_DD_TRACE);
+    if (written < 0 || (size_t)written >= sizeof(check_path)) {
+      DD_LOG_DEBUG("path too long, skipping check for %s", current_dir);
+      break;
+    }
+
+    // Check if the directory exists
+    struct stat st;
+    if (stat(check_path, &st) == 0 && S_ISDIR(st.st_mode)) {
+      DD_LOG_INFO("dd-trace already installed at %s, skipping injection", check_path);
+      return true;
+    }
+
+    DD_LOG_DEBUG("dd-trace not found at %s", check_path);
+
+    // Move to parent directory
+    char *last_slash = strrchr(current_dir, '/');
+    if (last_slash == NULL || last_slash == current_dir) {
+      break;
+    }
+    *last_slash = '\0';
+  }
+
+  return false;
+}
+
 static void nodejs_inject(void) {
   uint8_t envs_buffer[ENVS_ARENA_SIZE] = {0};
   arena_t envs_arena = arena_new(envs_buffer, sizeof(envs_buffer));
   env_t *envs = NULL;
+
+  // Check if dd-trace is already installed
+  if (nodejs_ddtrace_already_installed()) {
+    goto nodejs_inject_end;
+  }
 
   char package_path_buf[PATH_MAX] = {0};
   char *package_path = language_package_path(

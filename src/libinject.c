@@ -2,10 +2,10 @@
  * This code will potentially be loaded and run in all processes a
  * hundred thousand hosts.
  *
- * We need to be extra carreful to not introduce or vulnerabilities
+ * We need to be extra careful to not introduce vulnerabilities
  * or bugs. To ensure safety, we need to enforce a few rules:
  *
- * ## 1. Sybmol visibility:
+ * ## 1. Symbol visibility:
  *
  * Since we are using LD_PRELOAD, we need to make sure the flag `-fvisibility=hidden` is set in the
  * Makefile - this will ensure no exported symbols will 'hijack' other symbols. In case we do want

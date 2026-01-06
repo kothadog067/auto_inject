@@ -3,7 +3,6 @@
 package processor
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,7 +12,6 @@ import (
 
 	"github.com/datadog/preload_go/env"
 	"github.com/datadog/preload_go/inject"
-	"github.com/datadog/preload_go/reader"
 
 	"go.uber.org/zap"
 )
@@ -38,13 +36,21 @@ func (Node) Name() string {
 
 func (n Node) Ignore(args []string, envs []string) IgnoreType {
 	logger := n.Config.Logger
-	// check package.json, see if it has dd-trace in it.
-	// first find it
+	// check if dd-trace is already installed by looking for node_modules/dd-trace folder
 	wd := ""
 	for _, v := range envs {
 		if strings.HasPrefix(v, "PWD=") {
 			_, wd, _ = strings.Cut(v, "=")
 			break
+		}
+	}
+	// Fallback: read the parent's current working directory from /proc if PWD is not set
+	if wd == "" {
+		ppid := os.Getppid()
+		cwdPath := fmt.Sprintf("/proc/%d/cwd", ppid)
+		if target, err := os.Readlink(cwdPath); err == nil {
+			wd = target
+			logger.Debug("determined working directory from /proc/ppid/cwd", zap.String("path", wd))
 		}
 	}
 	if wd == "" {
@@ -53,9 +59,7 @@ func (n Node) Ignore(args []string, envs []string) IgnoreType {
 		return IgnoreTypeNone
 	}
 
-	// find package.json, see if already instrumented
-	// whatever is the first package.json that we find, we use
-	// we keep checking up to the root of the file system
+	// check for node_modules/dd-trace folder up the directory tree
 	var lastWD string
 	for curWD := filepath.Clean(wd); len(curWD) > 1; curWD = filepath.Dir(curWD) {
 		// make sure we don't end up in an infinite loop if the curWD is `C:\`
@@ -65,30 +69,20 @@ func (n Node) Ignore(args []string, envs []string) IgnoreType {
 		}
 		lastWD = curWD
 
-		curPkgJson := curWD + string(filepath.Separator) + "package.json"
-		f, err := os.Open(curPkgJson)
-		// this error means the file isn't there, so check parent directory
+		ddTracePath := filepath.Join(curWD, "node_modules", "dd-trace")
+		info, err := os.Stat(ddTracePath)
 		if err != nil {
-			if errors.Is(err, os.ErrNotExist) {
-				logger.Debug("package.json not found", zap.String("path", curPkgJson))
+			if os.IsNotExist(err) {
+				logger.Debug("dd-trace not found", zap.String("path", ddTracePath))
 			} else {
-				logger.Debug("error opening package.json", zap.String("path", curPkgJson), zap.Error(err))
+				logger.Debug("error checking dd-trace path", zap.String("path", ddTracePath), zap.Error(err))
 			}
 			continue
 		}
-		offset, err := reader.Index(f, `"dd-trace"`)
-		if err != nil {
-			logger.Debug("error reading package.json", zap.String("path", curPkgJson), zap.Error(err))
-			_ = f.Close()
-			continue
-		}
-		if offset != -1 {
-			_ = f.Close()
+		if info.IsDir() {
+			logger.Debug("dd-trace found, skipping injection", zap.String("path", ddTracePath))
 			return IgnoreTypeAlreadyInstrumented
 		}
-		// intentionally ignoring error here
-		_ = f.Close()
-		return IgnoreTypeNone
 	}
 
 	return IgnoreTypeNone

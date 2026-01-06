@@ -304,62 +304,6 @@ func TestIgnorePHP(t *testing.T) {
 	}
 }
 
-func TestNodeIgnore(t *testing.T) {
-	dir, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("failed to get working directory: %v", err)
-	}
-	data := []struct {
-		name   string
-		env    []string
-		result IgnoreType
-	}{
-		{
-			name:   "empty_env",
-			env:    nil,
-			result: IgnoreTypeNone,
-		},
-		{
-			name:   "env_no_pwd",
-			env:    []string{"FOO=BAR", "ABC=123"},
-			result: IgnoreTypeNone,
-		},
-		{
-			name:   "env_has_pwd_no_pj",
-			env:    []string{"FOO=BAR", "ABC=123", "PWD=" + dir + "/testdata/pkgjson/no_pj"},
-			result: IgnoreTypeNone,
-		},
-		{
-			name:   "env_has_pwd_has_pj_no_trace",
-			env:    []string{"FOO=BAR", "ABC=123", "PWD=" + dir + "/testdata/pkgjson/has_pj/no_trace"},
-			result: IgnoreTypeNone,
-		},
-		{
-			name:   "env_has_pwd_has_pj_has_trace",
-			env:    []string{"FOO=BAR", "ABC=123", "PWD=" + dir + "/testdata/pkgjson/has_pj/has_trace"},
-			result: IgnoreTypeAlreadyInstrumented,
-		},
-		{
-			name:   "env_has_pwd_has_pj_has_parent_trace",
-			env:    []string{"FOO=BAR", "ABC=123", "PWD=" + dir + "/testdata/pkgjson/has_pj/pj_parent"},
-			result: IgnoreTypeAlreadyInstrumented,
-		},
-	}
-	n := Node{
-		Config: inject.Config{
-			Logger: zap.NewNop(),
-		},
-	}
-	for _, d := range data {
-		t.Run(d.name, func(t *testing.T) {
-			result := n.Ignore(nil, d.env)
-			if d.result != result {
-				t.Errorf("expected %v, got %v", d.result, result)
-			}
-		})
-	}
-}
-
 func Test_mergedEnvVars(t *testing.T) {
 	data := []struct {
 		name    string

@@ -291,3 +291,17 @@ RUN gcc -static -o fake_injector fake_injector.c
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
     )
+
+
+def assert_injection(stderr, new_injection_mode):
+    if new_injection_mode:
+        assert "setting envs using new injection mode" in stderr
+    else:
+        assert "injection configs match!" in stderr
+
+
+def assert_no_injection(stderr, new_injection_mode):
+    if new_injection_mode:
+        assert "setting envs using new injection mode" not in stderr
+    else:
+        assert "injection configs match!" not in stderr
