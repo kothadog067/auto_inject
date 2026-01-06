@@ -13,3 +13,13 @@
     snprintf(msg_buf, sizeof(msg_buf), "test %d: %s", (int)test_idx, msg);                         \
     ASSERT_EQ_MSG(a, b, msg_buf);                                                                  \
   } while (0)
+
+#define GEN_SEMVER_VERSION_VAR(M, m, p) \
+{ \
+        .semver = { \
+         .major = M, \
+         .minor = m, \
+         .patch = p  \
+        }, \
+        .string = #M"."#m"."#p \
+};

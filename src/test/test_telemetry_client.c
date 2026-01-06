@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include <assert.h>
+#include "../lang/python/python.h"
 
 #include "test.h"
 #include "utils.h"
@@ -38,7 +39,7 @@ UTEST_F_SETUP(telemetry_client) {
 UTEST_F_TEARDOWN(telemetry_client) {
   SUPRESS_UNUSED_WARNING();
   unsetenv("DD_EXTERNAL_ENV");
-  set_language(NULL, "");
+  set_language(NULL);
   set_sdk_version("");
 }
 
@@ -47,6 +48,7 @@ UTEST_F(telemetry_client, counter) {
 
   runtime_id_init();
   http_server_run_thread(HTTP_SERVER_PORT);
+  set_language(NULL);
 
   telemetry_client_t client = {0};
   client.http_client = http_client_new("http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
@@ -319,6 +321,12 @@ UTEST_F(telemetry_client, multi) {
   http_client_release(client.http_client);
 }
 
+const version_tuple_t* python_get_version_3_10_0_mock() {
+      static const version_tuple_t python_version_3_10_0 = GEN_SEMVER_VERSION_VAR(3, 10, 0);
+
+  return &python_version_3_10_0;
+}
+
 UTEST_F(telemetry_client, metadata) {
   SUPRESS_UNUSED_WARNING();
 
@@ -329,12 +337,16 @@ UTEST_F(telemetry_client, metadata) {
 
   client.http_client = http_client_new("http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
 
-  language_operations lang_op = {
-    .codename = "python",
+  // , "3.10.0"
+  language_operations const python_operations_mock = {
+    .codename = python_operations.codename,
+    .get_version = python_get_version_3_10_0_mock,
+    .inject = python_operations.inject,
+    .is_match = python_operations.is_match
   };
-
-  set_language(&lang_op, "3.10.0");
+  set_language(&python_operations_mock);
   set_sdk_version("1.2.3-foobar");
+  
 
   telemetry_client_send_metric(&client, (dd_telemetry_client_metric){});
 

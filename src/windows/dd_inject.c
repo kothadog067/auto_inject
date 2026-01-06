@@ -6,6 +6,7 @@
 #include <dd/log.h>
 #include <dd/process.h>
 #include <dd/workload_selection.h>
+#include "install_paths.h"
 
 /**
  * @brief DLL entry point.
@@ -39,8 +40,10 @@ _Must_inspect_result_ _Success_(return != FALSE) BOOL APIENTRY
 
       DD_LOG_DEBUG("main executable path: '%s'", process_main_exec_path());
 
-      // Populate Java workload selection evaluators
-      jvm_populate_evaluators();
+      if (!datadog_path_init(HinstDLL)) {
+        DD_LOG_ERROR("failed to initialize Datadog base path");
+        goto cleanup;
+      }
 
       language_init();
 

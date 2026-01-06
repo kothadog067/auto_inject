@@ -91,7 +91,7 @@ UTEST_F_SETUP(lang_dotnet) {
 
 UTEST_F_TEARDOWN(lang_dotnet) {
   SUPRESS_UNUSED_WARNING();
-  set_language(NULL, NULL);
+  set_language(NULL);
 }
 
 void set_config(log_level level, log_sink sinks);

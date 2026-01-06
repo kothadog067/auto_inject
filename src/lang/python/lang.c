@@ -13,13 +13,17 @@
 #include <dd/languages.h>
 #include <dd/log.h>
 #include <dd/process.h>
+#include <dd/strings.h>
 #include <dd/telemetry.h>
 
+#include "evals.h"
 #include "python.h"
 
 #define ENVS_ARENA_SIZE 65536  // 64KiB
 
 #define ENV_PYTHONPATH "PYTHONPATH"
+
+static version_tuple_t version = {.init = false};
 
 /*
 ----------------------------------
@@ -47,66 +51,55 @@ EXTERN_WEAK const unsigned long Py_Version;
 // "3.0a5+ (py3k:63103M, May 12 2008, 00:53:55) \n[GCC 4.2.3]"
 EXTERN_WEAK const char *Py_GetVersion();
 
+static void python_version_extract() {
+  // we don't expect for the version to change during the injector lifetime
+  version.init = true;
+
+  if (&Py_Version) {
+    // get semver and convert to string
+    version.semver.major = (Py_Version >> MAJOR_POS) & 0xff;
+    version.semver.minor = (Py_Version >> MINOR_POS) & 0xff;
+    version.semver.patch = (Py_Version >> PATCH_POS) & 0xff;
+
+    semver_to_string(version.string, VERSION_STRING_MAX, &version.semver);
+  } else if (Py_GetVersion) {
+    // get string and parse semver
+    if (!strncpy_safer(version.string, Py_GetVersion(), VERSION_STRING_MAX)) {
+      return;
+    }
+    semver_from_string(version.string, &version.semver);
+  }
+}
+
 /**
  * @brief Try to exploit the linker\loader to find a symbol that is
  * 'unique[ish]' to python
  */
-int python_match(void) {
+bool python_match(void) {
   DD_STAGE(PYTHON_MATCH);
 
-  return (&Py_Version || Py_GetVersion) ? 1 : 0;
-}
-
-static inline int Py_Version_to_semver_t(semver_t *python_version_out) {
-  if (!python_match()) {
-    return 0;
-  }
-  python_version_out->major = (Py_Version >> MAJOR_POS) & 0xff;
-  python_version_out->minor = (Py_Version >> MINOR_POS) & 0xff;
-  python_version_out->patch = (Py_Version >> PATCH_POS) & 0xff;
-  return 1;
-}
-
-static inline int Py_GetVersion_to_semver_t(semver_t *python_version_out) {
-  if (!python_match()) {
-    return 0;
-  }
-  char *python_version_ptr = strdup(Py_GetVersion());
-
-  int res = semver_from_string(python_version_ptr, python_version_out);
-  free(python_version_ptr);
-  return res;
-}
-
-int python_get_version(semver_t *python_version_out) {
-  if (&Py_Version) {
-    return Py_Version_to_semver_t(python_version_out);
+  if (&Py_Version || Py_GetVersion) {
+    python_version_extract();
+    return true;
   }
 
-  if (Py_GetVersion) {
-    return Py_GetVersion_to_semver_t(python_version_out);
-  }
-
-  return 0;
+  return false;
 }
 
-int python_get_version_string(char *out, size_t out_max_len) {
+const version_tuple_t *python_get_version(void) {
   DD_STAGE(PYTHON_GET_VERSION_STRING);
 
-  semver_t python_version;
-
-  if (out_max_len < 1 || !out || !python_get_version(&python_version)) {
-    return 0;
+  if (!version.init) {
+    python_version_extract();
   }
 
-  return semver_to_string(out, out_max_len, &python_version);
+  return &version;
 }
 
-bool python_inject_ignore() {
-  semver_t *semver = language_version_semver();
+bool python_inject_ignore(const semver_t *semver) {
   if (!semver) {
-    DD_LOG_ERROR("failed to parse Python version");
-    return true;
+    DD_LOG_ERROR("Python version is not ready!");
+    return false;
   }
 
   if (semver->major < 3 || (semver->major == 3 && semver->minor < 7)) {
@@ -153,7 +146,7 @@ void python_inject() {
   env_t *envs = NULL;
 
   // Python specific ignore rules
-  if (python_inject_ignore()) {
+  if (python_inject_ignore(&version.semver)) {
     goto python_inject_end;  // Until we get rid of it, we must always call the go processor
   }
 
@@ -177,8 +170,7 @@ python_inject_end:
 
 language_operations const python_operations = {
     .codename = "python",
-    .get_version_semver = python_get_version,
-    .get_version_string = python_get_version_string,
+    .get_version = python_get_version,
     .is_match = python_match,
     .inject = python_inject,
     .update_workload_selection = python_populate_evaluators
