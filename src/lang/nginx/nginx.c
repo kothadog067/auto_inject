@@ -1,29 +1,35 @@
 #define _GNU_SOURCE
 
 #include "nginx.h"
+#include "nginx_args.h"
+#include "version.h"
 
 #include <dd/log.h>
 #include <dd/process.h>
 #include <dd/telemetry.h>
+#include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 
 EXTERN_WEAK void ngx_master_process_cycle(void);
 
-int nginx_get_version_string(char *, size_t) {
-  // TODO: read binary and search for `nginx/X.Y.Z`
-  return 0;
-  /*const char *path = process_main_exec_path();
-  FILE *file = fopen(path, "rb");
-  if (file == NULL) {
-    return 1;
-  }
+static version_tuple_t version = {.init = false};
 
-  fclose(file);
-  return 0;*/
+const version_tuple_t *nginx_get_version(void) {
+  if (!version.init) {
+    nginx_version_extraction(&version);
+  }
+  return (const version_tuple_t *)&version;
 }
 
-int nginx_match(void) {
-  return ngx_master_process_cycle != NULL ? 1 : 0;
+bool nginx_match(void) {
+  if (!ngx_master_process_cycle) {
+    return false;
+  }
+
+  nginx_version_extraction(&version);
+  DD_LOG_DEBUG("finished nginx version extraction");
+  return true;
 }
 
 bool execv_with_module(const char *nginx_module) {
@@ -39,17 +45,12 @@ bool execv_with_module(const char *nginx_module) {
     return false;
   }
 
-  char buffer[PATH_MAX];
-  snprintf(buffer, sizeof(buffer), "load_module %s;", nginx_module);
-
-  char **new_args = calloc((size_t)args->argc + 2, sizeof(char *));
-  // Copy original argv contents to new argv
-  for (int i = 0; i < args->argc; ++i) {
-    new_args[i] = args->argv[i];
+  int new_argc = 0;
+  char **new_args = nginx_build_args_with_module(args, nginx_module, &new_argc);
+  if (!new_args) {
+    DD_LOG_ERROR("failed to build args with module");
+    return false;
   }
-  new_args[args->argc] = (char *)"-g";
-  new_args[args->argc + 1] = buffer;
-  new_args[args->argc + 2] = NULL;
 
   setenv(DD_FORCE_EXECV_ENVAR, pid, 1);
 
@@ -59,6 +60,27 @@ bool execv_with_module(const char *nginx_module) {
   // If execv returns, there was an error
   DD_LOG_ERROR("cannot re-exec, returned from execv");
   TELEMETRY_INCR("inject.error", "reason:execv_self_execv");
+
+  // Clean up (though we shouldn't reach here if execv succeeds)
+  // Note: We only need to free the malloced strings and the array itself
+  // The original argv pointers should not be freed
+  for (int i = 0; i < new_argc; ++i) {
+    if (new_args[i]) {
+      // Only free if it's not from original args and contains our directive
+      bool is_original = false;
+      for (int j = 0; j < args->argc; ++j) {
+        if (new_args[i] == args->argv[j]) {
+          is_original = true;
+          break;
+        }
+      }
+      if (!is_original && strstr(new_args[i], "load_module") != NULL) {
+        free(new_args[i]);
+      }
+    }
+  }
+  free(new_args);
+
   return false;
 }
 
@@ -72,9 +94,7 @@ void nginx_inject(void) {
   // TODO: Reuse the buffer.
   const char module_name[] = "ngx_http_datadog_module.so";
   char module_path[sizeof(package_path) + sizeof(module_name)] = {0};
-  snprintf(
-      module_path, sizeof(module_path) + sizeof(module_name), "%s/%s", package_path, module_name
-  );
+  snprintf(module_path, sizeof(module_path), "%s/%s", package_path, module_name);
   if (access(module_path, F_OK) == -1) {
     DD_LOG_ERROR("module not found in %s", module_path);
     return;
@@ -85,7 +105,7 @@ void nginx_inject(void) {
 
 const language_operations nginx_operations = {
     .codename = "nginx",
-    .get_version_string = nginx_get_version_string,
+    .get_version = nginx_get_version,
     .is_match = nginx_match,
     .inject = nginx_inject,
 };
