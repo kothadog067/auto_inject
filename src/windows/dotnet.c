@@ -1,12 +1,16 @@
 #include <windows.h>
 
-#include <dd/log.h>
-#include <dd/strings.h>
-
 #include "dotnet.h"
-#include "languages.h"
+
+#include <dd/languages.h>
+#include <dd/log.h>
+#include <dd/process.h>
+#include <dd/strings.h>
+#include <dd/telemetry.h>
 
 #define CORECLR_PROFILER_GUID "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}"
+
+static version_tuple_t version = {.init = false};
 
 bool instrument_dotnet() {
   DD_LOG_INFO("Instrumenting .NET");
@@ -16,7 +20,7 @@ bool instrument_dotnet() {
   char profilerPath64[MAX_PATH] = {0};
 
   // Get the .NET tracer home directory
-  if (!language_package_path(package_path, "dotnet", "version")) {
+  if (!language_package_path(package_path, "dotnet", "version", NULL)) {
     DD_LOG_ERROR("Failed to get .NET tracer home directory");
     return false;
   }
@@ -92,3 +96,46 @@ bool instrument_dotnet() {
 
   return true;
 }
+
+bool dotnet_match() {
+  const char *exec_name = process_exe();
+  if (!exec_name || exec_name[0] == '\0') {
+    DD_LOG_DEBUG("Could not determine process executable name");
+    return false;
+  }
+
+  bool res = _stricmp(exec_name, "w3wp.exe") == 0 || _stricmp(exec_name, "iisexpress.exe") == 0;
+  if (!res) {
+    DD_LOG_DEBUG("Not running in IIS, skipping .NET instrumentation");
+    return false;
+  }
+
+  version.init = true;
+
+  return res;
+}
+
+void dotnet_version_extraction(version_tuple_t *ver) {
+  // TODO: implement
+  ver->init = true;
+}
+
+const version_tuple_t *dotnet_get_version(void) {
+  if (!version.init) {
+    dotnet_version_extraction(&version);
+  }
+  return (const version_tuple_t *)&version;
+}
+
+void dotnet_inject() {
+  if (instrument_dotnet()) {
+    TELEMETRY_INCR("inject.success");
+  }
+}
+
+language_operations const dotnet_operations = {
+    .codename = "dotnet",
+    .get_version = dotnet_get_version,
+    .is_match = dotnet_match,
+    .inject = dotnet_inject,
+};

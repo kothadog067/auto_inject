@@ -6,6 +6,15 @@ set(CMAKE_C_STANDARD 17)
 # Enforce static CRT
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
+# Include dependencies after setting compiler/linker options
+set(OLD_CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
+
+include(cmake/DDPolicyEngine.cmake)
+include(cmake/Curl.cmake)
+include(cmake/Mjson.cmake)
+
+set(CMAKE_C_FLAGS ${OLD_CMAKE_C_FLAGS})
+
 project(
   dd-inject
   VERSION 0.0.1
@@ -14,56 +23,127 @@ project(
 )
 
 option(DD_INJECT_BUILD_TOOLS "Enable building tools" ${PROJECT_IS_TOP_LEVEL})
+option(DD_INJECT_BUILD_TEST "Enable building tests" ${PROJECT_IS_TOP_LEVEL})
+
+set(INJECT_VERSION ${INJECT_VERSION})
+if(NOT INJECT_VERSION)
+  set(INJECT_VERSION "unknown")
+endif()
+
+message(STATUS "INJECT_VERSION: ${INJECT_VERSION}")
 
 if(DD_INJECT_BUILD_TOOLS)
   add_subdirectory(tools/injector)
 endif()
 
-add_library(dd-inject SHARED)
-add_library(dd-inject::lib ALIAS dd-inject)
+# ============================================================================
+# dd-inject.obj
+# ============================================================================
 
-target_compile_definitions(dd-inject
-  PRIVATE
-    LOG_SYSLOG_IDENT="dd_inject"
-)
+add_library(dd-inject.obj OBJECT)
+add_library(dd-inject::obj ALIAS dd-inject.obj)
 
-target_compile_features(dd-inject
+target_compile_features(dd-inject.obj
   PUBLIC
     c_std_17
 )
 
-target_sources(dd-inject
+target_compile_definitions(dd-inject.obj
   PRIVATE
-    dd_inject.def
+    LOG_SYSLOG_IDENT="dd_inject"
+    INJECT_VERSION="${INJECT_VERSION}"
+  PUBLIC
+    CURL_STATICLIB
+)
+
+target_sources(dd-inject.obj
+  PRIVATE
     dd_inject.c
     dotnet.c
+    install_paths.c
     java.c
+    python.c
     languages.c
     platform.c
+    process.c
     strings.c
     crashtracker.c
+    arg_parsing.c
+    runtime_id.c
+    telemetry.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../configuration.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../log_types.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../strings.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../crashtracker.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../http_client.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../languages.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../telemetry_client.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../workload_selection.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../workload_selection_actions.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../workload_selection_eval_ctx.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../workload_selection_debug_eval.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../workload_selection_process.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/workload_selection_paths.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../lang/jvm/cmdline.c
 )
 
-target_include_directories(dd-inject
+target_include_directories(dd-inject.obj
   PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../include
+    ${CMAKE_CURRENT_SOURCE_DIR}/../lang
+)
+
+target_link_libraries(dd-inject.obj
+  PRIVATE
+    mjson::lib
+    CURL::libcurl
+    dd-policy-engine::static-lib
 )
 
 if (MSVC)
-  target_compile_options(dd-inject
+  target_compile_options(dd-inject.obj
     PRIVATE
       # Enable the conformant preprocessor. Required for `__VA_FORMAT`.
       /Zc:preprocessor
   )
 endif()
 
+# ============================================================================
+# dd-inject
+# ============================================================================
+
+add_library(dd-inject SHARED)
+add_library(dd-inject::lib ALIAS dd-inject)
+
+target_compile_features(dd-inject
+  PUBLIC
+    c_std_17
+)
+
+target_link_libraries(dd-inject
+  PRIVATE
+    dd-inject::obj
+    delayimp
+)
+
+target_link_options(dd-inject
+  PRIVATE
+    /DELAYLOAD:bcrypt.dll
+    /DELAYLOAD:ws2_32.dll
+)
+
+# Set the output name based on the target architecture
+if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+  set(DD_INJECT_ARCH "x64")
+elseif(CMAKE_SIZEOF_VOID_P EQUAL 4)
+  set(DD_INJECT_ARCH "x86")
+else()
+  message(FATAL_ERROR "Unsupported architecture")
+endif()
+
 set_target_properties(dd-inject
   PROPERTIES
-    OUTPUT_NAME "ddinjector_x64"
+    OUTPUT_NAME "ddinjector_${DD_INJECT_ARCH}"
 )
 
 install(
@@ -72,3 +152,52 @@ install(
     DESTINATION ${CMAKE_INSTALL_LIBDIR}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
+
+# ============================================================================
+# dd-inject.unit-test
+# ============================================================================
+
+if (DD_INJECT_BUILD_TEST)
+  # Include PCRE2 only for tests
+  set(OLD_CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
+  include(cmake/PCRE2.cmake)
+  set(CMAKE_C_FLAGS ${OLD_CMAKE_C_FLAGS})
+
+  add_executable(dd-inject.unit-test)
+
+  target_sources(dd-inject.unit-test
+    PRIVATE
+      ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_main.c
+      ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_config.c
+      ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_configuration.c
+      ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_java_eval.c
+      ${CMAKE_CURRENT_SOURCE_DIR}/../test/windows/test_arg_parsing.c
+      ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_telemetry_client.c
+      ${CMAKE_CURRENT_SOURCE_DIR}/../test/utils/expect_strmatch.c
+      ${CMAKE_CURRENT_SOURCE_DIR}/../test/utils/http_server_windows.c
+      ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_workload_selection.c
+  )
+
+  target_include_directories(dd-inject.unit-test
+    PRIVATE
+      ${CMAKE_CURRENT_SOURCE_DIR}/..
+      ${CMAKE_CURRENT_SOURCE_DIR}/../test
+      ${CMAKE_CURRENT_SOURCE_DIR}/../include
+  )
+
+  target_compile_definitions(dd-inject.unit-test
+    PRIVATE
+      USE_PCRE2
+      PCRE2_CODE_UNIT_WIDTH=8
+      PCRE2_STATIC
+  )
+
+  target_link_libraries(dd-inject.unit-test
+    PRIVATE
+      dd-inject::obj
+      dd-policy-engine::static-lib
+      pcre2-8-static
+      ws2_32
+      shell32
+  )
+endif()

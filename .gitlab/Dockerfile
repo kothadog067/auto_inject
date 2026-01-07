@@ -3,22 +3,24 @@
 #----------------------------------------------------#
 
 # https://alpinelinux.org/downloads/
-FROM alpine:3.22.2
+FROM alpine:3.23.0
 
 # https://go.dev/dl/
-ARG GO_VER="1.25.3"
+ARG GO_VER="1.25.5"
 # https://curl.se/download.html
-ARG LIBCURL_VER="8.16.0"
+ARG LIBCURL_VER="8.17.0"
 # https://github.com/cesanta/mjson/releases
 ARG LIBMJSON_VER="1.2.7"
 # https://github.com/DataDog/dd-policy-engine
-ARG DD_POLICIES_VER=v0.0.1-release-test
+ARG DD_POLICIES_VER=v0.1.3
 
 #----------------------------------------------------#
 
 RUN apk update && apk add musl-dev gcc make python3 patchelf bash clang18-extra-tools ruff perl \
 	# AddressSanitizer (ASan) dependencies
-	llvm clang lld compiler-rt llvm-libunwind
+	llvm clang lld compiler-rt llvm-libunwind \
+	# PCRE2 for regex matching in tests
+	pcre2-dev
 
 # for some reason clang-format installation dir is not included in PATH
 ENV PATH="$PATH:/usr/lib/llvm18/bin/"

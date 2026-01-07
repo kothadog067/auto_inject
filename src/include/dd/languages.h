@@ -7,11 +7,11 @@
 #include <dd/version.h>
 
 typedef struct language_operations {
-  int (*is_match)();
-  int (*get_version_semver)(semver_t *);
-  // get_version_string must copy the version string into the char* of size size_t
-  int (*get_version_string)(char *out, size_t out_len);
+  bool (*is_match)();
+  const version_tuple_t *(*get_version)();
   void (*inject)();
+
+  int (*update_workload_selection)();
 
   const char *codename;  // Static string containing the language name: "jvm",
                          // "php", "nodejs", "dotnet", "python"
@@ -21,7 +21,7 @@ void language_init();
 const language_operations *language_detected();
 const char *language_name();
 const char *language_version();
-semver_t *language_version_semver();
+const semver_t *language_version_semver();
 const char *language_sdk_version();
 
 /**

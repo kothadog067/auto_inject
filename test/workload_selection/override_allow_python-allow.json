@@ -1,0 +1,25 @@
+{
+  "policies": [
+    {
+      "description": "Allow /opt/datadog/<something> override",
+      "rules": {
+        "node_type": "EvaluatorNode",
+        "node": {
+          "description": "allow /opt/datadog/python-allow",
+          "eval_type": "StrEvaluator",
+          "eval": {
+            "id": "PROCESS_EXE",
+            "cmp": "CMP_EXACT",
+            "value": "python-allow"
+          }
+        }
+      },
+      "actions": [
+        {
+          "action": "INJECT_ALLOW",
+          "description": "Override deny policy for /opt/datadog/python-allow"
+        }
+      ]
+    }
+  ]
+}

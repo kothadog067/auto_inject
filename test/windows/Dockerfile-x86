@@ -1,0 +1,22 @@
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+
+COPY apps apps
+
+# Install ddog packages
+RUN & datadog-installer install "oci://install.datadoghq.com/apm-library-java-package:latest"
+
+# Zulu is the only JDK provider that _still_ ship 32bits exes.
+ADD --checksum=sha256:fff091bee139f82941dac74980fb970583a35b6eda21f2413de9ede72cfc0699 https://cdn.azul.com/zulu/bin/zulu9.0.7.1-ca-jdk9.0.7-win_i686.zip zulu9.zip
+RUN Expand-Archive -Path zulu9.zip -DestinationPath C:\\bin
+
+RUN [Environment]::SetEnvironmentVariable(\"JAVA_HOME\", \"C:\bin\zulu9.0.7.1-jdk9.0.7-win_i686\", \"Machine\")
+RUN [Environment]::SetEnvironmentVariable(\"PATH\", \"${env:PATH};${env:JAVA_HOME}\bin\", \"Machine\")
+
+# Symlinks
+RUN New-item -Itemtype SymbolicLink -Value C:\Windows\SysWOW64\cmd.exe -path C:\apps\cmd.exe
+
+# Build sample apps
+RUN cd C:\\apps\\java; javac HelloWorld.java
+RUN cd C:\\apps\\java; javac kafka\\tools\\FakeClass.java
+

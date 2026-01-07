@@ -21,6 +21,7 @@ import (
 	"github.com/datadog/preload_go/metadata"
 	"github.com/datadog/preload_go/processor"
 	"github.com/datadog/preload_go/telemetry"
+	"github.com/datadog/preload_go/telemetry/message"
 	"github.com/datadog/preload_go/telemetry/series"
 )
 
@@ -33,6 +34,8 @@ func (ttc *TestTelemetryClient) Incr(ti telemetry.Meta, series ...telemetry.Seri
 	ttc.Ti = ti
 	ttc.Series = append(ttc.Series, series...)
 }
+
+func (ttc *TestTelemetryClient) Log(ti telemetry.Meta, log *message.Log) {}
 
 func (ttc *TestTelemetryClient) Flush(ctx context.Context) error { return nil }
 

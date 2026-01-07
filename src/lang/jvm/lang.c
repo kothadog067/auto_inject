@@ -1,9 +1,15 @@
 #define _GNU_SOURCE
+#include <ctype.h>
+#include <link.h>
+#include "cmdline.h"
+
 #include "jvm.h"
+#include "version.h"
 
 #include <dd/arena_str.h>
 #include <dd/crashtracker.h>
 #include <dd/log.h>
+#include <dd/platform.h>
 #include <dd/process.h>
 #include <dd/telemetry.h>
 
@@ -15,6 +21,7 @@
 // This should be available in all OpenJDK/OracleJDK derived jvms
 EXTERN_WEAK int JLI_Launch();
 extern char **environ;
+static version_tuple_t version = {.init = false};
 
 const char *ignore_args[] = {
     "-version",
@@ -27,20 +34,23 @@ const char *tool_option_envs[] = {
     "JAVA_OPTIONS",      "CATALINA_OPTS", "JDPA_OPTS",
 };
 
-int jvm_match() {
+bool jvm_match() {
   DD_STAGE(JVM_MATCH);
 
-  return JLI_Launch ? 1 : 0;
+  if (!JLI_Launch) {
+    return false;
+  }
+
+  jvm_version_extraction(&version);
+  DD_LOG_DEBUG("finished version extraction");
+  return true;
 }
 
-int jvm_get_version(UNUSED semver_t *jvm_version_out) {
-  return jvm_match();
-}
-
-int jvm_get_version_string(UNUSED char *out, UNUSED size_t out_max_len) {
-  DD_STAGE(JVM_GET_VERSION_STRING);
-
-  return jvm_match();
+const version_tuple_t *jvm_get_version(void) {
+  if (!version.init) {
+    jvm_version_extraction(&version);
+  }
+  return (const version_tuple_t *)&version;
 }
 
 bool is_ignore_arg(const char *arg) {
@@ -194,8 +204,8 @@ jvm_inject_end:
 
 language_operations const jvm_operations = {
     .codename = "jvm",
-    .get_version_semver = jvm_get_version,
-    .get_version_string = jvm_get_version_string,
+    .get_version = jvm_get_version,
     .is_match = jvm_match,
     .inject = jvm_inject,
+    .update_workload_selection = jvm_populate_evaluators
 };

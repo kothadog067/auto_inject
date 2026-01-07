@@ -13,12 +13,18 @@
     },
     {
       "hidden": true,
-      "name": "xwin-base-x86_64",
-      "generator": "Ninja",
-      "toolchainFile": "..\\cmake\\toolchain-x86_64-pc-windows-msvc.cmake",
+      "name": "clang-xwin-x86_64",
+      "toolchainFile": "${sourceDir}/cmake/toolchain-x86_64-pc-windows-msvc.cmake",
       "cacheVariables": {
-        "XWIN_ROOT": "TBD",
-        "TOOLCHAIN_ROOT": "TBD"
+        "XWIN_ROOT": "$env{XWIN_ROOT}",
+        "TOOLCHAIN_ROOT": "$env{TOOLCHAIN_ROOT}/bin"
+      }
+    },
+    {
+      "name": "clang-xwin",
+      "inherits": "clang-xwin-x86_64",
+      "environment": {
+        "ADDITIONAL_C_FLAGS": "-Wnonportable-system-include-path"
       }
     },
     {
@@ -34,7 +40,7 @@
         "CMAKE_COMPILE_WARNING_AS_ERROR": "ON"
       },
       "environment": {
-        "ADDITIONAL_C_FLAGS": "/fsanitize=address"
+        "ADDITIONAL_C_FLAGS": "/fsanitize=address /Zi"
       }
     },
     {

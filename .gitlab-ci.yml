@@ -13,6 +13,7 @@ variables:
 stages:
   - ci-image
   - build
+  - sign
   - shared-pipeline
 
 build-ci-image:
@@ -61,7 +62,7 @@ build-windows-ci-image:
   script:
     - $hash = Get-FileHash ".gitlab/Dockerfile.windows" -Algorithm SHA256 | Select-Object -ExpandProperty Hash
     - $imageTag = "$env:CI_DOCKER_IMAGE_BASE/windows-amd64:$hash"
-    - Out-File -FilePath "docker.env" -InputObject "DOCKER_BUILD_IMAGE=$imageTag" -Encoding UTF8 -Append
+    - Out-File -FilePath "docker.env" -InputObject "DOCKER_WINDOWS_BUILD_IMAGE=$imageTag" -Encoding UTF8 -Append
     - $rc = (powershell -Command "docker manifest inspect $imageTag | Out-Null;echo `$LastExitCode;exit 0")
     - if ($rc -eq 0) { exit 0 }
     - docker build --tag $imageTag --file ".gitlab/Dockerfile.windows" .gitlab
@@ -124,7 +125,7 @@ build-telemetry-forwarder-windows:
       - telemetry_forwarder.exe
 
 build-library-windows:
-  needs: [build-windows-ci-image]
+  needs: [calculate-version, build-windows-ci-image]
   stage: build
   tags: ["windows-v2:2022"]
   parallel:
@@ -135,17 +136,21 @@ build-library-windows:
     - powershell -Command "Remove-Item -Recurse -Force dist-${ARCH} | Out-Null; exit 0"
     - powershell -Command "Remove-Item -Recurse -Force build | Out-Null; exit 0"
     - |
+      $version = (Get-Content version -Raw).Trim()
+      Write-Host "Building version: $version"
+      $cmakeCmd = 'cmake -B build --preset msvc-release "-DINJECT_VERSION=' + $version + '" src/windows'
+      Write-Host "CMake command: $cmakeCmd"
       $params = @{
           Arch = $ARCH
-          Image = $DOCKER_BUILD_IMAGE
+          Image = $DOCKER_WINDOWS_BUILD_IMAGE
           Cmd = @(
-            "cmake -B build --preset msvc-release src/windows",
+            $cmakeCmd,
             "cmake --build build -j",
             "cmake --install build --prefix=dist-${ARCH} --config Release"
           )
         }
     - .\.gitlab\RunInDocker.ps1 @params
-    - if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; 
+    - if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE };
   artifacts:
     paths:
       - dist-${ARCH}
@@ -153,7 +158,7 @@ build-library-windows:
 package-oci:
   needs:
     - build-library
-    - build-library-windows
+    - windows-sign
     - calculate-version
 
 # Override the one pipeline job to change the Dockerfile & build tag
@@ -172,7 +177,7 @@ requirements_json_test:
     - when: never
 
 integration-test:
-  image: $DOCKER_REGISTRY/docker:24.0.5
+  image: $DOCKER_REGISTRY/docker:27.3.1
   stage: build
   parallel:
     matrix:
@@ -190,8 +195,47 @@ integration-test:
     - apt update 1> /dev/null && apt install -y python3 python3-pip python3-venv 1> /dev/null
     - python3 -m venv venv && source venv/bin/activate
     - python3 -m pip install -r requirements.txt 1> /dev/null
-    - make integration_test
+    - ARGS=test make integration_test
+
+windows-integration-test:
+  needs: [build-windows-ci-image, build-library-windows]
+  stage: build
+  tags: ["windows-v2:2022"]
+  parallel:
+    matrix:
+      - ARCH: x64
+      - ARCH: x86
+  id_tokens:
+    CI_IDENTITY_GITLAB_JWT:
+      aud: https://vault.us1.ddbuild.io
+  variables:
+    TEST_IMAGE_TAG: test-windows-amd64
+    CI_IDENTITY_ROLE_NAME_OVERRIDE: windows-ci-tmp-gitlab-id-token-auto_inject-all-refs
+  script:
+    - docker build --build-arg BASE_IMAGE=$env:DOCKER_WINDOWS_BUILD_IMAGE --tag $env:TEST_IMAGE_TAG --file "test/windows/Dockerfile-${ARCH}" test/windows/
+    - |
+      $testParams = @{
+        Arch = $ARCH
+        Image = $TEST_IMAGE_TAG
+        Cmd = @(
+          "pip install -r requirements-windows.txt",
+          "pytest test\windows --arch $ARCH --confcutdir=test\windows --dll-path C:\workspace\dist-${ARCH}\bin\ddinjector_${ARCH}.dll --detour-injector C:\workspace\dist-${ARCH}\bin\runWithDll.exe"
+        )
+      }
+    - .\.gitlab\RunInDocker.ps1 @testParams
+    - if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 configure_system_tests:
   variables:
     SYSTEM_TESTS_SCENARIOS_GROUPS: "onboarding,docker-ssi,lib-injection"
+
+windows-sign:
+  stage: sign
+  tags: ["windows-v2:2022"]
+  needs: ["build-library-windows", "build-telemetry-forwarder-windows"]
+  script:
+    - docker run --rm -v "$(Get-Location):c:\mnt" registry.ddbuild.io/windows-code-signer/ltsc2022:v0.3.3 c:\mnt\.gitlab\sign-stage.bat
+  artifacts:
+    paths:
+      - dist-signed-x64
+      - dist-signed-x86

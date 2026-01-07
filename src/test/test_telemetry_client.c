@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include <assert.h>
+#include "../lang/python/python.h"
 
 #include "test.h"
 #include "utils.h"
@@ -13,8 +14,6 @@
 #include "dd/telemetry.h"
 #include "dd/version.h"
 
-#include "../lang/python/python.h"
-
 #include "utils/expect_strmatch.h"
 #include "utils/http_server.h"
 
@@ -22,6 +21,12 @@
 
 #define STRINGIFY(x) #x
 #define TOSTRING(x) STRINGIFY(x)
+
+#ifdef _WIN32
+  #define TEST_OS_NAME "Windows"
+#else
+  #define TEST_OS_NAME "Alpine Linux"
+#endif
 
 struct telemetry_client {
   char c;
@@ -34,6 +39,8 @@ UTEST_F_SETUP(telemetry_client) {
 UTEST_F_TEARDOWN(telemetry_client) {
   SUPRESS_UNUSED_WARNING();
   unsetenv("DD_EXTERNAL_ENV");
+  set_language(NULL);
+  set_sdk_version("");
 }
 
 UTEST_F(telemetry_client, counter) {
@@ -41,6 +48,7 @@ UTEST_F(telemetry_client, counter) {
 
   runtime_id_init();
   http_server_run_thread(HTTP_SERVER_PORT);
+  set_language(NULL);
 
   telemetry_client_t client = {0};
   client.http_client = http_client_new("http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
@@ -101,8 +109,8 @@ UTEST_F(telemetry_client, counter) {
         "        \"kernel_name\": \"%s\",\n"
         "        \"kernel_release\": \"%s\",\n"
         "        \"kernel_version\": \"%s\",\n"
-        "        \"os\": \"Alpine Linux\",\n"
-        "        \"os_version\": \"3.%s\"\n"
+        "        \"os\": \"" TEST_OS_NAME "\",\n"
+        "        \"os_version\": \"%s\"\n"
         "    }\n"
         "}\n";
 
@@ -175,8 +183,8 @@ UTEST_F(telemetry_client, distribution) {
         "        \"kernel_name\": \"%s\",\n"
         "        \"kernel_release\": \"%s\",\n"
         "        \"kernel_version\": \"%s\",\n"
-        "        \"os\": \"Alpine Linux\",\n"
-        "        \"os_version\": \"3.%s\"\n"
+        "        \"os\": \"" TEST_OS_NAME "\",\n"
+        "        \"os_version\": \"%s\"\n"
         "    }\n"
         "}\n";
 
@@ -304,13 +312,19 @@ UTEST_F(telemetry_client, multi) {
         "        \"kernel_name\": \"%s\",\n"
         "        \"kernel_release\": \"%s\",\n"
         "        \"kernel_version\": \"%s\",\n"
-        "        \"os\": \"Alpine Linux\",\n"
-        "        \"os_version\": \"3.%s\"\n"
+        "        \"os\": \"" TEST_OS_NAME "\",\n"
+        "        \"os_version\": \"%s\"\n"
         "    }\n"
         "}\n";
 
   EXPECT_STRMATCH(expected_format, http_server_get_last_request());
   http_client_release(client.http_client);
+}
+
+const version_tuple_t* python_get_version_3_10_0_mock() {
+      static const version_tuple_t python_version_3_10_0 = GEN_SEMVER_VERSION_VAR(3, 10, 0);
+
+  return &python_version_3_10_0;
 }
 
 UTEST_F(telemetry_client, metadata) {
@@ -323,8 +337,16 @@ UTEST_F(telemetry_client, metadata) {
 
   client.http_client = http_client_new("http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
 
-  set_language(&python_operations, "3.10.0");
+  // , "3.10.0"
+  language_operations const python_operations_mock = {
+    .codename = python_operations.codename,
+    .get_version = python_get_version_3_10_0_mock,
+    .inject = python_operations.inject,
+    .is_match = python_operations.is_match
+  };
+  set_language(&python_operations_mock);
   set_sdk_version("1.2.3-foobar");
+  
 
   telemetry_client_send_metric(&client, (dd_telemetry_client_metric){});
 
@@ -370,8 +392,8 @@ UTEST_F(telemetry_client, metadata) {
         "        \"kernel_name\": \"%s\",\n"
         "        \"kernel_release\": \"%s\",\n"
         "        \"kernel_version\": \"%s\",\n"
-        "        \"os\": \"Alpine Linux\",\n"
-        "        \"os_version\": \"3.%s\"\n"
+        "        \"os\": \"" TEST_OS_NAME "\",\n"
+        "        \"os_version\": \"%s\"\n"
         "    }\n"
         "}\n";
 

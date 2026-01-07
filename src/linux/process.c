@@ -1,20 +1,20 @@
 #define _GNU_SOURCE
+#include <libgen.h>
 #include <limits.h>
+#include <stdio.h>
+#include <unistd.h>
 
 #include <dd/crashtracker.h>
+#include <dd/inject.h>
 #include <dd/log.h>
 #include <dd/proc_pid_maps.h>
 #include <dd/process.h>
-#include "process.h"
+#include <dd/telemetry.h>
+#include <dd/workload_selection.h>
+
+#include "../process.h"
 
 #define PROC_FS_EXE "/proc/self/exe"
-
-typedef enum {
-  PROCESS_ARGS_UNINITIALIZED = -1,
-  PROCESS_ARGS_ERROR = -2,
-} process_args_result_t;
-
-char main_exec_path[PATH_MAX];
 
 // environ is a pointer to the process's environment.
 extern char **environ;
@@ -27,30 +27,63 @@ static char **environ_bkp;
 
 static args_t process_args = {.argc = PROCESS_ARGS_UNINITIALIZED, .argv = NULL};
 
-static result process_populate_main_exec_path() {
+char main_exec_path[PATH_MAX];  // main executable path, e.g. "/usr/bin/myapp"
+char *main_exec = NULL;         // main executable name, e.g. "myapp"
+
+result read_args(args_t *args, void **end_of_argv, int argc_max);
+
+static bool populate_main_exec_path() {
+  DD_STAGE(PROCESS_POPULATE_MAIN_EXEC_PATH);
+  if (main_exec_path[0]) {
+    return true;
+  }
+
   // Read the executable path
   ssize_t len = readlink(PROC_FS_EXE, main_exec_path, sizeof(main_exec_path) - 1);
   if (len == -1) {
-    result err = error_from_errno();
     // TODO: implement a solution that does not rely solely on procfs (as it might be
     // inaccessible/absent)
     DD_LOG_ERROR("could not read " PROC_FS_EXE);
-    return err;
-  } else if (len == 0) {
-    return error_msg("the path of the current executable is of length zero");
+    TELEMETRY_INCR("inject.anomaly", "reason:failed_to_read_proc_fs_exe");
+    return false;
   }
+
   main_exec_path[len] = '\0';
-  return result_ok;
+
+  main_exec = strrchr(main_exec_path, '/');
+  main_exec = main_exec ? main_exec + 1 : main_exec_path;
+
+  return true;
 }
 
-void process_init() {
-  DD_STAGE(PROCESS_INIT);
-
-  environ_bkp = environ;
-  process_populate_main_exec_path();
+const char *process_exe_path() {
+  populate_main_exec_path();
+  return main_exec_path;
 }
 
-char *process_main_exec_path() {
+const char *process_exe() {
+  populate_main_exec_path();
+  return main_exec;
+}
+
+args_t *process_get_args(void) {
+  if (process_args.argc <= 0) {
+    return NULL;
+  }
+
+  return &process_args;
+}
+
+static void update_policies() {
+  DD_STAGE(PROCESS_UPDATE_POLICIES);
+
+  wls_set_process_exe(process_exe());
+  wls_set_process_exe_full_path(process_exe_path());
+  // the value is ignored, but we need to set it to ensure the evaluator is registered
+  wls_set_process_argv("");
+}
+
+char *process_main_exec_path(void) {
   return main_exec_path;
 }
 
@@ -58,11 +91,10 @@ void set_process_args(args_t args) {
   process_args = args;
 }
 
-args_t *process_get_args() {
-  if (process_args.argc == PROCESS_ARGS_ERROR) {
-    return NULL;
-  } else if (process_args.argc != PROCESS_ARGS_UNINITIALIZED) {
-    return &process_args;
+void extract_argv_argc() {
+  DD_STAGE(PROCESS_EXTRACT_ARGV_ARGC);
+  if (process_args.argc != PROCESS_ARGS_UNINITIALIZED) {
+    return;
   }
 
   /**
@@ -94,15 +126,14 @@ args_t *process_get_args() {
   // because the specs requires that ARG_MAX is smaller than 1/4 of the stack size
   if (argc_max_res == -1) {
     process_args.argc = PROCESS_ARGS_ERROR;
-    return NULL;
+    TELEMETRY_INCR("inject.anomaly", "reason:failed_to_determine_argc_max");
+    return;
   }
 
   if (!is_ok(read_args(&process_args, search_ptr, (int)argc_max_res))) {
     process_args.argc = PROCESS_ARGS_ERROR;
-    return NULL;
+    DD_LOG_DEBUG("failed to read_args");
   }
-
-  return &process_args;
 }
 
 __attribute__((no_sanitize("address"))) result
@@ -167,4 +198,44 @@ bool is_environ_original_envp(void) {
     return (uintptr_t)environ_bkp >= stack.low && (uintptr_t)environ_bkp <= stack.high;
   }
   return false;
+}
+
+bool execv_self(void) {
+  char pid[8] = {0};
+  snprintf(pid, sizeof(pid), "%d", getpid());
+
+  DD_LOG_DEBUG("re-exec required");
+
+  args_t *args = process_get_args();
+  if (!args) {
+    DD_LOG_ERROR("cannot re-exec, failed to identify process args");
+    TELEMETRY_INCR("inject.error", "reason:failed_to_find_argv");
+    return false;
+  }
+  setenv(DD_FORCE_EXECV_ENVAR, pid, 1);
+
+  // Run the rexec
+  execv(process_main_exec_path(), args->argv);
+
+  // If execv returns, there was an error
+  DD_LOG_ERROR("cannot re-exec, returned from execv");
+  TELEMETRY_INCR("inject.error", "reason:execv_self_execv");
+  return false;
+}
+
+bool process_init(void) {
+  DD_STAGE(PROCESS_INIT);
+
+  environ_bkp = environ;
+  populate_main_exec_path();
+  extract_argv_argc();
+  update_policies();
+  return true;
+}
+
+void process_teardown(void) {
+  process_args.argv = NULL;
+  process_args.argc = PROCESS_ARGS_UNINITIALIZED;
+  main_exec_path[0] = '\0';
+  main_exec = NULL;
 }

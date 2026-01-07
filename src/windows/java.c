@@ -5,11 +5,15 @@
 #include <wchar.h>
 #include <windows.h>
 
+#include <dd/inject.h>
+#include <dd/languages.h>
 #include <dd/log.h>
+#include <dd/process.h>
 #include <dd/strings.h>
+#include <dd/telemetry.h>
 
 #include "java.h"
-#include "languages.h"
+#include "jvm/cmdline.h"
 
 // The JVM supports only 1024 characters for the JAVA_TOOL_OPTIONS environment variable
 // https://bugs.openjdk.org/browse/JDK-8288483
@@ -18,52 +22,34 @@
 
 typedef errno_t (*putenv_s_t)(const char *varname, const char *value_string);
 
-static bool set_crt_env(const char *name, const char *value) {
-  // We can assume that ucrtbase.dll is initialized because we transitively depend on it
-  // through shell32.dll. It makes it safe to call _putenv_s.
-  HMODULE crt = GetModuleHandleA("ucrtbase.dll");
-  if (!crt) {
-    DD_LOG_ERROR("Failed to get ucrtbase.dll");
-    return false;
-  }
-
-  putenv_s_t putenv_s = (putenv_s_t)GetProcAddress(crt, "_putenv_s");
-  if (!putenv_s) {
-    DD_LOG_ERROR("Failed to get _putenv_s");
-    return false;
-  }
-
-  return putenv_s(name, value) == 0;
-}
+static version_tuple_t version = {.init = false};
 
 // Check if Java instrumentation should be ignored based on arguments and environment variables
 static bool should_ignore_java_instrumentation(void) {
   // Check command line arguments
-  int argc;
-  LPWSTR *argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+  args_t *args = process_get_args();
+  if (args == NULL) {
+    DD_LOG_ERROR("Unable to read program arguments, skipping java instrumentation");
+    return true;
+  }
 
-  if (argv != NULL) {
-    // Process wide character arguments directly
-    for (int i = 0; i < argc; i++) {
-      wchar_t *arg = argv[i];
+  // Process wide character arguments directly
+  for (int i = 0; i < args->argc; i++) {
+    const char *arg = args->argv[i];
 
-      // Check for built-in arguments that should be ignored
-      if (wcscmp(arg, L"-version") == 0 || wcscmp(arg, L"-Xshare:dump") == 0 ||
-          wcscmp(arg, L"/usr/share/ca-certificates-java/ca-certificates-java.jar") == 0) {
-        DD_LOG_INFO("Ignoring Java instrumentation due to built-in argument");
-        LocalFree(argv);
-        return true;
-      }
-
-      // Check if javaagent is already present
-      if (wcsncmp(arg, L"-javaagent:", wcslen(L"-javaagent:")) == 0 &&
-          wcsstr(arg, L"" DD_JAVA_AGENT_JAR "") != NULL) {
-        DD_LOG_INFO("Ignoring Java instrumentation - already instrumented with javaagent");
-        LocalFree(argv);
-        return true;
-      }
+    // Check for built-in arguments that should be ignored
+    if (strcmp(arg, "-version") == 0 || strcmp(arg, "-Xshare:dump") == 0 ||
+        strcmp(arg, "/usr/share/ca-certificates-java/ca-certificates-java.jar") == 0) {
+      DD_LOG_INFO("Ignoring Java instrumentation due to built-in argument");
+      return true;
     }
-    LocalFree(argv);
+
+    // Check if javaagent is already present
+    if (strncmp(arg, "-javaagent:", sizeof("-javaagent:") - 1) == 0 &&
+        strstr(arg, DD_JAVA_AGENT_JAR) != NULL) {
+      DD_LOG_INFO("Ignoring Java instrumentation - already instrumented with javaagent");
+      return true;
+    }
   }
 
   // Check environment variables for javaagent
@@ -98,7 +84,7 @@ bool instrument_java(void) {
 
   char package_path[MAX_PATH] = {0};
 
-  if (!language_package_path(package_path, "java", "version")) {
+  if (!language_package_path(package_path, "java", "version", NULL)) {
     return false;
   }
 
@@ -120,18 +106,46 @@ bool instrument_java(void) {
     return false;
   }
 
-  bool success = true;
-
-  if (!set_crt_env("JAVA_TOOL_OPTIONS", updated_java_tool_options)) {
-    DD_LOG_ERROR("Failed to set JAVA_TOOL_OPTIONS environment variable in dynamic CRT");
-    success = false;
-  }
-
   if (!SetEnvironmentVariableA("JAVA_TOOL_OPTIONS", updated_java_tool_options)) {
     DD_LOG_ERROR("Failed to set JAVA_TOOL_OPTIONS environment variable in static CRT");
-    success = false;
+    return false;
   }
 
   DD_LOG_INFO("Java instrumentation completed");
-  return success;
+  return true;
 }
+
+bool jvm_match() {
+  const char *progname = process_exe();
+  if (progname == NULL) {
+    return 0;
+  }
+
+  return _stricmp(progname, "java.exe") == 0;
+}
+
+void jvm_version_extraction(version_tuple_t *ver) {
+  // TODO: implement
+  ver->init = true;
+}
+
+const version_tuple_t *jvm_get_version(void) {
+  if (!version.init) {
+    jvm_version_extraction(&version);
+  }
+  return (const version_tuple_t *)&version;
+}
+
+void jvm_inject() {
+  if (instrument_java()) {
+    TELEMETRY_INCR("inject.success");
+  }
+}
+
+language_operations const jvm_operations = {
+    .codename = "jvm",
+    .get_version = jvm_get_version,
+    .is_match = jvm_match,
+    .inject = jvm_inject,
+    .update_workload_selection = jvm_populate_evaluators
+};
