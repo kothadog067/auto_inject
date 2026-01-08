@@ -50,6 +50,46 @@ sudo datadog-installer install "oci://installtesting.datad0g.com/apm-inject-pack
 sudo datadog-installer install "oci://installtesting.datad0g.com/apm-library-java-package:pipeline-{GITLAB_PIPELINE_ID}"
 ```
 
+### Cross-Repository Integration Testing
+
+#### Testing Custom Python Tracer Builds
+
+The Python integration tests can be configured to test custom dd-trace-py builds using two environment variables:
+
+- `DD_TRACE_PY_OCI_IMAGE`: Full OCI image path to pull the tracer from
+- `DD_TRACE_PY_VERSION`: Expected version the tracer reports (for telemetry assertions)
+
+**Both variables should be set together** when testing custom builds to ensure telemetry assertions pass.
+
+**Local testing with custom OCI image:**
+```bash
+DD_TRACE_PY_OCI_IMAGE="oci://registry.ddbuild.io/ssi/dd-lib-python-init:glci89482693" \
+DD_TRACE_PY_VERSION="2.12.2" \
+make integration_test
+```
+
+**GitLab CI pipeline trigger from dd-trace-py:**
+```yaml
+# In dd-trace-py .gitlab-ci.yml
+trigger-auto-inject-tests:
+  stage: test
+  needs: [oci-internal-publish]
+  trigger:
+    project: DataDog/auto_inject
+    branch: main
+  variables:
+    DD_TRACE_PY_OCI_IMAGE: "oci://registry.ddbuild.io/ssi/dd-lib-python-init:glci${CI_PIPELINE_ID}"
+    DD_TRACE_PY_VERSION: "${TRACER_VERSION}"  # Extract from build
+```
+
+**Default behavior (no variables set):**
+- OCI image: `oci://install.datadoghq/apm-library-python-package:2.12.2-1`
+- Expected version: `2.12.2`
+
+**Important:**
+- `DD_TRACE_PY_VERSION` should match what the tracer reports in telemetry
+- Setting both variables correctly ensures all tests (including telemetry assertions) pass
+
 Download an OCI on your machine
 
 ```bash
@@ -73,9 +113,9 @@ Available Commands:
 
 ## Building locally
 
-It is recommended that you specify both `INSTALL_PATH` and `INJECT_VERSION`.  
-If you don't set either `INSTALL_PATH` or `INJECT_VERSION`, the build fails.  
-If you set only `INSTALL_PATH`, the Go processor will report the version as "unknown".  
+It is recommended that you specify both `INSTALL_PATH` and `INJECT_VERSION`.
+If you don't set either `INSTALL_PATH` or `INJECT_VERSION`, the build fails.
+If you set only `INSTALL_PATH`, the Go processor will report the version as "unknown".
 If you set only `INJECT_VERSION`, `INSTALL_PATH` will be initialized to `/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}-1`
 
 ```bash

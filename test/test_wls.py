@@ -9,7 +9,16 @@ from .common import (
 
 
 def python_library_version():
-    return "2.12.2"
+    """
+    Get the Python library version for telemetry assertions.
+
+    Can be overridden via DD_TRACE_PY_VERSION environment variable.
+    See test_python.py for full documentation.
+
+    Returns:
+        str: Expected Python tracer version for test assertions
+    """
+    return os.environ.get("DD_TRACE_PY_VERSION", "2.12.2")
 
 
 def get_dockerfile_with_policy(policy_src):

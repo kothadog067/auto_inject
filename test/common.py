@@ -72,10 +72,21 @@ def additional_language_setup(lang):
 
 
 def oci_package_language(package: str, tag: str):
+    import os
+
+    # Build the OCI image URL - start with default
     if re.fullmatch(r"\d+(\.\d+){2}", tag):
         tag += "-1"
+
+    image_url = f"oci://install.datadoghq/{package}:{tag}"
+
+    # Python special case: allow override via environment variable
+    if package == "apm-library-python-package":
+        image_url = os.environ.get("DD_TRACE_PY_OCI_IMAGE", image_url)
+
+    # Return the RUN command with the image URL
     return f"""
-RUN datadog-installer install oci://install.datadoghq/{package}:{tag}
+RUN datadog-installer install {image_url}
 """
 
 

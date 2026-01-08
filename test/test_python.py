@@ -1,3 +1,5 @@
+import os
+
 import pytest
 
 from .common import (
@@ -8,7 +10,17 @@ from .common import (
 
 
 def python_library_version():
-    return "2.12.2"
+    """
+    Get the Python library version for telemetry assertions.
+
+    Can be overridden via DD_TRACE_PY_VERSION environment variable.
+    This should match the actual version reported by the tracer, regardless
+    of the OCI image tag used (which may be a pipeline ID).
+
+    Returns:
+        str: Expected Python tracer version for test assertions
+    """
+    return os.environ.get("DD_TRACE_PY_VERSION", "2.12.2")
 
 
 def ubuntu_python_image(ubuntu_version):
