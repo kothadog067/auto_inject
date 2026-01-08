@@ -35,7 +35,7 @@ static const char *nginx_find_semver_after_signature(
   }
 
   // Move past the signature to where the version should start
-  const unsigned char *version_start = signature_ptr + sizeof(nginxSignature)-1;
+  const unsigned char *version_start = signature_ptr + sizeof(nginxSignature) - 1;
 
   if (version_start >= buffer_end) {
     return NULL;
@@ -49,11 +49,8 @@ static const char *nginx_find_semver_after_signature(
   }
 
   // Find the end of the version string
-  while (version_end < version_start + max_version_len &&
-         *version_end != '\0' &&
-         *version_end != ' ' &&
-         *version_end != '\n' &&
-         *version_end != '\r') {
+  while (version_end < version_start + max_version_len && *version_end != '\0' &&
+         *version_end != ' ' && *version_end != '\n' && *version_end != '\r') {
     version_end++;
   }
 
@@ -88,7 +85,8 @@ static const char *nginx_find_semver_after_signature(
  * @return bool true if version was successfully extracted, false otherwise
  */
 static bool nginx_extract_version(void *buffer, size_t buffer_len, version_tuple_t *version) {
-  unsigned char *signature_ptr = memmem(buffer, buffer_len, nginxSignature, sizeof(nginxSignature)-1);
+  unsigned char *signature_ptr =
+      memmem(buffer, buffer_len, nginxSignature, sizeof(nginxSignature) - 1);
 
   if (!signature_ptr) {
     DD_LOG_DEBUG("Could not find 'nginx/' signature");
@@ -98,9 +96,8 @@ static bool nginx_extract_version(void *buffer, size_t buffer_len, version_tuple
   DD_LOG_DEBUG("Found nginx/ signature @ %p", (void *)signature_ptr);
 
   const unsigned char *buffer_end = (unsigned char *)buffer + buffer_len;
-  const char *found_version = nginx_find_semver_after_signature(
-      signature_ptr, buffer_end, &version->semver
-  );
+  const char *found_version =
+      nginx_find_semver_after_signature(signature_ptr, buffer_end, &version->semver);
 
   if (found_version) {
     // Extract the full version string for storage
@@ -108,11 +105,8 @@ static bool nginx_extract_version(void *buffer, size_t buffer_len, version_tuple
     const unsigned char *max_read_end = (const unsigned char *)signature_ptr + MAX_SEARCH_LEN;
     const unsigned char *safe_buffer_end = (buffer_end < max_read_end) ? buffer_end : max_read_end;
 
-    while (version_end < safe_buffer_end &&
-           *version_end != '\0' &&
-           *version_end != ' ' &&
-           *version_end != '\n' &&
-           *version_end != '\r' &&
+    while (version_end < safe_buffer_end && *version_end != '\0' && *version_end != ' ' &&
+           *version_end != '\n' && *version_end != '\r' &&
            (version_end - (const unsigned char *)found_version) < VERSION_STRING_MAX - 1) {
       version_end++;
     }
@@ -156,9 +150,7 @@ static int nginx_try_to_extract_version_from_sections(
     }
 
     bool res = nginx_extract_version(
-        (void *)(info->dlpi_addr + info->dlpi_phdr[i].p_vaddr),
-        search_len,
-        version
+        (void *)(info->dlpi_addr + info->dlpi_phdr[i].p_vaddr), search_len, version
     );
 
     if (res) {

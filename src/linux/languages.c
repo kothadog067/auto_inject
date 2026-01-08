@@ -10,11 +10,11 @@
 
 #include "../lang/dotnet/dotnet.h"
 #include "../lang/jvm/jvm.h"
+#include "../lang/nginx/nginx.h"  // probably I should move the folder to lang
 #include "../lang/nodejs/nodejs.h"
 #include "../lang/php/php.h"
 #include "../lang/python/python.h"
 #include "../lang/ruby/ruby.h"
-#include "../lang/nginx/nginx.h" // probably I should move the folder to lang
 
 #define DATADOG_OCI_PACKAGES_PATH "/opt/datadog-packages"
 #define DATADOG_DEB_RPM_PACKAGES_PATH "/opt/datadog/apm/library"
