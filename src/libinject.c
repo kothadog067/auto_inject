@@ -166,6 +166,7 @@ typedef int (*libc_start_main_t)(
     void *stack_end
 );
 
+// @pawel Musl will require different function signatures
 __attribute__((visibility("default")))
 int __libc_start_main(
     int (*main)(int, char **, char **),
@@ -180,6 +181,9 @@ int __libc_start_main(
         void *ptr;
         libc_start_main_t func;
     } real_main;
+
+    // @pawel I don't trust musl, but we can use this approach to avoid reeexecuting from the Constructor for the nginx implementation
+    // There is probably some edgecesa somewher that makes this weird - any opinions ?
     real_main.ptr = dlsym(RTLD_NEXT, "__libc_start_main");
     libc_start_main_t real_libc_start_main = real_main.func;
 
