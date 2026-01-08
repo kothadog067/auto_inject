@@ -78,9 +78,9 @@ UTEST_F(lang_nginx, version_extraction_finds_version_in_rodata) {
   // If version was found in our test binary, it should be 1.25.3
   // (from our dummy strings above)
   if (extracted_version.semver.major != 0) {
-    ASSERT_EQ(1, extracted_version.semver.major);
-    ASSERT_EQ(25, extracted_version.semver.minor);
-    ASSERT_EQ(3, extracted_version.semver.patch);
+    ASSERT_EQ(extracted_version.semver.major, (size_t)1);
+    ASSERT_EQ(extracted_version.semver.minor, (size_t)25);
+    ASSERT_EQ(extracted_version.semver.patch, (size_t)3);
     ASSERT_STREQ("1.25.3", extracted_version.string);
   }
 }
