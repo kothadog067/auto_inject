@@ -41,3 +41,13 @@ char *wchar_to_utf8(wchar_t *wstr);
  * string. Returns true if successful, false otherwise.
  */
 bool utf8_to_wchar_buf(const char *str, wchar_t *buf, size_t buf_size);
+
+/**
+ * @brief Check if a c-string is empty
+ *
+ * @param cstr The c-string to assess.
+ * @return `true` if it is empty, `else` otherwise.
+ */
+static inline bool str_empty(const char *cstr) {
+  return cstr == NULL || cstr[0] == '\0';
+}
