@@ -1,7 +1,7 @@
 #define _GNU_SOURCE
 
 #include <dd/process.h>
-#include "../lang/nginx/nginx_args.h"
+#include "../apps/nginx/nginx_args.h"
 
 #include "test.h"
 #include "utils.h"

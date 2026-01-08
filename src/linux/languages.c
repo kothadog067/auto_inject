@@ -10,7 +10,7 @@
 
 #include "../lang/dotnet/dotnet.h"
 #include "../lang/jvm/jvm.h"
-#include "../lang/nginx/nginx.h"  // probably I should move the folder to lang
+#include "../apps/nginx/nginx.h"
 #include "../lang/nodejs/nodejs.h"
 #include "../lang/php/php.h"
 #include "../lang/python/python.h"
