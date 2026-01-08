@@ -227,15 +227,11 @@ bool telemetry_client_send_metric_multi(
     telemetry_client_t *client,
     dd_telemetry_client_metric *metrics[]
 ) {
-  const char *lang_name = "unknown";
-  const char *lang_version = "unknown";
-  const char *sdk_version = "unknown";
-
-  if (language_detected()) {
-    lang_name = language_name();
-    lang_version = language_version();
-    sdk_version = language_sdk_version();
-  }
+  // NOTE(@dmehala): These fields are *required* for telemetry. If any of the `language_*` functions
+  // return an empty C-string, we fall back to "unknown" to ensure valid values. NOTE(@dmehala): the
+  const char *lang_name = !str_empty(language_name()) ? language_name() : "unknown";
+  const char *lang_version = !str_empty(language_version()) ? language_version() : "unknown";
+  const char *sdk_version = !str_empty(language_sdk_version()) ? language_sdk_version() : "unknown";
 
   char content[TELEMETRY_BODY_BUF_SIZE];
   time_t current_time = time(NULL);
