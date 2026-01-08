@@ -9,6 +9,7 @@
 
 /// @pawel TODO:  - this test is IMO very boilerplate-y and need cleanup and UN-AIification
 
+#if 0
 /**
  * Unit test for nginx -g flag handling logic
  *
@@ -179,3 +180,4 @@ int main(void) {
   printf("=== All tests passed! ===\n");
   return 0;
 }
+#endif

@@ -14,6 +14,7 @@
 #include "../lang/php/php.h"
 #include "../lang/python/python.h"
 #include "../lang/ruby/ruby.h"
+#include "../lang/nginx/nginx.h" // probably I should move the folder to lang
 
 #define DATADOG_OCI_PACKAGES_PATH "/opt/datadog-packages"
 #define DATADOG_DEB_RPM_PACKAGES_PATH "/opt/datadog/apm/library"
@@ -25,7 +26,8 @@ const language_operations *languages[] = {
     &php_operations,
     &ruby_operations,
     &jvm_operations,   // version extraction might slow things down
-    &dotnet_operations // as dotnet is the slowest, let's keep it last :)
+    &nginx_operations, 
+    &dotnet_operations, // as dotnet is the slowest, let's keep it last :)
 };
 // clang-format on
 

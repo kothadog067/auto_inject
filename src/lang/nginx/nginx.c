@@ -89,7 +89,7 @@ void nginx_inject(void) {
     return;
   }
 
-  // TODO: Reuse the buffer.
+  // TODO @pawel - use proper nginx paths once packaging is done
   const char module_name[] = "ngx_http_datadog_module.so";
   char module_path[sizeof(package_path) + sizeof(module_name)] = {0};
   snprintf(module_path, sizeof(module_path), "%s/%s", package_path, module_name);
