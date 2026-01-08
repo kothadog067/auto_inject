@@ -28,7 +28,6 @@
  */
 
 #define _GNU_SOURCE
-#include <dlfcn.h>
 #include <fcntl.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -153,56 +152,4 @@ cleanup:
   process_teardown();
   DD_LOG_DEBUG("injector finished");
   DD_STAGE(END);
-}
-
-// Define the function pointer type for the real __libc_start_main
-typedef int (*libc_start_main_t)(
-    int (*main)(int, char **, char **),
-    int argc,
-    char **argv,
-    int (*init)(int, char **, char **),
-    void (*fini)(void),
-    void (*rtld_fini)(void),
-    void *stack_end
-);
-
-// Our custom override for __libc_start_main
-__attribute__((visibility("default")))
-int __libc_start_main(
-    int (*main)(int, char **, char **),
-    int argc,
-    char **argv,
-    int (*init)(int, char **, char **),
-    void (*fini)(void),
-    void (*rtld_fini)(void),
-    void *stack_end
-) {
-    // Get a handle to the real __libc_start_main
-    // Use a union to avoid ISO C pedantic warning about casting void* to function pointer
-    union {
-        void *ptr;
-        libc_start_main_t func;
-    } real_main;
-    real_main.ptr = dlsym(RTLD_NEXT, "__libc_start_main");
-    libc_start_main_t real_libc_start_main = real_main.func;
-
-    // It's good practice to check if dlsym succeeded
-    if (!real_libc_start_main) {
-        // This is a catastrophic failure, the application will likely not start.
-        // Using a raw fprintf because our logger might not be initialized.
-        fprintf(stderr, "Error: could not find real __libc_start_main\n");
-        return 1;
-    }
-
-    // --- CUSTOM LOGIC GOES HERE ---
-    // At this point, you can run your custom code.
-    // For example, you can log that the function has been intercepted.
-    // Note that the logging system inside libinject.c might not be fully
-    // initialized here, depending on the execution order of constructors.
-    // For initial testing, a simple printf might be more reliable.
-    printf("Datadog-Inject: Intercepted __libc_start_main!\n");
-
-
-    // Call the real __libc_start_main to continue normal application execution
-    return real_libc_start_main(main, argc, argv, init, fini, rtld_fini, stack_end);
 }
