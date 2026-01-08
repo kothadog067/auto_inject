@@ -8,7 +8,7 @@
       "generator": "Ninja",
       "cacheVariables": {
         "BUILD_STATIC_LIBS": "OFF",
-        "CMAKE_C_FLAGS": "$env{ADDITIONAL_C_FLAGS}"
+        "CMAKE_C_FLAGS": "$env{ADDITIONAL_C_FLAGS} /Zc:preprocessor /Za"
       }
     },
     {

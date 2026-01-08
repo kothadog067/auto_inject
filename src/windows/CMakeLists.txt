@@ -110,14 +110,6 @@ target_link_libraries(dd-inject.obj
     dd-policy-engine::static-lib
 )
 
-if (MSVC)
-  target_compile_options(dd-inject.obj
-    PRIVATE
-      # Enable the conformant preprocessor. Required for `__VA_FORMAT`.
-      /Zc:preprocessor
-  )
-endif()
-
 # ============================================================================
 # dd-inject
 # ============================================================================
