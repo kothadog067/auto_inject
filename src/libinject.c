@@ -28,6 +28,7 @@
  */
 
 #define _GNU_SOURCE
+#include <dlfcn.h>
 #include <fcntl.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -152,4 +153,40 @@ cleanup:
   process_teardown();
   DD_LOG_DEBUG("injector finished");
   DD_STAGE(END);
+}
+
+// Define the function pointer type for the real __libc_start_main
+typedef int (*libc_start_main_t)(
+    int (*main)(int, char **, char **),
+    int argc,
+    char **argv,
+    int (*init)(int, char **, char **),
+    void (*fini)(void),
+    void (*rtld_fini)(void),
+    void *stack_end
+);
+
+__attribute__((visibility("default")))
+int __libc_start_main(
+    int (*main)(int, char **, char **),
+    int argc,
+    char **argv,
+    int (*init)(int, char **, char **),
+    void (*fini)(void),
+    void (*rtld_fini)(void),
+    void *stack_end
+) {
+    union {
+        void *ptr;
+        libc_start_main_t func;
+    } real_main;
+    real_main.ptr = dlsym(RTLD_NEXT, "__libc_start_main");
+    libc_start_main_t real_libc_start_main = real_main.func;
+
+    if (!real_libc_start_main) {
+        DD_LOG_ERROR("Could not find real __libc_start_main\n");
+        return 1;
+    }
+
+    return real_libc_start_main(main, argc, argv, init, fini, rtld_fini, stack_end);
 }
