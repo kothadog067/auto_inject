@@ -25,8 +25,8 @@ int start_process_with_dll(char *cmdline, char *dll) {
 
   const char *dlls[] = {dll};
   if (!DetourCreateProcessWithDllsA(
-          NULL, cmdline, NULL, NULL, TRUE, CREATE_DEFAULT_ERROR_MODE, NULL, NULL,
-          &si, &pi, 1, dlls, NULL
+          NULL, cmdline, NULL, NULL, TRUE, CREATE_DEFAULT_ERROR_MODE, NULL, NULL, &si, &pi, 1, dlls,
+          NULL
       )) {
     return GetLastError();
   }
@@ -53,7 +53,6 @@ int main(int argc, char *argv[]) {
     fprintf(stderr, "Error: %s is not a valid dll path: %ld\n", argv[1], GetLastError());
     return 2;
   }
-
 
   char cmdline[MAX_PATH];
   cmdline[0] = '\0';

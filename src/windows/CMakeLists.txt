@@ -32,8 +32,18 @@ endif()
 
 message(STATUS "INJECT_VERSION: ${INJECT_VERSION}")
 
+# Set the architecture variable based on pointer size
+if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+  set(DD_INJECT_ARCH "x64")
+elseif(CMAKE_SIZEOF_VOID_P EQUAL 4)
+  set(DD_INJECT_ARCH "x86")
+else()
+  message(FATAL_ERROR "Unsupported architecture")
+endif()
+
 if(DD_INJECT_BUILD_TOOLS)
   add_subdirectory(tools/injector)
+  add_subdirectory(tools/validate_injection_process)
 endif()
 
 # ============================================================================
@@ -131,15 +141,6 @@ target_link_options(dd-inject
     /DELAYLOAD:bcrypt.dll
     /DELAYLOAD:ws2_32.dll
 )
-
-# Set the output name based on the target architecture
-if(CMAKE_SIZEOF_VOID_P EQUAL 8)
-  set(DD_INJECT_ARCH "x64")
-elseif(CMAKE_SIZEOF_VOID_P EQUAL 4)
-  set(DD_INJECT_ARCH "x86")
-else()
-  message(FATAL_ERROR "Unsupported architecture")
-endif()
 
 set_target_properties(dd-inject
   PROPERTIES

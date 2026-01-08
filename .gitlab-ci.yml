@@ -9,12 +9,14 @@ variables:
   AGENT_REPO_PRODUCT_NAME: auto_inject
   LIB_INJECTION_NAME: apm-inject
   REPO_NOTIFICATION_CHANNEL: "#support-injection-platform"
+  TEST_INFRA_DEFINITIONS_BUILDIMAGES: ef809e329658
 
 stages:
   - ci-image
   - build
   - sign
   - shared-pipeline
+  - e2e
 
 build-ci-image:
   stage: ci-image
@@ -239,3 +241,44 @@ windows-sign:
     paths:
       - dist-signed-x64
       - dist-signed-x86
+
+.new_e2e_template:
+  stage: e2e
+  image: registry.ddbuild.io/ci/test-infra-definitions/runner:$TEST_INFRA_DEFINITIONS_BUILDIMAGES
+  tags: ["arch:amd64"]
+  before_script:
+    # Setup AWS Credentials
+    - mkdir -p ~/.aws
+    - aws ssm get-parameter --region us-east-1 --name ci.auto_inject.agent-qa-profile --with-decryption --query "Parameter.Value" --out text >> ~/.aws/config
+    - export AWS_PROFILE=agent-qa-ci
+    # Now all `aws` commands target the agent-qa profile
+    - aws ssm get-parameter --region us-east-1 --name ci.auto_inject.ssh_public_key --with-decryption --query "Parameter.Value" --out text > $E2E_AWS_PUBLIC_KEY_PATH
+    - aws ssm get-parameter --region us-east-1 --name ci.auto_inject.ssh_private_key --with-decryption --query "Parameter.Value" --out text > $E2E_AWS_PRIVATE_KEY_PATH
+    # Use S3 backend to store stack status
+    - pulumi login "s3://dd-pulumi-state?region=us-east-1&awssdk=v2&profile=$AWS_PROFILE"
+    # Use GitLab token to clone datadog's repositories. We need to do this because the windows-drivers repository is private.
+    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ddbuild.io/DataDog/".insteadOf "https://github.com/DataDog/"
+  variables:
+    E2E_AWS_PUBLIC_KEY_PATH: /tmp/agent-qa-ssh-key.pub
+    E2E_AWS_PRIVATE_KEY_PATH: /tmp/agent-qa-ssh-key
+    E2E_KEY_PAIR_NAME: ci.auto_inject
+    KUBERNETES_MEMORY_REQUEST: 12Gi
+    KUBERNETES_MEMORY_LIMIT: 16Gi
+
+windows-stress-test:
+  extends: .new_e2e_template
+  tags: ["arch:amd64"]
+  needs: ["oci-internal-publish", "build-library-windows"]
+  timeout: 12h
+  script:
+    - cd ./e2e/windows/stress && go test -v -timeout "7h"
+  parallel:
+    matrix:
+      - HOST_TYPE: "ec2"
+        HOST_VERSION: "2019"
+      - HOST_TYPE: "ec2"
+        HOST_VERSION: "2022"
+      - HOST_TYPE: "ec2"
+        HOST_VERSION: "2025"
+  rules:
+    - when: manual
