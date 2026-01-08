@@ -62,8 +62,6 @@ bool execv_with_module(const char *nginx_module) {
   TELEMETRY_INCR("inject.error", "reason:execv_self_execv");
 
   // Clean up (though we shouldn't reach here if execv succeeds)
-  // Note: We only need to free the malloced strings and the array itself
-  // The original argv pointers should not be freed
   for (int i = 0; i < new_argc; ++i) {
     if (new_args[i]) {
       // Only free if it's not from original args and contains our directive
@@ -74,7 +72,7 @@ bool execv_with_module(const char *nginx_module) {
           break;
         }
       }
-      if (!is_original && strstr(new_args[i], "load_module") != NULL) {
+      if (!is_original) {
         free(new_args[i]);
       }
     }
