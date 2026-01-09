@@ -92,12 +92,27 @@ func (j *Java) LanguageSupport(pi inject.Process) ([]env.Var, error) {
 	if _, err := os.Stat(jAgentPath); err != nil {
 		return nil, SkipLanguageSupportError{ReasonTag: "java_agent_missing", Reason: err.Error()}
 	}
+
+	onErrorOption := " -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\""
+	onOutOfMemoryErrorOption := " -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\""
+
+	for _, env := range pi.Envs {
+		if strings.HasPrefix(env, "JAVA_TOOL_OPTIONS=") {
+			if strings.Contains(env, "-XX:OnError=") {
+				onErrorOption = ""
+			}
+			if strings.Contains(env, "-XX:OnOutOfMemoryError=") {
+				onOutOfMemoryErrorOption = ""
+			}
+		}
+	}
+
 	envVars, err := env.Merged(pi.Envs, []env.ValMerge{
 		{
 			Name: "JAVA_TOOL_OPTIONS",
 			// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the crash upload script
 			// having dd_ome_notifier.sh in path argument of -XX:OnOutOfMemory error will trigger generation of OOME notifier script
-			Val:    fmt.Sprintf("-javaagent:%s -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %%p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %%p\"", jAgentPath),
+			Val:    fmt.Sprintf("-javaagent:%s -XX:+IgnoreUnrecognizedVMOptions%s -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log%s", jAgentPath, onErrorOption, onOutOfMemoryErrorOption),
 			Sep:    " ",
 			MaxLen: 1024,
 		},
