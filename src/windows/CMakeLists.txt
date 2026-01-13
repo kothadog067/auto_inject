@@ -81,10 +81,15 @@ target_sources(dd-inject.obj
     arg_parsing.c
     runtime_id.c
     telemetry.c
+    envs_injector.c
+    paths.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../arena.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../arena_str.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../configuration.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../log_types.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../strings.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../crashtracker.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../envs_injector.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../http_client.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../languages.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../telemetry_client.c
@@ -169,14 +174,13 @@ if (DD_INJECT_BUILD_TEST)
   target_sources(dd-inject.unit-test
     PRIVATE
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_main.c
+      ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_arena.c
+      ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_arena_str.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_config.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_configuration.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_java_eval.c
-      ${CMAKE_CURRENT_SOURCE_DIR}/../test/windows/test_arg_parsing.c
-      ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_telemetry_client.c
-      ${CMAKE_CURRENT_SOURCE_DIR}/../test/utils/expect_strmatch.c
-      ${CMAKE_CURRENT_SOURCE_DIR}/../test/utils/http_server_windows.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_workload_selection.c
+      ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_envs.c
   )
 
   target_include_directories(dd-inject.unit-test
