@@ -242,7 +242,7 @@ windows-sign:
       - dist-signed-x64
       - dist-signed-x86
 
-.new_e2e_template:
+.e2e_template:
   stage: e2e
   image: registry.ddbuild.io/ci/test-infra-definitions/runner:$TEST_INFRA_DEFINITIONS_BUILDIMAGES
   tags: ["arch:amd64"]
@@ -266,7 +266,7 @@ windows-sign:
     KUBERNETES_MEMORY_LIMIT: 16Gi
 
 windows-stress-test:
-  extends: .new_e2e_template
+  extends: .e2e_template
   tags: ["arch:amd64"]
   needs: ["oci-internal-publish", "build-library-windows"]
   timeout: 12h
@@ -282,3 +282,19 @@ windows-stress-test:
         HOST_VERSION: "2025"
   rules:
     - when: manual
+
+windows-e2e-test:
+  extends: .e2e_template
+  tags: ["arch:amd64"]
+  timeout: 20m
+  script:
+    - cd ./test/windows/e2e && go test -v
+  # parallel:
+  #   matrix:
+  #     - HOST_TYPE: "ec2"
+  #       HOST_VERSION: "2019"
+  #     - HOST_TYPE: "ec2"
+  #       HOST_VERSION: "2022"
+  #     - HOST_TYPE: "ec2"
+  #       HOST_VERSION: "2025"
+
