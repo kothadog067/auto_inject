@@ -28,8 +28,8 @@ func TestVMSuite(t *testing.T) {
     t.Fatal("missing path to injector dll");
   }
 
-  suiteParams := []e2e.SuiteOption{e2e.WithProvisioner(awshost.ProvisionerNoAgentNoFakeIntake(awshost.WithRunOptions(ec2.WithEC2InstanceOptions(ec2.WithOS(os.WindowsServerDefault)))))}
-	e2e.Run(t, &vmSuite{}, suiteParams)
+  suiteParams := []e2e.SuiteOption{e2e.WithProvisioner(awshost.ProvisionerNoAgentNoFakeIntake(awshost.WithEC2InstanceOptions(ec2.WithOS(os.WindowsServerDefault))))}
+	e2e.Run(t, &vmSuite{}, suiteParams...)
 }
 
 func (v *vmSuite) TestIIS() {
