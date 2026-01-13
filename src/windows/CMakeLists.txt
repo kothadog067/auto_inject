@@ -1,19 +1,10 @@
-cmake_minimum_required(VERSION 3.15)
+cmake_minimum_required(VERSION 3.24...4.0)
 
 # MSVC does not support C23. Enforce C17 instead.
 set(CMAKE_C_STANDARD 17)
 
 # Enforce static CRT
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-
-# Include dependencies after setting compiler/linker options
-set(OLD_CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
-
-include(cmake/DDPolicyEngine.cmake)
-include(cmake/Curl.cmake)
-include(cmake/Mjson.cmake)
-
-set(CMAKE_C_FLAGS ${OLD_CMAKE_C_FLAGS})
 
 project(
   dd-inject
@@ -24,6 +15,29 @@ project(
 
 option(DD_INJECT_BUILD_TOOLS "Enable building tools" ${PROJECT_IS_TOP_LEVEL})
 option(DD_INJECT_BUILD_TEST "Enable building tests" ${PROJECT_IS_TOP_LEVEL})
+
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "Disable shared libraries" FORCE)
+set(BUILD_STATIC_LIBS ON CACHE BOOL "Build static libraries" FORCE)
+
+# Include dependencies after setting compiler/linker options
+set(OLD_CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
+set(OLD_CMAKE_LOG_LEVEL ${CMAKE_MESSAGE_LOG_LEVEL})
+
+# Prevents verbose logging from dependencies
+# if(NOT VERBOSE)
+#   set(CMAKE_MESSAGE_LOG_LEVEL WARNING)
+# endif()
+
+include(cmake/DDPolicyEngine.cmake)
+include(cmake/Curl.cmake)
+include(cmake/Mjson.cmake)
+
+if(DD_INJECT_BUILD_TEST)
+  include(cmake/PCRE2.cmake)
+endif()
+
+set(CMAKE_C_FLAGS ${OLD_CMAKE_C_FLAGS})
+set(CMAKE_MESSAGE_LOG_LEVEL ${OLD_CMAKE_LOG_LEVEL})
 
 set(INJECT_VERSION ${INJECT_VERSION})
 if(NOT INJECT_VERSION)
@@ -164,11 +178,6 @@ install(
 # ============================================================================
 
 if (DD_INJECT_BUILD_TEST)
-  # Include PCRE2 only for tests
-  set(OLD_CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
-  include(cmake/PCRE2.cmake)
-  set(CMAKE_C_FLAGS ${OLD_CMAKE_C_FLAGS})
-
   add_executable(dd-inject.unit-test)
 
   target_sources(dd-inject.unit-test
@@ -201,7 +210,7 @@ if (DD_INJECT_BUILD_TEST)
     PRIVATE
       dd-inject::obj
       dd-policy-engine::static-lib
-      pcre2-8-static
+      PCRE2::static
       ws2_32
       shell32
   )
