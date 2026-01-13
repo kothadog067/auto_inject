@@ -14,9 +14,9 @@ variables:
 stages:
   - ci-image
   - build
+  - e2e
   - sign
   - shared-pipeline
-  - e2e
 
 build-ci-image:
   stage: ci-image
