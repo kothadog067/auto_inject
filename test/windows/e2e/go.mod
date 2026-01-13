@@ -2,7 +2,10 @@ module github.com/DataDog/auto_inject/test/windows/e2e
 
 go 1.25.2
 
-require github.com/DataDog/datadog-agent/test/new-e2e v0.74.1
+require (
+	github.com/DataDog/datadog-agent/test/e2e-framework v0.74.1
+	github.com/DataDog/datadog-agent/test/new-e2e v0.74.1
+)
 
 require (
 	dario.cat/mergo v1.0.2 // indirect
@@ -19,7 +22,6 @@ require (
 	github.com/DataDog/datadog-agent/pkg/util/pointer v0.74.1 // indirect
 	github.com/DataDog/datadog-agent/pkg/util/scrubber v0.74.1 // indirect
 	github.com/DataDog/datadog-agent/pkg/version v0.74.1 // indirect
-	github.com/DataDog/datadog-agent/test/e2e-framework v0.74.1 // indirect
 	github.com/DataDog/datadog-agent/test/fakeintake v0.74.1 // indirect
 	github.com/DataDog/datadog-api-client-go/v2 v2.49.0 // indirect
 	github.com/DataDog/mmh3 v0.0.0-20210722141835-012dc69a9e49 // indirect

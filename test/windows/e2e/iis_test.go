@@ -6,6 +6,11 @@ import (
 
   "github.com/DataDog/datadog-agent/test/new-e2e/pkg/e2e"
   "github.com/DataDog/datadog-agent/test/new-e2e/pkg/environments"
+
+	"github.com/DataDog/datadog-agent/test/e2e-framework/components/os"
+	"github.com/DataDog/datadog-agent/test/e2e-framework/scenarios/aws/ec2"
+
+  awshost "github.com/DataDog/datadog-agent/test/new-e2e/pkg/provisioners/aws/host"
 )
 
 // Find a way to select the backend. Could be:
@@ -15,7 +20,7 @@ import (
 var injector_dll = flag.String("dll", "", "Path of the injector DLL");
 
 type vmSuite struct {
-  e2e.BaseSuite[environments.VM]
+  e2e.BaseSuite[environments.Host]
 }
 
 func TestVMSuite(t *testing.T) {
@@ -27,7 +32,7 @@ func TestVMSuite(t *testing.T) {
 	e2e.Run(t, &vmSuite{}, suiteParams)
 }
 
-func (suite *vmSuite) TestIIS() {
+func (v *vmSuite) TestIIS() {
   vm := v.Env().RemoteHost
 
 	// successful command should return the output
