@@ -14,9 +14,9 @@ variables:
 stages:
   - ci-image
   - build
-  - e2e
   - sign
   - shared-pipeline
+  - e2e
 
 build-ci-image:
   stage: ci-image
@@ -243,7 +243,6 @@ windows-sign:
       - dist-signed-x86
 
 .e2e_template:
-  stage: e2e
   image: registry.ddbuild.io/ci/test-infra-definitions/runner:$TEST_INFRA_DEFINITIONS_BUILDIMAGES
   tags: ["arch:amd64"]
   before_script:
@@ -266,6 +265,7 @@ windows-sign:
     KUBERNETES_MEMORY_LIMIT: 16Gi
 
 windows-stress-test:
+  stage: e2e
   extends: .e2e_template
   tags: ["arch:amd64"]
   needs: ["oci-internal-publish", "build-library-windows"]
@@ -284,6 +284,7 @@ windows-stress-test:
     - when: manual
 
 windows-e2e-test:
+  stage: build
   extends: .e2e_template
   tags: ["arch:amd64"]
   timeout: 20m
