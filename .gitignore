@@ -2,7 +2,7 @@
 launcher.iml
 .idea
 *.iml
-.docker
+.docker/go
 .vscode/
 *.o
 *.jar
