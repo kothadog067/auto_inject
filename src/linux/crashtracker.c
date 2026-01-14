@@ -10,11 +10,13 @@
 #include <dd/backtrace.h>
 #include <dd/configuration.h>
 #include <dd/crashtracker.h>
+#include <dd/go_processor.h>
 #include <dd/inject.h>
 #include <dd/log.h>
 #include <dd/runtime_id.h>
 #include <dd/telemetry.h>
 
+#define CRASH_RECEIVER_PROCESS_CMD "crash_receiver"
 #define EXIT_CODE_FAILURE 125
 
 // The crash_receiver has a built-in 1-second timeout, after which it will exit.
@@ -118,9 +120,9 @@ static int crash_receiver_main(void *arg) {
       sig_str, sizeof(sig_str), "%d", crash_ctx->sig
   );  // Not async-signal-safe, but should be fine here
 
-  char *path = (char *)PROCESS_PATH;
-  char *args[] = {
-      path,
+  const char *path = go_processor_path();
+  char *const args[] = {
+      (char *)path,
       (char *)CRASH_RECEIVER_PROCESS_CMD,
       (char *)sig_str,
       (char *)get_runtime_id(),

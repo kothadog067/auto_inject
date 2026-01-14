@@ -83,10 +83,9 @@ def injector(request):
     return request.config.getoption("--detour-injector")
 
 
-@pytest.fixture
-def with_dll(request):
-    dll = request.config.getoption("--dll-path")
-    injector = request.config.getoption("--detour-injector")
+@pytest.fixture(scope="session")
+def with_dll(request, tmp_path_factory):
+    dll, injector = mock_datadog_env(request, tmp_path_factory)
 
     def inject(cmd):
         return f"{injector} {dll} {cmd}"
@@ -122,7 +121,6 @@ def _symlink_package(packages_path, package_name):
     return True
 
 
-@pytest.fixture(scope="session")
 def mock_datadog_env(request, tmp_path_factory):
     """
     Sets up a mock Datadog directory structure for injection tests.

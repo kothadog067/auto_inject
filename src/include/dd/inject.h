@@ -4,23 +4,6 @@
 #include <stdbool.h>
 #include <string.h>
 
-#ifdef __linux__
-#ifndef INSTALL_PATH
-#error "INSTALL_PATH is not set."
-#endif
-
-#ifndef INJECT_VERSION
-#error "INJECT_VERSION is not set."
-#endif
-
-#ifndef PROCESS_PATH
-#define PROCESS_PATH INSTALL_PATH "/inject/process"
-#endif
-
-#define INJECT_PROCESS_CMD "inject"
-#define CRASH_RECEIVER_PROCESS_CMD "crash_receiver"
-#endif
-
 #define DD_FORCE_EXECV_ENVAR "DD_INTERNAL_FORCE_EXECV"
 
 #define ARRAY_LENGTH(a) (sizeof(a) / sizeof(a[0]))
