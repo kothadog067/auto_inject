@@ -1,7 +1,4 @@
 #pragma once
-#ifndef __USE_POSIX
-#define __USE_POSIX
-#endif
 #include <dd/platform_types.h>
 #include <dd/version.h>
 
