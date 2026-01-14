@@ -1,4 +1,5 @@
 #define _GNU_SOURCE
+
 #include <fcntl.h>
 #include <stdlib.h>
 #include <sys/wait.h>
@@ -14,6 +15,10 @@
 #include <dd/runtime_id.h>
 #include <dd/telemetry.h>
 #include <dd/version.h>
+
+#define GO_PROCESS_PATH INSTALL_PATH "/inject/process"
+
+#define INJECT_PROCESS_CMD "inject"
 
 #define PROCESSING_OUT_BUF_SIZE 65536  // 64KiB
 
@@ -225,7 +230,7 @@ static inline void print_cmdline(size_t argc, char **argv) {
 }
 
 static result spawn_with_stdout(buf_t *process_out) {
-  char *path = (char *)PROCESS_PATH;
+  char *path = (char *)GO_PROCESS_PATH;
 
   // the version string sometimes contains additional information that is not needed for the go
   // process.
@@ -431,6 +436,10 @@ static result parse_and_set_envs(buf_t buf, int *need_execv, env_t *envs) {
   }
 
   return result_ok;
+}
+
+const char *go_processor_path(void) {
+  return GO_PROCESS_PATH;
 }
 
 void go_processor_inject(env_t *envs) {

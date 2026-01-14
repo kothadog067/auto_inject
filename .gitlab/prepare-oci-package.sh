@@ -46,10 +46,6 @@ linux_setup() {
 }
 
 windows_setup() {
-  if [ -n "$CI_COMMIT_TAG" ]; then
-    echo "Creating public release, skipping Windows artifacts"
-    exit 0
-  fi
   if [ "$ARCH" != "amd64" ]; then
     echo "Unsupported architecture: win-$ARCH"
     exit 0

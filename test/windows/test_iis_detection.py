@@ -25,16 +25,14 @@ def run(cmd: str, cwd: str):
         ("W3WP.EXE", "Instrumenting .NET"),
     ],
 )
-def test_dotnet_iis_detection(mock_datadog_env, tmp_path, exe_name, expected_msg):
+def test_dotnet_iis_detection(with_dll, tmp_path, exe_name, expected_msg):
     """Test that .NET instrumentation only happens in IIS processes"""
-    mock_dll, injector = mock_datadog_env
-
     # Create a fake executable
     exe_path = tmp_path / exe_name
     shutil.copy("C:\\apps\\cmd.exe", exe_path)
 
     # Run with DLL injection
-    cmd = f'{injector} {mock_dll} "{str(exe_path)}" /c echo Test'
-    out, err = run(cmd, os.getcwd())
+    cmd = f'"{str(exe_path)}" /c echo Test'
+    out, err = run(with_dll(cmd), os.getcwd())
 
     assert expected_msg in out

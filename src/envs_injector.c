@@ -12,75 +12,30 @@
 #include <dd/inject.h>
 #include <dd/languages.h>
 #include <dd/log.h>
+#include <dd/paths.h>
 #include <dd/process.h>
 #include <dd/strings.h>
 #include <dd/telemetry.h>
 #include <dd/version.h>
 
-#define INJECTION_MODE_TAG "_dd.injection.mode:"
-#define ENV_DD_TAGS "DD_TAGS"
-
-#define COMMON_ENVS_ARENA_SIZE 2048
-
-void envs_injector_inject(env_t *envs) {
-  uint8_t arena_buffer[COMMON_ENVS_ARENA_SIZE] = {0};
-  arena_t arena = arena_new(arena_buffer, sizeof(arena_buffer));
-
-  if (!envs) {
-    goto out;
-  }
-
-  // Add the common injection env vars
+bool add_common_envs(env_t **envs, arena_t *arena) {
   const char *platform_tag =
-      arena_str_concat(&arena, INJECTION_MODE_TAG, config_injection_platform_str(), NULL);
-  if (!platform_tag || !envs_add(&envs, &arena, "DD_INJECTION_ENABLED", "tracer") ||
-      !envs_add(&envs, &arena, "DD_TELEMETRY_FORWARDER_PATH", PROCESS_PATH) ||
-      !envs_merge(&envs, &arena, "DD_TAGS", platform_tag, ",", ENV_PREPEND, 0)) {
+      arena_str_concat(arena, "_dd.injection.mode:", config_injection_platform_str(), NULL);
+  if (!platform_tag || !envs_add(envs, arena, "DD_INJECTION_ENABLED", "tracer") ||
+      !envs_merge(envs, arena, "DD_TAGS", platform_tag, ",", ENV_PREPEND, 0)) {
+  handle_error:
     DD_LOG_ERROR("failed to set common env vars");
     TELEMETRY_INCR("inject.anomaly", "reason:common_envs_error");
-    envs = NULL;
+    return false;
   }
 
-  // Debug: print the envs
-  if (config_log_level() >= LOG_DEBUG) {
-    env_t *cur = envs;
-    while (cur) {
-      DD_LOG_DEBUG("injection config: %s=%s", cur->name, cur->value);
-      cur = cur->next;
-    }
+  const char *telemetry_forwarder = telemetry_forwarder_path();
+  if (telemetry_forwarder == NULL ||
+      !envs_add(envs, arena, "DD_TELEMETRY_FORWARDER_PATH", telemetry_forwarder)) {
+    goto handle_error;
   }
 
-  // Inject the envs var computed in the C code
-  if (config_new_injection_mode()) {
-    DD_LOG_DEBUG("setting envs using new injection mode");
-    bool need_execv = false;
-    for (env_t *env = envs; env; env = env->next) {
-      if (strcmp(env->name, "LD_PRELOAD") == 0) {
-        need_execv = true;
-      }
-      setenv(env->name, env->value, 1);
-    }
-
-    if (need_execv) {
-      if (is_environ_original_envp()) {
-        if (!execv_self()) {
-          DD_LOG_ERROR("error while re-executing with execv");
-        }
-      }
-    }
-
-    TELEMETRY_INCR("inject.success");
-    return;
-  }
-
-out:
-  // Inject the env vars computed by the Go process.
-  // We pass the envs computed above to compare with the ones from the Go process.
-  go_processor_inject(envs);
-}
-
-void envs_injector_inject_using_go() {
-  go_processor_inject(NULL);
+  return true;
 }
 
 env_t *envs_add(env_t **envs, arena_t *arena, const char *name, const char *value) {

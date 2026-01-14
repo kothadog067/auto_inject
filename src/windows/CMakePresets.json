@@ -44,7 +44,7 @@
       }
     },
     {
-      "name": "dev-windows",
+      "name": "msvc-dev",
       "displayName": "Dev on Windows",
       "inherits": "msvc-base",
       "cacheVariables": {
@@ -69,7 +69,8 @@
       "displayName": "Configure MSVC Toolchain in CI context",
       "inherits": "msvc-base",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "RelWithDebInfo"
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "DD_INJECT_BUILD_TEST": "OFF"
       }
     }
   ]
