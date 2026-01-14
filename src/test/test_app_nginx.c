@@ -84,3 +84,17 @@ UTEST_F(lang_nginx, version_extraction_finds_version_in_rodata) {
     ASSERT_STREQ("1.25.3", extracted_version.string);
   }
 }
+
+// This test exercises the inject code path which calls language_package_path.
+// If the deb_pkg_dirs array passed to language_package_path is missing the
+// NULL terminator, AddressSanitizer will detect the buffer overrun.
+UTEST_F(lang_nginx, inject_does_not_crash_with_missing_package) {
+  SUPRESS_UNUSED_WARNING();
+
+  // Call inject - it will fail to find the package (expected in test env)
+  // but should not crash or read past array bounds
+  nginx_operations.inject();
+
+  // If we reach here without ASAN errors, the NULL terminator is present
+  ASSERT_TRUE(true);
+}
