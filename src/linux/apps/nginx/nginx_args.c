@@ -21,7 +21,7 @@ char **nginx_build_args_with_module(args_t *args, const char *nginx_module, int 
   // nginx only allows one -g directive, so we need to prepend to existing one if present
   int existing_g_index = -1;
   for (int i = 0; i < args->argc - 1; ++i) {
-    if (args->argv[i] && strcmp(args->argv[i], "-g") == 0) {
+    if (args->argv[i] && strncmp(args->argv[i], "-g", sizeof("-g")) == 0) {
       existing_g_index = i;
       DD_LOG_DEBUG("found existing -g at index %d with value: %s", i, args->argv[i + 1]);
       break;
