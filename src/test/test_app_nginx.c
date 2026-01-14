@@ -4,8 +4,8 @@
 #include <dd/platform.h>
 #include <dd/version.h>
 
-#include "../apps/nginx/nginx.h"
-#include "../apps/nginx/version.h"
+#include "../linux/apps/nginx/nginx.h"
+#include "../linux/apps/nginx/version.h"
 
 #include "test.h"
 #include "utils.h"

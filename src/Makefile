@@ -17,13 +17,13 @@ SO_FILENAME := $(OUT_DIR)/launcher.preload.so
 INJECTOR_ENTRY = ./libinject.c
 
 # The Injector source files used in the build
-INJECTOR_SRC = $(filter-out $(INJECTOR_ENTRY), $(wildcard ./*.c ./lang/*/*.c ./apps/*/*.c ./linux/*.c ./linux/$(ARCH)/*.c))
+INJECTOR_SRC = $(filter-out $(INJECTOR_ENTRY), $(wildcard ./*.c ./lang/*/*.c ./linux/apps/*/*.c ./linux/*.c ./linux/$(ARCH)/*.c))
 
 # The object files generated from the Injector source files (*.c to *.o)
 INJECTOR_OBJ = $(patsubst %.c,%.o,$(INJECTOR_SRC))
 
 # Include headers and source files for formatting
-FILES_TO_FORMAT = $(wildcard ./*.c ./*.h ./include/*/*.h ./lang/*/*.c ./lang/*/*.h ./apps/*/*.c ./apps/*/*.h ./linux/*.c ./linux/*/*.c ./linux/*.h ./linux/$(ARCH)/*.h ./windows/*.c ./windows/*.h)
+FILES_TO_FORMAT = $(wildcard ./*.c ./*.h ./include/*/*.h ./lang/*/*.c ./lang/*/*.h ./linux/apps/*/*.c ./linux/apps/*/*.h ./linux/*.c ./linux/*/*.c ./linux/*.h ./linux/$(ARCH)/*.h ./windows/*.c ./windows/*.h)
 
 # Injector configuration
 # Injector version (passed through CI, defaults to unknown)
