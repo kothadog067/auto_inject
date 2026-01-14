@@ -2,6 +2,7 @@
 
 #include <dd/configuration.h>
 #include <dd/crashtracker.h>
+#include <dd/envs_injector.h>
 #include <dd/languages.h>
 #include <dd/log.h>
 #include <dd/process.h>
@@ -59,6 +60,7 @@ _Must_inspect_result_ _Success_(return != FALSE) BOOL APIENTRY
       }
 
       language->inject();
+      envs_injector_inject(NULL);
 
     cleanup:
       process_teardown();

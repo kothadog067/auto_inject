@@ -2,6 +2,8 @@
 
 #include <stdbool.h>
 
+#include <windows.h>
+
 /**
  * @brief Initializes the Datadog base path from the DLL path.
  * @param hModule The handle to the DLL module.
