@@ -77,6 +77,11 @@ size_t envs_count(env_t *envs);
 void envs_injector_inject(env_t *envs);
 
 /**
- * @brief Inject the environment variables into the process using the Go process.
+ * @brief Add injector common environment variables.
+ *
+ * @params envs Environment variables container.
+ * @params arena An arena allocator.
+ *
+ * @returns `true` if the operation is successfull, `false` otherwise.
  */
-void envs_injector_inject_using_go();
+bool add_common_envs(env_t **envs, arena_t *arena);

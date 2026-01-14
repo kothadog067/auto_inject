@@ -1,12 +1,11 @@
 import os
 import subprocess
 import pytest
+import json
 
 
-def run(cmd: str, cwd: str, env: dict[str, str] = None):
-    merged_env = os.environ.copy()
-    if env:
-        merged_env.update(env)
+def run(cmd: str, cwd: str, env: dict[str, str] = {}):
+    merged_env = os.environ.copy() | env
 
     p = subprocess.run(
         cmd,
@@ -19,35 +18,34 @@ def run(cmd: str, cwd: str, env: dict[str, str] = None):
     return p.stdout, p.stderr
 
 
-@pytest.mark.windows
-def test_telemetry(
-    mock_datadog_env, assert_apm_telemetry, testagent_port, test_app_path
-):
-    mock_dll, injector = mock_datadog_env
-    cmd = f"{injector} {mock_dll} java HelloWorld"
+def read_json(stdout: str):
+    beg = stdout.find("{")
+    json_str = stdout[beg:]
+    return json.loads(json_str)
 
+
+@pytest.mark.windows
+def test_telemetry(with_dll, assert_apm_telemetry, testagent_port, test_app_path):
     stdout, _ = run(
-        cmd,
+        with_dll("java HelloWorld"),
         test_app_path("java"),
         env={
             "DD_TRACE_AGENT_PORT": testagent_port,
         },
     )
 
-    assert "Datadog Tracer is available." in stdout
+    j = read_json(stdout)
+    assert j["datadog_tracer"] == "loaded"
 
     assert_apm_telemetry([{"name": "inject.success", "type": "count"}])
 
 
 @pytest.mark.windows
 def test_telemetry_disabled(
-    mock_datadog_env, assert_apm_no_telemetry, testagent_port, test_app_path
+    with_dll, assert_apm_no_telemetry, testagent_port, test_app_path
 ):
-    mock_dll, injector = mock_datadog_env
-    cmd = f"{injector} {mock_dll} java HelloWorld"
-
     stdout, stderr = run(
-        cmd,
+        with_dll("java HelloWorld"),
         test_app_path("java"),
         env={
             "DD_INJECT_LOG_SINKS": "stderr",
@@ -57,7 +55,8 @@ def test_telemetry_disabled(
         },
     )
 
-    assert "Datadog Tracer is available." in stdout
+    j = read_json(stdout)
+    assert j["datadog_tracer"] == "loaded"
 
     assert (
         "telemetry is disabled by environment variable DD_INSTRUMENTATION_TELEMETRY_ENABLED"

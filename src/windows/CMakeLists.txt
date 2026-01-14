@@ -1,19 +1,10 @@
-cmake_minimum_required(VERSION 3.15)
+cmake_minimum_required(VERSION 3.24...4.0)
 
 # MSVC does not support C23. Enforce C17 instead.
 set(CMAKE_C_STANDARD 17)
 
 # Enforce static CRT
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-
-# Include dependencies after setting compiler/linker options
-set(OLD_CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
-
-include(cmake/DDPolicyEngine.cmake)
-include(cmake/Curl.cmake)
-include(cmake/Mjson.cmake)
-
-set(CMAKE_C_FLAGS ${OLD_CMAKE_C_FLAGS})
 
 project(
   dd-inject
@@ -25,6 +16,29 @@ project(
 option(DD_INJECT_BUILD_TOOLS "Enable building tools" ${PROJECT_IS_TOP_LEVEL})
 option(DD_INJECT_BUILD_TEST "Enable building tests" ${PROJECT_IS_TOP_LEVEL})
 
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "Disable shared libraries" FORCE)
+set(BUILD_STATIC_LIBS ON CACHE BOOL "Build static libraries" FORCE)
+
+# Include dependencies after setting compiler/linker options
+set(OLD_CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
+set(OLD_CMAKE_LOG_LEVEL ${CMAKE_MESSAGE_LOG_LEVEL})
+
+# Prevents verbose logging from dependencies
+# if(NOT VERBOSE)
+#   set(CMAKE_MESSAGE_LOG_LEVEL WARNING)
+# endif()
+
+include(cmake/DDPolicyEngine.cmake)
+include(cmake/Curl.cmake)
+include(cmake/Mjson.cmake)
+
+if(DD_INJECT_BUILD_TEST)
+  include(cmake/PCRE2.cmake)
+endif()
+
+set(CMAKE_C_FLAGS ${OLD_CMAKE_C_FLAGS})
+set(CMAKE_MESSAGE_LOG_LEVEL ${OLD_CMAKE_LOG_LEVEL})
+
 set(INJECT_VERSION ${INJECT_VERSION})
 if(NOT INJECT_VERSION)
   set(INJECT_VERSION "unknown")
@@ -32,8 +46,18 @@ endif()
 
 message(STATUS "INJECT_VERSION: ${INJECT_VERSION}")
 
+# Set the architecture variable based on pointer size
+if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+  set(DD_INJECT_ARCH "x64")
+elseif(CMAKE_SIZEOF_VOID_P EQUAL 4)
+  set(DD_INJECT_ARCH "x86")
+else()
+  message(FATAL_ERROR "Unsupported architecture")
+endif()
+
 if(DD_INJECT_BUILD_TOOLS)
   add_subdirectory(tools/injector)
+  add_subdirectory(tools/validate_injection_process)
 endif()
 
 # ============================================================================
@@ -71,10 +95,15 @@ target_sources(dd-inject.obj
     arg_parsing.c
     runtime_id.c
     telemetry.c
+    envs_injector.c
+    paths.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../arena.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../arena_str.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../configuration.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../log_types.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../strings.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../crashtracker.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../envs_injector.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../http_client.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../languages.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../telemetry_client.c
@@ -132,15 +161,6 @@ target_link_options(dd-inject
     /DELAYLOAD:ws2_32.dll
 )
 
-# Set the output name based on the target architecture
-if(CMAKE_SIZEOF_VOID_P EQUAL 8)
-  set(DD_INJECT_ARCH "x64")
-elseif(CMAKE_SIZEOF_VOID_P EQUAL 4)
-  set(DD_INJECT_ARCH "x86")
-else()
-  message(FATAL_ERROR "Unsupported architecture")
-endif()
-
 set_target_properties(dd-inject
   PROPERTIES
     OUTPUT_NAME "ddinjector_${DD_INJECT_ARCH}"
@@ -158,24 +178,18 @@ install(
 # ============================================================================
 
 if (DD_INJECT_BUILD_TEST)
-  # Include PCRE2 only for tests
-  set(OLD_CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
-  include(cmake/PCRE2.cmake)
-  set(CMAKE_C_FLAGS ${OLD_CMAKE_C_FLAGS})
-
   add_executable(dd-inject.unit-test)
 
   target_sources(dd-inject.unit-test
     PRIVATE
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_main.c
+      ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_arena.c
+      ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_arena_str.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_config.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_configuration.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_java_eval.c
-      ${CMAKE_CURRENT_SOURCE_DIR}/../test/windows/test_arg_parsing.c
-      ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_telemetry_client.c
-      ${CMAKE_CURRENT_SOURCE_DIR}/../test/utils/expect_strmatch.c
-      ${CMAKE_CURRENT_SOURCE_DIR}/../test/utils/http_server_windows.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_workload_selection.c
+      ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_envs.c
   )
 
   target_include_directories(dd-inject.unit-test
@@ -196,7 +210,7 @@ if (DD_INJECT_BUILD_TEST)
     PRIVATE
       dd-inject::obj
       dd-policy-engine::static-lib
-      pcre2-8-static
+      PCRE2::static
       ws2_32
       shell32
   )

@@ -72,6 +72,17 @@ bool is_tool_option_env(const char *env_name, size_t env_name_len) {
   return false;
 }
 
+static const char *get_option_if_not_present(
+    const char *env_value,
+    const char *option_name,
+    const char *option_value
+) {
+  if (!env_value || !strstr(env_value, option_name)) {
+    return option_value;
+  }
+  return "";
+}
+
 bool jvm_inject_ignore() {
   args_t *args = process_get_args();
   if (!args) {
@@ -136,32 +147,23 @@ env_t *jvm_inject_envs(arena_t *arena, const char *package_path) {
     return NULL;
   }
 
-  const char *jvm_options = arena_str_concat(
-      arena, "-javaagent:", java_agent_path,
-      " -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh "
-      "%p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log "
-      "-XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\"",
-      NULL
+  const char *prev_env_value = getenv(ENV_JAVA_TOOL_OPTIONS);
+
+  const char *on_error_option = get_option_if_not_present(
+      prev_env_value, "-XX:OnError", " -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\""
+  );
+  const char *out_of_memory_error_option = get_option_if_not_present(
+      prev_env_value, "-XX:OnOutOfMemoryError",
+      " -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\""
   );
 
-  const char *prev_env_value = getenv(ENV_JAVA_TOOL_OPTIONS);
-  const char *new_env_value;
-  if (prev_env_value && strlen(prev_env_value) > 0) {
-    size_t total_len = strlen(prev_env_value) + strlen(jvm_options) + 1;  // +1 for the space
-    if (total_len >= 1024) {
-      DD_LOG_ERROR("environment variable exceeds the maximum allowed length of 1024 bytes");
-      return NULL;
-    }
-
-    new_env_value = arena_str_concat(arena, prev_env_value, " ", jvm_options, NULL);
-  } else {
-    new_env_value = jvm_options;
-  }
-
-  // TODO: consider 2nd limit of 64 key value pairs within the environment variable for Java 8
+  const char *jvm_options = arena_str_concat(
+      arena, "-javaagent:", java_agent_path, " -XX:+IgnoreUnrecognizedVMOptions", on_error_option,
+      " -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log", out_of_memory_error_option, NULL
+  );
 
   env_t *envs = NULL;
-  if (!envs_add(&envs, arena, ENV_JAVA_TOOL_OPTIONS, new_env_value)) {
+  if (!envs_merge(&envs, arena, ENV_JAVA_TOOL_OPTIONS, jvm_options, " ", ENV_APPEND, 1024)) {
     DD_LOG_ERROR("failed to set JAVA_TOOL_OPTIONS");
     return NULL;
   }
