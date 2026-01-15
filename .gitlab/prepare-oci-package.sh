@@ -57,8 +57,14 @@ windows_setup() {
 
   cp ../version sources/
 
+  # 64-bit DLL
   cp ../dist-signed-x64/bin/ddinjector_x64.dll sources/dlls/ddinjector_x64.dll
   cp ../dist-signed-x64/bin/manifest_64.bin sources/dlls/manifest_64.bin
+
+  # 32-bit DLL
+  cp ../dist-signed-x86/bin/ddinjector_x86.dll sources/dlls/ddinjector_x86.dll
+  cp ../dist-signed-x86/bin/manifest_32.bin sources/dlls/manifest_32.bin
+
   cp ../dist-signed-x64/bin/telemetry_forwarder.exe sources/bin/telemetry_forwarder.exe
   cp ../src/policies/windows/default-skiplist.yaml sources/default-skiplist.yaml
 
