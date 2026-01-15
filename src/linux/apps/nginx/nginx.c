@@ -90,15 +90,15 @@ void nginx_inject(void) {
   }
 
   // TODO @pawel - use proper nginx paths once packaging is done
-  const char module_name[] = "ngx_http_datadog_module.so";
-  char module_path[sizeof(package_path) + sizeof(module_name)] = {0};
-  snprintf(module_path, sizeof(module_path), "%s/%s", package_path, module_name);
-  if (access(module_path, F_OK) == -1) {
-    DD_LOG_ERROR("module not found in %s", module_path);
+  const char *module_name = "ngx_http_datadog_module.so";
+  size_t len = strlen(package_path);
+  snprintf(package_path + len, PATH_MAX - len, "/%s", module_name);
+  if (access(package_path, F_OK) == -1) {
+    DD_LOG_ERROR("module not found in %s", package_path);
     return;
   }
 
-  execv_with_module(module_path);
+  execv_with_module(package_path);
 }
 
 const language_operations nginx_operations = {
