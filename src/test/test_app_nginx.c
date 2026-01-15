@@ -74,15 +74,11 @@ UTEST_F(lang_nginx, version_extraction_finds_version_in_rodata) {
 
   // Verify version was extracted and initialized
   ASSERT_TRUE(extracted_version.init);
-
-  // If version was found in our test binary, it should be 1.25.3
-  // (from our dummy strings above)
-  if (extracted_version.semver.major != 0) {
-    ASSERT_EQ(extracted_version.semver.major, (size_t)1);
-    ASSERT_EQ(extracted_version.semver.minor, (size_t)25);
-    ASSERT_EQ(extracted_version.semver.patch, (size_t)3);
-    ASSERT_STREQ("1.25.3", extracted_version.string);
-  }
+  
+  ASSERT_EQ(extracted_version.semver.major, (size_t)1);
+  ASSERT_EQ(extracted_version.semver.minor, (size_t)25);
+  ASSERT_EQ(extracted_version.semver.patch, (size_t)3);
+  ASSERT_STREQ("1.25.3", extracted_version.string);
 }
 
 // This test exercises the inject code path which calls language_package_path.

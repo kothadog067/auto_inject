@@ -77,7 +77,7 @@ static const char *nginx_find_semver_after_signature(
 /**
  * @brief This will implement the search strategy for nginx version extraction.
  * We look for the "nginx/" signature in the rodata section and extract the version
- * that immediately follows it.
+ * that immediately follows it. We search for all occurrences until we find a valid version.
  *
  * @param buffer pointer to the memory buffer to search
  * @param buffer_len length of the buffer
@@ -85,38 +85,49 @@ static const char *nginx_find_semver_after_signature(
  * @return bool true if version was successfully extracted, false otherwise
  */
 static bool nginx_extract_version(void *buffer, size_t buffer_len, version_tuple_t *version) {
-  unsigned char *signature_ptr =
-      memmem(buffer, buffer_len, nginxSignature, sizeof(nginxSignature) - 1);
-
-  if (!signature_ptr) {
-    DD_LOG_DEBUG("Could not find 'nginx/' signature");
-    return false;
-  }
-
-  DD_LOG_DEBUG("Found nginx/ signature @ %p", (void *)signature_ptr);
-
+  unsigned char *search_start = (unsigned char *)buffer;
+  size_t remaining_len = buffer_len;
   const unsigned char *buffer_end = (unsigned char *)buffer + buffer_len;
-  const char *found_version =
-      nginx_find_semver_after_signature(signature_ptr, buffer_end, &version->semver);
 
-  if (found_version) {
-    // Extract the full version string for storage
-    const unsigned char *version_end = (const unsigned char *)found_version;
-    const unsigned char *max_read_end = (const unsigned char *)signature_ptr + MAX_SEARCH_LEN;
-    const unsigned char *safe_buffer_end = (buffer_end < max_read_end) ? buffer_end : max_read_end;
+  // Search for all occurrences of "nginx/" until we find a valid version
+  while (remaining_len > 0) {
+    unsigned char *signature_ptr =
+        memmem(search_start, remaining_len, nginxSignature, sizeof(nginxSignature) - 1);
 
-    while (version_end < safe_buffer_end && *version_end != '\0' && *version_end != ' ' &&
-           *version_end != '\n' && *version_end != '\r' &&
-           (version_end - (const unsigned char *)found_version) < VERSION_STRING_MAX - 1) {
-      version_end++;
+    if (!signature_ptr) {
+      DD_LOG_DEBUG("Could not find 'nginx/' signature");
+      return false;
     }
 
-    size_t version_len = (size_t)(version_end - (const unsigned char *)found_version);
-    strncpy(version->string, found_version, version_len);
-    version->string[version_len] = '\0';
+    DD_LOG_DEBUG("Found nginx/ signature @ %p", (void *)signature_ptr);
 
-    DD_LOG_DEBUG("Found Nginx Version @ %p: '%s'", (void *)found_version, version->string);
-    return true;
+    const char *found_version =
+        nginx_find_semver_after_signature(signature_ptr, buffer_end, &version->semver);
+
+    if (found_version) {
+      // Extract the full version string for storage
+      const unsigned char *version_end = (const unsigned char *)found_version;
+      const unsigned char *max_read_end = (const unsigned char *)signature_ptr + MAX_SEARCH_LEN;
+      const unsigned char *safe_buffer_end = (buffer_end < max_read_end) ? buffer_end : max_read_end;
+
+      while (version_end < safe_buffer_end && *version_end != '\0' && *version_end != ' ' &&
+             *version_end != '\n' && *version_end != '\r' &&
+             (version_end - (const unsigned char *)found_version) < VERSION_STRING_MAX - 1) {
+        version_end++;
+      }
+
+      size_t version_len = (size_t)(version_end - (const unsigned char *)found_version);
+      strncpy(version->string, found_version, version_len);
+      version->string[version_len] = '\0';
+
+      DD_LOG_DEBUG("Found Nginx Version @ %p: '%s'", (void *)found_version, version->string);
+      return true;
+    }
+
+    // Move past this occurrence and continue searching
+    size_t offset = (size_t)(signature_ptr - search_start) + sizeof(nginxSignature) - 1;
+    search_start = signature_ptr + sizeof(nginxSignature) - 1;
+    remaining_len -= offset;
   }
 
   return false;
