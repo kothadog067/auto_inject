@@ -10,8 +10,17 @@ import (
 	"github.com/DataDog/auto_inject/releaser/pkg/config"
 )
 
+func IsInstalled() error {
+	_, err := exec.LookPath("reno")
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
 func GetNextVersion(config *config.Config) (string, error) {
-	cmd := exec.Command("bash", "-c", `reno -q semver-next`)
+	cmd := exec.Command("reno", "-q", "semver-next")
 	cmd.Dir = config.RepoPath
 
 	var out bytes.Buffer
@@ -32,14 +41,53 @@ func GetNextVersion(config *config.Config) (string, error) {
 	return version, nil
 }
 
+func checkPandocIsInstalled() error {
+	_, err := exec.LookPath("pandoc")
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
 func GetReleaseNotes(config *config.Config, version string) (string, error) {
-	cmd := exec.Command("bash", "-c", `reno report | pandoc -f rst -t gfm --wrap=none`)
-	cmd.Dir = config.RepoPath
+	var err error
+	err = checkPandocIsInstalled()
+	if err != nil {
+		return "", fmt.Errorf("could not find `pandoc` executable, make sure it is installed")
+	}
+
+	renoCmd := exec.Command("reno", "report")
+	renoCmd.Dir = config.RepoPath
+
+	pandocCmd := exec.Command(
+		"pandoc",
+		"-f", "rst",
+		"-t", "gfm",
+		"--wrap=none",
+	)
+
+	pipe, err := renoCmd.StdoutPipe()
+	if err != nil {
+		return "", err
+	}
 
 	var out bytes.Buffer
-	cmd.Stdout = &out
+	pandocCmd.Stdin = pipe
+	pandocCmd.Stdout = &out
 
-	err := cmd.Run()
+	if err := renoCmd.Start(); err != nil {
+		return "", err
+	}
+
+	if err := pandocCmd.Run(); err != nil {
+		return "", err
+	}
+
+	if err := renoCmd.Wait(); err != nil {
+		return "", err
+	}
+
 	if err != nil {
 		return "", err
 	}
