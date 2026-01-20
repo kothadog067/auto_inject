@@ -168,7 +168,7 @@ static int nginx_try_to_extract_version_from_sections(
     }
 
     // Search the PT_LOAD section (use file size, not memory size, to avoid searching BSS)
-    // Limit to MAX_SEARCH_LEN to avoid ASAN issues and improve performance
+    // Limit to MAX_SEARCH_LEN to improve performance
     size_t search_len = info->dlpi_phdr[i].p_filesz;
     if (search_len > MAX_SEARCH_LEN) {
       search_len = MAX_SEARCH_LEN;
