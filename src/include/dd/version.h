@@ -122,7 +122,7 @@ static inline size_t get_next_ver(char **char_ptr) {
 /**
  * @brief Parses a semantic version string into its components.
  *
- * This function is very flexible and handles partial versions and suffixes gracefully:
+ * handles partial versions and suffixes gracefully:
  *
  * Accepted formats:
  * - "X"     -> {major: X, minor: 0, patch: 0}  (e.g., "8" -> {8,0,0})
