@@ -10,11 +10,11 @@
 
 #include "../lang/dotnet/dotnet.h"
 #include "../lang/jvm/jvm.h"
-#include "apps/nginx/nginx.h"
 #include "../lang/nodejs/nodejs.h"
 #include "../lang/php/php.h"
 #include "../lang/python/python.h"
 #include "../lang/ruby/ruby.h"
+#include "apps/nginx/nginx.h"
 
 #define DATADOG_OCI_PACKAGES_PATH "/opt/datadog-packages"
 #define DATADOG_DEB_RPM_PACKAGES_PATH "/opt/datadog/apm/library"

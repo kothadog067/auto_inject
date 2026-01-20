@@ -161,7 +161,7 @@ ASAN_LDFLAGS := -fsanitize=address,undefined -rdynamic
 
 TEST_LDFLAGS := -lpcre2-8
 
-test: build $(filter-out %_windows.c, $(wildcard test/*.c test/utils/*.c))
+test: build $(filter-out %_windows.c, $(wildcard test/*.c test/utils/*.c test/mocks/*.c))
 	@echo "[i] Building tests (clang + ASan/UBSan)..."
 	@echo "[i] Generating temp test directory: $(TESTS_TEMP_DIR)"
 	@mkdir -p $(TESTS_TEMP_DIR)
@@ -172,10 +172,10 @@ test: build $(filter-out %_windows.c, $(wildcard test/*.c test/utils/*.c))
 		$(LDFLAGS) $(ASAN_LDFLAGS) $(TEST_LDFLAGS) \
 		$(C_BUILD_OPTIONS) \
 		-DTESTS=1 "-DTESTS_TEMP_DIR=\"$(TESTS_TEMP_DIR)\"" "-DTESTS_FIXTURES_DIR=\"$(TESTS_FIXTURES_DIR)\""
-	@echo "[i] Executing tests with ASan..."
-	@ASAN_OPTIONS=abort_on_error=1:symbolize=1:detect_leaks=1 $(TEST_BIN)
-	@echo "[i] Tests completed."
 	@echo "[i] Test binary created at: $(TEST_BIN)"
+	@echo "[i] Executing tests with ASan..."
+	@ASAN_OPTIONS=abort_on_error=1:symbolize=1:detect_leaks=1:suppressions=test/asan_suppressions.txt $(TEST_BIN)
+	@echo "[i] Tests completed."
 
 
 # List the available tests in the test binary

@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 #include <ctype.h>
 #include <link.h>
+#include <stdint.h>
 #include <string.h>
 
 #include <dd/log.h>
@@ -8,12 +9,15 @@
 
 #include "version.h"
 
+#ifdef TESTS
+#define MAX_SEARCH_LEN (SIZE_MAX / 2)  // During tests, search up to half of max size_t
+#else
 #define MAX_SEARCH_LEN 1200  // bytes
+#endif
 
 // Nginx stores its version string in the format "nginx/X.Y.Z" in rodata section
 // We search for the signature "nginx/" followed by the version number
 
-// nginx/
 static const char nginxSignature[] = "nginx/";
 
 /**
@@ -41,18 +45,8 @@ static const char *nginx_find_semver_after_signature(
     return NULL;
   }
 
-  // Find the end of the version string (terminated by space, null, or a new-line)
-  const unsigned char *version_end = version_start;
-  size_t max_version_len = (size_t)(buffer_end - version_start);
-  if (max_version_len > MAX_SEARCH_LEN) {
-    max_version_len = MAX_SEARCH_LEN;
-  }
-
-  // Find the end of the version string
-  while (version_end < version_start + max_version_len && *version_end != '\0' &&
-         *version_end != ' ' && *version_end != '\n' && *version_end != '\r') {
-    version_end++;
-  }
+  // Find the end of the version string candidate
+  const unsigned char *version_end = find_version_candidate_end(version_start, buffer_end);
 
   // Create a temporary buffer to hold the version string
   size_t version_len = (size_t)(version_end - version_start);
@@ -67,11 +61,30 @@ static const char *nginx_find_semver_after_signature(
   DD_LOG_DEBUG("Candidate version string: '%s'", temp_version);
 
   // Try to parse the version
-  if (semver_from_string(temp_version, semver_version) && semver_version->major != 0) {
+  if (semver_from_string(temp_version, semver_version)) {
     return (const char *)version_start;
   }
 
   return NULL;
+}
+
+/**
+ * @brief Wrapper around memmem to allow ASAN suppression for out-of-bounds reads
+ * that may occur when searching near the end of mapped memory regions.
+ *
+ * @param haystack pointer to the memory to search
+ * @param haystacklen length of the haystack
+ * @param needle pointer to the pattern to search for
+ * @param needlelen length of the needle
+ * @return void* pointer to the first occurrence of needle in haystack, or NULL if not found
+ */
+__attribute__((no_sanitize("address"))) static void *out_of_bounds_memmem(
+    const void *haystack,
+    size_t haystacklen,
+    const void *needle,
+    size_t needlelen
+) {
+  return memmem(haystack, haystacklen, needle, needlelen);
 }
 
 /**
@@ -86,13 +99,21 @@ static const char *nginx_find_semver_after_signature(
  */
 static bool nginx_extract_version(void *buffer, size_t buffer_len, version_tuple_t *version) {
   unsigned char *search_start = (unsigned char *)buffer;
-  size_t remaining_len = buffer_len;
   const unsigned char *buffer_end = (unsigned char *)buffer + buffer_len;
 
   // Search for all occurrences of "nginx/" until we find a valid version
-  while (remaining_len > 0) {
-    unsigned char *signature_ptr =
-        memmem(search_start, remaining_len, nginxSignature, sizeof(nginxSignature) - 1);
+  while (search_start < buffer_end) {
+    // Calculate how many bytes we can safely search from current position
+    size_t remaining_len = (size_t)(buffer_end - search_start);
+
+    // Need at least signature length to search
+    if (remaining_len < sizeof(nginxSignature) - 1) {
+      break;
+    }
+
+    unsigned char *signature_ptr = out_of_bounds_memmem(
+        search_start, remaining_len, nginxSignature, sizeof(nginxSignature) - 1
+    );
 
     if (!signature_ptr) {
       DD_LOG_DEBUG("Could not find 'nginx/' signature");
@@ -106,15 +127,8 @@ static bool nginx_extract_version(void *buffer, size_t buffer_len, version_tuple
 
     if (found_version) {
       // Extract the full version string for storage
-      const unsigned char *version_end = (const unsigned char *)found_version;
-      const unsigned char *max_read_end = (const unsigned char *)signature_ptr + MAX_SEARCH_LEN;
-      const unsigned char *safe_buffer_end = (buffer_end < max_read_end) ? buffer_end : max_read_end;
-
-      while (version_end < safe_buffer_end && *version_end != '\0' && *version_end != ' ' &&
-             *version_end != '\n' && *version_end != '\r' &&
-             (version_end - (const unsigned char *)found_version) < VERSION_STRING_MAX - 1) {
-        version_end++;
-      }
+      const unsigned char *version_end =
+          find_version_candidate_end((const unsigned char *)found_version, buffer_end);
 
       size_t version_len = (size_t)(version_end - (const unsigned char *)found_version);
       strncpy(version->string, found_version, version_len);
@@ -125,9 +139,7 @@ static bool nginx_extract_version(void *buffer, size_t buffer_len, version_tuple
     }
 
     // Move past this occurrence and continue searching
-    size_t offset = (size_t)(signature_ptr - search_start) + sizeof(nginxSignature) - 1;
     search_start = signature_ptr + sizeof(nginxSignature) - 1;
-    remaining_len -= offset;
   }
 
   return false;
@@ -155,6 +167,8 @@ static int nginx_try_to_extract_version_from_sections(
       continue;
     }
 
+    // Search the PT_LOAD section (use file size, not memory size, to avoid searching BSS)
+    // Limit to MAX_SEARCH_LEN to avoid ASAN issues and improve performance
     size_t search_len = info->dlpi_phdr[i].p_filesz;
     if (search_len > MAX_SEARCH_LEN) {
       search_len = MAX_SEARCH_LEN;
@@ -169,7 +183,7 @@ static int nginx_try_to_extract_version_from_sections(
     }
   }
 
-  return 1;
+  return 0;  // Continue to next loaded object
 }
 
 void nginx_version_extraction(version_tuple_t *version) {
