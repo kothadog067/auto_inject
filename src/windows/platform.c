@@ -1,5 +1,7 @@
+
 #include "dd/platform.h"
 #include "dd/version.h"
+#include "dd/workload_selection.h"
 
 // TODO: Implement Windows-specific platform detection
 
@@ -61,6 +63,7 @@ const char *platform_hostname() {
 
 bool platform_init(const char *release_file) {
   (void)release_file;
+  wls_set_os("windows");
   // TODO: Implement Windows platform initialization
   return true;
 }
