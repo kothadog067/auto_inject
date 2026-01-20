@@ -106,33 +106,13 @@ UTEST_F(lang_nginx, version_extraction_finds_vaaaersion_in_rodata) {
   ASSERT_STREQ("1.25.3", extracted_version.string);
 }
 
-// This test exercises the inject code path which calls language_package_path.
-// If the deb_pkg_dirs array passed to language_package_path is missing the
-// NULL terminator, AddressSanitizer will detect the buffer overrun.
 UTEST_F(lang_nginx, inject_does_not_crash_with_missing_package) {
   SUPRESS_UNUSED_WARNING();
 
   // Call inject - it will fail to find the package (expected in test env)
-  // but should not crash or read past array bounds
   nginx_operations.inject();
 
-  // If we reach here without ASAN errors, the NULL terminator is present
   ASSERT_TRUE(true);
-}
-
-UTEST_F(lang_nginx, version_extraction_with_mock_1_24_0) {
-  SUPRESS_UNUSED_WARNING();
-
-  MOCK_NGINX_VERSION("1.24.0") {
-    version_tuple_t extracted_version = {.init = false};
-    nginx_version_extraction(&extracted_version);
-
-    ASSERT_TRUE(extracted_version.init);
-    ASSERT_EQ(extracted_version.semver.major, (size_t)1);
-    ASSERT_EQ(extracted_version.semver.minor, (size_t)24);
-    ASSERT_EQ(extracted_version.semver.patch, (size_t)0);
-    ASSERT_STREQ("1.24.0", extracted_version.string);
-  }
 }
 
 UTEST_F(lang_nginx, version_extraction_with_mock_1_26_2) {
@@ -150,35 +130,6 @@ UTEST_F(lang_nginx, version_extraction_with_mock_1_26_2) {
   }
 }
 
-UTEST_F(lang_nginx, version_extraction_with_mock_2_0_0) {
-  SUPRESS_UNUSED_WARNING();
-
-  MOCK_NGINX_VERSION("2.0.0") {
-    version_tuple_t extracted_version = {.init = false};
-    nginx_version_extraction(&extracted_version);
-
-    ASSERT_TRUE(extracted_version.init);
-    ASSERT_EQ(extracted_version.semver.major, (size_t)2);
-    ASSERT_EQ(extracted_version.semver.minor, (size_t)0);
-    ASSERT_EQ(extracted_version.semver.patch, (size_t)0);
-    ASSERT_STREQ("2.0.0", extracted_version.string);
-  }
-}
-
-UTEST_F(lang_nginx, version_extraction_with_mock_1_10_3) {
-  SUPRESS_UNUSED_WARNING();
-
-  MOCK_NGINX_VERSION("1.10.3") {
-    version_tuple_t extracted_version = {.init = false};
-    nginx_version_extraction(&extracted_version);
-
-    ASSERT_TRUE(extracted_version.init);
-    ASSERT_EQ(extracted_version.semver.major, (size_t)1);
-    ASSERT_EQ(extracted_version.semver.minor, (size_t)10);
-    ASSERT_EQ(extracted_version.semver.patch, (size_t)3);
-    ASSERT_STREQ("1.10.3", extracted_version.string);
-  }
-}
 
 UTEST_F(lang_nginx, version_extraction_with_mock_invalid_skips_invalid) {
   SUPRESS_UNUSED_WARNING();

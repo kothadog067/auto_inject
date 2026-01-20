@@ -84,7 +84,10 @@ bool execv_with_module(const char *nginx_module) {
 
 void nginx_inject(void) {
   char package_path[PATH_MAX] = {0};
-  if (!language_package_path(package_path, "", "", (const char *[]){"nginx", NULL})) {
+  // TODO: @pawelchcki update once packaged nginx is up
+  if (!language_package_path(
+          package_path, "placeholder-package-nginx", "", (const char *[]){"nginx", NULL}
+      )) {
     DD_LOG_ERROR("nginx-datadog package not found");
     return;
   }
