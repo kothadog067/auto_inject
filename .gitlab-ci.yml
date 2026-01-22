@@ -186,7 +186,7 @@ integration-test:
       - ARCH: "amd64"
         TAG: "docker-in-docker:amd64"
       - ARCH: "arm64"
-        TAG: "docker-in-docker:arm64"
+        TAG: "docker-in-docker:microvm-arm64"
   tags: ["$TAG"]
   variables:
     # Configure the loopback volume where the Docker daemon storage.
