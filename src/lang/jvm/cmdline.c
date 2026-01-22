@@ -32,19 +32,19 @@ struct {
 #define JVM_CMDLINE_MODULE "-m"
 #define JVM_CMDLINE_SOURCE_L "--source"
 
-const char *jvm_get_entrypoint_jar() {
+const char *jvm_get_entrypoint_jar(void) {
   return jvm_params.entrypoint_jar;
 }
 
-const char *jvm_get_entrypoint_class() {
+const char *jvm_get_entrypoint_class(void) {
   return jvm_params.entrypoint_class;
 }
 
-const char *jvm_get_entrypoint_source() {
+const char *jvm_get_entrypoint_source(void) {
   return jvm_params.entrypoint_source;
 }
 
-const char *jvm_get_entrypoint_module() {
+const char *jvm_get_entrypoint_module(void) {
   return jvm_params.entrypoint_module;
 }
 
@@ -120,7 +120,7 @@ bool store_arg(const char *arg) {
   return false;
 }
 
-void reset_jvm_cmdline_params() {
+void reset_jvm_cmdline_params(void) {
   jvm_params.entrypoint_jar = NULL;
   jvm_params.entrypoint_class = NULL;
   jvm_params.entrypoint_module = NULL;
@@ -218,7 +218,7 @@ plcs_evaluation_result jvm_doptions_evaluator(
   return PLCS_EVAL_RESULT_FALSE;  // if we reach here, no match was found
 }
 
-int jvm_populate_evaluators() {
+int jvm_populate_evaluators(void) {
   args_t *args = process_get_args();
   jvm_parse_cmdline(args);
   wls_set_runtime_doptions("");

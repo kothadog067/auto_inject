@@ -51,18 +51,18 @@ platform plat = {
     .kernel_infos.version = UNKNOWN_VALUE,
 };
 
-static void set_hostname() {
+static void set_hostname(void) {
   if (gethostname(plat.hostname, sizeof(plat.hostname)) != 0) {
     strncpy(plat.hostname, UNKNOWN_VALUE, sizeof(plat.hostname) - 1);
     plat.hostname[sizeof(plat.hostname) - 1] = '\0';
   }
 }
 
-const char *platform_hostname() {
+const char *platform_hostname(void) {
   return plat.hostname;
 }
 
-const char *platform_architecture_str() {
+const char *platform_architecture_str(void) {
 #if defined(__x86_64__)
   return "x86_64";
 #elif defined(__aarch64__)
@@ -73,7 +73,7 @@ const char *platform_architecture_str() {
 #endif
 }
 
-platform_architecture_type platform_architecture() {
+platform_architecture_type platform_architecture(void) {
 #if defined(__x86_64__)
   return ARCH_X86_64;
 #elif defined(__aarch64__)
@@ -97,43 +97,43 @@ void set_libc(const char *libc_version, bool is_glibc) {
   strncpy(plat.libc_version, MUSL_LIBC, sizeof(plat.libc_version));
 }
 
-static void detect_libc() {
+static void detect_libc(void) {
   size_t size = confstr(_CS_GNU_LIBC_VERSION, plat.libc_version, sizeof(plat.libc_version));
   set_libc(plat.libc_version, size > 0);
 }
 
-platform_libc_flavor platform_libc() {
+platform_libc_flavor platform_libc(void) {
   return plat.libc;
 }
 
-const char *platform_libc_version() {
+const char *platform_libc_version(void) {
   return plat.libc_version;
 }
 
-semver_t platform_libc_version_semver() {
+semver_t platform_libc_version_semver(void) {
   return plat.libc_version_semver;
 }
 
-static void set_kernel_infos() {
+static void set_kernel_infos(void) {
   uname(&plat.kernel_infos);
 }
 
-const char *platform_kernel_name() {
+const char *platform_kernel_name(void) {
   return plat.kernel_infos.sysname;
 }
 
-platform_os_type platform_kernel() {
+platform_os_type platform_kernel(void) {
   if (plat.kernel_infos.sysname[0] != '\0' && strcmp(plat.kernel_infos.sysname, "Linux") == 0) {
     return PLATFORM_LINUX;
   }
   return PLATFORM_UNKNOWN;
 }
 
-const char *platform_kernel_release() {
+const char *platform_kernel_release(void) {
   return plat.kernel_infos.release;
 }
 
-const char *platform_kernel_version() {
+const char *platform_kernel_version(void) {
   return plat.kernel_infos.version;
 }
 
@@ -219,19 +219,19 @@ void set_os_info() {
   }
 }
 
-const char *platform_os_name() {
+const char *platform_os_name(void) {
   return plat.os_name;
 }
 
-const char *platform_os_version() {
+const char *platform_os_version(void) {
   return plat.os_version;
 }
 
-const char *platform_libc_str() {
+const char *platform_libc_str(void) {
   return plat.libc == LIBC_GLIBC ? GLIBC_LIBC : MUSL_LIBC;
 }
 
-static void update_policies() {
+static void update_policies(void) {
   wls_set_hostname(platform_hostname());
   wls_set_process_libc_flavor(platform_libc_str());
   wls_set_process_libc_version(platform_libc_version());
@@ -242,7 +242,7 @@ static void update_policies() {
   wls_set_os("linux");
 }
 
-void platform_reset() {
+void platform_reset(void) {
   memset(&plat, 0, sizeof(plat));
   strncpy(plat.hostname, UNKNOWN_VALUE, sizeof(plat.hostname));
   strncpy(plat.os_name, UNKNOWN_VALUE, sizeof(plat.os_name));

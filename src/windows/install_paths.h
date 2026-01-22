@@ -15,4 +15,4 @@ bool datadog_path_init(HMODULE hModule);
  * @brief Gets the Datadog base path from the DLL path.
  * @return The Datadog base path, or NULL if an error occurred.
  */
-const char *get_datadog_path();
+const char *get_datadog_path(void);

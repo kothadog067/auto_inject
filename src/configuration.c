@@ -12,13 +12,13 @@
 #include "strings.h"
 
 // Setters used by init to configure the global config object.
-static void set_is_enabled();
-static void set_telemetry_is_enabled();
-static void set_log_level();
-static void set_log_sinks();
-static void set_platform();
-static void set_new_injection_mode();
-static void set_crashtracker_is_enabled();
+static void set_is_enabled(void);
+static void set_telemetry_is_enabled(void);
+static void set_log_level(void);
+static void set_log_sinks(void);
+static void set_platform(void);
+static void set_new_injection_mode(void);
+static void set_crashtracker_is_enabled(void);
 
 typedef struct config {
   bool is_enabled;
@@ -46,7 +46,7 @@ config cfg = {
 
 config cfg;
 
-void config_init() {
+void config_init(void) {
   DD_STAGE(CONFIG_INIT);
 
   set_is_enabled();
@@ -58,11 +58,11 @@ void config_init() {
   set_crashtracker_is_enabled();
 }
 
-bool config_telemetry_is_enabled() {
+bool config_telemetry_is_enabled(void) {
   return cfg.is_telemetry_enabled;
 }
 
-static void set_platform() {
+static void set_platform(void) {
   const char *type = NULL;
   GET_ENVAR_STRING(type, DD_PLATFORM_HOST_ENV);
 
@@ -78,11 +78,11 @@ static void set_platform() {
   cfg.injection_platform = PLATFORM_DEFAULT;
 }
 
-platform_injection_types config_injection_platform() {
+platform_injection_types config_injection_platform(void) {
   return cfg.injection_platform;
 }
 
-const char *config_injection_platform_str() {
+const char *config_injection_platform_str(void) {
   switch (config_injection_platform()) {
     case PLATFORM_DOCKER:
       return DOCKER_STR;
@@ -95,23 +95,23 @@ const char *config_injection_platform_str() {
   }
 }
 
-static void set_new_injection_mode() {
+static void set_new_injection_mode(void) {
   GET_ENVAR_BOOL_OR_DEFAULT(cfg.new_injection_mode, "DD_NEW_INJECTION_MODE", false);
 }
 
-bool config_new_injection_mode() {
+bool config_new_injection_mode(void) {
   return cfg.new_injection_mode;
 }
 
-static void set_is_enabled() {
+static void set_is_enabled(void) {
   GET_ENVAR_BOOL_OR_DEFAULT(cfg.is_enabled, "DD_INSTRUMENT_SERVICE_WITH_APM", true);
 }
 
-static void set_telemetry_is_enabled() {
+static void set_telemetry_is_enabled(void) {
   GET_ENVAR_BOOL_OR_DEFAULT(cfg.is_telemetry_enabled, "DD_INSTRUMENTATION_TELEMETRY_ENABLED", true);
 }
 
-const char *config_log_syslog_ident() {
+const char *config_log_syslog_ident(void) {
   return cfg.log_syslog_ident;
 }
 
@@ -122,7 +122,7 @@ const char *config_log_syslog_ident() {
  * Otherwise we will use LOG_SINKS_ENV - which supports multiple sinks using bitwise flags.
  *
  */
-static void set_log_sinks() {
+static void set_log_sinks(void) {
   log_sink sinks = LOG_SINK_UNKNOWN;
   // first check if the user has explicitly set log sinks
   const char *log_output_path_compat = NULL;
@@ -162,11 +162,11 @@ static void set_log_sinks() {
 }
 
 // get_is_enabled returns true when the injector is configured to attempt injection.
-bool config_is_enabled() {
+bool config_is_enabled(void) {
   return cfg.is_enabled;
 }
 
-static void set_log_level() {
+static void set_log_level(void) {
   // first check if the user has explicitly set a log level
   const char *loglevel = NULL;
   GET_ENVAR_STRING(loglevel, LOG_LEVEL_ENV);
@@ -189,11 +189,11 @@ static void set_log_level() {
   // otherwise, use the default log level (no-op)
 }
 
-log_sink config_log_sinks() {
+log_sink config_log_sinks(void) {
   return cfg.log_sinks;
 }
 
-log_level config_log_level() {
+log_level config_log_level(void) {
   return cfg.log_level;
 }
 
@@ -201,10 +201,10 @@ bool config_is_debug(void) {
   return cfg.log_level >= LOG_DEBUG;
 }
 
-static void set_crashtracker_is_enabled() {
+static void set_crashtracker_is_enabled(void) {
   GET_ENVAR_BOOL_OR_DEFAULT(cfg.is_crashtracker_enabled, "DD_CRASHTRACKING_ENABLED", true);
 }
 
-bool config_is_crashtracker_enabled() {
+bool config_is_crashtracker_enabled(void) {
   return cfg.is_crashtracker_enabled;
 }

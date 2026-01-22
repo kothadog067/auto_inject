@@ -123,7 +123,7 @@ bool wls_allow_injection(bool final) {
   return res;
 }
 
-bool workload_selection_init() {
+bool workload_selection_init(void) {
   // files to load (order doesnt matter as this will just populate the buffer, order is set in the
   // array 'policies_buffer_order')
   populate_buffer_with_policy_file(
@@ -153,7 +153,7 @@ bool workload_selection_init() {
   return true;
 }
 
-bool workload_selection_teardown() {
+bool workload_selection_teardown(void) {
   // free all freeable buffers
 
   for (wls_policies_priority ix = WLS_HARDCODED_POLICIES; ix < WLS_MAX_POLICIES_PRIORITY; ix++) {

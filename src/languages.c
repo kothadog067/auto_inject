@@ -23,7 +23,7 @@ const version_tuple_t *version;
 char sdk_version[SDK_VERSION_MAX_LEN + 1] = {0};
 const size_t sdk_version_len = sizeof(sdk_version);
 
-void null_terminate_sdk_version() {
+void null_terminate_sdk_version(void) {
   sdk_version[sizeof(sdk_version) - 1] = '\0';
 }
 
@@ -44,7 +44,7 @@ void set_language(const language_operations *language) {
   wls_set_process_runtime_version(version->string);
 }
 
-static void detect_language() {
+static void detect_language(void) {
   for (size_t ix = 0; ix < languages_count; ix++) {
     if (!languages[ix]->is_match()) {
       continue;
@@ -55,17 +55,17 @@ static void detect_language() {
   }
 }
 
-void language_init() {
+void language_init(void) {
   DD_STAGE(LANGUAGE_INIT);
 
   detect_language();
 }
 
-const language_operations *language_detected() {
+const language_operations *language_detected(void) {
   return detected_language;
 }
 
-const char *language_name() {
+const char *language_name(void) {
   if (!detected_language) {
     return "";
   }
@@ -73,15 +73,15 @@ const char *language_name() {
   return detected_language->codename;
 }
 
-const char *language_version() {
+const char *language_version(void) {
   return version ? version->string : "";
 }
 
-const semver_t *language_version_semver() {
+const semver_t *language_version_semver(void) {
   return version ? &(version->semver) : NULL;
 }
 
-const char *language_sdk_version() {
+const char *language_sdk_version(void) {
   return sdk_version;
 }
 

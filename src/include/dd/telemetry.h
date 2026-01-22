@@ -32,4 +32,4 @@
   snprintf(varname, sizeof(varname), fmt, __VA_ARGS__)
 
 void telemetry_send_metric(dd_telemetry_client_metric metric);
-void telemetry_release();
+void telemetry_release(void);

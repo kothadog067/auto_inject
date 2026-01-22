@@ -70,7 +70,7 @@ static size_t serialize_backtrace(ucontext_t *ucontext, char *buffer, size_t buf
   return written;
 }
 
-static void sanitize_clone() {
+static void sanitize_clone(void) {
   // Reset the signal handlers to the default ones
   struct sigaction sa = {0};
   sa.sa_handler = SIG_DFL;
@@ -346,7 +346,7 @@ static void uninstall_crash_handler(int sig) {
   }
 }
 
-void crashtracker_init() {
+void crashtracker_init(void) {
   DD_STAGE(CRASH_TRACKER_INIT);
 
   if (!config_is_crashtracker_enabled()) {
@@ -368,7 +368,7 @@ void crashtracker_init() {
   DD_LOG_INFO("crash tracker installed");
 }
 
-void crashtracker_uninstall() {
+void crashtracker_uninstall(void) {
   DD_STAGE(CRASH_TRACKER_UNINSTALL);
 
   if (!handlers_enabled) {

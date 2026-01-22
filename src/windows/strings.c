@@ -20,6 +20,13 @@ char *wchar_to_utf8(wchar_t *wstr) {
   }
 
   size_t size_required = WideCharToMultiByte(CP_UTF8, 0, wstr, -1, NULL, 0, NULL, NULL);
+  if (size_required > INT_MAX) {
+    DD_LOG_ERROR(
+        "conversion failed: the data size is larger than the maximum supported limit and may lead "
+        "to data loss"
+    );
+    return NULL;
+  }
 
   char *cstr = (char *)malloc(size_required);
   if (cstr == NULL) {
@@ -31,7 +38,7 @@ char *wchar_to_utf8(wchar_t *wstr) {
     return NULL;
   }
 
-  if (0 == WideCharToMultiByte(CP_UTF8, 0, wstr, -1, cstr, size_required, NULL, NULL)) {
+  if (0 == WideCharToMultiByte(CP_UTF8, 0, wstr, -1, cstr, (int)size_required, NULL, NULL)) {
     DD_LOG_ERROR("conversion to UTF-8 failed (error code = %ld)", GetLastError());
     free(cstr);
     return NULL;
@@ -45,7 +52,15 @@ bool wchar_to_utf8_buf(const wchar_t *wstr, char *buf, size_t buf_count) {
     return false;
   }
 
-  return WideCharToMultiByte(CP_UTF8, 0, wstr, -1, buf, buf_count, NULL, NULL) != 0;
+  if (buf_count > INT_MAX) {
+    DD_LOG_ERROR(
+        "conversion failed: the data size is larger than the maximum supported limit and may lead "
+        "to data loss"
+    );
+    return false;
+  }
+
+  return WideCharToMultiByte(CP_UTF8, 0, wstr, -1, buf, (int)buf_count, NULL, NULL) != 0;
 }
 
 bool utf8_to_wchar_buf(const char *str, wchar_t *buf, size_t buf_count) {
@@ -53,5 +68,13 @@ bool utf8_to_wchar_buf(const char *str, wchar_t *buf, size_t buf_count) {
     return false;
   }
 
-  return MultiByteToWideChar(CP_UTF8, 0, str, -1, buf, buf_count) != 0;
+  if (buf_count < INT_MAX) {
+    DD_LOG_ERROR(
+        "conversion failed: the data size is larger than the maximum supported limit and may lead "
+        "to data loss"
+    );
+    return false;
+  }
+
+  return MultiByteToWideChar(CP_UTF8, 0, str, -1, buf, (int)buf_count) != 0;
 }

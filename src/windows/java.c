@@ -56,7 +56,7 @@ static bool should_ignore_java_instrumentation(void) {
   const char *tool_option_envs[] = {"JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS",
                                     "JAVA_OPTIONS",      "CATALINA_OPTS", "JDPA_OPTS"};
 
-  for (int i = 0; i < ARRAY_LENGTH(tool_option_envs); i++) {
+  for (size_t i = 0; i < ARRAY_LENGTH(tool_option_envs); i++) {
     char env_value[ENV_MAX_SIZE] = {0};
     if (GetEnvironmentVariableA(tool_option_envs[i], env_value, ENV_MAX_SIZE) > 0) {
       if (strstr(env_value, "-javaagent:") != NULL &&
@@ -115,7 +115,7 @@ bool instrument_java(void) {
   return true;
 }
 
-bool jvm_match() {
+bool jvm_match(void) {
   const char *progname = process_exe();
   if (progname == NULL) {
     return 0;
@@ -136,7 +136,7 @@ const version_tuple_t *jvm_get_version(void) {
   return (const version_tuple_t *)&version;
 }
 
-void jvm_inject() {
+void jvm_inject(void) {
   if (instrument_java()) {
     TELEMETRY_INCR("inject.success");
   }

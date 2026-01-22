@@ -53,7 +53,7 @@
 #define DEFINE_ENUM(name, str) name,
 typedef enum { DD_STAGE_LIST(DEFINE_ENUM) DD_STAGE_COUNT } dd_stage;
 
-void crashtracker_init();
-void crashtracker_uninstall();
+void crashtracker_init(void);
+void crashtracker_uninstall(void);
 void crashtracker_set_stage(dd_stage stage);
-const char *crashtracker_get_stage_name();
+const char *crashtracker_get_stage_name(void);

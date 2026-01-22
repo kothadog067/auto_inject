@@ -6,15 +6,15 @@
 
 void jvm_parse_cmdline(args_t *args);
 
-const char *jvm_get_entrypoint_jar();
+const char *jvm_get_entrypoint_jar(void);
 
-const char *jvm_get_entrypoint_class();
+const char *jvm_get_entrypoint_class(void);
 
-const char *jvm_get_entrypoint_source();
+const char *jvm_get_entrypoint_source(void);
 
-const char *jvm_get_entrypoint_module();
+const char *jvm_get_entrypoint_module(void);
 
-int jvm_populate_evaluators();
+int jvm_populate_evaluators(void);
 
 /**
  * @brief A custom evaluator for -D Optional arguments in the JVM cmdline arguments

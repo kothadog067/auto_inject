@@ -44,7 +44,7 @@ void telemetry_send_metric(dd_telemetry_client_metric metric) {
   }
 }
 
-void telemetry_release() {
+void telemetry_release(void) {
   DD_STAGE(TELEMETRY_RELEASE);
 
   telemetry_client_release(&global_client);

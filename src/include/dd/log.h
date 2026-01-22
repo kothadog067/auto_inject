@@ -32,7 +32,7 @@
  *
  * @return true if the initialization was successful, false otherwise.
  */
-bool log_init();
+bool log_init(void);
 
 /**
  * @brief Shutdown the logging system.
@@ -41,4 +41,4 @@ bool log_init();
  *
  * @return true if the shutdown was successful, false otherwise.
  */
-bool log_shutdown();
+bool log_shutdown(void);
