@@ -61,7 +61,7 @@ env_t *ruby_inject_envs(arena_t *arena, const char *package_path) {
   return envs;
 }
 
-void ruby_inject() {
+bool ruby_inject() {
   DD_STAGE(RUBY_INJECT);
 
   uint8_t envs_buffer[ENVS_ARENA_SIZE] = {0};
@@ -87,6 +87,7 @@ void ruby_inject() {
 
 ruby_inject_end:
   envs_injector_inject(envs);
+  return envs;
 }
 
 static const char *ruby_get_requirements_path(void) {

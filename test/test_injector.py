@@ -355,7 +355,9 @@ RUN apt-get update && apt-get install -y python3 default-jre
     ],
     ids=lambda test: test[1],
 )
-def test_no_installation(build_library_image, library_dockerfile, test):
+def test_no_installation(
+    build_library_image, library_dockerfile, test, assert_apm_telemetry
+):
     """
     Ensure that when the library is not installed the application does not break and telemetry is sent
     """
@@ -383,6 +385,15 @@ def test_no_installation(build_library_image, library_dockerfile, test):
         "injector_version:unknown",
         "platform:host",
     ]
+
+    assert_apm_telemetry(
+        [
+            distribution(
+                "inject.latency.libinject",
+                tags=["0"],  # injection_result=false (library not installed)
+            ),
+        ]
+    )
 
 
 @pytest.mark.parametrize(
@@ -500,6 +511,7 @@ def _ignore_envs(e):
                         "platform:host",
                     ],
                 ),
+                distribution("inject.latency.libinject", tags=["1"]),
             ],
         },
         {
@@ -520,6 +532,7 @@ def _ignore_envs(e):
                         "platform:host",
                     ],
                 ),
+                distribution("inject.latency.libinject", tags=["1"]),
             ],
         },
         {

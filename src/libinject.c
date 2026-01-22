@@ -34,6 +34,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/types.h>
+#include <time.h>
 #include <unistd.h>
 
 #include <dd/configuration.h>
@@ -51,7 +52,30 @@
 #include <dd/telemetry.h>
 #include <dd/workload_selection.h>
 
+static void log_injection_latency(struct timespec start, bool injection_result) {
+  if (start.tv_nsec == 0 && start.tv_nsec == 0) {
+    return;
+  }
+
+  struct timespec end = {0};
+  if (clock_gettime(CLOCK_MONOTONIC, &end) < 0) {
+    DD_LOG_ERROR("can't get clock end time");
+    return;
+  }
+
+  double elapsed_ms =
+      (double)(end.tv_sec - start.tv_sec) * 1000 + (double)(end.tv_nsec - start.tv_nsec) / 1e6;
+  DD_LOG_INFO("injection duration: %.6f ms\n", elapsed_ms);
+  TELEMETRY_TAG(injection_result_tag, "%b", injection_result);
+  TELEMETRY_DISTRIBUTION("inject.latency.libinject", elapsed_ms, injection_result_tag);
+}
+
 static void __attribute__((constructor)) init_datadog(void) {
+  struct timespec start_time = {0};
+  if (clock_gettime(CLOCK_MONOTONIC, &start_time) < 0) {
+    DD_LOG_ERROR("can't get clock start time");
+  }
+
   DD_STAGE(START);
 
   // early bail if this is a re-exec
@@ -123,7 +147,8 @@ static void __attribute__((constructor)) init_datadog(void) {
 
   if (language) {
     // Inject the language SDK
-    language->inject();
+    bool injection_result = language->inject();
+    log_injection_latency(start_time, injection_result);
   } else {
     // We still need to call the Go process to process requirements.json
     go_processor_inject(NULL);

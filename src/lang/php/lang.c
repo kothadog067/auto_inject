@@ -149,7 +149,7 @@ env_t *php_inject_envs(arena_t *arena, const char *package_path) {
   return envs;
 }
 
-void php_inject() {
+bool php_inject() {
   DD_STAGE(PHP_INJECT);
 
   uint8_t envs_buffer[ENVS_ARENA_SIZE] = {0};
@@ -177,6 +177,7 @@ void php_inject() {
 
 php_inject_end:
   envs_injector_inject(envs);
+  return envs;
 }
 
 static const char *php_get_requirements_path(void) {

@@ -139,7 +139,7 @@ env_t *python_inject_envs(arena_t *arena, const char *package_path) {
   return envs;
 }
 
-void python_inject() {
+bool python_inject() {
   DD_STAGE(PYTHON_INJECT);
 
   uint8_t envs_buffer[ENVS_ARENA_SIZE] = {0};
@@ -168,6 +168,7 @@ void python_inject() {
 
 python_inject_end:
   envs_injector_inject(envs);
+  return envs;
 }
 
 static const char *python_get_requirements_path(void) {

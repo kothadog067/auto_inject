@@ -74,7 +74,7 @@ size_t envs_count(env_t *envs);
  *
  * @param envs The list of environment variables language-specific.
  */
-void envs_injector_inject(env_t *envs);
+bool envs_injector_inject(env_t *envs);
 
 /**
  * @brief Add injector common environment variables.

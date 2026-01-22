@@ -164,7 +164,7 @@ env_t *nodejs_inject_envs(arena_t *arena, const char *package_path) {
   return envs;
 }
 
-static void nodejs_inject(void) {
+static bool nodejs_inject(void) {
   uint8_t envs_buffer[ENVS_ARENA_SIZE] = {0};
   arena_t envs_arena = arena_new(envs_buffer, sizeof(envs_buffer));
   env_t *envs = NULL;
@@ -184,6 +184,7 @@ static void nodejs_inject(void) {
 
 nodejs_inject_end:
   envs_injector_inject(envs);
+  return envs;
 }
 
 static const char *nodejs_get_requirements_path(void) {

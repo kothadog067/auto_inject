@@ -38,6 +38,7 @@ def test_library_injected(build_library_image, library_dockerfile, new_injection
         },
     )
 
+    assert "injection duration" in stderr
     if new_injection_mode:
         assert "setting envs using new injection mode" in stderr
     else:

@@ -10,12 +10,12 @@
 
 #define COMMON_ENVS_ARENA_SIZE 2048
 
-void envs_injector_inject(env_t *envs) {
+bool envs_injector_inject(env_t *envs) {
   uint8_t arena_buffer[COMMON_ENVS_ARENA_SIZE] = {0};
   arena_t arena = arena_new(arena_buffer, sizeof(arena_buffer));
 
   if (!add_common_envs(&envs, &arena)) {
-    return;
+    return false;
   }
 
   for (const env_t *env = envs; env != NULL; env = env->next) {
@@ -26,4 +26,5 @@ void envs_injector_inject(env_t *envs) {
       TELEMETRY_INCR("inject.anomaly", "reason:setenv_error");
     }
   }
+  return true;
 }

@@ -10,8 +10,9 @@ bool python_match(void) {
   return true;
 }
 
-void python_inject(void) {
+bool python_inject(void) {
   TELEMETRY_INCR("inject.success");
+  return true;
 }
 
 language_operations const python_operations = {

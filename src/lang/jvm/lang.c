@@ -184,7 +184,7 @@ env_t *jvm_inject_envs(arena_t *arena, const char *package_path) {
   return envs;
 }
 
-void jvm_inject() {
+bool jvm_inject() {
   DD_STAGE(JVM_INJECT);
 
   uint8_t envs_buffer[ENVS_ARENA_SIZE] = {0};
@@ -214,6 +214,7 @@ void jvm_inject() {
 
 jvm_inject_end:
   envs_injector_inject(envs);
+  return envs;
 }
 
 static const char *jvm_get_requirements_path(void) {

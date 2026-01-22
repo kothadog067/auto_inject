@@ -202,10 +202,12 @@ bool jvm_match(void) {
   return false;
 }
 
-void jvm_inject(void) {
+bool jvm_inject(void) {
   if (instrument_java()) {
     TELEMETRY_INCR("inject.success");
+    return true;
   }
+  return false;
 }
 
 static const char *jvm_get_requirements_path(void) {

@@ -70,20 +70,20 @@ bool execv_with_module(const char *nginx_module) {
   return false;
 }
 
-void nginx_inject(void) {
+bool nginx_inject(void) {
   char package_path[PATH_MAX] = {0};
   if (!language_package_path(
           package_path, "datadog-nginx-ssi", "version", (const char *[]){"nginx", NULL}
       )) {
     DD_LOG_ERROR("nginx-datadog package not found");
-    return;
+    return false;
   }
 
   // Get nginx version for module path lookup
   const version_tuple_t *ver = nginx_get_version();
   if (!ver->init || ver->string[0] == '\0') {
     DD_LOG_ERROR("nginx version not detected, cannot find module");
-    return;
+    return false;
   }
 
   // Module path: {package_path}/nginx/{major}.{minor}.{patch}/ngx_http_datadog_module.so
@@ -95,10 +95,11 @@ void nginx_inject(void) {
 
   if (access(package_path, R_OK) == -1) {
     DD_LOG_ERROR("module not found in %s", package_path);
-    return;
+    return false;
   }
 
   execv_with_module(package_path);
+  return true;
 }
 
 const language_operations nginx_operations = {

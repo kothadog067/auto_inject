@@ -376,7 +376,7 @@ env_t *dotnet_inject_envs(arena_t *arena, const char *package_path) {
   return envs;
 }
 
-void dotnet_inject(void) {
+bool dotnet_inject(void) {
   DD_STAGE(DOTNET_INJECT);
   uint8_t envs_buffer[ENVS_ARENA_SIZE] = {0};
   arena_t envs_arena = arena_new(envs_buffer, sizeof(envs_buffer));
@@ -405,7 +405,7 @@ void dotnet_inject(void) {
   }
 
 dotnet_inject_end:
-  envs_injector_inject(envs);
+  return envs_injector_inject(envs);
 }
 
 static const char *dotnet_get_requirements_path(void) {

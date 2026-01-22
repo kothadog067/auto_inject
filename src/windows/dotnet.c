@@ -289,10 +289,12 @@ static const version_tuple_t *dotnet_get_version(void) {
   return (const version_tuple_t *)&version;
 }
 
-static void dotnet_inject(void) {
+static bool dotnet_inject(void) {
   if (instrument_dotnet()) {
     TELEMETRY_INCR("inject.success");
+    return true;
   }
+  return false;
 }
 
 static const char *dotnet_get_requirements_path(void) {

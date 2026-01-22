@@ -9,7 +9,7 @@
 typedef struct language_operations {
   bool (*is_match)(void);
   const version_tuple_t *(*get_version)(void);
-  void (*inject)(void);
+  bool (*inject)(void);
 
   int (*update_workload_selection)(void);
 
