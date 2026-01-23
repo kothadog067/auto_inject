@@ -296,7 +296,7 @@ static bool find_signature_in_data_sections() {
  * @brief Try to exploit the linker\loader to find a symbol that is
  * 'unique[ish]' to dotnet
  */
-bool dotnet_match() {
+bool dotnet_match(void) {
   DD_STAGE(DOTNET_MATCH);
 
   return find_signature_in_data_sections();

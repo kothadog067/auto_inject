@@ -54,7 +54,7 @@ bool process_init(void) {
     return false;
   }
 
-  for (size_t i = 0; i < argc; ++i) {
+  for (size_t i = 0; i < (size_t)argc; ++i) {
     argv[i] = wchar_to_utf8(argv_w[i]);
     if (argv[i] == NULL) {
       DD_LOG_ERROR("failed to convert argv[%zu] from wide-char to UTF-8", i);
@@ -100,6 +100,6 @@ char *process_main_exec_path(void) {
   return process_path;
 }
 
-const char *process_exe() {
+const char *process_exe(void) {
   return process_exec_name;
 }

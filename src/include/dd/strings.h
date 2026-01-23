@@ -37,6 +37,11 @@ void str_remove(char *str, const char *sub);
 char *wchar_to_utf8(wchar_t *wstr);
 
 /**
+ * TBD
+ */
+bool wchar_to_utf8_buf(const wchar_t *wstr, char *buf, size_t buf_count);
+
+/**
  * @brief utf8_to_wchar_buf converts a standard C (char) string to a wide-character (wchar_t)
  * string. Returns true if successful, false otherwise.
  */

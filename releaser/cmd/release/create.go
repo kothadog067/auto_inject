@@ -27,6 +27,12 @@ Exemple:
 		var err error
 		config := cmd.Context().Value("config").(*config.Config)
 
+		err = reno.IsInstalled()
+		if err != nil {
+			terminal.Printfln("<error>Could not find `reno` executable. Make sure it is installed.</error>")
+			return
+		}
+
 		version, _ := cmd.Flags().GetString("version")
 		if version == "" {
 			terminal.Printfln("<comment>No version provided, asking reno for the next version</comment>")

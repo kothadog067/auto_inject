@@ -12,7 +12,7 @@
 
 static version_tuple_t version = {.init = false};
 
-bool instrument_dotnet() {
+bool instrument_dotnet(void) {
   DD_LOG_INFO("Instrumenting .NET");
   char package_path[MAX_PATH] = {0};
   char libraryPath[MAX_PATH] = {0};
@@ -97,7 +97,7 @@ bool instrument_dotnet() {
   return true;
 }
 
-bool dotnet_match() {
+bool dotnet_match(void) {
   const char *exec_name = process_exe();
   if (!exec_name || exec_name[0] == '\0') {
     DD_LOG_DEBUG("Could not determine process executable name");
@@ -127,7 +127,7 @@ const version_tuple_t *dotnet_get_version(void) {
   return (const version_tuple_t *)&version;
 }
 
-void dotnet_inject() {
+void dotnet_inject(void) {
   if (instrument_dotnet()) {
     TELEMETRY_INCR("inject.success");
   }

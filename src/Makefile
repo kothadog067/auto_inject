@@ -94,6 +94,7 @@ CFLAGS += \
 	-Wsign-conversion \
 	-Wenum-conversion \
 	-Wvla \
+	-Wstrict-prototypes \
 	-I$(CURDIR)/include/
 
 # allow building on macOS (might require more work for dependencies though)

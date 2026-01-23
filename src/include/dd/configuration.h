@@ -9,7 +9,7 @@
  * @brief performs the global config initialization.
  *
  */
-void config_init();
+void config_init(void);
 
 /**
  * @brief chereturns true when the injector is configured to attempt injection.
@@ -17,7 +17,7 @@ void config_init();
  * @return true
  * @return false
  */
-bool config_is_enabled();
+bool config_is_enabled(void);
 
 /**
  * @brief returns true when the injector should emit telemetry.
@@ -25,28 +25,28 @@ bool config_is_enabled();
  * @return true
  * @return false
  */
-bool config_telemetry_is_enabled();
+bool config_telemetry_is_enabled(void);
 
 /**
  * @brief returns the syslog identifier.
  *
  * @return const char*
  */
-const char *config_log_syslog_ident();
+const char *config_log_syslog_ident(void);
 
 /**
  * @brief returns the configured log sinks.
  *
  * @return log_sink
  */
-log_sink config_log_sinks();
+log_sink config_log_sinks(void);
 
 /**
  * @brief returns the configured log level.
  *
  * @return log_level
  */
-log_level config_log_level();
+log_level config_log_level(void);
 
 /**
  * @brief returns the injection platform.
@@ -54,14 +54,14 @@ log_level config_log_level();
  *
  * @return platform_injection_types
  */
-platform_injection_types config_injection_platform();
+platform_injection_types config_injection_platform(void);
 
 /**
  * @brief returns the injection platform as a string.
  *
  * @return const char*
  */
-const char *config_injection_platform_str();
+const char *config_injection_platform_str(void);
 
 /**
  * @brief [INTERNAL/TEMPORARY] returns true if the process should be injected with the environment
@@ -70,7 +70,7 @@ const char *config_injection_platform_str();
  * @return true
  * @return false
  */
-bool config_new_injection_mode();
+bool config_new_injection_mode(void);
 
 /**
  * @brief returns true if the log level is set to debug or higher.
@@ -85,4 +85,4 @@ bool config_is_debug(void);
  * @return true
  * @return false
  */
-bool config_is_crashtracker_enabled();
+bool config_is_crashtracker_enabled(void);

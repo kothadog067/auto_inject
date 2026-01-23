@@ -18,7 +18,7 @@ bool wls_allow_injection(bool final);
  * @return true
  * @return false
  */
-bool workload_selection_init();
+bool workload_selection_init(void);
 
 /**
  * @brief frees all resources that were allocated during init.
@@ -26,7 +26,7 @@ bool workload_selection_init();
  * @return true
  * @return false
  */
-bool workload_selection_teardown();
+bool workload_selection_teardown(void);
 
 #define STR_EVALUATOR_SIGNATURE(name) plcs_errors wls_set_##name(const char *name)
 #define NUM_EVALUATOR_SIGNATURE(name) plcs_errors wls_set_##name(long name)

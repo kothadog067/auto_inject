@@ -5,11 +5,11 @@
  *
  * @return const char*
  */
-void runtime_id_init();
+void runtime_id_init(void);
 
 /**
  * @brief get the runtime id.
  *
  * @return const char*
  */
-const char *get_runtime_id();
+const char *get_runtime_id(void);

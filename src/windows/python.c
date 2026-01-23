@@ -6,11 +6,11 @@
 
 #include "python.h"
 
-bool python_match() {
+bool python_match(void) {
   return true;
 }
 
-void python_inject() {
+void python_inject(void) {
   TELEMETRY_INCR("inject.success");
 }
 

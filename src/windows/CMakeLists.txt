@@ -23,10 +23,26 @@ set(BUILD_STATIC_LIBS ON CACHE BOOL "Build static libraries" FORCE)
 set(OLD_CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
 set(OLD_CMAKE_LOG_LEVEL ${CMAKE_MESSAGE_LOG_LEVEL})
 
-# Prevents verbose logging from dependencies
-# if(NOT VERBOSE)
-#   set(CMAKE_MESSAGE_LOG_LEVEL WARNING)
-# endif()
+macro(get_WIN32_WINNT version)
+  if(CMAKE_SYSTEM_VERSION)
+    set(ver ${CMAKE_SYSTEM_VERSION})
+    string(REGEX MATCH "^([0-9]+).([0-9])" ver ${ver})
+    string(REGEX MATCH "^([0-9]+)" verMajor ${ver})
+
+    # Check for Windows 10, b/c we'll need to convert to hex 'A'.
+    if("${verMajor}" MATCHES "10")
+      set(verMajor "A")
+      string(REGEX REPLACE "^([0-9]+)" ${verMajor} ver ${ver})
+    endif()
+
+    string(REPLACE "." "" ver ${ver})
+    # Prepend each digit with a zero.
+    string(REGEX REPLACE "([0-9A-Z])" "0\\1" ver ${ver})
+    set(${version} "0x${ver}")
+  endif()
+endmacro()
+
+get_WIN32_WINNT(win_ver)
 
 include(cmake/DDPolicyEngine.cmake)
 include(cmake/Curl.cmake)
@@ -36,8 +52,8 @@ if(DD_INJECT_BUILD_TEST)
   include(cmake/PCRE2.cmake)
 endif()
 
-set(CMAKE_C_FLAGS ${OLD_CMAKE_C_FLAGS})
 set(CMAKE_MESSAGE_LOG_LEVEL ${OLD_CMAKE_LOG_LEVEL})
+set(CMAKE_C_STANDARD ${OLD_CMAKE_C_STANDARD})
 
 set(INJECT_VERSION ${INJECT_VERSION})
 if(NOT INJECT_VERSION)
@@ -134,6 +150,29 @@ if (MSVC)
     PRIVATE
       # Enable the conformant preprocessor. Required for `__VA_FORMAT`.
       /Zc:preprocessor
+      /Zc:__STDC__
+      /Wall
+      # Suppress padding
+      /wd4820
+      # Suppress relative include path
+      /wd4464
+      # Suppress __VA_OPT__ warning
+      /wd5110
+      # Suppress informative message where MSVC inserted Spectre mitigation
+      /wd5045
+      # Detects some buffer overruns that overwrite a function's return address,
+      # exception handler address, or certain types of parameters
+      /GS
+      # Change security-relevant warnings into errors, and set additional secure 
+      # code-generation features
+      /sdl
+      # Enable spectre mitigation
+      /Qspectre
+      # Resources: <https://learn.microsoft.com/en-gb/windows/win32/winprog/using-the-windows-headers?redirectedfrom=MSDN>
+      # Enable Conditional Declarations
+      /D_WIN32_WINNT=${win_ver}
+      # Exclude unecessary APIs
+      /DWIN32_LEAN_AND_MEAN
   )
 endif()
 

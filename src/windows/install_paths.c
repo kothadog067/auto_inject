@@ -1,9 +1,10 @@
-#include <windows.h>
+#include "install_paths.h"
 
 #include <dd/inject.h>
 #include <dd/log.h>
+#include <dd/strings.h>
 
-#include "install_paths.h"
+#include <windows.h>
 
 #define DLL_DEPTH_FROM_DATADOG_DIR 6
 
@@ -66,6 +67,6 @@ bool datadog_path_init(HMODULE hModule) {
   return true;
 }
 
-const char *get_datadog_path() {
+const char *get_datadog_path(void) {
   return initialized ? datadog_path : NULL;
 }
