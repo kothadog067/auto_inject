@@ -17,7 +17,7 @@ variable "INJECT_VERSION" {
 }
 
 variable "INSTALL_PATH" {
-  default = "/opt/datadog-packages/datadog-apm-inject/dev"
+  default = "/opt/datadog-packages/datadog-apm-inject/${INJECT_VERSION}"
 }
 
 variable "OUTPUT_DIR" {
