@@ -162,7 +162,7 @@ ASAN_LDFLAGS := -fsanitize=address,undefined -rdynamic
 
 TEST_LDFLAGS := -lpcre2-8
 
-test: build $(filter-out %_windows.c, $(wildcard test/*.c test/utils/*.c))
+test: build $(filter-out %_windows.c, $(wildcard test/*.c test/utils/*.c test/mocks/*.c))
 	@echo "[i] Building tests (clang + ASan/UBSan)..."
 	@echo "[i] Generating temp test directory: $(TESTS_TEMP_DIR)"
 	@mkdir -p $(TESTS_TEMP_DIR)

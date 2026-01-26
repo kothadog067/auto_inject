@@ -11,6 +11,7 @@
 #include <dd/process.h>
 #include <dd/strings.h>
 #include <dd/telemetry.h>
+#include <dd/version.h>
 
 #include "java.h"
 #include "jvm/cmdline.h"
@@ -23,6 +24,18 @@
 typedef errno_t (*putenv_s_t)(const char *varname, const char *value_string);
 
 static version_tuple_t version = {.init = false};
+
+void jvm_version_extraction(version_tuple_t *ver) {
+  // TODO: implement
+  ver->init = true;
+}
+
+const version_tuple_t *jvm_get_version(void) {
+  if (!version.init) {
+    jvm_version_extraction(&version);
+  }
+  return (const version_tuple_t *)&version;
+}
 
 // Check if Java instrumentation should be ignored based on arguments and environment variables
 static bool should_ignore_java_instrumentation(void) {
@@ -96,14 +109,38 @@ bool instrument_java(void) {
     return false;
   }
 
+  // --enable-native-access flag is only added if Java version is >= 24.0.0
+  bool should_add_native_access_flag = false;
+  const version_tuple_t *jvm_version = jvm_get_version();
+  if (jvm_version && jvm_version->init) {
+    semver_t java24 = {24, 0, 0};
+    semver_t jvm_semver = jvm_version->semver;
+    if (semver_compare(&jvm_semver, &java24) >= 0) {
+      should_add_native_access_flag = true;
+    }
+  }
+
   // TODO register crash uploader and oome notifier
   char updated_java_tool_options[ENV_MAX_SIZE] = {0};
-  if (!snprintf_safer(
-          updated_java_tool_options, ENV_MAX_SIZE,
-          "%s -javaagent:%s -XX:+IgnoreUnrecognizedVMOptions", original_java_tool_options,
-          javaagent_path
-      )) {
-    return false;
+
+  const char *native_access_flag =
+      should_add_native_access_flag ? "--enable-native-access=ALL-UNNAMED " : "";
+
+  if (original_java_tool_options[0] != '\0') {
+    if (!snprintf_safer(
+            updated_java_tool_options, ENV_MAX_SIZE,
+            "%s %s-javaagent:%s -XX:+IgnoreUnrecognizedVMOptions", original_java_tool_options,
+            native_access_flag, javaagent_path
+        )) {
+      return false;
+    }
+  } else {
+    if (!snprintf_safer(
+            updated_java_tool_options, ENV_MAX_SIZE,
+            "%s-javaagent:%s -XX:+IgnoreUnrecognizedVMOptions", native_access_flag, javaagent_path
+        )) {
+      return false;
+    }
   }
 
   if (!SetEnvironmentVariableA("JAVA_TOOL_OPTIONS", updated_java_tool_options)) {
@@ -122,18 +159,6 @@ bool jvm_match(void) {
   }
 
   return _stricmp(progname, "java.exe") == 0;
-}
-
-void jvm_version_extraction(version_tuple_t *ver) {
-  // TODO: implement
-  ver->init = true;
-}
-
-const version_tuple_t *jvm_get_version(void) {
-  if (!version.init) {
-    jvm_version_extraction(&version);
-  }
-  return (const version_tuple_t *)&version;
 }
 
 void jvm_inject(void) {

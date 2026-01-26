@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 #include <ctype.h>
 #include <link.h>
+#include <stdio.h>
 #include "cmdline.h"
 
 #include "jvm.h"
@@ -12,6 +13,7 @@
 #include <dd/platform.h>
 #include <dd/process.h>
 #include <dd/telemetry.h>
+#include <dd/version.h>
 
 #define ENV_JAVA_TOOL_OPTIONS "JAVA_TOOL_OPTIONS"
 #define DATADOG_JAVA_AGENT "dd-java-agent.jar"
@@ -36,6 +38,9 @@ const char *tool_option_envs[] = {
 
 bool jvm_match() {
   DD_STAGE(JVM_MATCH);
+
+  // Reset version state
+  version = (version_tuple_t){0};
 
   if (!JLI_Launch) {
     return false;
@@ -147,6 +152,7 @@ env_t *jvm_inject_envs(arena_t *arena, const char *package_path) {
     return NULL;
   }
 
+  const version_tuple_t *jvm_version = jvm_get_version();
   const char *prev_env_value = getenv(ENV_JAVA_TOOL_OPTIONS);
 
   const char *on_error_option = get_option_if_not_present(
@@ -161,6 +167,11 @@ env_t *jvm_inject_envs(arena_t *arena, const char *package_path) {
       arena, "-javaagent:", java_agent_path, " -XX:+IgnoreUnrecognizedVMOptions", on_error_option,
       " -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log", out_of_memory_error_option, NULL
   );
+
+  semver_t java24 = {24, 0, 0};
+  if (jvm_version && jvm_version->init && semver_compare(&jvm_version->semver, &java24) >= 0) {
+    jvm_options = arena_str_concat(arena, "--enable-native-access=ALL-UNNAMED ", jvm_options, NULL);
+  }
 
   env_t *envs = NULL;
   if (!envs_merge(&envs, arena, ENV_JAVA_TOOL_OPTIONS, jvm_options, " ", ENV_APPEND, 1024)) {

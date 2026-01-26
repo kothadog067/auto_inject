@@ -133,33 +133,12 @@ static const char *jvm_find_semver_forward(
   return NULL;
 }
 
-/**
- * @brief This will implement the search strategy;
- * We start by looking for one of the signatures (openjdk, java)
- * If we found one of them we continue to search either forward or backward (depending on the
- * architecture)
- *
- * @param buffer
- * @param buffer_len
- * @return
- */
-static bool jvm_extract_version(void *buffer, size_t buffer_len, version_tuple_t *version) {
-  uintptr_t signature = 0;
-  for (size_t i = 0; i < signatures_len; i++) {
-    signature = (uintptr_t)memmem(buffer, buffer_len, signatures[i].ptr, signatures[i].len);
-    if (signature) {
-      DD_LOG_DEBUG("Found a signature @ %p!", (void *)signature);
-      break;
-    }
-
-    DD_LOG_DEBUG("Could not find '%s'!", signatures[i].name);
-  }
-
-  if (!signature) {
-    DD_LOG_DEBUG("None of the JVM signatures were found, aborting version extraction!");
-    return false;
-  }
-
+bool version_near_signature(
+    const uintptr_t signature,
+    uintptr_t min,
+    uintptr_t max,
+    version_tuple_t *version
+) {
   const char *found_version = NULL;
 
   uintptr_t search_low = 0;
@@ -169,18 +148,18 @@ static bool jvm_extract_version(void *buffer, size_t buffer_len, version_tuple_t
     case ARCH_AARCH64:
       // search before the signature
       search_high = signature;
-      search_low = signature - MAX_SEARCH_FOR_EACH_DIRECTION > (uintptr_t)buffer
+      search_low = signature - MAX_SEARCH_FOR_EACH_DIRECTION > min
                        ? signature - MAX_SEARCH_FOR_EACH_DIRECTION
-                       : (uintptr_t)buffer;
+                       : min;
       found_version =
           jvm_find_semver_backward((void *)search_low, (void *)search_high, &version->semver);
       break;
 
     case ARCH_X86_64:
       // search after the signature
-      search_high = signature + MAX_SEARCH_FOR_EACH_DIRECTION > (uintptr_t)buffer + buffer_len
-                        ? signature + MAX_SEARCH_FOR_EACH_DIRECTION
-                        : (uintptr_t)buffer + buffer_len;
+      search_high = signature + MAX_SEARCH_FOR_EACH_DIRECTION > max
+                        ? max
+                        : signature + MAX_SEARCH_FOR_EACH_DIRECTION;
       search_low = signature;
       found_version =
           jvm_find_semver_forward((void *)search_low, (void *)search_high, &version->semver);
@@ -188,6 +167,7 @@ static bool jvm_extract_version(void *buffer, size_t buffer_len, version_tuple_t
 
     default:
       DD_LOG_DEBUG("Unsupported architecture, we shouldn't be here!");
+
       return false;
   }
 
@@ -201,8 +181,49 @@ static bool jvm_extract_version(void *buffer, size_t buffer_len, version_tuple_t
     strncpy(version->string, (void *)found_version, VERSION_STRING_MAX - 1);
     version->string[VERSION_STRING_MAX - 1] = '\0';
     DD_LOG_DEBUG("Found Java Version @ %p: '%s'", (void *)found_version, found_version);
+    return true;
   }
-  return true;
+
+  return false;
+}
+
+/**
+ * @brief This will implement the search strategy;
+ * We start by looking for one of the signatures (openjdk, java)
+ * If we found one of them we continue to search either forward or backward (depending on the
+ * architecture)
+ *
+ * @param buffer
+ * @param buffer_len
+ * @return
+ */
+static bool jvm_extract_version(void *buffer, size_t buffer_len, version_tuple_t *version) {
+  uintptr_t signature = 0;
+  uintptr_t min = (uintptr_t)buffer;
+  uintptr_t max = (uintptr_t)buffer + buffer_len;
+  uintptr_t search = (uintptr_t)buffer;
+
+  for (size_t i = 0; i < signatures_len; i++) {
+    search = (uintptr_t)buffer;
+    while (search < max) {
+      size_t remaining_len = max - search;
+      signature =
+          (uintptr_t)memmem((void *)search, remaining_len, signatures[i].ptr, signatures[i].len);
+      if (!signature) {
+        break;
+      }
+
+      DD_LOG_DEBUG("Found a signature @ %p!", (void *)signature);
+
+      if (version_near_signature(signature, min, max, version)) {
+        return true;
+      }
+      search = signature + signatures[i].len;
+    }
+  }
+
+  DD_LOG_DEBUG("None of the JVM signatures were found, aborting version extraction!");
+  return false;
 }
 
 static int jvm_try_to_extract_version_from_sections(
@@ -233,7 +254,7 @@ static int jvm_try_to_extract_version_from_sections(
       return 1;
     }
   }
-  return 1;
+  return 0;
 }
 
 void jvm_version_extraction(version_tuple_t *version) {

@@ -32,6 +32,38 @@ RUN apt-get update && apt-get install -y default-jre
 """
 
 
+def java_23_image():
+    """
+    Create a Docker image with Java 23 (eclipse-temurin:23-jdk-noble) for testing that the '--enable-native-access=ALL-UNNAMED' flag is not added.
+    """
+    return f"""
+FROM eclipse-temurin:23-jdk-noble
+RUN apt-get update && apt-get install -y curl
+
+{DATADOG_INSTALLER_UBUNTU}
+{oci_package_language("apm-library-java-package", "latest")}
+# Create a sample java class we can test against
+RUN echo 'public class NoNativeAccessTest {{ public static void main(String[] args) {{ System.out.println(\"Hello\"); }} }}' > NoNativeAccessTest.java
+RUN javac NoNativeAccessTest.java
+"""
+
+
+def java_25_image_with_native_access():
+    """
+    Create a Docker image with Java 25 (eclipse-temurin:25-jdk-noble) for testing native access warnings.
+    """
+    return f"""
+FROM eclipse-temurin:25-jdk-noble
+RUN apt-get update && apt-get install -y curl
+
+{DATADOG_INSTALLER_UBUNTU}
+{oci_package_language("apm-library-java-package", "latest")}
+# Create a sample java class that calls System.loadLibrary() to trigger native access warnings
+RUN echo 'public class NativeAccessTest {{ public static void main(String[] args) {{ System.loadLibrary(\"irrelevant-test-library\"); }} }}' > NativeAccessTest.java
+RUN javac NativeAccessTest.java
+"""
+
+
 @pytest.mark.parametrize(
     "library_dockerfile", [ubuntu_java_image("22.04")], ids=parse_docker_base_image
 )
@@ -162,8 +194,9 @@ def test_mvn_configuration_default(
 
     assert (
         re.search(
-            r"Picked up JAVA_TOOL_OPTIONS: -javaagent:/opt/datadog-packages/datadog-apm-library-java/\d+(\.\d+){2}/dd-java-agent\.jar -XX:\+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader\.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p\.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier\.sh %p\"\n",
+            r"^Picked up JAVA_TOOL_OPTIONS: -javaagent:/opt/datadog-packages/datadog-apm-library-java/\d+(\.\d+){2}/dd-java-agent\.jar -XX:\+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader\.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p\.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier\.sh %p\"",
             stderr,
+            re.MULTILINE,
         )
         is not None
     )
@@ -290,4 +323,147 @@ def test_jvm_version_detection(
     assert version_pattern.search(combined_output), (
         f"Expected to find version matching pattern 'detected language version: '{expected_version_pattern}''"
         f"in output.\nStdout:\n{stdout}\n\nStderr:\n{stderr}"
+    )
+
+
+# Native Access Warning Tests
+# These tests verify that the Java tracer correctly enables native access and suppresses warnings for relevant Java versions.
+
+
+@pytest.mark.parametrize(
+    "library_dockerfile",
+    [java_25_image_with_native_access()],
+    ids=parse_docker_base_image,
+)
+def test_native_warning_without_flag(build_library_image, library_dockerfile):
+    """
+    Test that Java 25 produces warnings when the `--enable-native-access=ALL-UNNAMED` flag is not present.
+    For more details, see: https://inside.java/2025/01/03/evolving-default-integrity/
+    This test avoids the normal injection flow (which automatically adds the flag) by setting JAVA_TOOL_OPTIONS manually.
+    """
+    java_agent_path = build_library_image.run(
+        [
+            "bash",
+            "-c",
+            "find /opt/datadog-packages/datadog-apm-library-java -name dd-java-agent.jar | head -1",
+        ],
+    )[0].strip()
+
+    stdout, stderr = build_library_image.run(
+        [
+            "bash",
+            "-c",
+            "java -cp . NativeAccessTest",
+        ],
+        env={
+            "JAVA_TOOL_OPTIONS": f"-javaagent:{java_agent_path} -XX:+IgnoreUnrecognizedVMOptions",
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+        },
+    )
+
+    combined_output = stdout + "\n" + stderr
+    expected_warning = "WARNING: Restricted methods will be blocked in a future release unless native access is enabled"
+
+    assert expected_warning in combined_output, (
+        f"Expected to find warning message '{expected_warning}' in output '{combined_output}', but it was not found."
+        f"Stdout: {stdout[:1000]}. "
+        f"Stderr: {stderr[:1000]}"
+    )
+
+
+@pytest.mark.parametrize(
+    "library_dockerfile",
+    [java_25_image_with_native_access()],
+    ids=parse_docker_base_image,
+)
+def test_native_no_warning_with_flag(build_library_image, library_dockerfile):
+    """
+    Test that Java 25 does not produce warnings when the `--enable-native-access=ALL-UNNAMED` flag is present.
+    This test uses the normal injection flow which should automatically add the flag.
+    """
+    stdout, stderr = build_library_image.run(
+        [
+            "bash",
+            "-c",
+            "java -cp . NativeAccessTest",
+        ],
+        env={
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+        },
+    )
+
+    combined_output = stdout + "\n" + stderr
+    expected_warning = "WARNING: Restricted methods will be blocked in a future release unless native access is enabled"
+
+    assert expected_warning not in combined_output, (
+        f"Expected NOT to find warning message '{expected_warning}' in output '{combined_output}' when flag is present, but it was found. "
+        f"Stdout: {stdout[:1000]}. "
+        f"Stderr: {stderr[:1000]}"
+    )
+
+    java_tool_options_output = stdout + "\n" + stderr
+    assert "--enable-native-access=ALL-UNNAMED" in java_tool_options_output, (
+        f"Expected to find '--enable-native-access=ALL-UNNAMED' flag set in JAVA_TOOL_OPTIONS output '{java_tool_options_output}', but it was not found. "
+        f"Stdout: {stdout[:1000]}. "
+        f"Stderr: {stderr[:1000]}"
+    )
+
+
+@pytest.mark.parametrize(
+    "library_dockerfile",
+    [java_23_image()],
+    ids=parse_docker_base_image,
+)
+@pytest.mark.parametrize(
+    "new_injection_mode",
+    [True, False],
+    ids=["new_injection_mode", "old_injection_mode"],
+)
+def test_java_23_no_native_access_flag_and_no_warning(
+    build_library_image, library_dockerfile, new_injection_mode
+):
+    """
+    Test that Java 23 does not get the `--enable-native-access=ALL-UNNAMED` flag
+    and does not have the native access warning. The flag and warning should only
+    apply to Java 24+.
+    """
+    stdout, stderr = build_library_image.run(
+        [
+            "bash",
+            "-c",
+            "java -cp . NoNativeAccessTest",
+        ],
+        env={
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+            "DD_NEW_INJECTION_MODE": "1" if new_injection_mode else "0",
+        },
+    )
+
+    if new_injection_mode:
+        assert "setting envs using new injection mode" in stderr
+    else:
+        assert "injection configs match!" in stderr
+
+    combined_output = stdout + "\n" + stderr
+
+    # Check that the native access flag is not present
+    assert "--enable-native-access=ALL-UNNAMED" not in combined_output, (
+        f"Expected NOT to find '--enable-native-access=ALL-UNNAMED' flag for Java 23, but it was found. "
+        f"Stdout: {stdout[:1000]}. "
+        f"Stderr: {stderr[:1000]}"
+    )
+
+    # Check that the native access warning is not present
+    expected_warning = "WARNING: Restricted methods will be blocked in a future release unless native access is enabled"
+    assert expected_warning not in combined_output, (
+        f"Expected NOT to find warning message '{expected_warning}' for Java 23, but it was found."
+        f"Stdout: {stdout[:1000]}. "
+        f"Stderr: {stderr[:1000]}"
+    )
+
+    # Check that the javaagent is present
+    assert "-javaagent:" in combined_output or "dd-java-agent.jar" in combined_output, (
+        f"Expected to find javaagent injection for Java 23, but it was not found. "
+        f"Stdout: {stdout[:1000]}. "
+        f"Stderr: {stderr[:1000]}"
     )
