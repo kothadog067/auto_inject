@@ -8,10 +8,10 @@
 #include <stdbool.h>
 #include <stdlib.h>
 
-#include "dd/telemetry_client.h"
 #include "dd/inject.h"
 #include "dd/runtime_id.h"
 #include "dd/telemetry.h"
+#include "dd/telemetry_client.h"
 #include "dd/version.h"
 
 #include "utils/expect_strmatch.h"
@@ -23,9 +23,9 @@
 #define TOSTRING(x) STRINGIFY(x)
 
 #ifdef _WIN32
-  #define TEST_OS_NAME "Windows"
+#define TEST_OS_NAME "Windows"
 #else
-  #define TEST_OS_NAME "Alpine Linux"
+#define TEST_OS_NAME "Alpine Linux"
 #endif
 
 struct telemetry_client {
@@ -58,12 +58,12 @@ UTEST_F(telemetry_client, counter) {
   dd_telemetry_client_metric_point telemetry_point = {.timestamp = 1744364680, .value = 1};
   const char *tags[] = {"tag1:bim", "tag2:bam", NULL};
   bool res = telemetry_client_send_metric(
-      &client,
-      (dd_telemetry_client_metric){.name = "my_counter_metric",
-                            .type = METRIC_TYPE_COUNTER,
-                            .common = true,
-                            .points = (const dd_telemetry_client_metric_point *[]){&telemetry_point, NULL},
-                            .tags = tags}
+      &client, (dd_telemetry_client_metric
+               ){.name = "my_counter_metric",
+                 .type = METRIC_TYPE_COUNTER,
+                 .common = true,
+                 .points = (const dd_telemetry_client_metric_point *[]){&telemetry_point, NULL},
+                 .tags = tags}
   );
   ASSERT_TRUE(res);
 
@@ -71,8 +71,7 @@ UTEST_F(telemetry_client, counter) {
 
   const char *expected_format =
       "POST /telemetry/proxy/api/v2/apmtelemetry HTTP/1.1\r\n"
-      "Host: 127.0.0.1:" TOSTRING(
-          HTTP_SERVER_PORT
+      "Host: 127.0.0.1:" TOSTRING(HTTP_SERVER_PORT
       ) "\r\n"
         "Accept: */*\r\n"
         "Content-Type: application/json\r\n"
@@ -109,7 +108,8 @@ UTEST_F(telemetry_client, counter) {
         "        \"kernel_name\": \"%s\",\n"
         "        \"kernel_release\": \"%s\",\n"
         "        \"kernel_version\": \"%s\",\n"
-        "        \"os\": \"" TEST_OS_NAME "\",\n"
+        "        \"os\": \"" TEST_OS_NAME
+        "\",\n"
         "        \"os_version\": \"%s\"\n"
         "    }\n"
         "}\n";
@@ -132,12 +132,12 @@ UTEST_F(telemetry_client, distribution) {
   dd_telemetry_client_metric_point telemetry_point = {.timestamp = 1744364680, .value = 6.42};
   const char *tags[] = {"tag1:bim", "tag2:bam", NULL};
   bool res = telemetry_client_send_metric(
-      &client,
-      (dd_telemetry_client_metric){.name = "my_distribution_metric",
-                            .type = METRIC_TYPE_DISTRIBUTION,
-                            .common = true,
-                            .points = (const dd_telemetry_client_metric_point *[]){&telemetry_point, NULL},
-                            .tags = tags}
+      &client, (dd_telemetry_client_metric
+               ){.name = "my_distribution_metric",
+                 .type = METRIC_TYPE_DISTRIBUTION,
+                 .common = true,
+                 .points = (const dd_telemetry_client_metric_point *[]){&telemetry_point, NULL},
+                 .tags = tags}
   );
   ASSERT_TRUE(res);
 
@@ -145,8 +145,7 @@ UTEST_F(telemetry_client, distribution) {
 
   const char *expected_format =
       "POST /telemetry/proxy/api/v2/apmtelemetry HTTP/1.1\r\n"
-      "Host: 127.0.0.1:" TOSTRING(
-          HTTP_SERVER_PORT
+      "Host: 127.0.0.1:" TOSTRING(HTTP_SERVER_PORT
       ) "\r\n"
         "Accept: */*\r\n"
         "Content-Type: application/json\r\n"
@@ -183,7 +182,8 @@ UTEST_F(telemetry_client, distribution) {
         "        \"kernel_name\": \"%s\",\n"
         "        \"kernel_release\": \"%s\",\n"
         "        \"kernel_version\": \"%s\",\n"
-        "        \"os\": \"" TEST_OS_NAME "\",\n"
+        "        \"os\": \"" TEST_OS_NAME
+        "\",\n"
         "        \"os_version\": \"%s\"\n"
         "    }\n"
         "}\n";
@@ -210,8 +210,7 @@ UTEST_F(telemetry_client, with_entity_id_and_external_env) {
 
   const char *expected_format =
       "POST /telemetry/proxy/api/v2/apmtelemetry HTTP/1.1\r\n"
-      "Host: 127.0.0.1:" TOSTRING(
-          HTTP_SERVER_PORT
+      "Host: 127.0.0.1:" TOSTRING(HTTP_SERVER_PORT
       ) "\r\n"
         "Accept: */*\r\n"
         "Content-Type: application/json\r\n"
@@ -253,8 +252,8 @@ UTEST_F(telemetry_client, multi) {
       .name = "my_distribution_metric",
       .type = METRIC_TYPE_DISTRIBUTION,
       .common = true,
-      .points =
-          (const dd_telemetry_client_metric_point *[]){&telemetry_point2_1, &telemetry_point2_2, NULL},
+      .points = (const dd_telemetry_client_metric_point *[]){&telemetry_point2_1,
+                                                             &telemetry_point2_2, NULL},
       .tags = tags2
   };
 
@@ -267,8 +266,7 @@ UTEST_F(telemetry_client, multi) {
 
   const char *expected_format =
       "POST /telemetry/proxy/api/v2/apmtelemetry HTTP/1.1\r\n"
-      "Host: 127.0.0.1:" TOSTRING(
-          HTTP_SERVER_PORT
+      "Host: 127.0.0.1:" TOSTRING(HTTP_SERVER_PORT
       ) "\r\n"
         "Accept: */*\r\n"
         "Content-Type: application/json\r\n"
@@ -312,7 +310,8 @@ UTEST_F(telemetry_client, multi) {
         "        \"kernel_name\": \"%s\",\n"
         "        \"kernel_release\": \"%s\",\n"
         "        \"kernel_version\": \"%s\",\n"
-        "        \"os\": \"" TEST_OS_NAME "\",\n"
+        "        \"os\": \"" TEST_OS_NAME
+        "\",\n"
         "        \"os_version\": \"%s\"\n"
         "    }\n"
         "}\n";
@@ -321,8 +320,8 @@ UTEST_F(telemetry_client, multi) {
   http_client_release(client.http_client);
 }
 
-const version_tuple_t* python_get_version_3_10_0_mock() {
-      static const version_tuple_t python_version_3_10_0 = GEN_SEMVER_VERSION_VAR(3, 10, 0);
+const version_tuple_t *python_get_version_3_10_0_mock(void) {
+  static const version_tuple_t python_version_3_10_0 = GEN_SEMVER_VERSION_VAR(3, 10, 0);
 
   return &python_version_3_10_0;
 }
@@ -339,14 +338,13 @@ UTEST_F(telemetry_client, metadata) {
 
   // , "3.10.0"
   language_operations const python_operations_mock = {
-    .codename = python_operations.codename,
-    .get_version = python_get_version_3_10_0_mock,
-    .inject = python_operations.inject,
-    .is_match = python_operations.is_match
+      .codename = python_operations.codename,
+      .get_version = python_get_version_3_10_0_mock,
+      .inject = python_operations.inject,
+      .is_match = python_operations.is_match
   };
   set_language(&python_operations_mock);
   set_sdk_version("1.2.3-foobar");
-  
 
   telemetry_client_send_metric(&client, (dd_telemetry_client_metric){});
 
@@ -354,8 +352,7 @@ UTEST_F(telemetry_client, metadata) {
 
   const char *expected_format =
       "POST /telemetry/proxy/api/v2/apmtelemetry HTTP/1.1\r\n"
-      "Host: 127.0.0.1:" TOSTRING(
-          HTTP_SERVER_PORT
+      "Host: 127.0.0.1:" TOSTRING(HTTP_SERVER_PORT
       ) "\r\n"
         "Accept: */*\r\n"
         "Content-Type: application/json\r\n"
@@ -392,7 +389,8 @@ UTEST_F(telemetry_client, metadata) {
         "        \"kernel_name\": \"%s\",\n"
         "        \"kernel_release\": \"%s\",\n"
         "        \"kernel_version\": \"%s\",\n"
-        "        \"os\": \"" TEST_OS_NAME "\",\n"
+        "        \"os\": \"" TEST_OS_NAME
+        "\",\n"
         "        \"os_version\": \"%s\"\n"
         "    }\n"
         "}\n";

@@ -109,10 +109,10 @@ target_sources(dd-inject.obj
     strings.c
     crashtracker.c
     arg_parsing.c
-    runtime_id.c
     telemetry.c
     envs_injector.c
     paths.c
+    random.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../arena.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../arena_str.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../configuration.c
@@ -123,6 +123,8 @@ target_sources(dd-inject.obj
     ${CMAKE_CURRENT_SOURCE_DIR}/../http_client.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../languages.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../telemetry_client.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../runtime_id.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../uuid.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../workload_selection.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../workload_selection_actions.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../workload_selection_eval_ctx.c
@@ -140,6 +142,7 @@ target_include_directories(dd-inject.obj
 
 target_link_libraries(dd-inject.obj
   PRIVATE
+    bcrypt
     mjson::lib
     CURL::libcurl
     dd-policy-engine::static-lib
@@ -229,6 +232,11 @@ if (DD_INJECT_BUILD_TEST)
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_java_eval.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_workload_selection.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_envs.c
+      ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_uuid.c
+      ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_telemetry_client.c
+      ${CMAKE_CURRENT_SOURCE_DIR}/../test/utils/expect_strmatch.c
+      ${CMAKE_CURRENT_SOURCE_DIR}/../test/utils/http_server_windows.c
+      ${CMAKE_CURRENT_SOURCE_DIR}/../test/windows/test_arg_parsing.c
   )
 
   target_include_directories(dd-inject.unit-test

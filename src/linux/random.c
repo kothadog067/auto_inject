@@ -32,33 +32,21 @@ ssize_t _urandom(uint8_t *buf, size_t buflen) {
   return read(fd, buf, buflen);
 }
 
-bool generate_uuid(char uuid[37]) {
+bool dd_random_bytes(uint8_t *buffer, size_t len) {
   // For details about random bytes generation, see:
   // https://github.com/systemd/systemd/blob/e06b9a1d5265d30061a431cadbdcfce9292c2e15/docs/RANDOM_SEEDS.md
-  uint8_t random_bytes[16] = {0};
-
+  //
   // Try random sources in order:
   // 1. getrandom()
   // 2. /dev/urandom
-  if (_getrandom(&random_bytes, sizeof(random_bytes), GRND_NONBLOCK) == sizeof(random_bytes)) {
+  if (_getrandom(buffer, len, GRND_NONBLOCK) == (ssize_t)len) {
     DD_LOG_DEBUG("uuid generated using getrandom()");
-  } else if (_urandom(random_bytes, sizeof(random_bytes)) == sizeof(random_bytes)) {
+  } else if (_urandom(buffer, len) == (ssize_t)len) {
     DD_LOG_DEBUG("uuid generated using /dev/urandom");
   } else {
     DD_LOG_DEBUG("cannot generate uuid using getrandom() or /dev/urandom");
     return false;
   }
-
-  random_bytes[6] = (uint8_t)((random_bytes[6] & 0x0F) | 0x40);  // version 4
-  random_bytes[8] = (uint8_t)((random_bytes[8] & 0x3F) | 0x80);  // variant RFC 4122
-
-  snprintf(
-      uuid, 37, "%02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x",
-      random_bytes[0], random_bytes[1], random_bytes[2], random_bytes[3], random_bytes[4],
-      random_bytes[5], random_bytes[6], random_bytes[7], random_bytes[8], random_bytes[9],
-      random_bytes[10], random_bytes[11], random_bytes[12], random_bytes[13], random_bytes[14],
-      random_bytes[15]
-  );
 
   return true;
 }

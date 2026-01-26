@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include <dd/log.h>
+#include <dd/runtime_id.h>
 #include <dd/telemetry.h>
 
 // Count NULL-terminated array size
@@ -132,6 +133,9 @@ static dd_telemetry_client_metric *metric_deep_copy(const dd_telemetry_client_me
  * @return 0 on success
  */
 static DWORD WINAPI TelemetryThreadProc(_In_opt_ LPVOID lpParameter) {
+  // NOTE(@dmehala): init in telemetry thread to leverage the delay load of `bcrypt`.
+  runtime_id_init();
+
   dd_telemetry_client_metric *metric = (dd_telemetry_client_metric *)lpParameter;
   if (!metric) {
     DD_LOG_ERROR("TelemetryThreadProc called with NULL metric");
