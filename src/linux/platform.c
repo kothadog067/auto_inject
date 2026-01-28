@@ -228,7 +228,7 @@ const char *platform_os_version(void) {
 }
 
 const char *platform_libc_str(void) {
-  return plat.libc == LIBC_GLIBC ? GLIBC_LIBC : MUSL_LIBC;
+  return platform_libc_flavor_str(plat.libc);
 }
 
 static void update_policies(void) {

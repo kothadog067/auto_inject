@@ -10,19 +10,19 @@
  *
  */
 #define LIST_LIBC_FLAVORS(X)                                                                       \
-  X(LIBC_GLIBC)                                                                                    \
-  X(LIBC_MUSL)                                                                                     \
-  X(LIBC_MSVCRT)                                                                                   \
-  X(LIBC_UCRT)                                                                                     \
-  X(LIBC_UNKNOWN)
+  X(LIBC_GLIBC, "glibc")                                                                           \
+  X(LIBC_MUSL, "musl")                                                                             \
+  X(LIBC_MSVCRT, "msvcrt")                                                                         \
+  X(LIBC_UCRT, "ucrt")                                                                             \
+  X(LIBC_UNKNOWN, "unknown")
 
-#define ENUM_VALUES(X) X,
+#define ENUM_VALUES(X, _) X,
 typedef enum { LIST_LIBC_FLAVORS(ENUM_VALUES) } platform_libc_flavor;
 #undef ENUM_VALUES
 
-#define SWITCH_VALUES(X)                                                                           \
+#define SWITCH_VALUES(X, NAME)                                                                     \
   case X:                                                                                          \
-    return #X;
+    return #NAME;
 inline const char *platform_libc_flavor_str(platform_libc_flavor flavor) {
   switch (flavor) { LIST_LIBC_FLAVORS(SWITCH_VALUES) }
   return "";
@@ -47,7 +47,7 @@ typedef enum { ARCH_X86_64, ARCH_AARCH64, ARCH_UNKNOWN } platform_architecture_t
  * currently supported operating systems are:
  * - linux (PLATFORM_LINUX)
  */
-typedef enum { PLATFORM_LINUX, PLATFORM_UNKNOWN } platform_os_type;
+typedef enum { PLATFORM_LINUX, PLATFORM_WINDOWS, PLATFORM_UNKNOWN } platform_os_type;
 
 /**
  * @brief defines an enum value for the different supported injection platforms.

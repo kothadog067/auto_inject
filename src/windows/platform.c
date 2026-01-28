@@ -21,7 +21,7 @@ typedef struct {
 
 static platform_info platform = {0};
 
-static void get_windows_os_info() {
+static void get_windows_os_info(void) {
   // NOTE(@dmehala): Retrieving the Windows version has been complicated since
   // Windows 8.1. The `GetVersion` function and its variants depend on the
   // application manifest, which is the lowest version supported by the
@@ -39,7 +39,7 @@ static void get_windows_os_info() {
   }
 
   OSVERSIONINFOEXW os_info;
-  ZeroMemory(&os_info, sizeof(OSVERSIONINFO));
+  ZeroMemory(&os_info, sizeof(OSVERSIONINFOEXW));
   os_info.dwOSVersionInfoSize = sizeof(os_info);
 
   if (RtlGetVersion(&os_info) != 0) {
@@ -54,15 +54,19 @@ static void get_windows_os_info() {
         case 0:
           platform.os_name = "Windows 2000";
           platform.os_version = "NT 5.0";
+          break;
         case 1:
           platform.os_name = "Windows XP";
           platform.os_version = "NT 5.1";
+          break;
         case 2:
           platform.os_name = "Windows XP";
           platform.os_version = "NT 5.2";
+          break;
         default:
           platform.os_name = "Windows XP";
           platform.os_version = "NT 5.x";
+          break;
       }
     }; break;
     case 6: {
@@ -103,14 +107,14 @@ static void get_windows_os_info() {
   }
 }
 
-static void get_hostname() {
+static void get_hostname(void) {
   DWORD n = sizeof(platform.hostname) / sizeof(platform.hostname[0]);
   if (0 == GetComputerNameA(platform.hostname, &n)) {
     platform.hostname[0] = '\0';
   }
 }
 
-void detect_crt_runtime() {
+void detect_crt_runtime(void) {
   semver_t unknown = {0, 0, 0, NULL, NULL};
   platform.libc = LIBC_UNKNOWN;
   platform.libc_version = unknown;
@@ -128,39 +132,41 @@ void detect_crt_runtime() {
   }
 }
 
-const char *platform_kernel_name() {
+const char *platform_kernel_name(void) {
   return "Windows NT";
 }
 
-const char *platform_kernel_release() {
+platform_os_type platform_kernel(void) {
+  return PLATFORM_WINDOWS;
+}
+
+const char *platform_kernel_release(void) {
   // NOTE(@dmehala): there is no function reliably retrive the kernel name and version.
   // With delay-load use `GetFileVersionInfo` on `ntoskrnl.exe`.
   return "unknown";
 }
 
-const char *platform_kernel_version() {
+const char *platform_kernel_version(void) {
   // NOTE(@dmehala): there is no function reliably retrive the kernel name and version.
   // With delay-load use `GetFileVersionInfo` on `ntoskrnl.exe`.
   return "unknown";
 }
 
-platform_libc_flavor platform_libc() {
+platform_libc_flavor platform_libc(void) {
   return platform.libc;
 }
 
-const char *platform_libc_version() {
+const char *platform_libc_version(void) {
   return "unknown";
 }
 
-semver_t platform_libc_version_semver() {
+semver_t platform_libc_version_semver(void) {
   return platform.libc_version;
 }
 
-const char *platform_architecture_str() {
+const char *platform_architecture_str(void) {
 #if defined(__x86_64__) || defined(_M_X64)
   return "x86_64";
-#elif defined(i386) || defined(__i386__) || defined(__i386) || defined(_M_IX86)
-  return "x86";
 #elif defined(__aarch64__) || defined(_M_ARM64)
   return "aarch64";
 #else
@@ -169,27 +175,43 @@ const char *platform_architecture_str() {
 }
 
 platform_architecture_type platform_architecture(void) {
-  // TODO: Implement Windows architecture detection
-  return ARCH_UNKNOWN;
+#if defined(__x86_64__) || defined(_M_X64)
+  return ARCH_X86_64;
+#elif defined(__aarch64__) || defined(_M_ARM64)
+  return ARCH_AARCH64
+#else
+#error "Unsupported architecture: compilation aborted"
+#endif
 }
 
-const char *platform_os_name() {
+const char *platform_os_name(void) {
   return platform.os_name;
 }
 
-const char *platform_os_version() {
+const char *platform_os_version(void) {
   return platform.os_version;
 }
 
-const char *platform_hostname() {
+const char *platform_hostname(void) {
   return platform.hostname;
+}
+
+static void update_policies(void) {
+  wls_set_hostname(platform_hostname());
+  wls_set_process_libc_flavor(platform_libc_flavor_str(platform_libc()));
+  /*wls_set_process_libc_version(platform_libc_version());*/
+  wls_set_os_distro_version(platform_os_version());
+  /*wls_set_os_distro_name(platform_os_name());*/
+  /*wls_set_os_kernel_version(platform_kernel_version());*/
+  wls_set_os_kernel_name(platform_kernel_name());
+  wls_set_os("windows");
 }
 
 bool platform_init(const char *release_file) {
   (void)release_file;
-  wls_set_os("windows");
   get_windows_os_info();
   get_hostname();
   detect_crt_runtime();
+  update_policies();
   return true;
 }

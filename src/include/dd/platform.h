@@ -35,13 +35,6 @@ const char *platform_kernel_release(void);
 const char *platform_kernel_version(void);
 
 /**
- * @brief get the injection platform.
- *
- * @return platform_injection_types
- */
-platform_injection_types config_injection_platform(void);
-
-/**
  * @brief get the libc type.
  *
  * @return platform_libc_flavor
