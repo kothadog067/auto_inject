@@ -1,0 +1,4 @@
+---
+other:
+  - |
+    Internal: Remove unused glibc compatibility polyfills for stat/fstat/lstat.
