@@ -7,6 +7,7 @@
 #include <dd/log.h>
 #include <dd/process.h>
 #include <dd/telemetry.h>
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -58,7 +59,7 @@ bool execv_with_module(const char *nginx_module) {
   execv(process_main_exec_path(), new_args);
 
   // If execv returns, there was an error
-  DD_LOG_ERROR("cannot re-exec, returned from execv");
+  DD_LOG_ERROR("cannot re-exec, returned from execv: %s", strerror(errno));
   TELEMETRY_INCR("inject.error", "reason:execv_self_execv");
 
   // Clean up (though we shouldn't reach here if execv succeeds)
