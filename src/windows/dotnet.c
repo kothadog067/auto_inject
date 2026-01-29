@@ -7,10 +7,107 @@
 #include <dd/process.h>
 #include <dd/strings.h>
 #include <dd/telemetry.h>
+#include <dd/workload_selection.h>
+#include <stdbool.h>
 
 #define CORECLR_PROFILER_GUID "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}"
 
 static version_tuple_t version = {.init = false};
+
+static bool is_iis_process(const char *exec_name) {
+  return _stricmp(exec_name, "w3wp.exe") == 0 || _stricmp(exec_name, "iisexpress.exe") == 0;
+}
+
+static const char *get_dotnet_dll(args_t *args) {
+  if (!args || args->argc < 2) {
+    return NULL;
+  }
+
+  const char *dll_arg = args->argv[1];
+
+  if (dll_arg && strcmp(dll_arg, "exec") == 0) {
+    if (args->argc < 3) {
+      return NULL;
+    }
+
+    dll_arg = args->argv[2];
+  }
+
+  const size_t dll_arg_len = dll_arg ? strlen(dll_arg) : 0;
+  if (dll_arg_len < 4 || _strnicmp(dll_arg + dll_arg_len - 4, ".dll", 4) != 0) {
+    return NULL;
+  }
+
+  return path_basename(dll_arg);
+}
+
+static const char *get_application_pool(args_t *args) {
+  const char *exec_name = process_exe();
+  if (!exec_name || exec_name[0] == '\0') {
+    DD_LOG_DEBUG("Could not determine process executable name");
+    return NULL;
+  }
+
+  if (!is_iis_process(exec_name)) {
+    return NULL;
+  }
+
+  static char app_pool_id[MAX_PATH] = {0};
+  DWORD result = GetEnvironmentVariableA("APP_POOL_ID", app_pool_id, MAX_PATH);
+
+  if (result > 0 && result < sizeof(app_pool_id)) {
+    return app_pool_id;
+  }
+
+  bool found_ap = false;
+  for (int i = 0; i < args->argc; i++) {
+    char *arg = args->argv[i];
+    if (!arg) {
+      return NULL;
+    }
+
+    if (!found_ap) {
+      if (strcmp(arg, "-ap") == 0) {
+        found_ap = true;
+      }
+    } else {
+      if (!str_empty(arg)) {
+        return arg;
+      }
+    }
+  }
+  return NULL;
+}
+
+int dotnet_populate_evaluators(void) {
+  const char *exec_name = process_exe();
+  if (!exec_name || exec_name[0] == '\0') {
+    DD_LOG_DEBUG("Could not determine process executable name");
+    return -1;
+  }
+
+  if (is_iis_process(exec_name)) {
+    wls_action_set_injection_default(PLCS_EVAL_RESULT_TRUE);
+  } else {
+    wls_action_set_injection_default(PLCS_EVAL_RESULT_FALSE);
+  }
+
+  args_t *args = process_get_args();
+  if (!args) {
+    DD_LOG_DEBUG("failed to get process arguments for .NET workload selection");
+    return -1;
+  }
+
+  wls_set_iis_application_pool(get_application_pool(args));
+
+  if (_stricmp(exec_name, "dotnet.exe") == 0) {
+    wls_set_language_entrypoint_file(get_dotnet_dll(args));
+  } else {
+    wls_set_language_entrypoint_file(NULL);
+  }
+
+  return 0;
+}
 
 bool instrument_dotnet(void) {
   DD_LOG_INFO("Instrumenting .NET");
@@ -104,9 +201,9 @@ bool dotnet_match(void) {
     return false;
   }
 
-  bool res = _stricmp(exec_name, "w3wp.exe") == 0 || _stricmp(exec_name, "iisexpress.exe") == 0;
+  bool res = is_iis_process(exec_name) || _stricmp(exec_name, "dotnet.exe") == 0;
   if (!res) {
-    DD_LOG_DEBUG("Not running in IIS, skipping .NET instrumentation");
+    DD_LOG_DEBUG("Not a .NET process, skipping .NET instrumentation");
     return false;
   }
 
@@ -138,4 +235,5 @@ language_operations const dotnet_operations = {
     .get_version = dotnet_get_version,
     .is_match = dotnet_match,
     .inject = dotnet_inject,
+    .update_workload_selection = dotnet_populate_evaluators,
 };

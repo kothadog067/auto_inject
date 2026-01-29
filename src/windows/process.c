@@ -1,5 +1,6 @@
 #include <dd/log.h>
 #include <dd/process.h>
+#include <dd/workload_selection.h>
 
 #include <dd/strings.h>
 #include "../process.h"
@@ -13,7 +14,7 @@
 #include "arg_parsing.h"
 
 static char process_path[MAX_PATH + 1] = {0};  // main executable path
-static char *process_exec_name = NULL;         // main executable name
+static const char *process_exec_name = NULL;   // main executable name
 static args_t process_args = {.argc = PROCESS_ARGS_UNINITIALIZED, .argv = NULL};
 
 static void free_array(char **arr, size_t size) {
@@ -21,6 +22,13 @@ static void free_array(char **arr, size_t size) {
     free(arr[i]);
   }
   free(arr);
+}
+
+static void update_policies(void) {
+  wls_set_process_exe(process_exe());
+  wls_set_process_exe_full_path(process_main_exec_path());
+  // the value is ignored, but we need to set it to ensure the evaluator is registered
+  wls_set_process_argv("");
 }
 
 bool process_init(void) {
@@ -32,11 +40,7 @@ bool process_init(void) {
   }
 
   // Extract just the filename from the full path
-  process_exec_name = strrchr(process_path, '\\');
-  if (!process_exec_name) {
-    process_exec_name = strrchr(process_path, '/');
-  }
-  process_exec_name = process_exec_name ? process_exec_name + 1 : process_path;
+  process_exec_name = path_basename(process_path);
 
   // Init `process_args`.
   int argc = 0;
@@ -68,6 +72,8 @@ bool process_init(void) {
 
   process_args.argc = argc;
   process_args.argv = argv;
+
+  update_policies();
 
   return true;
 }

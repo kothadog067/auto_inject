@@ -21,6 +21,8 @@ typedef struct policies_state {
   // will indicate that a higher priority policy is still not conclusive and we should fallback to
   // default behavior
   bool should_abstain;
+  // language-specific injection default (set after language detection)
+  plcs_evaluation_result injection_default;
 } policies_state;
 
 static policies_state state;
@@ -29,10 +31,18 @@ void wls_actions_reset(void) {
   state.current_processing_priority = WLS_HARDCODED_POLICIES;
   // "no decision"
   state.injection_decision_priority = WLS_POLICY_PRIORITY_UNSET;
-  // default = allow
-  state.injection_allowed = INJECTION_DEFAULT;
+  // use the language-specific default if set, otherwise use global default
+  state.injection_allowed = state.injection_default;
   // see comment in struct
   state.should_abstain = false;
+}
+
+void wls_action_set_injection_default(plcs_evaluation_result default_result) {
+  DD_LOG_DEBUG(
+      "Setting language-specific injection default to: %s",
+      plcs_evaluation_result_to_string(default_result)
+  );
+  state.injection_default = default_result;
 }
 
 static inline void wls_set_decision(plcs_evaluation_result result) {
@@ -107,6 +117,9 @@ void wls_actions_init(void) {
   // register actions
   plcs_eval_ctx_register_action(*action_allow_deny_injection, PLCS_ACTION_INJECT_DENY);
   plcs_eval_ctx_register_action(*action_allow_deny_injection, PLCS_ACTION_INJECT_ALLOW);
+
+  // set initial default before language detection
+  state.injection_default = INJECTION_DEFAULT;
 
   // reset the global action state
   wls_actions_reset();

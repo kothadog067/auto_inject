@@ -27,3 +27,43 @@ UTEST(strings, str_remove) {
     ASSERT_STREQ(test_case->expected, str);
   }
 }
+
+UTEST(strings, path_basename) {
+  struct test_case_t {
+    const char *path;
+    const char *expected;
+  } test_cases[] = {
+    // NULL input
+    {NULL, NULL},
+    
+    {"C:\\Users\\test\\file.txt", "file.txt"},
+
+    {"/usr/bin/python", "python"},
+    {"/home/user/document.pdf", "document.pdf"},
+    
+    {"", ""},
+    {"filename_only", "filename_only"},
+    {"trailing\\", ""},
+    {"trailing/", ""},
+    {"\\", ""},
+    {"/", ""},
+    {"C:\\", ""},
+    
+    {"path\\\\file", "file"},
+    {"path//file", "file"},
+    
+    {"C:\\Program Files\\My App\\app.exe", "app.exe"},
+    {"path with spaces\\file name.txt", "file name.txt"},
+  };
+
+  for (size_t i = 0; i < ARRAY_LENGTH(test_cases); i++) {
+    struct test_case_t *test_case = &test_cases[i];
+    const char *result = path_basename(test_case->path);
+    
+    if (test_case->expected == NULL) {
+      ASSERT_TRUE(result == NULL);
+    } else {
+      ASSERT_STREQ(test_case->expected, result);
+    }
+  }
+}

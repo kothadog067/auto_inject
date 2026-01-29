@@ -1,6 +1,7 @@
 #pragma once
 
 #include <dd/policies/error_codes.h>
+#include <dd/policies/policies.h>
 #include <stdbool.h>
 
 /**
@@ -27,6 +28,19 @@ bool workload_selection_init(void);
  * @return false
  */
 bool workload_selection_teardown(void);
+
+/**
+ * @brief Set a language/process-specific injection default.
+ *
+ * This should be called after language detection to set the appropriate
+ * default injection behavior based on the detected language and process type.
+ * The default will be used as the starting point for policy evaluation.
+ *
+ * @param default_result
+ *    PLCS_EVAL_RESULT_TRUE for allow by default
+ *    PLCS_EVAL_RESULT_FALSE for deny by default
+ */
+void wls_action_set_injection_default(plcs_evaluation_result default_result);
 
 #define STR_EVALUATOR_SIGNATURE(name) plcs_errors wls_set_##name(const char *name)
 #define NUM_EVALUATOR_SIGNATURE(name) plcs_errors wls_set_##name(long name)
@@ -86,6 +100,8 @@ STR_EVALUATOR_SIGNATURE(os_user_group);
 STR_EVALUATOR_SIGNATURE(os_kernel_version);
 
 STR_EVALUATOR_SIGNATURE(os_kernel_name);
+
+STR_EVALUATOR_SIGNATURE(iis_application_pool);
 
 // special evaluators (implementation will follow in a separate PR)
 STR_EVALUATOR_SIGNATURE(process_argv);

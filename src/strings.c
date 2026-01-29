@@ -55,3 +55,16 @@ void str_remove(char *str, const char *sub) {
     memmove(pos, pos + len_sub, strlen(pos + len_sub) + 1);
   }
 }
+
+const char *path_basename(const char *path) {
+  if (!path) {
+    return NULL;
+  }
+
+  const char *basename = strrchr(path, '\\');
+  if (!basename) {
+    basename = strrchr(path, '/');
+  }
+
+  return basename ? basename + 1 : path;
+}

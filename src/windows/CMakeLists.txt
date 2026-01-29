@@ -232,6 +232,7 @@ if (DD_INJECT_BUILD_TEST)
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_java_eval.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_workload_selection.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_envs.c
+      ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_strings.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_uuid.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/test_telemetry_client.c
       ${CMAKE_CURRENT_SOURCE_DIR}/../test/utils/expect_strmatch.c

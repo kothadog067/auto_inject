@@ -97,7 +97,7 @@ bool instrument_java(void) {
 
   char package_path[MAX_PATH] = {0};
 
-  if (!language_package_path(package_path, "java", "version", NULL)) {
+  if (!language_package_path(package_path, "java", DD_JAVA_AGENT_JAR, NULL)) {
     return false;
   }
 

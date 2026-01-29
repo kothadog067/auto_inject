@@ -56,3 +56,11 @@ bool utf8_to_wchar_buf(const char *str, wchar_t *buf, size_t buf_size);
 static inline bool str_empty(const char *cstr) {
   return cstr == NULL || cstr[0] == '\0';
 }
+
+/**
+ * @brief Gets the basename of a path.
+ *
+ * @param path The path to get the basename of.
+ * @return The basename of the path, or NULL if an error occurred.
+ */
+const char *path_basename(const char *path);

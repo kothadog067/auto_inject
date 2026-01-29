@@ -5,6 +5,7 @@ COPY apps apps
 
 # Install ddog packages
 RUN & datadog-installer install "oci://install.datadoghq.com/apm-library-java-package:latest"
+RUN & datadog-installer install "oci://install.datadoghq.com/apm-library-dotnet-package:latest"
 
 # Zulu is the only JDK provider that _still_ ship 32bits exes.
 ADD --checksum=sha256:fff091bee139f82941dac74980fb970583a35b6eda21f2413de9ede72cfc0699 https://cdn.azul.com/zulu/bin/zulu9.0.7.1-ca-jdk9.0.7-win_i686.zip zulu9.zip
@@ -13,10 +14,22 @@ RUN Expand-Archive -Path zulu9.zip -DestinationPath C:\\bin
 RUN [Environment]::SetEnvironmentVariable(\"JAVA_HOME\", \"C:\bin\zulu9.0.7.1-jdk9.0.7-win_i686\", \"Machine\")
 RUN [Environment]::SetEnvironmentVariable(\"PATH\", \"${env:PATH};${env:JAVA_HOME}\bin\", \"Machine\")
 
+# Download dd-compile-policy and compile workload selection policy at build time
+RUN New-Item -ItemType Directory -Force -Path C:\ProgramData\Datadog
+ADD --checksum=sha256:234F09357D48D5EFCF41EE056D65D6DD047DF66AFB72EF30E06CA256705551C4 https://github.com/DataDog/dd-policy-engine/releases/latest/download/dd-compile-policy-windows-x64.zip dd-compile-policy.zip
+RUN Expand-Archive -Path dd-compile-policy.zip -DestinationPath C:\tools
+
 # Symlinks
 RUN New-item -Itemtype SymbolicLink -Value C:\Windows\SysWOW64\cmd.exe -path C:\apps\cmd.exe
+
+# Install .NET SDK (x86 version)
+ADD --checksum=sha256:CE5330422F1D3E9B3D46462A24EF7105F660EC6C67EF3F5D4AE05B7259FB4234 https://dot.net/v1/dotnet-install.ps1 dotnet-install.ps1
+RUN ./dotnet-install.ps1 -Architecture x86 -InstallDir C:\dotnet
+RUN [Environment]::SetEnvironmentVariable(\"PATH\", \"C:\dotnet;${env:PATH}\", \"Machine\")
+RUN [Environment]::SetEnvironmentVariable(\"DOTNET_ROOT\", \"C:\dotnet\", \"Machine\")
 
 # Build sample apps
 RUN cd C:\\apps\\java; javac HelloWorld.java
 RUN cd C:\\apps\\java; javac kafka\\tools\\FakeClass.java
 
+RUN cd C:\\apps\\dotnet\\HelloWorld; dotnet build -c Release

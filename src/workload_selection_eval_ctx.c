@@ -88,6 +88,8 @@ ADD_BASIC_STR_EVALUATOR_PARAM_SETTER(os_user, PLCS_STR_EVAL_OS_USER)
 
 ADD_BASIC_STR_EVALUATOR_PARAM_SETTER(os_user_group, PLCS_STR_EVAL_OS_USER_GROUP)
 
+ADD_BASIC_STR_EVALUATOR_PARAM_SETTER(iis_application_pool, PLCS_STR_EVAL_IIS_APPLICATION_POOL)
+
 // Special string evaluators; (implementation will follow in a seperate PR)
 
 // This evaluator is used to compare all process arguments against a given value
