@@ -4,6 +4,7 @@
 #include <dd/languages.h>
 #include <dd/log.h>
 #include <dd/platform.h>
+#include <dd/platform_types.h>
 #include <dd/version.h>
 #include <dd/workload_selection.h>
 
