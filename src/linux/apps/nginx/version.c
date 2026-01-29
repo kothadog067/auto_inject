@@ -89,7 +89,7 @@ __attribute__((no_sanitize("address"))) static void *out_of_bounds_memmem(
 
 /**
  * @brief This will implement the search strategy for nginx version extraction.
- * We look for the "nginx/" signature in the rodata section and extract the version
+ * We look for the "nginx/" signature in the .rodata section and extract the version
  * that immediately follows it. We search for all occurrences until we find a valid version.
  *
  * @param buffer pointer to the memory buffer to search
