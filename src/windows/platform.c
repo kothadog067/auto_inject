@@ -4,9 +4,12 @@
 #include "dd/version.h"
 #include "dd/workload_selection.h"
 
-// clang-format off
 #include <windows.h>
-// clang-format on
+#include <winnt.h>
+
+#ifndef NTSTATUS
+#define NTSTATUS LONG
+#endif
 
 typedef struct {
   char hostname[MAX_COMPUTERNAME_LENGTH + 1];
@@ -39,7 +42,7 @@ static void get_windows_os_info(void) {
   }
 
   OSVERSIONINFOEXW os_info;
-  ZeroMemory(&os_info, sizeof(OSVERSIONINFOEXW));
+  ZeroMemory(&os_info, sizeof(OSVERSIONINFOEX));
   os_info.dwOSVersionInfoSize = sizeof(os_info);
 
   if (RtlGetVersion(&os_info) != 0) {
@@ -68,7 +71,7 @@ static void get_windows_os_info(void) {
           platform.os_version = "NT 5.x";
           break;
       }
-    }; break;
+    } break;
     case 6: {
       switch (os_info.dwMinorVersion) {
         case 0:
@@ -92,7 +95,7 @@ static void get_windows_os_info(void) {
           platform.os_version = "NT 6.x";
           break;
       }
-    }; break;
+    } break;
     case 10: {
       if (os_info.dwBuildNumber >= 10240 && os_info.dwBuildNumber < 22000) {
         platform.os_name = "Windows 10";
@@ -103,7 +106,11 @@ static void get_windows_os_info(void) {
         platform.os_version = "NT 21";
         break;
       }
-    }; break;
+    } break;
+    default: {
+      platform.os_name = "Windows";
+      platform.os_version = "NT";
+    }
   }
 }
 
@@ -114,8 +121,8 @@ static void get_hostname(void) {
   }
 }
 
-void detect_crt_runtime(void) {
-  semver_t unknown = {0, 0, 0, NULL, NULL};
+static void detect_crt_runtime(void) {
+  semver_t unknown = {0, 0, 0};
   platform.libc = LIBC_UNKNOWN;
   platform.libc_version = unknown;
 

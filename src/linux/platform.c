@@ -25,7 +25,6 @@
 
 static const char *OS_RELEASE_FILE = "/etc/os-release";
 static const char *MUSL_LIBC = "musl";
-static const char *GLIBC_LIBC = "glibc";
 
 #define NAME_KEY "NAME="
 #define VERSION_KEY "VERSION="
