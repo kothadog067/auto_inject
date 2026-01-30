@@ -95,6 +95,7 @@ void set_libc(const char *libc_version, bool is_glibc) {
 
   plat.libc = LIBC_MUSL;
   strncpy(plat.libc_version, MUSL_LIBC, sizeof(plat.libc_version));
+  plat.libc_version_semver = (semver_t){0, 0, 0};
 }
 
 static void detect_libc(void) {

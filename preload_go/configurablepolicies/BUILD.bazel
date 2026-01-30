@@ -1,0 +1,47 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+load("@rules_go//proto:def.bzl", "go_proto_library")
+load("@rules_proto//proto:defs.bzl", "proto_library")
+
+proto_library(
+    name = "policies_proto",
+    srcs = ["policies.proto"],
+    visibility = ["//visibility:public"],
+)
+
+go_library(
+    name = "go_default_library",
+    srcs = [
+        "compile.go",
+        "match.go",
+    ],
+    importpath = "github.com/datadog/preload_go/configurablepolicies",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//preload_go/configurablepolicies/pb:go_default_library",
+        "@com_github_richardartoul_molecule//:go_default_library",
+        "@com_github_richardartoul_molecule//src/codec:go_default_library",
+        "@in_gopkg_yaml_v3//:go_default_library",
+        "@org_golang_google_protobuf//proto:go_default_library",
+    ],
+)
+
+go_test(
+    name = "go_default_test",
+    srcs = [
+        "compile_test.go",
+        "match_test.go",
+    ],
+    embed = [":go_default_library"],
+    deps = [
+        "//preload_go/configurablepolicies/pb:go_default_library",
+        "@com_github_stretchr_testify//assert:go_default_library",
+        "@org_golang_google_protobuf//proto:go_default_library",
+    ],
+)
+
+go_proto_library(
+    name = "policies_go_proto",
+    importpath = "github.com/datadog/preload_go/configurablepolicies",
+    proto = ":policies_proto",
+    visibility = ["//visibility:public"],
+)

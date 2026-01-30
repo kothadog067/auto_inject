@@ -1,4 +1,3 @@
-#define _DEFAULT_SOURCE
 #include "test.h"
 
 #include <dd/configuration.h>

@@ -1,0 +1,17 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "go_default_library",
+    srcs = ["config.go"],
+    importpath = "github.com/DataDog/auto_inject/releaser/pkg/config",
+    visibility = ["//visibility:public"],
+    deps = ["@com_github_mitchellh_go_homedir//:go_default_library"],
+)
+
+go_test(
+    name = "go_default_test",
+    srcs = ["config_test.go"],
+    embed = [":go_default_library"],
+    local = 1,
+    deps = ["@com_github_stretchr_testify//assert:go_default_library"],
+)

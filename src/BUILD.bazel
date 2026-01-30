@@ -1,0 +1,162 @@
+"""Build file for C/C++ injection library."""
+
+load("@rules_cc//cc:defs.bzl", "cc_shared_library")
+
+package(default_visibility = ["//visibility:public"])
+
+# Generate workload_selection_hardcoded.h from JSON
+genrule(
+    name = "gen_workload_selection_hardcoded",
+    srcs = ["workload_selection_hardcoded.json"],
+    outs = ["workload_selection_hardcoded.h"],
+    cmd = "$(location //tools/json_to_hardcoded_fb_policies) $< $@",
+    tools = ["//tools/json_to_hardcoded_fb_policies"],
+)
+
+# Wrap generated header in cc_library for proper includes
+cc_library(
+    name = "workload_selection_hardcoded_hdr",
+    hdrs = [":gen_workload_selection_hardcoded"],
+    includes = ["."],
+)
+
+# Headers for other targets to depend on
+cc_library(
+    name = "libinject_hdrs",
+    hdrs = [
+        "configuration.h",
+        "envar.h",
+        "http_client.h",
+        "languages.h",
+        "log.h",
+        "platform.h",
+        "process.h",
+        "strings.h",
+        "workload_selection.h",
+        "workload_selection_actions.h",
+        "workload_selection_debug_eval.h",
+        "workload_selection_macros.h",
+        "workload_selection_priorities.h",
+    ] + glob(["include/dd/*.h"]),
+    includes = [
+        "include",
+    ],
+    strip_include_prefix = "",
+    deps = [":workload_selection_hardcoded_hdr"],
+)
+
+# Main injection library
+cc_library(
+    name = "libinject",
+    srcs = [
+        "arena.c",
+        "arena_str.c",
+        "configuration.c",
+        "crashtracker.c",
+        "envs_injector.c",
+        "http_client.c",
+        "languages.c",
+        "libinject.c",
+        "log_types.c",
+        "proc_pid_maps.c",
+        "runtime_id.c",
+        "strings.c",
+        "telemetry_client.c",
+        "workload_selection.c",
+        "workload_selection_actions.c",
+        "workload_selection_debug_eval.c",
+        "workload_selection_eval_ctx.c",
+        "workload_selection_process.c",
+    ],
+    hdrs = [
+        "configuration.h",
+        "envar.h",
+        "http_client.h",
+        "languages.h",
+        "log.h",
+        "platform.h",
+        "process.h",
+        "strings.h",
+        "workload_selection.h",
+        "workload_selection_actions.h",
+        "workload_selection_debug_eval.h",
+        "workload_selection_macros.h",
+        "workload_selection_priorities.h",
+    ],
+    copts = [
+        # Version and config defines
+        "-DINSTALL_PATH=\\\"/opt/datadog-packages/datadog-apm-inject/dev\\\"",
+        "-DINJECT_VERSION=\\\"dev\\\"",
+        "-DLOG_SYSLOG_IDENT=\\\"datadog_preload_hook\\\"",
+        # Security and behavior
+        "-std=gnu17",
+        "-fvisibility=hidden",
+        "-ftrivial-auto-var-init=zero",
+        "-fstrict-aliasing",
+        "-funsigned-char",
+        "-fwrapv",
+        "-fno-stack-protector",
+        # Debugging aids
+        "-fno-omit-frame-pointer",
+        "-fno-optimize-sibling-calls",
+        # Warning flags (only for our code, not external deps)
+        "-Wall",
+        "-Wextra",
+        "-Wconversion",
+        "-Wcast-align",
+        "-Wmissing-format-attribute",
+        "-Wpointer-arith",
+        "-Wformat-nonliteral",
+        "-Winit-self",
+        "-Wwrite-strings",
+        "-Wshadow",
+        "-Wparentheses",
+        "-Wsign-conversion",
+        "-Wenum-conversion",
+        "-Wvla",
+        "-Wstrict-prototypes",
+        "-pedantic-errors",
+    ],
+    defines = ["_GNU_SOURCE"],
+    linkopts = [
+        "-Wl,--exclude-libs,ALL",
+    ] + select({
+        "@platforms//os:linux": ["-ldl"],
+        "@platforms//os:windows": [],
+        "//conditions:default": [],
+    }),
+    linkstatic = True,
+    deps = [
+        ":libinject_hdrs",
+        "//src/linux",
+        "@curl",
+        "@dd_policy_engine//:policies",
+        "@mjson",
+    ],
+)
+
+# Shared library output using cc_binary with static linking
+# This approach properly handles PIC compilation and embeds all dependencies
+cc_binary(
+    name = "libinject.so",
+    linkopts = [
+        "-Wl,--exclude-libs,ALL",  # Hide symbols from all static libraries
+    ] + select({
+        "@platforms//os:linux": ["-ldl"],
+        "@platforms//os:windows": [],
+        "//conditions:default": [],
+    }),
+    linkshared = True,
+    linkstatic = True,
+    deps = [
+        ":libinject",
+        "//src/lang:dotnet",
+        "//src/lang:jvm",
+        "//src/lang:nodejs",
+        "//src/lang:php",
+        "//src/lang:python",
+        "//src/lang:ruby",
+        "@boringssl//:crypto",
+        "@boringssl//:ssl",
+    ],
+)

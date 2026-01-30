@@ -1,0 +1,63 @@
+"""Build file for language-specific injection code."""
+
+load(":BUILD.bzl", "lang_library")
+
+package(default_visibility = ["//visibility:public"])
+
+# Consolidated language support libraries
+lang_library(
+    name = "dotnet",
+    srcs = ["lang.c"],
+    hdrs = [
+        "consts.h",
+        "dotnet.h",
+    ],
+)
+
+lang_library(
+    name = "jvm",
+    srcs = [
+        "cmdline.c",
+        "lang.c",
+        "version.c",
+    ],
+    hdrs = [
+        "cmdline.h",
+        "cmdline_options.h",
+        "jvm.h",
+        "version.h",
+    ],
+)
+
+lang_library(
+    name = "nodejs",
+    srcs = ["lang.c"],
+    hdrs = [
+        "consts.h",
+        "nodejs.h",
+    ],
+)
+
+lang_library(
+    name = "php",
+    srcs = ["lang.c"],
+    hdrs = ["php.h"],
+)
+
+lang_library(
+    name = "python",
+    srcs = [
+        "evals.c",
+        "lang.c",
+    ],
+    hdrs = [
+        "evals.h",
+        "python.h",
+    ],
+)
+
+lang_library(
+    name = "ruby",
+    srcs = ["lang.c"],
+    hdrs = ["ruby.h"],
+)

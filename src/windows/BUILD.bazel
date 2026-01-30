@@ -1,0 +1,36 @@
+"""Build file for Windows-specific injection code."""
+
+package(default_visibility = ["//visibility:public"])
+
+cc_library(
+    name = "windows",
+    srcs = [
+        "arg_parsing.c",
+        "crashtracker.c",
+        "dd_inject.c",
+        "dotnet.c",
+        "envs_injector.c",
+        "install_paths.c",
+        "java.c",
+        "languages.c",
+        "paths.c",
+        "platform.c",
+        "process.c",
+        "python.c",
+        "runtime_id.c",
+        "strings.c",
+        "telemetry.c",
+        "uuid.c",
+        "workload_selection_paths.c",
+    ],
+    hdrs = [
+        "arg_parsing.h",
+        "dotnet.h",
+        "install_paths.h",
+        "java.h",
+        "python.h",
+        "workload_selection_hardcoded.h",
+    ],
+    includes = ["."],
+    target_compatible_with = ["@platforms//os:windows"],
+)

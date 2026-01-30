@@ -1,0 +1,39 @@
+load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
+
+go_library(
+    name = "json_to_hardcoded_fb_policies_lib",
+    srcs = ["main.go"],
+    importpath = "github.com/Datadog/auto_inject/tools/json_to_hardcoded_fb_policies",
+    visibility = ["//visibility:private"],
+    deps = [
+        "//tools/json_to_hardcoded_fb_policies/converter",
+        "@com_github_google_flatbuffers//go",
+    ],
+)
+
+go_binary(
+    name = "json_to_hardcoded_fb_policies",
+    embed = [":go_default_library"],
+    visibility = ["//visibility:public"],
+)
+
+go_test(
+    name = "go_default_test",
+    srcs = ["main_test.go"],
+    embed = [":go_default_library"],
+    deps = [
+        "//tools/json_to_hardcoded_fb_policies/converter",
+        "@com_github_google_flatbuffers//go:go_default_library",
+    ],
+)
+
+go_library(
+    name = "go_default_library",
+    srcs = ["main.go"],
+    importpath = "github.com/DataDog/auto_inject/tools/json_to_hardcoded_fb_policies",
+    visibility = ["//visibility:private"],
+    deps = [
+        "//tools/json_to_hardcoded_fb_policies/converter",
+        "@com_github_google_flatbuffers//go:go_default_library",
+    ],
+)

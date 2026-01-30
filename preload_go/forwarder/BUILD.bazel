@@ -1,0 +1,27 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "go_default_library",
+    srcs = [
+        "forwarder.go",
+        "request.go",
+    ],
+    importpath = "github.com/datadog/preload_go/forwarder",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//preload_go/metadata:go_default_library",
+        "//preload_go/telemetry:go_default_library",
+        "//preload_go/telemetry/series:go_default_library",
+        "@org_uber_go_zap//:go_default_library",
+    ],
+)
+
+go_test(
+    name = "go_default_test",
+    srcs = ["request_test.go"],
+    deps = [
+        ":go_default_library",
+        "//preload_go/metadata:go_default_library",
+        "@com_github_stretchr_testify//require:go_default_library",
+    ],
+)

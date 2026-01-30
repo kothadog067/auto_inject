@@ -3,7 +3,7 @@
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include "strings.h"
+#include <strings.h>
 
 /**
  * @brief Reads a boolean value from an environment variable and assigns it to `var`.

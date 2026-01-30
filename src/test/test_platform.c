@@ -1,4 +1,3 @@
-#define _GNU_SOURCE
 #define RUNNING_TESTS
 
 #include <dd/configuration.h>
@@ -32,10 +31,11 @@ UTEST_F_TEARDOWN(platform) {
 
 UTEST_F(platform, hostname) {
   SUPRESS_UNUSED_WARNING();
-  int res = sethostname(TEST_HOSTNAME, sizeof(TEST_HOSTNAME));
-  if (res) {
-    perror("sethostname");
-  }
+  // Both sethostname() and gethostname() are mocked via LD_PRELOAD
+  // The mock stores the hostname internally without requiring privileges
+  int res = sethostname(TEST_HOSTNAME, strlen(TEST_HOSTNAME));
+  ASSERT_EQ(res, 0);
+
   platform_init(NULL);
   const char *hostname = platform_hostname();
   ASSERT_TRUE(hostname != NULL);

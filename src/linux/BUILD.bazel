@@ -1,0 +1,32 @@
+"""Build file for Linux-specific code."""
+
+package(default_visibility = ["//visibility:public"])
+
+cc_library(
+    name = "linux",
+    srcs = glob(["*.c"]) + select({
+        "@platforms//cpu:aarch64": glob(["aarch64/*.c"]),
+        "@platforms//cpu:x86_64": glob(["x86_64/*.c"]),
+        "//conditions:default": [],
+    }),
+    hdrs = glob(
+        ["*.h"],
+        allow_empty = True,
+    ),
+    copts = [
+        "-DINSTALL_PATH=\\\"/opt/datadog-packages/datadog-apm-inject/dev\\\"",
+        "-DINJECT_VERSION=\\\"dev\\\"",
+        "-DLOG_SYSLOG_IDENT=\\\"datadog_preload_hook\\\"",
+    ],
+    linkopts = ["-ldl"],
+    deps = [
+        "//src:libinject_hdrs",
+        "//src/lang:dotnet",
+        "//src/lang:jvm",
+        "//src/lang:nodejs",
+        "//src/lang:php",
+        "//src/lang:python",
+        "//src/lang:ruby",
+        "@libbacktrace",
+    ],
+)

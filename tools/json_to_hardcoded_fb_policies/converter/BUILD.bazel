@@ -1,0 +1,47 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "converter",
+    srcs = [
+        "condition.go",
+        "converter.go",
+        "path_values.go",
+        "policies.go",
+        "policy.go",
+    ],
+    importpath = "github.com/Datadog/auto_inject/tools/json_to_hardcoded_fb_policies/converter",
+    visibility = ["//visibility:public"],
+    deps = [
+        "@com_github_datadog_dd_policy_engine_go//schema",
+        "@com_github_datadog_dd_policy_engine_go//schema/dd/wls",
+        "@com_github_google_flatbuffers//go",
+    ],
+)
+
+go_test(
+    name = "go_default_test",
+    srcs = ["path_values_test.go"],
+    embed = [":go_default_library"],
+    deps = [
+        "@com_github_datadog_dd_policy_engine_go//schema/dd/wls:go_default_library",
+        "@com_github_google_flatbuffers//go:go_default_library",
+    ],
+)
+
+go_library(
+    name = "go_default_library",
+    srcs = [
+        "condition.go",
+        "converter.go",
+        "path_values.go",
+        "policies.go",
+        "policy.go",
+    ],
+    importpath = "github.com/DataDog/auto_inject/tools/json_to_hardcoded_fb_policies/converter",
+    visibility = ["//visibility:public"],
+    deps = [
+        "@com_github_datadog_dd_policy_engine_go//schema:go_default_library",
+        "@com_github_datadog_dd_policy_engine_go//schema/dd/wls:go_default_library",
+        "@com_github_google_flatbuffers//go:go_default_library",
+    ],
+)

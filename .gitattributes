@@ -9,3 +9,6 @@
 *.bash text eol=lf
 *.Dockerfile text eol=lf
 Dockerfile.* text eol=lf
+
+# Generated files - exclude from PR reviews
+MODULE.bazel.lock linguist-generated=true

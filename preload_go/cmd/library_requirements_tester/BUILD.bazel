@@ -1,0 +1,21 @@
+load("@rules_go//go:def.bzl", "go_binary", "go_library")
+
+go_library(
+    name = "go_default_library",
+    srcs = ["main.go"],
+    embedsrcs = ["testdata/requirements_schema.json"],
+    importpath = "github.com/datadog/preload_go/cmd/library_requirements_tester",
+    visibility = ["//visibility:private"],
+    deps = [
+        "//preload_go/inject:go_default_library",
+        "//preload_go/libraryrequirements:go_default_library",
+        "@com_github_bmatcuk_doublestar_v4//:go_default_library",
+        "@com_github_xeipuuv_gojsonschema//:go_default_library",
+    ],
+)
+
+go_binary(
+    name = "library_requirements_tester",
+    embed = [":go_default_library"],
+    visibility = ["//visibility:public"],
+)

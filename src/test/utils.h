@@ -1,5 +1,3 @@
-#define _GNU_SOURCE
-
 #pragma once
 
 #include <stdio.h>

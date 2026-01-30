@@ -1,0 +1,32 @@
+"""Root BUILD file for auto_inject."""
+
+load("@gazelle//:def.bzl", "gazelle")
+
+# Gazelle configuration for Go
+# gazelle:prefix github.com/DataDog/auto_inject
+# gazelle:go_naming_convention go_default_library
+# gazelle:exclude .docker
+# gazelle:exclude third_party
+# gazelle:resolve go github.com/datadog/preload_go/configurablepolicies //preload_go/configurablepolicies:go_default_library
+gazelle(name = "gazelle")
+
+exports_files([
+    ".bazelrc",
+    ".bazelversion",
+])
+
+# Convenience test suites at root level
+test_suite(
+    name = "test",
+    tests = ["//src/test:all_tests"],
+)
+
+test_suite(
+    name = "test_integration",
+    tests = ["//src/test:integration_tests"],
+)
+
+test_suite(
+    name = "test_unit",
+    tests = ["//src/test:unit_tests"],
+)

@@ -22,17 +22,17 @@ int backtrace_from_ucontext(void **buffer, size_t size, const ucontext_t *uc) {
 
   size_t n = 0;
 
-  const struct sigcontext *sc = &uc->uc_mcontext;
+  const mcontext_t *mc = &uc->uc_mcontext;
 
   // PC holds the address of the next instruction to be executed.
-  uintptr_t pc = sc->pc;
+  uintptr_t pc = mc->pc;
 
   // FP points to the base of the current stack frame.
   // Each frame stores the previous fp and the saved lr, forming a linked list of frames.
-  uintptr_t fp = sc->regs[29];
+  uintptr_t fp = mc->regs[29];
 
   // LR holds the address to return to when the current function finishes.
-  uintptr_t lr = sc->regs[30];
+  uintptr_t lr = mc->regs[30];
 
   // Add the PC address at the time of the signal
   if (pc) {

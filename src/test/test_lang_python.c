@@ -1,4 +1,3 @@
-#define _GNU_SOURCE
 
 #include <dd/arena.h>
 #include <dd/envs_injector.h>

@@ -1,0 +1,14 @@
+load("@rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "go_default_library",
+    srcs = ["client.go"],
+    importpath = "github.com/DataDog/auto_inject/releaser/pkg/github",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//releaser/pkg/config:go_default_library",
+        "@com_github_google_go_github_v71//github:go_default_library",
+        "@com_github_symfony_cli_terminal//:go_default_library",
+        "@org_golang_x_oauth2//:go_default_library",
+    ],
+)

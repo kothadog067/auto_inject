@@ -1,4 +1,3 @@
-#define _GNU_SOURCE
 #include <assert.h>
 #include "../lang/python/python.h"
 
@@ -8,6 +7,7 @@
 #include <stdbool.h>
 #include <stdlib.h>
 
+#include "dd/platform.h"
 #include "dd/inject.h"
 #include "dd/runtime_id.h"
 #include "dd/telemetry.h"
@@ -34,6 +34,7 @@ struct telemetry_client {
 
 UTEST_F_SETUP(telemetry_client) {
   SUPRESS_UNUSED_WARNING();
+  platform_init(TESTS_FIXTURES_DIR "platform/etc_os_release_alpine_3.21");
 }
 
 UTEST_F_TEARDOWN(telemetry_client) {

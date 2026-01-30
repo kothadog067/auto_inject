@@ -1,0 +1,18 @@
+load("@rules_go//go:def.bzl", "go_binary", "go_library")
+
+go_library(
+    name = "go_default_library",
+    srcs = ["main.go"],
+    importpath = "github.com/DataDog/auto_inject/releaser",
+    visibility = ["//visibility:private"],
+    deps = [
+        "//releaser/cmd:go_default_library",
+        "@com_github_joho_godotenv//:go_default_library",
+    ],
+)
+
+go_binary(
+    name = "releaser",
+    embed = [":go_default_library"],
+    visibility = ["//visibility:public"],
+)

@@ -1,0 +1,21 @@
+load("@rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "go_default_library",
+    srcs = [
+        "osinfo.go",
+        "osinfo_darwin.go",
+        "osinfo_default.go",
+        "osinfo_freebsd.go",
+        "osinfo_linux.go",
+        "osinfo_windows.go",
+    ],
+    importpath = "github.com/datadog/preload_go/telemetry/internal/osinfo",
+    visibility = ["//preload_go/telemetry:__subpackages__"],
+    deps = select({
+        "@rules_go//go/platform:windows": [
+            "@org_golang_x_sys//windows/registry:go_default_library",
+        ],
+        "//conditions:default": [],
+    }),
+)

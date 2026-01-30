@@ -1,0 +1,27 @@
+load("@rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "go_default_library",
+    srcs = [
+        "dir.go",
+        "executable.go",
+        "file.go",
+        "locator.go",
+        "locator_mock.go",
+        "path.go",
+        "symlinks.go",
+    ],
+    importpath = "github.com/datadog/preload_go/docker/internal/lookup",
+    visibility = ["//preload_go/docker:__subpackages__"],
+    deps = select({
+        "@rules_go//go/platform:android": [
+            "@com_github_pkg_errors//:go_default_library",
+            "@org_uber_go_zap//:go_default_library",
+        ],
+        "@rules_go//go/platform:linux": [
+            "@com_github_pkg_errors//:go_default_library",
+            "@org_uber_go_zap//:go_default_library",
+        ],
+        "//conditions:default": [],
+    }),
+)

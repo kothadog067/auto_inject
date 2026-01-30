@@ -1,0 +1,13 @@
+"""Build file for i386 architecture."""
+
+package(default_visibility = ["//visibility:public"])
+
+cc_library(
+    name = "i386",
+    srcs = glob(["*.c"]),
+    hdrs = glob(
+        ["*.h"],
+        allow_empty = True,
+    ),
+    includes = ["."],
+)

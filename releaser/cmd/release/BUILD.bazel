@@ -1,0 +1,25 @@
+load("@rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "go_default_library",
+    srcs = [
+        "create.go",
+        "list.go",
+        "publish.go",
+        "release.go",
+        "rollback.go",
+        "show.go",
+        "sync-releases.go",
+    ],
+    importpath = "github.com/DataDog/auto_inject/releaser/cmd/release",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//releaser/pkg/config:go_default_library",
+        "//releaser/pkg/github:go_default_library",
+        "//releaser/pkg/reno:go_default_library",
+        "@com_github_google_go_github_v71//github:go_default_library",
+        "@com_github_spf13_cobra//:go_default_library",
+        "@com_github_symfony_cli_terminal//:go_default_library",
+        "@com_gitlab_gitlab_org_api_client_go//:go_default_library",
+    ],
+)

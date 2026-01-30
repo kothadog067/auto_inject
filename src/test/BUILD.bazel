@@ -1,0 +1,202 @@
+"""Build file for C unit tests."""
+
+load(":tests.bzl", "c_unit_test")
+
+package(default_visibility = ["//visibility:public"])
+
+# utest framework header library
+cc_library(
+    name = "utest",
+    hdrs = [
+        "test.h",
+        "utest/utest.h",
+        "utils.h",
+    ],
+    includes = ["."],
+)
+
+# Utility library for tests
+cc_library(
+    name = "test_utils",
+    srcs = [
+        "utils/expect_strmatch.c",
+    ] + select({
+        "@platforms//os:windows": ["utils/http_server_windows.c"],
+        "@platforms//os:linux": ["utils/http_server_linux.c"],
+        "//conditions:default": [],
+    }),
+    hdrs = [
+        "utils.h",
+        "utils/expect_strmatch.h",
+        "utils/http_server.h",
+    ],
+    deps = [
+        ":utest",
+        "//src:libinject",
+        "@pcre2",
+    ],
+)
+
+# Logging configuration utilities
+cc_library(
+    name = "test_logging_utils",
+    srcs = ["test_logging.c"],
+    hdrs = ["test.h"],
+    deps = [
+        ":test_utils",
+        ":utest",
+        "//src:libinject",
+    ],
+)
+
+# Mock libraries for testing
+cc_binary(
+    name = "mock_hostname.so",
+    srcs = ["mocks/mock_hostname.c"],
+    linkshared = True,
+    linkstatic = False,
+)
+
+# Individual test targets
+c_unit_test(name = "test_arena")
+
+c_unit_test(name = "test_arena_str")
+
+c_unit_test(name = "test_config")
+
+c_unit_test(name = "test_configuration")
+
+c_unit_test(name = "test_envs")
+
+c_unit_test(name = "test_java_eval")
+
+c_unit_test(
+    name = "test_lang_dotnet",
+    extra_deps = [":test_logging_utils"],
+)
+
+c_unit_test(name = "test_lang_java")
+
+c_unit_test(name = "test_lang_nodejs")
+
+c_unit_test(name = "test_lang_php")
+
+c_unit_test(name = "test_lang_python")
+
+c_unit_test(name = "test_lang_ruby")
+
+c_unit_test(name = "test_languages")
+
+c_unit_test(name = "test_logging")
+
+c_unit_test(
+    name = "test_platform",
+    data = glob(["fixtures/**"]) + [":mock_hostname.so"],
+    defines = ['TESTS_FIXTURES_DIR=\\"src/test/fixtures/\\"'],
+    env = {"LD_PRELOAD": "$(location :mock_hostname.so)"},
+    local = 1,
+)
+
+c_unit_test(name = "test_process")
+
+c_unit_test(name = "test_python_eval")
+
+c_unit_test(name = "test_strings")
+
+c_unit_test(
+    name = "test_telemetry_client",
+    data = glob(["fixtures/**"]),
+    defines = ['TESTS_FIXTURES_DIR=\\"src/test/fixtures/\\"'],
+    local = 1,
+)
+
+c_unit_test(name = "test_uuid")
+
+c_unit_test(name = "test_versions")
+
+c_unit_test(name = "test_workload_selection")
+
+# LD_PRELOAD Sanity Tests
+# Simple C program for preload testing
+cc_binary(
+    name = "preload_sanity_program",
+    srcs = ["preload_sanity_program.c"],
+    # Minimal program with no special dependencies
+)
+
+# Shell test that runs the program with LD_PRELOAD
+sh_test(
+    name = "preload_sanity_test",
+    srcs = ["preload_sanity_test.sh"],
+    args = [
+        "$(location //src:libinject.so)",
+        "$(location :preload_sanity_program)",
+    ],
+    data = [
+        ":preload_sanity_program",
+        "//src:libinject.so",
+    ],
+    tags = ["integration"],  # Integration test - verifies library loads
+)
+
+# Test that verifies injection actually works (produces logs, initializes)
+sh_test(
+    name = "preload_injection_test",
+    srcs = ["preload_injection_test.sh"],
+    args = [
+        "$(location //src:libinject.so)",
+        "$(location :preload_sanity_program)",
+    ],
+    data = [
+        ":preload_sanity_program",
+        "//src:libinject.so",
+    ],
+    tags = ["integration"],  # Integration test - verifies injection is active
+)
+
+# Test suite to run all unit tests
+test_suite(
+    name = "unit_tests",
+    tests = [
+        ":test_arena",
+        ":test_arena_str",
+        ":test_config",
+        ":test_configuration",
+        ":test_envs",
+        ":test_java_eval",
+        ":test_lang_dotnet",
+        ":test_lang_java",
+        ":test_lang_nodejs",
+        ":test_lang_php",
+        ":test_lang_python",
+        ":test_lang_ruby",
+        ":test_languages",
+        ":test_logging",
+        ":test_platform",
+        ":test_process",
+        ":test_python_eval",
+        ":test_strings",
+        ":test_telemetry_client",
+        ":test_uuid",
+        ":test_versions",
+        ":test_workload_selection",
+    ],
+)
+
+# Integration test suite - verifies library actually works with LD_PRELOAD
+test_suite(
+    name = "integration_tests",
+    tests = [
+        ":preload_injection_test",
+        ":preload_sanity_test",
+    ],
+)
+
+# Complete test suite - runs everything
+test_suite(
+    name = "all_tests",
+    tests = [
+        ":integration_tests",
+        ":unit_tests",
+    ],
+)

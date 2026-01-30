@@ -1,0 +1,16 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "go_default_library",
+    srcs = ["reno.go"],
+    importpath = "github.com/DataDog/auto_inject/releaser/pkg/reno",
+    visibility = ["//visibility:public"],
+    deps = ["//releaser/pkg/config:go_default_library"],
+)
+
+go_test(
+    name = "go_default_test",
+    srcs = ["reno_test.go"],
+    embed = [":go_default_library"],
+    deps = ["@com_github_stretchr_testify//assert:go_default_library"],
+)

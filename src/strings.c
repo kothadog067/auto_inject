@@ -1,4 +1,3 @@
-#define _GNU_SOURCE
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -7,7 +6,7 @@
 
 #include <dd/strings.h>
 
-#include "strings.h"
+#include <strings.h>
 
 #ifdef _WIN32
 #define FORMAT_STRING_ATTRIBUTE(STRING_INDEX, FIRST_TO_CHECK)

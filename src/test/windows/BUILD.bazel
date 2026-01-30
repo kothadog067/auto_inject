@@ -1,0 +1,17 @@
+"""Build file for Windows-specific unit tests."""
+
+package(default_visibility = ["//visibility:public"])
+
+cc_test(
+    name = "test_arg_parsing",
+    srcs = [
+        "test_arg_parsing.c",
+        "//src/test:test_main.c",
+    ],
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = [
+        "//src:libinject",
+        "//src/test:test_utils",
+        "//src/test:utest",
+    ],
+)

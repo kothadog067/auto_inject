@@ -1,0 +1,27 @@
+load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
+
+go_library(
+    name = "go_default_library",
+    srcs = ["main.go"],
+    embedsrcs = [
+        "cmd_deny_list.txt",
+        "deny.go.template",
+        "pattern_deny_list.txt",
+        "shell_scripts_deny_list.txt",
+    ],
+    importpath = "github.com/datadog/preload_go/cmd/deny_builder",
+    visibility = ["//visibility:private"],
+    deps = ["@org_golang_x_exp//maps:go_default_library"],
+)
+
+go_binary(
+    name = "deny_builder",
+    embed = [":go_default_library"],
+    visibility = ["//visibility:public"],
+)
+
+go_test(
+    name = "go_default_test",
+    srcs = ["main_test.go"],
+    embed = [":go_default_library"],
+)

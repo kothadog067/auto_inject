@@ -1,0 +1,14 @@
+load("@rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "go_default_library",
+    srcs = ["metadata.go"],
+    importpath = "github.com/datadog/preload_go/metadata",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//preload_go/memfd:go_default_library",
+        "//preload_go/process:go_default_library",
+        "//preload_go/version:go_default_library",
+        "@com_github_google_uuid//:go_default_library",
+    ],
+)

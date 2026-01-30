@@ -1,0 +1,52 @@
+# Common Bazel configuration
+
+# Enable Bzlmod for external dependency management
+common --enable_bzlmod
+
+# Use platforms for cross-compilation
+build --incompatible_enable_cc_toolchain_resolution
+
+# Show test output on failure
+test --test_output=errors
+
+# Enable color output
+common --color=yes
+
+# Cache settings
+build --disk_cache=~/.cache/bazel
+build --repository_cache=~/.cache/bazel-repo
+
+# Performance optimizations
+build --jobs=auto
+build --local_resources=cpu=HOST_CPUS*.8
+
+# C/C++ specific settings
+build --cxxopt=-std=c++17
+build --host_cxxopt=-std=c++17
+
+# Go specific settings
+build --@rules_go//go/config:pure
+
+# Platform-specific configurations
+build:linux --platforms=@platforms//os:linux
+build:macos --platforms=@platforms//os:macos
+build:windows --platforms=@platforms//os:windows
+
+# Debug build configuration
+build:debug --compilation_mode=dbg
+build:debug --strip=never
+
+# Release build configuration
+build:release --compilation_mode=opt
+build:release --strip=always
+
+# Production build configuration (matches Make build)
+build:prod --compilation_mode=opt
+build:prod --strip=always
+
+# Development build (default - smaller, faster builds)
+build:dev --compilation_mode=fastbuild
+build:dev --strip=never
+
+# Try to import user-specific configuration
+try-import %workspace%/.bazelrc.user

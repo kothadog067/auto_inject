@@ -1,0 +1,9 @@
+load("@rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "go_default_library",
+    srcs = ["metrics.go"],
+    importpath = "github.com/datadog/preload_go/telemetry/series",
+    visibility = ["//visibility:public"],
+    deps = ["//preload_go/telemetry/message:go_default_library"],
+)

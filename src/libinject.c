@@ -27,7 +27,6 @@
  *   (2) have a comment explaining why this is valid.
  */
 
-#define _GNU_SOURCE
 #include <fcntl.h>
 #include <stdbool.h>
 #include <stdio.h>

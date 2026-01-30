@@ -1,0 +1,62 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "go_default_library",
+    srcs = [
+        "args.go",
+        "runtime.go",
+        "runtime_low_level.go",
+        "runtime_mock.go",
+        "runtime_path.go",
+        "runtime_syscall_exec.go",
+        "spec.go",
+        "spec_file.go",
+        "spec_memory.go",
+        "spec_mock.go",
+        "state.go",
+    ],
+    importpath = "github.com/datadog/preload_go/docker/internal/oci",
+    visibility = ["//preload_go/docker:__subpackages__"],
+    deps = [
+        "@com_github_opencontainers_runtime_spec//specs-go:go_default_library",
+    ] + select({
+        "@rules_go//go/platform:android": [
+            "//preload_go/docker/internal/lookup:go_default_library",
+            "@com_github_pkg_errors//:go_default_library",
+            "@org_uber_go_zap//:go_default_library",
+        ],
+        "@rules_go//go/platform:linux": [
+            "//preload_go/docker/internal/lookup:go_default_library",
+            "@com_github_pkg_errors//:go_default_library",
+            "@org_uber_go_zap//:go_default_library",
+        ],
+        "//conditions:default": [],
+    }),
+)
+
+go_test(
+    name = "go_default_test",
+    srcs = [
+        "args_test.go",
+        "runtime_path_test.go",
+        "spec_file_test.go",
+        "spec_memory_test.go",
+        "spec_test.go",
+    ],
+    data = glob(["testdata/**"]),
+    embed = [":go_default_library"],
+    local = 1,
+    deps = select({
+        "@rules_go//go/platform:android": [
+            "@com_github_opencontainers_runtime_spec//specs-go:go_default_library",
+            "@com_github_stretchr_testify//require:go_default_library",
+            "@org_uber_go_zap//:go_default_library",
+        ],
+        "@rules_go//go/platform:linux": [
+            "@com_github_opencontainers_runtime_spec//specs-go:go_default_library",
+            "@com_github_stretchr_testify//require:go_default_library",
+            "@org_uber_go_zap//:go_default_library",
+        ],
+        "//conditions:default": [],
+    }),
+)

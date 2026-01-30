@@ -1,0 +1,10 @@
+load("@rules_go//go:def.bzl", "go_test")
+
+go_test(
+    name = "stress_test",
+    srcs = ["stress_test.go"],
+    deps = [
+        "@com_github_datadog_datadog_agent_test_new_e2e//pkg/components",
+        "@com_github_datadog_windows_drivers_test_e2e_common//:common",
+    ],
+)

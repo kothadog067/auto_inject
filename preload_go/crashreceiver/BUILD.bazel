@@ -1,0 +1,17 @@
+load("@rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "go_default_library",
+    srcs = [
+        "crashreceiver.go",
+        "symbolizer.go",
+    ],
+    importpath = "github.com/datadog/preload_go/crashreceiver",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//preload_go/metadata:go_default_library",
+        "//preload_go/telemetry:go_default_library",
+        "//preload_go/telemetry/message:go_default_library",
+        "@org_uber_go_zap//:go_default_library",
+    ],
+)

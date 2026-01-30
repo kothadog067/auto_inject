@@ -1,0 +1,3 @@
+"""Build file for architecture-specific code."""
+
+package(default_visibility = ["//visibility:public"])

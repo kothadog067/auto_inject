@@ -1,4 +1,3 @@
-#define _GNU_SOURCE
 #define RUNNING_TESTS
 
 #include <dd/configuration.h>

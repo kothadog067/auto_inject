@@ -21,3 +21,13 @@ src/test/test_bin
 test-temp/
 src/windows/build
 src/windows/out
+
+# Bazel
+bazel-*
+.bazelrc.user
+MODULE.bazel.lock
+
+# Generated headers
+src/workload_selection_hardcoded.h
+src/linux/workload_selection_hardcoded.h
+src/windows/workload_selection_hardcoded.h
