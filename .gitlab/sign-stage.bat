@@ -1,11 +1,20 @@
 echo.
 echo ===== Generating KMS Manifests =====
 
+REM Change to the project root directory
+cd c:\mnt || exit /b 1
+
+REM Install uv if not already available
+where uv >nul 2>&1 || (
+    powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+    set PATH=%USERPROFILE%\.local\bin;%PATH%
+)
+
+REM Install required Python packages (from project root pyproject.toml)
+uv sync || exit /b 2
+
 REM Change to the windows-signature tools directory
 cd c:\mnt\tools\windows-signature || exit /b 1
-
-REM Install required Python packages (in case they're not available in dd-wcs container)
-python -m pip install -r requirements.txt || exit /b 2
 
 REM Create signed artifacts directory structure
 if not exist "c:\mnt\dist-signed-x64\bin" mkdir "c:\mnt\dist-signed-x64\bin"
@@ -33,10 +42,10 @@ dd-wcs sign --replace-signature "c:\mnt\dist-signed-x64\bin\telemetry_forwarder.
 REM Generate manifests
 echo.
 echo Generating manifest for ddinjector_x64.dll...
-python generate_manifest.py "c:\mnt\dist-signed-x64\bin\ddinjector_x64.dll" "c:\mnt\dist-signed-x64\bin\manifest_64.bin" || exit /b 7
+cd c:\mnt && uv run python tools\windows-signature\generate_manifest.py "c:\mnt\dist-signed-x64\bin\ddinjector_x64.dll" "c:\mnt\dist-signed-x64\bin\manifest_64.bin" || exit /b 7
 
 echo Generating manifest for ddinjector_x86.dll...
-python generate_manifest.py "c:\mnt\dist-signed-x86\bin\ddinjector_x86.dll" "c:\mnt\dist-signed-x86\bin\manifest_32.bin" || exit /b 8
+cd c:\mnt && uv run python tools\windows-signature\generate_manifest.py "c:\mnt\dist-signed-x86\bin\ddinjector_x86.dll" "c:\mnt\dist-signed-x86\bin\manifest_32.bin" || exit /b 8
 
 
 REM Verify manifests were created

@@ -9,3 +9,6 @@
 *.bash text eol=lf
 *.Dockerfile text eol=lf
 Dockerfile.* text eol=lf
+
+# Mark generated files to collapse in PR diffs
+uv.lock linguist-generated=true

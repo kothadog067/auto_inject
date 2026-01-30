@@ -134,11 +134,12 @@ To run the integration tests locally you just need:
 ### Setup
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-# Reload venv
-deactivate && source .venv/bin/activate
+# Install uv if not already installed
+# See https://docs.astral.sh/uv/getting-started/installation/
+curl -LsSf https://astral.sh/uv/install.sh | sh
+
+# Install dependencies
+uv sync
 ```
 
 ### Formatting the tests
@@ -155,9 +156,9 @@ make fmt-python
 make integration_test
 
 # run particular tests matching test_java*
-pytest -vv -k test_java
+uv run pytest -vv -k test_java
 # run particular parameterized test
-pytest -vv -k test_injection -k java_default_config-ubuntu
+uv run pytest -vv -k test_injection -k java_default_config-ubuntu
 ```
 
 ## Releasing

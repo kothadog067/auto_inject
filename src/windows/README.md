@@ -41,11 +41,14 @@ Integration tests are located in `test/windows/`. Make sure to build the DLL and
 Create a virtual environment and install dependencies:
 
 ```powershell
-python -m venv .venv
+# Install uv if not already installed
+# See https://docs.astral.sh/uv/getting-started/installation/
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
 
-.\.venv\Scripts\Activate.ps1
-
-pip install -r ../../requirements.txt
+# Install dependencies (from project root)
+cd ..\..
+uv sync
+cd src\windows
 ```
 
 ### Running Tests
