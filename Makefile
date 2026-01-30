@@ -2,6 +2,7 @@ SHELL := /bin/bash
 STRIPPED ?=
 
 include Makefile.docker
+include Makefile.windows
 
 .PHONY: all build build-container fmt-python test update
 

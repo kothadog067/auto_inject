@@ -1,0 +1,125 @@
+# Makefile.windows - Windows cross-compilation using Docker
+#
+# This Makefile provides targets for building the Windows DLL using a Docker
+# container with the Windows cross-compilation toolchain.
+#
+# Usage:
+#   make -f Makefile.windows dll          # Build the Windows DLL
+#   make -f Makefile.windows clean        # Clean build artifacts
+#   make -f Makefile.windows shell        # Open a shell in the build container
+#
+# Or include in main Makefile:
+#   include Makefile.windows
+
+SHELL := /bin/bash
+
+# Detect if running inside Docker
+IN_DOCKER_WIN ?= $(shell if [ -f /.dockerenv ] || \
+                    grep -q docker /proc/1/cgroup 2>/dev/null || \
+                    [ "$(KUBERNETES_SERVICE_PORT_HTTPS)" ]; then echo "true"; \
+                    else echo "false"; fi)
+
+# Docker configuration for Windows cross-compilation
+# Force x86_64 platform - Wine needs native x86_64 to run Windows executables
+DOCKER_WIN_PLATFORM  := linux/amd64
+DOCKER_WIN_TAG       := 1
+DOCKER_WIN_IMAGE     := dd-inject-windows:$(DOCKER_WIN_TAG)
+DOCKER_WIN_CONTAINER := run --rm -t --platform $(DOCKER_WIN_PLATFORM)
+DOCKER_WIN_WORKDIR   := -v $(CURDIR):/work -w /work
+DOCKER_WIN_EXTRA_OPTS :=
+DOCKER_WIN_ENVARS    := -e INJECT_VERSION=$(INJECT_VERSION)
+
+# On Linux, run as current user to avoid permission issues
+ifeq ($(shell uname -s),Linux)
+  DOCKER_WIN_EXTRA_OS := --user "$(shell id -u):$(shell id -g)"
+else
+  DOCKER_WIN_EXTRA_OS :=
+endif
+
+DOCKER_WIN_CMD := $(DOCKER_WIN_EXTRA_OS) $(DOCKER_WIN_WORKDIR) $(DOCKER_WIN_EXTRA_OPTS) $(DOCKER_WIN_ENVARS) $(DOCKER_WIN_IMAGE)
+
+ifeq ($(IN_DOCKER_WIN),false)
+DOCKER_WIN_RUN   := docker $(DOCKER_WIN_CONTAINER) $(DOCKER_WIN_CMD)
+DOCKER_WIN_RUN_I := docker $(DOCKER_WIN_CONTAINER) -i $(DOCKER_WIN_CMD)
+else
+DOCKER_WIN_RUN   :=
+DOCKER_WIN_RUN_I :=
+endif
+
+# Build output directory
+WIN_BUILD_DIR := build/windows
+WIN_OUTPUT    := dist/ddinjector_x64.dll
+
+# CMake configuration
+CMAKE_TOOLCHAIN := /toolchain/windows-x64-clang.cmake
+CMAKE_BUILD_TYPE ?= Release
+
+# Stamp files to track Docker image builds
+DOCKER_STAMP_DIR := $(WIN_BUILD_DIR)/.docker-stamps
+DOCKER_WIN_STAMP := $(DOCKER_STAMP_DIR)/windows-container
+
+.PHONY: dll dll-configure dll-build dll-clean windows-shell dll-test dll-test-build
+
+# Build the Windows toolchain Docker image (only if Dockerfile changed)
+$(DOCKER_WIN_STAMP): Dockerfile.windows
+ifeq ($(IN_DOCKER_WIN),false)
+	@echo "==> Building Windows cross-compilation toolchain image ($(DOCKER_WIN_PLATFORM))..."
+	docker build --platform $(DOCKER_WIN_PLATFORM) -t $(DOCKER_WIN_IMAGE) -f Dockerfile.windows .
+	@mkdir -p $(DOCKER_STAMP_DIR)
+	@touch $@
+endif
+
+# Configure, build, and install the DLL
+dll: $(DOCKER_WIN_STAMP) dll-configure dll-build
+	@mkdir -p dist
+	@cp $(WIN_BUILD_DIR)/ddinjector_x64.dll $(WIN_OUTPUT)
+	@echo "==> Built: $(WIN_OUTPUT)"
+	@file $(WIN_OUTPUT)
+
+# Configure the build with CMake
+dll-configure: $(DOCKER_WIN_STAMP)
+	@echo "==> Configuring Windows DLL build..."
+	$(DOCKER_WIN_RUN) cmake -G Ninja -B $(WIN_BUILD_DIR) -S src/windows \
+		-DCMAKE_TOOLCHAIN_FILE=$(CMAKE_TOOLCHAIN) \
+		-DCMAKE_BUILD_TYPE=$(CMAKE_BUILD_TYPE) \
+		-DDD_INJECT_BUILD_TOOLS=OFF \
+		-DDD_INJECT_BUILD_TEST=OFF
+
+# Build the DLL
+dll-build: $(DOCKER_WIN_STAMP)
+	@echo "==> Building Windows DLL..."
+	$(DOCKER_WIN_RUN) cmake --build $(WIN_BUILD_DIR)
+
+# Clean Windows build artifacts
+dll-clean:
+	@echo "==> Cleaning Windows build artifacts..."
+	rm -rf $(WIN_BUILD_DIR)
+	rm -f $(WIN_OUTPUT)
+	rm -rf $(DOCKER_STAMP_DIR)
+
+# Open a shell in the Windows build container
+windows-shell: $(DOCKER_WIN_STAMP)
+	@echo "==> Opening shell in Windows build container..."
+	DOCKER_WIN_EXTRA_OPTS=-i; $(DOCKER_WIN_RUN_I) bash
+
+# Run arbitrary command in the Windows build container
+windows-run: $(DOCKER_WIN_STAMP)
+	$(DOCKER_WIN_RUN) $(filter-out $@, $(MAKECMDGOALS))
+
+# Build the test executable (requires DD_INJECT_BUILD_TEST=ON)
+dll-test-build: $(DOCKER_WIN_STAMP)
+	@echo "==> Building Windows unit tests..."
+	$(DOCKER_WIN_RUN) cmake -G Ninja -B $(WIN_BUILD_DIR) -S src/windows \
+		-DCMAKE_TOOLCHAIN_FILE=$(CMAKE_TOOLCHAIN) \
+		-DCMAKE_BUILD_TYPE=$(CMAKE_BUILD_TYPE) \
+		-DDD_INJECT_BUILD_TOOLS=OFF \
+		-DDD_INJECT_BUILD_TEST=ON
+	$(DOCKER_WIN_RUN) cmake --build $(WIN_BUILD_DIR)
+
+# Run Windows unit tests using Wine
+dll-test: dll-test-build
+	@echo "==> Running Windows unit tests..."
+	$(DOCKER_WIN_RUN) wine64 $(WIN_BUILD_DIR)/dd-inject.unit-test.exe
+
+%:
+	@:
