@@ -69,6 +69,7 @@ LDFLAGS += \
 # These flags are used to ensure the code is compiled with strict standards and warnings
 # NOTE: Please DO NOT remove any flags unless you know what you're doing!
 CFLAGS += \
+	-D_GNU_SOURCE \
 	-std=c23 \
 	-fPIC \
 	-fno-omit-frame-pointer \
