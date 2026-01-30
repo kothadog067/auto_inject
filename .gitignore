@@ -26,3 +26,4 @@ obj/
 .vs/
 src/linux/workload_selection_hardcoded.h
 src/linux/out/workload_selection_hardcoded.bin
+build/

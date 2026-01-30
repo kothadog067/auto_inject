@@ -5,7 +5,7 @@
 
 #include <windows.h>
 
-#include <Errhandlingapi.h>
+#include <errhandlingapi.h>
 #include <processenv.h>
 
 #define COMMON_ENVS_ARENA_SIZE 2048

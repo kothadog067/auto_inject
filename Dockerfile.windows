@@ -1,0 +1,134 @@
+# Dockerfile for Windows cross-compilation toolchain and test runner
+# This image provides the build environment with Wine for testing
+#
+# Build stage: cross-compiles Windows binaries using clang-cl
+# Test stage: runs Windows executables via Wine
+#
+# Usage:
+#   docker build -f Dockerfile.windows -t dd-inject-windows:1 .
+#   docker run --rm -v $(pwd):/work -w /work dd-inject-windows:1 make -f Makefile.windows dll
+#   docker run --rm -v $(pwd):/work -w /work dd-inject-windows:1 wine64 <test.exe>
+
+FROM messense/cargo-xwin:latest
+
+# Install additional build tools and Wine for testing
+# lld-19 provides lld-link for Windows linking
+# Note: We don't install cmake from apt as we need CMake 4.0+
+RUN apt-get update && apt-get install -y \
+    ninja-build \
+    git \
+    lld-19 \
+    curl \
+    wine64 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install CMake 4.0+ (required by dd-policy-engine dependency)
+# Download and install from official CMake releases
+# Detect architecture and download appropriate CMake binary
+RUN ARCH=$(uname -m) && \
+    if [ "$ARCH" = "x86_64" ]; then CMAKE_ARCH="linux-x86_64"; \
+    elif [ "$ARCH" = "aarch64" ]; then CMAKE_ARCH="linux-aarch64"; \
+    else echo "Unsupported architecture: $ARCH" && exit 1; fi && \
+    curl -fsSL "https://github.com/Kitware/CMake/releases/download/v4.0.4/cmake-4.0.4-${CMAKE_ARCH}.sh" -o /tmp/cmake.sh && \
+    chmod +x /tmp/cmake.sh && \
+    /tmp/cmake.sh --skip-license --prefix=/usr/local && \
+    rm /tmp/cmake.sh && \
+    cmake --version
+
+# Create symlinks for clang-cl, lld-link, and wine
+# clang automatically acts as clang-cl when invoked with that name
+RUN ln -sf /usr/lib/llvm-19/bin/clang /usr/local/bin/clang-cl && \
+    ln -sf /usr/lib/llvm-19/bin/lld-link /usr/local/bin/lld-link && \
+    ln -sf /usr/lib/llvm-19/bin/llvm-lib /usr/local/bin/llvm-lib && \
+    ln -sf /usr/lib/llvm-19/bin/llvm-ar /usr/local/bin/llvm-ar && \
+    ln -sf /usr/lib/wine/wine64 /usr/local/bin/wine64
+
+# Install xwin for downloading Windows SDK/CRT
+RUN cargo install xwin
+
+# Download Windows SDK and CRT using xwin
+# This downloads the necessary headers and libraries to target Windows
+# The --accept-license flag must come before the subcommand
+RUN xwin --accept-license splat --output /xwin
+
+# Set up environment for Windows cross-compilation
+ENV XWIN_ROOT=/xwin
+
+# Set Wine to quiet mode and configure runtime directory
+ENV WINEDEBUG=-all
+ENV XDG_RUNTIME_DIR=/tmp/runtime-root
+RUN mkdir -p /tmp/runtime-root
+
+# Create the toolchain file for CMake cross-compilation
+RUN mkdir -p /toolchain && cat > /toolchain/windows-x64-clang.cmake << 'EOF'
+# CMake toolchain file for cross-compiling to Windows x64 using clang-cl
+
+set(CMAKE_SYSTEM_NAME Windows)
+set(CMAKE_SYSTEM_PROCESSOR AMD64)
+# Set Windows 10 as target version (used by project's get_WIN32_WINNT macro)
+set(CMAKE_SYSTEM_VERSION 10.0)
+
+# Use clang-cl as the compiler (MSVC-compatible driver)
+set(CMAKE_C_COMPILER clang-cl)
+set(CMAKE_CXX_COMPILER clang-cl)
+set(CMAKE_LINKER lld-link)
+set(CMAKE_AR llvm-lib)
+set(CMAKE_MT llvm-mt)
+
+# Set the target triple
+set(CMAKE_C_COMPILER_TARGET x86_64-pc-windows-msvc)
+set(CMAKE_CXX_COMPILER_TARGET x86_64-pc-windows-msvc)
+
+# xwin SDK/CRT paths
+set(XWIN_ROOT "/xwin")
+set(XWIN_CRT_INCLUDE "${XWIN_ROOT}/crt/include")
+set(XWIN_SDK_INCLUDE_UCRT "${XWIN_ROOT}/sdk/include/ucrt")
+set(XWIN_SDK_INCLUDE_UM "${XWIN_ROOT}/sdk/include/um")
+set(XWIN_SDK_INCLUDE_SHARED "${XWIN_ROOT}/sdk/include/shared")
+set(XWIN_CRT_LIB "${XWIN_ROOT}/crt/lib/x86_64")
+set(XWIN_SDK_LIB_UM "${XWIN_ROOT}/sdk/lib/um/x86_64")
+set(XWIN_SDK_LIB_UCRT "${XWIN_ROOT}/sdk/lib/ucrt/x86_64")
+
+# Compiler flags for Windows targeting
+# Define _WIN32_WINNT for Windows 10 (0x0A00) before any headers are included
+set(CLANG_CL_FLAGS "\
+    /D_WIN32_WINNT=0x0A00 \
+    /DWIN32_LEAN_AND_MEAN \
+    /imsvc${XWIN_CRT_INCLUDE} \
+    /imsvc${XWIN_SDK_INCLUDE_UCRT} \
+    /imsvc${XWIN_SDK_INCLUDE_UM} \
+    /imsvc${XWIN_SDK_INCLUDE_SHARED} \
+    -Wno-unused-command-line-argument \
+    -fuse-ld=lld-link \
+")
+
+# Linker flags for Windows libraries
+set(CLANG_LINK_FLAGS "\
+    /libpath:${XWIN_CRT_LIB} \
+    /libpath:${XWIN_SDK_LIB_UM} \
+    /libpath:${XWIN_SDK_LIB_UCRT} \
+")
+
+set(CMAKE_C_FLAGS_INIT "${CLANG_CL_FLAGS}")
+set(CMAKE_CXX_FLAGS_INIT "${CLANG_CL_FLAGS}")
+set(CMAKE_EXE_LINKER_FLAGS_INIT "${CLANG_LINK_FLAGS}")
+set(CMAKE_SHARED_LINKER_FLAGS_INIT "${CLANG_LINK_FLAGS}")
+set(CMAKE_STATIC_LINKER_FLAGS_INIT "")
+set(CMAKE_MODULE_LINKER_FLAGS_INIT "${CLANG_LINK_FLAGS}")
+
+# Use static MSVC runtime (equivalent to /MT)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
+
+# Don't try to run Windows executables during configuration
+set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+
+# Find programs on the host
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+# Find libraries and headers in the xwin SDK
+set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+
+EOF
+
+# Default working directory for mounted source
+WORKDIR /work
