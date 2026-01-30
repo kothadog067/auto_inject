@@ -1,5 +1,4 @@
 // need to add copyright header!
-#define _GNU_SOURCE
 #include <dd/arena_str.h>
 #include <dd/log.h>
 #include <string.h>

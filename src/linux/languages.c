@@ -1,4 +1,3 @@
-#define _GNU_SOURCE
 
 #include <dd/inject.h>
 #include <dd/languages.h>

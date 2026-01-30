@@ -1,4 +1,3 @@
-#define _GNU_SOURCE
 #include <dd/attrs.h>
 #include <dd/crashtracker.h>
 #include <dd/languages.h>

@@ -1,4 +1,3 @@
-#define _GNU_SOURCE
 #include <libgen.h>
 #include <limits.h>
 #include <stdio.h>
