@@ -73,6 +73,35 @@ build-windows-ci-image:
     reports:
       dotenv: docker.env
 
+build-integration-test-image:
+  stage: ci-image
+  allow_failure: true
+  tags: ["arch:$ARCH"]
+  image: $DOCKER_REGISTRY/docker:20.10.13
+  parallel:
+    matrix:
+      - ARCH: amd64
+      - ARCH: arm64
+  script:
+    - HASH=$(sha256sum .gitlab/Dockerfile.integration-test requirements.txt | sha256sum | cut -d ' ' -f 1)
+    - echo "INTEGRATION_TEST_IMAGE_HASH=$HASH" >> docker.env
+    - IMAGE_TAG="$CI_DOCKER_IMAGE_BASE/integration-test:$HASH-$ARCH"
+    - |
+      if docker buildx imagetools inspect "$IMAGE_TAG" > /dev/null 2>&1; then
+        echo "Image $IMAGE_TAG already exists. Skipping build."
+        exit 0
+      fi
+    - >
+      docker buildx build
+      --tag $IMAGE_TAG
+      --platform linux/$ARCH
+      --push
+      --file .gitlab/Dockerfile.integration-test
+      .
+  artifacts:
+    reports:
+      dotenv: docker.env
+
 calculate-version:
   stage: build
   tags: ["arch:amd64"]
@@ -179,7 +208,8 @@ requirements_json_test:
     - when: never
 
 integration-test:
-  image: $DOCKER_REGISTRY/docker:27.3.1
+  needs: [build-integration-test-image]
+  image: $CI_DOCKER_IMAGE_BASE/integration-test:$INTEGRATION_TEST_IMAGE_HASH-$ARCH
   stage: build
   parallel:
     matrix:
@@ -194,9 +224,6 @@ integration-test:
     DOCKER_LOOPBACK_SIZE: 80G
     DOCKER_LOOPBACK_PATH: ""
   script:
-    - apt update 1> /dev/null && apt install -y python3 python3-pip python3-venv 1> /dev/null
-    - python3 -m venv venv && source venv/bin/activate
-    - python3 -m pip install -r requirements.txt 1> /dev/null
     - ARGS=test make integration_test
 
 windows-integration-test:
