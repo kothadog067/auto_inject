@@ -27,5 +27,6 @@ bazel-*
 .bazelrc.user
 MODULE.bazel.lock
 
-# Generated headers (linux is generated during build, not committed)
+# Generated headers (generated during build, not committed)
 src/linux/workload_selection_hardcoded.h
+src/windows/workload_selection_hardcoded.h
