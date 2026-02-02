@@ -7,8 +7,8 @@ cd c:\mnt || exit /b 1
 REM Install uv if not already available
 where uv >nul 2>&1 || (
     powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-    set PATH=%USERPROFILE%\.local\bin;%PATH%
 )
+set PATH=%USERPROFILE%\.local\bin;%PATH%
 
 REM Install required Python packages (from project root pyproject.toml)
 uv sync || exit /b 2
