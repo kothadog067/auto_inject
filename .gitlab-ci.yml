@@ -13,6 +13,7 @@ variables:
 
 stages:
   - ci-image
+  - validate
   - build
   - sign
   - shared-pipeline
@@ -51,6 +52,30 @@ build-ci-image:
     reports:
       dotenv: docker.env
 
+verify-ci-image-hash:
+  stage: validate
+  needs: [build-ci-image]
+  tags: ["arch:amd64"]
+  image: alpine:3.23.0
+  parallel:
+    matrix:
+      - BUILD_NAME: [rpm-x64]
+      - BUILD_NAME: [rpm-arm64]
+  script:
+    - apk add --no-cache coreutils
+    - EXPECTED_HASH=$(sha256sum .gitlab/Dockerfile | cut -d ' ' -f 1)
+    - echo "Expected hash from Dockerfile:" $EXPECTED_HASH
+    - echo "Hash being used in pipeline:" $DOCKERFILE_HASH
+    - |
+      if [ "$EXPECTED_HASH" != "$DOCKERFILE_HASH" ]; then
+        echo "ERROR: Hash mismatch for $BUILD_NAME!"
+        echo "  Expected: $EXPECTED_HASH"
+        echo "  Got:      $DOCKERFILE_HASH"
+        echo "The Dockerfile has changed but the pipeline is using an outdated image hash."
+        exit 1
+      fi
+    - echo "✓ Hash verification passed for $BUILD_NAME"
+
 build-windows-ci-image:
   stage: ci-image
   allow_failure: true
@@ -72,6 +97,27 @@ build-windows-ci-image:
   artifacts:
     reports:
       dotenv: docker.env
+
+verify-windows-ci-image-hash:
+  stage: validate
+  needs: [build-windows-ci-image]
+  tags: ["arch:amd64"]
+  image: alpine:3.23.0
+  script:
+    - apk add --no-cache coreutils
+    - EXPECTED_HASH=$(sha256sum .gitlab/Dockerfile.windows | cut -d ' ' -f 1)
+    - ACTUAL_HASH=$(echo "$DOCKER_WINDOWS_BUILD_IMAGE" | sed 's/.*://')
+    - echo "Expected hash from Dockerfile.windows:" $EXPECTED_HASH
+    - echo "Hash being used in pipeline:" $ACTUAL_HASH
+    - |
+      if [ "$EXPECTED_HASH" != "$ACTUAL_HASH" ]; then
+        echo "ERROR: Hash mismatch for windows-amd64!"
+        echo "  Expected: $EXPECTED_HASH"
+        echo "  Got:      $ACTUAL_HASH"
+        echo "The Dockerfile.windows has changed but the pipeline is using an outdated image hash."
+        exit 1
+      fi
+    - echo "✓ Hash verification passed for windows-amd64"
 
 build-integration-test-image:
   stage: ci-image
@@ -102,6 +148,30 @@ build-integration-test-image:
     reports:
       dotenv: docker.env
 
+verify-integration-test-image-hash:
+  stage: validate
+  needs: [build-integration-test-image]
+  tags: ["arch:amd64"]
+  image: alpine:3.23.0
+  parallel:
+    matrix:
+      - ARCH: amd64
+      - ARCH: arm64
+  script:
+    - apk add --no-cache coreutils
+    - EXPECTED_HASH=$(sha256sum .gitlab/Dockerfile.integration-test requirements.txt | sha256sum | cut -d ' ' -f 1)
+    - echo "Expected hash from Dockerfile + requirements:" $EXPECTED_HASH
+    - echo "Hash being used in pipeline:" $INTEGRATION_TEST_IMAGE_HASH
+    - |
+      if [ "$EXPECTED_HASH" != "$INTEGRATION_TEST_IMAGE_HASH" ]; then
+        echo "ERROR: Hash mismatch for integration-test-$ARCH!"
+        echo "  Expected: $EXPECTED_HASH"
+        echo "  Got:      $INTEGRATION_TEST_IMAGE_HASH"
+        echo "Either Dockerfile.integration-test or requirements.txt changed but pipeline uses outdated hash."
+        exit 1
+      fi
+    - echo "✓ Hash verification passed for integration-test-$ARCH"
+
 calculate-version:
   stage: build
   tags: ["arch:amd64"]
@@ -114,7 +184,7 @@ calculate-version:
 
 build-library:
   stage: build
-  needs: [calculate-version, build-ci-image]
+  needs: [calculate-version, build-ci-image, verify-ci-image-hash]
   parallel:
     matrix:
       - ARCH: amd64
@@ -141,7 +211,7 @@ build-library:
 
 build-telemetry-forwarder-windows:
   stage: build
-  needs: [calculate-version, build-ci-image]
+  needs: [calculate-version, build-ci-image, verify-ci-image-hash]
   image: $CI_DOCKER_IMAGE_BASE/rpm-x64:$DOCKERFILE_HASH
   tags: ["arch:amd64"]
   variables:
@@ -156,7 +226,7 @@ build-telemetry-forwarder-windows:
       - telemetry_forwarder.exe
 
 build-library-windows:
-  needs: [calculate-version, build-windows-ci-image]
+  needs: [calculate-version, build-windows-ci-image, verify-windows-ci-image-hash]
   stage: build
   tags: ["windows-v2:2022"]
   parallel:
@@ -208,7 +278,7 @@ requirements_json_test:
     - when: never
 
 integration-test:
-  needs: [build-integration-test-image]
+  needs: [build-integration-test-image, verify-integration-test-image-hash]
   image: $CI_DOCKER_IMAGE_BASE/integration-test:$INTEGRATION_TEST_IMAGE_HASH-$ARCH
   stage: build
   parallel:
@@ -227,7 +297,7 @@ integration-test:
     - ARGS=test make integration_test
 
 windows-integration-test:
-  needs: [build-windows-ci-image, build-library-windows]
+  needs: [build-windows-ci-image, build-library-windows, verify-windows-ci-image-hash]
   stage: build
   tags: ["windows-v2:2022"]
   parallel:
