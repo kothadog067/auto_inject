@@ -23,70 +23,23 @@ verify-docker-images:
   tags: ["arch:amd64"]
   image: $DOCKER_REGISTRY/docker:20.10.13
   script:
-    - echo "=== Verifying Docker images exist for current Dockerfiles ==="
-    - FAILED=0
-    # Check CI image (rpm-x64 and rpm-arm64)
-    - DOCKERFILE_HASH=$(sha256sum .gitlab/Dockerfile | cut -d ' ' -f 1)
-    - echo ""
-    - echo "CI Image (.gitlab/Dockerfile) hash:" $DOCKERFILE_HASH
     - |
-      for BUILD_NAME in rpm-x64 rpm-arm64; do
-        IMAGE_TAG="$CI_DOCKER_IMAGE_BASE/$BUILD_NAME:$DOCKERFILE_HASH"
-        echo "  Checking $IMAGE_TAG..."
-        if docker buildx imagetools inspect "$IMAGE_TAG" > /dev/null 2>&1; then
-          echo "  ✓ Image exists: $BUILD_NAME"
-        else
-          echo "  ✗ Image NOT found: $BUILD_NAME"
-          FAILED=1
+      check_image() {
+        if ! docker buildx imagetools inspect "$1" >/dev/null 2>&1; then
+          echo "ERROR: Image not found: $1"
+          echo "Dockerfiles changed but images not rebuilt. Run pipeline to build missing images."
+          exit 1
         fi
-      done
-    # Check Windows CI image
-    - WINDOWS_HASH=$(sha256sum .gitlab/Dockerfile.windows | cut -d ' ' -f 1)
-    - echo ""
-    - echo "Windows CI Image (.gitlab/Dockerfile.windows) hash:" $WINDOWS_HASH
-    - IMAGE_TAG="$CI_DOCKER_IMAGE_BASE/windows-amd64:$WINDOWS_HASH"
-    - echo "  Checking $IMAGE_TAG..."
-    - |
-      if docker buildx imagetools inspect "$IMAGE_TAG" > /dev/null 2>&1; then
-        echo "  ✓ Image exists: windows-amd64"
-      else
-        echo "  ✗ Image NOT found: windows-amd64"
-        FAILED=1
-      fi
-    # Check Integration Test images
-    - INTEGRATION_HASH=$(sha256sum .gitlab/Dockerfile.integration-test requirements.txt | sha256sum | cut -d ' ' -f 1)
-    - echo ""
-    - echo "Integration Test Image (.gitlab/Dockerfile.integration-test + requirements.txt) hash:" $INTEGRATION_HASH
-    - |
-      for ARCH in amd64 arm64; do
-        IMAGE_TAG="$CI_DOCKER_IMAGE_BASE/integration-test:$INTEGRATION_HASH-$ARCH"
-        echo "  Checking $IMAGE_TAG..."
-        if docker buildx imagetools inspect "$IMAGE_TAG" > /dev/null 2>&1; then
-          echo "  ✓ Image exists: integration-test-$ARCH"
-        else
-          echo "  ✗ Image NOT found: integration-test-$ARCH"
-          FAILED=1
-        fi
-      done
-    - echo ""
-    - |
-      if [ $FAILED -eq 1 ]; then
-        echo "======================================================"
-        echo "ERROR: One or more Docker images are missing!"
-        echo "======================================================"
-        echo ""
-        echo "The Dockerfiles have been modified but the corresponding"
-        echo "images have not been built and pushed to the registry."
-        echo ""
-        echo "To fix this:"
-        echo "1. Run the pipeline to build the missing images"
-        echo "2. Or manually build and push them"
-        echo ""
-        exit 1
-      fi
-    - echo "======================================================"
-    - echo "✓ All Docker images verified successfully!"
-    - echo "======================================================"
+      }
+    - HASH=$(sha256sum .gitlab/Dockerfile | cut -d ' ' -f 1)
+    - check_image "$CI_DOCKER_IMAGE_BASE/rpm-x64:$HASH"
+    - check_image "$CI_DOCKER_IMAGE_BASE/rpm-arm64:$HASH"
+    - HASH=$(sha256sum .gitlab/Dockerfile.windows | cut -d ' ' -f 1)
+    - check_image "$CI_DOCKER_IMAGE_BASE/windows-amd64:$HASH"
+    - HASH=$(sha256sum .gitlab/Dockerfile.integration-test requirements.txt | sha256sum | cut -d ' ' -f 1)
+    - check_image "$CI_DOCKER_IMAGE_BASE/integration-test:$HASH-amd64"
+    - check_image "$CI_DOCKER_IMAGE_BASE/integration-test:$HASH-arm64"
+    - echo "✓ All Docker images verified"
 
 build-ci-image:
   stage: ci-image
