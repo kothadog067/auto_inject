@@ -1,6 +1,9 @@
+#include <dd/crashtracker.h>
 #include <dd/log.h>
 
-bool log_init() {
+bool log_init(void) {
+  DD_STAGE(LOG_INIT);
+
   if (config_log_sinks() & LOG_SINK_SYSLOG) {
     // Initialize syslog
     openlog(config_log_syslog_ident(), LOG_PID, LOG_USER);
@@ -9,7 +12,7 @@ bool log_init() {
   return true;
 }
 
-bool log_shutdown() {
+bool log_shutdown(void) {
   // Shutdown the log system
   closelog();
   return true;

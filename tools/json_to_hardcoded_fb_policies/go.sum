@@ -1,0 +1,8 @@
+github.com/DataDog/dd-policy-engine/go v0.0.0-20251009133352-43d3a2691435 h1:pDMAx1ScA8TTKJIcNSiw/wEiD+WIJ80/60i3ee70f9g=
+github.com/DataDog/dd-policy-engine/go v0.0.0-20251009133352-43d3a2691435/go.mod h1:frwl/15EnYv8je5SAxtLKyx5CKO/bOdMEmwQOnj51tM=
+github.com/DataDog/dd-policy-engine/go v0.0.0-20251009212628-e1963f4cfcd3 h1:W0PndRSGOA3Rv030nbrootBDHK9JvcCghKwd7+8/gVU=
+github.com/DataDog/dd-policy-engine/go v0.0.0-20251009212628-e1963f4cfcd3/go.mod h1:frwl/15EnYv8je5SAxtLKyx5CKO/bOdMEmwQOnj51tM=
+github.com/google/flatbuffers v25.2.10+incompatible h1:F3vclr7C3HpB1k9mxCGRMXq6FdUalZ6H/pNX4FP1v0Q=
+github.com/google/flatbuffers v25.2.10+incompatible/go.mod h1:1AeVuKshWv4vARoZatz6mlQ0JxURH0Kv5+zNeJKJCa8=
+github.com/google/flatbuffers v25.9.23+incompatible h1:rGZKv+wOb6QPzIdkM2KxhBZCDrA0DeN6DNmRDrqIsQU=
+github.com/google/flatbuffers v25.9.23+incompatible/go.mod h1:1AeVuKshWv4vARoZatz6mlQ0JxURH0Kv5+zNeJKJCa8=

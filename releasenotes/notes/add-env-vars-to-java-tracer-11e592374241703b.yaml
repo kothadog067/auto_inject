@@ -1,0 +1,4 @@
+---
+fixes:
+  - |
+    Add `--enable-native-access=ALL-UNNAMED` flag to the Java tracer for Java 24+ in order to enable native access and suppress warnings.

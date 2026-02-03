@@ -1,0 +1,27 @@
+#pragma once
+
+#include <dd/policies/policies.h>
+
+plcs_evaluation_result debug_string_evaluator(
+    const char *policy,
+    const plcs_string_comparator cmp,
+    const char *ctx,
+    const char *description,
+    plcs_string_evaluators eval_id
+);
+
+plcs_evaluation_result debug_numeric_evaluator(
+    const long policy,
+    const plcs_numeric_comparator cmp,
+    const long ctx,
+    const char *description,
+    plcs_numeric_evaluators eval_id
+);
+
+plcs_evaluation_result debug_unumeric_evaluator(
+    const unsigned long policy,
+    const plcs_numeric_comparator cmp,
+    const unsigned long ctx,
+    const char *description,
+    plcs_numeric_evaluators eval_id
+);

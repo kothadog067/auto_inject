@@ -20,3 +20,5 @@ target
 src/test/test_bin
 test-temp/
 /.envrc.local
+src/windows/build
+src/windows/out

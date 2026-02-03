@@ -1,14 +1,12 @@
 // need to add copyright header!
 #define _GNU_SOURCE
 
-#include <assert.h>
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include <dd/arena.h>
 #include <dd/arena_str.h>
 #include <dd/attrs.h>
+#include <dd/crashtracker.h>
 #include <dd/envs_injector.h>
 #include <dd/languages.h>
 #include <dd/log.h>
@@ -35,24 +33,43 @@ EXTERN_WEAK void *zend_ce_stringable;
 // Apache
 EXTERN_WEAK const char *apr_version_string();
 
-int php_match(void) {
-  return (zend_startup_module || apr_version_string) ? 1 : 0;
+static version_tuple_t version = {.init = false};
+
+bool php_match(void) {
+  DD_STAGE(PHP_MATCH);
+
+  return (zend_startup_module || apr_version_string);
 }
 
-int php_get_version_string(char *out, size_t out_max_len) {
-  if (&zend_ce_stringable) {
-    strncpy_safer(out, "8", out_max_len);
-  } else if (zend_get_call_trampoline_func) {
-    strncpy_safer(out, "7", out_max_len);
-  } else if (zend_startup_module) {
-    strncpy_safer(out, "5", out_max_len);
-  } else if (apr_version_string) {
-    strncpy_safer(out, "0", out_max_len);  // Potentially PHP (e.g. apache2)
-  } else {
-    return 0;
+static void php_version_extract(void) {
+  DD_STAGE(PHP_GET_VERSION_STRING);
+  if (version.init) {
+    // we don't expect it to change through the lifetime of the injector
+    return;
   }
 
-  return 1;
+  version.init = true;
+
+  if (&zend_ce_stringable) {
+    strncpy_safer(version.string, "8", VERSION_STRING_MAX);
+    version.semver.major = 8;
+  } else if (zend_get_call_trampoline_func) {
+    strncpy_safer(version.string, "7", VERSION_STRING_MAX);
+    version.semver.major = 7;
+  } else if (zend_startup_module) {
+    strncpy_safer(version.string, "5", VERSION_STRING_MAX);
+    version.semver.major = 5;
+  } else if (apr_version_string) {
+    strncpy_safer(version.string, "0", VERSION_STRING_MAX);  // Potentially PHP (e.g. apache2)
+    version.semver.major = 0;
+  }
+}
+
+const version_tuple_t *php_get_version(void) {
+  DD_STAGE(PHP_GET_VERSION_STRING);
+
+  php_version_extract();
+  return &version;
 }
 
 static const char *php_os_dir() {
@@ -67,17 +84,16 @@ static const char *php_os_dir() {
   return NULL;
 }
 
-bool php_inject_ignore() {
-  semver_t *semver = language_version_semver();
+bool php_inject_ignore(const semver_t *semver) {
   if (!semver) {
-    DD_LOG_ERROR("failed to parse PHP version");
-    return false;
+    DD_LOG_DEBUG("semver is NULL!");
+    return true;
   }
 
   if (semver->major == 0) {
-    DD_LOG_INFO("the process potentially uses PHP (e.g. apache2)");
-  } else if (semver->major < 7) {
-    DD_LOG_INFO("PHP 5 or older are not supported");
+    DD_LOG_DEBUG("the process potentially uses PHP (e.g. apache2)");
+  } else if (semver && semver->major < 7) {
+    DD_LOG_DEBUG("PHP 5 or older are not supported");
     return true;
   }
 
@@ -133,12 +149,14 @@ env_t *php_inject_envs(arena_t *arena, const char *package_path) {
 }
 
 void php_inject() {
+  DD_STAGE(PHP_INJECT);
+
   uint8_t envs_buffer[ENVS_ARENA_SIZE] = {0};
   arena_t envs_arena = arena_new(envs_buffer, sizeof(envs_buffer));
   env_t *envs = NULL;
 
   // PHP specific ignore rules
-  if (php_inject_ignore()) {
+  if (php_inject_ignore(&version.semver)) {
     goto php_inject_end;  // Until we get rid of it, we must always call the go processor
   }
 
@@ -162,7 +180,7 @@ php_inject_end:
 
 language_operations const php_operations = {
     .codename = "php",
-    .get_version_string = php_get_version_string,
+    .get_version = php_get_version,
     .is_match = php_match,
     .inject = php_inject,
 };

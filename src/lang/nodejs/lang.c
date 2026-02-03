@@ -1,10 +1,18 @@
 // need to add copyright header!
-#include <assert.h>
-#include <stdio.h>
-#include <stdlib.h>
+#define _GNU_SOURCE
+#include <dd/arena_str.h>
+#include <dd/log.h>
+#include <string.h>
+
+#include <dd/crashtracker.h>
 
 #include "consts.h"
 #include "nodejs.h"
+
+#define NODE_INIT_JS "/node_modules/dd-trace/init.js"
+#define NODE_INITIALIZE_MJS "/node_modules/dd-trace/initialize.mjs"
+#define ENV_NODE_OPTIONS "NODE_OPTIONS"
+#define ENVS_ARENA_SIZE 65536
 
 typedef char node_api_basic_env[512];
 node_api_basic_env env;
@@ -12,54 +20,173 @@ node_api_basic_env env;
 EXTERN_WEAK napi_status
 napi_get_node_version(node_api_basic_env env, const napi_node_version **version);
 
+static version_tuple_t version = {.init = false};
+
+typedef struct {
+  const char *key;
+  const char *path;
+} node_operations_support;
+
+semver_t node_version16_0_0 = {16, 0, 0};
+semver_t node_version20_6_0 = {20, 6, 0};
+
+const node_operations_support fallback_node_options_support = {
+    .key = "--require",
+    .path = NODE_INIT_JS
+};
+const node_operations_support module_supported_with_import_node_support = {
+    .key = "--import",
+    .path = NODE_INITIALIZE_MJS
+};
+const node_operations_support module_supported_with_loader_node_support = {
+    .key = "--loader",
+    .path = NODE_INITIALIZE_MJS
+};
+
+static void nodejs_version_extract(void) {
+  // we don't expect anything to change during the lifetime of the injector so we should try once.
+  version.init = true;
+  // parse version (semver and string)
+  const napi_node_version *node_version;
+
+  napi_status result = napi_get_node_version(env, &node_version);
+  if (result != napi_ok) {
+    return;
+  }
+
+  version.semver.major = node_version->major;
+  version.semver.minor = node_version->minor;
+  version.semver.patch = node_version->patch;
+
+  semver_to_string(version.string, VERSION_STRING_MAX, &version.semver);
+}
+
 /**
  * @brief Try to exploit the linker\loader to find a symbol that is
  * 'unique[ish]' to nodejs
  * https://nodejs.org/api/n-api.html#napi_get_node_version
+ * this will try to parse the version if nodejs was detected.
  * @return int true/false if the symbol was resolved by the linker/loader
  */
-int nodejs_match(void) {
-  return napi_get_node_version ? 1 : 0;
+bool nodejs_match(void) {
+  DD_STAGE(NODEJS_MATCH);
+
+  // match node.js specific symbol
+  if (napi_get_node_version == NULL) {
+    return false;
+  }
+
+  nodejs_version_extract();
+  return true;
 }
 
 /**
  * @brief Get the specific nodejs version
  * We are calling to `napi_get_node_version`, a function node exposes
  * https://nodejs.org/api/n-api.html#napi_get_node_version
- * @param node_version_out
  * @return int
  */
-int nodejs_get_version(semver_t *node_version_out) {
-  const napi_node_version *node_version;
-  if (!nodejs_match()) {
-    return 0;
+static const version_tuple_t *nodejs_get_version(void) {
+  if (!version.init) {
+    nodejs_version_extract();
   }
-
-  napi_status result = napi_get_node_version(env, &node_version);
-  if (result != napi_ok) {
-    return 0;
-  }
-
-  node_version_out->major = node_version->major;
-  node_version_out->minor = node_version->minor;
-  node_version_out->patch = node_version->patch;
-  return 1;
+  return (const version_tuple_t *)&version;
 }
 
-int nodejs_get_version_string(char *out, size_t out_max_len) {
-  semver_t node_version;
+// HELPER FUNCTIONS
+// check if ESM mode is enabled
+static bool use_esm(void) {
+  char *esm = getenv("DD_NODEJS_EXPERIMENTAL_ESM");
 
-  if (out_max_len < 1 || !out || !nodejs_get_version(&node_version)) {
-    return 0;
+  if (esm == NULL) {
+    return false;
   }
 
-  return semver_to_string(out, out_max_len, &node_version);
+  if (strcmp(esm, "1") == 0 || strcmp(esm, "true") == 0) {
+    return true;
+  }
+
+  return false;
+}
+
+// check if the node.js version supports the --import or --loader option
+static const node_operations_support *opts_support(void) {
+  if (semver_compare(&version.semver, &node_version20_6_0) >= 0) {
+    DD_LOG_DEBUG("using import node support");
+    return &module_supported_with_import_node_support;
+  }
+
+  if (semver_compare(&version.semver, &node_version16_0_0) >= 0) {
+    DD_LOG_DEBUG("using loader node support");
+    return &module_supported_with_loader_node_support;
+  }
+
+  return NULL;
+}
+
+env_t *nodejs_inject_envs(arena_t *arena, const char *package_path) {
+  if (!arena || !package_path) {
+    return NULL;
+  }
+
+  const node_operations_support *support = NULL;
+  const char *js_location;
+
+  if (use_esm()) {
+    support = opts_support();
+
+    if (support != NULL) {
+      js_location = arena_str_concat(arena, package_path, support->path, NULL);
+      if (!js_location || access(js_location, R_OK) != 0) {
+        DD_LOG_DEBUG(
+            "file initialize.mjs does not exist in path %s, will fallback to --require", js_location
+        );
+        support = NULL;
+      }
+    }
+  }
+
+  // fallback to --require
+  if (support == NULL) {
+    support = &fallback_node_options_support;
+    js_location = arena_str_concat(arena, package_path, support->path, NULL);
+  }
+
+  const char *injected_value = arena_str_concat(arena, support->key, " ", js_location, NULL);
+
+  env_t *envs = NULL;
+  if (!envs_merge(&envs, arena, ENV_NODE_OPTIONS, injected_value, " ", ENV_APPEND, 0)) {
+    DD_LOG_ERROR("failed to set NODE_OPTIONS for Node.js");
+    return NULL;
+  }
+
+  return envs;
+}
+
+static void nodejs_inject(void) {
+  uint8_t envs_buffer[ENVS_ARENA_SIZE] = {0};
+  arena_t envs_arena = arena_new(envs_buffer, sizeof(envs_buffer));
+  env_t *envs = NULL;
+
+  char package_path_buf[PATH_MAX] = {0};
+  char *package_path = language_package_path(
+      package_path_buf, "datadog-apm-library-js", "version", (const char *[]){"js", NULL}
+  );
+
+  if (!package_path) {
+    DD_LOG_INFO("node.js package path not found");
+    goto nodejs_inject_end;
+  }
+
+  envs = nodejs_inject_envs(&envs_arena, package_path);
+
+nodejs_inject_end:
+  envs_injector_inject(envs);
 }
 
 language_operations const nodejs_operations = {
     .codename = "nodejs",
-    .get_version_semver = nodejs_get_version,
-    .get_version_string = nodejs_get_version_string,
+    .get_version = nodejs_get_version,
     .is_match = nodejs_match,
-    .inject = envs_injector_inject_using_go,
+    .inject = nodejs_inject,
 };

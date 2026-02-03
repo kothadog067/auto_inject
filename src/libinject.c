@@ -38,19 +38,22 @@
 
 #include <dd/configuration.h>
 #include <dd/crashtracker.h>
-#include <dd/glibc_compat.h>
 #include <dd/go_processor.h>
 #include <dd/inject.h>
 #include <dd/languages.h>
 #include <dd/log.h>
 #include <dd/memfd.h>
 #include <dd/platform.h>
+#include <dd/policies.h>
 #include <dd/process.h>
 #include <dd/runtime_id.h>
 #include <dd/sigsetjmp.h>
 #include <dd/telemetry.h>
+#include <dd/workload_selection.h>
 
 static bool injection_enabled() {
+  DD_STAGE(INJECTION_ENABLED);
+
   if (!config_is_enabled()) {
     DD_LOG_DEBUG("disabled flag set, not injecting");
     return false;
@@ -60,8 +63,8 @@ static bool injection_enabled() {
   // to the pid of the current process. Check here to avoid recursion
   const char *force_exec_env = getenv(DD_FORCE_EXECV_ENVAR);
   if (force_exec_env) {
-    char pid[8];
-    sprintf(pid, "%d", getpid());
+    char pid[8] = {0};
+    snprintf(pid, sizeof(pid), "%d", getpid());
     if (strcmp(force_exec_env, pid) == 0) {
       DD_LOG_DEBUG("re-execution of library, not re-injecting");
       unsetenv(DD_FORCE_EXECV_ENVAR);
@@ -73,6 +76,8 @@ static bool injection_enabled() {
 }
 
 static bool injection_safe() {
+  DD_STAGE(INJECTION_SAFE);
+
   if (strstr(process_main_exec_path(), "/ksh9")) {
     DD_LOG_WARNING("unsafe executable 'ksh' detected, aborting");
     return false;
@@ -82,15 +87,33 @@ static bool injection_safe() {
 }
 
 static void __attribute__((constructor)) init_datadog(void) {
+  DD_STAGE(START);
+  // critical init - think well if you need to init in this step
   config_init();
   log_init();
   crashtracker_init();
-  runtime_id_init();
-  platform_init();
-  process_init();
 
+  workload_selection_init();
+  // from this point on it's safe to query workload selection (ie: wls_allow_injection())
+
+  // normal init
+  runtime_id_init();
+
+  platform_init(NULL);
+  DD_STAGE(WLS_PLATFORM);
+  if (!wls_allow_injection(false)) {
+    goto cleanup;
+  }
+
+  process_init();
+  DD_STAGE(WLS_PROCESS);
+  if (!wls_allow_injection(false)) {
+    goto cleanup;
+  }
+
+  DD_STAGE(INJECTOR_PRINT_DEBUG);
   DD_LOG_DEBUG("injector version: '%s'", INJECT_VERSION);
-  DD_LOG_DEBUG("GO Process path: '%s'", PROCESS_PATH);
+  DD_LOG_DEBUG("GO Process path: '%s'", go_processor_path());
   DD_LOG_DEBUG("Main executable path: '%s'", process_main_exec_path());
   DD_LOG_DEBUG("runtime ID: '%s'", get_runtime_id());
   DD_LOG_DEBUG("debug flag set, running injection");
@@ -107,6 +130,11 @@ static void __attribute__((constructor)) init_datadog(void) {
   // Record metadata
   record_memfd_info();
 
+  DD_STAGE(WLS_LANGUAGE);
+  if (!wls_allow_injection(true)) {
+    goto cleanup;
+  }
+
   const language_operations *language = language_detected();
   if (language) {
     // Inject the language SDK
@@ -120,4 +148,8 @@ cleanup:
   // Cleanup cannot be done in a lib destructor because it's not always called
   telemetry_release();
   crashtracker_uninstall();
+  workload_selection_teardown();
+  process_teardown();
+  DD_LOG_DEBUG("injector finished");
+  DD_STAGE(END);
 }

@@ -1,10 +1,19 @@
 #define _GNU_SOURCE
+#include <ctype.h>
+#include <link.h>
+#include <stdio.h>
+#include "cmdline.h"
+
 #include "jvm.h"
+#include "version.h"
 
 #include <dd/arena_str.h>
+#include <dd/crashtracker.h>
 #include <dd/log.h>
+#include <dd/platform.h>
 #include <dd/process.h>
 #include <dd/telemetry.h>
+#include <dd/version.h>
 
 #define ENV_JAVA_TOOL_OPTIONS "JAVA_TOOL_OPTIONS"
 #define DATADOG_JAVA_AGENT "dd-java-agent.jar"
@@ -14,6 +23,7 @@
 // This should be available in all OpenJDK/OracleJDK derived jvms
 EXTERN_WEAK int JLI_Launch();
 extern char **environ;
+static version_tuple_t version = {.init = false};
 
 const char *ignore_args[] = {
     "-version",
@@ -26,16 +36,26 @@ const char *tool_option_envs[] = {
     "JAVA_OPTIONS",      "CATALINA_OPTS", "JDPA_OPTS",
 };
 
-int jvm_match() {
-  return JLI_Launch ? 1 : 0;
+bool jvm_match() {
+  DD_STAGE(JVM_MATCH);
+
+  // Reset version state
+  version = (version_tuple_t){0};
+
+  if (!JLI_Launch) {
+    return false;
+  }
+
+  jvm_version_extraction(&version);
+  DD_LOG_DEBUG("finished version extraction");
+  return true;
 }
 
-int jvm_get_version(UNUSED semver_t *jvm_version_out) {
-  return jvm_match();
-}
-
-int jvm_get_version_string(UNUSED char *out, UNUSED size_t out_max_len) {
-  return jvm_match();
+const version_tuple_t *jvm_get_version(void) {
+  if (!version.init) {
+    jvm_version_extraction(&version);
+  }
+  return (const version_tuple_t *)&version;
 }
 
 bool is_ignore_arg(const char *arg) {
@@ -50,11 +70,22 @@ bool is_ignore_arg(const char *arg) {
 
 bool is_tool_option_env(const char *env_name, size_t env_name_len) {
   for (size_t i = 0; i < ARRAY_LENGTH(tool_option_envs); i++) {
-    if (memcmp(env_name, tool_option_envs[i], env_name_len) == 0) {
+    if (strncmp(env_name, tool_option_envs[i], env_name_len) == 0) {
       return true;
     }
   }
   return false;
+}
+
+static const char *get_option_if_not_present(
+    const char *env_value,
+    const char *option_name,
+    const char *option_value
+) {
+  if (!env_value || !strstr(env_value, option_name)) {
+    return option_value;
+  }
+  return "";
 }
 
 bool jvm_inject_ignore() {
@@ -121,32 +152,29 @@ env_t *jvm_inject_envs(arena_t *arena, const char *package_path) {
     return NULL;
   }
 
-  const char *jvm_options = arena_str_concat(
-      arena, "-javaagent:", java_agent_path,
-      " -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh "
-      "%p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log "
-      "-XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\"",
-      NULL
+  const version_tuple_t *jvm_version = jvm_get_version();
+  const char *prev_env_value = getenv(ENV_JAVA_TOOL_OPTIONS);
+
+  const char *on_error_option = get_option_if_not_present(
+      prev_env_value, "-XX:OnError", " -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\""
+  );
+  const char *out_of_memory_error_option = get_option_if_not_present(
+      prev_env_value, "-XX:OnOutOfMemoryError",
+      " -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\""
   );
 
-  const char *prev_env_value = getenv(ENV_JAVA_TOOL_OPTIONS);
-  const char *new_env_value;
-  if (prev_env_value && strlen(prev_env_value) > 0) {
-    size_t total_len = strlen(prev_env_value) + strlen(jvm_options) + 1;  // +1 for the space
-    if (total_len >= 1024) {
-      DD_LOG_ERROR("environment variable exceeds the maximum allowed length of 1024 bytes");
-      return NULL;
-    }
+  const char *jvm_options = arena_str_concat(
+      arena, "-javaagent:", java_agent_path, " -XX:+IgnoreUnrecognizedVMOptions", on_error_option,
+      " -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log", out_of_memory_error_option, NULL
+  );
 
-    new_env_value = arena_str_concat(arena, prev_env_value, " ", jvm_options, NULL);
-  } else {
-    new_env_value = jvm_options;
+  semver_t java24 = {24, 0, 0};
+  if (jvm_version && jvm_version->init && semver_compare(&jvm_version->semver, &java24) >= 0) {
+    jvm_options = arena_str_concat(arena, "--enable-native-access=ALL-UNNAMED ", jvm_options, NULL);
   }
 
-  // TODO: consider 2nd limit of 64 key value pairs within the environment variable for Java 8
-
   env_t *envs = NULL;
-  if (!envs_add(&envs, arena, ENV_JAVA_TOOL_OPTIONS, new_env_value)) {
+  if (!envs_merge(&envs, arena, ENV_JAVA_TOOL_OPTIONS, jvm_options, " ", ENV_APPEND, 1024)) {
     DD_LOG_ERROR("failed to set JAVA_TOOL_OPTIONS");
     return NULL;
   }
@@ -155,6 +183,8 @@ env_t *jvm_inject_envs(arena_t *arena, const char *package_path) {
 }
 
 void jvm_inject() {
+  DD_STAGE(JVM_INJECT);
+
   uint8_t envs_buffer[ENVS_ARENA_SIZE] = {0};
   arena_t envs_arena = arena_new(envs_buffer, sizeof(envs_buffer));
   env_t *envs = NULL;
@@ -187,8 +217,8 @@ jvm_inject_end:
 
 language_operations const jvm_operations = {
     .codename = "jvm",
-    .get_version_semver = jvm_get_version,
-    .get_version_string = jvm_get_version_string,
+    .get_version = jvm_get_version,
     .is_match = jvm_match,
     .inject = jvm_inject,
+    .update_workload_selection = jvm_populate_evaluators
 };

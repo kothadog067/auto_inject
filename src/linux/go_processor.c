@@ -1,17 +1,24 @@
 #define _GNU_SOURCE
+
 #include <fcntl.h>
 #include <stdlib.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
 #include <dd/configuration.h>
+#include <dd/crashtracker.h>
 #include <dd/envs_injector.h>
+#include <dd/glibc_compat.h>
 #include <dd/languages.h>
 #include <dd/log.h>
 #include <dd/process.h>
 #include <dd/runtime_id.h>
 #include <dd/telemetry.h>
 #include <dd/version.h>
+
+#define GO_PROCESS_PATH INSTALL_PATH "/inject/process"
+
+#define INJECT_PROCESS_CMD "inject"
 
 #define PROCESSING_OUT_BUF_SIZE 65536  // 64KiB
 
@@ -27,36 +34,6 @@ typedef struct buf_t {
   char *data;
   size_t len;
 } buf_t;
-
-static void debug_print_args(args_t *args) {
-  for (int i = 0; i < args->argc; i++) {
-    DD_LOG_DEBUG("argv[%d]: '%s'\n", i, args->argv[i]);
-  }
-}
-
-static bool execv_self() {
-  char pid[8];
-  sprintf(pid, "%d", getpid());
-
-  DD_LOG_DEBUG("re-exec required");
-
-  args_t *args = process_get_args();
-  if (!args) {
-    DD_LOG_ERROR("cannot re-exec, failed to identify process args");
-    TELEMETRY_INCR("inject.error", "reason:failed_to_find_argv");
-    return false;
-  }
-  debug_print_args(args);
-  setenv(DD_FORCE_EXECV_ENVAR, pid, 1);
-
-  // Run the rexec
-  execv(process_main_exec_path(), args->argv);
-
-  // If execv returns, there was an error
-  DD_LOG_ERROR("cannot re-exec, returned from execv");
-  TELEMETRY_INCR("inject.error", "reason:execv_self_execv");
-  return false;
-}
 
 static result setup_child_process_std_fds(int stdout_pipes[2]) {
   int res = 0;
@@ -132,6 +109,7 @@ static result buf_slice(char **data, buf_t buf, size_t idx, size_t slice_len) {
 //
 // In particular, it is interrupted by EINTR, and never returns an error
 static void read_to_end(int reader_fd, buf_t *process_out) {
+  DD_STAGE(GO_PROCESSOR_INJECT_PARENT_READ_PIPE);
   size_t buf_capacity = process_out->len, buf_len = 0;
   char *buf = process_out->data;
 
@@ -156,6 +134,7 @@ static void read_to_end(int reader_fd, buf_t *process_out) {
 }
 
 static void spawn_do_child(char *file, char **args, int pipes[2]) {
+  DD_STAGE(GO_PROCESSOR_INJECT_CHILD);
   result res = setup_and_execv_go_bin(file, args, pipes);
   if (is_error(res)) {
     DD_LOG_ERROR("executing the inject process failed:%s", res.msg ? res.msg : "error is missing");
@@ -165,6 +144,7 @@ static void spawn_do_child(char *file, char **args, int pipes[2]) {
 }
 
 static result spawn_do_parent(buf_t *process_out, int pipes[2], pid_t child_pid) {
+  DD_STAGE(GO_PROCESSOR_INJECT_PARENT);
   int res = 0;
   // pipes length is 2
   int pipe_reader = pipes[0], pipe_writer = pipes[1];
@@ -185,10 +165,12 @@ static result spawn_do_parent(buf_t *process_out, int pipes[2], pid_t child_pid)
     return error_msg("failed to close read end of the pipe");
   }
 
+  DD_STAGE(GO_PROCESSOR_INJECT_PARENT_WAITPID);
   int fork_status = 0;
-  res = waitpid(child_pid, &fork_status, 0);
-  if (res < 0) {
-    TELEMETRY_INCR("inject.error", "reason:process_wait");
+  pid_t wait_res = (pid_t)TEMP_FAILURE_RETRY(waitpid(child_pid, &fork_status, 0));
+  if (wait_res < 0) {
+    TELEMETRY_TAG(tag_reason, "reason:process_waitpid_errno_%d", errno);
+    TELEMETRY_INCR("inject.error", tag_reason);
     return error_msg("failed to wait on inject process");
   }
   if (WIFEXITED(fork_status)) {
@@ -233,28 +215,34 @@ static result spawn_do_parent(buf_t *process_out, int pipes[2], pid_t child_pid)
     TELEMETRY_TAG(tag_reason, "reason:process_signal_%d", WTERMSIG(fork_status));
     TELEMETRY_INCR("inject.error", tag_reason);
     return error_msg("inject process killed by signal");
+  } else {
+    DD_LOG_WARNING("inject process wait status unknown");
+    TELEMETRY_INCR("inject.anomaly", "reason:process_waitpid_unknown_status");
   }
   return result_ok;
 }
 
 static inline void print_cmdline(size_t argc, char **argv) {
   DD_LOG_DEBUG("executing: '");
-  for (size_t i = 0; i < argc; i++) {
-    if (argv[i]) {
-      DD_LOG_DEBUG("%s ", argv[i]);
-    }
+  for (size_t i = 0; i < argc && argv[i]; i++) {
+    DD_LOG_DEBUG("%s ", argv[i]);
   }
 }
 
 static result spawn_with_stdout(buf_t *process_out) {
-  char *path = (char *)PROCESS_PATH;
+  char *path = (char *)GO_PROCESS_PATH;
+
+  // the version string sometimes contains additional information that is not needed for the go
+  // process.
+  char semver_string[VERSION_STRING_MAX];
+  semver_to_string(semver_string, VERSION_STRING_MAX, language_version_semver());
 
   char *args[] = {
       path,
       (char *)INJECT_PROCESS_CMD,
       (char *)platform_libc_version(),
       (char *)language_name(),
-      (char *)language_version(),
+      (char *)semver_string,
       (char *)get_runtime_id(),
       NULL,
   };
@@ -263,12 +251,16 @@ static result spawn_with_stdout(buf_t *process_out) {
   int res = pipe(pipes);
   if (res < 0) {
     result err = error_from_errno();
-    TELEMETRY_INCR("inject.error", "reason:proces_pipe_creation_failed");
+    TELEMETRY_INCR("inject.error", "reason:process_pipe_creation_failed");
     return err;
   }
 
-  print_cmdline(ARRAY_LENGTH(args), args);
+  print_cmdline(ARRAY_LENGTH(args) - 1, args);
 
+  // Note: if the parent crashes after forking but before reaping the child,
+  // the child may remain as a zombie process until.
+  // In most cases, however, it will be reparented to the init process,
+  // which will eventually reap it.
   pid_t child_pid = fork();
   if (child_pid < 0) {
     result err = error_from_errno();
@@ -369,6 +361,7 @@ static result read_null_terminated_str(buf_t buf, uint64_t *offset, buf_t *out_s
 //
 // If a variable is found which requires re-exec to be performed, returns 1, otherwise returns 0
 static result parse_and_set_envs(buf_t buf, int *need_execv, env_t *envs) {
+  DD_STAGE(GO_PROCESSOR_INJECT_PARENT_PARSE_AND_SET_ENVS);
   uint64_t offset = 0;
   uint64_t array_len = 0;
   *need_execv = 0;
@@ -445,7 +438,13 @@ static result parse_and_set_envs(buf_t buf, int *need_execv, env_t *envs) {
   return result_ok;
 }
 
+const char *go_processor_path(void) {
+  return GO_PROCESS_PATH;
+}
+
 void go_processor_inject(env_t *envs) {
+  DD_STAGE(GO_PROCESSOR_INJECT);
+
   // Spawn the Go process
   char processing_out_buf[PROCESSING_OUT_BUF_SIZE] = {0};
   buf_t processing_out = {
@@ -459,7 +458,7 @@ void go_processor_inject(env_t *envs) {
     return;
   }
 
-  int need_execv;
+  int need_execv = 0;
   res = parse_and_set_envs(processing_out, &need_execv, envs);
   if (is_error(res)) {
     DD_LOG_ERROR("error while setting envs: %s", res.msg ? res.msg : "error is missing");

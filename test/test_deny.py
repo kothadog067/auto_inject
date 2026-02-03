@@ -1,6 +1,56 @@
 import pytest
+import re
 
 from .common import parse_docker_base_image
+from collections import defaultdict
+
+
+def extract_pid(line):
+    match = re.search(r"datadog_preload_hook\[([0-9]+)\]", line)
+    return match.group(1) if match else None
+
+
+def denied_by_workload_selection(language, entrypoint_paths, stderr):
+    pid_logs = defaultdict(
+        lambda: {
+            "language_detected": False,
+            "entrypoint_matched": False,
+            "injection_denied": False,
+        }
+    )
+
+    for line in stderr.splitlines():
+        pid = extract_pid(line)
+        if not pid:
+            continue
+
+        # check for language detection
+        if f"detected language: '{language}'" in line:
+            pid_logs[pid]["language_detected"] = True
+
+        # check for entrypoint file match
+        elif (
+            "RUNTIME_ENTRY_POINT_FILE" in line
+            and "EVAL_RESULT_TRUE" in line
+            and any(path in line for path in entrypoint_paths)
+        ):
+            pid_logs[pid]["entrypoint_matched"] = True
+
+        # check that workload selection denied injection
+        elif "Workload selection denied injection" in line:
+            pid_logs[pid]["injection_denied"] = True
+
+    matching_pids = [
+        pid
+        for pid, log in pid_logs.items()
+        if log["language_detected"]
+        and log["entrypoint_matched"]
+        and log["injection_denied"]
+    ]
+
+    assert len(matching_pids) == 1, "expected 1 PID with all conditions, got {}".format(
+        len(matching_pids)
+    )
 
 
 def matched(language, paths, stderr):
@@ -64,19 +114,18 @@ def test_deny_debian_bin(build_library_image, library_dockerfile):
 @pytest.mark.parametrize(
     "library_dockerfile", [debian_multi()], ids=parse_docker_base_image
 )
-def test_deny_debian_shebang(build_library_image, library_dockerfile):
+def test_deny_debian_system_entrypoint(build_library_image, library_dockerfile):
     _, stderr = build_library_image.run(
         [
             "bash",
             "-c",
-            "export DD_APM_INSTRUMENTATION_DEBUG=true; gem; pydoc3; DD_INJECT_FORCE=true gem",
+            "export DD_APM_INSTRUMENTATION_DEBUG=true; pydoc3",
         ]
     )
     paths = [
-        "/usr/bin/gem",  #!/usr/bin/env ruby
-        "/usr/bin/pydoc3.11",  #!/usr/bin/python3.11
+        "/usr/bin/pydoc3",  #!/usr/bin/python3.11
     ]
-    denied("shebang", paths, stderr)
+    denied_by_workload_selection("python", paths, stderr)
 
 
 def alpine_dont_ignore():
@@ -152,11 +201,13 @@ def chain_paths(val):
     "library_dockerfile, denied_paths",
     [
         ("FROM centos:centos7", ["/usr/bin/yum"]),
-        ("FROM centos:centos8", ["/usr/bin/dnf-3"]),
+        ("FROM centos:centos8", ["/usr/bin/yum"]),
     ],
     ids=chain_paths,
 )
-def test_deny_centos_shebang(build_library_image, library_dockerfile, denied_paths):
+def test_deny_centos_usr_bin_entrypoint(
+    build_library_image, library_dockerfile, denied_paths
+):
     _, stderr = build_library_image.run(
         [
             "bash",
@@ -164,4 +215,4 @@ def test_deny_centos_shebang(build_library_image, library_dockerfile, denied_pat
             "export DD_APM_INSTRUMENTATION_DEBUG=true ; yum --version; ls",
         ]
     )
-    denied("shebang", denied_paths, stderr)
+    denied_by_workload_selection("python", denied_paths, stderr)

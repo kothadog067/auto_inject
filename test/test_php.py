@@ -120,6 +120,7 @@ RUN apt update && apt install --yes apache2
 """
 
 
+@pytest.mark.skip_on_arm64
 @pytest.mark.parametrize(
     "library_dockerfile",
     [php54(), php55(), php56()],

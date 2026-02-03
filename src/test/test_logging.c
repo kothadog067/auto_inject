@@ -23,6 +23,7 @@ char *read_file_to_string(const char *path) {
   char *tmp_path = malloc(strlen(TESTS_TEMP_DIR) + strlen(path) + 2);
   sprintf(tmp_path, "%s/%s", TESTS_TEMP_DIR, path);
   FILE *f = fopen(tmp_path, "rb");
+  free(tmp_path);
   if (!f)
     return NULL;
 
@@ -44,6 +45,7 @@ char *read_file_to_string(const char *path) {
     char *tmp_path = malloc(strlen(TESTS_TEMP_DIR) + strlen(path) + 2);                            \
     sprintf(tmp_path, "%s/%s", TESTS_TEMP_DIR, path);                                              \
     freopen(tmp_path, "w", stream);                                                                \
+    free(tmp_path);               \
   } while (0)
 
 #define RESTORE_STDIO_FROM(orig_fd, stream)                                                        \
@@ -98,7 +100,7 @@ struct logging {
 
 UTEST_F_SETUP(logging) {
   SUPRESS_UNUSED_WARNING();
-  platform_init();
+  platform_init(NULL);
 }
 
 UTEST_F_TEARDOWN(logging) {

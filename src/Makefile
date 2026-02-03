@@ -4,21 +4,26 @@
 # If OUT_DIR is not set, it defaults to the current directory
 OUT_DIR ?= .
 
+REAL_CUR_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
+
+# The current architecture
+ARCH = $(shell uname -m)
+
 # The Injector output shared object filename
 SO_FILENAME := $(OUT_DIR)/launcher.preload.so
 
 # The Injector entry point source file
 # This file contains the main function and is the entry point for the shared object
-INJECTOR_ENTRY = $(OUT_DIR)/libinject.c
+INJECTOR_ENTRY = ./libinject.c
 
 # The Injector source files used in the build
-INJECTOR_SRC = $(filter-out $(INJECTOR_ENTRY), $(wildcard ./*.c ./lang/*/*.c ./linux/*.c))
+INJECTOR_SRC = $(filter-out $(INJECTOR_ENTRY), $(wildcard ./*.c ./lang/*/*.c ./linux/*.c ./linux/$(ARCH)/*.c))
 
 # The object files generated from the Injector source files (*.c to *.o)
 INJECTOR_OBJ = $(patsubst %.c,%.o,$(INJECTOR_SRC))
 
 # Include headers and source files for formatting
-FILES_TO_FORMAT = $(wildcard ./*.c ./*.h ./include/*/*.h ./lang/*/*.c ./lang/*/*.h ./linux/*.c ./linux/*.h ./windows/*.c ./windows/*.h)
+FILES_TO_FORMAT = $(wildcard ./*.c ./*.h ./include/*/*.h ./lang/*/*.c ./lang/*/*.h ./linux/*.c ./linux/*/*.c ./linux/*.h ./linux/$(ARCH)/*.h ./windows/*.c ./windows/*.h ./windows/*/*/*.c ./windows/*/*/*.h)
 
 # Injector configuration
 # Injector version (passed through CI, defaults to unknown)
@@ -35,23 +40,29 @@ C_BUILD_OPTIONS := $(if $(C_BUILD_OPTIONS), $(C_BUILD_OPTIONS) , "-DINSTALL_PATH
 # Allow passing the process path at build time, useful for development
 C_BUILD_OPTIONS += $(if $(PROCESS_PATH),-DPROCESS_PATH=\"$(PROCESS_PATH)\",)
 
+# Tools
+# Policies convert json to flatbuffers
+JSON_TO_FB_CONVERT ?= $(REAL_CUR_DIR)/../tools/json_to_hardcoded_fb_policies
+JSON_HARDCODED_POLICIES ?= $(REAL_CUR_DIR)/workload_selection_hardcoded.json
+JSON_HARDCODED_POLICIES_OUT ?= $(REAL_CUR_DIR)/linux/workload_selection_hardcoded.h
+
 # Libraries
 # Policies library
-POLICIES_DIR := $(CURDIR)/../policies/c/
+LIBPOLICIES_PREFIX  ?= /usr/local
+LIBPOLICIES_INCLUDE ?= $(LIBPOLICIES_PREFIX)/include
+LIBPOLICIES_LIB     ?= $(LIBPOLICIES_PREFIX)/lib
 CFLAGS +=  \
-	-I$(POLICIES_DIR)/include/ \
-	-I$(POLICIES_DIR)/include/generated
+	-I$(LIBPOLICIES_INCLUDE)
 
 LDFLAGS += \
-	-L$(POLICIES_DIR)/lib/ \
+	-L$(LIBPOLICIES_LIB) \
 	-lpolicies
 
 # 3rd party libraries
 # These libraries are already 'baked' into the build container so we just need to link against them
 LDFLAGS += \
 	-lcurl \
-	-lmjson \
-	-luuid
+	-lmjson
 
 
 # Compiler flags
@@ -60,9 +71,12 @@ LDFLAGS += \
 CFLAGS += \
 	-std=c23 \
 	-fPIC \
+	-fno-omit-frame-pointer \
+	-fno-optimize-sibling-calls \
 	-fvisibility=hidden \
 	-pedantic-errors \
 	-Werror -Wall -Wextra \
+	-ftrivial-auto-var-init=zero \
 	-fstrict-aliasing \
 	-funsigned-char \
 	-fwrapv \
@@ -80,6 +94,7 @@ CFLAGS += \
 	-Wsign-conversion \
 	-Wenum-conversion \
 	-Wvla \
+	-Wstrict-prototypes \
 	-I$(CURDIR)/include/
 
 # allow building on macOS (might require more work for dependencies though)
@@ -99,24 +114,22 @@ CFLAGS_TEST += $(CFLAGS) \
 
 all: build test
 
-# Policies library target to be included in the build.
-$(POLICIES_DIR)/lib/libpolicies.a:
-	@echo "[i] Building Policies library from: $(POLICIES_DIR)"
-	make clean -C $(POLICIES_DIR)
-	make -C $(POLICIES_DIR)
-
 diagnostics:
 	@echo "[i] INJECT_VERSION: $(INJECT_VERSION)"
 	@echo "[i] INSTALL_PATH: $(INSTALL_PATH)"
+	@echo "[i] LOG_SYSLOG_IDENT: $(LOG_SYSLOG_IDENT)"
 	@echo "[i] C_BUILD_OPTIONS: $(C_BUILD_OPTIONS)"
 	@echo "[i] Output dir: $(OUT_DIR)"
 
 # Compile the any source files into object files
 %.o: %.c
-	@gcc -c $(CFLAGS) $(LDFLAGS) $(C_BUILD_OPTIONS) $< -o $@
+	@gcc -c $(CFLAGS) $(C_BUILD_OPTIONS) $< -o $@
+
+hardcoded_policies:
+	cd $(JSON_TO_FB_CONVERT) && go run ./main.go $(JSON_HARDCODED_POLICIES) $(JSON_HARDCODED_POLICIES_OUT)
 
 # Build the Injector's shared object file
-build: $(POLICIES_DIR)/lib/libpolicies.a $(INJECTOR_OBJ) diagnostics
+build: diagnostics hardcoded_policies $(INJECTOR_OBJ)
 	@mkdir -p $(OUT_DIR)/
 	@echo -e "\n[i] compiling into $(SO_FILENAME): "
 	@gcc -shared -o $(SO_FILENAME) $(INJECTOR_ENTRY) $(INJECTOR_OBJ) $(CFLAGS) $(LDFLAGS) $(C_BUILD_OPTIONS)
@@ -133,15 +146,38 @@ test-clean:
 	@rm -rf $(TESTS_TEMP_DIR) $(TEST_BIN)
 
 # Build and execute the test binary
-test: build $(wildcard test/*.c test/utils/*.c)
-	@echo "[i] Building tests..."
+SYMBOLIZER := $(firstword $(wildcard /usr/bin/llvm-symbolizer /usr/lib/llvm-*/bin/llvm-symbolizer))
+@ASAN_OPTIONS=abort_on_error=1:symbolize=1:external_symbolizer_path=$(SYMBOLIZER) \
+ UBSAN_OPTIONS=print_stacktrace=1 \
+ $(TEST_BIN)
+ASAN_CFLAGS := -g -O0 -fno-omit-frame-pointer -fsanitize=address,undefined  \
+               -fno-sanitize-recover=all \
+               -Wno-gnu-zero-variadic-macro-arguments \
+               -Wno-ignored-attributes \
+               -Wno-format-nonliteral \
+               -Wno-error=sign-conversion \
+               -DCURL_DISABLE_TYPECHECK=1
+
+ASAN_LDFLAGS := -fsanitize=address,undefined -rdynamic
+
+TEST_LDFLAGS := -lpcre2-8
+
+test: build $(filter-out %_windows.c, $(wildcard test/*.c test/utils/*.c test/mocks/*.c))
+	@echo "[i] Building tests (clang + ASan/UBSan)..."
 	@echo "[i] Generating temp test directory: $(TESTS_TEMP_DIR)"
 	@mkdir -p $(TESTS_TEMP_DIR)
-	@gcc -o $(TEST_BIN) $(filter %.c,$^) $(INJECTOR_OBJ) $(CFLAGS_TEST) $(LDFLAGS) $(C_BUILD_OPTIONS) -DTESTS=1 "-DTESTS_TEMP_DIR=\"$(TESTS_TEMP_DIR)\"" "-DTESTS_FIXTURES_DIR=\"$(TESTS_FIXTURES_DIR)\""
-	@echo "[i] Executing tests..."
-	@$(TEST_BIN)
+	# instrument both test sources and injector sources; leave the .so build untouched
+	@clang -fuse-ld=lld -o $(TEST_BIN) \
+		$(filter %.c,$^) $(INJECTOR_SRC) \
+		$(CFLAGS_TEST) $(ASAN_CFLAGS) \
+		$(LDFLAGS) $(ASAN_LDFLAGS) $(TEST_LDFLAGS) \
+		$(C_BUILD_OPTIONS) \
+		-DTESTS=1 "-DTESTS_TEMP_DIR=\"$(TESTS_TEMP_DIR)\"" "-DTESTS_FIXTURES_DIR=\"$(TESTS_FIXTURES_DIR)\""
+	@echo "[i] Executing tests with ASan..."
+	@ASAN_OPTIONS=abort_on_error=1:symbolize=1:detect_leaks=1 $(TEST_BIN)
 	@echo "[i] Tests completed."
 	@echo "[i] Test binary created at: $(TEST_BIN)"
+
 
 # List the available tests in the test binary
 # To run specific tests run $(TEST_BIN) --filter=<filter>

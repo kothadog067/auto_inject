@@ -21,6 +21,7 @@ import (
 	"github.com/datadog/preload_go/metadata"
 	"github.com/datadog/preload_go/processor"
 	"github.com/datadog/preload_go/telemetry"
+	"github.com/datadog/preload_go/telemetry/message"
 	"github.com/datadog/preload_go/telemetry/series"
 )
 
@@ -33,6 +34,8 @@ func (ttc *TestTelemetryClient) Incr(ti telemetry.Meta, series ...telemetry.Seri
 	ttc.Ti = ti
 	ttc.Series = append(ttc.Series, series...)
 }
+
+func (ttc *TestTelemetryClient) Log(ti telemetry.Meta, log *message.Log) {}
 
 func (ttc *TestTelemetryClient) Flush(ctx context.Context) error { return nil }
 
@@ -363,11 +366,42 @@ func TestProcessor_Java(t *testing.T) {
 		errMsg     string
 	}{
 		{
-			testName: "java",
+			testName: "java_version_24",
 			pi: ProcessInfo{
-				FileName: "java",
-				Args:     []string{"java", "-jar", "Foo.jar"},
-				Envs:     []string{"FOO=BAR"},
+				FileName:        "java",
+				Args:            []string{"java", "-jar", "Foo.jar"},
+				Envs:            []string{"FOO=BAR"},
+				CmdlineLanguage: inject.CmdlineLanguage{Language: "jvm", Version: version.Must(version.NewVersion("24.0.0"))},
+			},
+			resultEnvs: []env.Var{
+				{Key: "JAVA_TOOL_OPTIONS", Value: "--enable-native-access=ALL-UNNAMED -javaagent:" + javaPath + " -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\""},
+				{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+				{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
+				{Key: "DD_TELEMETRY_FORWARDER_PATH", Value: os.Args[0]},
+			},
+		},
+		{
+			testName: "java_version_23",
+			pi: ProcessInfo{
+				FileName:        "java",
+				Args:            []string{"java", "-jar", "Foo.jar"},
+				Envs:            []string{"FOO=BAR"},
+				CmdlineLanguage: inject.CmdlineLanguage{Language: "jvm", Version: version.Must(version.NewVersion("23.0.0"))},
+			},
+			resultEnvs: []env.Var{
+				{Key: "JAVA_TOOL_OPTIONS", Value: "-javaagent:" + javaPath + " -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\""},
+				{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+				{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
+				{Key: "DD_TELEMETRY_FORWARDER_PATH", Value: os.Args[0]},
+			},
+		},
+		{
+			testName: "java_version_unknown",
+			pi: ProcessInfo{
+				FileName:        "java",
+				Args:            []string{"java", "-jar", "Foo.jar"},
+				Envs:            []string{"FOO=BAR"},
+				CmdlineLanguage: inject.CmdlineLanguage{Language: "jvm"},
 			},
 			resultEnvs: []env.Var{
 				{Key: "JAVA_TOOL_OPTIONS", Value: "-javaagent:" + javaPath + " -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\""},
@@ -440,11 +474,27 @@ func TestProcessor_Java(t *testing.T) {
 			errMsg: "skipping due to ignore rules for language jvm: Service is already instrumented",
 		},
 		{
-			testName: "java_JAVA_TOOL_OPTIONS_set",
+			testName: "java_JAVA_TOOL_OPTIONS_set_version_24",
 			pi: ProcessInfo{
-				FileName: "java",
-				Args:     []string{"java", "-jar", "Foo.jar"},
-				Envs:     []string{"FOO=BAR", "JAVA_TOOL_OPTIONS=-Xmx1024m"},
+				FileName:        "java",
+				Args:            []string{"java", "-jar", "Foo.jar"},
+				Envs:            []string{"FOO=BAR", "JAVA_TOOL_OPTIONS=-Xmx1024m"},
+				CmdlineLanguage: inject.CmdlineLanguage{Language: "jvm", Version: version.Must(version.NewVersion("24.0.0"))},
+			},
+			resultEnvs: []env.Var{
+				{Key: "JAVA_TOOL_OPTIONS", Value: "-Xmx1024m --enable-native-access=ALL-UNNAMED -javaagent:" + javaPath + " -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\""},
+				{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+				{Key: "DD_TELEMETRY_FORWARDER_PATH", Value: os.Args[0]},
+				{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
+			},
+		},
+		{
+			testName: "java_JAVA_TOOL_OPTIONS_set_version_23",
+			pi: ProcessInfo{
+				FileName:        "java",
+				Args:            []string{"java", "-jar", "Foo.jar"},
+				Envs:            []string{"FOO=BAR", "JAVA_TOOL_OPTIONS=-Xmx1024m"},
+				CmdlineLanguage: inject.CmdlineLanguage{Language: "jvm", Version: version.Must(version.NewVersion("23.0.0"))},
 			},
 			resultEnvs: []env.Var{
 				{Key: "JAVA_TOOL_OPTIONS", Value: "-Xmx1024m -javaagent:" + javaPath + " -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\""},
@@ -454,11 +504,27 @@ func TestProcessor_Java(t *testing.T) {
 			},
 		},
 		{
-			testName: "java_ust_set",
+			testName: "java_ust_set_version_24",
 			pi: ProcessInfo{
-				FileName: "java",
-				Args:     []string{"java", "-jar", "Foo.jar"},
-				Envs:     []string{"FOO=BAR", "DD_ENV=dev", "DD_SERVICE=my-service", "DD_VERSION=1.0"},
+				FileName:        "java",
+				Args:            []string{"java", "-jar", "Foo.jar"},
+				Envs:            []string{"FOO=BAR", "DD_ENV=dev", "DD_SERVICE=my-service", "DD_VERSION=1.0"},
+				CmdlineLanguage: inject.CmdlineLanguage{Language: "jvm", Version: version.Must(version.NewVersion("24.0.0"))},
+			},
+			resultEnvs: []env.Var{
+				{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},
+				{Key: "JAVA_TOOL_OPTIONS", Value: "--enable-native-access=ALL-UNNAMED -javaagent:" + javaPath + " -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\""},
+				{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
+				{Key: "DD_TELEMETRY_FORWARDER_PATH", Value: os.Args[0]},
+			},
+		},
+		{
+			testName: "java_ust_set_version_23",
+			pi: ProcessInfo{
+				FileName:        "java",
+				Args:            []string{"java", "-jar", "Foo.jar"},
+				Envs:            []string{"FOO=BAR", "DD_ENV=dev", "DD_SERVICE=my-service", "DD_VERSION=1.0"},
+				CmdlineLanguage: inject.CmdlineLanguage{Language: "jvm", Version: version.Must(version.NewVersion("23.0.0"))},
 			},
 			resultEnvs: []env.Var{
 				{Key: "DD_TAGS", Value: "_dd.injection.mode:docker"},

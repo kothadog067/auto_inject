@@ -150,7 +150,7 @@ func main() {
 		}
 	case CrashReceiver:
 		tc := telemetry.NewDefaultClient(logger)
-		err = crashreceiver.HandleCrashReceiver(logger, tc, os.Args)
+		err = crashreceiver.HandleCrashReceiver(logger, tc, os.Args, bufio.NewReader(os.Stdin))
 		if err != nil {
 			logger.Error("error handling crash receiver", zap.Error(err))
 			exitCode = 1

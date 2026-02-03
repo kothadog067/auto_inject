@@ -1,0 +1,25 @@
+{
+  "policies": [
+    {
+      "description": "block ubuntu",
+      "rules": {
+        "node_type": "EvaluatorNode",
+        "node": {
+          "description": "41ee6015-dfa0-477b-9c5d-82e66e63d586",
+          "eval_type": "StrEvaluator",
+          "eval": {
+            "id": "OS_DISTRO",
+            "cmp": "CMP_EXACT",
+            "value": "Ubuntu"
+          }
+        }
+      },
+      "actions": [
+        {
+          "action": "INJECT_DENY",
+          "description": "1989e410-e79d-46ed-9b48-267e14a260c7"
+        }
+      ]
+    }
+  ]
+}

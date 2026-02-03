@@ -29,6 +29,29 @@ jobs:
         with:
           version: v2.4
           working-directory: preload_go
+  verify-windows-generated-hardcoded-policies:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@f43a0e5ff2bd294095638e18286ca9a3d1956744 # v3.6.0
+        with:
+          repository: "DataDog/auto_inject"
+      - name: Setup Go
+        uses: actions/setup-go@be3c94b385c4f180051c996d336f57a34c397495 # v3.6.1
+        with:
+          go-version: "1.25.5"
+      - name: Verify workload_selection_hardcoded.h is up to date
+        shell: pwsh
+        run: |
+          cd tools/json_to_hardcoded_fb_policies
+          go run main.go ../../src/windows/workload_selection_hardcoded.json ../../src/windows/workload_selection_hardcoded.h
+          cd ../..
+          clang-format -i src/windows/workload_selection_hardcoded.h
+          git diff --exit-code src/windows/workload_selection_hardcoded.h
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "workload_selection_hardcoded.h is out of date! Please regenerate it by running: cd tools/json_to_hardcoded_fb_policies && go run main.go ../../src/windows/workload_selection_hardcoded.json ../../src/windows/workload_selection_hardcoded.h && clang-format -i src/windows/workload_selection_hardcoded.h"
+            exit 1
+          }
+          Write-Host "workload_selection_hardcoded.h is up to date"
   go-unit-tests:
     runs-on: ubuntu-latest
     steps:
@@ -38,7 +61,7 @@ jobs:
       - name: Checkout Go
         uses: actions/setup-go@be3c94b385c4f180051c996d336f57a34c397495 # v3.6.1
         with:
-          go-version: "1.25.1"
+          go-version: "1.25.5"
       - name: Run Go unit tests
         run: make test-go
   go-unit-tests-windows:
@@ -50,7 +73,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@be3c94b385c4f180051c996d336f57a34c397495 # v3.6.1
         with:
-          go-version: "1.25.1"
+          go-version: "1.25.5"
       - name: Run Go unit tests
         shell: pwsh
         run: |
@@ -63,3 +86,34 @@ jobs:
           repository: "DataDog/auto_inject"
       - name: Run C unit tests
         run: make test-c
+  libinject-windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ["x86", "x64"]
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@f43a0e5ff2bd294095638e18286ca9a3d1956744 # v3.6.0
+        with:
+          repository: "DataDog/auto_inject"
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: ${{ matrix.arch }}
+      - name: Install Dependency Manager (scoop)
+        run: |
+          Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+          Invoke-RestMethod -Uri https://get.scoop.sh | Invoke-Expression
+          Join-Path (Resolve-Path ~).Path "scoop\shims" >> $Env:GITHUB_PATH
+      - name: Install CMake 4.0.1
+        run: scoop install main/cmake@4.0.1
+      - name: Configure
+        run: cmake -B build --preset msvc-ci src/windows
+      - name: Build
+        run: cmake --build build -j
+      - name: Test
+        run: .\build\dd-inject.unit-test.exe --output libinject-windows-report.xml --random-order

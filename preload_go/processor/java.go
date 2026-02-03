@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/hashicorp/go-version"
+
 	"github.com/datadog/preload_go/env"
 	"github.com/datadog/preload_go/inject"
 )
@@ -92,12 +94,34 @@ func (j *Java) LanguageSupport(pi inject.Process) ([]env.Var, error) {
 	if _, err := os.Stat(jAgentPath); err != nil {
 		return nil, SkipLanguageSupportError{ReasonTag: "java_agent_missing", Reason: err.Error()}
 	}
+
+	onErrorOption := " -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\""
+	onOutOfMemoryErrorOption := " -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\""
+
+	for _, env := range pi.Envs {
+		if strings.HasPrefix(env, "JAVA_TOOL_OPTIONS=") {
+			if strings.Contains(env, "-XX:OnError=") {
+				onErrorOption = ""
+			}
+			if strings.Contains(env, "-XX:OnOutOfMemoryError=") {
+				onOutOfMemoryErrorOption = ""
+			}
+		}
+	}
+
+	// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the crash upload script
+	// having dd_ome_notifier.sh in path argument of -XX:OnOutOfMemory error will trigger generation of OOME notifier script
+	javaToolOptionsVal := fmt.Sprintf("-javaagent:%s -XX:+IgnoreUnrecognizedVMOptions%s -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log%s", jAgentPath, onErrorOption, onOutOfMemoryErrorOption)
+
+	// --enable-native-access flag is only added if Java version is >= 24.0.0
+	if pi.CmdlineLanguage.Version != nil && pi.CmdlineLanguage.Version.GreaterThanOrEqual(version.Must(version.NewVersion("24.0.0"))) {
+		javaToolOptionsVal = "--enable-native-access=ALL-UNNAMED " + javaToolOptionsVal
+	}
+
 	envVars, err := env.Merged(pi.Envs, []env.ValMerge{
 		{
-			Name: "JAVA_TOOL_OPTIONS",
-			// having dd_crash_uploader.sh in path argument of -XX:OnError will trigger the automatic generation of the crash upload script
-			// having dd_ome_notifier.sh in path argument of -XX:OnOutOfMemory error will trigger generation of OOME notifier script
-			Val:    fmt.Sprintf("-javaagent:%s -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %%p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %%p\"", jAgentPath),
+			Name:   "JAVA_TOOL_OPTIONS",
+			Val:    javaToolOptionsVal,
 			Sep:    " ",
 			MaxLen: 1024,
 		},

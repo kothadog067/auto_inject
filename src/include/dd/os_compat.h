@@ -9,8 +9,17 @@
 #define strcasecmp _stricmp
 #define getpid _getpid
 
+#include <BaseTsd.h>
+typedef SSIZE_T ssize_t;  // Windows does not define ssize_t
+
+#elif defined(__linux__)
+
+#include <sys/types.h>  // Linux defines ssize_t here
+#include <syslog.h>
+#include <unistd.h>
+
 #else
 
-#include <syslog.h>
+#pragma message("Unsupported platform")
 
 #endif

@@ -534,45 +534,91 @@ func Test_JavaLanguageSupport(t *testing.T) {
 	require.NoError(t, err)
 
 	j := Java{Config: ic}
-	agentOpt := fmt.Sprintf(
+	agentOptWithFlag := fmt.Sprintf(
+		"--enable-native-access=ALL-UNNAMED -javaagent:%s/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %%p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %%p\"",
+		j.InstallationLocation(),
+	)
+	agentOptWithoutFlag := fmt.Sprintf(
 		"-javaagent:%s/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %%p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %%p\"",
 		j.InstallationLocation(),
 	)
 	data := []struct {
-		name string
-		env  []string
-		out  []env.Var
-		err  error
+		name            string
+		env             []string
+		cmdlineLanguage inject.CmdlineLanguage
+		out             []env.Var
+		err             error
 	}{
 		{
-			name: "empty env",
-			env:  []string{},
+			name:            "empty env version 24",
+			env:             []string{},
+			cmdlineLanguage: inject.CmdlineLanguage{Language: "jvm", Version: version.Must(version.NewVersion("24.0.0"))},
 			out: []env.Var{
-				{Key: "JAVA_TOOL_OPTIONS", Value: agentOpt},
+				{Key: "JAVA_TOOL_OPTIONS", Value: agentOptWithFlag},
 			},
 		},
 		{
-			name: "existing java tool options",
-			env: []string{
-				"JAVA_TOOL_OPTIONS=-agentlib:hprof",
-			},
+			name:            "empty env version 23",
+			env:             []string{},
+			cmdlineLanguage: inject.CmdlineLanguage{Language: "jvm", Version: version.Must(version.NewVersion("23.0.0"))},
 			out: []env.Var{
-				{Key: "JAVA_TOOL_OPTIONS", Value: "-agentlib:hprof " + agentOpt},
+				{Key: "JAVA_TOOL_OPTIONS", Value: agentOptWithoutFlag},
 			},
 		},
 		{
-			name: "existing java tool options too long",
-			env: []string{
-				"JAVA_TOOL_OPTIONS=" + strings.Repeat("a", 1024),
+			name:            "empty env version unknown",
+			env:             []string{},
+			cmdlineLanguage: inject.CmdlineLanguage{Language: "jvm"},
+			out: []env.Var{
+				{Key: "JAVA_TOOL_OPTIONS", Value: agentOptWithoutFlag},
 			},
-			out: nil,
-			err: fmt.Errorf("skip injection: env var JAVA_TOOL_OPTIONS is too long to merge"),
+		},
+		{
+			name:            "existing java tool options version 24",
+			env:             []string{"JAVA_TOOL_OPTIONS=-agentlib:hprof"},
+			cmdlineLanguage: inject.CmdlineLanguage{Language: "jvm", Version: version.Must(version.NewVersion("24.0.0"))},
+			out: []env.Var{
+				{Key: "JAVA_TOOL_OPTIONS", Value: "-agentlib:hprof " + agentOptWithFlag},
+			},
+		},
+		{
+			name:            "existing java tool options version 23",
+			env:             []string{"JAVA_TOOL_OPTIONS=-agentlib:hprof"},
+			cmdlineLanguage: inject.CmdlineLanguage{Language: "jvm", Version: version.Must(version.NewVersion("23.0.0"))},
+			out: []env.Var{
+				{Key: "JAVA_TOOL_OPTIONS", Value: "-agentlib:hprof " + agentOptWithoutFlag},
+			},
+		},
+		{
+			name:            "existing java tool options too long",
+			env:             []string{"JAVA_TOOL_OPTIONS=" + strings.Repeat("a", 1024)},
+			cmdlineLanguage: inject.CmdlineLanguage{Language: "jvm", Version: version.Must(version.NewVersion("24.0.0"))},
+			out:             nil,
+			err:             fmt.Errorf("skip injection: env var JAVA_TOOL_OPTIONS is too long to merge"),
+		},
+		{
+			name: "existing OnError option ins JAVA_TOOL_OPTIONS",
+			env: []string{
+				"JAVA_TOOL_OPTIONS=-XX:OnError=/custom/handler.sh",
+			},
+			out: []env.Var{
+				{Key: "JAVA_TOOL_OPTIONS", Value: "-XX:OnError=/custom/handler.sh -javaagent:" + j.InstallationLocation() + "/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log -XX:OnOutOfMemoryError=\"/tmp/datadog/java/dd_oome_notifier.sh %p\""},
+			},
+		},
+		{
+			name: "existing OnOutOfMemoryError option in JAVA_TOOL_OPTIONS",
+			env: []string{
+				"JAVA_TOOL_OPTIONS=-XX:OnOutOfMemoryError=/custom/oom.sh",
+			},
+			out: []env.Var{
+				{Key: "JAVA_TOOL_OPTIONS", Value: "-XX:OnOutOfMemoryError=/custom/oom.sh -javaagent:" + j.InstallationLocation() + "/dd-java-agent.jar -XX:+IgnoreUnrecognizedVMOptions -XX:OnError=\"/tmp/datadog/java/dd_crash_uploader.sh %p\" -XX:ErrorFile=/tmp/datadog/java/hs_err_pid_%p.log"},
+			},
 		},
 	}
 
 	for _, d := range data {
 		t.Run(d.name, func(t *testing.T) {
-			result, err := j.LanguageSupport(inject.Process{Envs: d.env})
+			result, err := j.LanguageSupport(inject.Process{Envs: d.env, CmdlineLanguage: d.cmdlineLanguage})
 			if d.err != nil {
 				assert.Error(t, err)
 				assert.Equal(t, d.err.Error(), err.Error())

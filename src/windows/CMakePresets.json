@@ -4,34 +4,73 @@
   "configurePresets": [
     {
       "hidden": true,
-      "name": "windows-base",
+      "name": "msvc-base",
       "generator": "Ninja",
       "cacheVariables": {
-        "BUILD_STATIC_LIBS": "OFF"
+        "BUILD_STATIC_LIBS": "OFF",
+        "CMAKE_C_FLAGS": "$env{ADDITIONAL_C_FLAGS}"
       }
     },
     {
       "hidden": true,
-      "name": "xwin-base-x86_64",
-      "generator": "Ninja",
-      "toolchainFile": "..\\cmake\\toolchain-x86_64-pc-windows-msvc.cmake",
+      "name": "clang-xwin-x86_64",
+      "toolchainFile": "${sourceDir}/cmake/toolchain-x86_64-pc-windows-msvc.cmake",
       "cacheVariables": {
-        "XWIN_ROOT": "TBD",
-        "TOOLCHAIN_ROOT": "TBD"
+        "XWIN_ROOT": "$env{XWIN_ROOT}",
+        "TOOLCHAIN_ROOT": "$env{TOOLCHAIN_ROOT}/bin"
+      }
+    },
+    {
+      "name": "clang-xwin",
+      "inherits": "clang-xwin-x86_64",
+      "environment": {
+        "ADDITIONAL_C_FLAGS": "-Wnonportable-system-include-path"
       }
     },
     {
       "name": "windows",
       "displayName": "Windows",
-      "inherits": "windows-base"
+      "inherits": "msvc-base"
     },
     {
-      "name": "dev-windows",
+      "name": "msvc-ci",
+      "displayName": "Configure MSVC Toolchain in CI context",
+      "inherits": "msvc-base",
+      "cacheVariables": {
+        "CMAKE_COMPILE_WARNING_AS_ERROR": "ON"
+      },
+      "environment": {
+        "ADDITIONAL_C_FLAGS": "/fsanitize=address /Zi"
+      }
+    },
+    {
+      "name": "msvc-dev",
       "displayName": "Dev on Windows",
-      "inherits": "windows-base",
+      "inherits": "msvc-base",
       "cacheVariables": {
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
         "CMAKE_COMPILE_WARNING_AS_ERROR": "ON"
+      }
+    },
+    {
+      "name": "msvc-dev-vs",
+      "displayName": "Dev in Cursor",
+      "description": "Using vs code generator that works natively in Cursor",
+      "generator": "Visual Studio 17 2022",
+      "binaryDir": "${sourceDir}/out/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/out/install/${presetName}",
+        "CMAKE_C_COMPILER": "cl.exe",
+        "CMAKE_CXX_COMPILER": "cl.exe"
+      }
+    },
+    {
+      "name": "msvc-release",
+      "displayName": "Configure MSVC Toolchain in CI context",
+      "inherits": "msvc-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "DD_INJECT_BUILD_TEST": "OFF"
       }
     }
   ]

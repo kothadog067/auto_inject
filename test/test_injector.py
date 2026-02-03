@@ -197,6 +197,7 @@ def test_shell_script_deny(build_library_image, library_dockerfile):
     assert '"reason":"shell script argument filename match"' in stderr
     expected_logs = """.*datadog_preload_hook.* debug flag set, running injection
 .*datadog_preload_hook.* disabled flag set, not injecting"""
+
     assert re.search(expected_logs, stderr)
     assert (
         """Traceback (most recent call last):
@@ -384,7 +385,9 @@ def test_no_installation(build_library_image, library_dockerfile, test):
 @pytest.mark.parametrize(
     "library_dockerfile", [ubuntu_no_library_installed()], ids=parse_docker_base_image
 )
-def test_process_telemetry_disabled(build_library_image, library_dockerfile):
+def test_process_telemetry_disabled(
+    build_library_image, library_dockerfile, assert_apm_no_telemetry
+):
     """
     Ensure that when the telemetry is disabled, the process does not send telemetry
     """
@@ -403,6 +406,8 @@ def test_process_telemetry_disabled(build_library_image, library_dockerfile):
         "telemetry is disabled by environment variable DD_INSTRUMENTATION_TELEMETRY_ENABLED"
         in stderr
     )
+
+    assert_apm_no_telemetry()
 
 
 def ubuntu_config_image():
@@ -642,7 +647,7 @@ def test_injection(
         # N.B. java will output lots of warnings about stuff being wired up and we don't care,
         # but we want to see compile errors.
         (
-            language_test_image("openjdk:23-slim-bullseye", "java"),
+            language_test_image("eclipse-temurin:23-jdk", "java"),
             "java -cp . memfd_check 2>/dev/null",
             "jvm",
         ),
@@ -1835,6 +1840,7 @@ def test_preload_telemetry_uds_agent_url(
 def test_preload_telemetry_disabled(
     base_image,
     build_base,
+    assert_apm_no_telemetry,
 ):
     """
     Test the telemetry when it is disabled by the environment variable
@@ -1859,3 +1865,5 @@ def test_preload_telemetry_disabled(
         "telemetry is disabled by environment variable DD_INSTRUMENTATION_TELEMETRY_ENABLED"
         in stderr
     )
+
+    assert_apm_no_telemetry()

@@ -1,5 +1,5 @@
 #pragma once
 
-#include <stdbool.h>
+#include <dd/languages.h>
 
-bool instrument_dotnet(void);
+extern const language_operations dotnet_operations;

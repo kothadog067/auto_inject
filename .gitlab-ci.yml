@@ -12,11 +12,14 @@ variables:
   AGENT_REPO_PRODUCT_NAME: auto_inject
   LIB_INJECTION_NAME: apm-inject
   REPO_NOTIFICATION_CHANNEL: "#support-injection-platform"
+  TEST_INFRA_DEFINITIONS_BUILDIMAGES: ef809e329658
 
 stages:
   - ci-image
   - build
+  - sign
   - shared-pipeline
+  - e2e
 
 build-ci-image:
   stage: ci-image
@@ -47,6 +50,28 @@ build-ci-image:
       --push
       --file .gitlab/Dockerfile
       .
+  artifacts:
+    reports:
+      dotenv: docker.env
+
+build-windows-ci-image:
+  stage: ci-image
+  allow_failure: true
+  tags: ["windows-v2:2022"]
+  timeout: 20m
+  id_tokens:
+    CI_IDENTITY_GITLAB_JWT:
+      aud: https://vault.us1.ddbuild.io
+  variables:
+    CI_IDENTITY_ROLE_NAME_OVERRIDE: windows-ci-tmp-gitlab-id-token-auto_inject-all-refs
+  script:
+    - $hash = Get-FileHash ".gitlab/Dockerfile.windows" -Algorithm SHA256 | Select-Object -ExpandProperty Hash
+    - $imageTag = "$env:CI_DOCKER_IMAGE_BASE/windows-amd64:$hash"
+    - Out-File -FilePath "docker.env" -InputObject "DOCKER_WINDOWS_BUILD_IMAGE=$imageTag" -Encoding UTF8 -Append
+    - $rc = (powershell -Command "docker manifest inspect $imageTag | Out-Null;echo `$LastExitCode;exit 0")
+    - if ($rc -eq 0) { exit 0 }
+    - docker build --tag $imageTag --file ".gitlab/Dockerfile.windows" .gitlab
+    - docker push $imageTag
   artifacts:
     reports:
       dotenv: docker.env
@@ -104,28 +129,48 @@ build-telemetry-forwarder-windows:
     paths:
       - telemetry_forwarder.exe
 
+build-library-windows:
+  needs: [calculate-version, build-windows-ci-image]
+  stage: build
+  tags: ["windows-v2:2022"]
+  parallel:
+    matrix:
+      - ARCH: x64
+      - ARCH: x86
+  script:
+    - powershell -Command "Remove-Item -Recurse -Force dist-${ARCH} | Out-Null; exit 0"
+    - powershell -Command "Remove-Item -Recurse -Force build | Out-Null; exit 0"
+    - |
+      $version = (Get-Content version -Raw).Trim()
+      Write-Host "Building version: $version"
+      $cmakeCmd = 'cmake -B build --preset msvc-release "-DINJECT_VERSION=' + $version + '" src/windows'
+      Write-Host "CMake command: $cmakeCmd"
+      $params = @{
+          Arch = $ARCH
+          Image = $DOCKER_WINDOWS_BUILD_IMAGE
+          Cmd = @(
+            $cmakeCmd,
+            "cmake --build build -j",
+            "cmake --install build --prefix=dist-${ARCH} --config Release"
+          )
+        }
+    - .\.gitlab\RunInDocker.ps1 @params
+    - if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE };
+  artifacts:
+    paths:
+      - dist-${ARCH}
+
 package-oci:
   needs:
     - build-library
+    - windows-sign
     - calculate-version
 
 # Override the one pipeline job to change the Dockerfile & build tag
-# as the injector is version-dependent & and needs a build arg
-create-arch-specific-lib-injection-image:
-  script:
-    - datadog-package decompose --single-manifest-image packaging/*linux*${ARCH}*.tar scripts/lib-injection/decomposed
-    - export INJECT_VERSION=$(<scripts/lib-injection/decomposed/contents/version)
-    - >
-      docker buildx build
-      --tag ${INTERNAL_K8S_REGISTRY_BASE}/${LIB_INJECTION_NAME}:$CI_COMMIT_SHA-${ARCH}
-      --tag ${INTERNAL_K8S_REGISTRY_BASE}/${LIB_INJECTION_NAME}:glci${CI_PIPELINE_ID}-${ARCH}
-      --tag ${INTERNAL_K8S_REGISTRY_BASE}/${LIB_INJECTION_NAME}:glci${CI_PIPELINE_ID}-g${CI_COMMIT_SHA}-${ARCH}
-      --platform $DOCKER_PLATFORM
-      --annotation "manifest,manifest-descriptor:target=prod"
-      --push
-      --file ./packaging/lib-init.Dockerfile
-      --build-arg INJECT_VERSION="${INJECT_VERSION}"
-      scripts/lib-injection
+create-multiarch-lib-injection-image:
+  variables:
+    ADDITIONAL_DOCKER_ARGS: "--file ./packaging/lib-init.Dockerfile"
+
 # Disable the deploy to reliability env job as it's unrelated to the injector
 deploy_to_reliability_env:
   rules:
@@ -137,20 +182,107 @@ requirements_json_test:
     - when: never
 
 integration-test:
-  tags: ["docker-in-docker:amd64"]
-  image: $DOCKER_REGISTRY/docker:24.0.5
+  image: $DOCKER_REGISTRY/docker:27.3.1
   stage: build
+  parallel:
+    matrix:
+      - ARCH: "amd64"
+        TAG: "docker-in-docker:amd64"
+      - ARCH: "arm64"
+        TAG: "docker-in-docker:arm64"
+  tags: ["$TAG"]
   variables:
     # Configure the loopback volume where the Docker daemon storage.
     # https://datadoghq.atlassian.net/wiki/spaces/K8S/pages/2874901299/How+to+use+Micro+VMs#GBI-DinD
-    DOCKER_LOOPBACK_SIZE: "60G"
+    DOCKER_LOOPBACK_SIZE: 80G
     DOCKER_LOOPBACK_PATH: ""
   script:
     - apt update 1> /dev/null && apt install -y python3 python3-pip python3-venv 1> /dev/null
     - python3 -m venv venv && source venv/bin/activate
     - python3 -m pip install -r requirements.txt 1> /dev/null
-    - make integration_test
+    - ARGS=test make integration_test
+
+windows-integration-test:
+  needs: [build-windows-ci-image, build-library-windows]
+  stage: build
+  tags: ["windows-v2:2022"]
+  parallel:
+    matrix:
+      - ARCH: x64
+      - ARCH: x86
+  id_tokens:
+    CI_IDENTITY_GITLAB_JWT:
+      aud: https://vault.us1.ddbuild.io
+  variables:
+    TEST_IMAGE_TAG: test-windows-amd64
+    CI_IDENTITY_ROLE_NAME_OVERRIDE: windows-ci-tmp-gitlab-id-token-auto_inject-all-refs
+  script:
+    - docker build --build-arg BASE_IMAGE=$env:DOCKER_WINDOWS_BUILD_IMAGE --tag $env:TEST_IMAGE_TAG --file "test/windows/Dockerfile-${ARCH}" test/windows/
+    - |
+      $testParams = @{
+        Arch = $ARCH
+        Image = $TEST_IMAGE_TAG
+        Cmd = @(
+          "pip install -r requirements-windows.txt",
+          "pytest test\windows --arch $ARCH --confcutdir=test\windows --dll-path C:\workspace\dist-${ARCH}\bin\ddinjector_${ARCH}.dll --detour-injector C:\workspace\dist-${ARCH}\bin\runWithDll.exe"
+        )
+      }
+    - .\.gitlab\RunInDocker.ps1 @testParams
+    - if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 configure_system_tests:
   variables:
     SYSTEM_TESTS_SCENARIOS_GROUPS: "onboarding,docker-ssi,lib-injection"
+
+windows-sign:
+  stage: sign
+  tags: ["windows-v2:2022"]
+  needs: ["build-library-windows", "build-telemetry-forwarder-windows"]
+  script:
+    - docker run --rm -v "$(Get-Location):c:\mnt" registry.ddbuild.io/windows-code-signer/ltsc2022:v0.3.3 c:\mnt\.gitlab\sign-stage.bat
+  artifacts:
+    paths:
+      - dist-signed-x64
+      - dist-signed-x86
+
+.new_e2e_template:
+  stage: e2e
+  image: registry.ddbuild.io/ci/test-infra-definitions/runner:$TEST_INFRA_DEFINITIONS_BUILDIMAGES
+  tags: ["arch:amd64"]
+  before_script:
+    # Setup AWS Credentials
+    - mkdir -p ~/.aws
+    - aws ssm get-parameter --region us-east-1 --name ci.auto_inject.agent-qa-profile --with-decryption --query "Parameter.Value" --out text >> ~/.aws/config
+    - export AWS_PROFILE=agent-qa-ci
+    # Now all `aws` commands target the agent-qa profile
+    - aws ssm get-parameter --region us-east-1 --name ci.auto_inject.ssh_public_key --with-decryption --query "Parameter.Value" --out text > $E2E_AWS_PUBLIC_KEY_PATH
+    - aws ssm get-parameter --region us-east-1 --name ci.auto_inject.ssh_private_key --with-decryption --query "Parameter.Value" --out text > $E2E_AWS_PRIVATE_KEY_PATH
+    # Use S3 backend to store stack status
+    - pulumi login "s3://dd-pulumi-state?region=us-east-1&awssdk=v2&profile=$AWS_PROFILE"
+    # Use GitLab token to clone datadog's repositories. We need to do this because the windows-drivers repository is private.
+    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ddbuild.io/DataDog/".insteadOf "https://github.com/DataDog/"
+  variables:
+    E2E_AWS_PUBLIC_KEY_PATH: /tmp/agent-qa-ssh-key.pub
+    E2E_AWS_PRIVATE_KEY_PATH: /tmp/agent-qa-ssh-key
+    E2E_KEY_PAIR_NAME: ci.auto_inject
+    KUBERNETES_MEMORY_REQUEST: 12Gi
+    KUBERNETES_MEMORY_LIMIT: 16Gi
+
+windows-stress-test:
+  extends: .new_e2e_template
+  tags: ["arch:amd64"]
+  needs: ["oci-internal-publish", "build-library-windows"]
+  timeout: 12h
+  rules:
+    - when: manual
+  allow_failure: true
+  script:
+    - cd ./e2e/windows/stress && go test -v -timeout "7h"
+  parallel:
+    matrix:
+      - HOST_TYPE: "ec2"
+        HOST_VERSION: "2019"
+      - HOST_TYPE: "ec2"
+        HOST_VERSION: "2022"
+      - HOST_TYPE: "ec2"
+        HOST_VERSION: "2025"

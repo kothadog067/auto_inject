@@ -7,29 +7,95 @@ if [ -z "${ARCH}" ]; then
   exit 1
 fi
 
-if [ "$OS" != "linux" ]; then
-  echo "Only linux packages are supported. Exiting"
-  exit 0
-fi
+verify_checksum() {
+  local file="$1"
+  local expected="$2"
+  local actual=$(shasum -a 256 "$file" | awk '{print $1}')
 
-export INJECT_VERSION=$(<../version)
+  if [ "$actual" != "$expected" ]; then
+    echo "ERROR: Checksum mismatch for $file"
+    echo "  Expected: $expected"
+    echo "  Got:      $actual"
+    exit 1
+  fi
+  echo "  ✓ $file"
+}
 
-export BASE_APM_PATH="/opt/datadog-packages/datadog-apm-inject/$INJECT_VERSION"
-export BINARY_INSTALL_PATH="$BASE_APM_PATH/inject"
-export UNIX_DOMAIN_SOCKET_PATH_DIR="$BINARY_INSTALL_PATH/run"
-# shellcheck disable=SC2034
-export UNIX_DOMAIN_SOCKET_PATH="$UNIX_DOMAIN_SOCKET_PATH_DIR/apm.socket"
-# shellcheck disable=SC2034
-export DOGSTATSD_SOCKET_PATH="$UNIX_DOMAIN_SOCKET_PATH_DIR/dsd.socket"
-./render_templates.sh
+linux_setup() {
+  export INJECT_VERSION=$(<../version)
 
-# Move all files to the sources location
-mkdir -p sources
-mkdir -p sources/inject
-mkdir -p sources/inject/run # Empty run dir, used for sockets
+  export BASE_APM_PATH="/opt/datadog-packages/datadog-apm-inject/$INJECT_VERSION"
+  export BINARY_INSTALL_PATH="$BASE_APM_PATH/inject"
+  export UNIX_DOMAIN_SOCKET_PATH_DIR="$BINARY_INSTALL_PATH/run"
+  # shellcheck disable=SC2034
+  export UNIX_DOMAIN_SOCKET_PATH="$UNIX_DOMAIN_SOCKET_PATH_DIR/apm.socket"
+  # shellcheck disable=SC2034
+  export DOGSTATSD_SOCKET_PATH="$UNIX_DOMAIN_SOCKET_PATH_DIR/dsd.socket"
+  ./render_templates.sh
 
-cp ../version sources/
-cp ../$ARCH/preload_go/auto_inject_runc sources/inject/auto_inject_runc
-cp ../$ARCH/preload_go/launcher.preload.so sources/inject/launcher.preload.so
-cp ../$ARCH/preload_go/process sources/inject/process
-cp generated/ld.so.preload sources/inject/ld.so.preload
+  # Move all files to the sources location
+  mkdir -p sources
+  mkdir -p sources/inject
+  mkdir -p sources/inject/run # Empty run dir, used for sockets
+
+  cp ../version sources/
+  cp ../$ARCH/preload_go/auto_inject_runc sources/inject/auto_inject_runc
+  cp ../$ARCH/preload_go/launcher.preload.so sources/inject/launcher.preload.so
+  cp ../$ARCH/preload_go/process sources/inject/process
+  cp generated/ld.so.preload sources/inject/ld.so.preload
+}
+
+windows_setup() {
+  if [ "$ARCH" != "amd64" ]; then
+    echo "Unsupported architecture: win-$ARCH"
+    exit 0
+  fi
+
+  mkdir -p sources/driver
+  mkdir -p sources/dlls
+  mkdir -p sources/bin
+
+  cp ../version sources/
+
+  # 64-bit DLL
+  cp ../dist-signed-x64/bin/ddinjector_x64.dll sources/dlls/ddinjector_x64.dll
+  cp ../dist-signed-x64/bin/manifest_64.bin sources/dlls/manifest_64.bin
+
+  # 32-bit DLL
+  cp ../dist-signed-x86/bin/ddinjector_x86.dll sources/dlls/ddinjector_x86.dll
+  cp ../dist-signed-x86/bin/manifest_32.bin sources/dlls/manifest_32.bin
+
+  cp ../dist-signed-x64/bin/telemetry_forwarder.exe sources/bin/telemetry_forwarder.exe
+  cp ../src/policies/windows/default-skiplist.yaml sources/default-skiplist.yaml
+
+  # Download and verify driver zip from S3
+  DRIVER_VERSION="0.4.1"
+  DRIVER_ZIP_URL="https://dd-windowsfilter.s3.us-east-1.amazonaws.com/builds/ddinjector-${DRIVER_VERSION}.zip"
+  EXPECTED_ZIP_SHA256="111a1d8f97533beae55c79a3f723413ed2eea3c3b733c8d5c7df3479e2f2bd9d"
+
+  curl -fsSL "${DRIVER_ZIP_URL}" -o ddinjector.zip
+  verify_checksum "ddinjector.zip" "$EXPECTED_ZIP_SHA256"
+
+  unzip ddinjector.zip -d zip-extract
+
+  mv zip-extract/ddinjector.cat sources/driver/ddinjector.cat
+  mv zip-extract/ddinjector.sys sources/driver/ddinjector.sys
+  mv zip-extract/ddinjector.inf sources/driver/ddinjector.inf
+  mv zip-extract/ddinjector-installer.exe sources/ddinjector-installer.exe
+
+  rm -rf zip-extract
+  rm ddinjector.zip
+}
+
+main() {
+  if [ "$OS" = "linux" ]; then
+    linux_setup
+  elif [ "$OS" = "windows" ]; then
+    windows_setup
+  else
+    echo "Unsupported OS. Exiting."
+    exit 0
+  fi
+}
+
+main

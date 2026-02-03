@@ -30,7 +30,7 @@
 #define TESTS_FIXTURES_DIR "./fixtures/"
 #endif
 
-void set_language(const language_operations *language, const char *language_version);
+void set_language(const language_operations *language);
 void set_sdk_version(const char *raw_version);
 void set_libc(const char *libc_version, bool is_glibc);
 void set_process_args(args_t args);
