@@ -1,4 +1,4 @@
-FROM public.ecr.aws/docker/library/alpine:latest
+FROM registry.ddbuild.io/images/mirror/busybox:1.37.0
 
 LABEL org.opencontainers.image.vendor="Datadog"
 
@@ -22,7 +22,7 @@ RUN ln -s /opt/datadog-packages/datadog-apm-inject/${LIBRARY_VERSION} /opt/datad
 # Used for system tests
 RUN echo "${LIBRARY_VERSION}" > /opt/datadog-packages/datadog-apm-inject/version
 
-FROM public.ecr.aws/docker/library/alpine:latest
+FROM registry.ddbuild.io/images/mirror/busybox:1.37.0
 
 ARG UID=10000
 RUN addgroup -g 10000 -S datadog && \
