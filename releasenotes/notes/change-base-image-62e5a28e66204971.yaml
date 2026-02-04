@@ -1,0 +1,5 @@
+---
+other:
+  - |
+    The base image used for Kubernetes has changed from Alpine to busybox to
+    trim dependencies, reduce size, and minimize surface for CVEs.
