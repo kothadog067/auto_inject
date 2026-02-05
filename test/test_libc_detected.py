@@ -5,13 +5,13 @@ from .common import parse_docker_base_image
 
 def ubuntu(ubuntu_version):
     return f"""
-FROM ubuntu:{ubuntu_version}
+FROM registry.ddbuild.io/images/mirror/ubuntu:{ubuntu_version}
 """
 
 
 def alpine(alpine_version):
     return f"""
-FROM alpine:{alpine_version}
+FROM registry.ddbuild.io/images/mirror/alpine:{alpine_version}
 """
 
 

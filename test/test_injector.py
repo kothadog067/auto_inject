@@ -308,7 +308,7 @@ def test_arguments_envs(build_base):
 
 
 def alpine_image_gcc(alpine_version):
-    return f"FROM alpine:{alpine_version}"
+    return f"FROM registry.ddbuild.io/images/mirror/alpine:{alpine_version}"
 
 
 @pytest.mark.parametrize(
@@ -336,7 +336,7 @@ def test_musl_disabled(build_library_image):
 
 def ubuntu_no_library_installed():
     return """
-FROM ubuntu:22.04
+FROM registry.ddbuild.io/images/mirror/ubuntu:22.04
 RUN apt-get update && apt-get install -y python3 default-jre
 """
 
@@ -419,7 +419,7 @@ def ubuntu_config_image():
 FROM dd-inject-print-env AS print-env
 {DOTNET_PRINT_ENV_BUILD}
 
-FROM ubuntu:22.04
+FROM registry.ddbuild.io/images/mirror/ubuntu:22.04
 RUN apt-get update && apt-get install -y curl
 
 {DOTNET_PRINT_ENV_COPY}
@@ -670,7 +670,7 @@ def test_memfd_file_written(build_library_image, cmd, expected):
 def output_injection_image():
     return f"""
     FROM dd-inject-print-env AS print-env
-    FROM ubuntu:22.04
+    FROM registry.ddbuild.io/images/mirror/ubuntu:22.04
     RUN apt-get update && apt-get install -y curl
     {DATADOG_INSTALLER_UBUNTU}
     {oci_package_language("apm-library-python-package", "latest")}
@@ -799,7 +799,7 @@ def test_injection_output_parsing(
 def ubuntu_requirements_image(requirements_json):
     """ """
     return f"""
-FROM ubuntu:22.04
+FROM registry.ddbuild.io/images/mirror/ubuntu:22.04
 {DATADOG_INSTALLER_UBUNTU}
 RUN apt-get update && apt-get install -y python3
 {oci_package_language("apm-library-python-package", "2.20.0")}

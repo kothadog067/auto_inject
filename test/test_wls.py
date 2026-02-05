@@ -38,7 +38,7 @@ def get_dockerfile_with_policy(policy_src):
         )
 
     return f"""
-FROM ubuntu:22.04
+FROM registry.ddbuild.io/images/mirror/ubuntu:22.04
 RUN apt-get update && apt-get install -y curl python3 wget
 {DATADOG_INSTALLER_UBUNTU}
 {oci_package_language("apm-library-python-package", python_library_version())}

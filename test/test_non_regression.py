@@ -5,7 +5,7 @@ from .common import parse_docker_base_image
 
 def aws_on_alpine(version):
     return f"""
-FROM frolvlad/alpine-glibc:{version}
+FROM registry.ddbuild.io/images/mirror/frolvlad/alpine-glibc:{version}
 
 RUN apk add curl unzip
 

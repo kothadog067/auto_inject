@@ -11,7 +11,7 @@ from .common import (
 
 def ubuntu_java_image(ubuntu_version):
     return f"""
-FROM ubuntu:{ubuntu_version}
+FROM registry.ddbuild.io/images/mirror/ubuntu:{ubuntu_version}
 RUN apt-get update && apt-get install -y curl default-jdk-headless
 RUN apt-get install -y maven
 
@@ -25,7 +25,7 @@ RUN javac Sample.java
 
 def injector_oci_java_migration(ubuntu_version):
     return f"""
-FROM ubuntu:{ubuntu_version}
+FROM registry.ddbuild.io/images/mirror/ubuntu:{ubuntu_version}
 RUN apt-get update && apt-get install -y default-jre
 {DATADOG_INSTALLER_UBUNTU}
 {oci_package_language("apm-library-java-package", "latest")}

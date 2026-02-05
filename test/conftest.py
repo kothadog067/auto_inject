@@ -191,7 +191,7 @@ RUN echo "/opt/datadog/apm/inject/launcher.preload.so" >> /etc/ld.so.preload
 def base_inject_image(build_inject_image):
     return build_inject_image(
         "inject-ubuntu24.04",
-        "FROM ubuntu:24.04\n",
+        "FROM registry.ddbuild.io/images/mirror/ubuntu:24.04\n",
     )
 
 
@@ -210,7 +210,7 @@ def test_agent_ensure_uds(_test_agent, base_inject_image):
 
 @pytest.fixture(scope="function")
 def base_image():
-    return "ubuntu:22.04"
+    return "registry.ddbuild.io/images/mirror/ubuntu:22.04"
 
 
 @pytest.fixture(scope="function")
@@ -231,7 +231,7 @@ FROM {base_image}
 
 @pytest.fixture(scope="function")
 def library_dockerfile():
-    return "FROM ubuntu:22.04\n"
+    return "FROM registry.ddbuild.io/images/mirror/ubuntu:22.04\n"
 
 
 @pytest.fixture(scope="function")
@@ -273,7 +273,7 @@ def pytest_runtest_makereport(item, call):
 @pytest.fixture(scope="session")
 def build_print_env(tmp_path_factory):
     dockerfile = """
-FROM ubuntu:22.04
+FROM registry.ddbuild.io/images/mirror/ubuntu:22.04
 RUN apt-get update && apt-get install -y build-essential
 WORKDIR /src
 COPY ./test/print_env.c .

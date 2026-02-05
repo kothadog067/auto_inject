@@ -13,7 +13,7 @@ def python_library_version():
 
 def ubuntu_python_image(ubuntu_version):
     return f"""
-FROM ubuntu:{ubuntu_version}
+FROM registry.ddbuild.io/images/mirror/ubuntu:{ubuntu_version}
 RUN apt-get update && apt-get install -y curl python3
 {DATADOG_INSTALLER_UBUNTU}
 {oci_package_language("apm-library-python-package", python_library_version())}
@@ -96,7 +96,7 @@ def test_library_traces(
 
 def ubuntu_multi_exec_image():
     return f"""
-FROM ubuntu:22.04
+FROM registry.ddbuild.io/images/mirror/ubuntu:22.04
 RUN apt-get update && apt-get install -y python3
 {DATADOG_INSTALLER_UBUNTU}
 {oci_package_language("apm-library-python-package", python_library_version())}
