@@ -12,7 +12,6 @@ Usage:
 
 import glob
 import os
-import sys
 
 import yaml
 
@@ -101,7 +100,6 @@ def generate_windows_template() -> dict:
 
 def generate_linux_job(test_file: str, arch: str, tag: str) -> dict:
     """Generate a single Linux integration test job."""
-    test_name = test_name_from_file(test_file)
     return {
         "extends": ".linux-integration-test-template",
         "tags": [tag],
@@ -113,7 +111,6 @@ def generate_linux_job(test_file: str, arch: str, tag: str) -> dict:
 
 def generate_windows_job(test_file: str, arch: str) -> dict:
     """Generate a single Windows integration test job."""
-    test_name = test_name_from_file(test_file)
     return {
         "extends": ".windows-integration-test-template",
         "variables": {
