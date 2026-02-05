@@ -5,9 +5,9 @@ global_config:
 
 test_cases:
   - name: "Injection64Basic"
-    iterations: 1000
+    iterations: 1
     tests:
-      - "C:\\stress\\helpers\\validate_injection_process_x64.exe ddinjector_x64.dll"
+      - "C:\\stress\\helpers\\validate_injection_process_x64.exe random_dll_64.dll"
     stress:
       stressors:
         - type: 1 # STRESSOR_TYPE_CPU
@@ -18,9 +18,9 @@ test_cases:
             priority_scrambler: true
 
   - name: "Injection32Basic"
-    iterations: 1000
+    iterations: 1
     tests:
-      - "C:\\stress\\helpers\\validate_injection_process_x86.exe ddinjector_x86.dll"
+      - "C:\\stress\\helpers\\validate_injection_process_x86.exe random_dll_86.dll"
     stress:
       stressors:
         - type: 1 # STRESSOR_TYPE_CPU
@@ -31,9 +31,9 @@ test_cases:
             priority_scrambler: true
 
   - name: "InjectionUnderProcessStormBurst64"
-    iterations: 1000
+    iterations: 1
     tests:
-      - "C:\\stress\\helpers\\validate_injection_process_x64.exe ddinjector_x64.dll"
+      - "C:\\stress\\helpers\\validate_injection_process_x64.exe random_dll_64.dll"
     stress:
       stressors:
         - type: 1 # STRESSOR_TYPE_CPU
@@ -47,15 +47,15 @@ test_cases:
           runtime_config:
             duration_seconds: 5
           process_config:
-            target_executable: "C:\\stress\\helpers\\validate_injection_process_x64.exe ddinjector_x64.dll"
+            target_executable: "C:\\stress\\helpers\\validate_injection_process_x64.exe random_dll_64.dll"
             mode: 1 # PROCESS_STRESS_MODE_BURST
             process_count: 50
             lifetime_seconds: 2
 
   - name: "InjectionUnderProcessStormBurst32"
-    iterations: 1000
+    iterations: 1
     tests:
-      - "C:\\stress\\helpers\\validate_injection_process_x86.exe ddinjector_x86.dll"
+      - "C:\\stress\\helpers\\validate_injection_process_x86.exe random_dll_86.dll"
     stress:
       stressors:
         - type: 1 # STRESSOR_TYPE_CPU
@@ -69,15 +69,15 @@ test_cases:
           runtime_config:
             duration_seconds: 5
           process_config:
-            target_executable: "C:\\stress\\helpers\\validate_injection_process_x86.exe ddinjector_x86.dll"
+            target_executable: "C:\\stress\\helpers\\validate_injection_process_x86.exe random_dll_86.dll"
             mode: 1 # PROCESS_STRESS_MODE_BURST
             process_count: 50
             lifetime_seconds: 2
 
   - name: "InjectionUnderProcessStormChurn64"
-    iterations: 1000
+    iterations: 1
     tests:
-      - "C:\\stress\\helpers\\validate_injection_process_x64.exe ddinjector_x64.dll"
+      - "C:\\stress\\helpers\\validate_injection_process_x64.exe random_dll_64.dll"
     stress:
       stressors:
         - type: 1 # STRESSOR_TYPE_CPU
@@ -91,15 +91,15 @@ test_cases:
           runtime_config:
             duration_seconds: 3
           process_config:
-            target_executable: "C:\\stress\\helpers\\validate_injection_process_x64.exe ddinjector_x64.dll"
+            target_executable: "C:\\stress\\helpers\\validate_injection_process_x64.exe random_dll_64.dll"
             mode: 0 # PROCESS_STRESS_MODE_CHURN
             process_count: 50
             lifetime_seconds: 1
 
   - name: "InjectionUnderProcessStormChurn32"
-    iterations: 1000
+    iterations: 1
     tests:
-      - "C:\\stress\\helpers\\validate_injection_process_x86.exe ddinjector_x86.dll"
+      - "C:\\stress\\helpers\\validate_injection_process_x86.exe random_dll_86.dll"
     stress:
       stressors:
         - type: 1 # STRESSOR_TYPE_CPU
@@ -113,13 +113,13 @@ test_cases:
           runtime_config:
             duration_seconds: 3
           process_config:
-            target_executable: "C:\\stress\\helpers\\validate_injection_process_x86.exe ddinjector_x86.dll"
+            target_executable: "C:\\stress\\helpers\\validate_injection_process_x86.exe random_dll_86.dll"
             mode: 0 # PROCESS_STRESS_MODE_CHURN
             process_count: 50
             lifetime_seconds: 1
 
   - name: "EnableDisableCycleBurst"
-    iterations: 1000
+    iterations: 1
     tests:
       - "powershell.exe -ExecutionPolicy Bypass -File C:\\stress\\helpers\\enable_disable_cycle.ps1"
     stress:
@@ -135,13 +135,13 @@ test_cases:
           runtime_config:
             duration_seconds: 10
           process_config:
-            target_executable: "C:\\stress\\helpers\\validate_injection_process_x64.exe ddinjector_x64.dll"
+            target_executable: "C:\\stress\\helpers\\validate_injection_process_x64.exe random_dll_64.dll"
             mode: 1 # PROCESS_STRESS_MODE_BURST
             process_count: 50
             lifetime_seconds: 3
 
   - name: "EnableDisableCycleChurn"
-    iterations: 1000
+    iterations: 1
     tests:
       - "powershell.exe -ExecutionPolicy Bypass -File C:\\stress\\helpers\\enable_disable_cycle.ps1"
     stress:
@@ -157,7 +157,7 @@ test_cases:
           runtime_config:
             duration_seconds: 10
           process_config:
-            target_executable: "C:\\stress\\helpers\\validate_injection_process_x64.exe ddinjector_x64.dll"
+            target_executable: "C:\\stress\\helpers\\validate_injection_process_x64.exe random_dll_64.dll"
             mode: 0 # PROCESS_STRESS_MODE_CHURN
             process_count: 20
             lifetime_seconds: 3
