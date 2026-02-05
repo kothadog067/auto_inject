@@ -37,7 +37,7 @@ PYTEST_TMP_DIR = --basetemp=$(shell pwd)/tmp
 endif
 
 integration_test:
-	pytest -vvs -n auto $(PYTEST_TMP_DIR) $(ARGS) --ignore=test/windows
+	pytest -vvs $(PYTEST_TMP_DIR) $(ARGS) --ignore=test/windows
 
 clean: build-container
 	$(DOCKER_RUN) make -C preload_go clean
