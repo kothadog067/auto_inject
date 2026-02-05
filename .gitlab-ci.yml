@@ -184,9 +184,10 @@ generate-test-jobs:
   image: $DOCKER_REGISTRY/docker:27.3.1
   tags: ["arch:amd64"]
   script:
-    - apt update 1> /dev/null && apt install -y python3 python3-pip 1> /dev/null
-    - pip install pyyaml
-    - python3 .gitlab/generate_test_jobs.py > generated-tests.yml
+    - apt update 1> /dev/null && apt install -y curl 1> /dev/null
+    - curl -LsSf https://astral.sh/uv/install.sh | sh
+    - source $HOME/.local/bin/env
+    - uv run --with pyyaml .gitlab/generate_test_jobs.py > generated-tests.yml
     - cat generated-tests.yml
   artifacts:
     paths:
