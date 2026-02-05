@@ -23,7 +23,7 @@ INJECTOR_SRC = $(filter-out $(INJECTOR_ENTRY), $(wildcard ./*.c ./lang/*/*.c ./l
 INJECTOR_OBJ = $(patsubst %.c,%.o,$(INJECTOR_SRC))
 
 # Include headers and source files for formatting
-FILES_TO_FORMAT = $(wildcard ./*.c ./*.h ./include/*/*.h ./lang/*/*.c ./lang/*/*.h ./linux/*.c ./linux/*/*.c ./linux/*.h ./linux/$(ARCH)/*.h ./windows/*.c ./windows/*.h ./windows/*/*/*.c ./windows/*/*/*.h ./test/*.h ./test/*.c)
+FILES_TO_FORMAT = $(wildcard ./*.c ./*.h ./include/*/*.h ./lang/*/*.c ./lang/*/*.h ./linux/*.c ./linux/*/*.c ./linux/*.h ./linux/$(ARCH)/*.h ./windows/*.c ./windows/*.h ./windows/*/*/*.c ./windows/*/*/*.h)
 
 # Injector configuration
 # Injector version (passed through CI, defaults to unknown)

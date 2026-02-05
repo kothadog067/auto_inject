@@ -218,7 +218,7 @@ plcs_evaluation_result jvm_doptions_evaluator(
   return PLCS_EVAL_RESULT_FALSE;  // if we reach here, no match was found
 }
 
-int jvm_populate_evaluators() {
+int jvm_populate_evaluators(void) {
   const args_t *args = process_get_args();
   jvm_parse_cmdline(args);
   wls_set_runtime_doptions("");

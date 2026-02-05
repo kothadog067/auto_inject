@@ -18,7 +18,7 @@ static bool is_iis_process(const char *exec_name) {
   return _stricmp(exec_name, "w3wp.exe") == 0 || _stricmp(exec_name, "iisexpress.exe") == 0;
 }
 
-static const char *get_dotnet_dll(args_t *args) {
+static const char *get_dotnet_dll(const args_t *args) {
   if (!args || args->argc < 2) {
     return NULL;
   }
@@ -41,7 +41,7 @@ static const char *get_dotnet_dll(args_t *args) {
   return path_basename(dll_arg);
 }
 
-static const char *get_application_pool(args_t *args) {
+static const char *get_application_pool(const args_t *args) {
   const char *exec_name = process_exe();
   if (!exec_name || exec_name[0] == '\0') {
     DD_LOG_DEBUG("Could not determine process executable name");
@@ -92,7 +92,7 @@ int dotnet_populate_evaluators(void) {
     wls_action_set_injection_default(PLCS_EVAL_RESULT_FALSE);
   }
 
-  args_t *args = process_get_args();
+  const args_t *args = process_get_args();
   if (!args) {
     DD_LOG_DEBUG("failed to get process arguments for .NET workload selection");
     return -1;

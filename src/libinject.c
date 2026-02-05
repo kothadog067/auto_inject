@@ -81,7 +81,7 @@ static void __attribute__((constructor)) init_datadog(void) {
 
   // safe to print logs
   DD_LOG_DEBUG("injector version: '%s'", INJECT_VERSION);
-  DD_LOG_DEBUG("A GO Process path: '%s'", PROCESS_PATH);
+  DD_LOG_DEBUG("A GO Process path: '%s'", go_processor_path());
 
   crashtracker_init();
 

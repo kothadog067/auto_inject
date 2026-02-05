@@ -7,9 +7,9 @@
 static bool is_initialized = false;
 static char runtime_id[37] = "00000000-0000-0000-0000-000000000000";
 
-void runtime_id_init(void) {
+bool runtime_id_init(void) {
   if (is_initialized == true) {
-    return;
+    return true;
   }
 
   DD_STAGE(RUNTIME_ID_INIT);
