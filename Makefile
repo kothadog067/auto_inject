@@ -97,6 +97,7 @@ install: build
 	mkdir -p $(INSTALL_DIR)/inject
 	cp preload_go/bin/process $(INSTALL_DIR)/inject/
 	cp preload_go/bin/auto_inject_runc $(INSTALL_DIR)/inject/
+	cp preload_go/bin/ssi-starter $(INSTALL_DIR)/inject/
 	cp src/launcher.preload.so $(INSTALL_DIR)/inject/
 	printf '%s' "$(INJECT_VERSION)" > $(INSTALL_DIR)/version
 	@echo "Installation complete: $(INSTALL_DIR)/inject"

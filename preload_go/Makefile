@@ -12,6 +12,7 @@ build: generate build-forwarder
 	mkdir -p bin
 	CGO_ENABLED=0 go build $(GO_BUILD_OPTIONS) -o bin/process ./cmd/process
 	CGO_ENABLED=0 go build $(GO_BUILD_OPTIONS) -o bin/auto_inject_runc ./cmd/auto_inject_runc
+	CGO_ENABLED=0 go build $(GO_BUILD_OPTIONS) -o bin/ssi-starter ./cmd/ssi-starter
 
 build-forwarder:
 	mkdir -p bin

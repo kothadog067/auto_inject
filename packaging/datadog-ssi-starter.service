@@ -1,0 +1,20 @@
+[Unit]
+Description=Datadog SSI Starter - Manages libinject in ld.so.preload
+Documentation=https://docs.datadoghq.com/
+After=network.target
+Before=shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/datadog-packages/datadog-apm-inject/stable/inject/ssi-starter install
+ExecStop=/opt/datadog-packages/datadog-apm-inject/stable/inject/ssi-starter uninstall
+RemainAfterExit=yes
+StandardOutput=journal
+StandardError=journal
+
+# Security hardening
+PrivateTmp=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -46,6 +46,8 @@ linux_setup() {
   cp -r "$INSTALL_DIR/" sources/
   mkdir -p sources/inject/run # Empty run dir, used for sockets
   cp generated/ld.so.preload sources/inject/ld.so.preload
+  mkdir -p sources/systemd
+  cp datadog-ssi-starter.service sources/systemd/datadog-ssi-starter.service
 }
 
 windows_setup() {
