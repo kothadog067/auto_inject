@@ -2,12 +2,13 @@
 """
 Generate GitLab CI jobs for running pytest tests in parallel.
 
-This script discovers test files and generates a GitLab CI YAML configuration
-with one job per test file per architecture. The output is intended to be used
-as a child pipeline triggered from the main .gitlab-ci.yml.
+This script discovers test files and generates two GitLab CI YAML configurations
+— one for Linux tests and one for Windows tests — each with one job per test file
+per architecture. The outputs are intended to be used as child pipelines triggered
+from the main .gitlab-ci.yml.
 
 Usage:
-    python3 .gitlab/generate_test_jobs.py > generated-tests.yml
+    python3 .gitlab/generate_test_jobs.py
 """
 
 import glob
@@ -118,20 +119,15 @@ def generate_windows_job(test_file: str, arch: str) -> dict:
     }
 
 
-def generate_pipeline() -> dict:
-    """Generate the complete child pipeline configuration."""
+def generate_linux_pipeline() -> dict:
+    """Generate the Linux child pipeline configuration."""
     linux_tests = discover_linux_tests()
-    windows_tests = discover_windows_tests()
 
     pipeline = {
         "stages": ["test"],
-        # Linux template
         ".linux-integration-test-template": generate_linux_template(),
-        # Windows template
-        ".windows-integration-test-template": generate_windows_template(),
     }
 
-    # Generate Linux jobs (2 architectures)
     linux_archs = [
         ("amd64", "docker-in-docker:amd64"),
         ("arm64", "docker-in-docker:arm64"),
@@ -143,7 +139,18 @@ def generate_pipeline() -> dict:
             job_name = f"integration-test-{test_name}-{arch}"
             pipeline[job_name] = generate_linux_job(test_file, arch, tag)
 
-    # Generate Windows jobs (2 architectures)
+    return pipeline
+
+
+def generate_windows_pipeline() -> dict:
+    """Generate the Windows child pipeline configuration."""
+    windows_tests = discover_windows_tests()
+
+    pipeline = {
+        "stages": ["test"],
+        ".windows-integration-test-template": generate_windows_template(),
+    }
+
     windows_archs = ["x64", "x86"]
 
     for test_file in windows_tests:
@@ -156,9 +163,16 @@ def generate_pipeline() -> dict:
 
 
 def main():
-    pipeline = generate_pipeline()
-    yaml_output = yaml.dump(pipeline, default_flow_style=False, sort_keys=False)
-    print(yaml_output)
+    linux_pipeline = generate_linux_pipeline()
+    windows_pipeline = generate_windows_pipeline()
+
+    with open("generated-linux-tests.yml", "w") as f:
+        yaml.dump(linux_pipeline, f, default_flow_style=False, sort_keys=False)
+
+    with open("generated-windows-tests.yml", "w") as f:
+        yaml.dump(windows_pipeline, f, default_flow_style=False, sort_keys=False)
+
+    print("Generated generated-linux-tests.yml and generated-windows-tests.yml")
 
 
 if __name__ == "__main__":

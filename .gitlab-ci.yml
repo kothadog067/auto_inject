@@ -185,25 +185,38 @@ generate-test-jobs:
   tags: ["arch:amd64"]
   script:
     - curl -LsSf https://astral.sh/uv/install.sh | UV_INSTALL_DIR=/usr/local/bin sh
-    - uv run --with pyyaml .gitlab/generate_test_jobs.py > generated-tests.yml
-    - cat generated-tests.yml
+    - uv run --with pyyaml .gitlab/generate_test_jobs.py
+    - cat generated-linux-tests.yml
+    - cat generated-windows-tests.yml
   artifacts:
     paths:
-      - generated-tests.yml
+      - generated-linux-tests.yml
+      - generated-windows-tests.yml
 
-# Trigger child pipeline with generated test jobs
-run-integration-tests:
+# Trigger Linux child pipeline
+run-linux-integration-tests:
   stage: build
   needs:
     - generate-test-jobs
     - build-library
+  trigger:
+    include:
+      - artifact: generated-linux-tests.yml
+        job: generate-test-jobs
+    strategy: depend
+
+# Trigger Windows child pipeline
+run-windows-integration-tests:
+  stage: build
+  needs:
+    - generate-test-jobs
     - build-windows-ci-image
     - build-library-windows
   variables:
     PARENT_PIPELINE_ID: $CI_PIPELINE_ID
   trigger:
     include:
-      - artifact: generated-tests.yml
+      - artifact: generated-windows-tests.yml
         job: generate-test-jobs
     strategy: depend
 
