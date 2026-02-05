@@ -70,15 +70,13 @@ def generate_windows_template() -> dict:
         # Download artifacts from parent pipeline
         "needs": [
             {
-                "project": "$CI_PROJECT_PATH",
+                "pipeline": "$PARENT_PIPELINE_ID",
                 "job": "build-library-windows: [x64]",
-                "ref": "$CI_COMMIT_SHA",
                 "artifacts": True,
             },
             {
-                "project": "$CI_PROJECT_PATH",
+                "pipeline": "$PARENT_PIPELINE_ID",
                 "job": "build-library-windows: [x86]",
-                "ref": "$CI_COMMIT_SHA",
                 "artifacts": True,
             },
         ],
