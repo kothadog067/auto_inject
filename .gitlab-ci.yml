@@ -275,6 +275,10 @@ windows-stress-test:
   allow_failure: true
   script:
     - cd ./e2e/windows/stress && go test -v -timeout "7h"
+  artifacts:
+    when: always
+    paths:
+      - e2e-output/
   parallel:
     matrix:
       - HOST_TYPE: "ec2"
