@@ -76,6 +76,10 @@ func (Java) Ignore(args []string, envs []string) IgnoreType {
 
 const datadogJavaAgent = "dd-java-agent.jar"
 
+// Versions greater than maxVersionSupported will be blocked unless DD_INJECT_FORCE is set to 1 or true.
+// Update this value when new Java versions are officially supported.
+const maxVersionSupported = 25
+
 // InstallationLocation returns the location where the tracer library is installed on the host file system
 func (j *Java) InstallationLocation() string {
 	if j.location == nil {
@@ -89,6 +93,31 @@ func (j *Java) InstallationLocation() string {
 }
 
 func (j *Java) LanguageSupport(pi inject.Process) ([]env.Var, error) {
+	// Block instrumentation for Java versions > maxVersionSupported unless DD_INJECT_FORCE is set to 1 or true
+	if pi.CmdlineLanguage.Version != nil {
+		maxVersion := version.Must(version.NewVersion(fmt.Sprintf("%d.0.0", maxVersionSupported)))
+		if pi.CmdlineLanguage.Version.GreaterThan(maxVersion) {
+			// Check if DD_INJECT_FORCE is set
+			forceEnabled := false
+			for _, env := range pi.Envs {
+				if env == "DD_INJECT_FORCE=1" || env == "DD_INJECT_FORCE=true" {
+					forceEnabled = true
+					break
+				}
+			}
+
+			if !forceEnabled {
+				return nil, SkipLanguageSupportError{
+					ReasonTag: fmt.Sprintf("java_%s", pi.CmdlineLanguage.Version.String()),
+					Reason:    fmt.Sprintf("Java version %s is greater than maximum supported version %d and is not supported. Set DD_INJECT_FORCE=1 to allow instrumentation of unsupported versions.", pi.CmdlineLanguage.Version.String(), maxVersionSupported),
+				}
+			}
+			j.Config.Logger.Info(
+				fmt.Sprintf("Java version %s exceeds maximum supported version %d, but instrumentation allowed via DD_INJECT_FORCE", pi.CmdlineLanguage.Version.String(), maxVersionSupported),
+			)
+		}
+	}
+
 	location := j.InstallationLocation()
 	jAgentPath := filepath.Join(location, datadogJavaAgent)
 	if _, err := os.Stat(jAgentPath); err != nil {

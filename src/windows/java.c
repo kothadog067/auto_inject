@@ -21,6 +21,10 @@
 #define ENV_MAX_SIZE 1024
 #define DD_JAVA_AGENT_JAR "dd-java-agent.jar"
 
+// Versions greater than the MAX_JAVA_VERSION_SUPPORTED will be blocked unless DD_INJECT_FORCE is set to 1 or true.
+// Update this value when new Java versions are officially supported.
+#define MAX_JAVA_VERSION_SUPPORTED 25
+
 typedef errno_t (*putenv_s_t)(const char *varname, const char *value_string);
 
 static version_tuple_t version = {.init = false};
@@ -86,6 +90,16 @@ static bool should_ignore_java_instrumentation(void) {
   return false;
 }
 
+// Check if DD_INJECT_FORCE environment variable is set to allow injection
+static bool is_inject_force_enabled(void) {
+  char inject_force[32] = {0};
+  DWORD len = GetEnvironmentVariableA("DD_INJECT_FORCE", inject_force, sizeof(inject_force));
+  if (len > 0 && len < sizeof(inject_force)) {
+    return strcmp(inject_force, "1") == 0 || strcmp(inject_force, "true") == 0;
+  }
+  return false;
+}
+
 bool instrument_java(void) {
   DD_LOG_INFO("Instrumenting Java");
 
@@ -109,9 +123,29 @@ bool instrument_java(void) {
     return false;
   }
 
+  // Block instrumentation for Java versions > MAX_JAVA_VERSION_SUPPORTED unless DD_INJECT_FORCE is set to 1 or true
+  const version_tuple_t *jvm_version = jvm_get_version();
+  if (jvm_version && jvm_version->init) {
+    semver_t max_version_supported = {MAX_JAVA_VERSION_SUPPORTED, 0, 0};
+    semver_t jvm_semver = jvm_version->semver;
+    if (semver_compare(&jvm_semver, &max_version_supported) > 0) {
+      if (!is_inject_force_enabled()) {
+        DD_LOG_ERROR(
+            "Java version %s is greater than maximum supported version %d and is not supported. "
+            "Set DD_INJECT_FORCE=1 to allow instrumentation of unsupported versions.",
+            jvm_version->string, MAX_JAVA_VERSION_SUPPORTED
+        );
+        return false;
+      }
+      DD_LOG_INFO(
+          "Java version %s exceeds maximum supported version %d, but instrumentation allowed via DD_INJECT_FORCE",
+          jvm_version->string, MAX_JAVA_VERSION_SUPPORTED
+      );
+    }
+  }
+
   // --enable-native-access flag is only added if Java version is >= 24.0.0
   bool should_add_native_access_flag = false;
-  const version_tuple_t *jvm_version = jvm_get_version();
   if (jvm_version && jvm_version->init) {
     semver_t java24 = {24, 0, 0};
     semver_t jvm_semver = jvm_version->semver;
