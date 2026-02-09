@@ -1,0 +1,4 @@
+---
+other:
+  - |
+    Specify the maximum supported Java version in the DD_JAVA_MAX_VERSION_SUPPORTED environment variable.
