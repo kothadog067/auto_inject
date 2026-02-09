@@ -15,14 +15,27 @@
 #include <dd/telemetry.h>
 #include <dd/version.h>
 
+#include "../envar.h"
+
 #define ENV_JAVA_TOOL_OPTIONS "JAVA_TOOL_OPTIONS"
 #define DATADOG_JAVA_AGENT "dd-java-agent.jar"
 #define ENVS_ARENA_SIZE 65536  // 64KiB
 #define JAVA_AGENT_OPT "-javaagent:"
 
-// Versions greater than MAX_JAVA_VERSION_SUPPORTED will be blocked unless DD_INJECT_FORCE is set to 1 or true.
-// Update this value when new Java versions are officially supported.
-#define MAX_JAVA_VERSION_SUPPORTED 25
+// Default maximum supported Java version. Can be overridden via DD_JAVA_MAX_VERSION_SUPPORTED env
+// var. Versions greater than MAX_JAVA_VERSION_SUPPORTED will be blocked unless DD_INJECT_FORCE is
+// set to 1 or true. Update this default value when new Java versions are officially supported.
+#define MAX_JAVA_VERSION_SUPPORTED_DEFAULT 25
+
+static unsigned int get_max_java_version_supported(void) {
+  static unsigned int max_version = 0;
+  if (max_version == 0) {
+    GET_ENVAR_UINT_OR_DEFAULT(
+        max_version, "DD_JAVA_MAX_VERSION_SUPPORTED", MAX_JAVA_VERSION_SUPPORTED_DEFAULT
+    );
+  }
+  return max_version;
+}
 
 // This should be available in all OpenJDK/OracleJDK derived jvms
 EXTERN_WEAK int JLI_Launch();
@@ -209,27 +222,28 @@ void jvm_inject() {
     goto jvm_inject_end;
   }
 
-  // Block instrumentation for Java versions > MAX_JAVA_VERSION_SUPPORTED unless DD_INJECT_FORCE is set to 1 or true
+  // Block instrumentation for Java versions > MAX_JAVA_VERSION_SUPPORTED unless DD_INJECT_FORCE is
+  // set to 1 or true
   const version_tuple_t *jvm_version = jvm_get_version();
   if (jvm_version && jvm_version->init) {
-    semver_t max_version_supported = {MAX_JAVA_VERSION_SUPPORTED, 0, 0};
-    semver_t jvm_semver = jvm_version->semver;
-    if (semver_compare(&jvm_semver, &max_version_supported) > 0) {
+    unsigned int max_version_supported_int = get_max_java_version_supported();
+    if (jvm_version->semver.major > max_version_supported_int) {
       const char *inject_force = getenv("DD_INJECT_FORCE");
       bool force_enabled = inject_force != NULL &&
                            (strcmp(inject_force, "1") == 0 || strcmp(inject_force, "true") == 0);
 
       if (!force_enabled) {
         DD_LOG_ERROR(
-            "Java version %s is greater than maximum supported version %d and is not supported."
+            "Java version %s is greater than maximum supported version %u and is not supported."
             "Set DD_INJECT_FORCE=1 to allow instrumentation of unsupported versions.",
-            jvm_version->string, MAX_JAVA_VERSION_SUPPORTED
+            jvm_version->string, max_version_supported_int
         );
         goto jvm_inject_end;
       }
       DD_LOG_INFO(
-          "Java version %s exceeds maximum supported version %d, but instrumentation allowed via DD_INJECT_FORCE",
-          jvm_version->string, MAX_JAVA_VERSION_SUPPORTED
+          "Java version %s exceeds maximum supported version %u, but instrumentation allowed via "
+          "DD_INJECT_FORCE",
+          jvm_version->string, max_version_supported_int
       );
     }
   }

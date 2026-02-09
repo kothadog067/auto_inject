@@ -33,9 +33,6 @@ RUN apt-get update && apt-get install -y default-jre
 
 
 def java_23_image():
-    """
-    Create a Docker image with Java 23 (eclipse-temurin:23-jdk-noble) for testing that the '--enable-native-access=ALL-UNNAMED' flag is not added.
-    """
     return f"""
 FROM eclipse-temurin:23-jdk-noble
 RUN apt-get update && apt-get install -y curl
@@ -49,9 +46,6 @@ RUN javac NoNativeAccessTest.java
 
 
 def java_25_image_with_native_access():
-    """
-    Create a Docker image with Java 25 (eclipse-temurin:25-jdk-noble) for testing native access warnings.
-    """
     return f"""
 FROM eclipse-temurin:25-jdk-noble
 RUN apt-get update && apt-get install -y curl
@@ -464,6 +458,144 @@ def test_java_23_no_native_access_flag_and_no_warning(
     # Check that the javaagent is present
     assert "-javaagent:" in combined_output or "dd-java-agent.jar" in combined_output, (
         f"Expected to find javaagent injection for Java 23, but it was not found. "
+        f"Stdout: {stdout[:1000]}. "
+        f"Stderr: {stderr[:1000]}"
+    )
+
+
+# Java Version Restriction Tests
+# These tests verify that Java version restrictions work correctly by setting DD_JAVA_MAX_VERSION_SUPPORTED=23
+# and testing with Java 23 (should allow) and Java 25 (should block)
+
+
+@pytest.mark.parametrize(
+    "library_dockerfile",
+    [java_23_image()],
+    ids=parse_docker_base_image,
+)
+def test_java_version_23_allowed_when_max_is_23(build_library_image, library_dockerfile):
+    """
+    Test that Java 23 is allowed when DD_JAVA_MAX_VERSION_SUPPORTED=23.
+    This tests the version blocking logic by setting max to 23 and verifying Java 23 is not blocked.
+    """
+    stdout, stderr = build_library_image.run(
+        [
+            "bash",
+            "-c",
+            "java -verbose:class || true",
+        ],
+        env={
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+            "DD_JAVA_MAX_VERSION_SUPPORTED": "23",
+        },
+    )
+
+    combined_output = stdout + "\n" + stderr
+
+    # Verify datadog classes are loaded (injection succeeded)
+    assert "datadog.trace" in stdout, (
+        f"Expected to find datadog.trace classes loaded for Java 23 when max=23, but they were not found. "
+        f"Stdout: {stdout[:1000]}. "
+        f"Stderr: {stderr[:1000]}"
+    )
+
+    # Verify no blocking error messages appear
+    blocking_error = "is greater than maximum supported version"
+    assert blocking_error not in combined_output, (
+        f"Expected NOT to find blocking error message '{blocking_error}' for Java 23 when max=23, but it was found. "
+        f"Stdout: {stdout[:1000]}. "
+        f"Stderr: {stderr[:1000]}"
+    )
+
+
+@pytest.mark.parametrize(
+    "library_dockerfile",
+    [java_25_image_with_native_access()],
+    ids=parse_docker_base_image,
+)
+def test_java_version_25_blocked_when_max_is_23(build_library_image, library_dockerfile):
+    """
+    Test that Java 25 is blocked when DD_JAVA_MAX_VERSION_SUPPORTED=23.
+    This tests the version blocking logic by setting max to 23 and verifying Java 25 is blocked.
+    """
+    stdout, stderr = build_library_image.run(
+        [
+            "bash",
+            "-c",
+            "java -verbose:class || true",
+        ],
+        env={
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+            "DD_JAVA_MAX_VERSION_SUPPORTED": "23",
+        },
+    )
+
+    combined_output = stdout + "\n" + stderr
+
+    # Verify blocking error message appears
+    blocking_error = "Java version"
+    assert blocking_error in combined_output, (
+        f"Expected to find blocking error message containing '{blocking_error}' for Java 25 when max=23, but it was not found. "
+        f"Stdout: {stdout[:1000]}. "
+        f"Stderr: {stderr[:1000]}"
+    )
+
+    assert "is greater than maximum supported version" in combined_output, (
+        f"Expected to find 'is greater than maximum supported version' in output for Java 25 when max=23, but it was not found. "
+        f"Stdout: {stdout[:1000]}. "
+        f"Stderr: {stderr[:1000]}"
+    )
+
+    # Verify datadog classes are NOT loaded (injection was blocked)
+    assert "datadog.trace" not in stdout, (
+        f"Expected datadog.trace classes to NOT be loaded for blocked Java 25 when max=23, but they were found. "
+        f"Stdout: {stdout[:1000]}. "
+        f"Stderr: {stderr[:1000]}"
+    )
+
+
+@pytest.mark.parametrize(
+    "library_dockerfile",
+    [java_25_image_with_native_access()],
+    ids=parse_docker_base_image,
+)
+def test_java_version_25_allowed_with_force_when_max_is_23(build_library_image, library_dockerfile):
+    """
+    Test that Java 25 is allowed when DD_JAVA_MAX_VERSION_SUPPORTED=23 and DD_INJECT_FORCE=1.
+    This tests that the force flag overrides version blocking.
+    """
+    stdout, stderr = build_library_image.run(
+        [
+            "bash",
+            "-c",
+            "java -verbose:class || true",
+        ],
+        env={
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+            "DD_JAVA_MAX_VERSION_SUPPORTED": "23",
+            "DD_INJECT_FORCE": "1",
+        },
+    )
+
+    combined_output = stdout + "\n" + stderr
+
+    # Verify datadog classes are loaded (injection succeeded with force flag)
+    assert "datadog.trace" in stdout, (
+        f"Expected to find datadog.trace classes loaded for Java 25 with DD_INJECT_FORCE=1 when max=23, but they were not found. "
+        f"Stdout: {stdout[:1000]}. "
+        f"Stderr: {stderr[:1000]}"
+    )
+
+    # Verify info message appears about force override
+    force_info = "exceeds maximum supported version"
+    assert force_info in combined_output, (
+        f"Expected to find info message containing '{force_info}' for Java 25 with DD_INJECT_FORCE=1 when max=23, but it was not found. "
+        f"Stdout: {stdout[:1000]}. "
+        f"Stderr: {stderr[:1000]}"
+    )
+
+    assert "DD_INJECT_FORCE" in combined_output, (
+        f"Expected to find 'DD_INJECT_FORCE' in output for Java 25 with force enabled when max=23, but it was not found. "
         f"Stdout: {stdout[:1000]}. "
         f"Stderr: {stderr[:1000]}"
     )
