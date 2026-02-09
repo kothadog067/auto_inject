@@ -473,7 +473,9 @@ def test_java_23_no_native_access_flag_and_no_warning(
     [java_23_image()],
     ids=parse_docker_base_image,
 )
-def test_java_version_23_allowed_when_max_is_23(build_library_image, library_dockerfile):
+def test_java_version_23_allowed_when_max_is_23(
+    build_library_image, library_dockerfile
+):
     """
     Test that Java 23 is allowed when DD_JAVA_MAX_VERSION_SUPPORTED=23.
     This tests the version blocking logic by setting max to 23 and verifying Java 23 is not blocked.
@@ -513,7 +515,9 @@ def test_java_version_23_allowed_when_max_is_23(build_library_image, library_doc
     [java_25_image_with_native_access()],
     ids=parse_docker_base_image,
 )
-def test_java_version_25_blocked_when_max_is_23(build_library_image, library_dockerfile):
+def test_java_version_25_blocked_when_max_is_23(
+    build_library_image, library_dockerfile
+):
     """
     Test that Java 25 is blocked when DD_JAVA_MAX_VERSION_SUPPORTED=23.
     This tests the version blocking logic by setting max to 23 and verifying Java 25 is blocked.
@@ -559,7 +563,9 @@ def test_java_version_25_blocked_when_max_is_23(build_library_image, library_doc
     [java_25_image_with_native_access()],
     ids=parse_docker_base_image,
 )
-def test_java_version_25_allowed_with_force_when_max_is_23(build_library_image, library_dockerfile):
+def test_java_version_25_allowed_with_force_when_max_is_23(
+    build_library_image, library_dockerfile
+):
     """
     Test that Java 25 is allowed when DD_JAVA_MAX_VERSION_SUPPORTED=23 and DD_INJECT_FORCE=1.
     This tests that the force flag overrides version blocking.
