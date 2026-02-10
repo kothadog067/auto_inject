@@ -80,9 +80,9 @@ const datadogJavaAgent = "dd-java-agent.jar"
 // Default maximum supported Java version. Can be overridden via DD_JAVA_MAX_VERSION_SUPPORTED env
 // var, or by setting DD_INJECT_FORCE to 1 or true.
 // Update this value when new Java versions are officially supported.
-const maxVersionSupported = 25
+const javaMaxVersionSupported = 25
 
-func getMaxVersionSupported(envs []string) int {
+func getJavaMaxVersionSupported(envs []string) int {
 	for _, env := range envs {
 		if strings.HasPrefix(env, "DD_JAVA_MAX_VERSION_SUPPORTED=") {
 			_, val, _ := strings.Cut(env, "=")
@@ -91,7 +91,7 @@ func getMaxVersionSupported(envs []string) int {
 			}
 		}
 	}
-	return maxVersionSupported
+	return javaMaxVersionSupported
 }
 
 // InstallationLocation returns the location where the tracer library is installed on the host file system
@@ -109,7 +109,7 @@ func (j *Java) InstallationLocation() string {
 func (j *Java) LanguageSupport(pi inject.Process) ([]env.Var, error) {
 	// Block instrumentation for unsupported Java versions unless DD_INJECT_FORCE is set to 1 or true
 	if pi.CmdlineLanguage.Version != nil {
-		maxVersion := getMaxVersionSupported(pi.Envs)
+		maxVersion := getJavaMaxVersionSupported(pi.Envs)
 		segments := pi.CmdlineLanguage.Version.Segments()
 		majorVersion := 0
 		if len(segments) > 0 {

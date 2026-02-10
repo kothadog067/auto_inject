@@ -27,13 +27,13 @@
 // Default maximum supported Java version. Can be overridden via DD_JAVA_MAX_VERSION_SUPPORTED env
 // var, or by setting DD_INJECT_FORCE to 1 or true.
 // Update this value when new Java versions are officially supported.
-#define MAX_JAVA_VERSION_SUPPORTED 25
+#define JAVA_MAX_VERSION_SUPPORTED 25
 
-static unsigned int get_max_java_version_supported(void) {
+static unsigned int get_java_max_version_supported(void) {
   static unsigned int max_version = 0;
   if (max_version == 0) {
     GET_ENVAR_UINT_OR_DEFAULT(
-        max_version, "DD_JAVA_MAX_VERSION_SUPPORTED", MAX_JAVA_VERSION_SUPPORTED
+        max_version, "DD_JAVA_MAX_VERSION_SUPPORTED", JAVA_MAX_VERSION_SUPPORTED
     );
   }
   return max_version;
@@ -131,8 +131,8 @@ bool instrument_java(void) {
   // set to 1 or true
   const version_tuple_t *jvm_version = jvm_get_version();
   if (jvm_version && jvm_version->init) {
-    unsigned int max_version_supported_int = get_max_java_version_supported();
-    if (jvm_version->semver.major > max_version_supported_int) {
+    unsigned int max_version = get_java_max_version_supported();
+    if (jvm_version->semver.major > max_version) {
       char inject_force[32] = {0};
       DWORD len = GetEnvironmentVariableA("DD_INJECT_FORCE", inject_force, sizeof(inject_force));
       bool force_enabled = len > 0 && len < sizeof(inject_force) &&
@@ -142,14 +142,14 @@ bool instrument_java(void) {
         DD_LOG_ERROR(
             "Java version %s is greater than maximum supported version %u and is not supported. "
             "Set DD_INJECT_FORCE=1 to allow instrumentation of unsupported versions.",
-            jvm_version->string, max_version_supported_int
+            jvm_version->string, max_version
         );
         return false;
       }
       DD_LOG_INFO(
           "Java version %s exceeds maximum supported version %u, but instrumentation allowed via "
           "DD_INJECT_FORCE",
-          jvm_version->string, max_version_supported_int
+          jvm_version->string, max_version
       );
     }
   }

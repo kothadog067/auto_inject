@@ -465,7 +465,7 @@ def test_java_23_no_native_access_flag_and_no_warning(
 
 # Java Version Restriction Tests
 # These tests verify that Java version restrictions work correctly by setting DD_JAVA_MAX_VERSION_SUPPORTED=23
-# and testing with Java 23 (should allow) and Java 25 (should block)
+# and DD_INJECT_FORCE=1 and by testing with Java 23 (should allow) and Java 25 (should block)
 
 
 @pytest.mark.parametrize(

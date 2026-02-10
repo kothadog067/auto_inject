@@ -599,7 +599,7 @@ func Test_JavaLanguageSupport(t *testing.T) {
 		{
 			name:            "max supported version allowed",
 			env:             []string{},
-			cmdlineLanguage: inject.CmdlineLanguage{Language: "jvm", Version: version.Must(version.NewVersion(fmt.Sprintf("%d.0.0", maxVersionSupported)))},
+			cmdlineLanguage: inject.CmdlineLanguage{Language: "jvm", Version: version.Must(version.NewVersion(fmt.Sprintf("%d.0.0", javaMaxVersionSupported)))},
 			out: []env.Var{
 				{Key: "JAVA_TOOL_OPTIONS", Value: agentOptWithFlag},
 			},
@@ -607,14 +607,14 @@ func Test_JavaLanguageSupport(t *testing.T) {
 		{
 			name:            "version above max blocked",
 			env:             []string{},
-			cmdlineLanguage: inject.CmdlineLanguage{Language: "jvm", Version: version.Must(version.NewVersion(fmt.Sprintf("%d.0.0", maxVersionSupported+1)))},
+			cmdlineLanguage: inject.CmdlineLanguage{Language: "jvm", Version: version.Must(version.NewVersion(fmt.Sprintf("%d.0.0", javaMaxVersionSupported+1)))},
 			out:             nil,
-			err:             fmt.Errorf("skip injection: Java version %d.0.0 is greater than maximum supported version %d and is not supported. Set DD_INJECT_FORCE=1 to allow instrumentation of unsupported versions.", maxVersionSupported+1, maxVersionSupported),
+			err:             fmt.Errorf("skip injection: Java version %d.0.0 is greater than maximum supported version %d and is not supported. Set DD_INJECT_FORCE=1 to allow instrumentation of unsupported versions.", javaMaxVersionSupported+1, javaMaxVersionSupported),
 		},
 		{
 			name:            "version above max allowed with DD_INJECT_FORCE",
 			env:             []string{"DD_INJECT_FORCE=1"},
-			cmdlineLanguage: inject.CmdlineLanguage{Language: "jvm", Version: version.Must(version.NewVersion(fmt.Sprintf("%d.0.0", maxVersionSupported+1)))},
+			cmdlineLanguage: inject.CmdlineLanguage{Language: "jvm", Version: version.Must(version.NewVersion(fmt.Sprintf("%d.0.0", javaMaxVersionSupported+1)))},
 			out: []env.Var{
 				{Key: "JAVA_TOOL_OPTIONS", Value: agentOptWithFlag},
 			},
@@ -622,7 +622,7 @@ func Test_JavaLanguageSupport(t *testing.T) {
 		{
 			name:            "version above max allowed with DD_INJECT_FORCE=true",
 			env:             []string{"DD_INJECT_FORCE=true"},
-			cmdlineLanguage: inject.CmdlineLanguage{Language: "jvm", Version: version.Must(version.NewVersion(fmt.Sprintf("%d.0.0", maxVersionSupported+1)))},
+			cmdlineLanguage: inject.CmdlineLanguage{Language: "jvm", Version: version.Must(version.NewVersion(fmt.Sprintf("%d.0.0", javaMaxVersionSupported+1)))},
 			out: []env.Var{
 				{Key: "JAVA_TOOL_OPTIONS", Value: agentOptWithFlag},
 			},
