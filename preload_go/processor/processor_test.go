@@ -628,6 +628,13 @@ func Test_JavaLanguageSupport(t *testing.T) {
 			},
 		},
 		{
+			name:            "DD_JAVA_MAX_VERSION_SUPPORTED=23 blocks Java 25",
+			env:             []string{"DD_JAVA_MAX_VERSION_SUPPORTED=23"},
+			cmdlineLanguage: inject.CmdlineLanguage{Language: "jvm", Version: version.Must(version.NewVersion("25.0.0"))},
+			out:             nil,
+			err:             fmt.Errorf("skip injection: Java version 25.0.0 is greater than maximum supported version 23 and is not supported. Set DD_INJECT_FORCE=1 to allow instrumentation of unsupported versions."),
+		},
+		{
 			name: "existing OnError option ins JAVA_TOOL_OPTIONS",
 			env: []string{
 				"JAVA_TOOL_OPTIONS=-XX:OnError=/custom/handler.sh",

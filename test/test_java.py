@@ -473,8 +473,13 @@ def test_java_23_no_native_access_flag_and_no_warning(
     [java_23_image()],
     ids=parse_docker_base_image,
 )
+@pytest.mark.parametrize(
+    "new_injection_mode",
+    [True, False],
+    ids=["new_injection_mode", "old_injection_mode"],
+)
 def test_java_version_23_allowed_when_max_is_23(
-    build_library_image, library_dockerfile
+    build_library_image, library_dockerfile, new_injection_mode
 ):
     """
     Test that Java 23 is allowed when DD_JAVA_MAX_VERSION_SUPPORTED=23.
@@ -489,19 +494,20 @@ def test_java_version_23_allowed_when_max_is_23(
         env={
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
             "DD_JAVA_MAX_VERSION_SUPPORTED": "23",
+            "DD_NEW_INJECTION_MODE": "1" if new_injection_mode else "0",
         },
     )
 
     combined_output = stdout + "\n" + stderr
 
-    # Verify datadog classes are loaded (injection succeeded)
+    # Verify classes are loaded (injection succeeded)
     assert "datadog.trace" in stdout, (
         f"Expected to find datadog.trace classes loaded for Java 23 when max=23, but they were not found. "
         f"Stdout: {stdout[:1000]}. "
         f"Stderr: {stderr[:1000]}"
     )
 
-    # Verify no blocking error messages appear
+    # Verify no blocking error message appears
     blocking_error = "is greater than maximum supported version"
     assert blocking_error not in combined_output, (
         f"Expected NOT to find blocking error message '{blocking_error}' for Java 23 when max=23, but it was found. "
@@ -515,8 +521,13 @@ def test_java_version_23_allowed_when_max_is_23(
     [java_25_image_with_native_access()],
     ids=parse_docker_base_image,
 )
+@pytest.mark.parametrize(
+    "new_injection_mode",
+    [True, False],
+    ids=["new_injection_mode", "old_injection_mode"],
+)
 def test_java_version_25_blocked_when_max_is_23(
-    build_library_image, library_dockerfile
+    build_library_image, library_dockerfile, new_injection_mode
 ):
     """
     Test that Java 25 is blocked when DD_JAVA_MAX_VERSION_SUPPORTED=23.
@@ -531,26 +542,21 @@ def test_java_version_25_blocked_when_max_is_23(
         env={
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
             "DD_JAVA_MAX_VERSION_SUPPORTED": "23",
+            "DD_NEW_INJECTION_MODE": "1" if new_injection_mode else "0",
         },
     )
 
     combined_output = stdout + "\n" + stderr
 
     # Verify blocking error message appears
-    blocking_error = "Java version"
+    blocking_error = "is greater than maximum supported version"
     assert blocking_error in combined_output, (
-        f"Expected to find blocking error message containing '{blocking_error}' for Java 25 when max=23, but it was not found. "
+        f"Expected to find blocking error message '{blocking_error}' for Java 25 when max=23, but it was found. "
         f"Stdout: {stdout[:1000]}. "
         f"Stderr: {stderr[:1000]}"
     )
 
-    assert "is greater than maximum supported version" in combined_output, (
-        f"Expected to find 'is greater than maximum supported version' in output for Java 25 when max=23, but it was not found. "
-        f"Stdout: {stdout[:1000]}. "
-        f"Stderr: {stderr[:1000]}"
-    )
-
-    # Verify datadog classes are NOT loaded (injection was blocked)
+    # Verify classes are NOT loaded (injection blocked)
     assert "datadog.trace" not in stdout, (
         f"Expected datadog.trace classes to NOT be loaded for blocked Java 25 when max=23, but they were found. "
         f"Stdout: {stdout[:1000]}. "
@@ -563,8 +569,13 @@ def test_java_version_25_blocked_when_max_is_23(
     [java_25_image_with_native_access()],
     ids=parse_docker_base_image,
 )
+@pytest.mark.parametrize(
+    "new_injection_mode",
+    [True, False],
+    ids=["new_injection_mode", "old_injection_mode"],
+)
 def test_java_version_25_allowed_with_force_when_max_is_23(
-    build_library_image, library_dockerfile
+    build_library_image, library_dockerfile, new_injection_mode
 ):
     """
     Test that Java 25 is allowed when DD_JAVA_MAX_VERSION_SUPPORTED=23 and DD_INJECT_FORCE=1.
@@ -580,6 +591,7 @@ def test_java_version_25_allowed_with_force_when_max_is_23(
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
             "DD_JAVA_MAX_VERSION_SUPPORTED": "23",
             "DD_INJECT_FORCE": "1",
+            "DD_NEW_INJECTION_MODE": "1" if new_injection_mode else "0",
         },
     )
 
@@ -592,7 +604,7 @@ def test_java_version_25_allowed_with_force_when_max_is_23(
         f"Stderr: {stderr[:1000]}"
     )
 
-    # Verify info message appears about force override
+    # Verify info message and flag appear about force override
     force_info = "exceeds maximum supported version"
     assert force_info in combined_output, (
         f"Expected to find info message containing '{force_info}' for Java 25 with DD_INJECT_FORCE=1 when max=23, but it was not found. "

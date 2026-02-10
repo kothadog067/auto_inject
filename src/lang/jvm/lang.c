@@ -23,15 +23,15 @@
 #define JAVA_AGENT_OPT "-javaagent:"
 
 // Default maximum supported Java version. Can be overridden via DD_JAVA_MAX_VERSION_SUPPORTED env
-// var. Versions greater than MAX_JAVA_VERSION_SUPPORTED will be blocked unless DD_INJECT_FORCE is
-// set to 1 or true. Update this default value when new Java versions are officially supported.
-#define MAX_JAVA_VERSION_SUPPORTED_DEFAULT 25
+// var, or by setting DD_INJECT_FORCE to 1 or true.
+// Update this value when new Java versions are officially supported.
+#define MAX_JAVA_VERSION_SUPPORTED 25
 
 static unsigned int get_max_java_version_supported(void) {
   static unsigned int max_version = 0;
   if (max_version == 0) {
     GET_ENVAR_UINT_OR_DEFAULT(
-        max_version, "DD_JAVA_MAX_VERSION_SUPPORTED", MAX_JAVA_VERSION_SUPPORTED_DEFAULT
+        max_version, "DD_JAVA_MAX_VERSION_SUPPORTED", MAX_JAVA_VERSION_SUPPORTED
     );
   }
   return max_version;
@@ -222,7 +222,7 @@ void jvm_inject() {
     goto jvm_inject_end;
   }
 
-  // Block instrumentation for Java versions > MAX_JAVA_VERSION_SUPPORTED unless DD_INJECT_FORCE is
+  // Block instrumentation for unsupported Java versions unless DD_INJECT_FORCE is
   // set to 1 or true
   const version_tuple_t *jvm_version = jvm_get_version();
   if (jvm_version && jvm_version->init) {

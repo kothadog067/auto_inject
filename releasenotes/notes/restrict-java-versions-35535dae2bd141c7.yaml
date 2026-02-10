@@ -1,4 +1,4 @@
 ---
 other:
   - |
-    Specify the maximum supported Java version in the DD_JAVA_MAX_VERSION_SUPPORTED environment variable.
+    Specify the maximum supported Java version for injection. This can be overridden with DD_JAVA_MAX_VERSION_SUPPORTED environment variable or by setting DD_INJECT_FORCE to 1 or true.
