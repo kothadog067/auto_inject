@@ -9,7 +9,7 @@ from .common import (
 
 def ubuntu_ruby_image(ubuntu_version):
     return f"""
-FROM ubuntu:{ubuntu_version}
+FROM registry.ddbuild.io/images/mirror/ubuntu:{ubuntu_version}
 RUN apt-get update && apt-get install -y curl ruby
 {DATADOG_INSTALLER_UBUNTU}
 {oci_package_language("apm-library-ruby-package", "latest")}

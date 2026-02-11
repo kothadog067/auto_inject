@@ -6,7 +6,7 @@ from .docker import docker_build
 @pytest.fixture(scope="session")
 def build_crash_tester_musl(tmp_path_factory):
     dockerfile = """
-FROM alpine:3.22
+FROM registry.ddbuild.io/images/mirror/alpine:3.22.1
 WORKDIR /src
 RUN apk add build-base patchelf
 COPY ./test/crash_tester/ ./crash_tester/
@@ -31,7 +31,7 @@ RUN cd init_no_reap && make
 @pytest.fixture(scope="session")
 def build_crash_tester_glibc(tmp_path_factory):
     dockerfile = """
-FROM ubuntu:22.04
+FROM registry.ddbuild.io/images/mirror/ubuntu:22.04
 WORKDIR /src
 RUN apt-get update && apt-get install -y build-essential
 COPY ./test/crash_tester/ ./crash_tester/
