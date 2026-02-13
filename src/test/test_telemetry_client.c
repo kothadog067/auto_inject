@@ -101,7 +101,7 @@ UTEST_F(telemetry_client, counter) {
         "        \"tracer_version\": \"" INJECT_VERSION
         "\",\n"
         "        \"language_name\": \"native\",\n"
-        "        \"language_version\": \"" STRINGIFY(__STDC_VERSION__
+        "        \"language_version\": \"" TOSTRING(__STDC_VERSION__
         ) "\"\n"
           "    },\n"
           "    \"host\": {\n"
@@ -177,7 +177,7 @@ UTEST_F(telemetry_client, distribution) {
         "        \"tracer_version\": \"" INJECT_VERSION
         "\",\n"
         "        \"language_name\": \"native\",\n"
-        "        \"language_version\": \"" STRINGIFY(__STDC_VERSION__
+        "        \"language_version\": \"" TOSTRING(__STDC_VERSION__
         ) "\"\n"
           "    },\n"
           "    \"host\": {\n"
@@ -307,7 +307,7 @@ UTEST_F(telemetry_client, multi) {
         "        \"tracer_version\": \"" INJECT_VERSION
         "\",\n"
         "        \"language_name\": \"native\",\n"
-        "        \"language_version\": \"" STRINGIFY(__STDC_VERSION__
+        "        \"language_version\": \"" TOSTRING(__STDC_VERSION__
         ) "\"\n"
           "    },\n"
           "    \"host\": {\n"
@@ -388,7 +388,7 @@ UTEST_F(telemetry_client, metadata) {
         "        \"tracer_version\": \"" INJECT_VERSION
         "\",\n"
         "        \"language_name\": \"native\",\n"
-        "        \"language_version\": \"" STRINGIFY(__STDC_VERSION__
+        "        \"language_version\": \"" TOSTRING(__STDC_VERSION__
         ) "\"\n"
           "    },\n"
           "    \"host\": {\n"

@@ -91,9 +91,9 @@ target_compile_features(dd-inject.obj
 target_compile_definitions(dd-inject.obj
   PRIVATE
     LOG_SYSLOG_IDENT="dd_inject"
-    INJECT_VERSION="${INJECT_VERSION}"
   PUBLIC
     CURL_STATICLIB
+    INJECT_VERSION="${INJECT_VERSION}"
 )
 
 target_sources(dd-inject.obj

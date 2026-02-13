@@ -247,7 +247,7 @@ bool telemetry_client_send_metric_multi(
       "        \"tracer_version\": \"" INJECT_VERSION
       "\",\n"
       "        \"language_name\": \"native\",\n"
-      "        \"language_version\": \"" STRINGIFY(__STDC_VERSION__
+      "        \"language_version\": \"" TOSTRING(__STDC_VERSION__
       ) "\"\n"
         "    },\n"
         "    \"host\": {\n"
