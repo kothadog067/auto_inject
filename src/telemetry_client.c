@@ -227,12 +227,6 @@ bool telemetry_client_send_metric_multi(
     telemetry_client_t *client,
     dd_telemetry_client_metric *metrics[]
 ) {
-  // NOTE(@dmehala): These fields are *required* for telemetry. If any of the `language_*` functions
-  // return an empty C-string, we fall back to "unknown" to ensure valid values. NOTE(@dmehala): the
-  const char *lang_name = !str_empty(language_name()) ? language_name() : "unknown";
-  const char *lang_version = !str_empty(language_version()) ? language_version() : "unknown";
-  const char *sdk_version = !str_empty(language_sdk_version()) ? language_sdk_version() : "unknown";
-
   char content[TELEMETRY_BODY_BUF_SIZE];
   time_t current_time = time(NULL);
   int content_len = mjson_snprintf(
@@ -249,25 +243,27 @@ bool telemetry_client_send_metric_multi(
       "        \"series\": %M\n"
       "    },\n"
       "    \"application\": {\n"
-      "        \"service_name\": \"unknown\",\n"
-      "        \"tracer_version\": %Q,\n"
-      "        \"language_name\": %Q,\n"
-      "        \"language_version\": %Q\n"
-      "    },\n"
-      "    \"host\": {\n"
-      "        \"hostname\": %Q,\n"
-      "        \"architecture\": %Q,\n"
-      "        \"kernel_name\": %Q,\n"
-      "        \"kernel_release\": %Q,\n"
-      "        \"kernel_version\": %Q,\n"
-      "        \"os\": %Q,\n"
-      "        \"os_version\": %Q\n"
-      "    }\n"
-      "}\n",
+      "        \"service_name\": \"injector\",\n"
+      "        \"tracer_version\": \"" INJECT_VERSION
+      "\",\n"
+      "        \"language_name\": \"native\",\n"
+      "        \"language_version\": \"" STRINGIFY(__STDC_VERSION__
+      ) "\"\n"
+        "    },\n"
+        "    \"host\": {\n"
+        "        \"hostname\": %Q,\n"
+        "        \"architecture\": %Q,\n"
+        "        \"kernel_name\": %Q,\n"
+        "        \"kernel_release\": %Q,\n"
+        "        \"kernel_version\": %Q,\n"
+        "        \"os\": %Q,\n"
+        "        \"os_version\": %Q\n"
+        "    }\n"
+        "}\n",
       get_runtime_id(), mjson_timestamp_printer, current_time, mjson_metrics_printer,
-      MJSON_CTX(client, metrics), sdk_version, lang_name, lang_version, platform_hostname(),
-      platform_architecture_str(), platform_kernel_name(), platform_kernel_release(),
-      platform_kernel_version(), platform_os_name(), platform_os_version()
+      MJSON_CTX(client, metrics), platform_hostname(), platform_architecture_str(),
+      platform_kernel_name(), platform_kernel_release(), platform_kernel_version(),
+      platform_os_name(), platform_os_version()
   );
 
   dd_http_client_request request = {

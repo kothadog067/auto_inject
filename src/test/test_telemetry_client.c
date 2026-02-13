@@ -97,22 +97,24 @@ UTEST_F(telemetry_client, counter) {
         "        ]\n"
         "    },\n"
         "    \"application\": {\n"
-        "        \"service_name\": \"unknown\",\n"
-        "        \"tracer_version\": \"unknown\",\n"
-        "        \"language_name\": \"unknown\",\n"
-        "        \"language_version\": \"unknown\"\n"
-        "    },\n"
-        "    \"host\": {\n"
-        "        \"hostname\": \"%s\",\n"
-        "        \"architecture\": \"%s\",\n"
-        "        \"kernel_name\": \"%s\",\n"
-        "        \"kernel_release\": \"%s\",\n"
-        "        \"kernel_version\": \"%s\",\n"
-        "        \"os\": \"" TEST_OS_NAME
+        "        \"service_name\": \"injector\",\n"
+        "        \"tracer_version\": \"" INJECT_VERSION
         "\",\n"
-        "        \"os_version\": \"%s\"\n"
-        "    }\n"
-        "}\n";
+        "        \"language_name\": \"native\",\n"
+        "        \"language_version\": \"" STRINGIFY(__STDC_VERSION__
+        ) "\"\n"
+          "    },\n"
+          "    \"host\": {\n"
+          "        \"hostname\": \"%s\",\n"
+          "        \"architecture\": \"%s\",\n"
+          "        \"kernel_name\": \"%s\",\n"
+          "        \"kernel_release\": \"%s\",\n"
+          "        \"kernel_version\": \"%s\",\n"
+          "        \"os\": \"" TEST_OS_NAME
+          "\",\n"
+          "        \"os_version\": \"%s\"\n"
+          "    }\n"
+          "}\n";
 
   EXPECT_STRMATCH(expected_format, http_server_get_last_request());
   http_client_release(client.http_client);
@@ -171,22 +173,24 @@ UTEST_F(telemetry_client, distribution) {
         "        ]\n"
         "    },\n"
         "    \"application\": {\n"
-        "        \"service_name\": \"unknown\",\n"
-        "        \"tracer_version\": \"unknown\",\n"
-        "        \"language_name\": \"unknown\",\n"
-        "        \"language_version\": \"unknown\"\n"
-        "    },\n"
-        "    \"host\": {\n"
-        "        \"hostname\": \"%s\",\n"
-        "        \"architecture\": \"%s\",\n"
-        "        \"kernel_name\": \"%s\",\n"
-        "        \"kernel_release\": \"%s\",\n"
-        "        \"kernel_version\": \"%s\",\n"
-        "        \"os\": \"" TEST_OS_NAME
+        "        \"service_name\": \"injector\",\n"
+        "        \"tracer_version\": \"" INJECT_VERSION
         "\",\n"
-        "        \"os_version\": \"%s\"\n"
-        "    }\n"
-        "}\n";
+        "        \"language_name\": \"native\",\n"
+        "        \"language_version\": \"" STRINGIFY(__STDC_VERSION__
+        ) "\"\n"
+          "    },\n"
+          "    \"host\": {\n"
+          "        \"hostname\": \"%s\",\n"
+          "        \"architecture\": \"%s\",\n"
+          "        \"kernel_name\": \"%s\",\n"
+          "        \"kernel_release\": \"%s\",\n"
+          "        \"kernel_version\": \"%s\",\n"
+          "        \"os\": \"" TEST_OS_NAME
+          "\",\n"
+          "        \"os_version\": \"%s\"\n"
+          "    }\n"
+          "}\n";
 
   EXPECT_STRMATCH(expected_format, http_server_get_last_request());
   http_client_release(client.http_client);
@@ -299,22 +303,24 @@ UTEST_F(telemetry_client, multi) {
         "        ]\n"
         "    },\n"
         "    \"application\": {\n"
-        "        \"service_name\": \"unknown\",\n"
-        "        \"tracer_version\": \"unknown\",\n"
-        "        \"language_name\": \"unknown\",\n"
-        "        \"language_version\": \"unknown\"\n"
-        "    },\n"
-        "    \"host\": {\n"
-        "        \"hostname\": \"%s\",\n"
-        "        \"architecture\": \"%s\",\n"
-        "        \"kernel_name\": \"%s\",\n"
-        "        \"kernel_release\": \"%s\",\n"
-        "        \"kernel_version\": \"%s\",\n"
-        "        \"os\": \"" TEST_OS_NAME
+        "        \"service_name\": \"injector\",\n"
+        "        \"tracer_version\": \"" INJECT_VERSION
         "\",\n"
-        "        \"os_version\": \"%s\"\n"
-        "    }\n"
-        "}\n";
+        "        \"language_name\": \"native\",\n"
+        "        \"language_version\": \"" STRINGIFY(__STDC_VERSION__
+        ) "\"\n"
+          "    },\n"
+          "    \"host\": {\n"
+          "        \"hostname\": \"%s\",\n"
+          "        \"architecture\": \"%s\",\n"
+          "        \"kernel_name\": \"%s\",\n"
+          "        \"kernel_release\": \"%s\",\n"
+          "        \"kernel_version\": \"%s\",\n"
+          "        \"os\": \"" TEST_OS_NAME
+          "\",\n"
+          "        \"os_version\": \"%s\"\n"
+          "    }\n"
+          "}\n";
 
   EXPECT_STRMATCH(expected_format, http_server_get_last_request());
   http_client_release(client.http_client);
@@ -378,22 +384,24 @@ UTEST_F(telemetry_client, metadata) {
         "        ]\n"
         "    },\n"
         "    \"application\": {\n"
-        "        \"service_name\": \"unknown\",\n"
-        "        \"tracer_version\": \"1.2.3-foobar\",\n"
-        "        \"language_name\": \"python\",\n"
-        "        \"language_version\": \"3.10.0\"\n"
-        "    },\n"
-        "    \"host\": {\n"
-        "        \"hostname\": \"%s\",\n"
-        "        \"architecture\": \"%s\",\n"
-        "        \"kernel_name\": \"%s\",\n"
-        "        \"kernel_release\": \"%s\",\n"
-        "        \"kernel_version\": \"%s\",\n"
-        "        \"os\": \"" TEST_OS_NAME
+        "        \"service_name\": \"injector\",\n"
+        "        \"tracer_version\": \"" INJECT_VERSION
         "\",\n"
-        "        \"os_version\": \"%s\"\n"
-        "    }\n"
-        "}\n";
+        "        \"language_name\": \"native\",\n"
+        "        \"language_version\": \"" STRINGIFY(__STDC_VERSION__
+        ) "\"\n"
+          "    },\n"
+          "    \"host\": {\n"
+          "        \"hostname\": \"%s\",\n"
+          "        \"architecture\": \"%s\",\n"
+          "        \"kernel_name\": \"%s\",\n"
+          "        \"kernel_release\": \"%s\",\n"
+          "        \"kernel_version\": \"%s\",\n"
+          "        \"os\": \"" TEST_OS_NAME
+          "\",\n"
+          "        \"os_version\": \"%s\"\n"
+          "    }\n"
+          "}\n";
 
   EXPECT_STRMATCH(expected_format, http_server_get_last_request());
   http_client_release(client.http_client);
