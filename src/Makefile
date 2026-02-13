@@ -17,13 +17,13 @@ SO_FILENAME := $(OUT_DIR)/launcher.preload.so
 INJECTOR_ENTRY = ./libinject.c
 
 # The Injector source files used in the build
-INJECTOR_SRC = $(filter-out $(INJECTOR_ENTRY), $(wildcard ./*.c ./lang/*/*.c ./linux/*.c ./linux/$(ARCH)/*.c))
+INJECTOR_SRC = $(filter-out $(INJECTOR_ENTRY), $(wildcard ./*.c ./lang/*/*.c ./linux/apps/*/*.c ./linux/*.c ./linux/$(ARCH)/*.c))
 
 # The object files generated from the Injector source files (*.c to *.o)
 INJECTOR_OBJ = $(patsubst %.c,%.o,$(INJECTOR_SRC))
 
 # Include headers and source files for formatting
-FILES_TO_FORMAT = $(wildcard ./*.c ./*.h ./include/*/*.h ./lang/*/*.c ./lang/*/*.h ./linux/*.c ./linux/*/*.c ./linux/*.h ./linux/$(ARCH)/*.h ./windows/*.c ./windows/*.h ./windows/*/*/*.c ./windows/*/*/*.h)
+FILES_TO_FORMAT = $(filter-out %/workload_selection_hardcoded.h,$(wildcard ./*.c ./*.h ./include/*/*.h ./lang/*/*.c ./lang/*/*.h ./linux/apps/*/*.c ./linux/apps/*/*.h ./linux/*.c ./linux/*/*.c ./linux/*.h ./linux/$(ARCH)/*.h ./windows/*.c ./windows/*.h ./windows/*/*/*.c ./windows/*/*/*.h))
 
 # Injector configuration
 # Injector version (passed through CI, defaults to unknown)
@@ -173,10 +173,10 @@ test: build $(filter-out %_windows.c, $(wildcard test/*.c test/utils/*.c test/mo
 		$(LDFLAGS) $(ASAN_LDFLAGS) $(TEST_LDFLAGS) \
 		$(C_BUILD_OPTIONS) \
 		-DTESTS=1 "-DTESTS_TEMP_DIR=\"$(TESTS_TEMP_DIR)\"" "-DTESTS_FIXTURES_DIR=\"$(TESTS_FIXTURES_DIR)\""
-	@echo "[i] Executing tests with ASan..."
-	@ASAN_OPTIONS=abort_on_error=1:symbolize=1:detect_leaks=1 $(TEST_BIN)
-	@echo "[i] Tests completed."
 	@echo "[i] Test binary created at: $(TEST_BIN)"
+	@echo "[i] Executing tests with ASan..."
+	@ASAN_OPTIONS=abort_on_error=1:symbolize=1:detect_leaks=1:suppressions=test/asan_suppressions.txt $(TEST_BIN)
+	@echo "[i] Tests completed."
 
 
 # List the available tests in the test binary

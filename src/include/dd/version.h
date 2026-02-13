@@ -93,6 +93,46 @@ static inline size_t get_next_ver(char **char_ptr) {
   return res;
 }
 
+/**
+ * @brief Parses a semantic version string into its components.
+ *
+ * handles partial versions and suffixes gracefully:
+ *
+ * Accepted formats:
+ * - "X"     -> {major: X, minor: 0, patch: 0}  (e.g., "8" -> {8,0,0})
+ * - "X.Y"   -> {major: X, minor: Y, patch: 0}  (e.g., "1.4" -> {1,4,0})
+ * - "X.Y.Z" -> {major: X, minor: Y, patch: Z}  (e.g., "1.2.3" -> {1,2,3})
+ *
+ * Suffix handling:
+ * - The function stops parsing at the first non-numeric character after a version component
+ * - Suffixes and metadata are ignored (e.g., "1.2.3-beta" -> {1,2,3})
+ * - Common separators like spaces, newlines, or dashes terminate parsing gracefully
+ *
+ * Zero versions:
+ * - Zero is a valid version component (e.g., "0.9.0" -> {0,9,0})
+ * - "0" alone is valid (e.g., "0" -> {0,0,0})
+ *
+ * Examples:
+ * - "1.25.3"         -> {1,25,3}  ✓ returns true
+ * - "2.0"            -> {2,0,0}   ✓ returns true
+ * - "8"              -> {8,0,0}   ✓ returns true
+ * - "1.2.3-beta"     -> {1,2,3}   ✓ returns true (stops at '-')
+ * - "1.2.3\nUsage:"  -> {1,2,3}   ✓ returns true (stops at '\n')
+ * - "0.9.0"          -> {0,9,0}   ✓ returns true (zero is valid)
+ * - ""               -> {0,0,0}   ✗ returns false (empty string)
+ * - "invalid"        -> {0,0,0}   ✗ returns false (no numeric start)
+ * - NULL             -> {0,0,0}   ✗ returns false (null input)
+ * - "1.abc"          -> {1,_,0}   ✗ returns false (partial: major is set)
+ * - "1.2.abc"        -> {1,2,_}   ✗ returns false (partial: major and minor are set)
+ *
+ * @note On failure, `out` may be left in a partial state if parsing fails
+ *       after the major version (e.g., "1.abc" leaves major=1). Callers
+ *       should only use `out` when this function returns true.
+ *
+ * @param str The version string to parse (must be null-terminated)
+ * @param out Output parameter for the parsed version (initialized to {0,0,0} on entry)
+ * @return true if at least the major version was successfully parsed, false otherwise
+ */
 static inline bool semver_from_string(const char *str, semver_t *out) {
   if (!out) {
     return false;

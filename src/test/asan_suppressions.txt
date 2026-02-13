@@ -1,0 +1,5 @@
+# ASAN suppressions for the auto_inject project
+# This file lists functions that should be excluded from ASAN checks
+
+# Suppress out-of-bounds checks in memmem wrapper when searching near end of mapped memory
+interceptor_via_fun:out_of_bounds_memmem

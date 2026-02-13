@@ -13,8 +13,8 @@ typedef struct language_operations {
 
   int (*update_workload_selection)(void);
 
-  const char *codename;  // Static string containing the language name: "jvm",
-                         // "php", "nodejs", "dotnet", "python"
+  const char *codename;  // Static string identifying the runtime: "jvm",
+                         // "php", "nodejs", "dotnet", "python", "ruby", "nginx"
 } language_operations;
 
 void language_init(void);

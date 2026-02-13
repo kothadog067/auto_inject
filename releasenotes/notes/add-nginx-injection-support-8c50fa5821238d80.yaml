@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    Add nginx injection support with automatic version detection across
+    different architectures (x86 and ARM) and Docker base images.

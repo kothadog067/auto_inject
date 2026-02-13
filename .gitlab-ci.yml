@@ -178,7 +178,7 @@ requirements_json_test:
   rules:
     - when: never
 
-integration-test:
+.pytest_template:
   image: $DOCKER_REGISTRY/docker:27.3.1
   stage: build
   parallel:
@@ -193,11 +193,24 @@ integration-test:
     # https://datadoghq.atlassian.net/wiki/spaces/K8S/pages/2874901299/How+to+use+Micro+VMs#GBI-DinD
     DOCKER_LOOPBACK_SIZE: 80G
     DOCKER_LOOPBACK_PATH: ""
-  script:
+    PYTEST_ARGS: ""
+  before_script:
     - apt update 1> /dev/null && apt install -y python3 python3-pip python3-venv 1> /dev/null
     - python3 -m venv venv && source venv/bin/activate
     - python3 -m pip install -r requirements.txt 1> /dev/null
-    - ARGS=test make integration_test
+  script:
+    - pytest -v $PYTEST_ARGS
+
+integration-test:
+  extends: .pytest_template
+  variables:
+    PYTEST_ARGS: "test --ignore=test/windows"
+
+nginx-version-smoke-test:
+  extends: .pytest_template
+  variables:
+    DOCKER_LOOPBACK_SIZE: 20G
+    PYTEST_ARGS: "-m container_smoke test/test_nginx.py"
 
 windows-integration-test:
   needs: [build-windows-ci-image, build-library-windows]
