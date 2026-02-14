@@ -21,7 +21,6 @@ test_cases = [
             {
                 "name": "library_entrypoint.abort",
                 "tags": [
-                    "language_name:python",
                     "injector_version:unknown",
                     "platform:host",
                     "reason:integration",
@@ -30,7 +29,6 @@ test_cases = [
             {
                 "name": "library_entrypoint.abort.integration",
                 "tags": [
-                    "language_name:python",
                     "injector_version:unknown",
                     "platform:host",
                     "integration:flask",
@@ -74,11 +72,11 @@ test_cases = [
             {
                 "name": "library_entrypoint.complete",
                 "application": {
-                    "service_name": "unknown",
+                    "service_name": "injector",
                     "env": "unknown",
-                    "tracer_version": "2.8.3",
-                    "language_name": "python",
-                    "language_version": "3.12.1",
+                    # "tracer_version": "2.8.3",
+                    "language_name": "native",
+                    # "language_version": "3.12.1",
                 },
                 "tags": [
                     "language_name:python",

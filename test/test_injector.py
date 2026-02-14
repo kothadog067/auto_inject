@@ -492,7 +492,6 @@ def _ignore_envs(e):
                 metric(
                     "inject.success",
                     tags=[
-                        "service_name:injector",
                         "injector_version:unknown",
                         "platform:host",
                     ],
@@ -512,7 +511,6 @@ def _ignore_envs(e):
                 metric(
                     "inject.success",
                     tags=[
-                        "service_name:injector",
                         "injector_version:unknown",
                         "platform:host",
                     ],
@@ -547,7 +545,6 @@ def _ignore_envs(e):
                     "inject.language_detection",
                     tags=[
                         "agent_detected_language:ruby",
-                        "service_name:injector",
                         "platform:k8s",
                         "agent_language_detection_injection_enabled:true",
                     ],
@@ -570,7 +567,6 @@ def _ignore_envs(e):
                     "inject.language_detection",
                     tags=[
                         "agent_detected_language:jvm",  # N.B. this includes name re-mapping
-                        "service_name:injector",
                         "platform:k8s",
                         "agent_language_detection_injection_enabled:false",
                     ],
@@ -593,7 +589,6 @@ def _ignore_envs(e):
                     "inject.language_detection",
                     tags=[
                         "agent_detected_language:nodejs",  # N.B. this includes name re-mapping
-                        "service_name:injector",
                         "platform:k8s",
                         "agent_language_detection_injection_enabled:true",
                     ],
@@ -862,7 +857,6 @@ def test_library_requirements_invalid_json(
             metric(
                 "inject.success",
                 tags=[
-                    "service_name:injector",
                     "injector_version:unknown",
                     "platform:host",
                 ],
@@ -1122,7 +1116,6 @@ def test_library_requirements_valid_json_skips_injection(
                 metric(
                     "inject.success",
                     tags=[
-                        "service_name:injector",
                         "injector_version:unknown",
                         "platform:host",
                         "injection_forced:true",
@@ -1147,7 +1140,6 @@ def test_library_requirements_valid_json_skips_injection(
                 metric(
                     "inject.skip",
                     tags=[
-                        "service_name:injector",
                         "injector_version:unknown",
                         "platform:host",
                         "reason:" + reason,
@@ -1437,7 +1429,6 @@ def test_library_requirements_valid_json_allows_injection(
             metric(
                 "inject.success",
                 tags=[
-                    "service_name:injector",
                     "injector_version:unknown",
                     "platform:host",
                 ],
