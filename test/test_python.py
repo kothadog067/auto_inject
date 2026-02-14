@@ -115,9 +115,7 @@ RUN ln -s /usr/bin/python3 /usr/bin/python
 @pytest.mark.parametrize(
     "exec", ["python", "python3", "python", "python3.10", "/usr/bin/python3"]
 )
-def test_diff_execs(
-    build_library_image, library_dockerfile, exec, test_agent, new_injection_mode
-):
+def test_diff_execs(build_library_image, library_dockerfile, exec, new_injection_mode):
     stdout, stderr = build_library_image.run(
         ["bash", "-c", f"{exec} -c 'import ddtrace; print(ddtrace)'"],
         env={
@@ -127,10 +125,7 @@ def test_diff_execs(
         },
     )
 
-    telemetry_req = test_agent.wait_for_telemetry_event("generate-metrics")
     assert "<module 'ddtrace'" in stdout
-
-    assert telemetry_req["application"]["tracer_version"] == python_library_version()
 
     if new_injection_mode:
         assert "setting envs using new injection mode" in stderr

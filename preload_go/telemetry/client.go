@@ -23,6 +23,7 @@ import (
 	"github.com/datadog/preload_go/telemetry/internal/osinfo"
 	"github.com/datadog/preload_go/telemetry/message"
 	"github.com/datadog/preload_go/telemetry/series"
+	"github.com/datadog/preload_go/version"
 )
 
 type Series = message.Series
@@ -145,11 +146,11 @@ func (c *bufferedClient) newRequest(requestType message.RequestType, ti Meta, pa
 		RuntimeID:   ti.RuntimeID,
 		SeqID:       seqID,
 		Application: message.Application{
-			ServiceName:     unknownValue, // The service name must be set to be valid, but is set to unknown due to PII.
+			ServiceName:     "injector",   // The service name must be set to be valid, but is set to unknown due to PII.
 			Env:             unknownValue, // The env must be set to be valid, but is set to unknown due to PII.
-			TracerVersion:   ti.TracerVersion,
-			LanguageName:    ti.Language,
-			LanguageVersion: ti.LanguageVersion,
+			TracerVersion:   version.InjectorVersion,
+			LanguageName:    "go",
+			LanguageVersion: unknownValue,
 		},
 		Host: message.Host{
 			Hostname:     hostname,

@@ -162,7 +162,6 @@ def test_php5_is_not_injected(
             {
                 "name": "inject.skip",
                 "tags": [
-                    "language_name:php",
                     "reason:unsupported_php5",
                 ],
             },
@@ -217,9 +216,6 @@ def test_php7_is_injected(
         [
             {
                 "name": "inject.success",
-                "tags": [
-                    "language_name:php",
-                ],
             },
         ]
     )
@@ -272,21 +268,12 @@ def test_php8_is_injected(
         [
             {
                 "name": "inject.success",
-                "tags": [
-                    "language_name:php",
-                ],
             },
             {
                 "name": "library_entrypoint.start",
-                "tags": [
-                    "language_name:php",
-                ],
             },
             {
                 "name": "library_entrypoint.complete",
-                "tags": [
-                    "language_name:php",
-                ],
             },
         ]
     )
@@ -333,9 +320,6 @@ def test_php_apache(
         [
             {
                 "name": "inject.success",
-                "tags": [
-                    "language_name:php",
-                ],
             },
         ]
     )
