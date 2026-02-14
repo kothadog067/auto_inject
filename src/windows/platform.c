@@ -33,7 +33,7 @@ static void get_windows_os_info(void) {
   typedef NTSTATUS(WINAPI * RtlGetVersionPtr)(LPOSVERSIONINFOEXW lpVersionInformation);
 
   RtlGetVersionPtr RtlGetVersion =
-      (RtlGetVersionPtr)GetProcAddress(GetModuleHandleA("ntdll"), "RtlGetVersion");
+      (RtlGetVersionPtr)(void *)GetProcAddress(GetModuleHandleA("ntdll"), "RtlGetVersion");
 
   if (RtlGetVersion == NULL) {
     platform.os_name = "";
@@ -172,20 +172,24 @@ semver_t platform_libc_version_semver(void) {
 }
 
 const char *platform_architecture_str(void) {
-#if defined(__x86_64__) || defined(_M_X64)
-  return "x86_64";
-#elif defined(__aarch64__) || defined(_M_ARM64)
+#if defined(__aarch64__) || defined(_M_ARM64)
   return "aarch64";
+#elif defined(__x86_64__) || defined(_M_X64)
+  return "x86_64";
+#elif defined(__i386__) || defined(_M_IX86)
+  return "x86";
 #else
 #error "Unsupported architecture: compilation aborted"
 #endif
 }
 
 platform_architecture_type platform_architecture(void) {
-#if defined(__x86_64__) || defined(_M_X64)
-  return ARCH_X86_64;
-#elif defined(__aarch64__) || defined(_M_ARM64)
+#if defined(__aarch64__) || defined(_M_ARM64)
   return ARCH_AARCH64
+#elif defined(__x86_64__) || defined(_M_X64)
+  return ARCH_X86_64;
+#elif defined(__i386__) || defined(_M_IX86)
+  return ARCH_X86;
 #else
 #error "Unsupported architecture: compilation aborted"
 #endif

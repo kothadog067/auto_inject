@@ -35,11 +35,12 @@ inline const char *platform_libc_flavor_str(platform_libc_flavor flavor) {
  * @brief defines an enum value for the different supported architectures.
  *
  * currently supported architectures are:
+ * - x86 (ARCH_X86)
  * - x86_64 (ARCH_X86_64)
  * - aarch64 (ARCH_AARCH64)
  * - unknown (ARCH_UNKNOWN)
  */
-typedef enum { ARCH_X86_64, ARCH_AARCH64, ARCH_UNKNOWN } platform_architecture_type;
+typedef enum { ARCH_X86, ARCH_X86_64, ARCH_AARCH64, ARCH_UNKNOWN } platform_architecture_type;
 
 /**
  * @brief defines an enum value for the different supported operating systems.
