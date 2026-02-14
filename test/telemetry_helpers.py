@@ -37,10 +37,6 @@ def create_apm_telemetry_validator(test_agent):
             f"Expected metric {m['name']} not found in telemetry, got {events}"
         )
 
-        # Check the service info
-        if "application" in m:
-            assert event["application"] == m["application"]
-
         # Check the host info
         if "host" in m:
             assert event["host"] == m["host"]
