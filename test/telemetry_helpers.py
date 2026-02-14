@@ -64,10 +64,6 @@ def create_apm_telemetry_validator(test_agent):
 
         # Check the tags
         for t in m.get("tags", []):
-            if t.startswith("language_name:"):
-                assert event["application"]["language_name"] == t.split(":")[1]
-                continue
-
             assert t in tags, (
                 f"Expected tag '{t}' not found in telemetry, got tags {tags}"
             )

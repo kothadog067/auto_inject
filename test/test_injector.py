@@ -373,7 +373,7 @@ def test_no_installation(build_library_image, library_dockerfile, test):
 
     event = _get_logged_telemetry_event(stderr)
     assert event is not None
-    assert event["application"]["language_name"] == lang_tag, event["application"]
+    assert event["application"]["service_name"] == "injector", event["application"]
     assert event["payload"]["series"][0]["metric"] == "inject.skip"
     assert event["payload"]["series"][0]["tags"] == [
         "reason:library_not_installed",
@@ -492,7 +492,7 @@ def _ignore_envs(e):
                 metric(
                     "inject.success",
                     tags=[
-                        "language_name:dotnet",
+                        "service_name:injector",
                         "injector_version:unknown",
                         "platform:host",
                     ],
@@ -512,7 +512,7 @@ def _ignore_envs(e):
                 metric(
                     "inject.success",
                     tags=[
-                        "language_name:ruby",
+                        "service_name:injector",
                         "injector_version:unknown",
                         "platform:host",
                     ],
@@ -547,7 +547,7 @@ def _ignore_envs(e):
                     "inject.language_detection",
                     tags=[
                         "agent_detected_language:ruby",
-                        "language_name:ruby",
+                        "service_name:injector",
                         "platform:k8s",
                         "agent_language_detection_injection_enabled:true",
                     ],
@@ -570,7 +570,7 @@ def _ignore_envs(e):
                     "inject.language_detection",
                     tags=[
                         "agent_detected_language:jvm",  # N.B. this includes name re-mapping
-                        "language_name:ruby",
+                        "service_name:injector",
                         "platform:k8s",
                         "agent_language_detection_injection_enabled:false",
                     ],
@@ -593,7 +593,7 @@ def _ignore_envs(e):
                     "inject.language_detection",
                     tags=[
                         "agent_detected_language:nodejs",  # N.B. this includes name re-mapping
-                        "language_name:ruby",
+                        "service_name:injector",
                         "platform:k8s",
                         "agent_language_detection_injection_enabled:true",
                     ],
@@ -862,7 +862,7 @@ def test_library_requirements_invalid_json(
             metric(
                 "inject.success",
                 tags=[
-                    "language_name:python",
+                    "service_name:injector",
                     "injector_version:unknown",
                     "platform:host",
                 ],
@@ -1122,7 +1122,7 @@ def test_library_requirements_valid_json_skips_injection(
                 metric(
                     "inject.success",
                     tags=[
-                        "language_name:python",
+                        "service_name:injector",
                         "injector_version:unknown",
                         "platform:host",
                         "injection_forced:true",
@@ -1147,7 +1147,7 @@ def test_library_requirements_valid_json_skips_injection(
                 metric(
                     "inject.skip",
                     tags=[
-                        "language_name:python",
+                        "service_name:injector",
                         "injector_version:unknown",
                         "platform:host",
                         "reason:" + reason,
@@ -1437,7 +1437,7 @@ def test_library_requirements_valid_json_allows_injection(
             metric(
                 "inject.success",
                 tags=[
-                    "language_name:python",
+                    "service_name:injector",
                     "injector_version:unknown",
                     "platform:host",
                 ],
