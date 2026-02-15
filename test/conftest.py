@@ -115,6 +115,8 @@ def build_inject(tmp_path_factory, platform):
 COPY ./tools /auto_inject/tools
 COPY ./src /auto_inject/src
 COPY ./preload_go /auto_inject/preload_go
+RUN find /auto_inject/src -name '*.o' -delete && \
+    rm -rf /auto_inject/preload_go/bin/*
 COPY ./Makefile* /auto_inject/
 WORKDIR /auto_inject
 ENV INSTALL_PATH=/opt/datadog/apm

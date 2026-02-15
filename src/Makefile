@@ -191,6 +191,7 @@ list-tests: $(TEST_BIN)
 
 fmt:
 	@echo "[i] Formatting source files..."
+	@echo "$(FILES_TO_FORMAT)"
 	@clang-format -i $(FILES_TO_FORMAT)
 
 fmt-check:

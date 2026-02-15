@@ -2,7 +2,7 @@ from pathlib import Path
 import glob
 import os
 
-if os.environ["DD_INJECTION_ENABLED"] != "tracer":
+if os.environ.get("DD_INJECTION_ENABLED") != "tracer":
     print("missing-env")
     exit()
 
