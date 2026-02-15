@@ -79,7 +79,6 @@ test_cases = [
                     # "language_version": "3.12.1",
                 },
                 "tags": [
-                    "language_name:python",
                     "injector_version:unknown",
                     "platform:host",
                     "runtime_name:cpython",
