@@ -19,9 +19,7 @@ ssize_t _getrandom(void *buf, size_t buflen, unsigned int flags) {
 }
 
 ssize_t _urandom(uint8_t *buf, size_t buflen) {
-  int fd;
-
-  fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
+  int fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
   if (fd == -1) {
     return -1;
   }
@@ -29,7 +27,9 @@ ssize_t _urandom(uint8_t *buf, size_t buflen) {
   // Although read() may return fewer bytes than requested, /dev/urandom guarantees that reads of
   // up to 256 bytes will always return the full amount.
   // See https://man7.org/linux/man-pages/man4/urandom.4.html
-  return read(fd, buf, buflen);
+  ssize_t res = read(fd, buf, buflen);
+  close(fd);
+  return res;
 }
 
 bool dd_random_bytes(uint8_t *buffer, size_t len) {
