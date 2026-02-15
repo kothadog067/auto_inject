@@ -12,27 +12,6 @@
       }
     },
     {
-      "hidden": true,
-      "name": "clang-xwin-x86_64",
-      "toolchainFile": "${sourceDir}/cmake/toolchain-x86_64-pc-windows-msvc.cmake",
-      "cacheVariables": {
-        "XWIN_ROOT": "$env{XWIN_ROOT}",
-        "TOOLCHAIN_ROOT": "$env{TOOLCHAIN_ROOT}/bin"
-      }
-    },
-    {
-      "name": "clang-xwin",
-      "inherits": "clang-xwin-x86_64",
-      "environment": {
-        "ADDITIONAL_C_FLAGS": "-Wnonportable-system-include-path"
-      }
-    },
-    {
-      "name": "windows",
-      "displayName": "Windows",
-      "inherits": "msvc-base"
-    },
-    {
       "name": "msvc-ci",
       "displayName": "Configure MSVC Toolchain in CI context",
       "inherits": "msvc-base",
@@ -71,6 +50,64 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
         "DD_INJECT_BUILD_TEST": "OFF"
+      }
+    },
+    {
+      "hidden": true,
+      "name": "clang-base",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang-cl",
+        "CMAKE_CXX_COMPILER": "clang-cl",
+        "CMAKE_C_FLAGS": "$env{ADDITIONAL_C_FLAGS} -Wno-nonportable-system-include-path"
+      }
+    },
+    {
+      "name": "clang-coverage",
+      "inherits": "clang-base",
+      "displayName": "Configure Clang Toolchain for coverage",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_EXE_LINKER_FLAGS": "-fprofile-arcs",
+        "CMAKE_MODULE_LINKER_FLAGS": "-fprofile-arcs",
+        "CMAKE_SHARED_LINKER_FLAGS": "-fprofile-arcs",
+        "CMAKE_STATIC_LINKER_FLAGS": "-fprofile-arcs"
+      },
+      "environment": {
+        "ADDITIONAL_C_FLAGS": "/clang:-fprofile-arcs /clang:-ftest-coverage /clang:-fprofile-instr-generate /clang:-fcoverage-mapping"
+      }
+    },
+    {
+      "hidden": true,
+      "name": "clang-xwin-base",
+      "toolchainFile": "${sourceDir}/cmake/toolchain-x86_64-pc-windows-msvc.cmake",
+      "cacheVariables": {
+        "ARCH": "$env{ARCH}",
+        "XWIN_ROOT": "$env{XWIN_ROOT}",
+        "TOOLCHAIN_ROOT": "$env{TOOLCHAIN_ROOT}/bin",
+        "CMAKE_C_FLAGS": "$env{ADDITIONAL_C_FLAGS} -Wnonportable-system-include-path"
+      }
+    },
+    {
+      "name": "clang-xwin-x86_64",
+      "inherits": "clang-xwin-base",
+      "environment": {
+        "ARCH": "x86_64"
+      }
+    },
+    {
+      "name": "clang-xwin-coverage",
+      "inherits": "clang-xwin-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_EXE_LINKER_FLAGS": "-fprofile-arcs",
+        "CMAKE_MODULE_LINKER_FLAGS": "-fprofile-arcs",
+        "CMAKE_SHARED_LINKER_FLAGS": "-fprofile-arcs",
+        "CMAKE_STATIC_LINKER_FLAGS": "-fprofile-arcs"
+      },
+      "environment": {
+        "ARCH": "x86_64",
+        "ADDITIONAL_C_FLAGS": "-fprofile-arcs -ftest-coverage -fprofile-instr-generate -fcoverage-mapping"
       }
     }
   ]
