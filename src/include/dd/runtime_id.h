@@ -3,9 +3,9 @@
 /**
  * @brief initialize the runtime id.
  *
- * @return const char*
+ * @return bool result of attempting to generate a uuid
  */
-void runtime_id_init(void);
+bool runtime_id_init(void);
 
 /**
  * @brief get the runtime id.

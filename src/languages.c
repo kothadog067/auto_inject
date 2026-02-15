@@ -59,6 +59,9 @@ void language_init(void) {
   DD_STAGE(LANGUAGE_INIT);
 
   detect_language();
+
+  DD_LOG_DEBUG("detected language: '%s'", language_name());
+  DD_LOG_DEBUG("detected language version: '%s'", language_version());
 }
 
 const language_operations *language_detected(void) {

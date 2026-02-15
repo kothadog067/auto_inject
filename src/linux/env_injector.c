@@ -51,10 +51,8 @@ void envs_injector_inject(env_t *envs) {
     }
 
     if (need_execv) {
-      if (is_environ_original_envp()) {
-        if (!execv_self()) {
-          DD_LOG_ERROR("error while re-executing with execv");
-        }
+      if (!execv_self()) {
+        DD_LOG_ERROR("error while re-executing with execv");
       }
     }
 
