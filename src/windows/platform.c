@@ -36,8 +36,9 @@ static void get_windows_os_info(void) {
       (RtlGetVersionPtr)(void *)GetProcAddress(GetModuleHandleA("ntdll"), "RtlGetVersion");
 
   if (RtlGetVersion == NULL) {
-    platform.os_name = "";
-    platform.os_version = "";
+  fallback_values:
+    platform.os_name = "Windows";
+    platform.os_version = "NT";
     return;
   }
 
@@ -46,9 +47,7 @@ static void get_windows_os_info(void) {
   os_info.dwOSVersionInfoSize = sizeof(os_info);
 
   if (RtlGetVersion(&os_info) != 0) {
-    platform.os_name = "";
-    platform.os_version = "";
-    return;
+    goto fallback_values;
   }
 
   switch (os_info.dwMajorVersion) {

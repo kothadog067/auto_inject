@@ -23,7 +23,7 @@ typedef enum { LIST_LIBC_FLAVORS(ENUM_VALUES) } platform_libc_flavor;
 #define SWITCH_VALUES(X, NAME)                                                                     \
   case X:                                                                                          \
     return #NAME;
-inline const char *platform_libc_flavor_str(platform_libc_flavor flavor) {
+extern inline const char *platform_libc_flavor_str(platform_libc_flavor flavor) {
   switch (flavor) { LIST_LIBC_FLAVORS(SWITCH_VALUES) }
   return "";
 }
