@@ -78,7 +78,7 @@ calculate-version:
   tags: ["arch:amd64"]
   image: $DOCKER_REGISTRY/docker:20.10.13
   script:
-    - .gitlab/compute_gitlab_build_jobs.sh
+    - OUTPUT_FILE=version python .gitlab/compute_gitlab_build_jobs.py
   artifacts:
     paths:
       - version
