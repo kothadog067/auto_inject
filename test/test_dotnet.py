@@ -9,8 +9,16 @@ from .common import (
 )
 
 
-def dotnet_build_artifacts(artifacts, sdk_ver):
-    libc = "musl" if "alpine" in sdk_ver else "glibc"
+def microsoft_registry():
+    return "mcr.microsoft.com/dotnet/sdk:"
+
+
+def dd_registry():
+    return "registry.ddbuild.io/images/mirror/dotnet/sdk:"
+
+
+def dotnet_build_artifacts(artifacts, sdk):
+    libc = "musl" if "alpine" in sdk else "glibc"
     build_artfiacts = "\n".join(
         f"""
         WORKDIR /{artifact["bin"]}-{libc}
@@ -25,14 +33,14 @@ def dotnet_build_artifacts(artifacts, sdk_ver):
         for artifact in artifacts
     )
     return f"""
-FROM mcr.microsoft.com/dotnet/sdk:{sdk_ver} AS build-env
+FROM {sdk} AS build-env
 {build_artfiacts}
 """
 
 
 def dotnet_image():
     return f"""
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build-env
+FROM {dd_registry()}8.0 AS build-env
 WORKDIR /App
 RUN dotnet new console --no-restore --output /App
 
@@ -45,7 +53,7 @@ RUN dotnet build /App
 
 def injector_oci_dotnet_migration():
     return f"""
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build-env
+FROM {dd_registry()}8.0 AS build-env
 WORKDIR /App
 RUN dotnet new console --no-restore --output /App
 
@@ -60,7 +68,7 @@ def oci_profiling_enabled_image(
     tracer_version="latest", runtime_cmds="", customize_app_cmds=""
 ):
     return f"""
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build-env
+FROM {dd_registry()}8.0 AS build-env
 WORKDIR /App
 RUN dotnet new console
 {customize_app_cmds}
@@ -352,16 +360,20 @@ DOTNET_ARTIFACTS = [
 @pytest.mark.parametrize(
     "library_dockerfile",
     [
-        dotnet_build_artifacts(DOTNET_ARTIFACTS, "3.1"),  # no 3.1-alpine
-        dotnet_build_artifacts(DOTNET_ARTIFACTS, "5.0"),  # no 5.0-alpine
-        dotnet_build_artifacts(DOTNET_ARTIFACTS, "6.0"),
-        dotnet_build_artifacts(DOTNET_ARTIFACTS, "6.0-alpine"),
-        dotnet_build_artifacts(DOTNET_ARTIFACTS, "7.0"),
-        dotnet_build_artifacts(DOTNET_ARTIFACTS, "7.0-alpine"),
-        dotnet_build_artifacts(DOTNET_ARTIFACTS, "8.0"),
-        dotnet_build_artifacts(DOTNET_ARTIFACTS, "8.0-alpine"),
-        dotnet_build_artifacts(DOTNET_ARTIFACTS, "9.0"),
-        dotnet_build_artifacts(DOTNET_ARTIFACTS, "9.0-alpine"),
+        dotnet_build_artifacts(
+            DOTNET_ARTIFACTS, microsoft_registry() + "3.1"
+        ),  # no 3.1-alpine
+        dotnet_build_artifacts(
+            DOTNET_ARTIFACTS, dd_registry() + "5.0"
+        ),  # no 5.0-alpine
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, dd_registry() + "6.0"),
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, dd_registry() + "6.0-alpine"),
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, dd_registry() + "7.0"),
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, dd_registry() + "7.0-alpine"),
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, dd_registry() + "8.0"),
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, dd_registry() + "8.0-alpine"),
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, dd_registry() + "9.0"),
+        dotnet_build_artifacts(DOTNET_ARTIFACTS, dd_registry() + "9.0-alpine"),
     ],
     ids=parse_docker_base_image,
 )
