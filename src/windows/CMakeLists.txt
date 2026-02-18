@@ -6,9 +6,13 @@ set(CMAKE_C_STANDARD 17)
 # Enforce static CRT
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
+include(cmake/injector_version.cmake)
+get_injector_version(INJECTOR_VERSION INJECTOR_BUILD_ID)
+set(INJECT_VERSION "${INJECTOR_VERSION}-${INJECTOR_BUILD_ID}")
+
 project(
   dd-inject
-  VERSION 0.0.1
+  VERSION ${INJECTOR_VERSION}
   LANGUAGES C CXX
   DESCRIPTION "Windows library for injecting Datadog's SDKs"
 )
@@ -55,11 +59,6 @@ endif()
 set(CMAKE_MESSAGE_LOG_LEVEL ${OLD_CMAKE_LOG_LEVEL})
 set(CMAKE_C_STANDARD ${OLD_CMAKE_C_STANDARD})
 
-set(INJECT_VERSION ${INJECT_VERSION})
-if(NOT INJECT_VERSION)
-  set(INJECT_VERSION "unknown")
-endif()
-
 message(STATUS "INJECT_VERSION: ${INJECT_VERSION}")
 
 # Set the architecture variable based on pointer size
@@ -70,6 +69,8 @@ elseif(CMAKE_SIZEOF_VOID_P EQUAL 4)
 else()
   message(FATAL_ERROR "Unsupported architecture")
 endif()
+
+set(DD_INJECTOR_DLL_NAME "ddinjector_${DD_INJECT_ARCH}")
 
 if(DD_INJECT_BUILD_TOOLS)
   add_subdirectory(tools/injector)
@@ -96,6 +97,11 @@ target_compile_definitions(dd-inject.obj
     CURL_STATICLIB
 )
 
+configure_file(
+  ${CMAKE_CURRENT_SOURCE_DIR}/dd_inject.rc.in
+  ${CMAKE_BINARY_DIR}/generated/dd_inject.rc
+)
+
 target_sources(dd-inject.obj
   PRIVATE
     dd_inject.c
@@ -113,6 +119,7 @@ target_sources(dd-inject.obj
     envs_injector.c
     paths.c
     random.c
+    ${CMAKE_BINARY_DIR}/generated/dd_inject.rc
     ${CMAKE_CURRENT_SOURCE_DIR}/../arena.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../arena_str.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../configuration.c
@@ -204,8 +211,8 @@ target_link_options(dd-inject
 )
 
 set_target_properties(dd-inject
-  PROPERTIES
-    OUTPUT_NAME "ddinjector_${DD_INJECT_ARCH}"
+  PROPERTIES 
+    OUTPUT_NAME "${DD_INJECTOR_DLL_NAME}"
 )
 
 install(

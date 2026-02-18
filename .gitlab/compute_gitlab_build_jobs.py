@@ -54,14 +54,49 @@ def get_ci_env(key: str) -> str:
     return value
 
 
+def generate_version_from_gitlab() -> str:
+    print("Generating version")
+    ci_job_id = get_ci_env("CI_JOB_ID")
+    ci_commit_ref_name = get_ci_env("CI_COMMIT_REF_NAME")
+    ci_commit_sha = get_ci_env("CI_COMMIT_SHA")
+    return generate_version("glci", ci_job_id, ci_commit_ref_name, ci_commit_sha)
+
+
+def get_current_branch() -> str:
+    out = subprocess.run(
+        "git rev-parse --abbrev-ref HEAD",
+        shell=True,
+        capture_output=True,
+        universal_newlines=True,
+    )
+    return out.stdout
+
+
+def get_current_commit_sha() -> str:
+    out = subprocess.run(
+        "git rev-parse HEAD", shell=True, capture_output=True, universal_newlines=True
+    )
+    return out.stdout
+
+
+def generate_version_from_local() -> str:
+    import time
+
+    ts = str(time.time())
+    branch = get_current_branch()
+    commit_sha = get_current_commit_sha()
+    return generate_version("locl", ts, branch, commit_sha)
+
+
 def main():
-    version = os.environ.get("CI_COMMIT_TAG", None)
-    if not version:
-        print("Generating version")
-        ci_job_id = get_ci_env("CI_JOB_ID")
-        ci_commit_ref_name = get_ci_env("CI_COMMIT_REF_NAME")
-        ci_commit_sha = get_ci_env("CI_COMMIT_SHA")
-        version = generate_version("glci", ci_job_id, ci_commit_ref_name, ci_commit_sha)
+    if os.environ.get("CI"):
+        # CI Context
+        version = os.environ.get("CI_COMMIT_TAG", None)
+        if not version:
+            version = generate_version_from_gitlab()
+    else:
+        # Local dev
+        version = generate_version_from_local()
 
     if version.startswith("v"):
         version = version[1:]
