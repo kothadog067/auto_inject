@@ -667,6 +667,23 @@ def test_memfd_file_written(build_library_image, cmd, expected):
     assert logs.strip() == expected
 
 
+@pytest.mark.parametrize(
+    "library_dockerfile",
+    [language_test_image("python:3", "python")],
+    ids=["python"],
+)
+def test_proc_vmstat_available(build_library_image):
+    logs, stderr = build_library_image.run(
+        [
+            "bash",
+            "-c",
+            "python3 -c \"with open('/proc/vmstat') as f: print(f.read())\"",
+        ]
+    )
+    assert stderr == ""
+    assert "nr_free_pages" in logs
+
+
 def output_injection_image():
     return f"""
     FROM dd-inject-print-env AS print-env
