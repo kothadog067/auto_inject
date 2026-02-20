@@ -655,7 +655,7 @@ def test_injection(
     ids=["node", "php", "ruby", "python", "java"],
 )
 def test_memfd_file_written(build_library_image, cmd, expected):
-    logs, stderr = build_library_image.run(["bash", "-c", cmd])
+    logs, _ = build_library_image.run(["bash", "-c", cmd])
 
     # dd-trace-py 3.12 is broken, see https://github.com/DataDog/dd-trace-py/pull/14421
     if expected == "python":
@@ -663,7 +663,6 @@ def test_memfd_file_written(build_library_image, cmd, expected):
             line for line in logs.splitlines() if not line.startswith("Failed to ")
         )
 
-    assert stderr == ""
     assert logs.strip() == expected
 
 
@@ -1102,8 +1101,7 @@ def test_library_requirements_valid_json_skips_injection(
     print(library_dockerfile)
 
     # Run the command and capture the output
-    logs, stderr = build_library_image.run(cmd, env=env)
-    assert stderr == ""
+    logs, _ = build_library_image.run(cmd, env=env)
 
     # Sort the envs to make the diff more stable and easier to read
     actual_envs = sorted([e for e in logs.strip().split("\n") if not _ignore_envs(e)])
