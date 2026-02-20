@@ -1,3 +1,4 @@
+#include <ctype.h>
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -152,13 +153,48 @@ bool instrument_java(void) {
   return true;
 }
 
+// Match tomcat.exe or tomcatN.exe / tomcatNN.exe (but not tomcatNw.exe monitor apps)
+static bool is_tomcat_exe(const char *exe_name) {
+  // Minimum length is "tomcat.exe" (10 chars)
+  const size_t min_len = sizeof("tomcat.exe") - 1;
+  size_t len = strlen(exe_name);
+  const size_t prefix_len = sizeof("tomcat") - 1;
+  const size_t suffix_len = sizeof(".exe") - 1;
+  if (len < min_len || _strnicmp(exe_name, "tomcat", prefix_len) != 0 ||
+      !str_ends_with_icase(exe_name, ".exe")) {
+    return false;
+  }
+  // Check that everything between "tomcat" and ".exe" is digits only
+  for (size_t i = prefix_len; i < len - suffix_len; i++) {
+    if (!isdigit((unsigned char)exe_name[i])) {
+      return false;
+    }
+  }
+  return true;
+}
+
 bool jvm_match(void) {
   const char *progname = process_exe();
   if (progname == NULL) {
-    return 0;
+    return false;
   }
 
-  return _stricmp(progname, "java.exe") == 0;
+  // Standard Java launcher
+  if (_stricmp(progname, "java.exe") == 0) {
+    return true;
+  }
+
+  // Apache Tomcat service (tomcat.exe, tomcat5.exe through tomcat11.exe, etc.)
+  if (is_tomcat_exe(progname)) {
+    return true;
+  }
+
+  // Apache procrun service runner
+  if (_stricmp(progname, "prunsrv.exe") == 0) {
+    return true;
+  }
+
+  return false;
 }
 
 void jvm_inject(void) {

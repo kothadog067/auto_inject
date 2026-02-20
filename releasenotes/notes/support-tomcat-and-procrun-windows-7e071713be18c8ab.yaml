@@ -1,0 +1,6 @@
+---
+features:
+  - |
+    Add support for instrumenting Java applications running via Apache Tomcat
+    (tomcat.exe, tomcat9.exe, etc.) and Apache Commons Daemon (prunsrv.exe)
+    on Windows.

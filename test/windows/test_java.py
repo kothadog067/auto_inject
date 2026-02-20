@@ -1,3 +1,4 @@
+import os
 import pytest
 import subprocess
 import json
@@ -40,3 +41,62 @@ def test_java_workload_selection_entrypoint_skip(with_dll, test_app_path):
     out, _ = run(with_dll(cmd), cwd)
 
     assert "Datadog Tracer is NOT available." in out
+
+
+@pytest.mark.windows
+def test_tomcat_service_exe(with_dll, test_app_path):
+    """Test that tomcat9.exe (Tomcat Windows service) triggers Java injection."""
+    cwd = test_app_path("java")
+    classpath = os.path.abspath(cwd)
+    service_name = "DDInjectTomcatTest"
+
+    try:
+        # Install the test service using tomcat9.exe
+        install_cmd = (
+            f"tomcat9.exe //IS//{service_name} "
+            f"--Jvm auto "
+            f'--Classpath "{classpath}" '
+            f"--StartMode Java --StartClass HelloWorld "
+            f"--StopMode Java --StopClass HelloWorld"
+        )
+        subprocess.run(install_cmd, shell=True, capture_output=True)
+
+        # Run tomcat9.exe with //TS (test service mode)
+        cmd = f"tomcat9.exe //TS//{service_name}"
+        out, _ = run_json(with_dll(cmd), cwd)
+        assert out["datadog_tracer"] == "loaded"
+        assert "DD_TELEMETRY_FORWARDER_PATH" in out
+    finally:
+        # Cleanup: delete the service
+        delete_cmd = f"tomcat9.exe //DS//{service_name}"
+        subprocess.run(delete_cmd, shell=True, capture_output=True)
+
+
+@pytest.mark.windows
+@pytest.mark.skip_on_x86  # Procrun download provides only amd64 binaries
+def test_procrun_service_exe(with_dll, test_app_path):
+    """Test that prunsrv.exe (Apache Commons Daemon) triggers Java injection."""
+    cwd = test_app_path("java")
+    classpath = os.path.abspath(cwd)
+    service_name = "DDInjectProcrunTest"
+
+    try:
+        # Install the test service using prunsrv.exe
+        install_cmd = (
+            f"prunsrv.exe //IS//{service_name} "
+            f"--Jvm auto "
+            f'--Classpath "{classpath}" '
+            f"--StartMode Java --StartClass HelloWorld "
+            f"--StopMode Java --StopClass HelloWorld"
+        )
+        subprocess.run(install_cmd, shell=True, capture_output=True)
+
+        # Run prunsrv.exe with //TS (test service mode)
+        cmd = f"prunsrv.exe //TS//{service_name}"
+        out, _ = run_json(with_dll(cmd), cwd)
+        assert out["datadog_tracer"] == "loaded"
+        assert "DD_TELEMETRY_FORWARDER_PATH" in out
+    finally:
+        # Cleanup: delete the service
+        delete_cmd = f"prunsrv.exe //DS//{service_name}"
+        subprocess.run(delete_cmd, shell=True, capture_output=True)

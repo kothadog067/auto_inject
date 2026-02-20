@@ -10,6 +10,19 @@ RUN & datadog-installer install "oci://install.datadoghq.com/apm-library-dotnet-
 RUN scoop bucket add java
 RUN scoop install java/openjdk
 
+# Install Apache Tomcat 9 for integration tests (includes tomcat9.exe)
+RUN scoop bucket add versions
+RUN scoop install versions/tomcat9
+
+# Download Apache Commons Daemon (procrun) for prunsrv.exe testing
+ADD --checksum=sha512:26cef55a0237aab449d2133e56815393729c3965c6fd063326bccdb569be91ddfe500b247ba3df3e9baac511452825d3d0333d165abd24932717a372a294a463 \
+    https://downloads.apache.org/commons/daemon/binaries/windows/commons-daemon-1.5.1-bin-windows.zip \
+    C:/tools/commons-daemon.zip
+RUN Expand-Archive -Path C:\tools\commons-daemon.zip -DestinationPath C:\tools\procrun
+
+# Add tomcat9 and procrun to PATH
+RUN [Environment]::SetEnvironmentVariable('Path', $env:Path + ';' + $env:USERPROFILE + '\scoop\apps\tomcat9\current\bin;C:\tools\procrun\amd64', 'Machine')
+
 # Download dd-compile-policy and compile workload selection policy at build time
 ADD --checksum=sha256:234F09357D48D5EFCF41EE056D65D6DD047DF66AFB72EF30E06CA256705551C4 https://github.com/DataDog/dd-policy-engine/releases/latest/download/dd-compile-policy-windows-x64.zip dd-compile-policy.zip
 RUN Expand-Archive -Path dd-compile-policy.zip -DestinationPath C:\tools

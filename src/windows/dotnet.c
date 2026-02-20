@@ -98,8 +98,7 @@ static const char *get_dotnet_dll(args_t *args) {
     dll_arg = args->argv[2];
   }
 
-  const size_t dll_arg_len = dll_arg ? strlen(dll_arg) : 0;
-  if (dll_arg_len < 4 || _strnicmp(dll_arg + dll_arg_len - 4, ".dll", 4) != 0) {
+  if (!str_ends_with_icase(dll_arg, ".dll")) {
     return NULL;
   }
 

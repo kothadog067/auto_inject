@@ -64,3 +64,12 @@ static inline bool str_empty(const char *cstr) {
  * @return The basename of the path, or NULL if an error occurred.
  */
 const char *path_basename(const char *path);
+
+/**
+ * @brief Checks if a string ends with a given suffix (case-insensitive).
+ *
+ * @param str The string to check.
+ * @param suffix The suffix to look for.
+ * @return true if str ends with suffix (case-insensitive), false otherwise.
+ */
+bool str_ends_with_icase(const char *str, const char *suffix);
