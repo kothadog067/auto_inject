@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    Windows injector can now detect bundled .NET Core application
+    and .NET Framework.

@@ -23,6 +23,47 @@ def check_file_exists(arg):
     return arg
 
 
+def check_dotnet_core_app(session):
+    app_path = session.config.getoption("--apps-path")
+    cwd = os.path.join(app_path, "dotnet", "HelloWorld")
+    paths = (
+        "bin/HelloWorld.dll",
+        "bin/self-contained/HelloWorld.exe",
+        "bin/single/HelloWorld.exe",
+        "bin/single/self-contained/HelloWorld.exe",
+    )
+    for p in paths:
+        bin = os.path.join(cwd, p)
+        if not os.path.exists(bin):
+            return f"Missing {bin} file."
+
+
+def check_dotnet_framework_app(session):
+    app_path = session.config.getoption("--apps-path")
+    cwd = os.path.join(app_path, "dotnet", "HelloWorld-framework")
+    exe_path = os.path.join(cwd, "bin", "Release", "HelloWorld-framework.exe")
+    if not os.path.exists(exe_path):
+        return f"HelloWorld-framework.exe not found at {exe_path}. Build the test app first with: msbuild /p:Configuration=Release /p:Platform=<x86|x64>"
+
+
+def check_java_app(session):
+    app_path = session.config.getoption("--apps-path")
+    cwd = os.path.join(app_path, "java")
+    helloworld_class = os.path.join(cwd, "HelloWorld.class")
+    if not os.path.exists(helloworld_class):
+        return f"HelloWorld.class not found at {helloworld_class}. Make sure the java test app is build with: javac HelloWorld"
+
+    kafka_class = os.path.join(cwd, "kafka", "tools", "FakeClass.class")
+    if not os.path.exists(kafka_class):
+        return f"FakeClass.class not found at {kafka_class}. Make sure the java test app is build with: javac HelloWorld"
+
+
+def pytest_sessionstart(session):
+    for check in (check_dotnet_core_app, check_dotnet_framework_app, check_java_app):
+        if error := check(session):
+            pytest.exit(error)
+
+
 def pytest_runtest_setup(item):
     if "skip_on_x86" in item.keywords:
         arch = item.config.getoption("--arch", default=None)

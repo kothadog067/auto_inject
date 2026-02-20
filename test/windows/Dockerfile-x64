@@ -10,20 +10,22 @@ RUN & datadog-installer install "oci://install.datadoghq.com/apm-library-dotnet-
 RUN scoop bucket add java
 RUN scoop install java/openjdk
 
-# Install .NET SDK for building test apps
-RUN scoop bucket add extras
-RUN scoop install dotnet-sdk
-
 # Download dd-compile-policy and compile workload selection policy at build time
-RUN New-Item -ItemType Directory -Force -Path C:\ProgramData\Datadog
-RUN Invoke-WebRequest -Uri "https://github.com/DataDog/dd-policy-engine/releases/latest/download/dd-compile-policy-windows-x64.zip" -OutFile dd-compile-policy.zip
+ADD --checksum=sha256:234F09357D48D5EFCF41EE056D65D6DD047DF66AFB72EF30E06CA256705551C4 https://github.com/DataDog/dd-policy-engine/releases/latest/download/dd-compile-policy-windows-x64.zip dd-compile-policy.zip
 RUN Expand-Archive -Path dd-compile-policy.zip -DestinationPath C:\tools
 
-# Symlinks
-RUN New-item -Itemtype SymbolicLink -Value C:\Windows\System32\cmd.exe -path C:\apps\cmd.exe
+# Create policy directory
+RUN New-Item -ItemType Directory -Force -Path C:\ProgramData\Datadog
 
 # Build sample apps
 RUN cd C:\\apps\\java; javac HelloWorld.java
 RUN cd C:\\apps\\java; javac kafka\\tools\\FakeClass.java
 
-RUN cd C:\\apps\\dotnet\\HelloWorld; dotnet build -c Release
+# Build .NET Core app
+RUN cd C:\\apps\\dotnet\\HelloWorld; dotnet build -c Release -p:PublishSingleFile=false --self-contained false -o bin/
+RUN cd C:\\apps\\dotnet\\HelloWorld; dotnet build -c Release -p:PublishSingleFile=false --self-contained true -o bin/self-contained/
+RUN cd C:\\apps\\dotnet\\HelloWorld; dotnet build -c Release -p:PublishSingleFile=true --self-contained false -o bin/single/
+RUN cd C:\\apps\\dotnet\\HelloWorld; dotnet build -c Release -p:PublishSingleFile=true --self-contained true -o bin/single/self-contained/
+
+# Build .NET Framework app
+RUN cd C:\\apps\\dotnet\\HelloWorld-framework; C:\buildTools\MSBuild\Current\bin\msbuild /p:Configuration=Release /p:Platform=x64

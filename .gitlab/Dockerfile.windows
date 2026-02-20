@@ -9,10 +9,11 @@ ADD --checksum=sha256:662a2d989b56cce5ff88da7ebbe353c288a1dd3ddc4d2977a9b5d2e6e0
 # I found _Install Build Tools into a container_ <https://learn.microsoft.com/en-us/visualstudio/install/build-tools-container?view=vs-2022>
 # tried to convert it to Powershell... guess what? Still failing. Desperate as I was, I just called the old `CMD`, suprisingly (or not?) it works.
 # Anyway, the following line is black magic.
-RUN cmd /c "start /w vs_buildtools.exe --quiet --wait --norestart --nocache --installPath \"C:\\BuildTools\" --add Microsoft.VisualStudio.Workload.MSBuildTools --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+RUN cmd /c "start /w vs_buildtools.exe --quiet --wait --norestart --nocache --installPath \"C:\\BuildTools\" --add Microsoft.VisualStudio.Workload.MSBuildTools --add Microsoft.VisualStudio.Workload.VCTools --add Microsoft.VisualStudio.Workload.ManagedDesktopBuildTools --includeRecommended"
 
 RUN [Environment]::SetEnvironmentVariable(\"BUILD_TOOLS\", \"C:\BuildTools\", \"Machine\")
 RUN [Environment]::SetEnvironmentVariable(\"VS_DEV_SHELL\", \"${env:BUILD_TOOLS}\Common7\Tools\Launch-VsDevShell.ps1\", \"Machine\")
+RUN [Environment]::SetEnvironmentVariable(\"PATH\", \"${env:BUILD_TOOLS}\MSBuild\Current\bin;${env:PATH}\", \"Machine\")
 
 RUN if (!(Test-Path $env:VS_DEV_SHELL)) { \
       Write-Error 'VS Build Tools installation failed!'; \

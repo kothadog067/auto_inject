@@ -10,12 +10,77 @@
 #include <dd/workload_selection.h>
 #include <stdbool.h>
 
+#include "memmem.h"
+#include "pe.h"
+
 #define CORECLR_PROFILER_GUID "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}"
 
 static version_tuple_t version = {.init = false};
 
+static const uint8_t bundle_signature[] = {0x8b, 0x12, 0x02, 0xb9, 0x6a, 0x61, 0x20, 0x38,
+                                           0x72, 0x7b, 0x93, 0x02, 0x14, 0xd7, 0xa0, 0x32,
+                                           0x13, 0xf5, 0xb9, 0xe6, 0xef, 0xae, 0x33, 0x18,
+                                           0xee, 0x3b, 0x2d, 0xce, 0x24, 0xb3, 0x6a, 0xae};
+
 static bool is_iis_process(const char *exec_name) {
   return _stricmp(exec_name, "w3wp.exe") == 0 || _stricmp(exec_name, "iisexpress.exe") == 0;
+}
+
+static bool is_dotnet_process(const char *exec_name) {
+  if (_stricmp(exec_name, "dotnet.exe") == 0) {
+    return true;
+  };
+
+  PE pe;
+  __try {
+    if (!pe_current_process(&pe)) {
+      DD_LOG_DEBUG("Could not retrieve the current process PE");
+      return false;
+    }
+
+    // First check if the process is a .NET Framework since it does not require to search for a
+    // pattern in the in-memory PE.
+    // For .NET Framework, the PE contains a .NET Metadata Directory and a dependencies on
+    // `mscoree.dll`. This allow the loader to fire a specific sequence that will call the
+    // `_CorExeMain` function inside `mscoree.dll`, which in turn will initialize the CLR, load the
+    // assembly then does an jump to the IAT entrypoint.
+    //
+    // Resources:
+    // <https://www.red-gate.com/simple-talk/blogs/anatomy-of-a-net-assembly-the-clr-loader-stub/>
+    if (pe.nt_headers->OptionalHeader.NumberOfRvaAndSizes >= IMAGE_DIRECTORY_ENTRY_COM_DESCRIPTOR &&
+        pe.nt_headers->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_COM_DESCRIPTOR]
+                .VirtualAddress != 0) {
+      return true;
+    }
+
+    // Search for .NET Core Bundle signature in the `.data` section.
+    //
+    // Resources:
+    // <https://github.com/Freakness109/ILSpy/blob/11ec27c2bb0d6176e05011dfee695e37606394c7/ICSharpCode.Decompiler/SingleFileBundle.cs#L40-L46>
+    PIMAGE_SECTION_HEADER data_section = pe_find_section(pe, ".data");
+    if (data_section == NULL) {
+      return false;
+    }
+
+    BYTE *data_section_start = pe_addr(pe) + data_section->VirtualAddress;
+
+    void *maybe_bundle_signature = memmem(
+        (void *)data_section_start, data_section->Misc.VirtualSize, (void *)bundle_signature,
+        ARRAYSIZE(bundle_signature)
+    );
+
+    if (maybe_bundle_signature != NULL) {
+      return true;
+    }
+  } __except (
+      GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION ? EXCEPTION_EXECUTE_HANDLER
+                                                       : EXCEPTION_CONTINUE_SEARCH
+  ) {
+    DD_LOG_WARNING("PE manipulation hit an Access Violation");
+    return false;
+  }
+
+  return false;
 }
 
 static const char *get_dotnet_dll(args_t *args) {
@@ -194,37 +259,38 @@ bool instrument_dotnet(void) {
   return true;
 }
 
-bool dotnet_match(void) {
+static bool dotnet_match(void) {
   const char *exec_name = process_exe();
   if (!exec_name || exec_name[0] == '\0') {
     DD_LOG_DEBUG("Could not determine process executable name");
     return false;
   }
 
-  bool res = is_iis_process(exec_name) || _stricmp(exec_name, "dotnet.exe") == 0;
+  bool res = is_iis_process(exec_name) || is_dotnet_process(exec_name);
   if (!res) {
     DD_LOG_DEBUG("Not a .NET process, skipping .NET instrumentation");
     return false;
   }
+  DD_LOG_DEBUG("Detected .NET process");
 
   version.init = true;
 
   return res;
 }
 
-void dotnet_version_extraction(version_tuple_t *ver) {
+static void dotnet_version_extraction(version_tuple_t *ver) {
   // TODO: implement
   ver->init = true;
 }
 
-const version_tuple_t *dotnet_get_version(void) {
+static const version_tuple_t *dotnet_get_version(void) {
   if (!version.init) {
     dotnet_version_extraction(&version);
   }
   return (const version_tuple_t *)&version;
 }
 
-void dotnet_inject(void) {
+static void dotnet_inject(void) {
   if (instrument_dotnet()) {
     TELEMETRY_INCR("inject.success");
   }

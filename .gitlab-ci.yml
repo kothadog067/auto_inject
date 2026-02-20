@@ -55,7 +55,7 @@ build-windows-ci-image:
   stage: ci-image
   allow_failure: true
   tags: ["windows-v2:2022"]
-  timeout: 20m
+  timeout: 40m
   id_tokens:
     CI_IDENTITY_GITLAB_JWT:
       aud: https://vault.us1.ddbuild.io

@@ -21,5 +21,8 @@ src/test/test_bin
 test-temp/
 src/windows/build
 src/windows/out
+bin/
+obj/
+.vs/
 src/linux/workload_selection_hardcoded.h
 src/linux/out/workload_selection_hardcoded.bin

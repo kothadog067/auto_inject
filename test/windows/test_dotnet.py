@@ -30,20 +30,22 @@ def run_json(cmd: str, cwd: str, env: dict[str, str] = {}):
 
 
 @pytest.mark.windows
-def test_dotnet_instrumentation_non_iis(with_dll, test_app_path, tmp_path):
+@pytest.mark.parametrize(
+    "dotnet_cmd",
+    [
+        "dotnet",
+        "dotnet.exe",
+        "dotnet exec",
+    ],
+)
+def test_dotnet_instrumentation(with_dll, test_app_path, dotnet_cmd, compile_policy):
     """
     Test that .NET instrumentation works for dotnet.exe processes.
     """
     cwd = test_app_path("dotnet/HelloWorld")
+    dll_path = os.path.join(cwd, "bin", "HelloWorld.dll")
 
-    dll_path = os.path.join(cwd, "bin", "Release", "net8.0", "HelloWorld.dll")
-
-    if not os.path.exists(dll_path):
-        pytest.fail(
-            f"HelloWorld.dll not found at {dll_path}. Build the test app first with: dotnet build -c Release"
-        )
-
-    cmd = f'dotnet.exe "{dll_path}"'
+    cmd = f'{dotnet_cmd} "{dll_path}"'
 
     # test without dll injection
     out, err = run_json(cmd, cwd)
@@ -65,6 +67,130 @@ def test_dotnet_instrumentation_non_iis(with_dll, test_app_path, tmp_path):
     assert "DD_TELEMETRY_FORWARDER_PATH" not in out
     assert "Workload selection denied injection" in err
 
+    # Compile the workload selection policy
+    policy = {
+        "policies": [
+            {
+                "description": "allow .NET processes with entrypoint HelloWorld.dll",
+                "rules": {
+                    "node_type": "EvaluatorNode",
+                    "node": {
+                        "description": "Match HelloWorld.dll",
+                        "eval_type": "StrEvaluator",
+                        "eval": {
+                            "id": "RUNTIME_ENTRY_POINT_FILE",
+                            "cmp": "CMP_EXACT",
+                            "value": "HelloWorld.dll",
+                        },
+                    },
+                },
+                "actions": [
+                    {
+                        "action": "INJECT_ALLOW",
+                        "description": "Allow injection for HelloWorld.dll",
+                    }
+                ],
+            }
+        ]
+    }
+    compile_policy(policy)
+
+    # Run with HelloWorld.dll allowed (should be instrumented because it matches the ALLOW policy)
+    out, _ = run_json(with_dll(cmd), cwd)
+    assert out["datadog_tracer"] == "loaded"
+    assert "DD_TELEMETRY_FORWARDER_PATH" in out
+    assert "telemetry_forwarder.exe" in out["DD_TELEMETRY_FORWARDER_PATH"]
+
+
+@pytest.mark.windows
+@pytest.mark.parametrize(
+    "param",
+    [
+        {
+            "app": "dotnet/HelloWorld",
+            "exe": os.path.join("bin", "HelloWorld.exe"),
+        },
+        {
+            "app": "dotnet/HelloWorld",
+            "exe": os.path.join("bin", "self-contained", "HelloWorld.exe"),
+        },
+        {
+            "app": "dotnet/HelloWorld",
+            "exe": os.path.join("bin", "single", "HelloWorld.exe"),
+        },
+        {
+            "app": "dotnet/HelloWorld",
+            "exe": os.path.join("bin", "single", "self-contained", "HelloWorld.exe"),
+        },
+        {
+            "app": "dotnet/HelloWorld-framework",
+            "exe": os.path.join("bin", "Release", "HelloWorld-framework.exe"),
+        },
+    ],
+)
+def test_dotnet_instrumentation_standalone(
+    with_dll, test_app_path, compile_policy, param
+):
+    """
+    Test that .NET instrumentation works standalone/bundled .NET apps.
+    """
+    cwd = test_app_path(param["app"])
+    cmd = param["exe"]
+
+    # test without dll injection
+    out, err = run_json(cmd, cwd)
+    assert not err
+    assert out["datadog_tracer"] == "missing"
+    assert "DD_TELEMETRY_FORWARDER_PATH" not in out
+
+    # test with dll injection
+    # default injection behavior for regular non-IIS .NET apps is DENY
+    out, err = run_json(
+        with_dll(cmd),
+        cwd,
+        env={
+            "DD_INJECT_LOG_LEVEL": "info",
+            "DD_INJECT_LOG_SINKS": "stderr",
+        },
+    )
+    assert out["datadog_tracer"] == "missing"
+    assert "DD_TELEMETRY_FORWARDER_PATH" not in out
+    assert "Workload selection denied injection" in err
+
+    # Compile the workload selection policy
+    policy = {
+        "policies": [
+            {
+                "description": "allow .NET processes with entrypoint HelloWorld.exe",
+                "rules": {
+                    "node_type": "EvaluatorNode",
+                    "node": {
+                        "description": "Match HelloWorld.exe",
+                        "eval_type": "StrEvaluator",
+                        "eval": {
+                            "id": "PROCESS_EXE",
+                            "cmp": "CMP_EXACT",
+                            "value": os.path.basename(cmd),
+                        },
+                    },
+                },
+                "actions": [
+                    {
+                        "action": "INJECT_ALLOW",
+                        "description": "Allow injection for HelloWorld.exe",
+                    }
+                ],
+            }
+        ]
+    }
+    compile_policy(policy)
+
+    # Run with HelloWorld.exe allowed (should be instrumented because it matches the ALLOW policy)
+    out, _ = run_json(with_dll(cmd), cwd)
+    assert out["datadog_tracer"] == "loaded"
+    assert "DD_TELEMETRY_FORWARDER_PATH" in out
+    assert "telemetry_forwarder.exe" in out["DD_TELEMETRY_FORWARDER_PATH"]
+
 
 @pytest.mark.windows
 def test_dotnet_instrumentation_iis(with_dll, test_app_path, tmp_path):
@@ -73,15 +199,8 @@ def test_dotnet_instrumentation_iis(with_dll, test_app_path, tmp_path):
     """
     cwd = test_app_path("dotnet/HelloWorld")
 
-    dll_path = os.path.join(cwd, "bin", "Release", "net8.0", "HelloWorld.dll")
-
-    if not os.path.exists(dll_path):
-        pytest.fail(
-            f"HelloWorld.dll not found at {dll_path}. Build the test app first with: dotnet build -c Release"
-        )
-
     # Create mock w3wp.exe by copying HelloWorld.exe
-    build_dir = os.path.join(cwd, "bin", "Release", "net8.0")
+    build_dir = os.path.join(cwd, "bin")
     mock_w3wp = tmp_path / "w3wp.exe"
     shutil.copy(os.path.join(build_dir, "HelloWorld.exe"), mock_w3wp)
     shutil.copy(os.path.join(build_dir, "HelloWorld.dll"), tmp_path / "HelloWorld.dll")
@@ -106,50 +225,20 @@ def test_dotnet_instrumentation_iis(with_dll, test_app_path, tmp_path):
 
 
 @pytest.mark.windows
-def test_dotnet_wls_app_pool_allow(with_dll, test_app_path, tmp_path, compile_policy):
+@pytest.mark.parametrize(
+    "app_pool", [{"extra_arg": "-ap MyAppPool"}, {"env": {"APP_POOL_ID": "MyAppPool"}}]
+)
+def test_dotnet_instrumentation_iis_application_pool(
+    with_dll, test_app_path, tmp_path, compile_policy, app_pool
+):
     """
     Test that .NET instrumentation is skipped for SkipAppPool based on a workload selection policy.
     The policy is compiled during test execution.
     """
-    # Compile the workload selection policy
-    policy = {
-        "policies": [
-            {
-                "description": "Skip SkipAppPool IIS application pool",
-                "rules": {
-                    "node_type": "EvaluatorNode",
-                    "node": {
-                        "description": "Match SkipAppPool",
-                        "eval_type": "StrEvaluator",
-                        "eval": {
-                            "id": "IIS_APPLICATION_POOL",
-                            "cmp": "CMP_EXACT",
-                            "value": "SkipAppPool",
-                        },
-                    },
-                },
-                "actions": [
-                    {
-                        "action": "INJECT_DENY",
-                        "description": "Skip injection for SkipAppPool",
-                    }
-                ],
-            }
-        ]
-    }
-    compile_policy(policy)
-
     cwd = test_app_path("dotnet/HelloWorld")
 
-    dll_path = os.path.join(cwd, "bin", "Release", "net8.0", "HelloWorld.dll")
-
-    if not os.path.exists(dll_path):
-        pytest.fail(
-            f"HelloWorld.dll not found at {dll_path}. Build the test app first with: dotnet build -c Release"
-        )
-
     # Create mock w3wp.exe by copying HelloWorld.exe
-    build_dir = os.path.join(cwd, "bin", "Release", "net8.0")
+    build_dir = os.path.join(cwd, "bin")
     mock_w3wp = tmp_path / "w3wp.exe"
     shutil.copy(os.path.join(build_dir, "HelloWorld.exe"), mock_w3wp)
     shutil.copy(os.path.join(build_dir, "HelloWorld.dll"), tmp_path / "HelloWorld.dll")
@@ -158,49 +247,37 @@ def test_dotnet_wls_app_pool_allow(with_dll, test_app_path, tmp_path, compile_po
         tmp_path / "HelloWorld.runtimeconfig.json",
     )
 
-    # Instrumentation is blocked because of workload selection policy for SkipAppPool
-    cmd = f'"{mock_w3wp}" -ap SkipAppPool'
-    out, _ = run_json(with_dll(cmd), str(tmp_path))
-    assert out["datadog_tracer"] == "missing"
-    assert "DD_TELEMETRY_FORWARDER_PATH" not in out
+    # Instrumentation is enabled by default for IIS
+    env = app_pool.get("env", {})
+    extra_arg = app_pool.get("extra_arg", "")
 
-    # Instrumentation is allowed because it is an IIS process, and there is no workload selection policy for AllowedAppPool
-    cmd = f'"{mock_w3wp}" -ap AllowedAppPool'
-    out, _ = run_json(with_dll(cmd), str(tmp_path))
+    cmd = f'"{mock_w3wp}" {extra_arg}'
+    out, _ = run_json(with_dll(cmd), str(tmp_path), env)
     assert out["datadog_tracer"] == "loaded"
     assert "DD_TELEMETRY_FORWARDER_PATH" in out
     assert "telemetry_forwarder.exe" in out["DD_TELEMETRY_FORWARDER_PATH"]
 
-
-@pytest.mark.windows
-def test_dotnet_workload_selection_entrypoint_allow(
-    with_dll, test_app_path, tmp_path, compile_policy
-):
-    """
-    Test that .NET instrumentation is allowed for Allow.dll entrypoint based on a workload selection policy.
-    The policy is compiled on the fly during test execution.
-    """
     # Compile the workload selection policy
     policy = {
         "policies": [
             {
-                "description": "allow .NET processes with entrypoint Allow.dll",
+                "description": "Skip MyAppPool IIS application pool",
                 "rules": {
                     "node_type": "EvaluatorNode",
                     "node": {
-                        "description": "Match Allow.dll",
+                        "description": "Match MyAppPool",
                         "eval_type": "StrEvaluator",
                         "eval": {
-                            "id": "RUNTIME_ENTRY_POINT_FILE",
+                            "id": "IIS_APPLICATION_POOL",
                             "cmp": "CMP_EXACT",
-                            "value": "Allow.dll",
+                            "value": "MyAppPool",
                         },
                     },
                 },
                 "actions": [
                     {
-                        "action": "INJECT_ALLOW",
-                        "description": "Allow injection for Allow.dll",
+                        "action": "INJECT_DENY",
+                        "description": "Skip injection for MyAppPool",
                     }
                 ],
             }
@@ -208,27 +285,7 @@ def test_dotnet_workload_selection_entrypoint_allow(
     }
     compile_policy(policy)
 
-    cwd = test_app_path("dotnet/HelloWorld")
-
-    build_dir = os.path.join(cwd, "bin", "Release", "net8.0")
-    dll_path = os.path.join(build_dir, "HelloWorld.dll")
-
-    if not os.path.exists(dll_path):
-        pytest.fail(
-            f"HelloWorld.dll not found at {dll_path}. Build the test app first with: dotnet build -c Release"
-        )
-
-    # Copy HelloWorld.dll to Allow.dll so the entrypoint filename matches the policy
-    allow_dll = tmp_path / "Allow.dll"
-    shutil.copy(dll_path, allow_dll)
-    shutil.copy(
-        os.path.join(build_dir, "HelloWorld.runtimeconfig.json"),
-        tmp_path / "Allow.runtimeconfig.json",
-    )
-
-    # Run with Allow.dll (should be instrumented because it matches the ALLOW policy)
-    cmd = f'dotnet.exe "{allow_dll}"'
-    out, _ = run_json(with_dll(cmd), str(tmp_path))
-    assert out["datadog_tracer"] == "loaded"
-    assert "DD_TELEMETRY_FORWARDER_PATH" in out
-    assert "telemetry_forwarder.exe" in out["DD_TELEMETRY_FORWARDER_PATH"]
+    # Instrumentation is blocked because of workload selection policy for MyAppPool
+    out, _ = run_json(with_dll(cmd), str(tmp_path), env)
+    assert out["datadog_tracer"] == "missing"
+    assert "DD_TELEMETRY_FORWARDER_PATH" not in out

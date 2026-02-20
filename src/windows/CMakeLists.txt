@@ -44,6 +44,9 @@ endmacro()
 
 get_WIN32_WINNT(win_ver)
 
+include(CheckSymbolExists)
+check_symbol_exists("memmem" "string.h" HAVE_MEMMEM)
+
 include(cmake/DDPolicyEngine.cmake)
 include(cmake/Curl.cmake)
 include(cmake/Mjson.cmake)
@@ -113,6 +116,7 @@ target_sources(dd-inject.obj
     envs_injector.c
     paths.c
     random.c
+    pe.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../arena.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../arena_str.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../configuration.c
@@ -133,6 +137,13 @@ target_sources(dd-inject.obj
     ${CMAKE_CURRENT_SOURCE_DIR}/workload_selection_paths.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../lang/jvm/cmdline.c
 )
+
+if(NOT HAVE_MEMMEM)
+  target_sources(dd-inject.obj
+    PRIVATE
+      memmem.c
+  )
+endif()
 
 target_include_directories(dd-inject.obj
   PRIVATE
