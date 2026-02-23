@@ -1,0 +1,8 @@
+---
+features:
+  - |
+    Update Windows driver to ddinjector 0.5.0, adding support for instrumenting 32-bit processes
+    and automatic boot recovery in case of driver crashes.
+fixes:
+  - |
+    Windows driver bugfixes (ddinjector 0.5.0).
