@@ -40,6 +40,7 @@
 #include <dd/crashtracker.h>
 #include <dd/go_processor.h>
 #include <dd/inject.h>
+#include <dd/injection_metadata_tracker.h>
 #include <dd/languages.h>
 #include <dd/log.h>
 #include <dd/memfd.h>
@@ -56,6 +57,7 @@ static bool injection_enabled() {
 
   if (!config_is_enabled()) {
     DD_LOG_DEBUG("disabled flag set, not injecting");
+    set_injection_metadata_abort_due_to_disabled();
     return false;
   }
 
@@ -68,6 +70,7 @@ static bool injection_enabled() {
     if (strcmp(force_exec_env, pid) == 0) {
       DD_LOG_DEBUG("re-execution of library, not re-injecting");
       unsetenv(DD_FORCE_EXECV_ENVAR);
+      set_injection_metadata_success_reexec();
       return false;
     }
   }
@@ -80,6 +83,7 @@ static bool injection_safe() {
 
   if (strstr(process_main_exec_path(), "/ksh9")) {
     DD_LOG_WARNING("unsafe executable 'ksh' detected, aborting");
+    set_injection_metadata_abort_due_to_unsafe_exe();
     return false;
   }
 
@@ -93,6 +97,8 @@ static void __attribute__((constructor)) init_datadog(void) {
   log_init();
   crashtracker_init();
 
+  injection_metadata_tracker_init(INJECT_VERSION);
+
   workload_selection_init();
   // from this point on it's safe to query workload selection (ie: wls_allow_injection())
 
@@ -102,12 +108,16 @@ static void __attribute__((constructor)) init_datadog(void) {
   platform_init(NULL);
   DD_STAGE(WLS_PLATFORM);
   if (!wls_allow_injection(false)) {
+    set_injection_metadata_abort_due_to_wls();
     goto cleanup;
   }
 
   process_init();
+  set_injection_metadata_command_line(process_main_exec_path());
+
   DD_STAGE(WLS_PROCESS);
   if (!wls_allow_injection(false)) {
+    set_injection_metadata_abort_due_to_wls();
     goto cleanup;
   }
 
@@ -124,6 +134,8 @@ static void __attribute__((constructor)) init_datadog(void) {
 
   // Language detection
   language_init();
+  set_injection_metadata_language(language_name());
+
   DD_LOG_DEBUG("detected language: '%s'", language_name());
   DD_LOG_DEBUG("detected language version: '%s'", language_version());
 
@@ -132,20 +144,24 @@ static void __attribute__((constructor)) init_datadog(void) {
 
   DD_STAGE(WLS_LANGUAGE);
   if (!wls_allow_injection(true)) {
+    set_injection_metadata_abort_due_to_wls();
     goto cleanup;
   }
 
   const language_operations *language = language_detected();
   if (language) {
     // Inject the language SDK
+    set_injection_metadata_success();
     language->inject();
   } else {
     // We still need to call the Go process to potentially ban shell scripts
+    set_injection_metadata_abort_due_to_language_unknown();
     go_processor_inject(NULL);
   }
 
 cleanup:
   // Cleanup cannot be done in a lib destructor because it's not always called
+  send_injection_metadata();
   telemetry_release();
   crashtracker_uninstall();
   workload_selection_teardown();

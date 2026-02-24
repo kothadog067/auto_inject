@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include <dd/crashtracker.h>
+#include <dd/injection_metadata_tracker.h>
 #include <dd/languages.h>
 #include <dd/strings.h>
 
@@ -74,6 +75,7 @@ void ruby_inject() {
 
   if (!package_path) {
     DD_LOG_INFO("ruby package path not found");
+    set_injection_metadata_abort_not_installed();
     goto ruby_inject_end;
   }
 

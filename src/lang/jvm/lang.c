@@ -9,6 +9,7 @@
 
 #include <dd/arena_str.h>
 #include <dd/crashtracker.h>
+#include <dd/injection_metadata_tracker.h>
 #include <dd/log.h>
 #include <dd/platform.h>
 #include <dd/process.h>
@@ -92,12 +93,14 @@ bool jvm_inject_ignore() {
   args_t *args = process_get_args();
   if (!args) {
     DD_LOG_INFO("failed to get process arguments");
+    set_injection_metadata_error_internal("failed to get process arguments");
     return true;
   }
 
   for (int i = 0; i < args->argc; i++) {
     if (args->argv[i] && is_ignore_arg(args->argv[i])) {
       DD_LOG_INFO("argument %s is in the ignore list", args->argv[i]);
+      set_injection_metadata_abort_builtin();
       return true;
     }
 
@@ -105,6 +108,7 @@ bool jvm_inject_ignore() {
     if (strncmp(args->argv[i], JAVA_AGENT_OPT, sizeof(JAVA_AGENT_OPT) - 1) == 0 &&
         strstr(args->argv[i], DATADOG_JAVA_AGENT) != NULL) {
       DD_LOG_INFO("java agent is already on command line");
+      set_injection_metadata_abort_already_instrumented();
       return true;
     }
   }
@@ -131,6 +135,7 @@ bool jvm_inject_ignore() {
       if (strstr(env_value, JAVA_AGENT_OPT) != NULL &&
           strstr(env_value, DATADOG_JAVA_AGENT) != NULL) {
         DD_LOG_INFO("java agent is already on environment variable %s", env_str);
+        set_injection_metadata_abort_already_instrumented();
         return true;
       }
     }
@@ -197,6 +202,7 @@ void jvm_inject() {
 
   if (!package_path) {
     DD_LOG_INFO("java package path not found; aborting injection");
+    set_injection_metadata_abort_not_installed();
     goto jvm_inject_end;
   }
 
