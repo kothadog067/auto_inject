@@ -128,7 +128,6 @@ target_sources(dd-inject.obj
     ${CMAKE_CURRENT_SOURCE_DIR}/../telemetry_client.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../telemetry_metric.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../telemetry_injection_metadata.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/../injection_metadata_tracker.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../runtime_id.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../uuid.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../workload_selection.c
