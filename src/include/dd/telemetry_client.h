@@ -2,36 +2,21 @@
 
 #include <dd/http_client.h>
 
-#define MAX_BASE_TAGS 16
+#define BASE_TAGS_JSON_SIZE 256
 
 typedef struct {
   dd_http_client *http_client;
-  const char *base_tags[MAX_BASE_TAGS];  // NULL terminated array of base tags
+  char base_tags_json[BASE_TAGS_JSON_SIZE];  // pre-formatted JSON: e.g. "\"tag1\",\"tag2\""
 } telemetry_client_t;
-
-typedef enum {
-  METRIC_TYPE_COUNTER,
-  METRIC_TYPE_DISTRIBUTION,
-} dd_telemetry_client_metric_type;
-
-typedef struct {
-  time_t timestamp;
-  double value;
-} dd_telemetry_client_metric_point;
-
-typedef struct {
-  const char *name;
-  const dd_telemetry_client_metric_point **points;  // NULL terminated array of points
-  const char **tags;                                // NULL terminated array of tags
-  dd_telemetry_client_metric_type type;
-  bool common;
-} dd_telemetry_client_metric;
 
 bool telemetry_client_initialize(telemetry_client_t *client);
 void telemetry_client_release(telemetry_client_t *client);
 
-bool telemetry_client_send_metric(telemetry_client_t *client, dd_telemetry_client_metric metric);
-bool telemetry_client_send_metric_multi(
+bool telemetry_client_send(
     telemetry_client_t *client,
-    dd_telemetry_client_metric *metrics[]
+    const char *path,
+    const char *content,
+    int content_len,
+    dd_http_client_header *headers,
+    int header_count
 );

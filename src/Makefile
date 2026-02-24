@@ -61,8 +61,7 @@ LDFLAGS += \
 # 3rd party libraries
 # These libraries are already 'baked' into the build container so we just need to link against them
 LDFLAGS += \
-	-lcurl \
-	-lmjson
+	-lcurl
 
 INJECTOR_LDFLAGS += -Wl,--gc-sections
 
@@ -162,7 +161,7 @@ ASAN_CFLAGS := -g -O0 -fno-omit-frame-pointer -fsanitize=address,undefined  \
 
 ASAN_LDFLAGS := -fsanitize=address,undefined -rdynamic
 
-TEST_LDFLAGS := -lpcre2-8
+TEST_LDFLAGS := -lpcre2-8 -lcjson
 
 test: build $(filter-out %_windows.c, $(wildcard test/*.c test/utils/*.c test/mocks/*.c))
 	@echo "[i] Building tests (clang + ASan/UBSan)..."

@@ -9,8 +9,6 @@ FROM alpine:3.23.0
 ARG GO_VER="1.25.5"
 # https://curl.se/download.html
 ARG LIBCURL_VER="8.17.0"
-# https://github.com/cesanta/mjson/releases
-ARG LIBMJSON_VER="1.2.7"
 # https://github.com/DataDog/dd-policy-engine
 ARG DD_POLICIES_VER=v0.1.3
 
@@ -20,7 +18,9 @@ RUN apk update && apk add musl-dev gcc make python3 patchelf bash clang18-extra-
 	# AddressSanitizer (ASan) dependencies
 	llvm clang lld compiler-rt llvm-libunwind \
 	# PCRE2 for regex matching in tests
-	pcre2-dev
+	pcre2-dev \
+	# cJSON for JSON parsing in tests
+	cjson-dev
 
 # for some reason clang-format installation dir is not included in PATH
 ENV PATH="$PATH:/usr/lib/llvm18/bin/"
@@ -92,16 +92,6 @@ RUN cd $CURL_SRC_FILE && ./configure $CURL_CONFIGURE_FLAGS CFLAGS="$CURL_CFLAGS"
 # verify libcurl installed succesfully (othwerwise the docker build will fail)
 RUN ls -al /usr/lib/libcurl.a
 ENV LIBS_BASE_PATH="/usr/lib/"
-
-## Add mjson
-ARG MJSON_CFLAGS="-std=c23 -fPIC -Os -include alloca.h -fvisibility=hidden"
-RUN wget https://github.com/cesanta/mjson/archive/refs/tags/${LIBMJSON_VER}.tar.gz
-RUN tar -xvf ${LIBMJSON_VER}.tar.gz
-RUN cd mjson-${LIBMJSON_VER}/src \
-	&& gcc -c mjson.c -o mjson.o ${MJSON_CFLAGS} \
-	&& ar rcs libmjson.a mjson.o \
-	&& cp libmjson.a /usr/lib/ \
-	&& cp mjson.h /usr/include/
 
 # add dd-policies-engine
 ARG DD_POLICIES_TAR=libpolicies-linux-$TARGETARCH.tar.gz

@@ -6,8 +6,6 @@
 #include <sys/syscall.h>
 #include <unistd.h>
 
-#include <mjson.h>
-
 #include <dd/attrs.h>
 #include <dd/crashtracker.h>
 #include <dd/languages.h>
@@ -83,13 +81,13 @@ void record_memfd_info() {
 
   // New memfd file encoded in json
   char content[256];
-  int content_len = mjson_snprintf(
+  int content_len = snprintf(
       content, sizeof(content),
-      "{\n"
-      "    \"runtime_id\": %Q,\n"
-      "    \"language_name\": %Q,\n"
-      "    \"language_version\": %Q\n"
-      "}\n",
+      "{"
+      "\"runtime_id\":\"%s\","
+      "\"language_name\":\"%s\""
+      ",\"language_version\":\"%s\""
+      "}",
       get_runtime_id(), language_name(), language_version()
   );
 
