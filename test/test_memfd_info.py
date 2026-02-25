@@ -2,8 +2,21 @@ import pytest
 import json
 
 from .common import (
+    DATADOG_INSTALLER_UBUNTU,
     language_test_image,
 )
+
+
+def golang_cgo_test_image():
+    return f"""
+FROM golang:1.25.7
+{DATADOG_INSTALLER_UBUNTU}
+RUN apt-get update && apt-get install -y gcc libc6-dev
+ENV MEMFD_FILENAME "/memfd:dd_inject_info"
+WORKDIR /test_case
+COPY ./test/scripts/memfd_check.go .
+RUN CGO_ENABLED=1 go build -o /usr/local/bin/memfd_check_go ./memfd_check.go
+"""
 
 
 @pytest.mark.parametrize(
@@ -43,8 +56,14 @@ from .common import (
             "jvm",
             "23.0.2",
         ),
+        (
+            golang_cgo_test_image(),
+            "/usr/local/bin/memfd_check_go",
+            "go",
+            "1.25",
+        ),
     ],
-    ids=["node", "php", "ruby", "python", "java"],
+    ids=["node", "php", "ruby", "python", "java", "go"],
 )
 def test_memfd_info(build_library_image, cmd, language, language_version):
     logs, _ = build_library_image.run(["bash", "-c", cmd + "; sleep 1"])

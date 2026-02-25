@@ -42,6 +42,8 @@
   X(DD_STAGE_RUBY_MATCH, "ruby_match")                                                             \
   X(DD_STAGE_RUBY_GET_VERSION_STRING, "ruby_get_version_string")                                   \
   X(DD_STAGE_RUBY_INJECT, "ruby_inject")                                                           \
+  X(DD_STAGE_GOLANG_MATCH, "golang_match")                                                         \
+  X(DD_STAGE_GOLANG_INJECT, "golang_inject")                                                       \
   X(DD_STAGE_WLS_PLATFORM, "wls_platform")                                                         \
   X(DD_STAGE_WLS_PROCESS, "wls_process")                                                           \
   X(DD_STAGE_WLS_LANGUAGE, "wls_language")                                                         \

@@ -9,6 +9,7 @@
 #include "../languages.h"
 
 #include "../lang/dotnet/dotnet.h"
+#include "../lang/golang/golang.h"
 #include "../lang/jvm/jvm.h"
 #include "../lang/nodejs/nodejs.h"
 #include "../lang/php/php.h"
@@ -26,8 +27,9 @@ const language_operations *languages[] = {
     &php_operations,
     &ruby_operations,
     &jvm_operations,   // version extraction might slow things down
-    &nginx_operations, 
+    &nginx_operations,
     &dotnet_operations,
+    &golang_operations, // detection-only: telemetry, no injection
 };
 // clang-format on
 
