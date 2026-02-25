@@ -9,7 +9,25 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"unsafe"
 )
+
+func envEquals(name, expected string) bool {
+	if os.Getenv(name) == expected {
+		return true
+	}
+
+	// Go may snapshot env vars before LD_PRELOAD constructors complete.
+	// Fall back to libc getenv to check the current process environment.
+	cName := C.CString(name)
+	defer C.free(unsafe.Pointer(cName))
+	value := C.getenv(cName)
+	if value == nil {
+		return false
+	}
+
+	return C.GoString(value) == expected
+}
 
 func main() {
 	// Force cgo linkage so the resulting binary includes cgo runtime symbols.
@@ -18,7 +36,7 @@ func main() {
 		C.free(p)
 	}
 
-	if os.Getenv("DD_INJECTION_ENABLED") != "tracer" {
+	if !envEquals("DD_INJECTION_ENABLED", "tracer") {
 		fmt.Println("missing-env")
 		return
 	}

@@ -51,6 +51,8 @@ func NewCommandLineEvaluator(ic inject.Config, cl inject.CmdlineLanguage) (Comma
 		interpretor = processor.NewPython(ic)
 	case "nodejs":
 		interpretor = processor.NewNode(ic)
+	case "go":
+		interpretor = processor.NewGo(ic)
 	case "jvm":
 		interpretor = processor.NewJava(ic)
 	case "php":
@@ -194,6 +196,9 @@ func (cle CommandLineEvaluator) Process(ctx context.Context, pi ProcessInfo) (re
 
 	cle.IC.Logger.Debug(fmt.Sprintf("%v processor matched", lp.Name()))
 	info.Language = lp.Name()
+	if pi.CmdlineLanguage.Version != nil {
+		info.LanguageVersion = pi.CmdlineLanguage.Version.String()
+	}
 	info.TracerVersion = lp.Version()
 
 	if !IsInstalled(lp.InstallationLocation()) {

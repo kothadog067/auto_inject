@@ -241,6 +241,36 @@ func TestMergeTags(t *testing.T) {
 	}
 }
 
+func TestCommandLineEvaluatorProcessTelemetryLanguageVersion(t *testing.T) {
+	tc := TestTelemetryClient{}
+	langVersion := version.Must(version.NewVersion("1.25.7"))
+
+	cle := CommandLineEvaluator{
+		LangInterpretor: TestLangProcessor{
+			IgnoreType: processor.IgnoreTypeNone,
+			MatchFlag:  true,
+			Location:   t.TempDir(),
+		},
+		IC: inject.Config{
+			ImmediateTelemetry: true,
+			Logger:             zap.NewNop(),
+		},
+		tc: &tc,
+		im: &metadata.InjectionMetadata{},
+	}
+
+	_, err := cle.Process(context.Background(), ProcessInfo{
+		FileName: "/usr/local/bin/memfd_check_go",
+		Args:     []string{"/usr/local/bin/memfd_check_go"},
+		CmdlineLanguage: inject.CmdlineLanguage{
+			Language: "go",
+			Version:  langVersion,
+		},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "1.25.7", tc.Ti.LanguageVersion)
+}
+
 func TestProcessor_Node(t *testing.T) {
 	logger := zap.NewNop()
 	tempDir := t.TempDir()
@@ -340,6 +370,40 @@ func TestProcessor_Node(t *testing.T) {
 			failed = !assert.ElementsMatch(t, d.resultEnvs, result.EnvsToUpdate)
 		})
 	}
+}
+
+func TestProcessor_Go(t *testing.T) {
+	logger := zap.NewNop()
+	langVersion := version.Must(version.NewVersion("1.25.7"))
+
+	ic := inject.Config{
+		ImmediateTelemetry: true,
+		Platform:           telemetry.PlatformHost,
+		Logger:             logger,
+	}
+
+	cle, matched := NewCommandLineEvaluator(ic, inject.CmdlineLanguage{
+		Language: "go",
+		Version:  langVersion,
+	})
+	require.True(t, matched)
+
+	result, err := cle.Process(context.Background(), ProcessInfo{
+		FileName: "/usr/local/bin/memfd_check_go",
+		Args:     []string{"/usr/local/bin/memfd_check_go"},
+		Envs:     []string{"DD_TAGS=env:dev"},
+		CmdlineLanguage: inject.CmdlineLanguage{
+			Language: "go",
+			Version:  langVersion,
+		},
+	})
+	require.NoError(t, err)
+
+	assert.ElementsMatch(t, []env.Var{
+		{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
+		{Key: "DD_TELEMETRY_FORWARDER_PATH", Value: os.Args[0]},
+		{Key: "DD_TAGS", Value: "_dd.injection.mode:host,env:dev"},
+	}, result.EnvsToUpdate)
 }
 
 func TestProcessor_Java(t *testing.T) {

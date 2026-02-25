@@ -368,10 +368,13 @@ static result parse_and_set_envs(buf_t buf, int *need_execv, env_t *envs) {
 
   // Compute the environment variables for SDK injection from the C library,
   // then compare them with those set by the Go process.
-  // Unless the new injection mode is explicitly forced,
-  // we use the environment variables provided by the Go process.
+  //
+  // In "new injection mode" we normally keep the C-computed environment and
+  // only use Go output for validation. For flows where C does not compute envs
+  // (envs == NULL, e.g., Go detection-only), we must still apply Go output.
   bool mismatch = false;
   bool new_injection_mode = config_new_injection_mode();
+  bool apply_go_envs = !new_injection_mode || envs == NULL;
 
   // Read the number of envs in the list
   result res = decode_u64(buf, &offset, &array_len);
@@ -415,7 +418,7 @@ static result parse_and_set_envs(buf_t buf, int *need_execv, env_t *envs) {
       }
     }
 
-    if (!new_injection_mode) {
+    if (apply_go_envs) {
       setenv(key_buf.data, value_buf.data, 1);
     }
   }

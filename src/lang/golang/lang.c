@@ -7,7 +7,6 @@
 #include <dd/envs_injector.h>
 #include <dd/languages.h>
 #include <dd/log.h>
-#include <dd/telemetry.h>
 #include <dd/version.h>
 
 #include "golang.h"
@@ -17,12 +16,14 @@
 EXTERN_WEAK void x_cgo_init(void);
 
 static version_tuple_t version = {.init = false};
+static bool cgo_enabled = false;
 
 // .go.buildinfo magic header (14 bytes): "\xff Go buildinf:"
 // Present in all Go binaries since Go 1.13.
 static const unsigned char go_buildinfo_magic[] = {
     0xff, 0x20, 0x47, 0x6f, 0x20, 0x62, 0x75, 0x69, 0x6c, 0x64, 0x69, 0x6e, 0x66, 0x3a,
 };
+static const char go_buildinfo_cgo_enabled_marker[] = "CGO_ENABLED=1";
 
 #define GO_BUILDINFO_MAGIC_LEN sizeof(go_buildinfo_magic)
 #define GO_BUILDINFO_HEADER_LEN 16  // 14 magic + 1 ptrsize + 1 flags
@@ -62,9 +63,10 @@ static size_t read_uvarint(const unsigned char *buf, size_t buf_len, size_t *out
 /**
  * @brief Parse Go version from buildinfo inline format (Go 1.18+).
  *
- * The inline format stores varint-prefixed UTF-8 strings starting at
- * offset 16 in the buildinfo header. The first string is the Go version
- * (e.g., "go1.21.0").
+ * The inline format stores varint-prefixed UTF-8 strings after the
+ * 16-byte header. Depending on Go version/toolchain, there may be two
+ * pointer-sized zero words before the first string. The first string is
+ * the Go version (e.g., "go1.21.0").
  *
  * For pre-1.18 pointer-based format, we detect the Go runtime but cannot
  * extract the version string (it requires pointer dereferencing).
@@ -73,24 +75,11 @@ static size_t read_uvarint(const unsigned char *buf, size_t buf_len, size_t *out
  * @param avail Number of bytes available from header onwards.
  * @return true if version was extracted, false otherwise.
  */
-static bool golang_parse_buildinfo_inline(const unsigned char *header, size_t avail) {
-  if (avail < GO_BUILDINFO_HEADER_LEN) {
-    return false;
-  }
-
-  unsigned char flags = header[15];
-  if (!(flags & GO_BUILDINFO_FLAG_INLINE)) {
-    DD_LOG_DEBUG("go buildinfo uses pointer-based format (pre-1.18)");
-    return false;
-  }
-
-  const unsigned char *data = header + GO_BUILDINFO_HEADER_LEN;
-  size_t remaining = avail - GO_BUILDINFO_HEADER_LEN;
-
+static bool
+golang_parse_inline_strings(const unsigned char *data, size_t remaining, bool *is_cgo_enabled) {
   size_t version_len = 0;
   size_t consumed = read_uvarint(data, remaining, &version_len);
   if (consumed == 0 || version_len == 0 || version_len > remaining - consumed) {
-    DD_LOG_DEBUG("failed to read go version from buildinfo");
     return false;
   }
 
@@ -109,7 +98,68 @@ static bool golang_parse_buildinfo_inline(const unsigned char *header, size_t av
   version.string[copy_len] = '\0';
 
   semver_from_string(version.string, &version.semver);
+
+  // The second varint-prefixed string contains module/settings data.
+  // We use it to gate to CGO-enabled builds without relying on symbol exporting.
+  size_t module_offset = consumed + version_len;
+  if (module_offset < remaining) {
+    size_t module_len = 0;
+    size_t module_prefix_len =
+        read_uvarint(data + module_offset, remaining - module_offset, &module_len);
+
+    if (module_prefix_len != 0 && module_len <= remaining - module_offset - module_prefix_len) {
+      const unsigned char *module_data = data + module_offset + module_prefix_len;
+      if (memmem(
+              module_data, module_len, go_buildinfo_cgo_enabled_marker,
+              sizeof(go_buildinfo_cgo_enabled_marker) - 1
+          ) != NULL) {
+        if (is_cgo_enabled) {
+          *is_cgo_enabled = true;
+        }
+      }
+    }
+  }
+
   return true;
+}
+
+static bool
+golang_parse_buildinfo_inline(const unsigned char *header, size_t avail, bool *is_cgo_enabled) {
+  if (is_cgo_enabled) {
+    *is_cgo_enabled = false;
+  }
+
+  if (avail < GO_BUILDINFO_HEADER_LEN) {
+    return false;
+  }
+
+  unsigned char flags = header[15];
+  if (!(flags & GO_BUILDINFO_FLAG_INLINE)) {
+    DD_LOG_DEBUG("go buildinfo uses pointer-based format (pre-1.18)");
+    return false;
+  }
+
+  const unsigned char *data = header + GO_BUILDINFO_HEADER_LEN;
+  size_t remaining = avail - GO_BUILDINFO_HEADER_LEN;
+
+  // Try the historical inline layout (strings start immediately after header).
+  if (golang_parse_inline_strings(data, remaining, is_cgo_enabled)) {
+    return true;
+  }
+
+  // Go binaries may keep two pointer-sized words after the header even in inline mode.
+  size_t ptr_size = (size_t)header[14];
+  size_t with_ptr_slots_offset = ptr_size * 2;
+  if (ptr_size > 0 && with_ptr_slots_offset < remaining) {
+    if (golang_parse_inline_strings(
+            data + with_ptr_slots_offset, remaining - with_ptr_slots_offset, is_cgo_enabled
+        )) {
+      return true;
+    }
+  }
+
+  DD_LOG_DEBUG("failed to read go version from buildinfo");
+  return false;
 }
 
 static int
@@ -134,7 +184,8 @@ golang_sections_cb(struct dl_phdr_info *info, __attribute__((unused)) size_t siz
       *found = true;
       size_t offset = (size_t)((unsigned char *)match - (unsigned char *)segment);
       size_t avail = segment_len - offset;
-      golang_parse_buildinfo_inline((const unsigned char *)match, avail);
+      cgo_enabled = false;
+      golang_parse_buildinfo_inline((const unsigned char *)match, avail, &cgo_enabled);
       return 1;
     }
   }
@@ -154,6 +205,7 @@ golang_sections_cb(struct dl_phdr_info *info, __attribute__((unused)) size_t siz
 bool golang_find_buildinfo(void) {
   version.semver = (semver_t){0};
   version.string[0] = '\0';
+  cgo_enabled = false;
 
   bool found = false;
   dl_iterate_phdr(golang_sections_cb, &found);
@@ -165,15 +217,18 @@ bool golang_match(void) {
 
   // Reset version state
   version = (version_tuple_t){0};
+  cgo_enabled = false;
 
-  // Fast gate: x_cgo_init is present in CGo-enabled Go binaries.
-  if (!x_cgo_init) {
+  // Detect Go by scanning for .go.buildinfo magic in ELF segments.
+  if (!golang_find_buildinfo()) {
+    DD_LOG_DEBUG("no .go.buildinfo found");
     return false;
   }
 
-  // Confirm by scanning for .go.buildinfo magic in ELF segments
-  if (!golang_find_buildinfo()) {
-    DD_LOG_DEBUG("x_cgo_init present but no .go.buildinfo found");
+  // Fast path when dynamic symbol resolution can see runtime/cgo bridge symbol.
+  // Fallback to buildinfo CGO setting for binaries that don't export x_cgo_init.
+  if (!x_cgo_init && !cgo_enabled) {
+    DD_LOG_DEBUG("go buildinfo found but runtime is not CGO-enabled");
     return false;
   }
 
@@ -193,11 +248,9 @@ const version_tuple_t *golang_get_version(void) {
 void golang_inject(void) {
   DD_STAGE(GOLANG_INJECT);
 
-  DD_LOG_INFO("go runtime detected, emitting telemetry (injection not supported)");
-  TELEMETRY_INCR("inject.detected", "language:go");
-
   // Maintain standard flow: call envs_injector with no language-specific envs.
-  // This ensures the go processor still runs for shell script handling, etc.
+  // The preload_go process handles telemetry and common env propagation.
+  DD_LOG_INFO("go runtime detected, forwarding to preload_go injector");
   envs_injector_inject(NULL);
 }
 
