@@ -92,7 +92,7 @@ UTEST_F(injection_metadata, success) {
   http_server_stop_thread();
 
   const char *expected_format =
-      "POST /telemetry/proxy/api/v1/apmtelemetry HTTP/1.1\r\n"
+      "POST /telemetry/proxy/api/v2/apmtelemetry HTTP/1.1\r\n"
       "Host: 127.0.0.1:" TOSTRING(HTTP_SERVER_PORT
       ) "\r\n"
         "Accept: */*\r\n"
@@ -165,7 +165,7 @@ UTEST_F(injection_metadata, error_with_reason) {
   http_server_stop_thread();
 
   const char *expected_format =
-      "POST /telemetry/proxy/api/v1/apmtelemetry HTTP/1.1\r\n"
+      "POST /telemetry/proxy/api/v2/apmtelemetry HTTP/1.1\r\n"
       "Host: 127.0.0.1:" TOSTRING(HTTP_SERVER_PORT
       ) "\r\n"
         "Accept: */*\r\n"
@@ -333,7 +333,7 @@ UTEST_F(injection_metadata, external_env_header) {
   http_server_stop_thread();
 
   const char *expected_format =
-      "POST /telemetry/proxy/api/v1/apmtelemetry HTTP/1.1\r\n"
+      "POST /telemetry/proxy/api/v2/apmtelemetry HTTP/1.1\r\n"
       "Host: 127.0.0.1:" TOSTRING(HTTP_SERVER_PORT
       ) "\r\n"
         "Accept: */*\r\n"

@@ -72,7 +72,7 @@ static const char *injection_result_class_str(dd_injection_result_class c) {
     case INJECTION_RESULT_CLASS_DISABLED:
       return "disabled";
     case INJECTION_RESULT_CLASS_WORKLOAD_SELECTION:
-      return "workload_selection";
+      return "Instrumentation Rules";
     case INJECTION_RESULT_CLASS_UNKNOWN:
       return "unknown";
   }
@@ -152,6 +152,7 @@ int telemetry_injection_metadata_get_json(
 bool telemetry_injection_metadata_send(telemetry_client_t *client, dd_injection_metadata metadata) {
   char buf[TELEMETRY_BODY_BUF_SIZE];
   int len = telemetry_injection_metadata_get_json(buf, sizeof(buf), client, metadata);
+  DD_LOG_DEBUG("injection-metadata JSON: %.*s", len, buf);
 
   dd_http_client_header headers[4];
   int header_count = 0;
@@ -169,6 +170,6 @@ bool telemetry_injection_metadata_send(telemetry_client_t *client, dd_injection_
   }
 
   return telemetry_client_send(
-      client, "/telemetry/proxy/api/v1/apmtelemetry", buf, len, headers, header_count
+      client, "/telemetry/proxy/api/v2/apmtelemetry", buf, len, headers, header_count
   );
 }

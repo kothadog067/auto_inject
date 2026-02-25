@@ -99,7 +99,7 @@ injection_metadata_send_raw(telemetry_client_t *client, const char *content, int
       (dd_http_client_header){.key = "DD-Telemetry-Request-Type", .value = "injection-metadata"};
 
   return telemetry_client_send(
-      client, "/telemetry/proxy/api/v1/apmtelemetry", content, content_len, headers, 3
+      client, "/telemetry/proxy/api/v2/apmtelemetry", content, content_len, headers, 3
   );
 }
 

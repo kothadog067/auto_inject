@@ -8,10 +8,11 @@
 #endif
 
 #include <dd/injection_metadata_tracker.h>
+#include <dd/log.h>
 #include <dd/telemetry.h>
 
 static dd_injection_metadata g_metadata = {
-    .component = "injector",
+    .component = "injector-c",
     .result = INJECTION_RESULT_ABORT,
     .result_class = INJECTION_RESULT_CLASS_UNKNOWN,
 };
@@ -51,7 +52,7 @@ void set_injection_metadata_abort_due_to_unsafe_exe(void) {
 void set_injection_metadata_abort_due_to_language_unknown(void) {
   g_metadata.result = INJECTION_RESULT_ABORT;
   g_metadata.result_class = INJECTION_RESULT_CLASS_LANGUAGE_UNKNOWN;
-  g_metadata.result_reason = "language not detected\\supported";
+  g_metadata.result_reason = "language not detected or supported";
 }
 
 void set_injection_metadata_success_reexec(void) {
@@ -122,5 +123,7 @@ void send_injection_metadata(void) {
   g_metadata.timestamp_millis = (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
 #endif
 
+  DD_LOG_DEBUG("sending injection-metadata telemetry: reason='%s'",
+               g_metadata.result_reason ? g_metadata.result_reason : "");
   telemetry_send_injection_metadata(g_metadata);
 }
