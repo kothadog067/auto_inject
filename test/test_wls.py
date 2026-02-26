@@ -5,6 +5,7 @@ from .common import (
     oci_package_language,
     parse_docker_base_image,
     DATADOG_INSTALLER_UBUNTU,
+    get_registry,
 )
 
 
@@ -38,7 +39,7 @@ def get_dockerfile_with_policy(policy_src):
         )
 
     return f"""
-FROM registry.ddbuild.io/images/mirror/ubuntu:22.04
+FROM {get_registry()}/ubuntu:22.04
 RUN apt-get update && apt-get install -y curl python3 wget
 {DATADOG_INSTALLER_UBUNTU}
 {oci_package_language("apm-library-python-package", python_library_version())}

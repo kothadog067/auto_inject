@@ -5,12 +5,13 @@ from .common import (
     oci_package_language,
     DATADOG_INSTALLER_UBUNTU,
     DATADOG_INSTALLER_FEDORA,
+    get_registry,
 )
 
 
 def php54():
     return f"""
-FROM centos:7
+FROM {get_registry()}/centos:7
 
 # Fix yum config, as centos 7 is EOL and mirrorlist.centos.org does not resolve anymore
 # https://serverfault.com/a/1161847
@@ -26,7 +27,7 @@ RUN yum install -y php
 
 def php55():
     return f"""
-FROM registry.ddbuild.io/images/mirror/php:5.5
+FROM {get_registry()}/php:5.5
 
 # Fix EOL Debian Jessie
 RUN echo "deb http://archive.debian.org/debian/ jessie-backports main" > /etc/apt/sources.list && \\
@@ -42,7 +43,7 @@ RUN echo "deb http://archive.debian.org/debian/ jessie-backports main" > /etc/ap
 
 def php56():
     return f"""
-FROM registry.ddbuild.io/images/mirror/ubuntu:24.04
+FROM {get_registry()}/ubuntu:24.04
 
 RUN apt update && apt install --yes software-properties-common
 RUN add-apt-repository ppa:ondrej/php
@@ -59,7 +60,7 @@ RUN mv /usr/bin/php5.6 /usr/bin/php
 
 def php70():
     return f"""
-FROM registry.ddbuild.io/images/mirror/ubuntu:24.04
+FROM {get_registry()}/ubuntu:24.04
 
 RUN apt update && apt install --yes software-properties-common
 RUN add-apt-repository ppa:ondrej/php
@@ -72,7 +73,7 @@ RUN apt update && apt install --yes php7.0-cli
 
 def php74():
     return f"""
-FROM registry.ddbuild.io/images/mirror/ubuntu:24.04
+FROM {get_registry()}/ubuntu:24.04
 
 RUN apt update && apt install --yes software-properties-common
 RUN add-apt-repository ppa:ondrej/php
@@ -85,7 +86,7 @@ RUN apt update && apt install --yes php7.4-cli
 
 def php80():
     return f"""
-FROM registry.ddbuild.io/images/mirror/ubuntu:24.04
+FROM {get_registry()}/ubuntu:24.04
 
 RUN apt update && apt install --yes software-properties-common
 RUN add-apt-repository ppa:ondrej/php
@@ -98,7 +99,7 @@ RUN apt update && apt install --yes php8.0-cli
 
 def php84():
     return f"""
-FROM registry.ddbuild.io/images/mirror/ubuntu:24.04
+FROM {get_registry()}/ubuntu:24.04
 
 RUN apt update && apt install --yes software-properties-common
 RUN add-apt-repository ppa:ondrej/php
@@ -111,7 +112,7 @@ RUN apt update && apt install --yes php8.4-cli
 
 def apache():
     return f"""
-FROM registry.ddbuild.io/images/mirror/ubuntu:24.04
+FROM {get_registry()}/ubuntu:24.04
 
 RUN apt update && apt install --yes apache2
 

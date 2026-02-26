@@ -4,6 +4,7 @@ from .common import (
     oci_package_language,
     parse_docker_base_image,
     DATADOG_INSTALLER_UBUNTU,
+    get_registry,
 )
 
 
@@ -13,7 +14,7 @@ def python_library_version():
 
 def ubuntu_python_image(ubuntu_version):
     return f"""
-FROM registry.ddbuild.io/images/mirror/ubuntu:{ubuntu_version}
+FROM {get_registry()}/ubuntu:{ubuntu_version}
 RUN apt-get update && apt-get install -y curl python3
 {DATADOG_INSTALLER_UBUNTU}
 {oci_package_language("apm-library-python-package", python_library_version())}
@@ -96,7 +97,7 @@ def test_library_traces(
 
 def ubuntu_multi_exec_image():
     return f"""
-FROM registry.ddbuild.io/images/mirror/ubuntu:22.04
+FROM {get_registry()}/ubuntu:22.04
 RUN apt-get update && apt-get install -y python3
 {DATADOG_INSTALLER_UBUNTU}
 {oci_package_language("apm-library-python-package", python_library_version())}

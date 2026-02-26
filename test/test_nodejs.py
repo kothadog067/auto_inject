@@ -4,12 +4,13 @@ from .common import (
     oci_package_language,
     parse_docker_base_image,
     DATADOG_INSTALLER_UBUNTU,
+    get_registry,
 )
 
 
 def ubuntu_nodejs_image(ubuntu_version):
     return f"""
-FROM registry.ddbuild.io/images/mirror/ubuntu:{ubuntu_version}
+FROM {get_registry()}/ubuntu:{ubuntu_version}
 RUN apt-get update && apt-get install -y curl nodejs
 {DATADOG_INSTALLER_UBUNTU}
 {oci_package_language("apm-library-js-package", "latest")}

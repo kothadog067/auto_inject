@@ -15,6 +15,7 @@ from .common import (
     DOTNET_PRINT_ENV_BUILD,
     DOTNET_PRINT_ENV_COPY,
     RUBY_PRINT_ENV,
+    get_registry,
 )
 from .test_python import ubuntu_python_image
 
@@ -99,13 +100,13 @@ def _get_logged_telemetry_event(logs: str) -> Optional[TelemetryEvent]:
 @pytest.mark.parametrize(
     "base_image",
     [
-        "ubuntu:20.04",
-        "ubuntu:22.04",
-        "centos:8",
-        "debian:10",
-        "debian:12",
-        "fedora:37",
-        "fedora:40",
+        f"{get_registry()}/ubuntu:20.04",
+        f"{get_registry()}/ubuntu:22.04",
+        f"{get_registry()}/centos:8",
+        f"{get_registry()}/debian:10",
+        f"{get_registry()}/debian:12",
+        f"{get_registry()}/fedora:37",
+        f"{get_registry()}/fedora:40",
     ],
 )
 def test_disabled(build_base, shell):
@@ -128,8 +129,8 @@ def test_disabled(build_base, shell):
 @pytest.mark.parametrize(
     "base_image",
     [
-        "busybox:1.36",
-        "busybox:1.34",
+        f"{get_registry()}/busybox:1.36.1",
+        f"{get_registry()}/busybox:1.34",
     ],
 )
 def test_busybox_dynamic(build_base, shell):
@@ -153,9 +154,9 @@ def test_busybox_dynamic(build_base, shell):
 @pytest.mark.parametrize(
     "base_image",
     [
-        "busybox:1.33",
-        "busybox:1.36-glibc",
-        "busybox:1.36-uclibc",
+        f"{get_registry()}/busybox:1.33.0",
+        f"{get_registry()}/busybox:1.36-glibc",
+        f"{get_registry()}/busybox:1.36-uclibc",
     ],
 )
 def test_busybox_static(build_base, shell):
@@ -335,8 +336,8 @@ def test_musl_disabled(build_library_image):
 
 
 def ubuntu_no_library_installed():
-    return """
-FROM registry.ddbuild.io/images/mirror/ubuntu:22.04
+    return f"""
+FROM {get_registry()}/ubuntu:22.04
 RUN apt-get update && apt-get install -y python3 default-jre
 """
 
@@ -419,7 +420,7 @@ def ubuntu_config_image():
 FROM dd-inject-print-env AS print-env
 {DOTNET_PRINT_ENV_BUILD}
 
-FROM registry.ddbuild.io/images/mirror/ubuntu:22.04
+FROM {get_registry()}/ubuntu:22.04
 RUN apt-get update && apt-get install -y curl
 
 {DOTNET_PRINT_ENV_COPY}
@@ -669,7 +670,7 @@ def test_memfd_file_written(build_library_image, cmd, expected):
 def output_injection_image():
     return f"""
     FROM dd-inject-print-env AS print-env
-    FROM registry.ddbuild.io/images/mirror/ubuntu:22.04
+    FROM {get_registry()}/ubuntu:22.04
     RUN apt-get update && apt-get install -y curl
     {DATADOG_INSTALLER_UBUNTU}
     {oci_package_language("apm-library-python-package", "latest")}
@@ -798,7 +799,7 @@ def test_injection_output_parsing(
 def ubuntu_requirements_image(requirements_json):
     """ """
     return f"""
-FROM registry.ddbuild.io/images/mirror/ubuntu:22.04
+FROM {get_registry()}/ubuntu:22.04
 {DATADOG_INSTALLER_UBUNTU}
 RUN apt-get update && apt-get install -y python3
 {oci_package_language("apm-library-python-package", "2.20.0")}
@@ -1519,7 +1520,7 @@ ModuleNotFoundError: No module named 'ddtrace'
 @pytest.mark.parametrize(
     "base_image",
     [
-        "ubuntu:20.04",
+        f"{get_registry()}/ubuntu:20.04",
     ],
 )
 def test_preload_telemetry_processor_timeout(
@@ -1552,14 +1553,14 @@ def test_preload_telemetry_processor_timeout(
 @pytest.mark.parametrize(
     "base_image",
     [
-        "ubuntu:20.04",
-        "ubuntu:22.04",
-        "centos:8",
-        "debian:10",
-        "debian:12",
-        "fedora:37",
-        "fedora:40",
-        "alpine:3.20",
+        f"{get_registry()}/ubuntu:20.04",
+        f"{get_registry()}/ubuntu:22.04",
+        f"{get_registry()}/centos:8",
+        f"{get_registry()}/debian:10",
+        f"{get_registry()}/debian:12",
+        f"{get_registry()}/fedora:37",
+        f"{get_registry()}/fedora:40",
+        f"{get_registry()}/alpine:3.20",
     ],
 )
 def test_preload_telemetry_processor_not_executable(
@@ -1607,14 +1608,14 @@ def test_preload_telemetry_processor_not_executable(
 @pytest.mark.parametrize(
     "base_image",
     [
-        "ubuntu:20.04",
-        "ubuntu:22.04",
-        "centos:8",
-        "debian:10",
-        "debian:12",
-        "fedora:37",
-        "fedora:40",
-        "alpine:3.20",
+        f"{get_registry()}/ubuntu:20.04",
+        f"{get_registry()}/ubuntu:22.04",
+        f"{get_registry()}/centos:8",
+        f"{get_registry()}/debian:10",
+        f"{get_registry()}/debian:12",
+        f"{get_registry()}/fedora:37",
+        f"{get_registry()}/fedora:40",
+        f"{get_registry()}/alpine:3.20",
     ],
 )
 def test_preload_telemetry_processor_invalid_envs(
@@ -1662,14 +1663,14 @@ def test_preload_telemetry_processor_invalid_envs(
 @pytest.mark.parametrize(
     "base_image",
     [
-        "ubuntu:20.04",
-        "ubuntu:22.04",
-        "centos:8",
-        "debian:10",
-        "debian:12",
-        "fedora:37",
-        "fedora:40",
-        "alpine:3.20",
+        f"{get_registry()}/ubuntu:20.04",
+        f"{get_registry()}/ubuntu:22.04",
+        f"{get_registry()}/centos:8",
+        f"{get_registry()}/debian:10",
+        f"{get_registry()}/debian:12",
+        f"{get_registry()}/fedora:37",
+        f"{get_registry()}/fedora:40",
+        f"{get_registry()}/alpine:3.20",
     ],
 )
 def test_preload_telemetry_tcp_agent_host_and_port(
@@ -1720,14 +1721,14 @@ def test_preload_telemetry_tcp_agent_host_and_port(
 @pytest.mark.parametrize(
     "base_image",
     [
-        "ubuntu:20.04",
-        "ubuntu:22.04",
-        "centos:8",
-        "debian:10",
-        "debian:12",
-        "fedora:37",
-        "fedora:40",
-        "alpine:3.20",
+        f"{get_registry()}/ubuntu:20.04",
+        f"{get_registry()}/ubuntu:22.04",
+        f"{get_registry()}/centos:8",
+        f"{get_registry()}/debian:10",
+        f"{get_registry()}/debian:12",
+        f"{get_registry()}/fedora:37",
+        f"{get_registry()}/fedora:40",
+        f"{get_registry()}/alpine:3.20",
     ],
 )
 def test_preload_telemetry_tcp_agent_url(
@@ -1776,14 +1777,14 @@ def test_preload_telemetry_tcp_agent_url(
 @pytest.mark.parametrize(
     "base_image",
     [
-        "ubuntu:20.04",
-        "ubuntu:22.04",
-        "centos:8",
-        "debian:10",
-        "debian:12",
-        "fedora:37",
-        "fedora:40",
-        "alpine:3.20",
+        f"{get_registry()}/ubuntu:20.04",
+        f"{get_registry()}/ubuntu:22.04",
+        f"{get_registry()}/centos:8",
+        f"{get_registry()}/debian:10",
+        f"{get_registry()}/debian:12",
+        f"{get_registry()}/fedora:37",
+        f"{get_registry()}/fedora:40",
+        f"{get_registry()}/alpine:3.20",
     ],
 )
 def test_preload_telemetry_uds_agent_url(
@@ -1831,8 +1832,8 @@ def test_preload_telemetry_uds_agent_url(
 @pytest.mark.parametrize(
     "base_image",
     [
-        "ubuntu:20.04",
-        "alpine:3.20",
+        f"{get_registry()}/ubuntu:20.04",
+        f"{get_registry()}/alpine:3.20",
     ],
 )
 def test_preload_telemetry_disabled(

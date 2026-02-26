@@ -1,4 +1,20 @@
+import os
 import re
+
+DD_REGISTRY = "registry.ddbuild.io/images/mirror"
+
+
+def get_registry():
+    return os.environ.get("DD_TEST_REGISTRY", DD_REGISTRY)
+
+
+def get_ghcr_registry():
+    return os.environ.get("DD_TEST_REGISTRY_GHCR", DD_REGISTRY)
+
+
+def get_microsoft_registry():
+    return os.environ.get("DD_TEST_REGISTRY_MICROSOFT", DD_REGISTRY)
+
 
 DATADOG_INSTALLER_UBUNTU = """
 RUN apt-get update
@@ -18,15 +34,15 @@ RUN ln -s /opt/datadog-packages/run/datadog-installer-ssi /usr/bin/datadog-insta
 RUN datadog-installer remove datadog-apm-inject # We don't want to install the injector, it's done later in tests
 """
 
-DOTNET_PRINT_ENV_BUILD = """
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS dotnet-printenv-build
+DOTNET_PRINT_ENV_BUILD = f"""
+FROM {get_microsoft_registry()}/dotnet/sdk:8.0 AS dotnet-printenv-build
 WORKDIR /app
 
 RUN echo 'using System; using System.Collections;' > Program.cs && \
-    echo 'class Program { static void Main() {' >> Program.cs && \
+    echo 'class Program {{ static void Main() {{' >> Program.cs && \
     echo '    foreach (DictionaryEntry de in Environment.GetEnvironmentVariables())' >> Program.cs && \
-    echo '        Console.WriteLine($"{de.Key}={de.Value}");' >> Program.cs && \
-    echo '}}' >> Program.cs
+    echo '        Console.WriteLine($"{{de.Key}}={{de.Value}}");' >> Program.cs && \
+    echo '}}}}' >> Program.cs
 
 RUN dotnet new console -o /app/project && \
     mv Program.cs /app/project/Program.cs
@@ -48,7 +64,7 @@ RUN echo 'ENV.each { |k, v| puts "#{k}=#{v}" }'> /usr/local/bin/ruby-printenv
 def language_test_image(image, lang, memfd_filename="/memfd:dd_language_detected"):
     language_package = oci_package_language(f"apm-library-{lang}-package", "latest")
     return f"""
-    FROM {image}
+    FROM {get_registry()}/{image}
 
     {DATADOG_INSTALLER_UBUNTU}
     {language_package}
