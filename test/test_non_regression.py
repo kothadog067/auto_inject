@@ -1,11 +1,11 @@
 import pytest
 
-from .common import parse_docker_base_image
+from .common import parse_docker_base_image, get_registry
 
 
 def aws_on_alpine(version):
     return f"""
-FROM registry.ddbuild.io/images/mirror/frolvlad/alpine-glibc:{version}
+FROM {get_registry()}/frolvlad/alpine-glibc:{version}
 
 RUN apk add curl unzip
 

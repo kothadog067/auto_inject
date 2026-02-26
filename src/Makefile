@@ -64,6 +64,8 @@ LDFLAGS += \
 	-lcurl \
 	-lmjson
 
+INJECTOR_LDFLAGS += -Wl,--gc-sections
+
 
 # Compiler flags
 # These flags are used to ensure the code is compiled with strict standards and warnings
@@ -132,7 +134,7 @@ hardcoded_policies:
 build: diagnostics hardcoded_policies $(INJECTOR_OBJ)
 	@mkdir -p $(OUT_DIR)/
 	@echo -e "\n[i] compiling into $(SO_FILENAME): "
-	@gcc -shared -o $(SO_FILENAME) $(INJECTOR_ENTRY) $(INJECTOR_OBJ) $(CFLAGS) $(LDFLAGS) $(C_BUILD_OPTIONS)
+	@gcc -shared -o $(SO_FILENAME) $(INJECTOR_ENTRY) $(INJECTOR_OBJ) $(CFLAGS) $(LDFLAGS) $(INJECTOR_LDFLAGS) $(C_BUILD_OPTIONS)
 
 	@# The following line patches the shared object to use any libc version
 	@patchelf --replace-needed $$(ldd "$(SO_FILENAME)" | grep -o 'libc\.musl-[^ ]*') libc.so.6 $(SO_FILENAME)

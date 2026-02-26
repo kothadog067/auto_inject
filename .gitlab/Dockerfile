@@ -59,21 +59,18 @@ ARG CURL_CONFIGURE_FLAGS="--disable-shared --enable-static \
 	--disable-ldaps --disable-rtsp --disable-proxy --disable-dict \
 	--disable-telnet --disable-tftp --disable-pop3 --disable-imap \
 	--disable-smb --disable-smtp --disable-gopher --disable-mqtt \
-	--disable-manual --disable-docs --disable-basic-auth \
-	--disable-bearer-auth --disable-digest-auth --disable-kerberos-auth \
-	--disable-negotiate-auth --disable-aws --disable-ntlm --disable-tls-srp \
-	--disable-cookies --disable-http-auth --disable-doh --disable-mime \
+	--disable-manual --disable-docs --disable-http-auth \
+	--disable-tls-srp --disable-cookies --disable-doh --disable-mime \
 	--disable-form-api --disable-dateparse --disable-netrc --disable-sha512-256 \
 	--disable-dnsshuffle --disable-alt-svc --disable-hsts --disable-websockets \
-	--disable-threaded-resolver \
-	--without-ssl --without-zlib \
-	--without-brotli --without-zstd --without-ca-bundle \
-	--without-ca-embed --without-libpsl --without-libgsasl \
-	--without-librtmp --without-winidn --without-apple-idn \
-	--without-libidn2 --without-nghttp2 --without-ngtcp2 \
-	--without-openssl-quic --without-nghttp3 --without-quiche \
-	--without-msh3 --without-libuv \
-	--disable-versioned-symbols"
+	--disable-threaded-resolver --disable-libcurl-option --disable-pthreads \
+	--disable-get-easy-options --disable-http2 --disable-multi --disable-progress-meter \
+	--disable-verbose --disable-versioned-symbols \
+	--without-ssl --without-zlib --without-brotli --without-zstd --without-ca-bundle \
+	--without-ca-embed --without-libpsl --without-libgsasl --without-librtmp \
+	--without-winidn --without-apple-idn --without-libidn2 \
+	--without-ngtcp2 --without-openssl-quic --without-nghttp3 --without-quiche \
+	--without-msh3 --without-libuv --without-ca-path"
 
 # This was a workaround for older GCC
 # NO_OUTLINE_ATOMICS := $(shell if echo "" | gcc -mno-outline-atomics -x c -c -o /dev/null - 2>/dev/null; then \
@@ -81,7 +78,7 @@ ARG CURL_CONFIGURE_FLAGS="--disable-shared --enable-static \
 #   else \
 #     echo ""; \
 #   fi)
-ARG CURL_CFLAGS="-std=c99 -fPIC -O0"
+ARG CURL_CFLAGS="-std=c23 -fPIC -Os -ffunction-sections -fdata-sections"
 WORKDIR /tmp
 RUN wget $CURL_DOWNLOAD_URL
 RUN tar -xvf $CURL_TARBALL
@@ -89,7 +86,7 @@ RUN tar -xvf $CURL_TARBALL
 RUN cd $CURL_SRC_FILE && ./configure $CURL_CONFIGURE_FLAGS CFLAGS="$CURL_CFLAGS" && \
 	make -j$(nproc) && \
 	make install && \
-	cd .. && rm -rf $CURL_SRC_FILE $CURL_TARBALL
+	cd ..
 
 # libcurl.a should now be located at /usr/lib/libcurl.a
 # verify libcurl installed succesfully (othwerwise the docker build will fail)
@@ -97,7 +94,7 @@ RUN ls -al /usr/lib/libcurl.a
 ENV LIBS_BASE_PATH="/usr/lib/"
 
 ## Add mjson
-ARG MJSON_CFLAGS="-std=c99 -fPIC -O0 -include alloca.h -fvisibility=hidden"
+ARG MJSON_CFLAGS="-std=c23 -fPIC -Os -include alloca.h -fvisibility=hidden"
 RUN wget https://github.com/cesanta/mjson/archive/refs/tags/${LIBMJSON_VER}.tar.gz
 RUN tar -xvf ${LIBMJSON_VER}.tar.gz
 RUN cd mjson-${LIBMJSON_VER}/src \

@@ -1,7 +1,7 @@
 import pytest
 import re
 
-from .common import parse_docker_base_image
+from .common import parse_docker_base_image, get_registry
 from collections import defaultdict
 
 
@@ -86,8 +86,8 @@ def denied(file_type, paths, stderr):
 
 
 def debian_multi():
-    return """
-FROM debian:12.8
+    return f"""
+FROM {get_registry()}/debian:12.8
 RUN apt-get update && apt-get install -y ruby python3
 """
 
@@ -129,8 +129,8 @@ def test_deny_debian_system_entrypoint(build_library_image, library_dockerfile):
 
 
 def alpine_dont_ignore():
-    return """
-FROM registry.ddbuild.io/images/mirror/alpine:3.20
+    return f"""
+FROM {get_registry()}/alpine:3.20
 RUN apk add py3-gunicorn py3-flask py3-django uvicorn py3-celery
 RUN apk add py3-scrapy --repository https://dl-cdn.alpinelinux.org/alpine/edge/testing/
 """
@@ -159,8 +159,8 @@ def test_deny_python_allowed_shebang(build_library_image, library_dockerfile):
 
 
 def ubuntu_ruby_dont_ignore():
-    return """
-FROM registry.ddbuild.io/images/mirror/ubuntu:24.04
+    return f"""
+FROM {get_registry()}/ubuntu:24.04
 RUN apt-get update
 RUN apt-get install -y ruby-bundler puma unicorn rainbows thin ruby-sidekiq passenger
 """
@@ -200,8 +200,8 @@ def chain_paths(val):
 @pytest.mark.parametrize(
     "library_dockerfile, denied_paths",
     [
-        ("FROM centos:centos7", ["/usr/bin/yum"]),
-        ("FROM centos:centos8", ["/usr/bin/yum"]),
+        (f"FROM {get_registry()}/centos:centos7", ["/usr/bin/yum"]),
+        (f"FROM {get_registry()}/centos:centos8", ["/usr/bin/yum"]),
     ],
     ids=chain_paths,
 )

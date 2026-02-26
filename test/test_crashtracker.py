@@ -1,12 +1,13 @@
 import pytest
 import subprocess
 from .docker import docker_build
+from .common import get_registry
 
 
 @pytest.fixture(scope="session")
 def build_crash_tester_musl(tmp_path_factory):
-    dockerfile = """
-FROM registry.ddbuild.io/images/mirror/alpine:3.22.1
+    dockerfile = f"""
+FROM {get_registry()}/alpine:3.22.1
 WORKDIR /src
 RUN apk add build-base patchelf
 COPY ./test/crash_tester/ ./crash_tester/
@@ -30,8 +31,8 @@ RUN cd init_no_reap && make
 
 @pytest.fixture(scope="session")
 def build_crash_tester_glibc(tmp_path_factory):
-    dockerfile = """
-FROM registry.ddbuild.io/images/mirror/ubuntu:22.04
+    dockerfile = f"""
+FROM {get_registry()}/ubuntu:22.04
 WORKDIR /src
 RUN apt-get update && apt-get install -y build-essential
 COPY ./test/crash_tester/ ./crash_tester/
@@ -55,7 +56,7 @@ RUN cd init_no_reap && make
 
 def crash_tester_image(version):
     return f"""
-FROM {version}
+FROM {get_registry()}/{version}
 
 COPY --from=dd-inject-crash-tester-musl /src/crash_tester/crash_tester /usr/bin/crash_tester_musl
 COPY --from=dd-inject-crash-tester-glibc /src/crash_tester/crash_tester /usr/bin/crash_tester_glibc

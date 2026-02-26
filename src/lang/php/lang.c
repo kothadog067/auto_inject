@@ -81,7 +81,7 @@ static const char *php_os_dir() {
       return "/linux-musl";
   }
 
-  return NULL;
+  return NULL;  // unreachable, satisfies compiler warning
 }
 
 bool php_inject_ignore(const semver_t *semver) {

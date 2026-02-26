@@ -6,12 +6,15 @@ from .common import (
     oci_package_language,
     DATADOG_INSTALLER_UBUNTU,
     parse_docker_base_image,
+    get_registry,
+    get_ghcr_registry,
+    get_microsoft_registry,
 )
 
 
 def ubuntu_java_image(ubuntu_version):
     return f"""
-FROM registry.ddbuild.io/images/mirror/ubuntu:{ubuntu_version}
+FROM {get_registry()}/ubuntu:{ubuntu_version}
 RUN apt-get update && apt-get install -y curl default-jdk-headless
 RUN apt-get install -y maven
 
@@ -25,7 +28,7 @@ RUN javac Sample.java
 
 def injector_oci_java_migration(ubuntu_version):
     return f"""
-FROM registry.ddbuild.io/images/mirror/ubuntu:{ubuntu_version}
+FROM {get_registry()}/ubuntu:{ubuntu_version}
 RUN apt-get update && apt-get install -y default-jre
 {DATADOG_INSTALLER_UBUNTU}
 {oci_package_language("apm-library-java-package", "latest")}
@@ -37,7 +40,7 @@ def java_23_image():
     Create a Docker image with Java 23 (eclipse-temurin:23-jdk-noble) for testing that the '--enable-native-access=ALL-UNNAMED' flag is not added.
     """
     return f"""
-FROM eclipse-temurin:23-jdk-noble
+FROM {get_registry()}/eclipse-temurin:23-jdk-noble
 RUN apt-get update && apt-get install -y curl
 
 {DATADOG_INSTALLER_UBUNTU}
@@ -53,7 +56,7 @@ def java_25_image_with_native_access():
     Create a Docker image with Java 25 (eclipse-temurin:25-jdk-noble) for testing native access warnings.
     """
     return f"""
-FROM eclipse-temurin:25-jdk-noble
+FROM {get_registry()}/eclipse-temurin:25-jdk-noble
 RUN apt-get update && apt-get install -y curl
 
 {DATADOG_INSTALLER_UBUNTU}
@@ -206,14 +209,16 @@ def test_mvn_configuration_default(
 # These tests verify that we can detect Java version across different JVM vendors and versions
 
 
-def jvm_version_detection_image(base_image):
+def jvm_version_detection_image(base_image, registry_fn=None):
+    if registry_fn is None:
+        registry_fn = get_registry
     return f"""
-FROM {base_image}
+FROM {registry_fn()}/{base_image}
 """
 
 
-# Test parameters: (image, expected_version_pattern, install_requirements)
-# Expected version patterns use regex to match version strings
+# Test parameters: (image, expected_version_pattern, registry_fn)
+# registry_fn is optional; defaults to get_registry (Docker Hub mirror)
 JVM_TEST_IMAGES = [
     # Eclipse Temurin (OpenJDK) - HotSpot JVM
     ("eclipse-temurin:8-jdk", r"1\.8.*"),
@@ -240,13 +245,13 @@ JVM_TEST_IMAGES = [
     ("bellsoft/liberica-openjdk-alpine:21", r"21\.\d+\.\d+.*"),
     ("bellsoft/liberica-openjdk-alpine:25", r"25\.\d+\.\d+.*"),
     # Microsoft Build of OpenJDK - HotSpot JVM
-    ("mcr.microsoft.com/openjdk/jdk:11-ubuntu", r"11\.\d+\.\d+.*"),
-    ("mcr.microsoft.com/openjdk/jdk:17-ubuntu", r"17\.\d+\.\d+.*"),
-    ("mcr.microsoft.com/openjdk/jdk:21-ubuntu", r"21\.\d+\.\d+.*"),
-    ("mcr.microsoft.com/openjdk/jdk:25-ubuntu", r"25\.\d+\.\d+.*"),
+    ("openjdk/jdk:11-ubuntu", r"11\.\d+\.\d+.*", get_microsoft_registry),
+    ("openjdk/jdk:17-ubuntu", r"17\.\d+\.\d+.*", get_microsoft_registry),
+    ("openjdk/jdk:21-ubuntu", r"21\.\d+\.\d+.*", get_microsoft_registry),
+    ("openjdk/jdk:25-ubuntu", r"25\.\d+\.\d+.*", get_microsoft_registry),
     # GraalVM Community Edition - Graal JIT
-    ("ghcr.io/graalvm/jdk-community:21", r"21\.\d+\.\d+.*"),
-    ("ghcr.io/graalvm/jdk-community:25", r"25\.\d+\.\d+.*"),
+    ("graalvm/jdk-community:21", r"21\.\d+\.\d+.*", get_ghcr_registry),
+    ("graalvm/jdk-community:25", r"25\.\d+\.\d+.*", get_ghcr_registry),
     # IBM Semeru Runtime (OpenJ9 JVM)
     ("ibm-semeru-runtimes:open-8-jdk", r"1\.8.*"),
     ("ibm-semeru-runtimes:open-11-jdk", r"11\.\d+\.\d+.*"),
@@ -285,7 +290,10 @@ def get_jvm_test_images():
 
 @pytest.mark.parametrize(
     "library_dockerfile,expected_version_pattern",
-    [(jvm_version_detection_image(img[0]), img[1]) for img in get_jvm_test_images()],
+    [
+        (jvm_version_detection_image(img[0], img[2] if len(img) > 2 else None), img[1])
+        for img in get_jvm_test_images()
+    ],
     ids=[img[0] for img in get_jvm_test_images()],
 )
 def test_jvm_version_detection(

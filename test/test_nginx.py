@@ -1,7 +1,7 @@
 import re
 import pytest
 
-from .common import DATADOG_INSTALLER_UBUNTU
+from .common import DATADOG_INSTALLER_UBUNTU, get_registry
 
 
 def oci_nginx_package():
@@ -17,7 +17,7 @@ NGINX_VERSION = "1.29.4"
 
 def nginx_ubuntu():
     return f"""
-FROM ubuntu:24.04
+FROM {get_registry()}/ubuntu:24.04
 RUN apt-get update && apt-get install -y curl gnupg2 ca-certificates lsb-release ubuntu-keyring
 RUN curl https://nginx.org/keys/nginx_signing.key | gpg --dearmor > /usr/share/keyrings/nginx-archive-keyring.gpg
 RUN echo "deb [signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg] http://nginx.org/packages/mainline/ubuntu $(lsb_release -cs) nginx" > /etc/apt/sources.list.d/nginx.list
@@ -95,7 +95,7 @@ NGINX_SMOKE_IMAGES = [
 @pytest.mark.container_smoke
 @pytest.mark.parametrize(
     "library_dockerfile,expected_version_pattern",
-    [(f"FROM {img[0]}\n", img[1]) for img in NGINX_SMOKE_IMAGES],
+    [(f"FROM {get_registry()}/{img[0]}\n", img[1]) for img in NGINX_SMOKE_IMAGES],
     ids=[img[0] for img in NGINX_SMOKE_IMAGES],
 )
 def test_nginx_version_detection_smoke(

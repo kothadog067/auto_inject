@@ -9,7 +9,18 @@
  * - musl (LIBC_MUSL)
  *
  */
-typedef enum { LIBC_GLIBC, LIBC_MUSL } platform_libc_flavor;
+#define LIBC_LIST                                                                                  \
+  X(LIBC_GLIBC, "glibc")                                                                           \
+  X(LIBC_MUSL, "musl")
+
+// Generate enum
+typedef enum {
+#define X(name, str) name,
+  LIBC_LIST
+#undef X
+} platform_libc_flavor;
+
+extern const char *platform_libc_flavor_str[];
 
 /**
  * @brief defines an enum value for the different supported architectures.

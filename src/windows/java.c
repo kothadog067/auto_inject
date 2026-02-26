@@ -194,6 +194,11 @@ bool jvm_match(void) {
     return true;
   }
 
+  // WebLogic Server service
+  if (_stricmp(progname, "wlsvc.exe") == 0 || _stricmp(progname, "wlsvcX64.exe") == 0) {
+    return true;
+  }
+
   return false;
 }
 

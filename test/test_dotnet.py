@@ -6,15 +6,8 @@ from .common import (
     DATADOG_INSTALLER_UBUNTU,
     DOTNET_PRINT_ENV_COPY,
     DOTNET_PRINT_ENV_BUILD,
+    get_microsoft_registry,
 )
-
-
-def microsoft_registry():
-    return "mcr.microsoft.com/dotnet/sdk:"
-
-
-def dd_registry():
-    return "registry.ddbuild.io/images/mirror/dotnet/sdk:"
 
 
 def dotnet_build_artifacts(artifacts, sdk):
@@ -40,7 +33,7 @@ FROM {sdk} AS build-env
 
 def dotnet_image():
     return f"""
-FROM {dd_registry()}8.0 AS build-env
+FROM {get_microsoft_registry()}/dotnet/sdk:8.0 AS build-env
 WORKDIR /App
 RUN dotnet new console --no-restore --output /App
 
@@ -53,7 +46,7 @@ RUN dotnet build /App
 
 def injector_oci_dotnet_migration():
     return f"""
-FROM {dd_registry()}8.0 AS build-env
+FROM {get_microsoft_registry()}/dotnet/sdk:8.0 AS build-env
 WORKDIR /App
 RUN dotnet new console --no-restore --output /App
 
@@ -68,7 +61,7 @@ def oci_profiling_enabled_image(
     tracer_version="latest", runtime_cmds="", customize_app_cmds=""
 ):
     return f"""
-FROM {dd_registry()}8.0 AS build-env
+FROM {get_microsoft_registry()}/dotnet/sdk:8.0 AS build-env
 WORKDIR /App
 RUN dotnet new console
 {customize_app_cmds}
@@ -76,8 +69,7 @@ RUN dotnet publish -c Release -o /out
 
 FROM dd-inject-print-env AS print-env
 {DOTNET_PRINT_ENV_BUILD}
-# ubuntu:22.04 based image
-FROM mcr.microsoft.com/dotnet/runtime:8.0-jammy
+FROM {get_microsoft_registry()}/dotnet/runtime:8.0-jammy
 RUN apt-get update && apt-get install -y curl
 {DATADOG_INSTALLER_UBUNTU}
 {DOTNET_PRINT_ENV_COPY}
@@ -361,19 +353,35 @@ DOTNET_ARTIFACTS = [
     "library_dockerfile",
     [
         dotnet_build_artifacts(
-            DOTNET_ARTIFACTS, microsoft_registry() + "3.1"
+            DOTNET_ARTIFACTS, get_microsoft_registry() + "/dotnet/sdk:" + "3.1"
         ),  # no 3.1-alpine
         dotnet_build_artifacts(
-            DOTNET_ARTIFACTS, dd_registry() + "5.0"
+            DOTNET_ARTIFACTS, get_microsoft_registry() + "/dotnet/sdk:" + "5.0"
         ),  # no 5.0-alpine
-        dotnet_build_artifacts(DOTNET_ARTIFACTS, dd_registry() + "6.0"),
-        dotnet_build_artifacts(DOTNET_ARTIFACTS, dd_registry() + "6.0-alpine"),
-        dotnet_build_artifacts(DOTNET_ARTIFACTS, dd_registry() + "7.0"),
-        dotnet_build_artifacts(DOTNET_ARTIFACTS, dd_registry() + "7.0-alpine"),
-        dotnet_build_artifacts(DOTNET_ARTIFACTS, dd_registry() + "8.0"),
-        dotnet_build_artifacts(DOTNET_ARTIFACTS, dd_registry() + "8.0-alpine"),
-        dotnet_build_artifacts(DOTNET_ARTIFACTS, dd_registry() + "9.0"),
-        dotnet_build_artifacts(DOTNET_ARTIFACTS, dd_registry() + "9.0-alpine"),
+        dotnet_build_artifacts(
+            DOTNET_ARTIFACTS, get_microsoft_registry() + "/dotnet/sdk:" + "6.0"
+        ),
+        dotnet_build_artifacts(
+            DOTNET_ARTIFACTS, get_microsoft_registry() + "/dotnet/sdk:" + "6.0-alpine"
+        ),
+        dotnet_build_artifacts(
+            DOTNET_ARTIFACTS, get_microsoft_registry() + "/dotnet/sdk:" + "7.0"
+        ),
+        dotnet_build_artifacts(
+            DOTNET_ARTIFACTS, get_microsoft_registry() + "/dotnet/sdk:" + "7.0-alpine"
+        ),
+        dotnet_build_artifacts(
+            DOTNET_ARTIFACTS, get_microsoft_registry() + "/dotnet/sdk:" + "8.0"
+        ),
+        dotnet_build_artifacts(
+            DOTNET_ARTIFACTS, get_microsoft_registry() + "/dotnet/sdk:" + "8.0-alpine"
+        ),
+        dotnet_build_artifacts(
+            DOTNET_ARTIFACTS, get_microsoft_registry() + "/dotnet/sdk:" + "9.0"
+        ),
+        dotnet_build_artifacts(
+            DOTNET_ARTIFACTS, get_microsoft_registry() + "/dotnet/sdk:" + "9.0-alpine"
+        ),
     ],
     ids=parse_docker_base_image,
 )

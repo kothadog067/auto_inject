@@ -1,17 +1,17 @@
 import pytest
 
-from .common import parse_docker_base_image
+from .common import parse_docker_base_image, get_registry
 
 
 def ubuntu(ubuntu_version):
     return f"""
-FROM registry.ddbuild.io/images/mirror/ubuntu:{ubuntu_version}
+FROM {get_registry()}/ubuntu:{ubuntu_version}
 """
 
 
 def alpine(alpine_version):
     return f"""
-FROM alpine:{alpine_version}
+FROM {get_registry()}/alpine:{alpine_version}
 """
 
 
