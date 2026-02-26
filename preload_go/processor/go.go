@@ -10,13 +10,11 @@ import (
 	"github.com/datadog/preload_go/inject"
 )
 
-func NewGo(ic inject.Config) *Go {
-	return &Go{Config: ic}
+func NewGo(_ inject.Config) *Go {
+	return &Go{}
 }
 
 type Go struct {
-	Config inject.Config
-
 	location *string
 }
 

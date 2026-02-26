@@ -30,6 +30,12 @@ static const char go_buildinfo_cgo_enabled_marker[] = "CGO_ENABLED=1";
 #define GO_BUILDINFO_FLAG_INLINE 0x02
 #define GO_UVARINT_MAX_BYTES ((sizeof(size_t) * CHAR_BIT + 6) / 7)
 
+static inline void golang_reset_parsed_state(void) {
+  version.semver = (semver_t){0};
+  version.string[0] = '\0';
+  cgo_enabled = false;
+}
+
 /**
  * @brief Read an unsigned varint from a buffer (Go encoding/binary format).
  *
@@ -184,7 +190,6 @@ golang_sections_cb(struct dl_phdr_info *info, __attribute__((unused)) size_t siz
       *found = true;
       size_t offset = (size_t)((unsigned char *)match - (unsigned char *)segment);
       size_t avail = segment_len - offset;
-      cgo_enabled = false;
       golang_parse_buildinfo_inline((const unsigned char *)match, avail, &cgo_enabled);
       return 1;
     }
@@ -203,9 +208,7 @@ golang_sections_cb(struct dl_phdr_info *info, __attribute__((unused)) size_t siz
  * @return true if .go.buildinfo was found, false otherwise.
  */
 bool golang_find_buildinfo(void) {
-  version.semver = (semver_t){0};
-  version.string[0] = '\0';
-  cgo_enabled = false;
+  golang_reset_parsed_state();
 
   bool found = false;
   dl_iterate_phdr(golang_sections_cb, &found);
@@ -217,7 +220,6 @@ bool golang_match(void) {
 
   // Reset version state
   version = (version_tuple_t){0};
-  cgo_enabled = false;
 
   // Detect Go by scanning for .go.buildinfo magic in ELF segments.
   if (!golang_find_buildinfo()) {
