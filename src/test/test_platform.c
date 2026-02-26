@@ -4,6 +4,7 @@
 #include <dd/configuration.h>
 #include <dd/log.h>
 #include "../platform.h"
+#include "mocks/mock_confstr.h"
 #include "test.h"
 #include "utils.h"
 
@@ -114,15 +115,15 @@ UTEST_F(platform, kernel_infos) {
 UTEST_F(platform, libc) {
   SUPRESS_UNUSED_WARNING();
 
+  set_global_conf_glibc_string("glibc 2.35");
   platform_init(NULL);
-  set_libc("glibc 2.35", true);
   ASSERT_EQ(platform_libc(), (platform_libc_flavor)LIBC_GLIBC);
   ASSERT_EQ(platform_libc_version_semver().major, (size_t) 2);
   ASSERT_EQ(platform_libc_version_semver().minor, (size_t) 35);
   ASSERT_EQ(platform_libc_version_semver().patch, (size_t) 0);
 
+  set_global_conf_musl();
   platform_init(NULL);
-  set_libc("", false);  // musl
   ASSERT_EQ(platform_libc(), (platform_libc_flavor)LIBC_MUSL);
   ASSERT_EQ(platform_libc_version_semver().major, (size_t) 0);
   ASSERT_EQ(platform_libc_version_semver().minor, (size_t) 0);
