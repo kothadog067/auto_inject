@@ -1,0 +1,4 @@
+---
+other:
+  - |
+    Reduced the injector shared object filesize from 1.2MB to ~720KB.
