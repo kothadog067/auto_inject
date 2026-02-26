@@ -21,6 +21,9 @@ build-forwarder:
 
 build: build-container build-c build-go
 
+generate-go:
+	$(DOCKER_RUN) make -C preload_go generate
+
 shell:
 	DOCKER_EXTRA_OPTS=-i; $(DOCKER_RUN_I) sh
 

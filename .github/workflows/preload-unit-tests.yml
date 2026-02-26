@@ -16,7 +16,7 @@ jobs:
           make fmt-check-go
       - name: generate diff check
         run: |
-          make docker-run "make -C preload_go generate"
+          make generate-go
           git diff --exit-code
       - name: Test Python Formating
         run: |

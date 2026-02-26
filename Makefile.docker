@@ -36,10 +36,3 @@ else
 	@echo "Running inside a Docker container:";
 endif
 
-.PHONY: docker-run
-# Remember to sorround the arguments in quotes!
-docker-run:
-	$(DOCKER_RUN) $(filter-out $@, $(MAKECMDGOALS))
-
-%:
-	@:
