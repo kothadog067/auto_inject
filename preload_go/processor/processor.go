@@ -17,7 +17,6 @@ import (
 var All = []Processor{
 	&Python{},
 	&Node{},
-	&Go{},
 	&PHP{},
 	&Ruby{},
 	&DotNet{},

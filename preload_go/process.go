@@ -51,8 +51,6 @@ func NewCommandLineEvaluator(ic inject.Config, cl inject.CmdlineLanguage) (Comma
 		interpretor = processor.NewPython(ic)
 	case "nodejs":
 		interpretor = processor.NewNode(ic)
-	case "go":
-		interpretor = processor.NewGo(ic)
 	case "jvm":
 		interpretor = processor.NewJava(ic)
 	case "php":

@@ -243,7 +243,7 @@ func TestMergeTags(t *testing.T) {
 
 func TestCommandLineEvaluatorProcessTelemetryLanguageVersion(t *testing.T) {
 	tc := TestTelemetryClient{}
-	langVersion := version.Must(version.NewVersion("1.25.7"))
+	langVersion := version.Must(version.NewVersion("3.13.5"))
 
 	cle := CommandLineEvaluator{
 		LangInterpretor: TestLangProcessor{
@@ -260,15 +260,15 @@ func TestCommandLineEvaluatorProcessTelemetryLanguageVersion(t *testing.T) {
 	}
 
 	_, err := cle.Process(context.Background(), ProcessInfo{
-		FileName: "/usr/local/bin/memfd_check_go",
-		Args:     []string{"/usr/local/bin/memfd_check_go"},
+		FileName: "/usr/bin/python3",
+		Args:     []string{"/usr/bin/python3", "-c", "print('ok')"},
 		CmdlineLanguage: inject.CmdlineLanguage{
-			Language: "go",
+			Language: "python",
 			Version:  langVersion,
 		},
 	})
 	require.NoError(t, err)
-	assert.Equal(t, "1.25.7", tc.Ti.LanguageVersion)
+	assert.Equal(t, "3.13.5", tc.Ti.LanguageVersion)
 }
 
 func TestProcessor_Node(t *testing.T) {
@@ -372,38 +372,18 @@ func TestProcessor_Node(t *testing.T) {
 	}
 }
 
-func TestProcessor_Go(t *testing.T) {
-	logger := zap.NewNop()
-	langVersion := version.Must(version.NewVersion("1.25.7"))
-
+func TestProcessor_GoUnsupported(t *testing.T) {
 	ic := inject.Config{
 		ImmediateTelemetry: true,
 		Platform:           telemetry.PlatformNone,
-		Logger:             logger,
+		Logger:             zap.NewNop(),
 	}
 
-	cle, matched := NewCommandLineEvaluator(ic, inject.CmdlineLanguage{
+	_, matched := NewCommandLineEvaluator(ic, inject.CmdlineLanguage{
 		Language: "go",
-		Version:  langVersion,
+		Version:  version.Must(version.NewVersion("1.25.7")),
 	})
-	require.True(t, matched)
-
-	result, err := cle.Process(context.Background(), ProcessInfo{
-		FileName: "/usr/local/bin/memfd_check_go",
-		Args:     []string{"/usr/local/bin/memfd_check_go"},
-		Envs:     []string{"DD_TAGS=env:dev"},
-		CmdlineLanguage: inject.CmdlineLanguage{
-			Language: "go",
-			Version:  langVersion,
-		},
-	})
-	require.NoError(t, err)
-
-	assert.ElementsMatch(t, []env.Var{
-		{Key: "DD_INJECTION_ENABLED", Value: "tracer"},
-		{Key: "DD_TELEMETRY_FORWARDER_PATH", Value: os.Args[0]},
-		{Key: "DD_TAGS", Value: "_dd.injection.mode:host,env:dev"},
-	}, result.EnvsToUpdate)
+	require.False(t, matched)
 }
 
 func TestProcessor_Java(t *testing.T) {

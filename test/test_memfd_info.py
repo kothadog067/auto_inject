@@ -3,14 +3,16 @@ import json
 
 from .common import (
     DATADOG_INSTALLER_UBUNTU,
-    get_registry
+    get_registry,
     language_test_image,
 )
+
+GO_IMAGE_VERSION = "1.25.6"
 
 
 def golang_cgo_test_image():
     return f"""
-FROM {get_registry()}/golang:1.25.7
+FROM {get_registry()}/golang:{GO_IMAGE_VERSION}
 {DATADOG_INSTALLER_UBUNTU}
 RUN apt-get update && apt-get install -y gcc libc6-dev
 ENV MEMFD_FILENAME "/memfd:dd_inject_info"
@@ -90,15 +92,26 @@ def test_memfd_info(build_library_image, cmd, language, language_version):
     [golang_cgo_test_image()],
     ids=["go"],
 )
+@pytest.mark.parametrize(
+    "new_injection_mode",
+    [True, False],
+    ids=["new_injection_mode", "old_injection_mode"],
+)
 def test_go_memfd_info_telemetry(
     build_library_image,
     _test_agent,
+    new_injection_mode,
 ):
     _test_agent.clear()
 
     logs, _ = build_library_image.run(
         ["bash", "-c", "/usr/local/bin/memfd_check_go; sleep 1"],
-        env=["DD_APM_RECEIVER_SOCKET=/var/run/datadog/apm.socket"],
+        env=[
+            "DD_APM_RECEIVER_SOCKET=/var/run/datadog/apm.socket",
+            "DD_NEW_INJECTION_MODE=1"
+            if new_injection_mode
+            else "DD_NEW_INJECTION_MODE=0",
+        ],
     )
 
     try:
@@ -121,7 +134,7 @@ def test_go_memfd_info_telemetry(
     for event in events:
         if event["application"]["language_name"] != "go":
             continue
-        if event["application"]["language_version"] != "1.25.7":
+        if event["application"]["language_version"] != GO_IMAGE_VERSION:
             continue
 
         for series in event["payload"]["series"]:

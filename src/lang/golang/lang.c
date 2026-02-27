@@ -4,9 +4,9 @@
 #include <string.h>
 
 #include <dd/crashtracker.h>
-#include <dd/envs_injector.h>
 #include <dd/languages.h>
 #include <dd/log.h>
+#include <dd/telemetry.h>
 #include <dd/version.h>
 
 #include "golang.h"
@@ -18,6 +18,11 @@ EXTERN_WEAK void x_cgo_init(void);
 static version_tuple_t version = {.init = false};
 static bool cgo_enabled = false;
 
+// Go buildinfo format references:
+// - Reader-side constants/offsets/flags:
+//   https://go.dev/src/debug/buildinfo/buildinfo.go
+// - Linker-side writer for blob layout and inline string encoding:
+//   https://go.dev/src/cmd/link/internal/ld/data.go
 // .go.buildinfo magic header (14 bytes): "\xff Go buildinf:"
 // Present in all Go binaries since Go 1.13.
 static const unsigned char go_buildinfo_magic[] = {
@@ -25,6 +30,10 @@ static const unsigned char go_buildinfo_magic[] = {
 };
 static const char go_buildinfo_cgo_enabled_marker[] = "CGO_ENABLED=1";
 
+// Derived from Go buildinfo header layout in Go source:
+// https://go.dev/src/debug/buildinfo/buildinfo.go
+// magic[0:14], pointer size at byte 14, and flags at byte 15.
+// Inline encoding is flagged with bit 0x02 in the flags byte.
 #define GO_BUILDINFO_MAGIC_LEN sizeof(go_buildinfo_magic)
 #define GO_BUILDINFO_HEADER_LEN 16  // 14 magic + 1 ptrsize + 1 flags
 #define GO_BUILDINFO_FLAG_INLINE 0x02
@@ -172,7 +181,9 @@ golang_parse_buildinfo_inline(const unsigned char *header, size_t avail, bool *i
   }
 
   if (avail < GO_BUILDINFO_HEADER_LEN) {
-    DD_LOG_DEBUG("go buildinfo header too short: avail=%zu, required=%d", avail, GO_BUILDINFO_HEADER_LEN);
+    DD_LOG_DEBUG(
+        "go buildinfo header too short: avail=%zu, required=%d", avail, GO_BUILDINFO_HEADER_LEN
+    );
 
     return false;
   }
@@ -304,10 +315,10 @@ const version_tuple_t *golang_get_version(void) {
 void golang_inject(void) {
   DD_STAGE(GOLANG_INJECT);
 
-  // Maintain standard flow: call envs_injector with no language-specific envs.
-  // The preload_go process handles telemetry and common env propagation.
-  DD_LOG_INFO("go runtime detected, forwarding to preload_go injector");
-  envs_injector_inject(NULL);
+  // Go support is detection-only in C for now: emit injector telemetry directly
+  // and intentionally skip env injection/re-exec.
+  DD_LOG_INFO("go runtime detected, submitting detection-only telemetry from C");
+  TELEMETRY_INCR("inject.success");
 }
 
 language_operations const golang_operations = {
