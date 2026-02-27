@@ -5,6 +5,7 @@
 #include <dd/log.h>
 #include <dd/platform.h>
 #include <dd/version.h>
+#include <dd/platform_policy_bridge.h>
 #include <dd/workload_selection.h>
 
 #include <fcntl.h>
@@ -251,7 +252,8 @@ static void update_policies(void) {
   wls_set_os_distro_name(platform_os_name());
   wls_set_os_kernel_version(platform_kernel_version());
   wls_set_os_kernel_name(platform_kernel_name());
-  wls_set_os("linux");
+  wls_set_os(plcs_operating_system_to_string(PLCS_OS_LINUX));
+  wls_set_machine_architecture(platform_arch_to_plcs_str(platform_architecture()));
 }
 
 void platform_reset(void) {

@@ -1,5 +1,6 @@
 
 #include "dd/platform.h"
+#include "dd/platform_policy_bridge.h"
 #include "dd/version.h"
 #include "dd/workload_selection.h"
 
@@ -63,7 +64,7 @@ const char *platform_hostname(void) {
 
 bool platform_init(const char *release_file) {
   (void)release_file;
-  wls_set_os("windows");
+  wls_set_os(plcs_operating_system_to_string(PLCS_OS_WINDOWS));
   // TODO: Implement Windows platform initialization
   return true;
 }

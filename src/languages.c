@@ -12,6 +12,7 @@
 #include <dd/log.h>
 #include <dd/strings.h>
 #include <dd/version.h>
+#include <dd/platform_policy_bridge.h>
 #include <dd/workload_selection.h>
 
 #include "languages.h"
@@ -40,7 +41,11 @@ void set_language(const language_operations *language) {
   if (language->update_workload_selection) {
     language->update_workload_selection();
   }
-  wls_set_process_runtime(language->codename);
+  plcs_runtime_language lang = codename_to_plcs_runtime_language(language->codename);
+  const char *runtime_str = (lang != PLCS_RUNTIME_LANG_UNKNOWN)
+      ? plcs_runtime_language_to_string(lang)
+      : language->codename;
+  wls_set_process_runtime(runtime_str);
   wls_set_process_runtime_version(version->string);
 }
 
