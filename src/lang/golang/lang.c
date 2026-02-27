@@ -30,6 +30,42 @@ static const char go_buildinfo_cgo_enabled_marker[] = "CGO_ENABLED=1";
 #define GO_BUILDINFO_FLAG_INLINE 0x02
 #define GO_UVARINT_MAX_BYTES ((sizeof(size_t) * CHAR_BIT + 6) / 7)
 
+// Searching mapped ELF segments can cross ASan global redzones in test binaries.
+// Mirror the nginx scanner approach and perform raw memmem without ASan instrumentation.
+__attribute__((no_sanitize("address"))) static void *out_of_bounds_memmem(
+    const void *haystack,
+    size_t haystacklen,
+    const void *needle,
+    size_t needlelen
+) {
+  return memmem(haystack, haystacklen, needle, needlelen);
+}
+
+__attribute__((no_sanitize("address"))) static bool
+golang_has_plausible_buildinfo_header(const unsigned char *header, size_t avail) {
+  if (!header || avail < GO_BUILDINFO_HEADER_LEN) {
+    return false;
+  }
+
+  for (size_t i = 0; i < GO_BUILDINFO_MAGIC_LEN; i++) {
+    if (header[i] != go_buildinfo_magic[i]) {
+      return false;
+    }
+  }
+
+  unsigned char ptr_size = header[14];
+  if (ptr_size != 4u && ptr_size != 8u) {
+    return false;
+  }
+
+  unsigned char flags = header[15];
+  if ((flags & (unsigned char)~0x03u) != 0u) {
+    return false;
+  }
+
+  return true;
+}
+
 static inline void golang_reset_parsed_state(void) {
   version.semver = (semver_t){0};
   version.string[0] = '\0';
@@ -115,7 +151,7 @@ golang_parse_inline_strings(const unsigned char *data, size_t remaining, bool *i
 
     if (module_prefix_len != 0 && module_len <= remaining - module_offset - module_prefix_len) {
       const unsigned char *module_data = data + module_offset + module_prefix_len;
-      if (memmem(
+      if (out_of_bounds_memmem(
               module_data, module_len, go_buildinfo_cgo_enabled_marker,
               sizeof(go_buildinfo_cgo_enabled_marker) - 1
           ) != NULL) {
@@ -182,16 +218,33 @@ golang_sections_cb(struct dl_phdr_info *info, __attribute__((unused)) size_t siz
       continue;
     }
 
-    void *segment = (void *)(info->dlpi_addr + info->dlpi_phdr[i].p_vaddr);
+    unsigned char *segment = (unsigned char *)(info->dlpi_addr + info->dlpi_phdr[i].p_vaddr);
     size_t segment_len = info->dlpi_phdr[i].p_filesz;
 
-    void *match = memmem(segment, segment_len, go_buildinfo_magic, GO_BUILDINFO_MAGIC_LEN);
-    if (match) {
+    unsigned char *search_start = segment;
+    while (search_start < segment + segment_len) {
+      size_t remaining = (size_t)((segment + segment_len) - search_start);
+      if (remaining < GO_BUILDINFO_MAGIC_LEN) {
+        break;
+      }
+
+      unsigned char *match = out_of_bounds_memmem(
+          search_start, remaining, go_buildinfo_magic, GO_BUILDINFO_MAGIC_LEN
+      );
+      if (!match) {
+        break;
+      }
+
       *found = true;
-      size_t offset = (size_t)((unsigned char *)match - (unsigned char *)segment);
+      size_t offset = (size_t)(match - segment);
       size_t avail = segment_len - offset;
-      golang_parse_buildinfo_inline((const unsigned char *)match, avail, &cgo_enabled);
-      return 1;
+
+      if (golang_has_plausible_buildinfo_header(match, avail)) {
+        golang_parse_buildinfo_inline((const unsigned char *)match, avail, &cgo_enabled);
+        return 1;
+      }
+
+      search_start = match + 1;
     }
   }
 

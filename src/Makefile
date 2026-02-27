@@ -101,7 +101,7 @@ CFLAGS += \
 
 # allow building on macOS (might require more work for dependencies though)
 ifeq ($(shell uname -s),Darwin)
-CFLAGS += -undefined dynamic_lookup
+INJECTOR_LDFLAGS += -undefined dynamic_lookup
 endif
 
 # Test configuration
