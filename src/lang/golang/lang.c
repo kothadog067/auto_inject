@@ -228,9 +228,8 @@ golang_sections_cb(struct dl_phdr_info *info, __attribute__((unused)) size_t siz
         break;
       }
 
-      unsigned char *match = out_of_bounds_memmem(
-          search_start, remaining, go_buildinfo_magic, GO_BUILDINFO_MAGIC_LEN
-      );
+      unsigned char *match =
+          out_of_bounds_memmem(search_start, remaining, go_buildinfo_magic, GO_BUILDINFO_MAGIC_LEN);
       if (!match) {
         break;
       }

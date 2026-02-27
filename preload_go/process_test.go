@@ -378,7 +378,7 @@ func TestProcessor_Go(t *testing.T) {
 
 	ic := inject.Config{
 		ImmediateTelemetry: true,
-		Platform:           telemetry.PlatformHost,
+		Platform:           telemetry.PlatformNone,
 		Logger:             logger,
 	}
 
