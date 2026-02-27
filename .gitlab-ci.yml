@@ -157,6 +157,23 @@ build-library-windows:
     paths:
       - dist-${ARCH}
 
+lint-and-unit-test:
+  stage: build
+  needs: [calculate-version, build-ci-image]
+  parallel:
+    matrix:
+      - ARCH: amd64
+        IMAGE: [rpm-x64]
+      - ARCH: arm64
+        IMAGE: [rpm-arm64]
+  image: $CI_DOCKER_IMAGE_BASE/$IMAGE:$DOCKERFILE_HASH
+  tags: ["arch:$ARCH"]
+  script:
+    - make fmt-check
+    - (cd preload_go && golangci-lint run)
+    - make test-c
+    - make test-go
+    
 package-oci:
   needs:
     - build-library
