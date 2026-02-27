@@ -10,7 +10,7 @@ from .common import (
 
 def golang_cgo_test_image():
     return f"""
-FROM golang:1.25.7
+FROM {get_registry()}/golang:1.25.7
 {DATADOG_INSTALLER_UBUNTU}
 RUN apt-get update && apt-get install -y gcc libc6-dev
 ENV MEMFD_FILENAME "/memfd:dd_inject_info"
