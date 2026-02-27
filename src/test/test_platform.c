@@ -36,6 +36,7 @@ UTEST_F(platform, hostname) {
   int res = sethostname(TEST_HOSTNAME, sizeof(TEST_HOSTNAME));
   if (res) {
     perror("sethostname");
+    return;
   }
   platform_init(NULL);
   const char *hostname = platform_hostname();

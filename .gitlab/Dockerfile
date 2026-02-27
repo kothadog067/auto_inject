@@ -39,6 +39,7 @@ ENV GOPATH=/go/path GOCACHE=/go/cache GOBIN=/go/bin
 RUN go install golang.org/x/tools/cmd/goimports@latest
 RUN go install honnef.co/go/tools/cmd/staticcheck@latest
 RUN go install github.com/matryer/moq@latest
+RUN CGO_ENABLED=0 go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.4.0
 
 COPY ../preload_go/go.mod ../preload_go/go.sum ./
 RUN go mod download
