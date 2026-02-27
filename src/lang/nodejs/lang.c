@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include <dd/crashtracker.h>
+#include <dd/injection_metadata_tracker.h>
 
 #include "consts.h"
 #include "nodejs.h"
@@ -177,6 +178,7 @@ static void nodejs_inject(void) {
 
   if (!package_path) {
     DD_LOG_INFO("node.js package path not found");
+    set_injection_metadata_abort_not_installed();
     goto nodejs_inject_end;
   }
 

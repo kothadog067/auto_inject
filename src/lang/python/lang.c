@@ -10,6 +10,7 @@
 #include <dd/arena.h>
 #include <dd/arena_str.h>
 #include <dd/crashtracker.h>
+#include <dd/injection_metadata_tracker.h>
 #include <dd/languages.h>
 #include <dd/log.h>
 #include <dd/process.h>
@@ -105,12 +106,14 @@ bool python_inject_ignore(const semver_t *semver) {
 
   if (semver->major < 3 || (semver->major == 3 && semver->minor < 7)) {
     DD_LOG_INFO("Python 3.6 or older are not supported");
+    set_injection_metadata_abort_incompatible_runtime("Python 3.6 or older are not supported");
     return true;
   }
 
   const args_t *args = process_get_args();
   if (!args) {
     DD_LOG_INFO("failed to get process arguments");
+    set_injection_metadata_error_internal("failed to get process arguments");
     return true;
   }
 
@@ -118,6 +121,7 @@ bool python_inject_ignore(const semver_t *semver) {
   for (int i = 0; i < args->argc; i++) {
     if (args->argv[i] && strstr(args->argv[i], ".py") && strstr(args->argv[i], "AnsiballZ")) {
       DD_LOG_INFO("Python process uses AnsiballZ");
+      set_injection_metadata_abort_not_service("Not a service");
       return true;
     }
   }
@@ -164,6 +168,7 @@ void python_inject() {
     }
   } else {
     DD_LOG_INFO("Python package path not found");
+    set_injection_metadata_abort_not_installed();
   }
 
 python_inject_end:

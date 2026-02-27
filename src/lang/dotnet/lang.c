@@ -5,6 +5,7 @@
 
 #include <dd/arena_str.h>
 #include <dd/crashtracker.h>
+#include <dd/injection_metadata_tracker.h>
 #include <dd/languages.h>
 #include <dd/log.h>
 #include <dd/process.h>
@@ -63,10 +64,13 @@ bool dotnet_inject_ignore() {
   const args_t *args = process_get_args();
   if (!args) {
     DD_LOG_INFO("failed to get process arguments");
+    set_injection_metadata_error_internal("failed to get process arguments");
     return true;
   }
 
+  // TODO: need to fix this INPLAT-992 (https://datadoghq.atlassian.net/browse/INPLAT-992)
   if (args->argc == 1 && strcmp(args->argv[0], "dotnet") == 0) {
+    set_injection_metadata_abort_builtin();
     return true;
   }
 
@@ -87,6 +91,7 @@ bool dotnet_inject_ignore() {
   }
 
   if (found_flags == 3) {
+    set_injection_metadata_abort_already_instrumented();
     return true;
   }
 
@@ -100,6 +105,7 @@ bool dotnet_inject_ignore() {
   if (args->argc > 1) {
     for (size_t i = 0; i < ARRAY_LENGTH(ignore_args); i++) {
       if (strcmp(args->argv[1], ignore_args[i]) == 0) {
+        set_injection_metadata_abort_not_service("Not a service");
         return true;
       }
     }
@@ -113,6 +119,7 @@ bool dotnet_inject_ignore() {
 
       // check if the .dll file contains the Datadog.Trace.ClrProfiler.Native string
       if (check_for_datadog_dotnet_instrumented(args->argv[i])) {
+        set_injection_metadata_abort_already_instrumented();
         return true;
       }
     }
@@ -120,12 +127,14 @@ bool dotnet_inject_ignore() {
 
   if (args->argc >= 1) {
     if (check_for_datadog_dotnet_instrumented(args->argv[0])) {
+      set_injection_metadata_abort_already_instrumented();
       return true;
     }
 
     char dll_path[PATH_MAX];
     snprintf(dll_path, sizeof(dll_path), "%s.dll", args->argv[0]);
     if (check_for_datadog_dotnet_instrumented(dll_path)) {
+      set_injection_metadata_abort_already_instrumented();
       return true;
     }
   }
@@ -390,6 +399,7 @@ void dotnet_inject(void) {
 
   if (!package_path) {
     DD_LOG_INFO("dotnet package path not found");
+    set_injection_metadata_abort_not_installed();
     goto dotnet_inject_end;
   }
 

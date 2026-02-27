@@ -40,6 +40,7 @@
 #include <dd/crashtracker.h>
 #include <dd/go_processor.h>
 #include <dd/inject.h>
+#include <dd/injection_metadata_tracker.h>
 #include <dd/languages.h>
 #include <dd/log.h>
 #include <dd/memfd.h>
@@ -66,6 +67,7 @@ static void __attribute__((constructor)) init_datadog(void) {
     long pid = strtol(force_exec_env, NULL, 10);
     if (pid == getpid()) {
       unsetenv(DD_FORCE_EXECV_ENVAR);
+      set_injection_metadata_success_reexec();
       goto cleanup;
     }
   }
@@ -74,6 +76,7 @@ static void __attribute__((constructor)) init_datadog(void) {
   config_init();
   if (!config_is_enabled()) {
     DD_LOG_DEBUG("disabled flag set, not injecting");
+    set_injection_metadata_abort_due_to_disabled();
     goto cleanup;
   }
 
@@ -84,6 +87,8 @@ static void __attribute__((constructor)) init_datadog(void) {
   DD_LOG_DEBUG("GO Process path: '%s'", go_processor_path());
 
   crashtracker_init();
+
+  injection_metadata_tracker_init(INJECT_VERSION);
 
   bool init_res = workload_selection_init();
   if (!init_res) {
@@ -100,22 +105,27 @@ static void __attribute__((constructor)) init_datadog(void) {
   DD_STAGE(WLS_PLATFORM);
   init_res = platform_init(NULL);
   if (!init_res || !wls_allow_injection(false)) {
+    set_injection_metadata_abort_due_to_wls();
     goto cleanup;
   }
 
   init_res = process_init();
+  set_injection_metadata_command_line(process_main_exec_path());
   if (!init_res || !wls_allow_injection(false)) {
+    set_injection_metadata_abort_due_to_wls();
     goto cleanup;
   }
 
   // Language detection
   language_init();
+  set_injection_metadata_language(language_name());
 
   // Record metadata
   record_memfd_info();
 
   DD_STAGE(WLS_LANGUAGE);
   if (!wls_allow_injection(true)) {
+    set_injection_metadata_abort_due_to_wls();
     goto cleanup;
   }
 
@@ -123,15 +133,18 @@ static void __attribute__((constructor)) init_datadog(void) {
 
   if (language) {
     // Inject the language SDK
+    set_injection_metadata_success();
     language->inject();
   } else {
     // We still need to call the Go process to process requirements.json
+    set_injection_metadata_abort_due_to_language_unknown();
     go_processor_inject(NULL);
     DD_LOG_DEBUG("No known runtime was detected - not injecting!");
   }
 
 cleanup:
   // Cleanup cannot be done in a lib destructor because it's not always called
+  send_injection_metadata();
   telemetry_release();
   crashtracker_uninstall();
   workload_selection_teardown();

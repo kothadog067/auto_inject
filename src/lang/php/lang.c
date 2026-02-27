@@ -8,6 +8,7 @@
 #include <dd/attrs.h>
 #include <dd/crashtracker.h>
 #include <dd/envs_injector.h>
+#include <dd/injection_metadata_tracker.h>
 #include <dd/languages.h>
 #include <dd/log.h>
 #include <dd/platform.h>
@@ -88,6 +89,7 @@ static const char *php_os_dir() {
 bool php_inject_ignore(const semver_t *semver) {
   if (!semver) {
     DD_LOG_DEBUG("semver is NULL!");
+    set_injection_metadata_error_internal("PHP semver is NULL");
     return true;
   }
 
@@ -95,6 +97,7 @@ bool php_inject_ignore(const semver_t *semver) {
     DD_LOG_DEBUG("the process potentially uses PHP (e.g. apache2)");
   } else if (semver && semver->major < 7) {
     DD_LOG_DEBUG("PHP 5 or older are not supported");
+    set_injection_metadata_abort_incompatible_runtime("PHP 5 or older are not supported");
     return true;
   }
 
@@ -105,6 +108,9 @@ bool php_inject_ignore(const semver_t *semver) {
         DD_LOG_WARNING(
             "PHP support requires glibc >= 2.17, got %s (%ld . %ld)", platform_libc_version(),
             libc_version.major, libc_version.minor
+        );
+        set_injection_metadata_abort_incompatible_runtime(
+            "Unsupported host architecture combination"
         );
         return true;
       }
@@ -117,6 +123,7 @@ bool php_inject_ignore(const semver_t *semver) {
   // Note: this is future-proof for other libc implementations.
   // But currently, we assume it's musl if we don't detect glibc.
   DD_LOG_WARNING("PHP support requires musl or glibc, got unknown libc");
+  set_injection_metadata_abort_incompatible_runtime("Unsupported host architecture combination");
   return true;
 }
 
@@ -173,6 +180,7 @@ void php_inject() {
     }
   } else {
     DD_LOG_INFO("PHP package path not found");
+    set_injection_metadata_abort_not_installed();
   }
 
 php_inject_end:

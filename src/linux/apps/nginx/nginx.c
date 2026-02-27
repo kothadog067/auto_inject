@@ -4,6 +4,7 @@
 #include "nginx_args.h"
 #include "version.h"
 
+#include <dd/injection_metadata_tracker.h>
 #include <dd/log.h>
 #include <dd/process.h>
 #include <dd/telemetry.h>
@@ -76,6 +77,7 @@ void nginx_inject(void) {
           package_path, "datadog-nginx-ssi", "version", (const char *[]){"nginx", NULL}
       )) {
     DD_LOG_ERROR("nginx-datadog package not found");
+    set_injection_metadata_abort_not_installed();
     return;
   }
 
