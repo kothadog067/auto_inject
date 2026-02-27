@@ -46,6 +46,18 @@ UTEST(envs, merge) {
     {"DD_TAGS", "_dd.injection.mode:host", "foo:bar,jean:bon", ",", ENV_PREPEND, 0, "_dd.injection.mode:host,foo:bar,jean:bon"},
     {"DD_TAGS", "_dd.injection.mode:host", "foo:bar,_dd.injection.mode:host,jean:bon", ",", ENV_PREPEND, 0, "_dd.injection.mode:host,foo:bar,jean:bon"},
     {"DD_TAGS", "_dd.injection.mode:host", "_dd.injection.mode:host,foo:bar", ",", ENV_PREPEND, 0, "_dd.injection.mode:host,foo:bar"},
+    // LD_PRELOAD: launcher.preload.so stays first when prepending
+    {"LD_PRELOAD", "/opt/lib/injected.so", "/opt/datadog/launcher.preload.so", " ", ENV_PREPEND, 0, "/opt/datadog/launcher.preload.so /opt/lib/injected.so"},
+    {"LD_PRELOAD", "/opt/lib/injected.so", "/opt/datadog/launcher.preload.so /other.so", " ", ENV_PREPEND, 0, "/opt/datadog/launcher.preload.so /opt/lib/injected.so /other.so"},
+    {"LD_PRELOAD", "/opt/lib/injected.so", "/first.so /opt/datadog/launcher.preload.so /last.so", " ", ENV_PREPEND, 0, "/first.so /opt/datadog/launcher.preload.so /opt/lib/injected.so /last.so"},
+    // LD_PRELOAD: no launcher -> normal prepend
+    {"LD_PRELOAD", "/opt/lib/injected.so", "/other.so", " ", ENV_PREPEND, 0, "/opt/lib/injected.so /other.so"},
+    // LD_PRELOAD: injected value already present with launcher -> dedup, launcher stays first
+    {"LD_PRELOAD", "/opt/lib/injected.so", "/opt/datadog/launcher.preload.so /opt/lib/injected.so /other.so", " ", ENV_PREPEND, 0, "/opt/datadog/launcher.preload.so /opt/lib/injected.so /other.so"},
+    // LD_PRELOAD: append ignores launcher ordering
+    {"LD_PRELOAD", "/opt/lib/injected.so", "/opt/datadog/launcher.preload.so /other.so", " ", ENV_APPEND, 0, "/opt/datadog/launcher.preload.so /other.so /opt/lib/injected.so"},
+    // LD_PRELOAD: false match inside longer filename -> normal prepend
+    {"LD_PRELOAD", "/opt/lib/injected.so", "/opt/mylauncher.preload.so.1 /other.so", " ", ENV_PREPEND, 0, "/opt/lib/injected.so /opt/mylauncher.preload.so.1 /other.so"},
   };
 
   for (size_t i = 0; i < ARRAY_LENGTH(test_cases); i++) {

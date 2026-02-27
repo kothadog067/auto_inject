@@ -97,6 +97,10 @@ env_t *envs_merge(
     return envs_add(envs, arena, name, injected_value);
   }
 
+  size_t cur_len = strlen(cur_value);
+  size_t sep_len = strlen(separator);
+  size_t inj_len = strlen(injected_value);
+
   char *found_pos = strstr(cur_value, injected_value);
 
   // Our value is already present in the current value
@@ -112,12 +116,33 @@ env_t *envs_merge(
       return NULL;
     }
     str_remove(cur_value, arena_str_concat(arena, separator, injected_value, NULL));
-  } else if (max_len > 0 &&
-             strlen(cur_value) + strlen(separator) + strlen(injected_value) > max_len) {
+    cur_len = strlen(cur_value);
+  } else if (max_len > 0 && cur_len + sep_len + inj_len > max_len) {
     return NULL;
   }
 
   if (prepend) {
+    // LD_PRELOAD: keep launcher.preload.so first when prepending
+    if (strcmp(name, "LD_PRELOAD") == 0) {
+      char *launcher = strstr(cur_value, "/launcher.preload.so");
+      if (launcher) {
+        size_t total = cur_len + 1 + inj_len;
+        if (max_len > 0 && total > max_len)
+          return NULL;
+        char *buf = arena_calloc(arena, char, total + 1);
+        if (!buf)
+          return NULL;
+
+        char *end = launcher + strlen("/launcher.preload.so");
+        size_t head = (size_t)(end - cur_value);
+        memcpy(buf, cur_value, head);
+        buf[head] = ' ';
+        memcpy(buf + head + 1, injected_value, inj_len);
+        memcpy(buf + head + 1 + inj_len, end, cur_len - head);
+        return envs_add(envs, arena, name, buf);
+      }
+    }
+
     return envs_add(
         envs, arena, name, arena_str_concat(arena, injected_value, separator, cur_value, NULL)
     );
