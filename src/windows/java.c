@@ -41,7 +41,7 @@ const version_tuple_t *jvm_get_version(void) {
 // Check if Java instrumentation should be ignored based on arguments and environment variables
 static bool should_ignore_java_instrumentation(void) {
   // Check command line arguments
-  args_t *args = process_get_args();
+  const args_t *args = process_get_args();
   if (args == NULL) {
     DD_LOG_ERROR("Unable to read program arguments, skipping java instrumentation");
     return true;

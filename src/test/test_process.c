@@ -4,93 +4,129 @@
 #include <dd/process.h>
 #include <dd/version.h>
 
-#include "../process.h"
+#include "utils.h"
 
-result read_args(args_t *args, void **end_of_argv, int argc_max);
+const args_t *read_args(void);
+
+extern char **environ;
+
+#define MAX_ENVARS_FOR_TESTS 256
+typedef struct mock_auxv {
+  char *argc;
+  char *argcvenv[MAX_ENVARS_FOR_TESTS];
+  void *AT_EXECFN;
+  size_t environ_offset;  // used to indicate where environ is in argcenv
+} mock_auxv_t;
+
+static mock_auxv_t mock_aux;
+
+unsigned long getauxval(unsigned long type) {
+  (void)type;
+  return (unsigned long)&mock_aux.AT_EXECFN;
+}
+
+static char **mock_envp(mock_auxv_t *aux) {
+  char **argv = &aux->argcvenv[0];
+  return &argv[aux->environ_offset + 1];  // skip argv[...] + NULL
+}
 
 UTEST(args, expected) {
+
   // Set up the expected layout
+  mock_aux = (mock_auxv_t
+  ){.argc = (char *)(uintptr_t)3,
+    .argcvenv =
+        {(char *)"another", (char *)"goodbye", (char *)"hello",
+         NULL,  // end argv
+         (char *)"FOO=1", (char *)"BAR=2", NULL},
+    .environ_offset = 3};
 
-  // 3 args, 1 argc
-  const char *argc_argv[4] = {0};
+  void *environ_bkp = environ;
+  environ = mock_envp(&mock_aux);
+  printf("new environ: %p\n", (void *)environ);
 
-  int *argc = (int *)argc_argv;
-  *argc = 3;
+  process_init();
 
-  argc_argv[1] = "hello";
-  argc_argv[2] = "goodbye";
-  argc_argv[3] = "another";
+  // reset args
+  set_process_args((args_t){.status = PROCESS_ARGS_UNINITIALIZED});
 
   // Assert we get the expected values.
-  args_t args = {0};
-  result res = read_args(&args, (void **)(argc_argv + 3), 100);
-  ASSERT_FALSE_MSG(is_error(res), res.msg);
-  ASSERT_EQ(3, args.argc);
-  ASSERT_EQ((char *)(argc_argv + 1), (char *)args.argv);
+  const args_t *args = read_args();
+  ASSERT_TRUE(args);
+  ASSERT_EQ((int)((uintptr_t)mock_aux.argc), args->argc);
+  ASSERT_EQ(args->status, PROCESS_ARGS_PARSED);
+  ASSERT_EQ((char *)(&mock_aux.argcvenv[0]), (char *)args->argv);
+
+  environ = environ_bkp;
 }
 
 UTEST(args, wrong_argc) {
+  set_process_args((args_t){.status = PROCESS_ARGS_UNINITIALIZED});
+
   // Set up the expected layout, but with a wrong argc value.
-
   // 3 args, 1 argc
-  const char *argc_argv[4] = {0};
+  mock_aux = (mock_auxv_t
+  ){.argc = (char *)(uintptr_t)1,
+    .argcvenv =
+        {(char *)"another", (char *)"goodbye", (char *)"hello",
+         NULL,  // end argv
+         (char *)"FOO=1", (char *)"BAR=2", NULL},
+    .environ_offset = 3};
 
-  int *argc = (int *)argc_argv;
-  *argc = 4;  // 3 args, but we set argc == 4
+  void *environ_bkp = environ;
+  environ = mock_envp(&mock_aux);
 
-  argc_argv[1] = "hello";
-  argc_argv[2] = "goodbye";
-  argc_argv[3] = "another";
+  const args_t *args = read_args();
 
   // Assert the reader catches the mistake.
-  args_t args = {0};
-  result res = read_args(&args, (void **)(argc_argv + 3), 100);
-  ASSERT_TRUE_MSG(is_error(res), "expected read_args to fail with an error, but got none.");
+  ASSERT_NE(args, NULL);
+  ASSERT_EQ(args->status, PROCESS_ARGS_MISSMATCH_ERROR);
+
+  environ = environ_bkp;
 }
 
 UTEST(args, badlayout) {
+  set_process_args((args_t){.status = PROCESS_ARGS_UNINITIALIZED});
+
   // Set up a bad layout
 
   // 3 args, 1 argc
-  const char *argc_argv[4] = {0};
-  argc_argv[0] = "this should be argc";
-  argc_argv[1] = "hello";
-  argc_argv[2] = "goodbye";
-  argc_argv[3] = "another";
+  mock_aux = (mock_auxv_t
+  ){.argc = (char *)"this should be argc",
+    .argcvenv =
+        {(char *)"another", (char *)"goodbye", (char *)"hello",
+         NULL,  // end argv
+         (char *)"FOO=1", (char *)"BAR=2", NULL},
+    .environ_offset = 3};
 
   // Assert the reader catches the mistake.
-  args_t args = {0};
-  result res = read_args(&args, (void **)(argc_argv + 3), 100);
-  ASSERT_TRUE_MSG(is_error(res), "expected read_args to fail with an error, but got none.");
+  void *environ_bkp = environ;
+  environ = mock_envp(&mock_aux);
+
+  const args_t *args = read_args();
+
+  // Assert the reader catches the mistake.
+  ASSERT_NE(args, NULL);
+  ASSERT_EQ(args->status, PROCESS_ARGS_MISSMATCH_ERROR);
+
+  environ = environ_bkp;
 }
 
-UTEST(args, unfortunate_layout) {
-  // Set up a layout that is wrong, but mimics a correct layout in a way
-  // that defeats all our safety checks.
-  //
-  // I don't think this is very valuable, but it might be good to know that it's
-  // technically possible.
-  //
-  // There would have to be some region of memory laid out exactly like we expect
-  // *and* we would have to accidentally pass it to read_args.
-  const char *argc_argv[8] = {0};
+UTEST(args, environ_not_on_mocked_stack) {
+  mock_aux = (mock_auxv_t
+  ){.argc = (char *)3,
+    .argcvenv =
+        {(char *)"another", (char *)"goodbye", (char *)"hello",
+         NULL,  // end argv
+         (char *)"FOO=1", (char *)"BAR=2", NULL},
+    .environ_offset = 3};
 
-  int *not_argc = (int *)argc_argv;
-  *not_argc = 7;  // some random memory value happens to be 7
+  // process_init sets environ_bkp = environ (real, not on mock stack)
+  process_init();
+  process_teardown();
 
-  argc_argv[1] = "1";
-  argc_argv[2] = "2";
-  argc_argv[3] = "3";
-  argc_argv[4] = "some other stuff";
-  argc_argv[5] = "hello";
-  argc_argv[6] = "goodbye";
-  argc_argv[7] = "another";
+  const args_t *args = read_args();
 
-  // Assert we get the expected values.
-  args_t args = {0};
-  result res = read_args(&args, (void **)(argc_argv + 7), 100);
-  // In reality, this location was not correct, but the layout validated.
-  ASSERT_FALSE_MSG(is_error(res), res.msg);
-  ASSERT_EQ(7, args.argc);
-  ASSERT_EQ((char *)(argc_argv + 1), (char *)args.argv);
+  ASSERT_NE(args, NULL);
+  ASSERT_EQ(args->status, PROCESS_ENVIRON_IS_BAD);
 }

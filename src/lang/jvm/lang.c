@@ -89,7 +89,7 @@ static const char *get_option_if_not_present(
 }
 
 bool jvm_inject_ignore() {
-  args_t *args = process_get_args();
+  const args_t *args = process_get_args();
   if (!args) {
     DD_LOG_INFO("failed to get process arguments");
     return true;

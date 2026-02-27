@@ -7,7 +7,6 @@
 #include <dd/process.h>
 
 #include "../lang/python/python.h"
-#include "../process.h"
 
 #include "test.h"
 #include "utils.h"
@@ -24,7 +23,7 @@ UTEST_F_SETUP(lang_python) {
   platform_init(NULL);
   process_init();
   
-  static args_t process_args = {.argc = PROCESS_ARGS_UNINITIALIZED, .argv = NULL};
+  static args_t process_args = {.argc = 0, .argv = NULL, .status = PROCESS_ARGS_UNINITIALIZED};
   set_process_args(process_args);
   set_language(&python_operations);
 }
