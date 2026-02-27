@@ -199,12 +199,12 @@ requirements_json_test:
     - python3 -m venv venv && source venv/bin/activate
     - python3 -m pip install -r requirements.txt 1> /dev/null
   script:
-    - pytest -v $PYTEST_ARGS
+    - make integration_test ARGS="$PYTEST_ARGS"
 
 integration-test:
   extends: .pytest_template
   variables:
-    PYTEST_ARGS: "test --ignore=test/windows"
+    PYTEST_ARGS: "--ignore=test/test_nginx.py"
 
 nginx-version-smoke-test:
   extends: .pytest_template
