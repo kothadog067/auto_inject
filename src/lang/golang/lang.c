@@ -172,6 +172,8 @@ golang_parse_buildinfo_inline(const unsigned char *header, size_t avail, bool *i
   }
 
   if (avail < GO_BUILDINFO_HEADER_LEN) {
+    DD_LOG_DEBUG("go buildinfo header too short: avail=%zu, required=%d", avail, GO_BUILDINFO_HEADER_LEN);
+
     return false;
   }
 
