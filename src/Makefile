@@ -61,8 +61,7 @@ LDFLAGS += \
 # 3rd party libraries
 # These libraries are already 'baked' into the build container so we just need to link against them
 LDFLAGS += \
-	-lcurl \
-	-lmjson
+	-lcurl
 
 INJECTOR_LDFLAGS += -Wl,--gc-sections
 

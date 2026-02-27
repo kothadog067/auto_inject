@@ -49,7 +49,6 @@ check_symbol_exists("memmem" "string.h" HAVE_MEMMEM)
 
 include(cmake/DDPolicyEngine.cmake)
 include(cmake/Curl.cmake)
-include(cmake/Mjson.cmake)
 
 if(DD_INJECT_BUILD_TEST)
   include(cmake/PCRE2.cmake)
@@ -127,6 +126,7 @@ target_sources(dd-inject.obj
     ${CMAKE_CURRENT_SOURCE_DIR}/../http_client.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../languages.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../telemetry_client.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../telemetry_metric.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../runtime_id.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../uuid.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../workload_selection.c
@@ -154,7 +154,6 @@ target_include_directories(dd-inject.obj
 target_link_libraries(dd-inject.obj
   PRIVATE
     bcrypt
-    mjson::lib
     CURL::libcurl
     dd-policy-engine::static-lib
 )

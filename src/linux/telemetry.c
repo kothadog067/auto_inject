@@ -38,7 +38,7 @@ void telemetry_send_metric(dd_telemetry_client_metric metric) {
     global_client_status = TELEMETRY_STATUS_OK;
   }
 
-  if (!telemetry_client_send_metric(&global_client, metric)) {
+  if (!telemetry_metric_send(&global_client, metric)) {
     global_client_status = TELEMETRY_STATUS_ERROR;
     DD_LOG_WARNING("unable to increment the telemetry metric '%s'", metric.name);
   }

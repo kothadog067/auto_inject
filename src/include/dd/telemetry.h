@@ -2,7 +2,7 @@
 
 #include <time.h>
 
-#include <dd/telemetry_client.h>
+#include <dd/telemetry_metric.h>
 
 #define TELEMETRY_SEND_METRIC(metric_name, metric_type, val, ...)                                  \
   do {                                                                                             \

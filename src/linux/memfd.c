@@ -6,14 +6,13 @@
 #include <sys/syscall.h>
 #include <unistd.h>
 
-#include <mjson.h>
-
 #include <dd/attrs.h>
 #include <dd/crashtracker.h>
 #include <dd/languages.h>
 #include <dd/log.h>
 #include <dd/memfd.h>
 #include <dd/runtime_id.h>
+#include <dd/version.h>
 
 #ifndef MFD_CLOEXEC
 #define MFD_CLOEXEC 0x0001U
@@ -82,15 +81,21 @@ void record_memfd_info() {
   }
 
   // New memfd file encoded in json
+  char lang_ver_str[VERSION_STRING_MAX] = {0};
+  const char *lang_ver = language_version();
+  if (semver_to_string(lang_ver_str, sizeof(lang_ver_str), language_version_semver())) {
+    lang_ver = lang_ver_str;
+  }
+
   char content[256];
-  int content_len = mjson_snprintf(
+  int content_len = snprintf(
       content, sizeof(content),
-      "{\n"
-      "    \"runtime_id\": %Q,\n"
-      "    \"language_name\": %Q,\n"
-      "    \"language_version\": %Q\n"
-      "}\n",
-      get_runtime_id(), language_name(), language_version()
+      "{"
+      "\"runtime_id\":\"%s\","
+      "\"language_name\":\"%s\""
+      ",\"language_version\":\"%s\""
+      "}",
+      get_runtime_id(), language_name(), lang_ver
   );
 
   if (content_len < 0 || (size_t)content_len >= sizeof(content)) {

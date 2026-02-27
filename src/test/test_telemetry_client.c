@@ -12,6 +12,7 @@
 #include "dd/runtime_id.h"
 #include "dd/telemetry.h"
 #include "dd/telemetry_client.h"
+#include "dd/telemetry_metric.h"
 #include "dd/version.h"
 
 #include "utils/expect_strmatch.h"
@@ -53,11 +54,11 @@ UTEST_F(telemetry_client, counter) {
   telemetry_client_t client = {0};
   client.http_client = http_client_new("http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
 
-  client.base_tags[0] = "global_foo:bar";
+  snprintf(client.base_tags_json, sizeof(client.base_tags_json), "\"global_foo:bar\"");
 
   dd_telemetry_client_metric_point telemetry_point = {.timestamp = 1744364680, .value = 1};
   const char *tags[] = {"tag1:bim", "tag2:bam", NULL};
-  bool res = telemetry_client_send_metric(
+  bool res = telemetry_metric_send(
       &client, (dd_telemetry_client_metric
                ){.name = "my_counter_metric",
                  .type = METRIC_TYPE_COUNTER,
@@ -78,41 +79,32 @@ UTEST_F(telemetry_client, counter) {
         "DD-Telemetry-Request-Type: generate-metrics\r\n"
         "Content-Length: %d\r\n"
         "\r\n"
-        "{\n"
-        "    \"api_version\": \"v2\",\n"
-        "    \"request_type\": \"generate-metrics\",\n"
-        "    \"seq_id\": 1,\n"
-        "    \"runtime_id\": \"%s\",\n"
-        "    \"tracer_time\": %d,\n"
-        "    \"payload\": {\n"
-        "        \"namespace\": \"tracers\",\n"
-        "        \"series\": [\n"
-        "            {\n"
-        "                \"metric\": \"my_counter_metric\",\n"
-        "                \"tags\": [\"global_foo:bar\",\"tag1:bim\",\"tag2:bam\"],\n"
-        "                \"points\": [[1744364680, 1]],\n"
-        "                \"type\": \"count\",\n"
-        "                \"common\": true\n"
-        "            }\n"
-        "        ]\n"
-        "    },\n"
-        "    \"application\": {\n"
-        "        \"service_name\": \"unknown\",\n"
-        "        \"tracer_version\": \"unknown\",\n"
-        "        \"language_name\": \"unknown\",\n"
-        "        \"language_version\": \"unknown\"\n"
-        "    },\n"
-        "    \"host\": {\n"
-        "        \"hostname\": \"%s\",\n"
-        "        \"architecture\": \"%s\",\n"
-        "        \"kernel_name\": \"%s\",\n"
-        "        \"kernel_release\": \"%s\",\n"
-        "        \"kernel_version\": \"%s\",\n"
-        "        \"os\": \"" TEST_OS_NAME
-        "\",\n"
-        "        \"os_version\": \"%s\"\n"
-        "    }\n"
-        "}\n";
+        "{\"api_version\":\"v2\","
+        "\"request_type\":\"generate-metrics\","
+        "\"seq_id\":1,"
+        "\"runtime_id\":\"%s\","
+        "\"tracer_time\":%d,"
+        "\"payload\":{\"namespace\":\"tracers\","
+        "\"series\":[{"
+        "\"metric\":\"my_counter_metric\","
+        "\"tags\":[\"global_foo:bar\",\"tag1:bim\",\"tag2:bam\"],"
+        "\"points\":[[1744364680,1]],"
+        "\"type\":\"count\","
+        "\"common\":true"
+        "}]},"
+        "\"application\":{"
+        "\"service_name\":\"unknown\","
+        "\"tracer_version\":\"unknown\","
+        "\"language_name\":\"unknown\","
+        "\"language_version\":\"unknown\"},"
+        "\"host\":{"
+        "\"hostname\":\"%s\","
+        "\"architecture\":\"%s\","
+        "\"kernel_name\":\"%s\","
+        "\"kernel_release\":\"%s\","
+        "\"kernel_version\":\"%s\","
+        "\"os\":\"" TEST_OS_NAME "\","
+        "\"os_version\":\"%s\"}}";
 
   EXPECT_STRMATCH(expected_format, http_server_get_last_request());
   http_client_release(client.http_client);
@@ -127,11 +119,11 @@ UTEST_F(telemetry_client, distribution) {
   telemetry_client_t client = {0};
   client.http_client = http_client_new("http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
 
-  client.base_tags[0] = "global_foo:bar";
+  snprintf(client.base_tags_json, sizeof(client.base_tags_json), "\"global_foo:bar\"");
 
   dd_telemetry_client_metric_point telemetry_point = {.timestamp = 1744364680, .value = 6.42};
   const char *tags[] = {"tag1:bim", "tag2:bam", NULL};
-  bool res = telemetry_client_send_metric(
+  bool res = telemetry_metric_send(
       &client, (dd_telemetry_client_metric
                ){.name = "my_distribution_metric",
                  .type = METRIC_TYPE_DISTRIBUTION,
@@ -152,41 +144,32 @@ UTEST_F(telemetry_client, distribution) {
         "DD-Telemetry-Request-Type: generate-metrics\r\n"
         "Content-Length: %d\r\n"
         "\r\n"
-        "{\n"
-        "    \"api_version\": \"v2\",\n"
-        "    \"request_type\": \"generate-metrics\",\n"
-        "    \"seq_id\": 1,\n"
-        "    \"runtime_id\": \"%s\",\n"
-        "    \"tracer_time\": %d,\n"
-        "    \"payload\": {\n"
-        "        \"namespace\": \"tracers\",\n"
-        "        \"series\": [\n"
-        "            {\n"
-        "                \"metric\": \"my_distribution_metric\",\n"
-        "                \"tags\": [\"global_foo:bar\",\"tag1:bim\",\"tag2:bam\"],\n"
-        "                \"points\": [[1744364680, 6.42]],\n"
-        "                \"type\": \"distribution\",\n"
-        "                \"common\": true\n"
-        "            }\n"
-        "        ]\n"
-        "    },\n"
-        "    \"application\": {\n"
-        "        \"service_name\": \"unknown\",\n"
-        "        \"tracer_version\": \"unknown\",\n"
-        "        \"language_name\": \"unknown\",\n"
-        "        \"language_version\": \"unknown\"\n"
-        "    },\n"
-        "    \"host\": {\n"
-        "        \"hostname\": \"%s\",\n"
-        "        \"architecture\": \"%s\",\n"
-        "        \"kernel_name\": \"%s\",\n"
-        "        \"kernel_release\": \"%s\",\n"
-        "        \"kernel_version\": \"%s\",\n"
-        "        \"os\": \"" TEST_OS_NAME
-        "\",\n"
-        "        \"os_version\": \"%s\"\n"
-        "    }\n"
-        "}\n";
+        "{\"api_version\":\"v2\","
+        "\"request_type\":\"generate-metrics\","
+        "\"seq_id\":1,"
+        "\"runtime_id\":\"%s\","
+        "\"tracer_time\":%d,"
+        "\"payload\":{\"namespace\":\"tracers\","
+        "\"series\":[{"
+        "\"metric\":\"my_distribution_metric\","
+        "\"tags\":[\"global_foo:bar\",\"tag1:bim\",\"tag2:bam\"],"
+        "\"points\":[[1744364680,6.42]],"
+        "\"type\":\"distribution\","
+        "\"common\":true"
+        "}]},"
+        "\"application\":{"
+        "\"service_name\":\"unknown\","
+        "\"tracer_version\":\"unknown\","
+        "\"language_name\":\"unknown\","
+        "\"language_version\":\"unknown\"},"
+        "\"host\":{"
+        "\"hostname\":\"%s\","
+        "\"architecture\":\"%s\","
+        "\"kernel_name\":\"%s\","
+        "\"kernel_release\":\"%s\","
+        "\"kernel_version\":\"%s\","
+        "\"os\":\"" TEST_OS_NAME "\","
+        "\"os_version\":\"%s\"}}";
 
   EXPECT_STRMATCH(expected_format, http_server_get_last_request());
   http_client_release(client.http_client);
@@ -204,7 +187,7 @@ UTEST_F(telemetry_client, with_entity_id_and_external_env) {
 
   client.http_client = http_client_new("http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
 
-  telemetry_client_send_metric(&client, (dd_telemetry_client_metric){});
+  telemetry_metric_send(&client, (dd_telemetry_client_metric){});
 
   http_server_stop_thread();
 
@@ -233,7 +216,7 @@ UTEST_F(telemetry_client, multi) {
   telemetry_client_t client = {0};
   client.http_client = http_client_new("http://127.0.0.1:" TOSTRING(HTTP_SERVER_PORT), 1000, 1000);
 
-  client.base_tags[0] = "global_foo:bar";
+  snprintf(client.base_tags_json, sizeof(client.base_tags_json), "\"global_foo:bar\"");
 
   dd_telemetry_client_metric_point telemetry_point1 = {.timestamp = 1744364680, .value = 1};
   const char *tags1[] = {"tag1:bim", "tag2:bam", NULL};
@@ -259,7 +242,7 @@ UTEST_F(telemetry_client, multi) {
 
   dd_telemetry_client_metric *metrics[] = {&metric1, &metric2, NULL};
 
-  bool res = telemetry_client_send_metric_multi(&client, metrics);
+  bool res = telemetry_metric_send_multi(&client, metrics);
   ASSERT_TRUE(res);
 
   http_server_stop_thread();
@@ -273,48 +256,37 @@ UTEST_F(telemetry_client, multi) {
         "DD-Telemetry-Request-Type: generate-metrics\r\n"
         "Content-Length: %d\r\n"
         "\r\n"
-        "{\n"
-        "    \"api_version\": \"v2\",\n"
-        "    \"request_type\": \"generate-metrics\",\n"
-        "    \"seq_id\": 1,\n"
-        "    \"runtime_id\": \"%s\",\n"
-        "    \"tracer_time\": %d,\n"
-        "    \"payload\": {\n"
-        "        \"namespace\": \"tracers\",\n"
-        "        \"series\": [\n"
-        "            {\n"
-        "                \"metric\": \"my_counter_metric\",\n"
-        "                \"tags\": [\"global_foo:bar\",\"tag1:bim\",\"tag2:bam\"],\n"
-        "                \"points\": [[1744364680, 1]],\n"
-        "                \"type\": \"count\",\n"
-        "                \"common\": true\n"
-        "            },\n"
-        "            {\n"
-        "                \"metric\": \"my_distribution_metric\",\n"
-        "                \"tags\": [\"global_foo:bar\",\"tag2:bim\",\"tag2:bam\"],\n"
-        "                \"points\": [[1744364777, 2],[1744364778, 3]],\n"
-        "                \"type\": \"distribution\",\n"
-        "                \"common\": true\n"
-        "            }\n"
-        "        ]\n"
-        "    },\n"
-        "    \"application\": {\n"
-        "        \"service_name\": \"unknown\",\n"
-        "        \"tracer_version\": \"unknown\",\n"
-        "        \"language_name\": \"unknown\",\n"
-        "        \"language_version\": \"unknown\"\n"
-        "    },\n"
-        "    \"host\": {\n"
-        "        \"hostname\": \"%s\",\n"
-        "        \"architecture\": \"%s\",\n"
-        "        \"kernel_name\": \"%s\",\n"
-        "        \"kernel_release\": \"%s\",\n"
-        "        \"kernel_version\": \"%s\",\n"
-        "        \"os\": \"" TEST_OS_NAME
-        "\",\n"
-        "        \"os_version\": \"%s\"\n"
-        "    }\n"
-        "}\n";
+        "{\"api_version\":\"v2\","
+        "\"request_type\":\"generate-metrics\","
+        "\"seq_id\":1,"
+        "\"runtime_id\":\"%s\","
+        "\"tracer_time\":%d,"
+        "\"payload\":{\"namespace\":\"tracers\","
+        "\"series\":["
+        "{\"metric\":\"my_counter_metric\","
+        "\"tags\":[\"global_foo:bar\",\"tag1:bim\",\"tag2:bam\"],"
+        "\"points\":[[1744364680,1]],"
+        "\"type\":\"count\","
+        "\"common\":true},"
+        "{\"metric\":\"my_distribution_metric\","
+        "\"tags\":[\"global_foo:bar\",\"tag2:bim\",\"tag2:bam\"],"
+        "\"points\":[[1744364777,2],[1744364778,3]],"
+        "\"type\":\"distribution\","
+        "\"common\":true}"
+        "]},"
+        "\"application\":{"
+        "\"service_name\":\"unknown\","
+        "\"tracer_version\":\"unknown\","
+        "\"language_name\":\"unknown\","
+        "\"language_version\":\"unknown\"},"
+        "\"host\":{"
+        "\"hostname\":\"%s\","
+        "\"architecture\":\"%s\","
+        "\"kernel_name\":\"%s\","
+        "\"kernel_release\":\"%s\","
+        "\"kernel_version\":\"%s\","
+        "\"os\":\"" TEST_OS_NAME "\","
+        "\"os_version\":\"%s\"}}";
 
   EXPECT_STRMATCH(expected_format, http_server_get_last_request());
   http_client_release(client.http_client);
@@ -346,7 +318,7 @@ UTEST_F(telemetry_client, metadata) {
   set_language(&python_operations_mock);
   set_sdk_version("1.2.3-foobar");
 
-  telemetry_client_send_metric(&client, (dd_telemetry_client_metric){});
+  telemetry_metric_send(&client, (dd_telemetry_client_metric){});
 
   http_server_stop_thread();
 
@@ -359,41 +331,32 @@ UTEST_F(telemetry_client, metadata) {
         "DD-Telemetry-Request-Type: generate-metrics\r\n"
         "Content-Length: %d\r\n"
         "\r\n"
-        "{\n"
-        "    \"api_version\": \"v2\",\n"
-        "    \"request_type\": \"generate-metrics\",\n"
-        "    \"seq_id\": 1,\n"
-        "    \"runtime_id\": \"%s\",\n"
-        "    \"tracer_time\": %d,\n"
-        "    \"payload\": {\n"
-        "        \"namespace\": \"tracers\",\n"
-        "        \"series\": [\n"
-        "            {\n"
-        "                \"metric\": \"\",\n"
-        "                \"tags\": [],\n"
-        "                \"points\": [],\n"
-        "                \"type\": \"count\",\n"
-        "                \"common\": false\n"
-        "            }\n"
-        "        ]\n"
-        "    },\n"
-        "    \"application\": {\n"
-        "        \"service_name\": \"unknown\",\n"
-        "        \"tracer_version\": \"1.2.3-foobar\",\n"
-        "        \"language_name\": \"python\",\n"
-        "        \"language_version\": \"3.10.0\"\n"
-        "    },\n"
-        "    \"host\": {\n"
-        "        \"hostname\": \"%s\",\n"
-        "        \"architecture\": \"%s\",\n"
-        "        \"kernel_name\": \"%s\",\n"
-        "        \"kernel_release\": \"%s\",\n"
-        "        \"kernel_version\": \"%s\",\n"
-        "        \"os\": \"" TEST_OS_NAME
-        "\",\n"
-        "        \"os_version\": \"%s\"\n"
-        "    }\n"
-        "}\n";
+        "{\"api_version\":\"v2\","
+        "\"request_type\":\"generate-metrics\","
+        "\"seq_id\":1,"
+        "\"runtime_id\":\"%s\","
+        "\"tracer_time\":%d,"
+        "\"payload\":{\"namespace\":\"tracers\","
+        "\"series\":[{"
+        "\"metric\":\"\","
+        "\"tags\":[],"
+        "\"points\":[],"
+        "\"type\":\"count\","
+        "\"common\":false"
+        "}]},"
+        "\"application\":{"
+        "\"service_name\":\"unknown\","
+        "\"tracer_version\":\"1.2.3-foobar\","
+        "\"language_name\":\"python\","
+        "\"language_version\":\"3.10.0\"},"
+        "\"host\":{"
+        "\"hostname\":\"%s\","
+        "\"architecture\":\"%s\","
+        "\"kernel_name\":\"%s\","
+        "\"kernel_release\":\"%s\","
+        "\"kernel_version\":\"%s\","
+        "\"os\":\"" TEST_OS_NAME "\","
+        "\"os_version\":\"%s\"}}";
 
   EXPECT_STRMATCH(expected_format, http_server_get_last_request());
   http_client_release(client.http_client);
