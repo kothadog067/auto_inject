@@ -2,6 +2,7 @@
 
 #include <time.h>
 
+#include <dd/telemetry_injection_metadata.h>
 #include <dd/telemetry_metric.h>
 
 #define TELEMETRY_SEND_METRIC(metric_name, metric_type, val, ...)                                  \
@@ -32,4 +33,5 @@
   snprintf(varname, sizeof(varname), fmt, __VA_ARGS__)
 
 void telemetry_send_metric(dd_telemetry_client_metric metric);
+void telemetry_send_injection_metadata(dd_injection_metadata metadata);
 void telemetry_release(void);

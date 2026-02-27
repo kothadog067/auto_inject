@@ -161,7 +161,7 @@ ASAN_CFLAGS := -g -O0 -fno-omit-frame-pointer -fsanitize=address,undefined  \
 
 ASAN_LDFLAGS := -fsanitize=address,undefined -rdynamic
 
-TEST_LDFLAGS := -lpcre2-8
+TEST_LDFLAGS := -lpcre2-8 -lcjson
 
 test: build $(filter-out %_windows.c, $(wildcard test/*.c test/utils/*.c test/mocks/*.c))
 	@echo "[i] Building tests (clang + ASan/UBSan)..."
