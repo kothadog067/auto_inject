@@ -1,6 +1,10 @@
 include:
   - local: ".gitlab/one-pipeline.locked.yml"
 
+workflow:
+  auto_cancel:
+    on_new_commit: interruptible
+
 variables:
   DOCKER_REGISTRY: registry.ddbuild.io
   CI_DOCKER_IMAGE_BASE: $DOCKER_REGISTRY/ci/auto_inject
@@ -20,6 +24,7 @@ stages:
 
 build-ci-image:
   stage: ci-image
+  interruptible: true
   allow_failure: true
   tags: ["arch:$ARCH"]
   image: $DOCKER_REGISTRY/docker:20.10.13
@@ -53,6 +58,7 @@ build-ci-image:
 
 build-windows-ci-image:
   stage: ci-image
+  interruptible: true
   allow_failure: true
   tags: ["windows-v2:2022"]
   timeout: 40m
@@ -75,6 +81,7 @@ build-windows-ci-image:
 
 calculate-version:
   stage: build
+  interruptible: true
   tags: ["arch:amd64"]
   image: $DOCKER_REGISTRY/docker:20.10.13
   script:
@@ -85,6 +92,7 @@ calculate-version:
 
 build-library:
   stage: build
+  interruptible: true
   needs: [calculate-version, build-ci-image]
   parallel:
     matrix:
@@ -112,6 +120,7 @@ build-library:
 
 build-telemetry-forwarder-windows:
   stage: build
+  interruptible: true
   needs: [calculate-version, build-ci-image]
   image: $CI_DOCKER_IMAGE_BASE/rpm-x64:$DOCKERFILE_HASH
   tags: ["arch:amd64"]
@@ -129,6 +138,7 @@ build-telemetry-forwarder-windows:
 build-library-windows:
   needs: [calculate-version, build-windows-ci-image]
   stage: build
+  interruptible: true
   tags: ["windows-v2:2022"]
   parallel:
     matrix:
@@ -198,6 +208,7 @@ requirements_json_test:
 .pytest_template:
   image: $DOCKER_REGISTRY/docker:27.3.1
   stage: build
+  interruptible: true
   parallel:
     matrix:
       - ARCH: "amd64"
@@ -232,6 +243,7 @@ nginx-version-smoke-test:
 windows-integration-test:
   needs: [build-windows-ci-image, build-library-windows]
   stage: build
+  interruptible: true
   tags: ["windows-v2:2022"]
   parallel:
     matrix:
@@ -263,6 +275,7 @@ configure_system_tests:
 
 windows-sign:
   stage: sign
+  interruptible: true
   tags: ["windows-v2:2022"]
   needs: ["build-library-windows", "build-telemetry-forwarder-windows"]
   script:
