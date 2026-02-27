@@ -14,7 +14,7 @@ plcs_evaluation_result process_argv_evaluator(
   UNUSED(ctx);
   UNUSED(description);
   UNUSED(eval_id);
-  args_t *process_args = process_get_args();
+  const args_t *process_args = process_get_args();
   if (!process_args) {
     return PLCS_EVAL_RESULT_ABSTAIN;
   }

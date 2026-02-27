@@ -107,7 +107,7 @@ bool python_inject_ignore(const semver_t *semver) {
     return true;
   }
 
-  args_t *args = process_get_args();
+  const args_t *args = process_get_args();
   if (!args) {
     DD_LOG_INFO("failed to get process arguments");
     return true;

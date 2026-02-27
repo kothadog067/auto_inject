@@ -3,7 +3,6 @@
 #include <dd/workload_selection.h>
 
 #include <dd/strings.h>
-#include "../process.h"
 
 // clang-format off
 #include <windows.h>
@@ -89,7 +88,7 @@ void process_teardown(void) {
   process_exec_name = NULL;
 }
 
-args_t *process_get_args(void) {
+const args_t *process_get_args(void) {
   if (process_args.argc <= 0) {
     return NULL;
   }
@@ -102,7 +101,7 @@ bool is_environ_original_envp(void) {
   return true;
 }
 
-char *process_main_exec_path(void) {
+const char *process_main_exec_path(void) {
   return process_path;
 }
 

@@ -15,7 +15,7 @@
  * @param nginx_module Path to the nginx module to load
  * @return Newly allocated args_t (caller must free with nginx_free_args), or NULL on error
  */
-args_t *nginx_build_args_with_module(args_t *args, const char *nginx_module);
+args_t *nginx_build_args_with_module(const args_t *args, const char *nginx_module);
 
 /**
  * @brief Free an args_t returned by nginx_build_args_with_module

@@ -26,7 +26,7 @@ void nginx_free_args(args_t *args) {
 // If existing_g_index >= 0, merge with existing -g value at that index.
 // If existing_g_index < 0, add new -g flag and value at the end.
 static args_t *
-nginx_build_new_args(args_t *args, const char *load_module_directive, int existing_g_index) {
+nginx_build_new_args(const args_t *args, const char *load_module_directive, int existing_g_index) {
   const bool has_existing_g = existing_g_index >= 0;
 
   // Validate existing -g flag if present
@@ -134,7 +134,7 @@ nginx_build_new_args(args_t *args, const char *load_module_directive, int existi
   return new_args;
 }
 
-args_t *nginx_build_args_with_module(args_t *args, const char *nginx_module) {
+args_t *nginx_build_args_with_module(const args_t *args, const char *nginx_module) {
   if (!args || !nginx_module) {
     DD_LOG_ERROR("invalid arguments to nginx_build_args_with_module");
     return NULL;

@@ -24,7 +24,7 @@ void reset_python_cmdline_params() {
   python_params.entrypoint_file = NULL;
 }
 
-void python_parse_cmdline(args_t *args) {
+void python_parse_cmdline(const args_t *args) {
   reset_python_cmdline_params();
 
   // go over all arguments and try to parse the entrypoint file to the python interperter
@@ -67,7 +67,7 @@ void python_parse_cmdline(args_t *args) {
 }
 
 int python_populate_evaluators() {
-  args_t *args = process_get_args();
+  const args_t *args = process_get_args();
   python_parse_cmdline(args);
   wls_set_language_entrypoint_file(python_params.entrypoint_file);
   return 0;

@@ -33,7 +33,7 @@ bool execv_with_module(const char *nginx_module) {
 
   DD_LOG_DEBUG("re-exec required");
 
-  args_t *orig_args = process_get_args();
+  const args_t *orig_args = process_get_args();
   if (!orig_args) {
     DD_LOG_ERROR("cannot re-exec, failed to identify process args");
     TELEMETRY_INCR("inject.error", "reason:failed_to_find_argv");
