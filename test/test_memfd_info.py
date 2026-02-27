@@ -3,6 +3,7 @@ import json
 
 from .common import (
     DATADOG_INSTALLER_UBUNTU,
+    get_registry
     language_test_image,
 )
 
