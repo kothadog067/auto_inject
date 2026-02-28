@@ -58,11 +58,16 @@ LDFLAGS += \
 	-L$(LIBPOLICIES_LIB) \
 	-lpolicies
 
-# 3rd party libraries
-# These libraries are already 'baked' into the build container so we just need to link against them
-LDFLAGS += \
-	-lcurl \
-	-lmjson
+# Flatbuffers (flatcc)
+# The flatcc runtime objects are linked via libpolicies. We only need the
+# compiler (for schema codegen) and runtime headers, installed during Docker build.
+FLATCC_INCLUDE ?= /usr/local/include
+TELEMETRY_SCHEMA_DIR ?= $(REAL_CUR_DIR)/../fbs-schema
+TELEMETRY_SCHEMA_OUT ?= $(REAL_CUR_DIR)/schema
+
+CFLAGS += \
+	-I$(FLATCC_INCLUDE) \
+	-I$(TELEMETRY_SCHEMA_OUT)
 
 
 # Compiler flags
@@ -128,8 +133,12 @@ diagnostics:
 hardcoded_policies:
 	cd $(JSON_TO_FB_CONVERT) && go run ./main.go $(JSON_HARDCODED_POLICIES) $(JSON_HARDCODED_POLICIES_OUT)
 
+telemetry_schema:
+	@mkdir -p $(TELEMETRY_SCHEMA_OUT)
+	flatcc --builder --verifier --common_reader -o $(TELEMETRY_SCHEMA_OUT) $(TELEMETRY_SCHEMA_DIR)/telemetry.fbs
+
 # Build the Injector's shared object file
-build: diagnostics hardcoded_policies $(INJECTOR_OBJ)
+build: diagnostics hardcoded_policies telemetry_schema $(INJECTOR_OBJ)
 	@mkdir -p $(OUT_DIR)/
 	@echo -e "\n[i] compiling into $(SO_FILENAME): "
 	@gcc -shared -o $(SO_FILENAME) $(INJECTOR_ENTRY) $(INJECTOR_OBJ) $(CFLAGS) $(LDFLAGS) $(C_BUILD_OPTIONS)
@@ -155,8 +164,7 @@ ASAN_CFLAGS := -g -O0 -fno-omit-frame-pointer -fsanitize=address,undefined  \
                -Wno-gnu-zero-variadic-macro-arguments \
                -Wno-ignored-attributes \
                -Wno-format-nonliteral \
-               -Wno-error=sign-conversion \
-               -DCURL_DISABLE_TYPECHECK=1
+               -Wno-error=sign-conversion
 
 ASAN_LDFLAGS := -fsanitize=address,undefined -rdynamic
 

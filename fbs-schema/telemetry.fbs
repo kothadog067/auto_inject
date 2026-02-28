@@ -1,0 +1,44 @@
+/// Unless explicitly stated otherwise all files in this repository are licensed
+/// under the Apache 2.0 License. This product includes software developed at
+/// Datadog (https://www.datadoghq.com/).
+///
+/// Copyright 2025-Present Datadog, Inc.
+
+namespace dd.inject.telemetry;
+
+/// The type of metric being reported.
+enum MetricType : byte {
+  Counter = 0,
+  Distribution = 1,
+}
+
+/// Represents a single telemetry metric sent from the injector to the agent.
+///
+/// The injector sends one TelemetryMetric per datagram over a SOCK_DGRAM
+/// Unix domain socket. The agent accumulates these and periodically flushes
+/// them as batched telemetry payloads to the backend.
+///
+/// Host metadata (hostname, architecture, kernel, OS) is NOT included here;
+/// the agent fills that in from its own configuration.
+table TelemetryMetric {
+  /// The metric name (e.g. "inject.success", "inject.error").
+  name: string;
+  /// Whether this is a counter or distribution metric.
+  type: MetricType;
+  /// The metric value (1.0 for counter increments, arbitrary for distributions).
+  value: double;
+  /// Metric tags (e.g. ["injector_version:0.18.0", "platform:k8s"]).
+  tags: [string];
+  /// Per-process UUID identifying this runtime instance.
+  runtime_id: string;
+  /// The detected language (e.g. "python", "jvm", "dotnet").
+  language_name: string;
+  /// The detected language version (e.g. "3.10.0").
+  language_version: string;
+  /// The injector version (maps to tracer_version in telemetry payload).
+  injector_version: string;
+  /// Optional external environment identifier (from DD_EXTERNAL_ENV).
+  external_env: string;
+}
+
+root_type TelemetryMetric;
