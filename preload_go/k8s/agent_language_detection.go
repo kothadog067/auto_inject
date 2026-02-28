@@ -84,7 +84,6 @@ var supportedLangNames = map[string]string{
 	"python": "python",
 	"ruby":   "ruby",
 	"dotnet": "dotnet",
-	"go":     "go",
 }
 
 // getAgentLanguagesDetected is a dependency injectable version of [GetAgentLanguagesDetectedFromEnv].
