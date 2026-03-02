@@ -8,7 +8,6 @@
 #include <dd/arena.h>
 #include <dd/arena_str.h>
 #include <dd/envs_injector.h>
-#include <dd/go_processor.h>
 #include <dd/inject.h>
 #include <dd/languages.h>
 #include <dd/log.h>
@@ -23,19 +22,22 @@ bool add_common_envs(env_t **envs, arena_t *arena) {
       arena_str_concat(arena, "_dd.injection.mode:", config_injection_platform_str(), NULL);
   if (!platform_tag || !envs_add(envs, arena, "DD_INJECTION_ENABLED", "tracer") ||
       !envs_merge(envs, arena, "DD_TAGS", platform_tag, ",", ENV_PREPEND, 0)) {
-  handle_error:
-    DD_LOG_ERROR("failed to set common env vars");
-    TELEMETRY_INCR("inject.anomaly", "reason:common_envs_error");
-    return false;
+    DD_LOG_ERROR("failed to set injection enabled envars");
+    goto handle_error;
   }
 
   const char *telemetry_forwarder = telemetry_forwarder_path();
   if (telemetry_forwarder == NULL ||
       !envs_add(envs, arena, "DD_TELEMETRY_FORWARDER_PATH", telemetry_forwarder)) {
+    DD_LOG_ERROR("failed to set telemetry envars");
     goto handle_error;
   }
 
   return true;
+
+handle_error:
+  TELEMETRY_INCR("inject.anomaly", "reason:common_envs_error");
+  return false;
 }
 
 env_t *envs_add(env_t **envs, arena_t *arena, const char *name, const char *value) {

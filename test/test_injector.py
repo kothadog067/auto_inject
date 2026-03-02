@@ -196,10 +196,9 @@ def test_shell_script_deny(build_library_image, library_dockerfile):
         },
     )
     assert '"reason":"shell script argument filename match"' in stderr
-    expected_logs = """.*datadog_preload_hook.* debug flag set, running injection
-.*datadog_preload_hook.* disabled flag set, not injecting"""
+    expected_logs = """.*datadog_preload_hook.* debug flag set, running injection.*not injecting; on deny list"""
 
-    assert re.search(expected_logs, stderr)
+    assert re.search(expected_logs, stderr, re.S)
     assert (
         """Traceback (most recent call last):
   File "<string>", line 1, in <module>
@@ -229,7 +228,12 @@ def test_abort_if_ksh_detected(build_base):
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
         },
     )
-    assert "unsafe executable 'ksh' detected, aborting" in stderr
+    assert "Workload selection denied injection" in stderr
+    assert (
+        "Debug String Evaluator: [PROCESS_EXE](ksh9 [CMP_PREFIX] ksh93 = EVAL_RESULT_TRUE)"
+        in stderr
+    )
+    assert "res: 'EVAL_RESULT_TRUE', action_id: 'INJECT_DENY'\n" in stderr
     assert stdout == "/\n"
 
 
