@@ -208,10 +208,19 @@ void jvm_inject(void) {
   }
 }
 
+static const char *jvm_get_requirements_path(void) {
+  char package_path[MAX_PATH] = {0};
+  if (language_package_path(package_path, "java", DD_JAVA_AGENT_JAR, NULL)) {
+    return language_resolve_requirements_path(package_path, "java");
+  }
+  return language_resolve_requirements_path(NULL, "java");
+}
+
 language_operations const jvm_operations = {
     .codename = "jvm",
     .get_version = jvm_get_version,
     .is_match = jvm_match,
     .inject = jvm_inject,
-    .update_workload_selection = jvm_populate_evaluators
+    .update_workload_selection = jvm_populate_evaluators,
+    .get_requirements_path = jvm_get_requirements_path,
 };

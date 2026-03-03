@@ -1,0 +1,6 @@
+# requirements.bin is generated from requirements.json
+# CI can be added later to regenerate the bin and update this file.
+source: dd-trace-dotnet
+branch: main
+commit: b756cd9
+generated_at: (fill when adding CI)

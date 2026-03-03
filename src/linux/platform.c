@@ -252,6 +252,7 @@ static void update_policies(void) {
   wls_set_os_kernel_version(platform_kernel_version());
   wls_set_os_kernel_name(platform_kernel_name());
   wls_set_os("linux");
+  wls_set_machine_architecture(platform_architecture_str());
 }
 
 void platform_reset(void) {

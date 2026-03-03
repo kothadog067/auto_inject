@@ -13,6 +13,9 @@ typedef struct language_operations {
 
   int (*update_workload_selection)(void);
 
+  // Returns the path to requirements.bin for this language, or NULL if not found.
+  const char *(*get_requirements_path)(void);
+
   const char *codename;  // Static string identifying the runtime: "jvm",
                          // "php", "nodejs", "dotnet", "python", "ruby", "nginx"
 } language_operations;
@@ -42,3 +45,13 @@ char *language_package_path(
     const char *package_canary_file,
     const char *deb_pkg_dirs[]
 );
+
+/**
+ * @brief Resolve the path to requirements.bin. If requirements.bin is not found in the package
+ path, then fallback to install_path()/requirements/<fallback_lang>/requirements.bin.
+ *
+ * @param package_path   The package directory from language_package_path(), or NULL.
+ * @param fallback_lang  Language name for the fallback path (e.g. "java", "python").
+ * @return Path to requirements.bin in a static buffer, or NULL if not found.
+ */
+const char *language_resolve_requirements_path(const char *package_path, const char *fallback_lang);

@@ -3,6 +3,14 @@
 #include <dd/policies/error_codes.h>
 #include <dd/policies/policies.h>
 #include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+/**
+  @brief Set the requirement policy for the given language.
+  @param path The path to the requirements policy file.
+**/
+void wls_set_requirement_policy(const char *path);
 
 /**
  * @brief For simplicity, this function reevaluates all the buffers so use it wisely,
@@ -106,9 +114,18 @@ STR_EVALUATOR_SIGNATURE(iis_application_pool);
 // special evaluators (implementation will follow in a separate PR)
 STR_EVALUATOR_SIGNATURE(process_argv);
 
+// positional argv evaluators
+STR_EVALUATOR_SIGNATURE(process_argv_0);
+STR_EVALUATOR_SIGNATURE(process_argv_1);
+STR_EVALUATOR_SIGNATURE(process_argv_2);
+STR_EVALUATOR_SIGNATURE(process_argv_3);
+STR_EVALUATOR_SIGNATURE(process_argv_4);
+STR_EVALUATOR_SIGNATURE(process_argv_5);
+STR_EVALUATOR_SIGNATURE(process_argv_n);
+
 STR_EVALUATOR_SIGNATURE(runtime_doptions);
 
 // These functions return the platform-specific paths for policy files
-const char *wls_get_rc_orgwide_policies_path(void);
-const char *wls_get_rc_targeted_policies_path(void);
-const char *wls_get_user_policies_path(void);
+const char *wls_get_rc_orgwide_policies_path(const char *root_path);
+const char *wls_get_rc_targeted_policies_path(const char *root_path);
+const char *wls_get_user_policies_path(const char *root_path);

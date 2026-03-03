@@ -295,10 +295,19 @@ static void dotnet_inject(void) {
   }
 }
 
+static const char *dotnet_get_requirements_path(void) {
+  char package_path[MAX_PATH] = {0};
+  if (language_package_path(package_path, "dotnet", "version", NULL)) {
+    return language_resolve_requirements_path(package_path, "dotnet");
+  }
+  return language_resolve_requirements_path(NULL, "dotnet");
+}
+
 language_operations const dotnet_operations = {
     .codename = "dotnet",
     .get_version = dotnet_get_version,
     .is_match = dotnet_match,
     .inject = dotnet_inject,
     .update_workload_selection = dotnet_populate_evaluators,
+    .get_requirements_path = dotnet_get_requirements_path,
 };

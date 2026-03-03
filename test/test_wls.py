@@ -5,12 +5,15 @@ from .common import (
     oci_package_language,
     parse_docker_base_image,
     DATADOG_INSTALLER_UBUNTU,
-    get_registry,
 )
 
 
 def python_library_version():
     return "2.12.2"
+
+
+def java_library_version():
+    return "latest"
 
 
 def get_dockerfile_with_policy(policy_src):
@@ -39,7 +42,7 @@ def get_dockerfile_with_policy(policy_src):
         )
 
     return f"""
-FROM {get_registry()}/ubuntu:22.04
+FROM registry.ddbuild.io/images/mirror/ubuntu:22.04
 RUN apt-get update && apt-get install -y curl python3 wget
 {DATADOG_INSTALLER_UBUNTU}
 {oci_package_language("apm-library-python-package", python_library_version())}
@@ -50,6 +53,46 @@ RUN curl -L -o dd-compile-policy-linux-$TARGETARCH.tar.gz https://github.com/Dat
 RUN mkdir -p /opt/datadog && \
     cp "$(readlink -f "$(command -v python3)")" /opt/datadog/python-allow && \
     cp "$(readlink -f "$(command -v python3)")" /opt/datadog/python-deny
+""".lstrip()
+
+
+def get_dockerfile_with_requirements_policy(
+    requirements_policy_src,
+    language,
+    oci_package,
+    library_version,
+    base_packages="curl wget",
+):
+    """
+    Build a Dockerfile that compiles a requirements.json to requirements.bin
+    and places it in the language-specific package path.
+
+    Args:
+        requirements_policy_src: Path to the requirements.json file
+        language: Language name for the requirements.bin path (e.g., "python", "java")
+        oci_package: OCI package name (e.g., "apm-library-python-package", "apm-library-java-package")
+        library_version: Version of the APM library to install
+        base_packages: Additional packages to install (space-separated)
+    """
+    requirements_bin_path = (
+        f"/opt/datadog-packages/datadog-apm-library-{language}/stable/requirements.bin"
+    )
+
+    copies_and_runs = (
+        f"COPY {requirements_policy_src} .\n"
+        f"RUN mkdir -p $(dirname {requirements_bin_path}) && "
+        f"./dd-requirements-converter --input-file {os.path.basename(requirements_policy_src)} --output-file {requirements_bin_path}"
+    )
+    return f"""
+FROM registry.ddbuild.io/images/mirror/ubuntu:22.04
+RUN apt-get update && apt-get install -y {base_packages}
+{DATADOG_INSTALLER_UBUNTU}
+{oci_package_language(oci_package, library_version)}
+ARG TARGETARCH
+RUN echo "Running on: '$TARGETARCH'"
+RUN curl -L -o dd-requirements-converter-linux-$TARGETARCH.tar.gz https://github.com/DataDog/dd-policy-engine/releases/latest/download/dd-requirements-converter-linux-$TARGETARCH.tar.gz && \\
+    tar -xvf ./dd-requirements-converter-linux-$TARGETARCH.tar.gz --strip-components=1
+{copies_and_runs}
 """.lstrip()
 
 
@@ -65,6 +108,8 @@ ALLOW_PYTHON_AND_UNBLOCK_UBUNTU = (
 
 BREAK_THE_GLASS_POLICY = "/etc/datadog-agent/user-wls-policy.bin"
 RC_POLICY = "/etc/datadog-agent/managed/rc-orgwide-wls-policy.bin"
+
+JAVA_REQUIREMENTS_POLICY = "./test/workload_selection/java_requirements.json"
 
 
 def assert_wls_result(stderr, expect_denied):
@@ -206,8 +251,68 @@ def test_wls_python_NOT_injected(
 ):
     stdout, stderr = build_library_image.run(cmd)
 
-    print(stdout)
-    print(stderr)
+    assert_wls_result(stderr, expect_denied)
+
+    assert stdout == ""
+
+
+@pytest.mark.parametrize(
+    "library_dockerfile, cmd, expect_denied",
+    [
+        pytest.param(
+            get_dockerfile_with_requirements_policy(
+                JAVA_REQUIREMENTS_POLICY,
+                language="java",
+                oci_package="apm-library-java-package",
+                library_version=java_library_version(),
+                base_packages="curl wget openjdk-17-jdk",
+            ),
+            [
+                "bash",
+                "-c",
+                "DD_APM_INSTRUMENTATION_DEBUG=true java -version",
+            ],
+            True,
+            id="requirements.bin denies java -version",
+        ),
+        pytest.param(
+            get_dockerfile_with_requirements_policy(
+                JAVA_REQUIREMENTS_POLICY,
+                language="java",
+                oci_package="apm-library-java-package",
+                library_version=java_library_version(),
+                base_packages="curl wget openjdk-17-jdk",
+            ),
+            [
+                "bash",
+                "-c",
+                "DD_APM_INSTRUMENTATION_DEBUG=true java -jar app.jar",
+            ],
+            False,
+            id="requirements.bin allows java -jar app.jar",
+        ),
+        pytest.param(
+            get_dockerfile_with_requirements_policy(
+                JAVA_REQUIREMENTS_POLICY,
+                language="java",
+                oci_package="apm-library-java-package",
+                library_version=java_library_version(),
+                base_packages="curl wget openjdk-17-jdk",
+            ),
+            [
+                "bash",
+                "-c",
+                "DD_APM_INSTRUMENTATION_DEBUG=true java org.apache.activemq.artemis.boot.Artemis",
+            ],
+            True,
+            id="requirements.bin denies java org.apache.activemq.artemis.boot.Artemis",
+        ),
+    ],
+)
+def test_requirements_policy_java(
+    build_library_image, library_dockerfile, cmd, expect_denied
+):
+    stdout, stderr = build_library_image.run(cmd)
 
     assert_wls_result(stderr, expect_denied)
 

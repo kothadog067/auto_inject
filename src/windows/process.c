@@ -28,6 +28,13 @@ static void update_policies(void) {
   wls_set_process_exe_full_path(process_main_exec_path());
   // the value is ignored, but we need to set it to ensure the evaluator is registered
   wls_set_process_argv("");
+  wls_set_process_argv_0(process_args.argc >= 1 ? process_args.argv[0] : "");
+  wls_set_process_argv_1(process_args.argc >= 2 ? process_args.argv[1] : "");
+  wls_set_process_argv_2(process_args.argc >= 3 ? process_args.argv[2] : "");
+  wls_set_process_argv_3(process_args.argc >= 4 ? process_args.argv[3] : "");
+  wls_set_process_argv_4(process_args.argc >= 5 ? process_args.argv[4] : "");
+  wls_set_process_argv_5(process_args.argc >= 6 ? process_args.argv[5] : "");
+  wls_set_process_argv_n(process_args.argc >= 1 ? process_args.argv[process_args.argc - 1] : "");
 }
 
 bool process_init(void) {

@@ -189,6 +189,17 @@ def mock_datadog_env(request, tmp_path_factory):
     mock_dll = inject_dll_path / "ddinjector_x64.dll"
     shutil.copy(dll_path, mock_dll)
 
+    # Copy requirements.bin into install_path()/requirements/{java,dotnet}/ so
+    # WLS_LANGUAGE_REQUIREMENTS is loaded (path must match install_path() from DLL)
+    datadog_root = tmp_path / "ProgramData" / "Datadog"
+    repo_root = Path(__file__).resolve().parent.parent.parent
+    for lang in ("java", "dotnet"):
+        req_dir = datadog_root / "requirements" / lang
+        req_dir.mkdir(parents=True, exist_ok=True)
+        src_bin = repo_root / "src" / "requirements" / lang / "requirements.bin"
+        if src_bin.exists():
+            shutil.copy(src_bin, req_dir / "requirements.bin")
+
     return mock_dll, injector
 
 

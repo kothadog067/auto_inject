@@ -20,6 +20,7 @@
 #define ENVS_ARENA_SIZE 65536  // 64KiB
 
 #define ENV_PHP_INI_SCAN_DIR "PHP_INI_SCAN_DIR"
+#define PHP_PKG_NAME "datadog-apm-library-php"
 
 // Since at least PHP 4.0
 EXTERN_WEAK int zend_startup_module(void *);
@@ -162,7 +163,7 @@ void php_inject() {
 
   char package_path_buf[PATH_MAX] = {0};
   char *package_path = language_package_path(
-      package_path_buf, "datadog-apm-library-php", "version", (const char *[]){"php", NULL}
+      package_path_buf, PHP_PKG_NAME, "version", (const char *[]){php_operations.codename, NULL}
   );
   if (package_path) {
     envs = php_inject_envs(&envs_arena, package_path);
@@ -178,9 +179,18 @@ php_inject_end:
   envs_injector_inject(envs);
 }
 
+static const char *php_get_requirements_path(void) {
+  char package_path_buf[PATH_MAX] = {0};
+  char *package_path = language_package_path(
+      package_path_buf, PHP_PKG_NAME, "version", (const char *[]){php_operations.codename, NULL}
+  );
+  return language_resolve_requirements_path(package_path, php_operations.codename);
+}
+
 language_operations const php_operations = {
     .codename = "php",
     .get_version = php_get_version,
     .is_match = php_match,
     .inject = php_inject,
+    .get_requirements_path = php_get_requirements_path,
 };
