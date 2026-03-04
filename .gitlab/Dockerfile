@@ -3,10 +3,10 @@
 #----------------------------------------------------#
 
 # https://alpinelinux.org/downloads/
-FROM alpine:3.23.0
+FROM registry.ddbuild.io/images/mirror/alpine:3.23.0
 
 # https://go.dev/dl/
-ARG GO_VER="1.25.5"
+ARG GO_VER="1.25.6"
 # https://curl.se/download.html
 ARG LIBCURL_VER="8.17.0"
 # https://github.com/cesanta/mjson/releases

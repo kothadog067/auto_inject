@@ -11,12 +11,19 @@ RUN scoop bucket add java
 RUN scoop install java/openjdk
 
 # Install Apache Tomcat 9 for integration tests (includes tomcat9.exe)
-RUN scoop bucket add versions
-RUN scoop install versions/tomcat9
+ADD --checksum=sha512:77e79950cc7fd1b00888fb351e542ec8235c071e5a021b980b5dabc3023a23bdee42beccaedf529c530c8ec85bab13d83662b8df22ac3dc596f295526375f5d5d5 \
+    https://dlcdn.apache.org/tomcat/tomcat-9/v9.0.115/bin/apache-tomcat-9.0.115-windows-x64.zip \
+    C:/tools/tomcat9.zip
+
+RUN New-Item -ItemType Directory -Force -Path "$env:USERPROFILE\scoop\apps\tomcat9\current" | Out-Null ; \
+    Expand-Archive -Path C:\tools\tomcat9.zip -DestinationPath C:\tools\tomcat9_extracted ; \
+    Copy-Item -Path C:\tools\tomcat9_extracted\apache-tomcat-9.0.115\* -Destination "$env:USERPROFILE\scoop\apps\tomcat9\current" -Recurse -Force ; \
+    Remove-Item -Recurse -Force C:\tools\tomcat9_extracted ; \
+    Remove-Item -Force C:\tools\tomcat9.zip
 
 # Download Apache Commons Daemon (procrun) for prunsrv.exe testing
 ADD --checksum=sha512:26cef55a0237aab449d2133e56815393729c3965c6fd063326bccdb569be91ddfe500b247ba3df3e9baac511452825d3d0333d165abd24932717a372a294a463 \
-    https://downloads.apache.org/commons/daemon/binaries/windows/commons-daemon-1.5.1-bin-windows.zip \
+    https://dlcdn.apache.org/commons/daemon/binaries/windows/commons-daemon-1.5.1-bin-windows.zip \
     C:/tools/commons-daemon.zip
 RUN Expand-Archive -Path C:\tools\commons-daemon.zip -DestinationPath C:\tools\procrun
 
