@@ -55,18 +55,16 @@ def denied_by_workload_selection(language, entrypoint_paths, stderr):
 
 def matched(language, paths, stderr):
     split_stderr = stderr.splitlines()
-    lang_matched = "{} processor matched".format(language)
-    for i, line in enumerate(split_stderr):
-        if lang_matched not in line:
+    paths_remaining = list(paths)
+    for line in split_stderr:
+        if "RUNTIME_ENTRY_POINT_FILE" not in line or "EVAL_RESULT_TRUE" not in line:
             continue
-        for path in paths:
-            if (
-                path in split_stderr[i - 2] + split_stderr[i - 1]
-            ):  # Path is expected to be in the preceding 1-2 lines
-                paths.remove(path)
+        for path in paths_remaining[:]:
+            if path in line:
+                paths_remaining.remove(path)
                 break
-    assert len(paths) == 0, "Not all instrumentations found in stderr: {}".format(
-        stderr
+    assert len(paths_remaining) == 0, (
+        "Not all instrumentations found in stderr: {}".format(stderr)
     )
 
 
