@@ -22,6 +22,7 @@
 #define ENVS_ARENA_SIZE 65536  // 64KiB
 
 #define ENV_PYTHONPATH "PYTHONPATH"
+#define PYTHON_PKG_NAME "datadog-apm-library-python"
 
 static version_tuple_t version = {.init = false};
 
@@ -152,7 +153,8 @@ void python_inject() {
 
   char package_path_buf[PATH_MAX] = {0};
   char *package_path = language_package_path(
-      package_path_buf, "datadog-apm-library-python", "version", (const char *[]){"python", NULL}
+      package_path_buf, PYTHON_PKG_NAME, "version",
+      (const char *[]){python_operations.codename, NULL}
   );
   if (package_path) {
     envs = python_inject_envs(&envs_arena, package_path);
@@ -168,10 +170,20 @@ python_inject_end:
   envs_injector_inject(envs);
 }
 
+static const char *python_get_requirements_path(void) {
+  char package_path_buf[PATH_MAX] = {0};
+  char *package_path = language_package_path(
+      package_path_buf, PYTHON_PKG_NAME, "version",
+      (const char *[]){python_operations.codename, NULL}
+  );
+  return language_resolve_requirements_path(package_path, python_operations.codename);
+}
+
 language_operations const python_operations = {
     .codename = "python",
     .get_version = python_get_version,
     .is_match = python_match,
     .inject = python_inject,
-    .update_workload_selection = python_populate_evaluators
+    .update_workload_selection = python_populate_evaluators,
+    .get_requirements_path = python_get_requirements_path,
 };

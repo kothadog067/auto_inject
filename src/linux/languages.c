@@ -1,8 +1,12 @@
 #define _GNU_SOURCE
 
+#include <limits.h>
+#include <unistd.h>
+
 #include <dd/inject.h>
 #include <dd/languages.h>
 #include <dd/log.h>
+#include <dd/paths.h>
 #include <dd/strings.h>
 #include <dd/version.h>
 
@@ -128,4 +132,30 @@ char *language_package_path(
 found:
   read_sdk_version(package_path);
   return package_path;
+}
+
+const char *
+language_resolve_requirements_path(const char *package_path, const char *fallback_lang) {
+  static char path_buf[PATH_MAX];
+
+  if (!fallback_lang) {
+    return NULL;
+  }
+
+  if (package_path &&
+      snprintf_safer(path_buf, sizeof(path_buf), "%s/requirements.bin", package_path) &&
+      access(path_buf, F_OK) == 0) {
+    return path_buf;
+  }
+
+  if (snprintf_safer(
+          path_buf, sizeof(path_buf), "%s/requirements/%s/requirements.bin", install_path(),
+          fallback_lang
+      ) &&
+      access(path_buf, F_OK) == 0) {
+    return path_buf;
+  }
+
+  DD_LOG_DEBUG("could not find requirements.bin for %s", fallback_lang);
+  return NULL;
 }

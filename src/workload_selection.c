@@ -11,6 +11,12 @@
 #include "workload_selection_actions.h"
 #include "workload_selection_hardcoded.h"
 
+#ifdef _WIN32
+#define AGENT_ROOT "C:/ProgramData/Datadog"
+#else
+#define AGENT_ROOT "/etc/datadog-agent"
+#endif
+
 typedef struct policies_buffer {
   const char *description;
   uint8_t *buffer;
@@ -20,7 +26,7 @@ typedef struct policies_buffer {
 
 // this array contains all the policies buffer,
 // !IMPORTANT! it also dictates the PRIORITY! !IMPORTANT!
-policies_buffer policies_buffer_order[WLS_MAX_POLICIES_PRIORITY];
+static policies_buffer policies_buffer_order[WLS_MAX_POLICIES_PRIORITY];
 
 void populate_buffer(
     policies_buffer *buffer,
@@ -87,6 +93,15 @@ failed_read:
   populate_buffer(policy_buffer, NULL, 0, NULL, false);
 }
 
+void wls_set_requirement_policy(const char *path) {
+  if (!path) {
+    return;
+  }
+  populate_buffer_with_policy_file(
+      path, &policies_buffer_order[WLS_LANGUAGE_REQUIREMENTS], "requirements.bin from SDK policies"
+  );
+}
+
 void evaluate_workload_selection(void) {
   // we want to make sure we evaluate in a clean state
   wls_actions_reset();
@@ -127,18 +142,18 @@ bool workload_selection_init(void) {
   // files to load (order doesnt matter as this will just populate the buffer, order is set in the
   // array 'policies_buffer_order')
   populate_buffer_with_policy_file(
-      wls_get_rc_orgwide_policies_path(), &policies_buffer_order[WLS_RC_ORGWIDE_POLICIES],
+      wls_get_rc_orgwide_policies_path(AGENT_ROOT), &policies_buffer_order[WLS_RC_ORGWIDE_POLICIES],
       "Remote Config, Organization wide policies."
   );
 
   populate_buffer_with_policy_file(
-      wls_get_user_policies_path(), &policies_buffer_order[WLS_USER_BREAKGLASS_POLICIES],
+      wls_get_user_policies_path(AGENT_ROOT), &policies_buffer_order[WLS_USER_BREAKGLASS_POLICIES],
       "User provided 'break-the-glass' override policy."
   );
 
   populate_buffer_with_policy_file(
-      wls_get_rc_targeted_policies_path(), &policies_buffer_order[WLS_RC_TARGETED_POLICIES],
-      "Remote Config targeted policies."
+      wls_get_rc_targeted_policies_path(AGENT_ROOT),
+      &policies_buffer_order[WLS_RC_TARGETED_POLICIES], "Remote Config targeted policies."
   );
 
   populate_buffer(

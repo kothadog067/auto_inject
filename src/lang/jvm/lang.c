@@ -9,6 +9,7 @@
 
 #include <dd/arena_str.h>
 #include <dd/crashtracker.h>
+#include <dd/languages.h>
 #include <dd/log.h>
 #include <dd/platform.h>
 #include <dd/process.h>
@@ -16,6 +17,7 @@
 #include <dd/version.h>
 
 #define ENV_JAVA_TOOL_OPTIONS "JAVA_TOOL_OPTIONS"
+#define JAVA_PKG_NAME "datadog-apm-library-java"
 #define DATADOG_JAVA_AGENT "dd-java-agent.jar"
 #define ENVS_ARENA_SIZE 65536  // 64KiB
 #define JAVA_AGENT_OPT "-javaagent:"
@@ -191,8 +193,7 @@ void jvm_inject() {
 
   char package_path_buf[PATH_MAX] = {0};
   char *package_path = language_package_path(
-      package_path_buf, "datadog-apm-library-java", DATADOG_JAVA_AGENT,
-      (const char *[]){"java", NULL}
+      package_path_buf, JAVA_PKG_NAME, DATADOG_JAVA_AGENT, (const char *[]){"java", NULL}
   );
 
   if (!package_path) {
@@ -215,10 +216,19 @@ jvm_inject_end:
   envs_injector_inject(envs);
 }
 
+static const char *jvm_get_requirements_path(void) {
+  char package_path_buf[PATH_MAX] = {0};
+  char *package_path = language_package_path(
+      package_path_buf, JAVA_PKG_NAME, DATADOG_JAVA_AGENT, (const char *[]){"java", NULL}
+  );
+  return language_resolve_requirements_path(package_path, "java");
+}
+
 language_operations const jvm_operations = {
     .codename = "jvm",
     .get_version = jvm_get_version,
     .is_match = jvm_match,
     .inject = jvm_inject,
-    .update_workload_selection = jvm_populate_evaluators
+    .update_workload_selection = jvm_populate_evaluators,
+    .get_requirements_path = jvm_get_requirements_path,
 };

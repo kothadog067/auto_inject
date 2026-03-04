@@ -12,7 +12,7 @@ ARG LIBCURL_VER="8.17.0"
 # https://github.com/cesanta/mjson/releases
 ARG LIBMJSON_VER="1.2.7"
 # https://github.com/DataDog/dd-policy-engine
-ARG DD_POLICIES_VER=v0.1.3
+ARG DD_POLICIES_VER=v0.1.7
 
 #----------------------------------------------------#
 

@@ -16,6 +16,7 @@
 #include "dotnet.h"
 
 #define ENVS_ARENA_SIZE 65536  // 64KiB
+#define DOTNET_PKG_NAME "datadog-apm-library-dotnet"
 #define DOTNET_SO "Datadog.Trace.ClrProfiler.Native.so"
 #define DATADOG_DOTNET_INSTRUMENTED "Datadog.Trace.ClrProfiler.Native"
 
@@ -383,7 +384,8 @@ void dotnet_inject(void) {
 
   char package_path_buf[PATH_MAX] = {0};
   char *package_path = language_package_path(
-      package_path_buf, "datadog-apm-library-dotnet", DOTNET_SO, (const char *[]){"dotnet", NULL}
+      package_path_buf, DOTNET_PKG_NAME, DOTNET_SO,
+      (const char *[]){dotnet_operations.codename, NULL}
   );
 
   if (!package_path) {
@@ -406,9 +408,19 @@ dotnet_inject_end:
   envs_injector_inject(envs);
 }
 
+static const char *dotnet_get_requirements_path(void) {
+  char package_path_buf[PATH_MAX] = {0};
+  char *package_path = language_package_path(
+      package_path_buf, DOTNET_PKG_NAME, DOTNET_SO,
+      (const char *[]){dotnet_operations.codename, NULL}
+  );
+  return language_resolve_requirements_path(package_path, dotnet_operations.codename);
+}
+
 language_operations const dotnet_operations = {
     .codename = "dotnet",
     .get_version = dotnet_get_version,
     .is_match = dotnet_match,
     .inject = dotnet_inject,
+    .get_requirements_path = dotnet_get_requirements_path,
 };

@@ -1,8 +1,8 @@
 #include <dd/attrs.h>
+#include <dd/log.h>
+#include <dd/policies/policies.h>
 #include <dd/process.h>
 #include <dd/workload_selection.h>
-
-#include <dd/policies/policies.h>
 
 plcs_evaluation_result process_argv_evaluator(
     const char *policy,
@@ -23,9 +23,18 @@ plcs_evaluation_result process_argv_evaluator(
     plcs_evaluation_result res =
         plcs_default_string_evaluator(policy, cmp, process_args->argv[i], description, eval_id);
     if (res == PLCS_EVAL_RESULT_TRUE) {
+      DD_LOG_DEBUG(
+          "Debug String Evaluator: [%s](%s [%s] %s = %s)[%s]\n",
+          plcs_string_evaluators_to_string(eval_id), policy, plcs_string_comparator_to_string(cmp),
+          process_args->argv[i], plcs_evaluation_result_to_string(res), description
+      );
       return res;
     }
   }
 
-  return PLCS_EVAL_RESULT_FALSE;  // if we reach here, no match was found
+  DD_LOG_DEBUG(
+      "Debug String Evaluator: [%s](no argv match found for '%s')",
+      plcs_string_evaluators_to_string(eval_id), policy
+  );
+  return PLCS_EVAL_RESULT_FALSE;
 }

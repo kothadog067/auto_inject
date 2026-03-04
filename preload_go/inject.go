@@ -103,6 +103,10 @@ func InjectCmd(process inject.Process, cfg config.InjectionConfig, logger *zap.L
 			return writeProcessOutput(processOutputWriter, outputEnvs, outputWritten)
 		}
 	case configurablepolicies.Deny:
+		logger.Debug("denied by configurable policies",
+			zap.String("executable", process.FileName),
+			zap.Strings("args", process.Args),
+		)
 		return writeProcessOutput(processOutputWriter, nil, outputWritten)
 	case configurablepolicies.Allow:
 		cle.IC.ShortcutDefaultDenyLists = true

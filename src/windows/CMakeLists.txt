@@ -134,7 +134,7 @@ target_sources(dd-inject.obj
     ${CMAKE_CURRENT_SOURCE_DIR}/../workload_selection_eval_ctx.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../workload_selection_debug_eval.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../workload_selection_process.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/workload_selection_paths.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../workload_selection_paths.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../lang/jvm/cmdline.c
 )
 

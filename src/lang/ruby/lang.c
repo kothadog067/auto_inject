@@ -16,6 +16,7 @@
 #include "ruby.h"
 
 #define ENVS_ARENA_SIZE 65536  // 64KiB
+#define RUBY_PKG_NAME "datadog-apm-library-ruby"
 
 static version_tuple_t version = {.init = false};
 
@@ -69,7 +70,7 @@ void ruby_inject() {
 
   char package_path_buf[PATH_MAX] = {0};
   char *package_path = language_package_path(
-      package_path_buf, "datadog-apm-library-ruby", "version", (const char *[]){"ruby", NULL}
+      package_path_buf, RUBY_PKG_NAME, "version", (const char *[]){ruby_operations.codename, NULL}
   );
 
   if (!package_path) {
@@ -86,6 +87,14 @@ void ruby_inject() {
 
 ruby_inject_end:
   envs_injector_inject(envs);
+}
+
+static const char *ruby_get_requirements_path(void) {
+  char package_path_buf[PATH_MAX] = {0};
+  char *package_path = language_package_path(
+      package_path_buf, RUBY_PKG_NAME, "version", (const char *[]){ruby_operations.codename, NULL}
+  );
+  return language_resolve_requirements_path(package_path, ruby_operations.codename);
 }
 
 static void ruby_version_extract(void) {
@@ -112,4 +121,5 @@ language_operations const ruby_operations = {
     .get_version = ruby_get_version,
     .is_match = ruby_match,
     .inject = ruby_inject,
+    .get_requirements_path = ruby_get_requirements_path,
 };

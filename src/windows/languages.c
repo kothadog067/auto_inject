@@ -9,6 +9,7 @@
 #include <dd/inject.h>
 #include <dd/languages.h>
 #include <dd/log.h>
+#include <dd/paths.h>
 #include <dd/strings.h>
 #include <dd/version.h>
 
@@ -93,5 +94,32 @@ char *language_package_path(
     }
   }
 
+  return NULL;
+}
+
+const char *
+language_resolve_requirements_path(const char *package_path, const char *fallback_lang) {
+  static char path_buf[MAX_PATH] = {0};
+
+  if (!fallback_lang) {
+    return NULL;
+  }
+
+  if (package_path &&
+      snprintf_safer(path_buf, sizeof(path_buf), "%s\\requirements.bin", package_path) &&
+      _access(path_buf, 0) == 0) {
+    return path_buf;
+  }
+
+  const char *base = install_path();
+  if (base &&
+      snprintf_safer(
+          path_buf, sizeof(path_buf), "%s\\requirements\\%s\\requirements.bin", base, fallback_lang
+      ) &&
+      _access(path_buf, 0) == 0) {
+    return path_buf;
+  }
+
+  DD_LOG_DEBUG("could not find requirements.bin for %s", fallback_lang);
   return NULL;
 }

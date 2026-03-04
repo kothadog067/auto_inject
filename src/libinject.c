@@ -51,81 +51,65 @@
 #include <dd/telemetry.h>
 #include <dd/workload_selection.h>
 
-static bool injection_enabled() {
-  DD_STAGE(INJECTION_ENABLED);
+static void __attribute__((constructor)) init_datadog(void) {
+  DD_STAGE(START);
 
-  if (!config_is_enabled()) {
-    DD_LOG_DEBUG("disabled flag set, not injecting");
-    return false;
-  }
-
+  // early bail if this is a re-exec
+  // TODO: get rid of re-executing if possible
   // If we have to re-execute with execv, then we set this variable
   // to the pid of the current process. Check here to avoid recursion
   const char *force_exec_env = getenv(DD_FORCE_EXECV_ENVAR);
   if (force_exec_env) {
-    char pid[8] = {0};
-    snprintf(pid, sizeof(pid), "%d", getpid());
-    if (strcmp(force_exec_env, pid) == 0) {
-      DD_LOG_DEBUG("re-execution of library, not re-injecting");
+    DD_LOG_DEBUG("Re-exec detected!");
+    errno = 0;
+    // strtol will return -1, 0, realpid
+    long pid = strtol(force_exec_env, NULL, 10);
+    if (pid == getpid()) {
       unsetenv(DD_FORCE_EXECV_ENVAR);
-      return false;
+      goto cleanup;
     }
   }
 
-  return true;
-}
-
-static bool injection_safe() {
-  DD_STAGE(INJECTION_SAFE);
-
-  if (strstr(process_main_exec_path(), "/ksh9")) {
-    DD_LOG_WARNING("unsafe executable 'ksh' detected, aborting");
-    return false;
-  }
-
-  return true;
-}
-
-static void __attribute__((constructor)) init_datadog(void) {
-  DD_STAGE(START);
   // critical init - think well if you need to init in this step
   config_init();
+  if (!config_is_enabled()) {
+    DD_LOG_DEBUG("disabled flag set, not injecting");
+    goto cleanup;
+  }
+
   log_init();
+
+  // safe to print logs
+  DD_LOG_DEBUG("injector version: '%s'", INJECT_VERSION);
+  DD_LOG_DEBUG("GO Process path: '%s'", go_processor_path());
+
   crashtracker_init();
 
-  workload_selection_init();
+  bool init_res = workload_selection_init();
+  if (!init_res) {
+    goto cleanup;
+  }
   // from this point on it's safe to query workload selection (ie: wls_allow_injection())
 
   // normal init
-  runtime_id_init();
+  init_res = runtime_id_init();
+  if (!init_res) {
+    goto cleanup;
+  }
 
-  platform_init(NULL);
   DD_STAGE(WLS_PLATFORM);
-  if (!wls_allow_injection(false)) {
+  init_res = platform_init(NULL);
+  if (!init_res || !wls_allow_injection(false)) {
     goto cleanup;
   }
 
-  process_init();
-  DD_STAGE(WLS_PROCESS);
-  if (!wls_allow_injection(false)) {
-    goto cleanup;
-  }
-
-  DD_STAGE(INJECTOR_PRINT_DEBUG);
-  DD_LOG_DEBUG("injector version: '%s'", INJECT_VERSION);
-  DD_LOG_DEBUG("GO Process path: '%s'", go_processor_path());
-  DD_LOG_DEBUG("Main executable path: '%s'", process_main_exec_path());
-  DD_LOG_DEBUG("runtime ID: '%s'", get_runtime_id());
-  DD_LOG_DEBUG("debug flag set, running injection");
-
-  if (!injection_enabled() || !injection_safe()) {
+  init_res = process_init();
+  if (!init_res || !wls_allow_injection(false)) {
     goto cleanup;
   }
 
   // Language detection
   language_init();
-  DD_LOG_DEBUG("detected language: '%s'", language_name());
-  DD_LOG_DEBUG("detected language version: '%s'", language_version());
 
   // Record metadata
   record_memfd_info();
@@ -136,12 +120,14 @@ static void __attribute__((constructor)) init_datadog(void) {
   }
 
   const language_operations *language = language_detected();
+
   if (language) {
     // Inject the language SDK
     language->inject();
   } else {
-    // We still need to call the Go process to potentially ban shell scripts
+    // We still need to call the Go process to process requirements.json
     go_processor_inject(NULL);
+    DD_LOG_DEBUG("No known runtime was detected - not injecting!");
   }
 
 cleanup:

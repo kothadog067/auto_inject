@@ -13,6 +13,7 @@
 #define NODE_INITIALIZE_MJS "/node_modules/dd-trace/initialize.mjs"
 #define ENV_NODE_OPTIONS "NODE_OPTIONS"
 #define ENVS_ARENA_SIZE 65536
+#define NODEJS_PKG_NAME "datadog-apm-library-js"
 
 typedef char node_api_basic_env[512];
 node_api_basic_env env;
@@ -170,7 +171,8 @@ static void nodejs_inject(void) {
 
   char package_path_buf[PATH_MAX] = {0};
   char *package_path = language_package_path(
-      package_path_buf, "datadog-apm-library-js", "version", (const char *[]){"js", NULL}
+      package_path_buf, NODEJS_PKG_NAME, "version",
+      (const char *[]){nodejs_operations.codename, NULL}
   );
 
   if (!package_path) {
@@ -184,9 +186,19 @@ nodejs_inject_end:
   envs_injector_inject(envs);
 }
 
+static const char *nodejs_get_requirements_path(void) {
+  char package_path_buf[PATH_MAX] = {0};
+  char *package_path = language_package_path(
+      package_path_buf, NODEJS_PKG_NAME, "version",
+      (const char *[]){nodejs_operations.codename, NULL}
+  );
+  return language_resolve_requirements_path(package_path, nodejs_operations.codename);
+}
+
 language_operations const nodejs_operations = {
     .codename = "nodejs",
     .get_version = nodejs_get_version,
     .is_match = nodejs_match,
     .inject = nodejs_inject,
+    .get_requirements_path = nodejs_get_requirements_path,
 };

@@ -3,6 +3,7 @@
 #include <limits.h>
 #include <stddef.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include <dd/arena.h>
 #include <dd/arena_str.h>
@@ -42,6 +43,12 @@ void set_language(const language_operations *language) {
   }
   wls_set_process_runtime(language->codename);
   wls_set_process_runtime_version(version->string);
+
+  if (language->get_requirements_path && language->get_requirements_path()) {
+    wls_set_requirement_policy(language->get_requirements_path());
+  } else {
+    DD_LOG_DEBUG("No requirements.bin found for language: %s", language->codename);
+  }
 }
 
 static void detect_language(void) {
@@ -59,6 +66,9 @@ void language_init(void) {
   DD_STAGE(LANGUAGE_INIT);
 
   detect_language();
+
+  DD_LOG_DEBUG("detected language: '%s'", language_name());
+  DD_LOG_DEBUG("detected language version: '%s'", language_version());
 }
 
 const language_operations *language_detected(void) {

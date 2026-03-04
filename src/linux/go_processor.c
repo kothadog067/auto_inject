@@ -469,14 +469,9 @@ void go_processor_inject(env_t *envs) {
   }
 
   if (need_execv == 1) {
-    if (is_environ_original_envp()) {
-      // Error telemetry is emitted in execv_self
-      if (!execv_self()) {
-        DD_LOG_ERROR("error while re-executing with execv");
-      }
-    } else {
-      DD_LOG_ERROR("we couldn't get the original envp pointer, skip re-exec");
-      TELEMETRY_INCR("inject.error", "reason:reexec_failed_original_envp_pointer");
+    // Error telemetry is emitted in execv_self
+    if (!execv_self()) {
+      DD_LOG_ERROR("error while re-executing with execv");
     }
   }
 }
