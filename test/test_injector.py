@@ -313,7 +313,9 @@ def test_arguments_envs(build_base):
 
 
 @pytest.mark.parametrize(
-    "library_dockerfile", [f"FROM {get_registry()}/alpine:3.14"], ids=parse_docker_base_image
+    "library_dockerfile",
+    [f"FROM {get_registry()}/alpine:3.14"],
+    ids=parse_docker_base_image,
 )
 def test_musl_disabled(build_library_image):
     logs, stderr = build_library_image.run(
