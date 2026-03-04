@@ -15,7 +15,7 @@
 
 void envs_injector_inject(env_t *envs) {
   if (!envs) {
-    goto out;
+    return;
   }
 
   uint8_t arena_buffer[COMMON_ENVS_ARENA_SIZE] = {0};
@@ -59,9 +59,4 @@ void envs_injector_inject(env_t *envs) {
     TELEMETRY_INCR("inject.success");
     return;
   }
-
-out:
-  // Inject the env vars computed by the Go process.
-  // We pass the envs computed above to compare with the ones from the Go process.
-  go_processor_inject(envs);
 }

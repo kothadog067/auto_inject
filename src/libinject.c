@@ -124,10 +124,6 @@ static void __attribute__((constructor)) init_datadog(void) {
   if (language) {
     // Inject the language SDK
     language->inject();
-  } else {
-    // We still need to call the Go process to process requirements.json
-    go_processor_inject(NULL);
-    DD_LOG_DEBUG("No known runtime was detected - not injecting!");
   }
 
 cleanup:

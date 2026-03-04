@@ -40,7 +40,7 @@ config cfg = {
     .log_level = LOG_LEVEL_DEFAULT,
     .log_syslog_ident = LOG_SYSLOG_IDENT, /* this is set in the Makefile */
     .injection_platform = PLATFORM_DEFAULT,
-    .new_injection_mode = false,
+    .new_injection_mode = true,
     .is_crashtracker_enabled = true,
 };
 
@@ -96,7 +96,7 @@ const char *config_injection_platform_str(void) {
 }
 
 static void set_new_injection_mode(void) {
-  GET_ENVAR_BOOL_OR_DEFAULT(cfg.new_injection_mode, "DD_NEW_INJECTION_MODE", false);
+  GET_ENVAR_BOOL_OR_DEFAULT(cfg.new_injection_mode, "DD_NEW_INJECTION_MODE", true);
 }
 
 bool config_new_injection_mode(void) {
