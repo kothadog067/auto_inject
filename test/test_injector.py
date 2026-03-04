@@ -312,12 +312,8 @@ def test_arguments_envs(build_base):
     assert logs == "/opt/datadog/apm/inject/process\n"
 
 
-def alpine_image_gcc(alpine_version):
-    return f"FROM alpine:{alpine_version}"
-
-
 @pytest.mark.parametrize(
-    "library_dockerfile", [alpine_image_gcc("3.14")], ids=parse_docker_base_image
+    "library_dockerfile", [f"FROM {get_registry()}/alpine:3.14"], ids=parse_docker_base_image
 )
 def test_musl_disabled(build_library_image):
     logs, stderr = build_library_image.run(
