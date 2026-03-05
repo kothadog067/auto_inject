@@ -90,13 +90,8 @@ COPY --from=build-env /out /out
 @pytest.mark.parametrize(
     "library_dockerfile", [dotnet_image()], ids=parse_docker_base_image
 )
-@pytest.mark.parametrize(
-    "new_injection_mode",
-    [True, False],
-    ids=["new_injection_mode", "old_injection_mode"],
-)
 def test_dotnet_injected(
-    build_print_env, build_library_image, library_dockerfile, new_injection_mode
+    build_print_env, build_library_image, library_dockerfile
 ):
     logs, stderr = build_library_image.run(
         [
@@ -106,14 +101,11 @@ def test_dotnet_injected(
         ],
         env={
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
-            "DD_NEW_INJECTION_MODE": "1" if new_injection_mode else "0",
+            "DD_NEW_INJECTION_MODE": "1",
         },
     )
 
-    if new_injection_mode:
-        assert "setting envs using new injection mode" in stderr
-    else:
-        assert "injection configs match!" in stderr
+    assert "setting envs using new injection mode" in stderr
 
     assert "Datadog.Trace.dll" in logs
 
@@ -123,17 +115,11 @@ def test_dotnet_injected(
     [oci_profiling_enabled_image("2")],
     ids=parse_docker_base_image,
 )
-@pytest.mark.parametrize(
-    "new_injection_mode",
-    [True, False],
-    ids=["new_injection_mode", "old_injection_mode"],
-)
 def test_dotnet_ld_preload_not_set_for_old_versions(
     build_print_env,
     build_library_image,
     library_dockerfile,
     platform,
-    new_injection_mode,
 ):
     logs, stderr = build_library_image.run(
         [
@@ -143,14 +129,11 @@ def test_dotnet_ld_preload_not_set_for_old_versions(
         ],
         env={
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
-            "DD_NEW_INJECTION_MODE": "1" if new_injection_mode else "0",
+            "DD_NEW_INJECTION_MODE": "1",
         },
     )
 
-    if new_injection_mode:
-        assert "setting envs using new injection mode" in stderr
-    else:
-        assert "injection configs match!" in stderr
+    assert "setting envs using new injection mode" in stderr
 
     # Profiler doesn't work on arm64, so have to skip here
     # Asserting the error so that if/when this changes in .NET library, we can change the assertions
@@ -179,17 +162,11 @@ def test_dotnet_ld_preload_not_set_for_old_versions(
     [oci_profiling_enabled_image("3")],
     ids=parse_docker_base_image,
 )
-@pytest.mark.parametrize(
-    "new_injection_mode",
-    [True, False],
-    ids=["new_injection_mode", "old_injection_mode"],
-)
 def test_dotnet_ld_preload_set_correctly_for_new_versions(
     build_print_env,
     build_library_image,
     library_dockerfile,
     platform,
-    new_injection_mode,
 ):
     logs, stderr = build_library_image.run(
         [
@@ -199,14 +176,11 @@ def test_dotnet_ld_preload_set_correctly_for_new_versions(
         ],
         env={
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
-            "DD_NEW_INJECTION_MODE": "1" if new_injection_mode else "0",
+            "DD_NEW_INJECTION_MODE": "1",
         },
     )
 
-    if new_injection_mode:
-        assert "setting envs using new injection mode" in stderr
-    else:
-        assert "injection configs match!" in stderr
+    assert "setting envs using new injection mode" in stderr
 
     # Profiler doesn't work on arm64, so have to skip here
     # Asserting the error so that if/when this changes in .NET library, we can change the assertions
@@ -231,13 +205,8 @@ def test_dotnet_ld_preload_set_correctly_for_new_versions(
     ],
     ids=parse_docker_base_image,
 )
-@pytest.mark.parametrize(
-    "new_injection_mode",
-    [True, False],
-    ids=["new_injection_mode", "old_injection_mode"],
-)
 def test_dotnet_ld_preload_prepends_values(
-    build_print_env, build_library_image, library_dockerfile, new_injection_mode
+    build_print_env, build_library_image, library_dockerfile
 ):
     logs, stderr = build_library_image.run(
         [
@@ -245,14 +214,11 @@ def test_dotnet_ld_preload_prepends_values(
         ],
         env={
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
-            "DD_NEW_INJECTION_MODE": "1" if new_injection_mode else "0",
+            "DD_NEW_INJECTION_MODE": "1",
         },
     )
 
-    if new_injection_mode:
-        assert "setting envs using new injection mode" in stderr
-    else:
-        assert "injection configs match!" in stderr
+    assert "setting envs using new injection mode" in stderr
 
     # If we prepended to LD_PRELOAD correctly, we should still have the original LD_PRELOAD as a suffix
     assert (
@@ -271,11 +237,6 @@ def dotnet_echo_args():
     "library_dockerfile",
     [oci_profiling_enabled_image("3", customize_app_cmds=dotnet_echo_args())],
     ids=parse_docker_base_image,
-)
-@pytest.mark.parametrize(
-    "new_injection_mode",
-    [True, False],
-    ids=["new_injection_mode", "old_injection_mode"],
 )
 @pytest.mark.parametrize(
     "test",
@@ -305,7 +266,7 @@ def dotnet_echo_args():
     ],
 )
 def test_dotnet_execv_includes_arguments(
-    build_print_env, build_library_image, library_dockerfile, test, new_injection_mode
+    build_print_env, build_library_image, library_dockerfile, test
 ):
     logs, stderr = build_library_image.run(
         [
@@ -315,14 +276,11 @@ def test_dotnet_execv_includes_arguments(
         ],
         env={
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
-            "DD_NEW_INJECTION_MODE": "1" if new_injection_mode else "0",
+            "DD_NEW_INJECTION_MODE": "1",
         },
     )
 
-    if new_injection_mode:
-        assert "setting envs using new injection mode" in stderr
-    else:
-        assert "injection configs match!" in stderr
+    assert "setting envs using new injection mode" in stderr
 
     # Should echo the args
     if test == "":

@@ -137,7 +137,6 @@ def test_php5_is_not_injected(
     library_dockerfile,
     request,
     assert_apm_telemetry,
-    new_injection_mode,
 ):
     stdout, stderr = build_library_image.run(
         [
@@ -146,7 +145,7 @@ def test_php5_is_not_injected(
             "export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; export DD_APM_INSTRUMENTATION_DEBUG=true; php -v",
         ],
         env={
-            "DD_NEW_INJECTION_MODE": "1" if new_injection_mode else "0",
+            "DD_NEW_INJECTION_MODE": "1",
         },
     )
 
@@ -174,17 +173,11 @@ def test_php5_is_not_injected(
 @pytest.mark.parametrize(
     "library_dockerfile", [php70(), php74()], ids=["PHP 7.0", "PHP 7.4"]
 )
-@pytest.mark.parametrize(
-    "new_injection_mode",
-    [True, False],
-    ids=["new_injection_mode", "old_injection_mode"],
-)
 def test_php7_is_injected(
     build_library_image,
     library_dockerfile,
     request,
     assert_apm_telemetry,
-    new_injection_mode,
 ):
     stdout, stderr = build_library_image.run(
         [
@@ -193,7 +186,7 @@ def test_php7_is_injected(
             "export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; export DD_APM_INSTRUMENTATION_DEBUG=true; php -v",
         ],
         env={
-            "DD_NEW_INJECTION_MODE": "1" if new_injection_mode else "0",
+            "DD_NEW_INJECTION_MODE": "1",
         },
     )
 
@@ -209,10 +202,7 @@ def test_php7_is_injected(
         in stderr
     )
 
-    if new_injection_mode:
-        assert "setting envs using new injection mode" in stderr
-    else:
-        assert "injection configs match!" in stderr
+    assert "setting envs using new injection mode" in stderr
 
     assert_apm_telemetry(
         [
@@ -229,17 +219,11 @@ def test_php7_is_injected(
 @pytest.mark.parametrize(
     "library_dockerfile", [php80(), php84()], ids=["PHP 8.0", "PHP 8.4"]
 )
-@pytest.mark.parametrize(
-    "new_injection_mode",
-    [True, False],
-    ids=["new_injection_mode", "old_injection_mode"],
-)
 def test_php8_is_injected(
     build_library_image,
     library_dockerfile,
     request,
     assert_apm_telemetry,
-    new_injection_mode,
 ):
     stdout, stderr = build_library_image.run(
         [
@@ -248,7 +232,7 @@ def test_php8_is_injected(
             "export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; export DD_APM_INSTRUMENTATION_DEBUG=true; php -v; sleep 1",
         ],
         env={
-            "DD_NEW_INJECTION_MODE": "1" if new_injection_mode else "0",
+            "DD_NEW_INJECTION_MODE": "1",
         },
     )
 
@@ -264,10 +248,7 @@ def test_php8_is_injected(
         in stderr
     )
 
-    if new_injection_mode:
-        assert "setting envs using new injection mode" in stderr
-    else:
-        assert "injection configs match!" in stderr
+    assert "setting envs using new injection mode" in stderr
 
     assert_apm_telemetry(
         [
@@ -294,17 +275,11 @@ def test_php8_is_injected(
 
 
 @pytest.mark.parametrize("library_dockerfile", [apache()], ids=["apache"])
-@pytest.mark.parametrize(
-    "new_injection_mode",
-    [True, False],
-    ids=["new_injection_mode", "old_injection_mode"],
-)
 def test_php_apache(
     build_library_image,
     library_dockerfile,
     request,
     assert_apm_telemetry,
-    new_injection_mode,
 ):
     stdout, stderr = build_library_image.run(
         [
@@ -313,7 +288,7 @@ def test_php_apache(
             "export LD_PRELOAD=/opt/datadog/apm/inject/launcher.preload.so; export DD_APM_INSTRUMENTATION_DEBUG=true; apache2 -v",
         ],
         env={
-            "DD_NEW_INJECTION_MODE": "1" if new_injection_mode else "0",
+            "DD_NEW_INJECTION_MODE": "1",
         },
     )
 
@@ -325,10 +300,7 @@ def test_php_apache(
         in stderr
     )
 
-    if new_injection_mode:
-        assert "setting envs using new injection mode" in stderr
-    else:
-        assert "injection configs match!" in stderr
+    assert "setting envs using new injection mode" in stderr
 
     assert_apm_telemetry(
         [

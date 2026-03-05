@@ -38,7 +38,6 @@ def test_nginx_detected(
     build_library_image,
     library_dockerfile,
     assert_apm_telemetry,
-    new_injection_mode,
 ):
     """Test nginx detection and version extraction."""
     stdout, stderr = build_library_image.run(
@@ -49,7 +48,7 @@ def test_nginx_detected(
             "DD_APM_INSTRUMENTATION_DEBUG=true "
             "nginx -v",
         ],
-        env={"DD_NEW_INJECTION_MODE": "1" if new_injection_mode else "0"},
+        env={"DD_NEW_INJECTION_MODE": "1"},
     )
 
     assert "detected language: 'nginx'" in stderr

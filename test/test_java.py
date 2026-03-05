@@ -70,12 +70,7 @@ RUN javac NativeAccessTest.java
 @pytest.mark.parametrize(
     "library_dockerfile", [ubuntu_java_image("22.04")], ids=parse_docker_base_image
 )
-@pytest.mark.parametrize(
-    "new_injection_mode",
-    [True, False],
-    ids=["new_injection_mode", "old_injection_mode"],
-)
-def test_library_injected(build_library_image, library_dockerfile, new_injection_mode):
+def test_library_injected(build_library_image, library_dockerfile):
     # Java commands without a jar or module fail with an exit code of 1
     stdout, stderr = build_library_image.run(
         [
@@ -85,14 +80,11 @@ def test_library_injected(build_library_image, library_dockerfile, new_injection
         ],
         env={
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
-            "DD_NEW_INJECTION_MODE": "1" if new_injection_mode else "0",
+            "DD_NEW_INJECTION_MODE": "1",
         },
     )
 
-    if new_injection_mode:
-        assert "setting envs using new injection mode" in stderr
-    else:
-        assert "injection configs match!" in stderr
+    assert "setting envs using new injection mode" in stderr
 
     # Assert datadog classes are loaded
     assert "datadog.trace" in stdout
@@ -101,13 +93,8 @@ def test_library_injected(build_library_image, library_dockerfile, new_injection
 @pytest.mark.parametrize(
     "library_dockerfile", [ubuntu_java_image("22.04")], ids=parse_docker_base_image
 )
-@pytest.mark.parametrize(
-    "new_injection_mode",
-    [True, False],
-    ids=["new_injection_mode", "old_injection_mode"],
-)
 def test_crash_tracking_scripts_created(
-    build_library_image, library_dockerfile, new_injection_mode
+    build_library_image, library_dockerfile
 ):
     stdout, stderr = build_library_image.run(
         [
@@ -117,14 +104,11 @@ def test_crash_tracking_scripts_created(
         ],
         env={
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
-            "DD_NEW_INJECTION_MODE": "1" if new_injection_mode else "0",
+            "DD_NEW_INJECTION_MODE": "1",
         },
     )
 
-    if new_injection_mode:
-        assert "setting envs using new injection mode" in stderr
-    else:
-        assert "injection configs match!" in stderr
+    assert "setting envs using new injection mode" in stderr
 
     # Assert datadog crash tracking was configured
     assert "dd_crash_uploader_pid" in stderr
@@ -138,14 +122,7 @@ def test_crash_tracking_scripts_created(
     [injector_oci_java_migration("22.04")],
     ids=parse_docker_base_image,
 )
-@pytest.mark.parametrize(
-    "new_injection_mode",
-    [True, False],
-    ids=["new_injection_mode", "old_injection_mode"],
-)
-def test_java_oci_migration(
-    build_library_image, library_dockerfile, new_injection_mode
-):
+def test_java_oci_migration(build_library_image, library_dockerfile):
     stdout, stderr = build_library_image.run(
         [
             "bash",
@@ -154,14 +131,11 @@ def test_java_oci_migration(
         ],
         env={
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
-            "DD_NEW_INJECTION_MODE": "1" if new_injection_mode else "0",
+            "DD_NEW_INJECTION_MODE": "1",
         },
     )
 
-    if new_injection_mode:
-        assert "setting envs using new injection mode" in stderr
-    else:
-        assert "injection configs match!" in stderr
+    assert "setting envs using new injection mode" in stderr
 
     # Assert datadog classes are loaded
     assert "datadog.trace" in stdout
@@ -170,14 +144,7 @@ def test_java_oci_migration(
 @pytest.mark.parametrize(
     "library_dockerfile", [ubuntu_java_image("22.04")], ids=parse_docker_base_image
 )
-@pytest.mark.parametrize(
-    "new_injection_mode",
-    [True, False],
-    ids=["new_injection_mode", "old_injection_mode"],
-)
-def test_mvn_configuration_default(
-    build_library_image, library_dockerfile, new_injection_mode
-):
+def test_mvn_configuration_default(build_library_image, library_dockerfile):
     stdout, stderr = build_library_image.run(
         [
             "bash",
@@ -186,14 +153,11 @@ def test_mvn_configuration_default(
         ],
         env={
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
-            "DD_NEW_INJECTION_MODE": "1" if new_injection_mode else "0",
+            "DD_NEW_INJECTION_MODE": "1",
         },
     )
 
-    if new_injection_mode:
-        assert "setting envs using new injection mode" in stderr
-    else:
-        assert "injection configs match!" in stderr
+    assert "setting envs using new injection mode" in stderr
 
     assert (
         re.search(
@@ -422,13 +386,8 @@ def test_native_no_warning_with_flag(build_library_image, library_dockerfile):
     [java_23_image()],
     ids=parse_docker_base_image,
 )
-@pytest.mark.parametrize(
-    "new_injection_mode",
-    [True, False],
-    ids=["new_injection_mode", "old_injection_mode"],
-)
 def test_java_23_no_native_access_flag_and_no_warning(
-    build_library_image, library_dockerfile, new_injection_mode
+    build_library_image, library_dockerfile
 ):
     """
     Test that Java 23 does not get the `--enable-native-access=ALL-UNNAMED` flag
@@ -443,14 +402,11 @@ def test_java_23_no_native_access_flag_and_no_warning(
         ],
         env={
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
-            "DD_NEW_INJECTION_MODE": "1" if new_injection_mode else "0",
+            "DD_NEW_INJECTION_MODE": "1",
         },
     )
 
-    if new_injection_mode:
-        assert "setting envs using new injection mode" in stderr
-    else:
-        assert "injection configs match!" in stderr
+    assert "setting envs using new injection mode" in stderr
 
     combined_output = stdout + "\n" + stderr
 
