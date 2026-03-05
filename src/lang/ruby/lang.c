@@ -11,7 +11,9 @@
 
 #include <dd/crashtracker.h>
 #include <dd/languages.h>
+#include <dd/process.h>
 #include <dd/strings.h>
+#include <dd/workload_selection.h>
 
 #include "ruby.h"
 
@@ -116,10 +118,16 @@ const version_tuple_t *ruby_get_version(void) {
   return &version;
 }
 
+static int ruby_populate_evaluators(void) {
+  wls_set_language_entrypoint_file(process_main_exec_path());
+  return 0;
+}
+
 language_operations const ruby_operations = {
     .codename = "ruby",
     .get_version = ruby_get_version,
     .is_match = ruby_match,
     .inject = ruby_inject,
+    .update_workload_selection = ruby_populate_evaluators,
     .get_requirements_path = ruby_get_requirements_path,
 };
