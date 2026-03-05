@@ -285,8 +285,6 @@ bool is_environ_original_envp(void) {
     stack_region.low = (void *)((uintptr_t)stack_region.high - (uintptr_t)rl.rlim_cur);
   }
 
-  DD_LOG_DEBUG("low: %p high: %p", stack_region.low, stack_region.high);
-
   if ((uintptr_t)environ_bkp < (uintptr_t)stack_region.low ||
       (uintptr_t)environ_bkp > (uintptr_t)stack_region.high) {
     DD_LOG_DEBUG(
