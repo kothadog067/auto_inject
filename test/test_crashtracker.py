@@ -127,7 +127,7 @@ def test_crashtracker_injector_crash(
     events = test_agent.wait_for_num_telemetry_event("generate-metrics", 1)
     assert "inject.crash" == events[0]["payload"]["series"][0]["metric"]
     assert "signal:SIGSEGV" == events[0]["payload"]["series"][0]["tags"][0]
-    assert "stage:go_processor_inject" == events[0]["payload"]["series"][0]["tags"][1]
+    assert "stage:platform_init" == events[0]["payload"]["series"][0]["tags"][1]
 
     events = test_agent.wait_for_num_telemetry_event("logs", 1)
     assert (
@@ -135,11 +135,11 @@ def test_crashtracker_injector_crash(
         == events[0]["payload"]["logs"][0]["message"]
     )
     assert (
-        "signal:SIGSEGV,stage:go_processor_inject"
+        "signal:SIGSEGV,stage:platform_init"
         == events[0]["payload"]["logs"][0]["tags"]
     )
     assert (
-        "go_processor_inject [/opt/datadog/apm/inject/launcher.preload.so +0x"
+        "platform_init [/opt/datadog/apm/inject/launcher.preload.so +0x"
         in events[0]["payload"]["logs"][0]["stack_trace"]
     )
     assert (
