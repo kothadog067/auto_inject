@@ -93,9 +93,7 @@ def test_library_injected(build_library_image, library_dockerfile):
 @pytest.mark.parametrize(
     "library_dockerfile", [ubuntu_java_image("22.04")], ids=parse_docker_base_image
 )
-def test_crash_tracking_scripts_created(
-    build_library_image, library_dockerfile
-):
+def test_crash_tracking_scripts_created(build_library_image, library_dockerfile):
     stdout, stderr = build_library_image.run(
         [
             "bash",

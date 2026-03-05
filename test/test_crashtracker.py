@@ -273,7 +273,7 @@ def test_crashtracker_receiver_exceeds_timeout(
         cmd = "crasher_open_musl"
     else:
         init = "init_no_reap_glibc"
-        cmd = "crasher_open_glibc"      
+        cmd = "crasher_open_glibc"
 
     stdout, stderr = build_library_image.run(
         [

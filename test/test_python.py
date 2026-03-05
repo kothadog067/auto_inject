@@ -50,9 +50,7 @@ def test_library_injected(build_library_image, library_dockerfile):
     ],
     ids=parse_docker_base_image,
 )
-def test_library_traces(
-    build_library_image, library_dockerfile, test_agent
-):
+def test_library_traces(build_library_image, library_dockerfile, test_agent):
     stdout, stderr = build_library_image.run(
         [
             "bash",
@@ -95,9 +93,7 @@ RUN ln -s /usr/bin/python3 /usr/bin/python
 @pytest.mark.parametrize(
     "exec", ["python", "python3", "python", "python3.10", "/usr/bin/python3"]
 )
-def test_diff_execs(
-    build_library_image, library_dockerfile, exec, test_agent
-):
+def test_diff_execs(build_library_image, library_dockerfile, exec, test_agent):
     stdout, stderr = build_library_image.run(
         ["bash", "-c", f"{exec} -c 'import ddtrace; print(ddtrace)'"],
         env={

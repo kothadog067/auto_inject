@@ -90,9 +90,7 @@ COPY --from=build-env /out /out
 @pytest.mark.parametrize(
     "library_dockerfile", [dotnet_image()], ids=parse_docker_base_image
 )
-def test_dotnet_injected(
-    build_print_env, build_library_image, library_dockerfile
-):
+def test_dotnet_injected(build_print_env, build_library_image, library_dockerfile):
     logs, stderr = build_library_image.run(
         [
             "bash",
