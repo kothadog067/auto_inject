@@ -61,8 +61,8 @@ FROM {get_registry()}/{version}
 COPY --from=dd-inject-crash-tester-musl /src/crash_tester/crash_tester /usr/bin/crash_tester_musl
 COPY --from=dd-inject-crash-tester-glibc /src/crash_tester/crash_tester /usr/bin/crash_tester_glibc
 
-COPY --from=dd-inject-crash-tester-musl /src/crasher_fork/crasher_fork /usr/bin/crasher_fork_musl
-COPY --from=dd-inject-crash-tester-glibc /src/crasher_fork/crasher_fork /usr/bin/crasher_fork_glibc
+COPY --from=dd-inject-crash-tester-musl /src/crasher_fork/crasher_open /usr/bin/crasher_open_musl
+COPY --from=dd-inject-crash-tester-glibc /src/crasher_fork/crasher_open /usr/bin/crasher_open_glibc
 
 COPY --from=dd-inject-crash-tester-musl /src/init_no_reap/init_no_reap /usr/bin/init_no_reap_musl
 COPY --from=dd-inject-crash-tester-glibc /src/init_no_reap/init_no_reap /usr/bin/init_no_reap_glibc
@@ -89,10 +89,10 @@ def test_crashtracker_injector_crash(
 ):
     if libc == "musl":
         init = "init_no_reap_musl"
-        cmd = "crasher_fork_musl"
+        cmd = "crasher_open_musl"
     else:
         init = "init_no_reap_glibc"
-        cmd = "crasher_fork_glibc"
+        cmd = "crasher_open_glibc"
 
     stdout, stderr = build_library_image.run(
         [
@@ -110,14 +110,14 @@ def test_crashtracker_injector_crash(
         },
     )
 
-    assert "BROKEN fork!!!" in stderr
+    assert "BROKEN open!!!" in stderr
     assert "EXIT_CODE: 139" in stdout  # 139 = 128 + 11 (SIGSEGV)
 
     assert "defunct" not in stdout  # No zombie process
 
     # No remaining processes still alive
     assert "crash_receiver" not in stdout
-    assert "[crasher_fork_" not in stdout
+    assert "[crasher_open_" not in stdout
     assert "[process]" not in stdout
 
     events = test_agent.wait_for_num_telemetry_event("generate-metrics", 1)
@@ -266,10 +266,10 @@ def test_crashtracker_receiver_exceeds_timeout(
 ):
     if libc == "musl":
         init = "init_no_reap_musl"
-        cmd = "crasher_fork_musl"
+        cmd = "crasher_open_musl"
     else:
         init = "init_no_reap_glibc"
-        cmd = "crasher_fork_glibc"
+        cmd = "crasher_open_glibc"      
 
     stdout, stderr = build_library_image.run(
         [
@@ -289,7 +289,7 @@ def test_crashtracker_receiver_exceeds_timeout(
         },
     )
 
-    assert "BROKEN fork!!!" in stderr
+    assert "BROKEN open!!!" in stderr
     assert "EXIT_CODE: 139" in stdout  # 139 = 128 + 11 (SIGSEGV)
 
     assert "defunct" not in stdout  # No zombie process
@@ -297,5 +297,5 @@ def test_crashtracker_receiver_exceeds_timeout(
     # No remaining processes still alive
     assert "crash_receiver" not in stdout
     assert "tail -f /dev/null" not in stdout
-    assert "[crasher_fork_" not in stdout
+    assert "[crasher_open_" not in stdout
     assert "[process]" not in stdout
