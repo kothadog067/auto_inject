@@ -129,6 +129,11 @@ func (n Node) LanguageSupport(pi inject.Process) ([]env.Var, error) {
 	if support == nil {
 		support = &fallbackNodeOptionsSupport
 		jsLocation = filepath.Join(location, support.Path)
+
+		if !fileExists(jsLocation) {
+			return nil, fmt.Errorf("file init.js does not exist in path %s. skipping injection", jsLocation)
+		}
+
 		logger.Debug("using init.js path", zap.String("path", jsLocation))
 	}
 

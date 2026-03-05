@@ -30,7 +30,6 @@ napi_status napi_get_node_version(node_api_basic_env fake_env, const napi_node_v
   return napi_ok;
 }
 
-
 UTEST_F_SETUP(lang_nodejs) {
   SUPRESS_UNUSED_WARNING();
   platform_init(NULL);
@@ -80,12 +79,16 @@ UTEST_F(lang_nodejs, inject_envs_v20_6_0) {
   ASSERT_TRUE(nodejs_operations.is_match());
 
   char expected_node_options_require[PATH_MAX];
-  snprintf(expected_node_options_require, sizeof(expected_node_options_require), 
-           "--require %s/node_modules/dd-trace/init.js", TESTS_TEMP_DIR);
+  snprintf(
+      expected_node_options_require, sizeof(expected_node_options_require),
+      "--require %s/node_modules/dd-trace/init.js", TESTS_TEMP_DIR
+  );
 
   char expected_node_options_import[PATH_MAX];
-  snprintf(expected_node_options_import, sizeof(expected_node_options_import), 
-           "--import %s/node_modules/dd-trace/initialize.mjs", TESTS_TEMP_DIR);
+  snprintf(
+      expected_node_options_import, sizeof(expected_node_options_import),
+      "--import %s/node_modules/dd-trace/initialize.mjs", TESTS_TEMP_DIR
+  );
 
   // 1 test for each ESM mode
   struct {
@@ -96,16 +99,19 @@ UTEST_F(lang_nodejs, inject_envs_v20_6_0) {
       const char *value;
     } env_expected;
   } tests[] = {
-    // --require mode when ESM is disabled
-    {false, 1, {"NODE_OPTIONS", expected_node_options_require}},
-    // fallback to --require when initialize.mjs does not exist
-    {true, 1, {"NODE_OPTIONS", expected_node_options_require}},
-    // --import mode when initialize.mjs exists
-    {true, 1, {"NODE_OPTIONS", expected_node_options_import}},
+      // --require mode when ESM is disabled
+      {false, 1, {"NODE_OPTIONS", expected_node_options_require}},
+      // fallback to --require when initialize.mjs does not exist
+      {true, 1, {"NODE_OPTIONS", expected_node_options_require}},
+      // --import mode when initialize.mjs exists
+      {true, 1, {"NODE_OPTIONS", expected_node_options_import}},
   };
 
   char initialize_mjs_path[PATH_MAX];
-  snprintf(initialize_mjs_path, sizeof(initialize_mjs_path), "%s/node_modules/dd-trace/initialize.mjs", TESTS_TEMP_DIR);
+  snprintf(
+      initialize_mjs_path, sizeof(initialize_mjs_path), "%s/node_modules/dd-trace/initialize.mjs",
+      TESTS_TEMP_DIR
+  );
 
   for (size_t i = 0; i < sizeof(tests) / sizeof(tests[0]); i++) {
     if (i == 2) {
@@ -141,12 +147,16 @@ UTEST_F(lang_nodejs, inject_envs_v20_0_0) {
   ASSERT_TRUE(nodejs_operations.is_match());
 
   char expected_node_options_require[PATH_MAX];
-  snprintf(expected_node_options_require, sizeof(expected_node_options_require), 
-           "--require %s/node_modules/dd-trace/init.js", TESTS_TEMP_DIR);
+  snprintf(
+      expected_node_options_require, sizeof(expected_node_options_require),
+      "--require %s/node_modules/dd-trace/init.js", TESTS_TEMP_DIR
+  );
 
   char expected_node_options_loader[PATH_MAX];
-  snprintf(expected_node_options_loader, sizeof(expected_node_options_loader), 
-           "--loader %s/node_modules/dd-trace/initialize.mjs", TESTS_TEMP_DIR);
+  snprintf(
+      expected_node_options_loader, sizeof(expected_node_options_loader),
+      "--loader %s/node_modules/dd-trace/initialize.mjs", TESTS_TEMP_DIR
+  );
 
   // 1 test for each ESM mode
   struct {
@@ -157,15 +167,18 @@ UTEST_F(lang_nodejs, inject_envs_v20_0_0) {
       const char *value;
     } env_expected;
   } tests[] = {
-    {false, 1, {"NODE_OPTIONS", expected_node_options_require}},
-    // fallback to --require when initialize.mjs does not exist
-    {true, 1, {"NODE_OPTIONS", expected_node_options_require}},
-    // --loader mode when initialize.mjs exists
-    {true, 1, {"NODE_OPTIONS", expected_node_options_loader}},
+      {false, 1, {"NODE_OPTIONS", expected_node_options_require}},
+      // fallback to --require when initialize.mjs does not exist
+      {true, 1, {"NODE_OPTIONS", expected_node_options_require}},
+      // --loader mode when initialize.mjs exists
+      {true, 1, {"NODE_OPTIONS", expected_node_options_loader}},
   };
 
   char initialize_mjs_path[PATH_MAX];
-  snprintf(initialize_mjs_path, sizeof(initialize_mjs_path), "%s/node_modules/dd-trace/initialize.mjs", TESTS_TEMP_DIR);
+  snprintf(
+      initialize_mjs_path, sizeof(initialize_mjs_path), "%s/node_modules/dd-trace/initialize.mjs",
+      TESTS_TEMP_DIR
+  );
 
   for (size_t i = 0; i < sizeof(tests) / sizeof(tests[0]); i++) {
     if (i == 2) {
@@ -186,7 +199,6 @@ UTEST_F(lang_nodejs, inject_envs_v20_0_0) {
     ASSERT_EQ(envs_count(envs), tests[i].envs_expected_count);
     ASSERT_STREQ(tests[i].env_expected.name, envs->name);
     ASSERT_STREQ(tests[i].env_expected.value, envs->value);
-
   }
 }
 
@@ -202,8 +214,10 @@ UTEST_F(lang_nodejs, inject_envs_v15_0_0) {
   ASSERT_TRUE(nodejs_operations.is_match());
 
   char expected_node_options_require[PATH_MAX];
-  snprintf(expected_node_options_require, sizeof(expected_node_options_require), 
-           "--require %s/node_modules/dd-trace/init.js", TESTS_TEMP_DIR);
+  snprintf(
+      expected_node_options_require, sizeof(expected_node_options_require),
+      "--require %s/node_modules/dd-trace/init.js", TESTS_TEMP_DIR
+  );
 
   // 1 test for each ESM mode
   struct {
@@ -214,8 +228,8 @@ UTEST_F(lang_nodejs, inject_envs_v15_0_0) {
       const char *value;
     } env_expected;
   } tests[] = {
-    {false, 1, {"NODE_OPTIONS", expected_node_options_require}},
-    {true, 1, {"NODE_OPTIONS", expected_node_options_require}},
+      {false, 1, {"NODE_OPTIONS", expected_node_options_require}},
+      {true, 1, {"NODE_OPTIONS", expected_node_options_require}},
   };
 
   for (size_t i = 0; i < sizeof(tests) / sizeof(tests[0]); i++) {
@@ -229,4 +243,26 @@ UTEST_F(lang_nodejs, inject_envs_v15_0_0) {
     ASSERT_STREQ(tests[i].env_expected.name, envs->name);
     ASSERT_STREQ(tests[i].env_expected.value, envs->value);
   }
+}
+
+UTEST_F(lang_nodejs, inject_envs_skipped_when_init_js_missing) {
+  SUPRESS_UNUSED_WARNING();
+
+  mock_node_version.major = 20;
+  mock_node_version.minor = 6;
+  mock_node_version.patch = 0;
+  mock_node_version.release = 0;
+  ASSERT_TRUE(nodejs_operations.is_match());
+
+  char init_js_path[PATH_MAX];
+  snprintf(init_js_path, sizeof(init_js_path), "%s/node_modules/dd-trace/init.js", TESTS_TEMP_DIR);
+  ASSERT_EQ(remove(init_js_path), 0);
+
+  setenv("DD_NODEJS_EXPERIMENTAL_ESM", "0", 1);
+  uint8_t buffer[65536] = {0};
+  arena_t arena = arena_new(buffer, sizeof(buffer));
+
+  env_t *envs = nodejs_inject_envs(&arena, TESTS_TEMP_DIR);
+
+  ASSERT_EQ((intptr_t)envs, (intptr_t)NULL);
 }

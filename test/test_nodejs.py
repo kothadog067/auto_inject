@@ -17,6 +17,14 @@ RUN apt-get update && apt-get install -y curl nodejs
 """
 
 
+def ubuntu_nodejs_image_no_sdk(ubuntu_version):
+    """Ubuntu with Node.js but no APM JS SDK installed."""
+    return f"""
+FROM {get_registry()}/ubuntu:{ubuntu_version}
+RUN apt-get update && apt-get install -y curl nodejs
+"""
+
+
 @pytest.mark.parametrize(
     "library_dockerfile", [ubuntu_nodejs_image("22.04")], ids=parse_docker_base_image
 )
@@ -42,3 +50,31 @@ def test_library_injected(build_library_image, library_dockerfile, new_injection
         assert "setting envs using new injection mode" in stderr
     else:
         assert "injection configs match!" in stderr
+
+
+@pytest.mark.parametrize(
+    "library_dockerfile",
+    [ubuntu_nodejs_image_no_sdk("22.04")],
+    ids=parse_docker_base_image,
+)
+def test_nodejs_no_sdk_does_not_break(build_library_image, library_dockerfile):
+    """
+    When the Node.js SDK is not installed, the injector should skip injection.
+    """
+    stdout, stderr = build_library_image.run(
+        [
+            "bash",
+            "-c",
+            "node -v",
+        ],
+        env={
+            "DD_APM_INSTRUMENTATION_DEBUG": "true",
+        },
+    )
+   
+    # Injector skips when library is not installed
+    assert "no language support found" in stderr
+    assert "inject process exited with error 55" in stderr
+
+    # Node runs successfully (e.g. prints v20.x.x or similar)
+    assert stdout.strip().startswith("v")
