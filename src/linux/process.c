@@ -302,6 +302,11 @@ static void update_policies() {
   DD_LOG_DEBUG("process_exe: '%s'", process_exe());
   wls_set_process_exe(process_exe());
   wls_set_process_exe_full_path(process_exe_path());
+  char cwd[PATH_MAX];
+  if (getcwd(cwd, sizeof(cwd)) != NULL) {
+    wls_set_process_cwd(cwd);
+  }
+
   // the value is ignored, but we need to set it to ensure the evaluator is registered
   wls_set_process_argv("");
   wls_set_process_argv_0(process_args.argc >= 1 ? process_args.argv[0] : "");

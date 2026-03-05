@@ -8,6 +8,7 @@
 #include <windows.h>
 #include <shellapi.h>
 #include <string.h>
+#include <direct.h> // _getcwd
 // clang-format on
 
 #include "arg_parsing.h"
@@ -26,6 +27,11 @@ static void free_array(char **arr, size_t size) {
 static void update_policies(void) {
   wls_set_process_exe(process_exe());
   wls_set_process_exe_full_path(process_main_exec_path());
+  char *cwd;
+  if ((cwd = _getcwd(NULL, 0)) != NULL) {
+    wls_set_process_cwd(cwd);
+  }
+
   // the value is ignored, but we need to set it to ensure the evaluator is registered
   wls_set_process_argv("");
   wls_set_process_argv_0(process_args.argc >= 1 ? process_args.argv[0] : "");

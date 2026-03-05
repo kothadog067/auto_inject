@@ -1,0 +1,25 @@
+{
+  "policies": [
+    {
+      "description": "deny processes running from /denied-dir",
+      "rules": {
+        "node_type": "EvaluatorNode",
+        "node": {
+          "description": "block cwd /denied-dir",
+          "eval_type": "StrEvaluator",
+          "eval": {
+            "id": "PROCESS_CWD",
+            "cmp": "CMP_EXACT",
+            "value": "/denied-dir"
+          }
+        }
+      },
+      "actions": [
+        {
+          "action": "INJECT_DENY",
+          "description": "deny injection for cwd /denied-dir"
+        }
+      ]
+    }
+  ]
+}

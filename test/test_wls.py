@@ -109,6 +109,8 @@ ALLOW_PYTHON_AND_UNBLOCK_UBUNTU = (
 BREAK_THE_GLASS_POLICY = "/etc/datadog-agent/user-wls-policy.bin"
 RC_POLICY = "/etc/datadog-agent/managed/rc-orgwide-wls-policy.bin"
 
+BLOCK_CWD_DENIED_DIR = "./test/workload_selection/block_cwd_denied_dir.json"
+
 JAVA_REQUIREMENTS_POLICY = "./test/workload_selection/java_requirements.json"
 
 
@@ -312,6 +314,54 @@ def test_wls_python_NOT_injected(
 def test_requirements_policy_java(
     build_library_image, library_dockerfile, cmd, expect_denied
 ):
+    stdout, stderr = build_library_image.run(cmd)
+
+    assert_wls_result(stderr, expect_denied)
+
+    assert stdout == ""
+
+
+@pytest.mark.parametrize(
+    "library_dockerfile, cmd, expect_denied",
+    [
+        pytest.param(
+            get_dockerfile_with_policy(
+                [
+                    {
+                        "json_src": BLOCK_CWD_DENIED_DIR,
+                        "policy_target": BREAK_THE_GLASS_POLICY,
+                    }
+                ]
+            ),
+            [
+                "bash",
+                "-c",
+                "mkdir -p /denied-dir && cd /denied-dir && DD_APM_INSTRUMENTATION_DEBUG=true python3 -c 'import ddtrace'",
+            ],
+            True,
+            id="cwd deny - process in denied directory is blocked",
+        ),
+        pytest.param(
+            get_dockerfile_with_policy(
+                [
+                    {
+                        "json_src": BLOCK_CWD_DENIED_DIR,
+                        "policy_target": BREAK_THE_GLASS_POLICY,
+                    }
+                ]
+            ),
+            [
+                "bash",
+                "-c",
+                "DD_APM_INSTRUMENTATION_DEBUG=true python3 -c 'import ddtrace'",
+            ],
+            False,
+            id="cwd deny - process in other directory is allowed",
+        ),
+    ],
+    ids=parse_docker_base_image,
+)
+def test_wls_cwd(build_library_image, library_dockerfile, cmd, expect_denied):
     stdout, stderr = build_library_image.run(cmd)
 
     assert_wls_result(stderr, expect_denied)
