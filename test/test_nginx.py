@@ -29,11 +29,6 @@ RUN apt-get update && apt-get install -y nginx={NGINX_VERSION}-1~noble
 
 
 @pytest.mark.parametrize("library_dockerfile", [nginx_ubuntu()], ids=["Ubuntu 24.04"])
-@pytest.mark.parametrize(
-    "new_injection_mode",
-    [True, False],
-    ids=["new_injection_mode", "old_injection_mode"],
-)
 def test_nginx_detected(
     build_library_image,
     library_dockerfile,

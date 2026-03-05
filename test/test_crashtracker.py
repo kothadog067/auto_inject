@@ -12,9 +12,11 @@ WORKDIR /src
 RUN apk add build-base patchelf
 COPY ./test/crash_tester/ ./crash_tester/
 COPY ./test/crasher_fork/ ./crasher_fork/
+COPY ./test/crasher_open/ ./crasher_open/
 COPY ./test/init_no_reap/ ./init_no_reap/
 RUN cd crash_tester && make
 RUN cd crasher_fork && make
+RUN cd crasher_open && make
 RUN cd init_no_reap && make
 """
     dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
@@ -37,9 +39,11 @@ WORKDIR /src
 RUN apt-get update && apt-get install -y build-essential
 COPY ./test/crash_tester/ ./crash_tester/
 COPY ./test/crasher_fork/ ./crasher_fork/
+COPY ./test/crasher_open/ ./crasher_open/
 COPY ./test/init_no_reap/ ./init_no_reap/
 RUN cd crash_tester && make
 RUN cd crasher_fork && make
+RUN cd crasher_open && make
 RUN cd init_no_reap && make
 """
     dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
@@ -61,8 +65,8 @@ FROM {get_registry()}/{version}
 COPY --from=dd-inject-crash-tester-musl /src/crash_tester/crash_tester /usr/bin/crash_tester_musl
 COPY --from=dd-inject-crash-tester-glibc /src/crash_tester/crash_tester /usr/bin/crash_tester_glibc
 
-COPY --from=dd-inject-crash-tester-musl /src/crasher_fork/crasher_open /usr/bin/crasher_open_musl
-COPY --from=dd-inject-crash-tester-glibc /src/crasher_fork/crasher_open /usr/bin/crasher_open_glibc
+COPY --from=dd-inject-crash-tester-musl /src/crasher_open/crasher_open /usr/bin/crasher_open_musl
+COPY --from=dd-inject-crash-tester-glibc /src/crasher_open/crasher_open /usr/bin/crasher_open_glibc
 
 COPY --from=dd-inject-crash-tester-musl /src/init_no_reap/init_no_reap /usr/bin/init_no_reap_musl
 COPY --from=dd-inject-crash-tester-glibc /src/init_no_reap/init_no_reap /usr/bin/init_no_reap_glibc

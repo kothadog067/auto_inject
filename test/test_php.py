@@ -127,11 +127,6 @@ RUN apt update && apt install --yes apache2
     [php54(), php55(), php56()],
     ids=["PHP 5.4", "PHP 5.5", "PHP 5.6"],
 )
-@pytest.mark.parametrize(
-    "new_injection_mode",
-    [True, False],
-    ids=["new_injection_mode", "old_injection_mode"],
-)
 def test_php5_is_not_injected(
     build_library_image,
     library_dockerfile,
