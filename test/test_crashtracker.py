@@ -111,6 +111,8 @@ def test_crashtracker_injector_crash(
         ],
         env={
             "LD_PRELOAD": "/opt/datadog/apm/inject/launcher.preload.so",
+            "DD_AGENT_HOST": test_agent.ip,
+            "DD_TRACE_AGENT_PORT": test_agent.port,
         },
     )
 

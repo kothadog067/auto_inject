@@ -22,7 +22,12 @@ def test_injection_metadata(
 ):
     build_library_image.run(
         ["bash", "-c", cmd],
-        env={"DD_ENTITY_ID": "entity-id", "DD_EXTERNAL_ENV": "external-env"},
+        env={
+            "DD_ENTITY_ID": "entity-id",
+            "DD_EXTERNAL_ENV": "external-env",
+            "DD_AGENT_HOST": test_agent.ip,
+            "DD_TRACE_AGENT_PORT": str(test_agent.port),
+        },
         detach=True,
     )
 
