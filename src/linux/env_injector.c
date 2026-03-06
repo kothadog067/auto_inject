@@ -3,13 +3,16 @@
 #include <dd/arena.h>
 #include <dd/envs_injector.h>
 #include <dd/go_processor.h>
+#include <dd/languages.h>
 #include <dd/log.h>
 #include <dd/process.h>
+#include <dd/runtime_id.h>
 #include <dd/telemetry.h>
 
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #define COMMON_ENVS_ARENA_SIZE 2048
 
@@ -63,7 +66,10 @@ void envs_injector_inject(env_t *envs) {
         .result_reason = "the tracer was successfully injected",
         .result_class = INJECTION_RESULT_CLASS_SUCCESS,
         .runtime_id = get_runtime_id(),
-        .command_line = get_command_line(),
+        .command_line = "",  // TODO: add command line
+        .timestamp_millis = (int64_t)time(NULL) * 1000,
+        .create_time_millis = 0,  // unknown; process start time would need /proc/self/stat
+        .language = language_name(),
     };
 
     telemetry_send_injection_metadata(&meta);

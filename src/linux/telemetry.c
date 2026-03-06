@@ -71,7 +71,7 @@ void telemetry_send_injection_metadata(const injection_metadata_t *meta) {
 
   if (!telemetry_client_send_injection_metadata(&global_client, meta)) {
     global_client_status = TELEMETRY_STATUS_ERROR;
-    DD_LOG_WARNING("unable to increment the telemetry metric '%s'", metric.name);
+    DD_LOG_WARNING("unable to send injection metadata for component '%s'", meta->component);
   }
 }
 

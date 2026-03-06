@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stdint.h>
+
 /**
  * Injection result. Matches preload_go/metadata/metadata.go Result.
  * Used in injection-metadata telemetry payload.
@@ -31,3 +33,16 @@ typedef enum {
 
 /** Returns the string value for JSON (e.g. "success", "internal_error"). */
 const char *injection_result_class_to_string(injection_result_class_t c);
+
+typedef struct {
+  const char *component;
+  const char *component_version;
+  injection_result_t result;
+  const char *result_reason;
+  injection_result_class_t result_class;
+  const char *runtime_id;
+  const char *command_line;
+  int64_t timestamp_millis;
+  int64_t create_time_millis;
+  const char *language;
+} injection_metadata_t;

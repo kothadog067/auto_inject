@@ -23,19 +23,6 @@ typedef struct {
 } dd_telemetry_client_metric_point;
 
 typedef struct {
-  const char *component;
-  const char *component_version;
-  injection_result_t result;
-  const char *result_reason;
-  injection_result_class_t result_class;
-  const char *runtime_id;
-  const char *command_line;
-  int64_t timestamp_millis;
-  int64_t create_time_millis;
-  const char *language;
-} injection_metadata_t;
-
-typedef struct {
   const char *name;
   const dd_telemetry_client_metric_point **points;  // NULL terminated array of points
   const char **tags;                                // NULL terminated array of tags

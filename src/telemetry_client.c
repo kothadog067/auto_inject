@@ -335,6 +335,10 @@ bool telemetry_client_send_injection_metadata(
     telemetry_client_t *client,
     const injection_metadata_t *metadata
 ) {
+  const char *lang_name = !str_empty(language_name()) ? language_name() : "unknown";
+  const char *lang_version = !str_empty(language_version()) ? language_version() : "unknown";
+  const char *sdk_version = !str_empty(language_sdk_version()) ? language_sdk_version() : "unknown";
+
   char content[TELEMETRY_BODY_BUF_SIZE];
   time_t current_time = time(NULL);
   int content_len = mjson_snprintf(
@@ -383,4 +387,52 @@ bool telemetry_client_send_injection_metadata(
       platform_kernel_release(), platform_kernel_version(), platform_os_name(),
       platform_os_version()
   );
+
+  dd_http_client_request request = {
+      .path = "/telemetry/proxy/api/" API_VERSION "/apmtelemetry",
+      .content = content,
+      .conten_len = content_len,
+      .method = "POST",
+      .headers = NULL,
+  };
+
+  if (!http_client_headers_add(&request, json_content_type_header)) {
+    goto error_cleanup;
+  }
+
+  if (!http_client_headers_add(&request, injection_metadata_request_type_header)) {
+    goto error_cleanup;
+  }
+
+  const char *dd_external_env = getenv(EXTERNAL_ENV_ENV_VAR);
+  if (dd_external_env) {
+    dd_http_client_header header = {
+        .key = EXTERNAL_ENV_HEADER,
+        .value = dd_external_env,
+    };
+    if (!http_client_headers_add(&request, header)) {
+      goto error_cleanup;
+    }
+  }
+
+  dd_http_client_response response = {0};
+
+  result res = http_client_send(client->http_client, &request, &response);
+  http_client_request_release(&request);
+
+  if (is_error(res)) {
+    DD_LOG_WARNING("unable to send the HTTP telemetry request: %s", res.msg);
+    return false;
+  }
+
+  if (response.status_code < 200 || response.status_code >= 300) {
+    DD_LOG_WARNING("invalid status code received: %d", response.status_code);
+    return false;
+  }
+
+  return true;
+
+error_cleanup:
+  http_client_request_release(&request);
+  return false;
 }
