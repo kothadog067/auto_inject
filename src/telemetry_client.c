@@ -105,6 +105,11 @@ static dd_http_client_header generate_metrics_request_type_header = {
     .value = "generate-metrics",
 };
 
+static dd_http_client_header injection_metadata_request_type_header = {
+    .key = "DD-Telemetry-Request-Type",
+    .value = "injection-metadata",
+};
+
 bool telemetry_client_initialize(telemetry_client_t *client) {
   dd_http_client *http_client = initialize_http_client();
   if (!http_client) {
@@ -324,4 +329,58 @@ void telemetry_client_release(telemetry_client_t *client) {
     http_client_release(client->http_client);
     client->http_client = NULL;
   }
+}
+
+bool telemetry_client_send_injection_metadata(
+    telemetry_client_t *client,
+    const injection_metadata_t *metadata
+) {
+  char content[TELEMETRY_BODY_BUF_SIZE];
+  time_t current_time = time(NULL);
+  int content_len = mjson_snprintf(
+      content, sizeof(content),
+      "{\n"
+      "    \"api_version\": \"" API_VERSION
+      "\",\n"
+      "    \"request_type\": \"injectin-metadata\",\n"
+      "    \"seq_id\": 1,\n"
+      "    \"runtime_id\": %Q,\n"
+      "    \"tracer_time\": %M,\n"
+      "    \"payload\": {\n"
+      "        \"component\": %Q,\n"
+      "        \"component_version\": %Q,\n"
+      "        \"result\": %Q,\n"
+      "        \"result_reason\": %Q,\n"
+      "        \"result_class\": %Q,\n"
+      "        \"runtime_id\": %Q,\n"
+      "        \"command_line\": %Q,\n"
+      "        \"timestamp_millis\": %M,\n"
+      "        \"create_time_millis\": %M,\n"
+      "        \"language\": %Q\n"
+      "    },\n"
+      "    \"application\": {\n"
+      "        \"service_name\": \"unknown\",\n"
+      "        \"tracer_version\": %Q,\n"
+      "        \"language_name\": %Q,\n"
+      "        \"language_version\": %Q\n"
+      "    },\n"
+      "    \"host\": {\n"
+      "        \"hostname\": %Q,\n"
+      "        \"architecture\": %Q,\n"
+      "        \"kernel_name\": %Q,\n"
+      "        \"kernel_release\": %Q,\n"
+      "        \"kernel_version\": %Q,\n"
+      "        \"os\": %Q,\n"
+      "        \"os_version\": %Q\n"
+      "    }\n"
+      "}\n",
+      get_runtime_id(), mjson_timestamp_printer, current_time, metadata->component,
+      metadata->component_version, injection_result_to_string(metadata->result),
+      metadata->result_reason, injection_result_class_to_string(metadata->result_class),
+      metadata->runtime_id, metadata->command_line, metadata->timestamp_millis,
+      metadata->create_time_millis, metadata->language, sdk_version, lang_name, lang_version,
+      platform_hostname(), platform_architecture_str(), platform_kernel_name(),
+      platform_kernel_release(), platform_kernel_version(), platform_os_name(),
+      platform_os_version()
+  );
 }

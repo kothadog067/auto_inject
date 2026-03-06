@@ -135,8 +135,7 @@ def test_crashtracker_injector_crash(
         == events[0]["payload"]["logs"][0]["message"]
     )
     assert (
-        "signal:SIGSEGV,stage:platform_init"
-        == events[0]["payload"]["logs"][0]["tags"]
+        "signal:SIGSEGV,stage:platform_init" == events[0]["payload"]["logs"][0]["tags"]
     )
     assert (
         "platform_init [/opt/datadog/apm/inject/launcher.preload.so +0x"

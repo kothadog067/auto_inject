@@ -56,6 +56,17 @@ void envs_injector_inject(env_t *envs) {
       }
     }
 
+    injection_metadata_t meta = {
+        .component = "injector",
+        .component_version = INJECT_VERSION,
+        .result = INJECTION_RESULT_SUCCESS,
+        .result_reason = "the tracer was successfully injected",
+        .result_class = INJECTION_RESULT_CLASS_SUCCESS,
+        .runtime_id = get_runtime_id(),
+        .command_line = get_command_line(),
+    };
+
+    telemetry_send_injection_metadata(&meta);
     TELEMETRY_INCR("inject.success");
     return;
   }
