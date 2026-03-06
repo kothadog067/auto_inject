@@ -69,3 +69,9 @@ const char *process_exe(void);
  * Returns true if successful, false otherwise.
  */
 bool execv_self(void);
+
+/**
+ * @brief process_get_command_line returns the command line of the process as a single string (argv
+ * joined with spaces).
+ */
+const char *process_get_command_line(void);

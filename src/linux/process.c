@@ -11,6 +11,7 @@
 #include <dd/log.h>
 #include <dd/proc_pid_maps.h>
 #include <dd/process.h>
+#include <dd/strings.h>
 #include <dd/telemetry.h>
 #include <dd/workload_selection.h>
 
@@ -34,8 +35,11 @@ typedef struct stack_region {
   void *high;
 } stack_region_t;
 
+#define COMMAND_LINE_MAX 4096
+
 static char main_exec_path[PATH_MAX];
 static const char *main_exec = NULL;  // main executable name, e.g. "myapp"
+static char command_line_buf[COMMAND_LINE_MAX];
 
 const args_t *read_args();
 bool is_environ_original_envp();
@@ -91,6 +95,21 @@ const char *process_main_exec_path(void) {
 
 void set_process_args(args_t args) {
   process_args = args;
+}
+
+const char *process_get_command_line(void) {
+  const args_t *args = process_get_args();
+
+  command_line_buf[0] = '\0';
+  for (int i = 0; i < args->argc; i++) {
+    strcat(command_line_buf, args->argv[i]);
+
+    if (i < args->argc - 1) {
+      strcat(command_line_buf, " ");
+    }
+  }
+
+  return command_line_buf;
 }
 
 /**

@@ -66,7 +66,7 @@ void envs_injector_inject(env_t *envs) {
         .result_reason = "the tracer was successfully injected",
         .result_class = INJECTION_RESULT_CLASS_SUCCESS,
         .runtime_id = get_runtime_id(),
-        .command_line = "",  // TODO: add command line
+        .command_line = process_get_command_line(),
         .timestamp_millis = (int64_t)time(NULL) * 1000,
         .create_time_millis = 0,  // unknown; process start time would need /proc/self/stat
         .language = language_name(),
