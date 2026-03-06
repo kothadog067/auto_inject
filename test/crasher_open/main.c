@@ -4,8 +4,8 @@
 #include <unistd.h>
 
 __attribute__((visibility("default")))
-pid_t open(void) {
-    fprintf(stderr, "BROKEN open!!!\n");
+size_t confstr(int name, char *buf, size_t len) {
+    fprintf(stderr, "BROKEN confstr!!!\n");
     fflush(stderr);
 
     char *crash = NULL;

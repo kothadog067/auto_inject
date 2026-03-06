@@ -116,7 +116,7 @@ def test_crashtracker_injector_crash(
         },
     )
 
-    assert "BROKEN open!!!" in stderr
+    assert "BROKEN confstr!!!" in stderr
     assert "EXIT_CODE: 139" in stdout  # 139 = 128 + 11 (SIGSEGV)
 
     assert "defunct" not in stdout  # No zombie process
@@ -294,7 +294,7 @@ def test_crashtracker_receiver_exceeds_timeout(
         },
     )
 
-    assert "BROKEN open!!!" in stderr
+    assert "BROKEN confstr!!!" in stderr
     assert "EXIT_CODE: 139" in stdout  # 139 = 128 + 11 (SIGSEGV)
 
     assert "defunct" not in stdout  # No zombie process

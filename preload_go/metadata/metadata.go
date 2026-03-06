@@ -105,6 +105,10 @@ func (m *InjectionMetadata) SetResult(result Result, resultClass ResultClass, re
 	m.ResultReason = resultReason
 }
 
+func (m *InjectionMetadata) SetRuntimeId(runtimeId string) {
+	m.RuntimeID = runtimeId
+}
+
 func newMetadata(pid int32, componentName string, componentVersion string) *InjectionMetadata {
 	memfdInfo, err := memfd.GetMemfdInfo(pid)
 	if err != nil {

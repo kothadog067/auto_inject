@@ -59,6 +59,7 @@ func HandleCrashReceiver(logger *zap.Logger, tc telemetry.Client, args []string,
 		metadata.ResultClassCrash,
 		"The process terminated due to signal '"+sigName+"'",
 	)
+	im.SetRuntimeId(runtimeID)
 	tc.AddInjectionMetadata(ti, im)
 
 	err = tc.Flush(context.Background())
