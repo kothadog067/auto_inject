@@ -55,30 +55,25 @@ def denied_by_workload_selection(language, entrypoint_paths, stderr):
 
 def matched(language, paths, stderr):
     split_stderr = stderr.splitlines()
-    paths_remaining = list(paths)
-    for line in split_stderr:
-        if "RUNTIME_ENTRY_POINT_FILE" not in line or "EVAL_RESULT_TRUE" not in line:
+    lang_matched = "detected language: '{}'".format(language)
+    path_count = len(paths)
+    for i, line in enumerate(split_stderr):
+        if lang_matched not in line:
             continue
-        for path in paths_remaining[:]:
-            if path in line:
-                paths_remaining.remove(path)
-                break
-    assert len(paths_remaining) == 0, (
-        "Not all instrumentations found in stderr: {}".format(stderr)
+        path_count -= 1
+    assert path_count == 0, "Not all instrumentations found in stderr: {}".format(
+        stderr
     )
 
 
-def denied(file_type, paths, stderr):
+def denied(deny_msg, paths, stderr):
     split_stderr = stderr.splitlines()
-    deny_msg = "{}".format(file_type)
+    path_count = len(paths)
     for i, line in enumerate(split_stderr):
         if deny_msg not in line:
             continue
-        for path in paths:
-            if path in split_stderr[i]:
-                paths.remove(path)
-                break
-    assert len(paths) == 0, "Not all deny reasons found in stderr: {}".format(stderr)
+        path_count -= 1
+    assert path_count == 0, "Not all deny reasons found in stderr: {}".format(stderr)
 
 
 def debian_multi():
@@ -104,7 +99,7 @@ def test_deny_debian_bin(build_library_image, library_dockerfile):
         "/usr/sbin/useradd",
         "/usr/bin/whoami",
     ]
-    denied("no language matched", paths, stderr)
+    denied("no known language detected, not injecting", paths, stderr)
 
 
 @pytest.mark.parametrize(

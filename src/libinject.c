@@ -124,6 +124,8 @@ static void __attribute__((constructor)) init_datadog(void) {
   if (language) {
     // Inject the language SDK
     language->inject();
+  } else {
+    DD_LOG_DEBUG("no known language detected, not injecting");
   }
 
 cleanup:
