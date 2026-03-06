@@ -9,7 +9,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "axios": "^0.27.2",
+    "axios": "^1.13.5",
     "body-parser": "^1.18.3",
     "bunyan": "^1.8.12",
     "express": "^4.16.4",
