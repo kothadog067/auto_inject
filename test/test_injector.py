@@ -19,6 +19,8 @@ from .common import (
 )
 from .test_python import ubuntu_python_image
 
+from .test_java import ubuntu_java_image
+
 
 def metric(name, **kwargs):
     if kwargs is None:
@@ -176,36 +178,20 @@ def test_busybox_static(build_base, shell):
 
 
 @pytest.mark.parametrize(
-    "library_dockerfile", [ubuntu_python_image("22.04")], ids=parse_docker_base_image
+    "library_dockerfile", [ubuntu_java_image("22.04")], ids=parse_docker_base_image
 )
-def test_shell_script_deny(build_library_image, library_dockerfile):
+def test_hardcoded_workload_selection_rule(build_library_image, library_dockerfile):
     _, stderr = build_library_image.run(
         [
             "bash",
             "-c",
-            """
-            echo '#!/bin/bash
-                python3 -c "import ddtrace"
-            ' > ./kafka-cluster.sh
-            chmod +x ./kafka-cluster.sh
-            ./kafka-cluster.sh || true
-        """,
+            "java -cp . org.apache.kafka.shell.TestMain",
         ],
         env={
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
         },
     )
-    assert '"reason":"shell script argument filename match"' in stderr
-    expected_logs = """.*datadog_preload_hook.* debug flag set, running injection.*not injecting; on deny list"""
-
-    assert re.search(expected_logs, stderr, re.S)
-    assert (
-        """Traceback (most recent call last):
-  File "<string>", line 1, in <module>
-ModuleNotFoundError: No module named 'ddtrace'
-"""
-        in stderr
-    )
+    assert "Workload selection denied injection" in stderr
 
 
 @pytest.mark.parametrize(
@@ -370,7 +356,7 @@ def test_no_installation(build_library_image, library_dockerfile, test):
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
         },
     )
-    assert "no language support found" in stderr
+    assert "no known language detected, not injecting" in stderr
     assert "inject process exited with error 55" in stderr
     assert "error while running inject process: inject process error" in stderr
 

@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 
 #include <dd/arena.h>
+#include <dd/configuration.h>
 #include <dd/envs_injector.h>
 #include <dd/go_processor.h>
 #include <dd/languages.h>
@@ -17,6 +18,11 @@
 #define COMMON_ENVS_ARENA_SIZE 2048
 
 void envs_injector_inject(env_t *envs) {
+  if (!config_telemetry_is_enabled()) {
+    DD_LOG_INFO("telemetry is disabled by environment variable DD_INSTRUMENTATION_TELEMETRY_ENABLED"
+    );
+  }
+
   if (!envs) {
     return;
   }
