@@ -10,7 +10,8 @@ fi
 verify_checksum() {
   local file="$1"
   local expected="$2"
-  local actual=$(shasum -a 256 "$file" | awk '{print $1}')
+  local actual
+  actual=$(shasum -a 256 "$file" | awk '{print $1}')
 
   if [ "$actual" != "$expected" ]; then
     echo "ERROR: Checksum mismatch for $file"
@@ -22,8 +23,17 @@ verify_checksum() {
 }
 
 linux_setup() {
-  export INJECT_VERSION=$(<../version)
+  # INSTALL_DIR is the output of 'make install', either passed explicitly (local builds)
+  # or defaulting to 'install/$ARCH/' relative to this script (CI artifact location).
+  INSTALL_DIR="${INSTALL_DIR:-install/$ARCH}"
 
+  if [ ! -d "$INSTALL_DIR" ]; then
+    echo "ERROR: install directory not found: $INSTALL_DIR"
+    echo "Ensure build-library artifacts are available (or run 'make install' first)."
+    exit 1
+  fi
+
+  INJECT_VERSION=$(<"$INSTALL_DIR/version")
   export BASE_APM_PATH="/opt/datadog-packages/datadog-apm-inject/$INJECT_VERSION"
   export BINARY_INSTALL_PATH="$BASE_APM_PATH/inject"
   export UNIX_DOMAIN_SOCKET_PATH_DIR="$BINARY_INSTALL_PATH/run"
@@ -33,15 +43,8 @@ linux_setup() {
   export DOGSTATSD_SOCKET_PATH="$UNIX_DOMAIN_SOCKET_PATH_DIR/dsd.socket"
   ./render_templates.sh
 
-  # Move all files to the sources location
-  mkdir -p sources
-  mkdir -p sources/inject
+  cp -r "$INSTALL_DIR/" sources/
   mkdir -p sources/inject/run # Empty run dir, used for sockets
-
-  cp ../version sources/
-  cp ../$ARCH/preload_go/auto_inject_runc sources/inject/auto_inject_runc
-  cp ../$ARCH/preload_go/launcher.preload.so sources/inject/launcher.preload.so
-  cp ../$ARCH/preload_go/process sources/inject/process
   cp generated/ld.so.preload sources/inject/ld.so.preload
 }
 

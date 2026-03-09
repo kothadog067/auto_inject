@@ -26,8 +26,7 @@ INJECTOR_OBJ = $(patsubst %.c,%.o,$(INJECTOR_SRC))
 FILES_TO_FORMAT = $(filter-out %/workload_selection_hardcoded.h,$(wildcard ./*.c ./*.h ./include/*/*.h ./lang/*/*.c ./lang/*/*.h ./linux/apps/*/*.c ./linux/apps/*/*.h ./linux/*.c ./linux/*/*.c ./linux/*.h ./linux/$(ARCH)/*.h ./windows/*.c ./windows/*.h ./windows/*/*/*.c ./windows/*/*/*.h))
 
 # Injector configuration
-# Injector version (passed through CI, defaults to unknown)
-INJECT_VERSION ?= "unknown"
+INJECT_VERSION ?= unknown
 INSTALL_PATH := $(if $(INSTALL_PATH),$(INSTALL_PATH),"/opt/datadog-packages/datadog-apm-inject/$(INJECT_VERSION)")
 
 # default syslog identifier
@@ -164,7 +163,7 @@ ASAN_LDFLAGS := -fsanitize=address,undefined -rdynamic
 
 TEST_LDFLAGS := -lpcre2-8
 
-test: build $(filter-out %_windows.c, $(wildcard test/*.c test/utils/*.c test/mocks/*.c))
+test: hardcoded_policies $(filter-out %_windows.c, $(wildcard test/*.c test/utils/*.c test/mocks/*.c))
 	@echo "[i] Building tests (clang + ASan/UBSan)..."
 	@echo "[i] Generating temp test directory: $(TESTS_TEMP_DIR)"
 	@mkdir -p $(TESTS_TEMP_DIR)

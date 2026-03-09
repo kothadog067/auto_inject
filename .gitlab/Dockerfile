@@ -111,3 +111,6 @@ RUN wget ${DD_POLICIES_LIB} && \
 	tar -xvf ./${DD_POLICIES_TAR} && \
 	install -d /usr/local/include /usr/local/lib && cp -a /tmp/libpolicies/include/* /usr/local/include/ && cp -a /tmp/libpolicies/lib/* /usr/local/lib/
 
+
+# add datadog-package to build OCI package
+COPY --from=registry.ddbuild.io/ci/datadog-packages/artifact@sha256:6e746724c68841b49456f69675f8cd45812097b332d6ca94133ce79729e32211 /datadog-package /usr/local/bin/

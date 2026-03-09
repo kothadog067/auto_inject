@@ -14,7 +14,8 @@ MONOTONIC_ID=$2
 GIT_REF=$3
 GIT_COMMIT_SHA=$4
 
-#Get last tag version/ last release number
+# Get last tag version/ last release number
+# FIXME: When is fetch actually useful ? Also it could be a faster oneliner (if actually needed) with next line
 git fetch --depth=500
 LAST_TAG_VERSION=$(git tag --sort=creatordate --merged=main | grep -E '[0-9]'  | tail -1)
 LAST_TAG_VERSION="${LAST_TAG_VERSION#inject-}"

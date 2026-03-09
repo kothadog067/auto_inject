@@ -107,16 +107,11 @@ build-library:
     STRIPPED: true
   script:
     - export INJECT_VERSION=$(<version)
-    - make
-    - mkdir -p $ARCH/preload_go
-    - cp preload_go/bin/process $ARCH/preload_go/
-    - cp preload_go/bin/auto_inject_runc $ARCH/preload_go/
-    - cp src/*.so $ARCH/preload_go/
+    - INSTALL_DIR=packaging/install/$ARCH/ make install
   artifacts:
     paths:
-      - $ARCH/preload_go/*.so
-      - $ARCH/preload_go/process
-      - $ARCH/preload_go/auto_inject_runc
+      - packaging/install/$ARCH/inject/*
+      - packaging/install/$ARCH/version
 
 build-telemetry-forwarder-windows:
   stage: build
