@@ -13,7 +13,7 @@
     "body-parser": "^1.18.3",
     "bunyan": "^1.8.12",
     "express": "^4.16.4",
-    "mongoose": "^5.4.13",
+    "mongoose": "^9.2.3",
     "request": "^2.88.0",
     "dd-trace": "^4.20.0"
   }
