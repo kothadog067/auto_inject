@@ -73,8 +73,6 @@ make shell              # Interactive shell inside build container
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `INJECT_VERSION` | `"unknown"` | Version string baked into binaries |
-| `INSTALL_PATH` | `/opt/datadog-packages/datadog-apm-inject/$(INJECT_VERSION)` | Runtime installation path |
-| `PROCESS_PATH` | (none) | Override Go process binary path (development) |
 | `STRIPPED` | (unset) | If set, strips symbols from Go binaries |
 | `IN_DOCKER` | auto-detected | Skip Docker wrapping if already in container |
 

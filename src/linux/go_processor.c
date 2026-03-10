@@ -11,12 +11,11 @@
 #include <dd/glibc_compat.h>
 #include <dd/languages.h>
 #include <dd/log.h>
+#include <dd/paths.h>
 #include <dd/process.h>
 #include <dd/runtime_id.h>
 #include <dd/telemetry.h>
 #include <dd/version.h>
-
-#define GO_PROCESS_PATH INSTALL_PATH "/inject/process"
 
 #define INJECT_PROCESS_CMD "inject"
 
@@ -72,7 +71,7 @@ static result setup_child_process_std_fds(int stdout_pipes[2]) {
   return result_ok;
 }
 
-static result setup_and_execv_go_bin(char *file, char **args, int stdout_pipes[2]) {
+static result setup_and_execv_go_bin(const char *file, char **args, int stdout_pipes[2]) {
   result res = setup_child_process_std_fds(stdout_pipes);
   if (is_error(res)) {
     return res;
@@ -133,7 +132,7 @@ static void read_to_end(int reader_fd, buf_t *process_out) {
   return;
 }
 
-static void spawn_do_child(char *file, char **args, int pipes[2]) {
+static void spawn_do_child(const char *file, char **args, int pipes[2]) {
   DD_STAGE(GO_PROCESSOR_INJECT_CHILD);
   result res = setup_and_execv_go_bin(file, args, pipes);
   if (is_error(res)) {
@@ -230,7 +229,11 @@ static inline void print_cmdline(size_t argc, char **argv) {
 }
 
 static result spawn_with_stdout(buf_t *process_out) {
-  char *path = (char *)GO_PROCESS_PATH;
+  const char *path = telemetry_forwarder_path();
+  if (path == NULL) {
+    TELEMETRY_INCR("inject.error", "reason:process_path_not_found");
+    return error_msg("could not locate the go process binary");
+  }
 
   // the version string sometimes contains additional information that is not needed for the go
   // process.
@@ -238,7 +241,7 @@ static result spawn_with_stdout(buf_t *process_out) {
   semver_to_string(semver_string, VERSION_STRING_MAX, language_version_semver());
 
   char *args[] = {
-      path,
+      (char *)path,
       (char *)INJECT_PROCESS_CMD,
       (char *)platform_libc_version(),
       (char *)language_name(),
@@ -439,7 +442,7 @@ static result parse_and_set_envs(buf_t buf, int *need_execv, env_t *envs) {
 }
 
 const char *go_processor_path(void) {
-  return GO_PROCESS_PATH;
+  return telemetry_forwarder_path();
 }
 
 void go_processor_inject(env_t *envs) {

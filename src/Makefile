@@ -27,17 +27,13 @@ FILES_TO_FORMAT = $(filter-out %/workload_selection_hardcoded.h,$(wildcard ./*.c
 
 # Injector configuration
 INJECT_VERSION ?= unknown
-INSTALL_PATH := $(if $(INSTALL_PATH),$(INSTALL_PATH),"/opt/datadog-packages/datadog-apm-inject/$(INJECT_VERSION)")
 
 # default syslog identifier
 LOG_SYSLOG_IDENT ?= datadog_preload_hook
 
 # C build options
-# C_BUILD_OPTIONS allows passing extra options to the C compiler, such as installer path, version, and syslog identifier for use in the code.
-C_BUILD_OPTIONS := $(if $(C_BUILD_OPTIONS), $(C_BUILD_OPTIONS) , "-DINSTALL_PATH=\"$(INSTALL_PATH)\"" "-DINJECT_VERSION=\"$(INJECT_VERSION)\"" "-DLOG_SYSLOG_IDENT=\"$(LOG_SYSLOG_IDENT)\"")
-
-# Allow passing the process path at build time, useful for development
-C_BUILD_OPTIONS += $(if $(PROCESS_PATH),-DPROCESS_PATH=\"$(PROCESS_PATH)\",)
+# C_BUILD_OPTIONS allows passing extra options to the C compiler, such as version and syslog identifier for use in the code.
+C_BUILD_OPTIONS := $(if $(C_BUILD_OPTIONS), $(C_BUILD_OPTIONS) , "-DINJECT_VERSION=\"$(INJECT_VERSION)\"" "-DLOG_SYSLOG_IDENT=\"$(LOG_SYSLOG_IDENT)\"")
 
 # Tools
 # Policies convert json to flatbuffers
@@ -117,7 +113,6 @@ all: build test
 
 diagnostics:
 	@echo "[i] INJECT_VERSION: $(INJECT_VERSION)"
-	@echo "[i] INSTALL_PATH: $(INSTALL_PATH)"
 	@echo "[i] LOG_SYSLOG_IDENT: $(LOG_SYSLOG_IDENT)"
 	@echo "[i] C_BUILD_OPTIONS: $(C_BUILD_OPTIONS)"
 	@echo "[i] Output dir: $(OUT_DIR)"

@@ -7,13 +7,10 @@ include Makefile.docker
 	
 all: build
 
-# Allow passing the process path at build time, useful for development
-PROCESS_PATH ?=
-
 INJECT_VERSION ?= unknown
 
 build-c:
-	$(DOCKER_RUN) make -C src build PROCESS_PATH=$(PROCESS_PATH) INJECT_VERSION=$(INJECT_VERSION)
+	$(DOCKER_RUN) make -C src build INJECT_VERSION=$(INJECT_VERSION)
 
 build-go:
 	$(DOCKER_RUN) make -C preload_go build INJECT_VERSION=$(INJECT_VERSION)
