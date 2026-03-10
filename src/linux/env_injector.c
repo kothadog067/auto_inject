@@ -60,6 +60,7 @@ void envs_injector_inject(env_t *envs) {
     }
 
     if (need_execv) {
+      TELEMETRY_INCR("inject.success");
       if (!execv_self()) {
         DD_LOG_ERROR("error while re-executing with execv");
       }
