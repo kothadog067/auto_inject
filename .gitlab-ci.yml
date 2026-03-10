@@ -63,10 +63,8 @@ build-windows-ci-image:
   tags: ["windows-v2:2022"]
   timeout: 40m
   id_tokens:
-    CI_IDENTITY_GITLAB_JWT:
-      aud: https://vault.us1.ddbuild.io
-  variables:
-    CI_IDENTITY_ROLE_NAME_OVERRIDE: windows-ci-tmp-gitlab-id-token-auto_inject-all-refs
+    CI_IDENTITIES_GITLAB_ID_TOKEN:
+      aud: ci-identities
   script:
     - $hash = Get-FileHash ".gitlab/Dockerfile.windows" -Algorithm SHA256 | Select-Object -ExpandProperty Hash
     - $imageTag = "$env:CI_DOCKER_IMAGE_BASE/windows-amd64:$hash"
@@ -245,11 +243,10 @@ windows-integration-test:
       - ARCH: x64
       - ARCH: x86
   id_tokens:
-    CI_IDENTITY_GITLAB_JWT:
-      aud: https://vault.us1.ddbuild.io
+    CI_IDENTITIES_GITLAB_ID_TOKEN:
+      aud: ci-identities
   variables:
     TEST_IMAGE_TAG: test-windows-amd64
-    CI_IDENTITY_ROLE_NAME_OVERRIDE: windows-ci-tmp-gitlab-id-token-auto_inject-all-refs
   script:
     - docker build --build-arg BASE_IMAGE=$env:DOCKER_WINDOWS_BUILD_IMAGE --tag $env:TEST_IMAGE_TAG --file "test/windows/Dockerfile-${ARCH}" test/windows/
     - |
