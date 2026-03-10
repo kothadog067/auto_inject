@@ -1,0 +1,240 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Windows development VM for auto_inject builds
+
+Parameters:
+  StackName:
+    Type: String
+    Description: Unique name for this VM stack
+  KeyPairName:
+    Type: String
+    Description: EC2 Key Pair for password decryption
+  InstanceType:
+    Type: String
+    Default: t3.xlarge
+    Description: EC2 instance type
+  AllowedIP:
+    Type: String
+    Description: IP address allowed for RDP/SSH access (CIDR format)
+  VolumeSize:
+    Type: Number
+    Default: 100
+    Description: EBS volume size in GB
+  SSHPublicKey:
+    Type: String
+    Default: ''
+    Description: SSH public key for passwordless login
+
+Resources:
+  SecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: !Sub '${StackName} - Windows dev VM security group'
+      GroupName: !Sub '${StackName}-sg'
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 3389
+          ToPort: 3389
+          CidrIp: !Ref AllowedIP
+          Description: RDP
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: !Ref AllowedIP
+          Description: SSH (for Mutagen)
+      Tags:
+        - Key: Name
+          Value: !Sub '${StackName}-sg'
+        - Key: created-by
+          Value: auto-inject-dev-vm
+        - Key: stack-name
+          Value: !Ref StackName
+
+  Instance:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Sub '{{resolve:ssm:/aws/service/ami-windows-latest/Windows_Server-2022-English-Full-Base}}'
+      InstanceType: !Ref InstanceType
+      KeyName: !Ref KeyPairName
+      SecurityGroupIds:
+        - !Ref SecurityGroup
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs:
+            VolumeSize: !Ref VolumeSize
+            VolumeType: gp3
+            DeleteOnTermination: true
+      UserData:
+        Fn::Base64: !Sub |
+          <powershell>
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+
+          # Log file for debugging
+          $logFile = "C:\install-log.txt"
+          function Log { param($msg) Add-Content $logFile "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss'): $msg" }
+
+          # Start transcript to capture all output
+          Start-Transcript -Path "C:\install-transcript.txt" -Append
+
+          # Wrap everything in try/catch for better error reporting
+          try {
+
+          Log "Starting software installation..."
+
+          # Install VS Build Tools (same version as .gitlab/Dockerfile.windows)
+          Log "Downloading VS Build Tools..."
+          $vsUrl = "https://download.visualstudio.microsoft.com/download/pr/a5f47ff8-ce7c-40ca-9680-001a0bdf0a11/662a2d989b56cce5ff88da7ebbe353c288a1dd3ddc4d2977a9b5d2e6e0d69a19/vs_BuildTools.exe"
+          $vsChecksum = "662a2d989b56cce5ff88da7ebbe353c288a1dd3ddc4d2977a9b5d2e6e0d69a19"
+          Invoke-WebRequest -Uri $vsUrl -OutFile "C:\vs_BuildTools.exe"
+          $actualHash = (Get-FileHash "C:\vs_BuildTools.exe" -Algorithm SHA256).Hash
+          if ($actualHash -ne $vsChecksum) {
+              Log "ERROR: VS Build Tools checksum mismatch! Expected: $vsChecksum, Got: $actualHash"
+              exit 1
+          }
+
+          Log "Installing VS Build Tools (this takes 10-15 minutes)..."
+          # Use cmd.exe for installation (PowerShell has issues with this installer)
+          cmd /c 'start /w C:\vs_BuildTools.exe --quiet --wait --norestart --nocache --installPath "C:\BuildTools" --add Microsoft.VisualStudio.Workload.MSBuildTools --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended'
+
+          [Environment]::SetEnvironmentVariable("BUILD_TOOLS", "C:\BuildTools", "Machine")
+          [Environment]::SetEnvironmentVariable("VS_DEV_SHELL", "C:\BuildTools\Common7\Tools\Launch-VsDevShell.ps1", "Machine")
+          $env:VS_DEV_SHELL = "C:\BuildTools\Common7\Tools\Launch-VsDevShell.ps1"
+          if (!(Test-Path $env:VS_DEV_SHELL)) {
+              Log "ERROR: VS Build Tools installation failed!"
+              exit 1
+          }
+          Log "VS Build Tools installed"
+
+          # Install Scoop (same version as .gitlab/Dockerfile.windows)
+          Log "Installing Scoop..."
+          $scoopUrl = "https://raw.githubusercontent.com/scoopinstaller/install/ff4eedda58d832b8225d7697510f097ebe8ab071/install.ps1"
+          $scoopChecksum = "ef65c5a3d9f224d7c69a0e5d43008291f677e60c2f7898b132edbca4aaff021c"
+          Invoke-WebRequest -Uri $scoopUrl -OutFile "C:\install-scoop.ps1"
+          $actualHash = (Get-FileHash "C:\install-scoop.ps1" -Algorithm SHA256).Hash
+          if ($actualHash -ne $scoopChecksum) {
+              Log "ERROR: Scoop installer checksum mismatch! Expected: $scoopChecksum, Got: $actualHash"
+              exit 1
+          }
+          & C:\install-scoop.ps1 -RunAsAdmin
+          Remove-Item C:\install-scoop.ps1
+          $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
+          Log "Scoop installed"
+
+          # Add scoop to system PATH for all users
+          $scoopPath = "C:\Users\Administrator\scoop\shims"
+          $machinePath = [Environment]::GetEnvironmentVariable("Path", "Machine")
+          if ($machinePath -notlike "*$scoopPath*") {
+              [Environment]::SetEnvironmentVariable("Path", "$machinePath;$scoopPath", "Machine")
+          }
+          $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + $scoopPath
+
+          # Install packages via Scoop (same versions as .gitlab/Dockerfile.windows)
+          Log "Installing scoop packages..."
+          & scoop install git cmake@4.0.0 ninja@1.13.1 python@3.14.0
+
+          # Java
+          Log "Installing Java..."
+          & scoop bucket add java
+          & scoop install java/openjdk
+
+          # .NET SDK
+          Log "Installing .NET SDK..."
+          & scoop bucket add extras
+          & scoop install dotnet-sdk
+
+          # Sysinternals (includes procmon, procexp)
+          Log "Installing Sysinternals..."
+          & scoop install sysinternals
+
+          # WinDbg (via Windows SDK or scoop)
+          Log "Installing WinDbg..."
+          & scoop bucket add nonportable
+          & scoop install windbg-np
+
+          # OpenSSH Server
+          Log "Installing OpenSSH Server..."
+          Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0
+          Start-Service sshd
+          Set-Service -Name sshd -StartupType 'Automatic'
+          # Set cmd.exe as default shell for SSH (mutagen requires this for Unix-style paths)
+          New-ItemProperty -Path "HKLM:\SOFTWARE\OpenSSH" -Name DefaultShell -Value "C:\Windows\System32\cmd.exe" -PropertyType String -Force
+          # Configure firewall (should already be open, but ensure it)
+          New-NetFirewallRule -Name sshd -DisplayName 'OpenSSH Server (sshd)' -Enabled True -Direction Inbound -Protocol TCP -Action Allow -LocalPort 22 -ErrorAction SilentlyContinue
+
+          # Configure sshd_config - enable ListenAddress 0.0.0.0
+          $sshdConfig = "C:\ProgramData\ssh\sshd_config"
+          $config = Get-Content $sshdConfig
+          $config = $config -replace '^#ListenAddress 0\.0\.0\.0', 'ListenAddress 0.0.0.0'
+          Set-Content -Path $sshdConfig -Value $config
+
+          # Add SSH public key for passwordless login (administrators use this file)
+          $sshPubKey = "${SSHPublicKey}"
+          if ($sshPubKey -ne "") {
+              Log "Configuring SSH public key..."
+              $authKeysPath = "C:\ProgramData\ssh\administrators_authorized_keys"
+              Set-Content -Path $authKeysPath -Value $sshPubKey -Encoding UTF8
+              # Fix permissions - only SYSTEM and Administrators should have access
+              icacls $authKeysPath /inheritance:r /grant "SYSTEM:(F)" /grant "Administrators:(F)"
+              Log "SSH public key configured"
+          }
+
+          # Restart sshd to apply config changes
+          Restart-Service sshd
+          Log "OpenSSH Server installed and configured"
+
+          Log "All software installed successfully!"
+
+          # Create marker file
+          New-Item -Path "C:\SETUP_COMPLETE" -ItemType File -Force
+
+          # Signal CloudFormation success
+          cfn-signal.exe -e 0 --resource Instance --stack ${AWS::StackName} --region ${AWS::Region}
+
+          } catch {
+              Log "ERROR: $_"
+              Log $_.ScriptStackTrace
+              # Signal CloudFormation failure
+              cfn-signal.exe -e 1 --reason "$_" --resource Instance --stack ${AWS::StackName} --region ${AWS::Region}
+          } finally {
+              Stop-Transcript
+          }
+          </powershell>
+      Tags:
+        - Key: Name
+          Value: !Sub '${StackName}'
+        - Key: created-by
+          Value: auto-inject-dev-vm
+        - Key: stack-name
+          Value: !Ref StackName
+    CreationPolicy:
+      ResourceSignal:
+        Timeout: PT45M
+
+  ElasticIP:
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+      Tags:
+        - Key: Name
+          Value: !Sub '${StackName}-eip'
+        - Key: created-by
+          Value: auto-inject-dev-vm
+        - Key: stack-name
+          Value: !Ref StackName
+
+  EIPAssociation:
+    Type: AWS::EC2::EIPAssociation
+    Properties:
+      InstanceId: !Ref Instance
+      EIP: !Ref ElasticIP
+
+Outputs:
+  InstanceId:
+    Description: EC2 Instance ID
+    Value: !Ref Instance
+  PublicIP:
+    Description: Elastic IP address
+    Value: !Ref ElasticIP
+  SecurityGroupId:
+    Description: Security Group ID
+    Value: !GetAtt SecurityGroup.GroupId
