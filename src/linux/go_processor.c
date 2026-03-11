@@ -368,10 +368,8 @@ static result parse_and_set_envs(buf_t buf, int *need_execv, env_t *envs) {
 
   // Compute the environment variables for SDK injection from the C library,
   // then compare them with those set by the Go process.
-  // Unless the new injection mode is explicitly forced,
-  // we use the environment variables provided by the Go process.
+  // We use the environment variables provided by the C library (not the Go process).
   bool mismatch = false;
-  bool new_injection_mode = config_new_injection_mode();
 
   // Read the number of envs in the list
   result res = decode_u64(buf, &offset, &array_len);
@@ -394,12 +392,7 @@ static result parse_and_set_envs(buf_t buf, int *need_execv, env_t *envs) {
       return res;
     }
 
-    if (strcmp(key_buf.data, "LD_PRELOAD") == 0) {
-      // We need to re-exec to set the LD_PRELOAD value
-      *need_execv = 1;
-    }
-
-    // Compare envs set by Go vs C
+    // Compare envs set by Go vs C for telemetry
     if (envs) {
       env_t *env = envs_get(envs, key_buf.data);
       if (!env) {
@@ -413,10 +406,6 @@ static result parse_and_set_envs(buf_t buf, int *need_execv, env_t *envs) {
         TELEMETRY_TAG(reason, "reason:env_mismatch_%s_%s", language_name(), key_buf.data);
         TELEMETRY_INCR("inject.anomaly", reason);
       }
-    }
-
-    if (!new_injection_mode) {
-      setenv(key_buf.data, value_buf.data, 1);
     }
   }
 
@@ -432,6 +421,17 @@ static result parse_and_set_envs(buf_t buf, int *need_execv, env_t *envs) {
 
     if (!mismatch) {
       DD_LOG_DEBUG("injection configs match!");
+    }
+
+    // Apply env vars from the C library (not from the Go process output)
+    for (env_t *env = envs; env; env = env->next) {
+      if (strcmp(env->name, "LD_PRELOAD") == 0) {
+        *need_execv = 1;
+      }
+      if (setenv(env->name, env->value, 1) != 0) {
+        DD_LOG_ERROR("failed to set environment variable %s", env->name);
+        TELEMETRY_INCR("inject.anomaly", "reason:setenv_error");
+      }
     }
   }
 
