@@ -13,7 +13,7 @@ PROCESS_PATH ?=
 INJECT_VERSION ?= unknown
 
 build-c:
-	$(DOCKER_RUN) make -C src build PROCESS_PATH=$(PROCESS_PATH) INJECT_VERSION=$(INJECT_VERSION)
+	$(DOCKER_RUN) make -C src build PROCESS_PATH=$(PROCESS_PATH) INJECT_VERSION=$(INJECT_VERSION) $(if $(INSTALL_PATH),INSTALL_PATH=$(INSTALL_PATH),)
 
 build-go:
 	$(DOCKER_RUN) make -C preload_go build INJECT_VERSION=$(INJECT_VERSION)
@@ -89,10 +89,15 @@ ifeq ($(IN_DOCKER),false)
 endif
 
 INSTALL_DIR ?= ./tmp
+INSTALL_PATH ?=
 ARCH ?= $(shell uname -m | sed 's/x86_64/amd64/g' | sed 's/aarch64/arm64/g')
 GENERATE_LOCAL_VERSION = bash .gitlab/patch_dev_version.sh local "$$(date +%Y%m%d%H%M%S)" "$$(git rev-parse --abbrev-ref HEAD)" "$$(git rev-parse HEAD)"
 
-install: build
+# Effective install path: use explicit INSTALL_PATH if set, otherwise absolute path of INSTALL_DIR
+_EFFECTIVE_INSTALL_PATH = $(or $(INSTALL_PATH),$(abspath $(INSTALL_DIR)))
+
+install:
+	$(MAKE) build INJECT_VERSION=$(INJECT_VERSION) INSTALL_PATH=$(_EFFECTIVE_INSTALL_PATH)
 	@echo "Installing files to $(INSTALL_DIR)"
 	mkdir -p $(INSTALL_DIR)/inject
 	cp preload_go/bin/process $(INSTALL_DIR)/inject/
@@ -104,7 +109,7 @@ install: build
 build-oci-package:
 	@echo "Generating version..."
 	$(GENERATE_LOCAL_VERSION)
-	$(MAKE) install INSTALL_DIR=packaging/install/$(ARCH)/ INJECT_VERSION=$$(cat version)
+	$(MAKE) install INSTALL_DIR=packaging/install/$(ARCH)/ INJECT_VERSION=$$(cat version) INSTALL_PATH=/opt/datadog-packages/datadog-apm-inject/$$(cat version)
 	@version=$$(cat packaging/install/$(ARCH)/version) && \
 	echo "Building OCI package (version: $$version)..." && \
 	$(DOCKER_RUN) bash -c "cd packaging && INSTALL_DIR=/work/packaging/install/$(ARCH)/ VERSION=$$version bash build-oci-package-local.sh"
