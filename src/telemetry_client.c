@@ -381,11 +381,11 @@ bool telemetry_client_send_injection_metadata(
       get_runtime_id(), mjson_timestamp_printer, current_time, metadata->component,
       metadata->component_version, injection_result_to_string(metadata->result),
       metadata->result_reason, injection_result_class_to_string(metadata->result_class),
-      metadata->runtime_id, metadata->command_line, metadata->timestamp_millis,
-      metadata->create_time_millis, metadata->language, sdk_version, lang_name, lang_version,
-      platform_hostname(), platform_architecture_str(), platform_kernel_name(),
-      platform_kernel_release(), platform_kernel_version(), platform_os_name(),
-      platform_os_version()
+      metadata->runtime_id, metadata->command_line, mjson_timestamp_printer,
+      metadata->timestamp_millis, mjson_timestamp_printer, metadata->create_time_millis,
+      metadata->language, sdk_version, lang_name, lang_version, platform_hostname(),
+      platform_architecture_str(), platform_kernel_name(), platform_kernel_release(),
+      platform_kernel_version(), platform_os_name(), platform_os_version()
   );
 
   dd_http_client_request request = {
