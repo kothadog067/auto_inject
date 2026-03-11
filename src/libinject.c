@@ -126,6 +126,7 @@ static void __attribute__((constructor)) init_datadog(void) {
     language->inject();
   } else {
     DD_LOG_DEBUG("no known language detected, not injecting");
+    TELEMETRY_INCR("inject.skip", "reason:library_not_installed");
   }
 
 cleanup:

@@ -90,6 +90,7 @@ def test_crashtracker_injector_crash(
     build_crash_tester_musl,
     build_crash_tester_glibc,
     test_agent,
+    assert_apm_telemetry,
 ):
     if libc == "musl":
         init = "init_no_reap_musl"
@@ -126,10 +127,14 @@ def test_crashtracker_injector_crash(
     assert "[crasher_open_" not in stdout
     assert "[process]" not in stdout
 
-    events = test_agent.wait_for_num_telemetry_event("generate-metrics", 1)
-    assert "inject.crash" == events[0]["payload"]["series"][0]["metric"]
-    assert "signal:SIGSEGV" == events[0]["payload"]["series"][0]["tags"][0]
-    assert "stage:platform_init" == events[0]["payload"]["series"][0]["tags"][1]
+    assert_apm_telemetry(
+        [
+            {
+                "name": "inject.crash",
+                "tags": ["signal:SIGSEGV", "stage:platform_init"],
+            },
+        ]
+    )
 
     events = test_agent.wait_for_num_telemetry_event("logs", 1)
     assert (

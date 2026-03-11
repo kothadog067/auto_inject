@@ -341,7 +341,9 @@ RUN apt-get update && apt-get install -y python3 default-jre
     ],
     ids=lambda test: test[1],
 )
-def test_no_installation(build_library_image, library_dockerfile, test):
+def test_no_installation(
+    build_library_image, library_dockerfile, test, test_agent, assert_apm_telemetry
+):
     """
     Ensure that when the library is not installed the application does not break and telemetry is sent
     """
@@ -354,21 +356,24 @@ def test_no_installation(build_library_image, library_dockerfile, test):
         ],
         env={
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
+            "DD_AGENT_HOST": test_agent.ip,
+            "DD_TRACE_AGENT_PORT": test_agent.port,
         },
     )
     assert "no known language detected, not injecting" in stderr
-    assert "inject process exited with error 55" in stderr
-    assert "error while running inject process: inject process error" in stderr
 
-    event = _get_logged_telemetry_event(stderr)
-    assert event is not None
-    assert event["application"]["language_name"] == lang_tag, event["application"]
-    assert event["payload"]["series"][0]["metric"] == "inject.skip"
-    assert event["payload"]["series"][0]["tags"] == [
-        "reason:library_not_installed",
-        "injector_version:unknown",
-        "platform:host",
-    ]
+    assert_apm_telemetry(
+        [
+            {
+                "name": "inject.skip",
+                "tags": [
+                    "reason:library_not_installed",
+                    "injector_version:unknown",
+                    "platform:host",
+                ],
+            },
+        ]
+    )
 
 
 @pytest.mark.parametrize(
