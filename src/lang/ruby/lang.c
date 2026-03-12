@@ -119,7 +119,8 @@ const version_tuple_t *ruby_get_version(void) {
 }
 
 static int ruby_populate_evaluators(void) {
-  wls_set_language_entrypoint_file(process_main_exec_path());
+  // TODO: set the entrypoint file
+  // wls_set_language_entrypoint_file();
   return 0;
 }
 
