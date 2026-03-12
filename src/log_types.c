@@ -83,6 +83,11 @@ log_sink log_sink_from_string(const char *sink) {
     return LOG_SINK_SYSLOG;
   }
 
+  // Treat absolute paths as file sinks
+  if (sink != NULL && sink[0] == '/') {
+    return LOG_SINK_FILE;
+  }
+
   return LOG_SINK_TYPE_UNKNOWN;  // unknown
 }
 

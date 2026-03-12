@@ -80,6 +80,13 @@ bool config_new_injection_mode(void);
 bool config_is_debug(void);
 
 /**
+ * @brief returns the configured log file path, or NULL if not set.
+ *
+ * @return const char* the file path, or NULL.
+ */
+const char *config_log_file_path(void);
+
+/**
  * @brief returns true if the crash tracker is enabled.
  *
  * @return true

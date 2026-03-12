@@ -14,7 +14,7 @@ typedef enum {
   LOG_SINK_TYPE_STDOUT,
   LOG_SINK_TYPE_STDERR,
   LOG_SINK_TYPE_SYSLOG,
-  LOG_SINK_TYPE_FILE,  // TODO (not implemented yet)
+  LOG_SINK_TYPE_FILE,
   LOG_SINK_TYPE_MAX    // used for boundary checking
 } LogSinkType;
 
@@ -23,6 +23,7 @@ typedef enum {
 #define LOG_SINK_STDOUT (1 << LOG_SINK_TYPE_STDOUT)
 #define LOG_SINK_STDERR (1 << LOG_SINK_TYPE_STDERR)
 #define LOG_SINK_SYSLOG (1 << LOG_SINK_TYPE_SYSLOG)
+#define LOG_SINK_FILE (1 << LOG_SINK_TYPE_FILE)
 #define LOG_SINK_MAX (1 << LOG_SINK_TYPE_MAX)
 #define LOG_SINK_DEFAULT (LOG_SINK_STDERR | LOG_SINK_SYSLOG)
 

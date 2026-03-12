@@ -108,6 +108,8 @@ UTEST_F_TEARDOWN(logging) {
   unsetenv(LOG_LEVEL_ENV);
   unsetenv(LOG_SINKS_ENV);
   unsetenv(IS_DEBUG_ENV);
+  unsetenv(LOG_SINK_PATH_ENV);
+  log_shutdown();
 }
 
 // ----------------------------
@@ -202,6 +204,16 @@ UTEST_F(logging, sinks_from_string) {
 
   s = log_sink_from_string("stdoutgarbage");
   ASSERT_EQ(LOG_SINK_TYPE_UNKNOWN, (int)s);  // <- It thinks this should be LOG_SINK_STDOUT
+
+  s = log_sink_from_string("/var/log/datadog/injection.log");
+  ASSERT_EQ(LOG_SINK_FILE, (int)s);
+
+  s = log_sink_from_string("/tmp/test.log");
+  ASSERT_EQ(LOG_SINK_FILE, (int)s);
+
+  // relative paths are not recognized as file sinks
+  s = log_sink_from_string("relative/path.log");
+  ASSERT_EQ(LOG_SINK_TYPE_UNKNOWN, (int)s);
 }
 
 UTEST_F(logging, log_levels_from_string) {
@@ -238,6 +250,49 @@ UTEST_F(logging, log_levels_from_string) {
 
   l = log_level_from_string("sadfasdfasd");
   ASSERT_EQ(LOG_NONE, (int)l);
+}
+
+UTEST_F(logging, writes_to_file_via_output_paths_envar) {
+  SUPRESS_UNUSED_WARNING();
+  const char *temp_path = TESTS_TEMP_DIR "/file_sink_test.log";
+
+  // Remove any leftover file from a previous run
+  unlink(temp_path);
+
+  // Configure via DD_APM_INSTRUMENTATION_OUTPUT_PATHS
+  setenv(LOG_SINK_PATH_ENV, temp_path, 1);
+  setenv(LOG_LEVEL_ENV, log_level_to_string(LOG_DEBUG), 1);
+  config_init();
+  log_init();
+
+  ASSERT_EQ((int)(config_log_sinks() & LOG_SINK_FILE), (int)LOG_SINK_FILE);
+  ASSERT_STREQ(config_log_file_path(), temp_path);
+  ASSERT_TRUE(log_file_stream != NULL);
+
+  DD_LOG_DEBUG("file sink test message %d", 42);
+
+  // Flush so the data is on disk
+  fflush(log_file_stream);
+
+  FILE *f = fopen(temp_path, "r");
+  ASSERT_TRUE(f != NULL);
+  char buf[2048] = {0};
+  fread(buf, 1, sizeof(buf) - 1, f);
+  fclose(f);
+
+  ASSERT_TRUE(strstr(buf, "file sink test message 42") != NULL);
+
+  unlink(temp_path);
+}
+
+UTEST_F(logging, file_sink_config_stores_path) {
+  SUPRESS_UNUSED_WARNING();
+  setenv(LOG_SINK_PATH_ENV, "/tmp/test_injection.log", 1);
+  setenv(LOG_LEVEL_ENV, log_level_to_string(LOG_DEBUG), 1);
+  config_init();
+
+  ASSERT_EQ((int)(config_log_sinks() & LOG_SINK_FILE), (int)LOG_SINK_FILE);
+  ASSERT_STREQ(config_log_file_path(), "/tmp/test_injection.log");
 }
 
 UTEST_F(logging, is_number) {

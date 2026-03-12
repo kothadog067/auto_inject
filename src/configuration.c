@@ -23,6 +23,7 @@ static void set_crashtracker_is_enabled(void);
 typedef struct config {
   bool is_enabled;
   const char *log_syslog_ident;
+  const char *log_file_path;
   log_sink log_sinks;
   log_level log_level;
   bool is_telemetry_enabled;
@@ -143,6 +144,9 @@ static void set_log_sinks(void) {
   GET_ENVAR_STRING_OR_DEFAULT(log_output_path_compat, LOG_SINK_PATH_ENV, NULL);
   if (log_output_path_compat) {
     sinks = parse_log_sink_from_environment_variable(log_output_path_compat);
+    if (sinks & LOG_SINK_FILE) {
+      cfg.log_file_path = log_output_path_compat;
+    }
   }
 
   if (sinks != LOG_SINK_UNKNOWN) {
@@ -191,6 +195,10 @@ static void set_log_level(void) {
 
 log_sink config_log_sinks(void) {
   return cfg.log_sinks;
+}
+
+const char *config_log_file_path(void) {
+  return cfg.log_file_path;
 }
 
 log_level config_log_level(void) {
