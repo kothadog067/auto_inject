@@ -346,7 +346,7 @@ bool telemetry_client_send_injection_metadata(
       "{\n"
       "    \"api_version\": \"" API_VERSION
       "\",\n"
-      "    \"request_type\": \"injectin-metadata\",\n"
+      "    \"request_type\": \"injection-metadata\",\n"
       "    \"seq_id\": 1,\n"
       "    \"runtime_id\": %Q,\n"
       "    \"tracer_time\": %M,\n"
