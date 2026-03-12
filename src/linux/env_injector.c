@@ -59,13 +59,6 @@ void envs_injector_inject(env_t *envs) {
       }
     }
 
-    if (need_execv) {
-      TELEMETRY_INCR("inject.success");
-      if (!execv_self()) {
-        DD_LOG_ERROR("error while re-executing with execv");
-      }
-    }
-
     injection_metadata_t meta = {
         .component = "injector",
         .component_version = INJECT_VERSION,
@@ -78,6 +71,14 @@ void envs_injector_inject(env_t *envs) {
         .create_time_millis = 0,  // unknown; process start time would need /proc/self/stat
         .language = language_name(),
     };
+
+    if (need_execv) {
+      telemetry_send_injection_metadata(&meta);
+      TELEMETRY_INCR("inject.success");
+      if (!execv_self()) {
+        DD_LOG_ERROR("error while re-executing with execv");
+      }
+    }
 
     telemetry_send_injection_metadata(&meta);
     TELEMETRY_INCR("inject.success");
