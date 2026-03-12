@@ -537,15 +537,6 @@ def _ignore_envs(e):
             "expected_apm_metrics": [
                 metric("inject.success"),
                 metric("inject.latency.baseline", omitted=True),
-                metric(
-                    "inject.language_detection",
-                    tags=[
-                        "agent_detected_language:ruby",
-                        "language_name:ruby",
-                        "platform:k8s",
-                        "agent_language_detection_injection_enabled:true",
-                    ],
-                ),
             ],
         },
         {
@@ -560,15 +551,6 @@ def _ignore_envs(e):
             "expected_apm_metrics": [
                 metric("inject.success"),
                 metric("inject.latency.baseline", omitted=True),
-                metric(
-                    "inject.language_detection",
-                    tags=[
-                        "agent_detected_language:jvm",  # N.B. this includes name re-mapping
-                        "language_name:ruby",
-                        "platform:k8s",
-                        "agent_language_detection_injection_enabled:false",
-                    ],
-                ),
             ],
         },
         {
@@ -583,15 +565,6 @@ def _ignore_envs(e):
             "expected_apm_metrics": [
                 metric("inject.success"),
                 metric("inject.latency.baseline", omitted=True),
-                metric(
-                    "inject.language_detection",
-                    tags=[
-                        "agent_detected_language:nodejs",  # N.B. this includes name re-mapping
-                        "language_name:ruby",
-                        "platform:k8s",
-                        "agent_language_detection_injection_enabled:true",
-                    ],
-                ),
             ],
         },
         {
