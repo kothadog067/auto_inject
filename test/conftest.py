@@ -150,6 +150,8 @@ COPY  --from=base /auto_inject/preload_go/bin/process /opt/datadog/apm/inject/pr
 COPY  --from=base /auto_inject/preload_go/bin/telemetry_forwarder /opt/datadog/apm/inject/telemetry_forwarder
 COPY  --from=base /auto_inject/src/launcher.preload.so /opt/datadog/apm/inject/launcher.preload.so
 RUN echo "/opt/datadog/apm/inject/launcher.preload.so" >> /etc/ld.so.preload
+
+COPY --from=base /auto_inject/src/requirements /opt/datadog/apm/requirements
 """
         dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
         dockerfile_path.write_text(dockerfile)

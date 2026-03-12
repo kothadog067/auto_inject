@@ -98,6 +98,12 @@ install: build
 	cp preload_go/bin/process $(INSTALL_DIR)/inject/
 	cp preload_go/bin/auto_inject_runc $(INSTALL_DIR)/inject/
 	cp src/launcher.preload.so $(INSTALL_DIR)/inject/
+	mkdir -p $(INSTALL_DIR)/requirements && \
+	for d in src/requirements/*/; do \
+		lang=$$(basename $$d); \
+		mkdir -p $(INSTALL_DIR)/requirements/$$lang && \
+		cp $$d/requirements.bin $(INSTALL_DIR)/requirements/$$lang/; \
+	done
 	printf '%s' "$(INJECT_VERSION)" > $(INSTALL_DIR)/version
 	@echo "Installation complete: $(INSTALL_DIR)/inject"
 
