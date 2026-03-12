@@ -108,8 +108,7 @@ build-library:
     - INSTALL_DIR=packaging/install/$ARCH/ make install
   artifacts:
     paths:
-      - packaging/install/$ARCH/inject/*
-      - packaging/install/$ARCH/version
+      - packaging/install/$ARCH
 
 build-telemetry-forwarder-windows:
   stage: build
