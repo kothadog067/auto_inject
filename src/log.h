@@ -66,6 +66,12 @@
  * @note This macro is not intended to be used directly. Use the LOG_ERROR, LOG_WARNING,
  * LOG_INFO, or LOG_DEBUG macros instead.
  */
+/**
+ * @brief Global file pointer for file-based log sink.
+ * Opened in log_init(), closed in log_shutdown().
+ */
+extern FILE *log_file_stream;
+
 #define __LOG_INTERNAL(lvl, fmt, ...)                                                              \
   do {                                                                                             \
     if ((lvl) <= config_log_level()) {                                                             \
@@ -75,5 +81,7 @@
         __LOG_EMIT_STREAM(stdout, lvl, __FILE__, __LINE__, fmt, ##__VA_ARGS__);                    \
       if (config_log_sinks() & LOG_SINK_SYSLOG)                                                    \
         __LOG_EMIT_SYSLOG(lvl, fmt, ##__VA_ARGS__);                                                \
+      if ((config_log_sinks() & LOG_SINK_FILE) && log_file_stream)                                 \
+        __LOG_EMIT_STREAM(log_file_stream, lvl, __FILE__, __LINE__, fmt, ##__VA_ARGS__);           \
     }                                                                                              \
   } while (0)

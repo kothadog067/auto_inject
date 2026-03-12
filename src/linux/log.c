@@ -1,6 +1,8 @@
 #include <dd/crashtracker.h>
 #include <dd/log.h>
 
+FILE *log_file_stream = NULL;
+
 bool log_init(void) {
   DD_STAGE(LOG_INIT);
 
@@ -9,12 +11,23 @@ bool log_init(void) {
     openlog(config_log_syslog_ident(), LOG_PID, LOG_USER);
   }
 
+  if (config_log_sinks() & LOG_SINK_FILE) {
+    const char *path = config_log_file_path();
+    if (path) {
+      log_file_stream = fopen(path, "a");
+    }
+  }
+
   DD_LOG_DEBUG("debug flag set, running injection");
   return true;
 }
 
 bool log_shutdown(void) {
-  // Shutdown the log system
+  if (log_file_stream) {
+    fflush(log_file_stream);
+    fclose(log_file_stream);
+    log_file_stream = NULL;
+  }
   closelog();
   return true;
 }
