@@ -194,7 +194,7 @@ const char *get_os_release_file() {
 }
 
 void set_os_info() {
-  int fd = open(plat.os_release_file, O_RDONLY);
+  int fd = open(plat.os_release_file, O_RDONLY | O_CLOEXEC);
   if (fd == -1) {
     DD_LOG_WARNING("Failed to open os-release file: %s", plat.os_release_file);
     return;

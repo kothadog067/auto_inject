@@ -50,7 +50,7 @@ void populate_buffer_with_policy_file(
     policies_buffer *policy_buffer,
     const char *description
 ) {
-  FILE *file = fopen(path, "rb");
+  FILE *file = fopen(path, "rbe");
 
   if (!file) {
     DD_LOG_DEBUG("Could not find\\open %s", path);

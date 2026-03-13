@@ -14,7 +14,7 @@ bool log_init(void) {
   if (config_log_sinks() & LOG_SINK_FILE) {
     const char *path = config_log_file_path();
     if (path) {
-      log_file_stream = fopen(path, "a");
+      log_file_stream = fopen(path, "ae");
     }
   }
 

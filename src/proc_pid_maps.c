@@ -14,7 +14,7 @@ int populate_regions_from_self_maps(memory_region_t *region) {
   int res = 0;
   int found = 0;
 
-  f = fopen(SELF_MAPS, "r");
+  f = fopen(SELF_MAPS, "re");
   if (!f) {
     return 0;
   }

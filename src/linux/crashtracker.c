@@ -80,7 +80,7 @@ static void sanitize_clone(void) {
   sigaction(SIGABRT, &sa, NULL);
 
   // Redirect stdin, stdout, stderr to /dev/null to avoid any output
-  int devnull = open("/dev/null", O_RDWR);
+  int devnull = open("/dev/null", O_RDWR | O_CLOEXEC);
   if (devnull >= STDIN_FILENO) {
     dup2(devnull, STDIN_FILENO);
     dup2(devnull, STDOUT_FILENO);

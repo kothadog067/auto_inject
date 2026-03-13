@@ -44,7 +44,7 @@ static void read_sdk_version(const char *package_path) {
     return;
   }
 
-  FILE *file = fopen(sdk_version_path, "r");
+  FILE *file = fopen(sdk_version_path, "re");
   if (!file) {
     DD_LOG_WARNING("failed to open sdk version file");
     return;

@@ -42,7 +42,7 @@ typedef struct {
 } dotnet_core_environment_info;
 
 bool check_for_datadog_dotnet_instrumented(const char *arg) {
-  FILE *file = fopen(arg, "r");
+  FILE *file = fopen(arg, "re");
   if (file == NULL) {
     return false;
   }
