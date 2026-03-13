@@ -111,6 +111,7 @@ target_sources(dd-inject.obj
     process.c
     strings.c
     crashtracker.c
+    log.c
     arg_parsing.c
     telemetry.c
     envs_injector.c
