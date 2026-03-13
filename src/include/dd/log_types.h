@@ -15,7 +15,7 @@ typedef enum {
   LOG_SINK_TYPE_STDERR,
   LOG_SINK_TYPE_SYSLOG,
   LOG_SINK_TYPE_FILE,
-  LOG_SINK_TYPE_MAX    // used for boundary checking
+  LOG_SINK_TYPE_MAX  // used for boundary checking
 } LogSinkType;
 
 // Bitmask sink flags using enum values
