@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    Added an option to output logs to a file using DD_APM_INSTRUMENTATION_OUTPUT_PATHS environment variable.
+
