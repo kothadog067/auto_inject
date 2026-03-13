@@ -86,3 +86,11 @@ bool config_is_debug(void);
  * @return false
  */
 bool config_is_crashtracker_enabled(void);
+
+/**
+ * @brief returns true if the injector is configured to force injection.
+ *
+ * @return true
+ * @return false
+ */
+bool config_is_inject_forced(void);

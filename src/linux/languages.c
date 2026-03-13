@@ -154,6 +154,6 @@ language_resolve_requirements_path(const char *package_path, const char *fallbac
     return path_buf;
   }
 
-  DD_LOG_DEBUG("could not find requirements.bin for %s", fallback_lang);
+  DD_LOG_DEBUG("could not find requirements.bin for %s in path %s", fallback_lang, path_buf);
   return NULL;
 }

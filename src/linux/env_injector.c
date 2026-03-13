@@ -74,14 +74,14 @@ void envs_injector_inject(env_t *envs) {
 
     if (need_execv) {
       telemetry_send_injection_metadata(&meta);
-      TELEMETRY_INCR("inject.success");
+      TELEMETRY_INCR("inject.success", config_is_inject_forced() ? "injection_forced:true" : NULL);
       if (!execv_self()) {
         DD_LOG_ERROR("error while re-executing with execv");
       }
     }
 
     telemetry_send_injection_metadata(&meta);
-    TELEMETRY_INCR("inject.success");
+    TELEMETRY_INCR("inject.success", config_is_inject_forced() ? "injection_forced:true" : NULL);
     return;
   }
 }

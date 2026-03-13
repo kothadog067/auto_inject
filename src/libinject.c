@@ -99,12 +99,12 @@ static void __attribute__((constructor)) init_datadog(void) {
 
   DD_STAGE(WLS_PLATFORM);
   init_res = platform_init(NULL);
-  if (!init_res || !wls_allow_injection(false)) {
+  if (!init_res || (!config_is_inject_forced() && !wls_allow_injection(false))) {
     goto cleanup;
   }
 
   init_res = process_init();
-  if (!init_res || !wls_allow_injection(false)) {
+  if (!init_res || (!config_is_inject_forced() && !wls_allow_injection(false))) {
     goto cleanup;
   }
 
@@ -115,7 +115,7 @@ static void __attribute__((constructor)) init_datadog(void) {
   record_memfd_info();
 
   DD_STAGE(WLS_LANGUAGE);
-  if (!wls_allow_injection(true)) {
+  if (!config_is_inject_forced() && !wls_allow_injection(true)) {
     goto cleanup;
   }
 

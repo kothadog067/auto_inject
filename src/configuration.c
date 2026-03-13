@@ -3,6 +3,7 @@
 #include "configuration.h"
 #include <dd/configuration.h>
 #include <dd/crashtracker.h>
+#include <dd/log.h>
 #include <dd/log_types.h>
 #include <dd/os_compat.h>
 #include <stdbool.h>
@@ -19,6 +20,7 @@ static void set_log_sinks(void);
 static void set_platform(void);
 static void set_new_injection_mode(void);
 static void set_crashtracker_is_enabled(void);
+static void set_is_inject_forced(void);
 
 typedef struct config {
   bool is_enabled;
@@ -33,6 +35,8 @@ typedef struct config {
   // This flag can be set to inject the process with the environment variables computed by the C
   // code, rather than those provided by the Go process.
   bool new_injection_mode;
+
+  bool is_inject_forced;
 } config;
 
 config cfg = {
@@ -56,6 +60,7 @@ void config_init(void) {
   set_platform();
   set_new_injection_mode();
   set_crashtracker_is_enabled();
+  set_is_inject_forced();
 }
 
 bool config_telemetry_is_enabled(void) {
@@ -101,6 +106,17 @@ static void set_new_injection_mode(void) {
 
 bool config_new_injection_mode(void) {
   return cfg.new_injection_mode;
+}
+
+static void set_is_inject_forced(void) {
+  GET_ENVAR_BOOL_OR_DEFAULT(cfg.is_inject_forced, "DD_INJECT_FORCE", false);
+  if (cfg.is_inject_forced) {
+    DD_LOG_DEBUG("DD_INJECT_FORCE set, forcing injection");
+  }
+}
+
+bool config_is_inject_forced(void) {
+  return cfg.is_inject_forced;
 }
 
 static void set_is_enabled(void) {

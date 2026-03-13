@@ -3,6 +3,7 @@
 
 #include <dd/log.h>
 #include <dd/policies/policies.h>
+#include <dd/telemetry.h>
 #include <dd/workload_selection.h>
 
 // HARDCODED WORKLOAD SELECTION POLICIES
@@ -134,6 +135,7 @@ bool wls_allow_injection(bool final) {
     DD_LOG_DEBUG("Workload selection allowed injection: continuing");
   } else {
     DD_LOG_DEBUG("Workload selection denied injection");
+    TELEMETRY_INCR("inject.skip");
   }
   return res;
 }

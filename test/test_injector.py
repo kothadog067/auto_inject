@@ -20,6 +20,7 @@ from .common import (
 from .test_python import ubuntu_python_image
 
 from .test_java import ubuntu_java_image
+from .telemetry_helpers import assert_inject_success_not_forced
 
 
 def metric(name, **kwargs):
@@ -588,6 +589,7 @@ def test_injection(
     build_library_image,
     test,
     assert_apm_telemetry,
+    test_agent,
 ):
     # Run the command and capture the output
     env = test.get("input_env", [])
@@ -602,6 +604,11 @@ def test_injection(
 
     if "expected_apm_metrics" in test:
         assert_apm_telemetry(test["expected_apm_metrics"])
+        if any(
+            metric["name"] == "inject.success"
+            for metric in test["expected_apm_metrics"]
+        ):
+            assert_inject_success_not_forced(test_agent)
 
 
 @pytest.mark.parametrize(
@@ -644,6 +651,13 @@ RUN apt-get update && apt-get install -y python3
 RUN echo 'import os; [print(k + "=" + v) for k, v in os.environ.items()]' > /app
 
 RUN echo '{requirements_json}' > /opt/datadog-packages/datadog-apm-library-python/stable/requirements.json
+
+ARG TARGETARCH
+RUN curl -L -o dd-requirements-converter-linux-$TARGETARCH.tar.gz https://github.com/DataDog/dd-policy-engine/releases/latest/download/dd-requirements-converter-linux-$TARGETARCH.tar.gz && \\
+    tar -xvf ./dd-requirements-converter-linux-$TARGETARCH.tar.gz --strip-components=1
+
+RUN mkdir -p /opt/datadog/apm/requirements/python && \\
+    ./dd-requirements-converter --input-file /opt/datadog-packages/datadog-apm-library-python/stable/requirements.json --output-file /opt/datadog/apm/requirements/python/requirements.bin
 """
 
 

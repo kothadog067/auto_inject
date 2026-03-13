@@ -113,3 +113,21 @@ def create_apm_no_telemetry_validator(test_agent):
         )
 
     return _assert_apm_no_telemetry
+
+
+def assert_inject_success_not_forced(test_agent):
+    """
+    Asserts that no inject.success series in telemetry have the injection_forced:true tag.
+    Use for successful-injection tests when DD_FORCE_INJECT is not set.
+    """
+    events = [
+        e for e in test_agent.telemetry() if e["request_type"] == "generate-metrics"
+    ]
+    for e in events:
+        for s in e.get("payload", {}).get("series", []):
+            if s.get("metric") == "inject.success":
+                tags = s.get("tags") or []
+                assert "injection_forced:true" not in tags, (
+                    "inject.success should not have injection_forced:true when "
+                    f"DD_FORCE_INJECT is not set, got tags: {tags}"
+                )
