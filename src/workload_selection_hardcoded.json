@@ -224,6 +224,44 @@
                 ]
             },
             {
+                "description": "JVM development/diagnostic tools",
+                "values": [
+                    { "cmp_strategy": "equals", "value": "jar",         "value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "jarsigner",   "value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "javac",       "value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "javadoc",     "value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "javap",       "value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "jcmd",        "value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "jconsole",    "value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "jdb",         "value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "jdeprscan",   "value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "jdeps",       "value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "jfr",         "value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "jhsdb",       "value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "jimage",      "value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "jinfo",       "value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "jjs",         "value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "jks-keystore","value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "jlink",       "value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "jmap",        "value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "jmod",        "value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "jpackage",    "value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "jps",         "value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "jrunscript",  "value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "jshell",      "value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "jstack",      "value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "jstat",       "value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "jstatd",      "value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "keytool",     "value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "pack200",     "value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "rmic",        "value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "rmid",        "value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "rmiregistry", "value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "serialver",   "value_type": "process_exe" },
+                    { "cmp_strategy": "equals", "value": "unpack200",   "value_type": "process_exe" }
+                ]
+            },
+            {
                 "description": "Oracle Database JVM Based tools",
                 "values": [
                     {

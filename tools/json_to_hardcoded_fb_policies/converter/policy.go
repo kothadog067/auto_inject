@@ -21,7 +21,7 @@ func AddRuntimeCondition(runtime string) bool {
 	case "all":
 		return false
 
-	case "python", "java", "nodejs", "dotnet", "ruby", "go", "php":
+	case "python", "jvm", "nodejs", "dotnet", "ruby", "go", "php":
 		return true
 	}
 

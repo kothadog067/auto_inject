@@ -20,13 +20,13 @@ func TestDeny(t *testing.T) {
 	}{
 		{
 			name: "match_cmd",
-			cmd:  "/usr/local/bin/jps",
-			args: []string{"jps", "12345"},
+			cmd:  "/usr/local/bin/semodule",
+			args: []string{"semodule", "-l"},
 			result: DenyInfo{
 				Deny:          true,
 				BlockChildren: false,
 				Reason:        FilenameMatch,
-				Match:         "jps",
+				Match:         "semodule",
 			},
 		},
 		{

@@ -28,8 +28,8 @@ def denied_by_workload_selection(language, entrypoint_paths, stderr):
         if f"detected language: '{language}'" in line:
             pid_logs[pid]["language_detected"] = True
 
-        # check for entrypoint file match
-        elif (
+        # check for entrypoint file match (optional — some deny rules use process_exe, not a path)
+        elif entrypoint_paths and (
             "RUNTIME_ENTRY_POINT_FILE" in line
             and "EVAL_RESULT_TRUE" in line
             and any(path in line for path in entrypoint_paths)
@@ -44,7 +44,7 @@ def denied_by_workload_selection(language, entrypoint_paths, stderr):
         pid
         for pid, log in pid_logs.items()
         if log["language_detected"]
-        and log["entrypoint_matched"]
+        and (not entrypoint_paths or log["entrypoint_matched"])
         and log["injection_denied"]
     ]
 
@@ -191,6 +191,21 @@ def test_deny_ruby_allowed_shebang(build_library_image, library_dockerfile):
     matched("ruby", match_paths, stderr)
 
 
+def ubuntu_java_jdk():
+    return f"""
+FROM {get_registry()}/ubuntu:22.04
+RUN apt-get update && apt-get install -y default-jdk-headless
+"""
+
+
+def ubuntu_python_fake_javac():
+    return f"""
+FROM {get_registry()}/ubuntu:22.04
+RUN apt-get update && apt-get install -y python3
+RUN cp /usr/bin/python3 /opt/javac
+"""
+
+
 def chain_paths(val):
     if isinstance(val, list):
         return " ".join(val)
@@ -216,3 +231,65 @@ def test_deny_centos_usr_bin_entrypoint(
         ]
     )
     denied_by_workload_selection("python", denied_paths, stderr)
+
+
+@pytest.mark.parametrize(
+    "library_dockerfile", [ubuntu_java_jdk()], ids=parse_docker_base_image
+)
+def test_deny_jvm_tools_no_env_count_mismatch(build_library_image, library_dockerfile):
+    """
+    JVM diagnostic tools (javac, jar, ...) expose JLI_Launch so C detects them as jvm,
+    but they must not be instrumented.  They are denied by the hardcoded workload-selection
+    policy BEFORE the Go processor is spawned, which prevents env_count_mismatch telemetry.
+    """
+    _, stderr = build_library_image.run(
+        [
+            "bash",
+            "-c",
+            "export DD_APM_INSTRUMENTATION_DEBUG=true ; javac --version || true",
+        ]
+    )
+    denied_by_workload_selection("jvm", None, stderr)
+    assert "env_count_mismatch" not in stderr, "no env_count_mismatch must be emitted"
+
+
+@pytest.mark.parametrize(
+    "library_dockerfile", [ubuntu_python_fake_javac()], ids=parse_docker_base_image
+)
+def test_deny_non_jvm_process_named_javac_is_not_denied(
+    build_library_image, library_dockerfile
+):
+    """
+    A non-JVM binary that happens to be named 'javac' must NOT be denied by the
+    JVM tools workload-selection policy.  That policy requires runtime='jvm'; without
+    JLI_Launch the process is not identified as JVM, so the deny rule must not fire.
+    """
+    _, stderr = build_library_image.run(
+        [
+            "bash",
+            "-c",
+            "export DD_APM_INSTRUMENTATION_DEBUG=true ; /opt/javac -c 'print(1)' || true",
+        ]
+    )
+    pid_logs = defaultdict(lambda: {"language": None, "injection_denied": False})
+    for line in stderr.splitlines():
+        pid = extract_pid(line)
+        if not pid:
+            continue
+        for lang in ("jvm", "python"):
+            if f"detected language: '{lang}'" in line:
+                pid_logs[pid]["language"] = lang
+        if "Workload selection denied injection" in line:
+            pid_logs[pid]["injection_denied"] = True
+
+    python_pids = [pid for pid, log in pid_logs.items() if log["language"] == "python"]
+    assert len(python_pids) == 1, (
+        f"/opt/javac (Python binary) must be detected as python by exactly 1 PID, got {python_pids}"
+    )
+    assert not pid_logs[python_pids[0]]["injection_denied"], (
+        "a non-jvm process named javac must not be denied by the JVM tools WLS rule"
+    )
+    jvm_pids = [pid for pid, log in pid_logs.items() if log["language"] == "jvm"]
+    assert len(jvm_pids) == 0, (
+        f"/opt/javac (Python binary) must not be detected as jvm, but got PIDs: {jvm_pids}"
+    )
