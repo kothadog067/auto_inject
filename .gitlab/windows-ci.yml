@@ -158,11 +158,10 @@ windows-code-coverage:
   stage: code-coverage
   tags: ["windows-v2:2022"]
   id_tokens:
-    CI_IDENTITY_GITLAB_JWT:
-      aud: https://vault.us1.ddbuild.io
+    CI_IDENTITIES_GITLAB_ID_TOKEN:
+      aud: ci-identities
   variables:
     ARCH: x64
-    VAULT_ADDR: https://vault.us1.ddbuild.io
     TEST_IMAGE_TAG: test-windows-amd64
     LLVM_PROFILE_FILE: coverage/test.%p.profraw
   script:
