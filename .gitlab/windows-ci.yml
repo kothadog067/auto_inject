@@ -209,7 +209,7 @@ windows-code-coverage:
     - .\.gitlab\RunInDocker.ps1 @params
     - if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     # Upload coverage
-    - $env:DD_APP_KEY=$(vault kv get -field=app_key kv/k8s/gitlab-runner/auto_inject/dd-token)
+    - $env:DD_APP_KEY=$(vault kv get kv/k8s/gitlab-runner/auto_inject/dd-api-key)
     - Invoke-WebRequest -Uri "https://github.com/DataDog/datadog-ci/releases/latest/download/datadog-ci_win-x64" -OutFile "datadog-ci.exe"
     - ./datadog-ci.exe coverage upload --format lcov coverage\coverage.lcov
   artifacts:
