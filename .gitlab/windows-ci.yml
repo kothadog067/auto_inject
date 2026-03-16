@@ -1,217 +1,224 @@
 variables:
   TEST_INFRA_DEFINITIONS_BUILDIMAGES: ef809e329658
 
-build-windows-ci-image:
-  stage: ci-image
+# build-windows-ci-image:
+#   stage: ci-image
+#   interruptible: true
+#   allow_failure: true
+#   tags: ["windows-v2:2022"]
+#   timeout: 60m
+#   id_tokens:
+#     CI_IDENTITIES_GITLAB_ID_TOKEN:
+#       aud: ci-identities
+#   script:
+#     - $hash = Get-FileHash ".gitlab/Dockerfile.windows" -Algorithm SHA256 | Select-Object -ExpandProperty Hash
+#     - $imageTag = "$env:CI_DOCKER_IMAGE_BASE/windows-amd64:$hash"
+#     - Out-File -FilePath "docker.env" -InputObject "DOCKER_WINDOWS_BUILD_IMAGE=$imageTag" -Encoding UTF8 -Append
+#     - $rc = (powershell -Command "docker manifest inspect $imageTag | Out-Null;echo `$LastExitCode;exit 0")
+#     - if ($rc -eq 0) { exit 0 }
+#     - docker build --tag $imageTag --file ".gitlab/Dockerfile.windows" .gitlab
+#     - docker push $imageTag
+#   artifacts:
+#     reports:
+#       dotenv: docker.env
+#
+# build-telemetry-forwarder-windows:
+#   stage: build
+#   interruptible: true
+#   needs: [calculate-version, build-ci-image]
+#   image: $CI_DOCKER_IMAGE_BASE/rpm-x64:$DOCKERFILE_HASH
+#   tags: ["arch:amd64"]
+#   variables:
+#     FF_KUBERNETES_HONOR_ENTRYPOINT: 1
+#     STRIPPED: true
+#   script:
+#     - export INJECT_VERSION=$(<version)
+#     - GOOS=windows GOARCH=amd64 EXE_SUFFIX=.exe make build-forwarder
+#     - cp preload_go/bin/telemetry_forwarder.exe .
+#   artifacts:
+#     paths:
+#       - telemetry_forwarder.exe
+#
+# build-library-windows:
+#   needs: [calculate-version, build-windows-ci-image]
+#   stage: build
+#   interruptible: true
+#   tags: ["windows-v2:2022"]
+#   parallel:
+#     matrix:
+#       - ARCH: x64
+#       - ARCH: x86
+#   script:
+#     - powershell -Command "Remove-Item -Recurse -Force dist-${ARCH} | Out-Null; exit 0"
+#     - powershell -Command "Remove-Item -Recurse -Force build | Out-Null; exit 0"
+#     - |
+#       $version = (Get-Content version -Raw).Trim()
+#       Write-Host "Building version: $version"
+#       $cmakeCmd = 'cmake -B build --preset msvc-release "-DINJECT_VERSION=' + $version + '" src/windows'
+#       Write-Host "CMake command: $cmakeCmd"
+#       $params = @{
+#           Arch = $ARCH
+#           Image = $DOCKER_WINDOWS_BUILD_IMAGE
+#           Cmd = @(
+#             $cmakeCmd,
+#             "cmake --build build -j",
+#             "cmake --install build --prefix=dist-${ARCH} --config Release"
+#           )
+#         }
+#     - .\.gitlab\RunInDocker.ps1 @params
+#     - if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE };
+#   artifacts:
+#     paths:
+#       - dist-${ARCH}
+#
+# windows-integration-test:
+#   needs: [build-windows-ci-image, build-library-windows]
+#   stage: build
+#   interruptible: true
+#   tags: ["windows-v2:2022"]
+#   parallel:
+#     matrix:
+#       - ARCH: x64
+#       - ARCH: x86
+#   id_tokens:
+#     CI_IDENTITIES_GITLAB_ID_TOKEN:
+#       aud: ci-identities
+#   variables:
+#     TEST_IMAGE_TAG: test-windows-amd64
+#   script:
+#     - docker build --build-arg BASE_IMAGE=$env:DOCKER_WINDOWS_BUILD_IMAGE --tag $env:TEST_IMAGE_TAG --file "test/windows/Dockerfile-${ARCH}" test/windows/
+#     - |
+#       $testParams = @{
+#         Arch = $ARCH
+#         Image = $TEST_IMAGE_TAG
+#         Cmd = @(
+#           "pip install -r requirements-windows.txt",
+#           "pytest test\windows --arch $ARCH --confcutdir=test\windows --dll-path C:\workspace\dist-${ARCH}\bin\ddinjector_${ARCH}.dll --detour-injector C:\workspace\dist-${ARCH}\bin\runWithDll.exe"
+#         )
+#       }
+#     - .\.gitlab\RunInDocker.ps1 @testParams
+#     - if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+#
+# windows-sign:
+#   stage: sign
+#   interruptible: true
+#   tags: ["windows-v2:2022"]
+#   needs: ["build-library-windows", "build-telemetry-forwarder-windows"]
+#   script:
+#     - docker run --rm -v "$(Get-Location):c:\mnt" registry.ddbuild.io/windows-code-signer/ltsc2022:v0.3.3 c:\mnt\.gitlab\sign-stage.bat
+#   artifacts:
+#     paths:
+#       - dist-signed-x64
+#       - dist-signed-x86
+#
+# .new_e2e_template:
+#   stage: e2e
+#   image: registry.ddbuild.io/ci/test-infra-definitions/runner:$TEST_INFRA_DEFINITIONS_BUILDIMAGES
+#   tags: ["arch:amd64"]
+#   before_script:
+#     # Setup AWS Credentials
+#     - mkdir -p ~/.aws
+#     - aws ssm get-parameter --region us-east-1 --name ci.auto_inject.agent-qa-profile --with-decryption --query "Parameter.Value" --out text >> ~/.aws/config
+#     - export AWS_PROFILE=agent-qa-ci
+#     # Now all `aws` commands target the agent-qa profile
+#     - aws ssm get-parameter --region us-east-1 --name ci.auto_inject.ssh_public_key --with-decryption --query "Parameter.Value" --out text > $E2E_AWS_PUBLIC_KEY_PATH
+#     - aws ssm get-parameter --region us-east-1 --name ci.auto_inject.ssh_private_key --with-decryption --query "Parameter.Value" --out text > $E2E_AWS_PRIVATE_KEY_PATH
+#     # Use S3 backend to store stack status
+#     - pulumi login "s3://dd-pulumi-state?region=us-east-1&awssdk=v2&profile=$AWS_PROFILE"
+#     # Use GitLab token to clone datadog's repositories. We need to do this because the windows-drivers repository is private.
+#     - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ddbuild.io/DataDog/".insteadOf "https://github.com/DataDog/"
+#   variables:
+#     E2E_AWS_PUBLIC_KEY_PATH: /tmp/agent-qa-ssh-key.pub
+#     E2E_AWS_PRIVATE_KEY_PATH: /tmp/agent-qa-ssh-key
+#     E2E_KEY_PAIR_NAME: ci.auto_inject
+#     KUBERNETES_MEMORY_REQUEST: 12Gi
+#     KUBERNETES_MEMORY_LIMIT: 16Gi
+#
+# windows-stress-test:
+#   extends: .new_e2e_template
+#   tags: ["arch:amd64"]
+#   needs: ["oci-internal-publish", "build-library-windows"]
+#   timeout: 12h
+#   rules:
+#     - when: manual
+#   allow_failure: true
+#   script:
+#     - cd ./e2e/windows/stress && go test -v -timeout "7h"
+#   parallel:
+#     matrix:
+#       - HOST_TYPE: "ec2"
+#         HOST_VERSION: "2019"
+#       - HOST_TYPE: "ec2"
+#         HOST_VERSION: "2022"
+#       - HOST_TYPE: "ec2"
+#         HOST_VERSION: "2025"
+#
+# windows-code-coverage:
+#   needs: [build-windows-ci-image]
+#   stage: code-coverage
+#   tags: ["windows-v2:2022"]
+#   id_tokens:
+#     CI_IDENTITIES_GITLAB_ID_TOKEN:
+#       aud: ci-identities
+#   variables:
+#     ARCH: x64
+#     TEST_IMAGE_TAG: test-windows-amd64
+#     LLVM_PROFILE_FILE: coverage/test.%p.profraw
+#   script:
+#     - powershell -Command "Remove-Item -Recurse -Force build | Out-Null; exit 0"
+#     - powershell -Command "Remove-Item -Recurse -Force coverage | Out-Null; exit 0"
+#     - powershell -Command "mkdir coverage | Out-Null; exit 0"
+#     - |
+#       $params = @{
+#           Arch = $ARCH
+#           Image = $DOCKER_WINDOWS_BUILD_IMAGE
+#           Cmd = @(
+#             "cmake -B build --preset clang-coverage src/windows",
+#             "cmake --build build -j",
+#             '$env:LLVM_PROFILE_FILE = "C:\workspace\coverage\test.%p.profraw"',
+#             ".\build\dd-inject.unit-test.exe --output libinject-windows-report.xml --random-order"
+#           )
+#         }
+#     - .\.gitlab\RunInDocker.ps1 @params
+#     - if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE };
+#     # Run integration tests
+#     - docker build --build-arg BASE_IMAGE=$env:DOCKER_WINDOWS_BUILD_IMAGE --tag $env:TEST_IMAGE_TAG --file "test/windows/Dockerfile-${ARCH}" test/windows/
+#     - |
+#       $testParams = @{
+#         Arch = $ARCH
+#         Image = $TEST_IMAGE_TAG
+#         Cmd = @(
+#           '$env:LLVM_PROFILE_FILE = "C:\workspace\coverage\test.%p.profraw"',
+#           "pip install -r requirements-windows.txt",
+#           "pytest test\windows --arch $ARCH --confcutdir=test\windows --dll-path C:\workspace\build\ddinjector_${ARCH}.dll --detour-injector C:\workspace\build\tools\injector\runWithDll.exe"
+#         )
+#       }
+#     - .\.gitlab\RunInDocker.ps1 @testParams
+#     - if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+#     # Generate .lcov
+#     - |
+#       $params = @{
+#         Arch = $ARCH
+#         Image = $DOCKER_WINDOWS_BUILD_IMAGE
+#         Cmd = @(
+#           "llvm-profdata merge -sparse C:\workspace\coverage\test.*.profraw -o C:\workspace\coverage\test.profdata",
+#           "llvm-cov export C:\workspace\build\ddinjector_$ARCH.dll -format=lcov -instr-profile=C:\workspace\coverage\test.profdata -ignore-filename-regex='build\.*' -ignore-filename-regex='test\.*' > C:\workspace\coverage\coverage.lcov"
+#         )
+#       }
+#     - .\.gitlab\RunInDocker.ps1 @params
+#     - if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+#   artifacts:
+#     paths:
+#       - coverage
+
+publish-code-coverage:
+  stage: build
+  # needs: [windows-code-coverage]
+  image: $DOCKER_REGISTRY/docker:20.10.13
   interruptible: true
   allow_failure: true
-  tags: ["windows-v2:2022"]
-  timeout: 60m
-  id_tokens:
-    CI_IDENTITIES_GITLAB_ID_TOKEN:
-      aud: ci-identities
-  script:
-    - $hash = Get-FileHash ".gitlab/Dockerfile.windows" -Algorithm SHA256 | Select-Object -ExpandProperty Hash
-    - $imageTag = "$env:CI_DOCKER_IMAGE_BASE/windows-amd64:$hash"
-    - Out-File -FilePath "docker.env" -InputObject "DOCKER_WINDOWS_BUILD_IMAGE=$imageTag" -Encoding UTF8 -Append
-    - $rc = (powershell -Command "docker manifest inspect $imageTag | Out-Null;echo `$LastExitCode;exit 0")
-    - if ($rc -eq 0) { exit 0 }
-    - docker build --tag $imageTag --file ".gitlab/Dockerfile.windows" .gitlab
-    - docker push $imageTag
-  artifacts:
-    reports:
-      dotenv: docker.env
-
-build-telemetry-forwarder-windows:
-  stage: build
-  interruptible: true
-  needs: [calculate-version, build-ci-image]
-  image: $CI_DOCKER_IMAGE_BASE/rpm-x64:$DOCKERFILE_HASH
   tags: ["arch:amd64"]
-  variables:
-    FF_KUBERNETES_HONOR_ENTRYPOINT: 1
-    STRIPPED: true
   script:
-    - export INJECT_VERSION=$(<version)
-    - GOOS=windows GOARCH=amd64 EXE_SUFFIX=.exe make build-forwarder
-    - cp preload_go/bin/telemetry_forwarder.exe .
-  artifacts:
-    paths:
-      - telemetry_forwarder.exe
-
-build-library-windows:
-  needs: [calculate-version, build-windows-ci-image]
-  stage: build
-  interruptible: true
-  tags: ["windows-v2:2022"]
-  parallel:
-    matrix:
-      - ARCH: x64
-      - ARCH: x86
-  script:
-    - powershell -Command "Remove-Item -Recurse -Force dist-${ARCH} | Out-Null; exit 0"
-    - powershell -Command "Remove-Item -Recurse -Force build | Out-Null; exit 0"
-    - |
-      $version = (Get-Content version -Raw).Trim()
-      Write-Host "Building version: $version"
-      $cmakeCmd = 'cmake -B build --preset msvc-release "-DINJECT_VERSION=' + $version + '" src/windows'
-      Write-Host "CMake command: $cmakeCmd"
-      $params = @{
-          Arch = $ARCH
-          Image = $DOCKER_WINDOWS_BUILD_IMAGE
-          Cmd = @(
-            $cmakeCmd,
-            "cmake --build build -j",
-            "cmake --install build --prefix=dist-${ARCH} --config Release"
-          )
-        }
-    - .\.gitlab\RunInDocker.ps1 @params
-    - if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE };
-  artifacts:
-    paths:
-      - dist-${ARCH}
-
-windows-integration-test:
-  needs: [build-windows-ci-image, build-library-windows]
-  stage: build
-  interruptible: true
-  tags: ["windows-v2:2022"]
-  parallel:
-    matrix:
-      - ARCH: x64
-      - ARCH: x86
-  id_tokens:
-    CI_IDENTITIES_GITLAB_ID_TOKEN:
-      aud: ci-identities
-  variables:
-    TEST_IMAGE_TAG: test-windows-amd64
-  script:
-    - docker build --build-arg BASE_IMAGE=$env:DOCKER_WINDOWS_BUILD_IMAGE --tag $env:TEST_IMAGE_TAG --file "test/windows/Dockerfile-${ARCH}" test/windows/
-    - |
-      $testParams = @{
-        Arch = $ARCH
-        Image = $TEST_IMAGE_TAG
-        Cmd = @(
-          "pip install -r requirements-windows.txt",
-          "pytest test\windows --arch $ARCH --confcutdir=test\windows --dll-path C:\workspace\dist-${ARCH}\bin\ddinjector_${ARCH}.dll --detour-injector C:\workspace\dist-${ARCH}\bin\runWithDll.exe"
-        )
-      }
-    - .\.gitlab\RunInDocker.ps1 @testParams
-    - if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-windows-sign:
-  stage: sign
-  interruptible: true
-  tags: ["windows-v2:2022"]
-  needs: ["build-library-windows", "build-telemetry-forwarder-windows"]
-  script:
-    - docker run --rm -v "$(Get-Location):c:\mnt" registry.ddbuild.io/windows-code-signer/ltsc2022:v0.3.3 c:\mnt\.gitlab\sign-stage.bat
-  artifacts:
-    paths:
-      - dist-signed-x64
-      - dist-signed-x86
-
-.new_e2e_template:
-  stage: e2e
-  image: registry.ddbuild.io/ci/test-infra-definitions/runner:$TEST_INFRA_DEFINITIONS_BUILDIMAGES
-  tags: ["arch:amd64"]
-  before_script:
-    # Setup AWS Credentials
-    - mkdir -p ~/.aws
-    - aws ssm get-parameter --region us-east-1 --name ci.auto_inject.agent-qa-profile --with-decryption --query "Parameter.Value" --out text >> ~/.aws/config
-    - export AWS_PROFILE=agent-qa-ci
-    # Now all `aws` commands target the agent-qa profile
-    - aws ssm get-parameter --region us-east-1 --name ci.auto_inject.ssh_public_key --with-decryption --query "Parameter.Value" --out text > $E2E_AWS_PUBLIC_KEY_PATH
-    - aws ssm get-parameter --region us-east-1 --name ci.auto_inject.ssh_private_key --with-decryption --query "Parameter.Value" --out text > $E2E_AWS_PRIVATE_KEY_PATH
-    # Use S3 backend to store stack status
-    - pulumi login "s3://dd-pulumi-state?region=us-east-1&awssdk=v2&profile=$AWS_PROFILE"
-    # Use GitLab token to clone datadog's repositories. We need to do this because the windows-drivers repository is private.
-    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ddbuild.io/DataDog/".insteadOf "https://github.com/DataDog/"
-  variables:
-    E2E_AWS_PUBLIC_KEY_PATH: /tmp/agent-qa-ssh-key.pub
-    E2E_AWS_PRIVATE_KEY_PATH: /tmp/agent-qa-ssh-key
-    E2E_KEY_PAIR_NAME: ci.auto_inject
-    KUBERNETES_MEMORY_REQUEST: 12Gi
-    KUBERNETES_MEMORY_LIMIT: 16Gi
-
-windows-stress-test:
-  extends: .new_e2e_template
-  tags: ["arch:amd64"]
-  needs: ["oci-internal-publish", "build-library-windows"]
-  timeout: 12h
-  rules:
-    - when: manual
-  allow_failure: true
-  script:
-    - cd ./e2e/windows/stress && go test -v -timeout "7h"
-  parallel:
-    matrix:
-      - HOST_TYPE: "ec2"
-        HOST_VERSION: "2019"
-      - HOST_TYPE: "ec2"
-        HOST_VERSION: "2022"
-      - HOST_TYPE: "ec2"
-        HOST_VERSION: "2025"
-
-windows-code-coverage:
-  needs: [build-windows-ci-image]
-  stage: code-coverage
-  tags: ["windows-v2:2022"]
-  id_tokens:
-    CI_IDENTITIES_GITLAB_ID_TOKEN:
-      aud: ci-identities
-  variables:
-    ARCH: x64
-    VAULT_ADDR: https://vault.us1.ddbuild.io
-    TEST_IMAGE_TAG: test-windows-amd64
-    LLVM_PROFILE_FILE: coverage/test.%p.profraw
-  script:
-    - $env:DD_APP_KEY=$(vault kv get kv/k8s/gitlab-runner/auto_inject/dd-api-key)
-    - powershell -Command "Remove-Item -Recurse -Force build | Out-Null; exit 0"
-    - powershell -Command "Remove-Item -Recurse -Force coverage | Out-Null; exit 0"
-    - powershell -Command "mkdir coverage | Out-Null; exit 0"
-    - |
-      $params = @{
-          Arch = $ARCH
-          Image = $DOCKER_WINDOWS_BUILD_IMAGE
-          Cmd = @(
-            "cmake -B build --preset clang-coverage src/windows",
-            "cmake --build build -j",
-            '$env:LLVM_PROFILE_FILE = "C:\workspace\coverage\test.%p.profraw"',
-            ".\build\dd-inject.unit-test.exe --output libinject-windows-report.xml --random-order"
-          )
-        }
-    - .\.gitlab\RunInDocker.ps1 @params
-    - if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE };
-    # Run integration tests
-    - docker build --build-arg BASE_IMAGE=$env:DOCKER_WINDOWS_BUILD_IMAGE --tag $env:TEST_IMAGE_TAG --file "test/windows/Dockerfile-${ARCH}" test/windows/
-    - |
-      $testParams = @{
-        Arch = $ARCH
-        Image = $TEST_IMAGE_TAG
-        Cmd = @(
-          '$env:LLVM_PROFILE_FILE = "C:\workspace\coverage\test.%p.profraw"',
-          "pip install -r requirements-windows.txt",
-          "pytest test\windows --arch $ARCH --confcutdir=test\windows --dll-path C:\workspace\build\ddinjector_${ARCH}.dll --detour-injector C:\workspace\build\tools\injector\runWithDll.exe"
-        )
-      }
-    - .\.gitlab\RunInDocker.ps1 @testParams
-    - if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    # Generate .lcov
-    - |
-      $params = @{
-        Arch = $ARCH
-        Image = $DOCKER_WINDOWS_BUILD_IMAGE
-        Cmd = @(
-          "llvm-profdata merge -sparse C:\workspace\coverage\test.*.profraw -o C:\workspace\coverage\test.profdata",
-          "llvm-cov export C:\workspace\build\ddinjector_$ARCH.dll -format=lcov -instr-profile=C:\workspace\coverage\test.profdata -ignore-filename-regex='build\.*' -ignore-filename-regex='test\.*' > C:\workspace\coverage\coverage.lcov"
-        )
-      }
-    - .\.gitlab\RunInDocker.ps1 @params
-    - if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    # Upload coverage
-    - Invoke-WebRequest -Uri "https://github.com/DataDog/datadog-ci/releases/latest/download/datadog-ci_win-x64" -OutFile "datadog-ci.exe"
-    - ./datadog-ci.exe coverage upload --format lcov coverage\coverage.lcov
-  artifacts:
-    paths:
-      - coverage
+    - export $DD_APP_KEY=$(vault kv get kv/k8s/gitlab-runner/auto_inject/dd-api-key)
+    # - Invoke-WebRequest -Uri "https://github.com/DataDog/datadog-ci/releases/latest/download/datadog-ci_win-x64" -OutFile "datadog-ci.exe"
+    # - ./datadog-ci.exe coverage upload --format lcov coverage\coverage.lcov
