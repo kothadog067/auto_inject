@@ -1,6 +1,8 @@
 #include <dd/crashtracker.h>
 #include <dd/log.h>
 
+#include "../fopen.h"
+
 FILE *log_file_stream = NULL;
 
 bool log_init(void) {
@@ -14,7 +16,7 @@ bool log_init(void) {
   if (config_log_sinks() & LOG_SINK_FILE) {
     const char *path = config_log_file_path();
     if (path) {
-      log_file_stream = fopen(path, "ae");
+      log_file_stream = fopen(path, "a" FOPEN_CLOEXEC);
     }
   }
 

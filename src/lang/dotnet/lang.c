@@ -13,6 +13,8 @@
 #include <dd/version.h>
 
 #include "consts.h"
+
+#include "../../fopen.h"
 #include "dotnet.h"
 
 #define ENVS_ARENA_SIZE 65536  // 64KiB
@@ -42,7 +44,7 @@ typedef struct {
 } dotnet_core_environment_info;
 
 bool check_for_datadog_dotnet_instrumented(const char *arg) {
-  FILE *file = fopen(arg, "re");
+  FILE *file = fopen(arg, "r" FOPEN_CLOEXEC);
   if (file == NULL) {
     return false;
   }

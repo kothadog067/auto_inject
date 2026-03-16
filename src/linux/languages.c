@@ -10,6 +10,7 @@
 #include <dd/strings.h>
 #include <dd/version.h>
 
+#include "../fopen.h"
 #include "../languages.h"
 
 #include "../lang/dotnet/dotnet.h"
@@ -44,7 +45,7 @@ static void read_sdk_version(const char *package_path) {
     return;
   }
 
-  FILE *file = fopen(sdk_version_path, "re");
+  FILE *file = fopen(sdk_version_path, "r" FOPEN_CLOEXEC);
   if (!file) {
     DD_LOG_WARNING("failed to open sdk version file");
     return;

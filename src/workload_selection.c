@@ -2,6 +2,8 @@
 #include <stdio.h>
 
 #include <dd/log.h>
+
+#include "fopen.h"
 #include <dd/policies/policies.h>
 #include <dd/workload_selection.h>
 
@@ -50,7 +52,7 @@ void populate_buffer_with_policy_file(
     policies_buffer *policy_buffer,
     const char *description
 ) {
-  FILE *file = fopen(path, "rbe");
+  FILE *file = fopen(path, "rb" FOPEN_CLOEXEC);
 
   if (!file) {
     DD_LOG_DEBUG("Could not find\\open %s", path);
