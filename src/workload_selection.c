@@ -3,9 +3,9 @@
 
 #include <dd/log.h>
 
-#include "fopen.h"
 #include <dd/policies/policies.h>
 #include <dd/workload_selection.h>
+#include "fopen.h"
 
 // HARDCODED WORKLOAD SELECTION POLICIES
 // include hardcoded policies (auto generated file)
