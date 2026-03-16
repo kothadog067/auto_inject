@@ -305,8 +305,15 @@ func mergeTags(tagsA, tagsB string) string {
 }
 
 func IsInstalled(location string) bool {
-	_, err := os.Stat(location)
-	return err == nil || !errors.Is(err, os.ErrNotExist)
+	info, err := os.Stat(location)
+	if err != nil || !info.IsDir() {
+		return false
+	}
+	entries, err := os.ReadDir(location)
+	if err != nil || len(entries) == 0 {
+		return false
+	}
+	return true
 }
 
 func overrideAndForceInjection(envars []string) bool {
