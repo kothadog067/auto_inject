@@ -111,7 +111,7 @@ lint-and-unit-test:
 package-oci:
   needs:
     - build-library
-    # - windows-sign
+    - windows-sign
     - calculate-version
 
 # Override the one pipeline job to change the Dockerfile & build tag
