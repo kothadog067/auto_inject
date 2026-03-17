@@ -71,7 +71,7 @@ def test_nodejs_no_sdk_does_not_break(build_library_image, library_dockerfile):
             "DD_APM_INSTRUMENTATION_DEBUG": "true",
         },
     )
-   
+
     # Injector skips when library is not installed
     assert "no language support found" in stderr
     assert "inject process exited with error 55" in stderr
