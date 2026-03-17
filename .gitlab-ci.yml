@@ -151,11 +151,13 @@ build-library-windows:
           Cmd = @(
             $cmakeCmd,
             "cmake --build build -j",
-            "cmake --install build --prefix=dist-${ARCH} --config Release"
+            "cmake --install build --prefix=dist-${ARCH} --config RelWithDebInfo"
           )
         }
     - .\.gitlab\RunInDocker.ps1 @params
     - if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE };
+    - Invoke-WebRequest -Uri "https://github.com/DataDog/datadog-ci/releases/latest/download/datadog-ci_win-x64" -OutFile "datadog-ci.exe"
+    - ./datadog-ci.exe pe-symbols upload --dry-run build/ddinjector_${ARCH}.pdb
   artifacts:
     paths:
       - dist-${ARCH}
