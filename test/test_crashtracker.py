@@ -11,12 +11,10 @@ FROM {get_registry()}/alpine:3.22.1
 WORKDIR /src
 RUN apk add build-base patchelf
 COPY ./test/crash_tester/ ./crash_tester/
-COPY ./test/crasher_fork/ ./crasher_fork/
-COPY ./test/crasher_open/ ./crasher_open/
+COPY ./test/crasher_confstr/ ./crasher_confstr/
 COPY ./test/init_no_reap/ ./init_no_reap/
 RUN cd crash_tester && make
-RUN cd crasher_fork && make
-RUN cd crasher_open && make
+RUN cd crasher_confstr && make
 RUN cd init_no_reap && make
 """
     dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
@@ -38,12 +36,10 @@ FROM {get_registry()}/ubuntu:22.04
 WORKDIR /src
 RUN apt-get update && apt-get install -y build-essential
 COPY ./test/crash_tester/ ./crash_tester/
-COPY ./test/crasher_fork/ ./crasher_fork/
-COPY ./test/crasher_open/ ./crasher_open/
+COPY ./test/crasher_confstr/ ./crasher_confstr/
 COPY ./test/init_no_reap/ ./init_no_reap/
 RUN cd crash_tester && make
-RUN cd crasher_fork && make
-RUN cd crasher_open && make
+RUN cd crasher_confstr && make
 RUN cd init_no_reap && make
 """
     dockerfile_path = tmp_path_factory.mktemp("data") / "Dockerfile"
@@ -65,8 +61,8 @@ FROM {get_registry()}/{version}
 COPY --from=dd-inject-crash-tester-musl /src/crash_tester/crash_tester /usr/bin/crash_tester_musl
 COPY --from=dd-inject-crash-tester-glibc /src/crash_tester/crash_tester /usr/bin/crash_tester_glibc
 
-COPY --from=dd-inject-crash-tester-musl /src/crasher_open/crasher_open /usr/bin/crasher_open_musl
-COPY --from=dd-inject-crash-tester-glibc /src/crasher_open/crasher_open /usr/bin/crasher_open_glibc
+COPY --from=dd-inject-crash-tester-musl /src/crasher_confstr/crasher_confstr /usr/bin/crasher_confstr_musl
+COPY --from=dd-inject-crash-tester-glibc /src/crasher_confstr/crasher_confstr /usr/bin/crasher_confstr_glibc
 
 COPY --from=dd-inject-crash-tester-musl /src/init_no_reap/init_no_reap /usr/bin/init_no_reap_musl
 COPY --from=dd-inject-crash-tester-glibc /src/init_no_reap/init_no_reap /usr/bin/init_no_reap_glibc
@@ -94,10 +90,10 @@ def test_crashtracker_injector_crash(
 ):
     if libc == "musl":
         init = "init_no_reap_musl"
-        cmd = "crasher_open_musl"
+        cmd = "crasher_confstr_musl"
     else:
         init = "init_no_reap_glibc"
-        cmd = "crasher_open_glibc"
+        cmd = "crasher_confstr_glibc"
 
     stdout, stderr = build_library_image.run(
         [
@@ -124,7 +120,7 @@ def test_crashtracker_injector_crash(
 
     # No remaining processes still alive
     assert "crash_receiver" not in stdout
-    assert "[crasher_open_" not in stdout
+    assert "[crasher_confstr_" not in stdout
     assert "[process]" not in stdout
 
     assert_apm_telemetry(
@@ -276,10 +272,10 @@ def test_crashtracker_receiver_exceeds_timeout(
 ):
     if libc == "musl":
         init = "init_no_reap_musl"
-        cmd = "crasher_open_musl"
+        cmd = "crasher_confstr_musl"
     else:
         init = "init_no_reap_glibc"
-        cmd = "crasher_open_glibc"
+        cmd = "crasher_confstr_glibc"
 
     stdout, stderr = build_library_image.run(
         [
@@ -307,5 +303,5 @@ def test_crashtracker_receiver_exceeds_timeout(
     # No remaining processes still alive
     assert "crash_receiver" not in stdout
     assert "tail -f /dev/null" not in stdout
-    assert "[crasher_open_" not in stdout
+    assert "[crasher_confstr_" not in stdout
     assert "[process]" not in stdout

@@ -15,7 +15,7 @@ size_t confstr(int name, char *buf, size_t len) {
 }
 
 int main(int argc, char *argv[]) {
-  fprintf(stderr, "Hello from crasher_open!!\n");
+  fprintf(stderr, "Hello from crasher_confstr!!\n");
 
   return 0;
 }
