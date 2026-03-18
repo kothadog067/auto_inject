@@ -744,7 +744,7 @@ func Test_PythonLanguageSupport(t *testing.T) {
 }
 
 // testNodeLanguageSupport checks for two scenarios here, whether or not we haveINPLAT-425
-func testNodeLanguageSupport(t *testing.T, fsHasInitializeMJS bool) {
+func testNodeLanguageSupport(t *testing.T, fsHasInitJS bool, fsHasInitializeMJS bool) {
 	t.Helper()
 	d := t.TempDir()
 	tempDir, err := filepath.EvalSymlinks(d)
@@ -753,11 +753,13 @@ func testNodeLanguageSupport(t *testing.T, fsHasInitializeMJS bool) {
 	dir := filepath.Join(tempDir, "datadog", "apm", "library", "nodejs", "node_modules", "dd-trace")
 	require.NoError(t, os.MkdirAll(dir, 0o755))
 
-	require.NoError(t, os.WriteFile(
-		filepath.Join(dir, "init.js"),
-		[]byte("hi"),
-		os.ModePerm,
-	))
+	if fsHasInitJS {
+		require.NoError(t, os.WriteFile(
+			filepath.Join(dir, "init.js"),
+			[]byte("hi"),
+			os.ModePerm,
+		))
+	}
 
 	if fsHasInitializeMJS {
 		require.NoError(t, os.WriteFile(
@@ -778,12 +780,25 @@ func testNodeLanguageSupport(t *testing.T, fsHasInitializeMJS bool) {
 		envImportMJS = fmt.Sprintf("--import %s", filepath.Join(n.InstallationLocation(), nodeInitializeMJS))
 		envLoaderMJS = fmt.Sprintf("--loader %s", filepath.Join(n.InstallationLocation(), nodeInitializeMJS))
 
-		loader = func(n string) string {
-			if !fsHasInitializeMJS {
-				return envRequireJS
+		// loader returns the NODE_OPTIONS value to use: falls back to envRequireJS when initialize.mjs
+		// is absent, or nil when init.js is also absent.
+		loader = func(mjsVal string) []env.Var {
+			if fsHasInitializeMJS {
+				return []env.Var{{Key: "NODE_OPTIONS", Value: mjsVal}}
 			}
+			if fsHasInitJS {
+				return []env.Var{{Key: "NODE_OPTIONS", Value: envRequireJS}}
+			}
+			return nil
+		}
 
-			return n
+		// nodeVar builds expected NODE_OPTIONS for the --require path. Return nil when init.js
+		// is missing (require path not available)—including when only initialize.mjs exists.
+		nodeVar = func(val string) []env.Var {
+			if !fsHasInitJS {
+				return nil
+			}
+			return []env.Var{{Key: "NODE_OPTIONS", Value: val}}
 		}
 	)
 
@@ -795,39 +810,39 @@ func testNodeLanguageSupport(t *testing.T, fsHasInitializeMJS bool) {
 	}{
 		{
 			name: "empty env",
-			out:  []env.Var{{Key: "NODE_OPTIONS", Value: envRequireJS}},
+			out:  nodeVar(envRequireJS),
 		},
 		{
 			name:            "cmdline parser v20.6.0",
 			cmdlineLanguage: inject.CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.6.0"))},
-			out:             []env.Var{{Key: "NODE_OPTIONS", Value: loader(envRequireJS)}},
+			out:             loader(envRequireJS),
 		},
 		{
 			name:            "cmdline parser v20.6.0 with ESM",
 			cmdlineLanguage: inject.CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.6.0"))},
 			env:             []string{"DD_NODEJS_EXPERIMENTAL_ESM=true"},
-			out:             []env.Var{{Key: "NODE_OPTIONS", Value: loader(envImportMJS)}},
+			out:             loader(envImportMJS),
 		},
 		{
 			name:            "cmdline parser v20.0.0",
 			cmdlineLanguage: inject.CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.0.0"))},
-			out:             []env.Var{{Key: "NODE_OPTIONS", Value: loader(envRequireJS)}},
+			out:             loader(envRequireJS),
 		},
 		{
 			name:            "cmdline parser v20.0.0 with ESM",
 			cmdlineLanguage: inject.CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("20.0.0"))},
 			env:             []string{"DD_NODEJS_EXPERIMENTAL_ESM=true"},
-			out:             []env.Var{{Key: "NODE_OPTIONS", Value: loader(envLoaderMJS)}},
+			out:             loader(envLoaderMJS),
 		},
 		{
 			name:            "cmdline parser v15.0.0",
 			cmdlineLanguage: inject.CmdlineLanguage{Language: "nodejs", Version: version.Must(version.NewVersion("15.0.0"))},
-			out:             []env.Var{{Key: "NODE_OPTIONS", Value: loader(envRequireJS)}},
+			out:             loader(envRequireJS),
 		},
 		{
 			name: "existing ruby opt",
 			env:  []string{"NODE_OPTIONS=--max-old-space-size=4096"},
-			out:  []env.Var{{Key: "NODE_OPTIONS", Value: "--max-old-space-size=4096 " + envRequireJS}},
+			out:  nodeVar("--max-old-space-size=4096 " + envRequireJS),
 		},
 	}
 	for _, d := range data {
@@ -844,8 +859,9 @@ func testNodeLanguageSupport(t *testing.T, fsHasInitializeMJS bool) {
 }
 
 func Test_NodejsLanguageSupport(t *testing.T) {
-	t.Run("with_mjs", func(t *testing.T) { testNodeLanguageSupport(t, true) })
-	t.Run("missing_mjs", func(t *testing.T) { testNodeLanguageSupport(t, false) })
+	t.Run("with_mjs", func(t *testing.T) { testNodeLanguageSupport(t, true, true) })
+	t.Run("missing_mjs", func(t *testing.T) { testNodeLanguageSupport(t, true, false) })
+	t.Run("missing_init_js", func(t *testing.T) { testNodeLanguageSupport(t, false, false) })
 }
 
 func Test_RubyLanguageSupport(t *testing.T) {
