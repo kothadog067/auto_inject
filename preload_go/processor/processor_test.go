@@ -792,9 +792,7 @@ func testNodeLanguageSupport(t *testing.T, fsHasInitJS bool, fsHasInitializeMJS 
 			return nil
 		}
 
-		// nodeVar builds expected NODE_OPTIONS for the --require path. Return nil when init.js
-		// is missing (require path not available)—including when only initialize.mjs exists.
-		nodeVar = func(val string) []env.Var {
+		require = func(val string) []env.Var {
 			if !fsHasInitJS {
 				return nil
 			}
@@ -810,7 +808,7 @@ func testNodeLanguageSupport(t *testing.T, fsHasInitJS bool, fsHasInitializeMJS 
 	}{
 		{
 			name: "empty env",
-			out:  nodeVar(envRequireJS),
+			out:  require(envRequireJS),
 		},
 		{
 			name:            "cmdline parser v20.6.0",
@@ -842,7 +840,7 @@ func testNodeLanguageSupport(t *testing.T, fsHasInitJS bool, fsHasInitializeMJS 
 		{
 			name: "existing ruby opt",
 			env:  []string{"NODE_OPTIONS=--max-old-space-size=4096"},
-			out:  nodeVar("--max-old-space-size=4096 " + envRequireJS),
+			out:  require("--max-old-space-size=4096 " + envRequireJS),
 		},
 	}
 	for _, d := range data {
