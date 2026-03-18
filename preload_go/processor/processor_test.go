@@ -753,6 +753,12 @@ func testNodeLanguageSupport(t *testing.T, fsHasInitializeMJS bool) {
 	dir := filepath.Join(tempDir, "datadog", "apm", "library", "nodejs", "node_modules", "dd-trace")
 	require.NoError(t, os.MkdirAll(dir, 0o755))
 
+	require.NoError(t, os.WriteFile(
+		filepath.Join(dir, "init.js"),
+		[]byte("hi"),
+		os.ModePerm,
+	))
+
 	if fsHasInitializeMJS {
 		require.NoError(t, os.WriteFile(
 			filepath.Join(dir, "initialize.mjs"),

@@ -82,6 +82,13 @@ func (t TestLangProcessor) Ignore(args []string, envs []string) processor.Ignore
 	return t.IgnoreType
 }
 
+func nonEmptyTempDir(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "placeholder"), []byte{}, os.ModePerm))
+	return dir
+}
+
 func TestCommandLineEvaluatorProcess(t *testing.T) {
 	data := []struct {
 		name       string
@@ -97,7 +104,7 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 				TestLangProcessor{
 					IgnoreType: processor.IgnoreTypeNone,
 					MatchFlag:  true,
-					Location:   t.TempDir(),
+					Location:   nonEmptyTempDir(t),
 				},
 			},
 			err: nil,
@@ -150,7 +157,7 @@ func TestCommandLineEvaluatorProcess(t *testing.T) {
 				TestLangProcessor{
 					IgnoreType:           processor.IgnoreTypeNone,
 					MatchFlag:            true,
-					Location:             t.TempDir(),
+					Location:             nonEmptyTempDir(t),
 					LanguageSupportError: true,
 				},
 			},
