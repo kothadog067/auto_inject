@@ -82,7 +82,6 @@ def test_nodejs_no_sdk_does_not_break(build_library_image, library_dockerfile):
         },
     )
 
-    # Injector skips when library is not installed
     assert "no language support found" in stderr
     assert "inject process exited with error 55" in stderr
 
@@ -97,8 +96,7 @@ def test_nodejs_no_sdk_does_not_break(build_library_image, library_dockerfile):
 )
 def test_nodejs_empty_library_does_not_break(build_library_image, library_dockerfile):
     """
-    When the Node.js library dir exists (/opt/datadog/apm/library/nodejs) but is empty
-    (no init.js or initialize.mjs), the injector should skip injection and node should still run.
+    When the Node.js SDK exists (/opt/datadog/apm/library/nodejs) but is empty, the injector should skip injection and node should still run.
     """
     stdout, stderr = build_library_image.run(
         [
@@ -111,9 +109,7 @@ def test_nodejs_empty_library_does_not_break(build_library_image, library_docker
         },
     )
 
-    # Injector skips when library files are missing (exit 55)
     assert "inject process exited with error 55" in stderr
-    # Either no language support (path not found) or init.js missing (dir exists but empty)
     assert "no language support found" in stderr or "init.js does not exist" in stderr
 
     # Node runs successfully (e.g. prints v20.x.x or similar)
