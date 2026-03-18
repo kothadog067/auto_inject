@@ -3,8 +3,6 @@
 
 #include "../fopen.h"
 
-FILE *log_file_stream = NULL;
-
 bool log_init(void) {
   DD_STAGE(LOG_INIT);
 
@@ -16,7 +14,7 @@ bool log_init(void) {
   if (config_log_sinks() & LOG_SINK_FILE) {
     const char *path = config_log_file_path();
     if (path) {
-      log_file_stream = fopen(path, "a" FOPEN_CLOEXEC);
+      config_set_log_file_stream(fopen(path, "a" FOPEN_CLOEXEC));
     }
   }
 
@@ -25,10 +23,11 @@ bool log_init(void) {
 }
 
 bool log_shutdown(void) {
-  if (log_file_stream) {
-    fflush(log_file_stream);
-    fclose(log_file_stream);
-    log_file_stream = NULL;
+  FILE *stream = config_log_file_stream();
+  if (stream) {
+    fflush(stream);
+    fclose(stream);
+    config_set_log_file_stream(NULL);
   }
   closelog();
   return true;

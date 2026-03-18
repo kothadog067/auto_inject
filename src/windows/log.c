@@ -1,17 +1,13 @@
 #include <dd/log.h>
 
-FILE *log_file_stream = NULL;
+#include "../fopen.h"
 
 bool log_init(void) {
-  // File sink is not supported on Windows (paths start with drive letters, not '/')
+  // not implemented on Windows, probably not safe to do it during DllMain.
   return true;
 }
 
 bool log_shutdown(void) {
-  if (log_file_stream) {
-    fflush(log_file_stream);
-    fclose(log_file_stream);
-    log_file_stream = NULL;
-  }
+  // ditto
   return true;
 }

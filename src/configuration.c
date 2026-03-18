@@ -29,6 +29,7 @@ typedef struct config {
   bool is_telemetry_enabled;
   bool is_crashtracker_enabled;
   platform_injection_types injection_platform;
+  FILE *log_file_stream;
 
   // Internal and temporary.
   // This flag can be set to inject the process with the environment variables computed by the C
@@ -203,6 +204,14 @@ const char *config_log_file_path(void) {
 
 log_level config_log_level(void) {
   return cfg.log_level;
+}
+
+inline FILE *config_log_file_stream(void) {
+  return cfg.log_file_stream;
+}
+
+void config_set_log_file_stream(FILE *stream) {
+  cfg.log_file_stream = stream;
 }
 
 bool config_is_debug(void) {

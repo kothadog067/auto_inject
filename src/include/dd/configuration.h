@@ -93,3 +93,17 @@ const char *config_log_file_path(void);
  * @return false
  */
 bool config_is_crashtracker_enabled(void);
+
+/**
+ * @brief the file to be used in the file log sink
+ *
+ * @return a file descriptor
+ */
+inline FILE *config_log_file_stream(void);
+
+/**
+ * @brief sets the file stream for the file log sink.
+ *
+ * @param stream the file stream to set, or NULL to clear.
+ */
+void config_set_log_file_stream(FILE *stream);

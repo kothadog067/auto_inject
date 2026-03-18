@@ -267,12 +267,12 @@ UTEST_F(logging, writes_to_file_via_output_paths_envar) {
 
   ASSERT_EQ((int)(config_log_sinks() & LOG_SINK_FILE), (int)LOG_SINK_FILE);
   ASSERT_STREQ(config_log_file_path(), temp_path);
-  ASSERT_TRUE(log_file_stream != NULL);
+  ASSERT_TRUE(config_log_file_stream() != NULL);
 
   DD_LOG_DEBUG("file sink test message %d", 42);
 
   // Flush so the data is on disk
-  fflush(log_file_stream);
+  fflush(config_log_file_stream());
 
   FILE *f = fopen(temp_path, "r");
   ASSERT_TRUE(f != NULL);
