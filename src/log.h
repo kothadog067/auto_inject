@@ -76,7 +76,7 @@
         __LOG_EMIT_STREAM(stdout, lvl, __FILE__, __LINE__, fmt, ##__VA_ARGS__);                    \
       if (config_log_sinks() & LOG_SINK_SYSLOG)                                                    \
         __LOG_EMIT_SYSLOG(lvl, fmt, ##__VA_ARGS__);                                                \
-      if ((config_log_sinks() & LOG_SINK_FILE) && config_log_file_stream())                                 \
-        __LOG_EMIT_STREAM(config_log_file_stream(), lvl, __FILE__, __LINE__, fmt, ##__VA_ARGS__);           \
+      if ((config_log_sinks() & LOG_SINK_FILE) && config_log_file_stream())                        \
+        __LOG_EMIT_STREAM(config_log_file_stream(), lvl, __FILE__, __LINE__, fmt, ##__VA_ARGS__);  \
     }                                                                                              \
   } while (0)

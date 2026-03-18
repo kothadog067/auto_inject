@@ -285,6 +285,21 @@ UTEST_F(logging, writes_to_file_via_output_paths_envar) {
   unlink(temp_path);
 }
 
+UTEST_F(logging, file_sink_fopen_failure) {
+  SUPRESS_UNUSED_WARNING();
+
+  // Point to a path inside a nonexistent directory so fopen will fail
+  const char *bad_path = "/nonexistent_dir/impossible.log";
+  setenv(LOG_SINK_PATH_ENV, bad_path, 1);
+  setenv(LOG_LEVEL_ENV, log_level_to_string(LOG_WARNING), 1);
+  config_init();
+  log_init();
+
+  ASSERT_EQ((int)(config_log_sinks() & LOG_SINK_FILE), (int)LOG_SINK_FILE);
+  ASSERT_STREQ(config_log_file_path(), bad_path);
+  ASSERT_TRUE(config_log_file_stream() == NULL);
+}
+
 UTEST_F(logging, file_sink_config_stores_path) {
   SUPRESS_UNUSED_WARNING();
   setenv(LOG_SINK_PATH_ENV, "/tmp/test_injection.log", 1);

@@ -4,6 +4,7 @@
 #include <dd/log_types.h>
 #include <dd/platform_types.h>
 #include <stdbool.h>
+#include <stdio.h>
 
 /**
  * @brief performs the global config initialization.
@@ -99,7 +100,7 @@ bool config_is_crashtracker_enabled(void);
  *
  * @return a file descriptor
  */
-inline FILE *config_log_file_stream(void);
+FILE *config_log_file_stream(void);
 
 /**
  * @brief sets the file stream for the file log sink.

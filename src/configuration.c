@@ -206,7 +206,7 @@ log_level config_log_level(void) {
   return cfg.log_level;
 }
 
-inline FILE *config_log_file_stream(void) {
+FILE *config_log_file_stream(void) {
   return cfg.log_file_stream;
 }
 

@@ -32,13 +32,11 @@
  *
  * @return true if the initialization was successful, false otherwise.
  */
-bool log_init(void);
+void log_init(void);
 
 /**
  * @brief Shutdown the logging system.
  *
  * This function closes the syslog connection (if used) and performs any necessary cleanup.
- *
- * @return true if the shutdown was successful, false otherwise.
  */
-bool log_shutdown(void);
+void log_shutdown(void);

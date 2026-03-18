@@ -3,7 +3,7 @@
 
 #include "../fopen.h"
 
-bool log_init(void) {
+void log_init(void) {
   DD_STAGE(LOG_INIT);
 
   if (config_log_sinks() & LOG_SINK_SYSLOG) {
@@ -14,15 +14,20 @@ bool log_init(void) {
   if (config_log_sinks() & LOG_SINK_FILE) {
     const char *path = config_log_file_path();
     if (path) {
-      config_set_log_file_stream(fopen(path, "a" FOPEN_CLOEXEC));
+      FILE *log_file = fopen(path, "a" FOPEN_CLOEXEC);
+      if (!log_file) {
+        DD_LOG_WARNING("Failed to open log_file: '%s'", path);
+      } else {
+        setvbuf(log_file, NULL, _IONBF, 0);
+        config_set_log_file_stream(log_file);
+      }
     }
   }
 
   DD_LOG_DEBUG("debug flag set, running injection");
-  return true;
 }
 
-bool log_shutdown(void) {
+void log_shutdown(void) {
   FILE *stream = config_log_file_stream();
   if (stream) {
     fflush(stream);
@@ -30,5 +35,4 @@ bool log_shutdown(void) {
     config_set_log_file_stream(NULL);
   }
   closelog();
-  return true;
 }
