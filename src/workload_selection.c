@@ -135,7 +135,9 @@ bool wls_allow_injection(bool final) {
     DD_LOG_DEBUG("Workload selection allowed injection: continuing");
   } else {
     DD_LOG_DEBUG("Workload selection denied injection");
-    TELEMETRY_INCR("inject.skip");
+    // TODO: dd-requirements-converter in dd-policy-engine should have the policy description be the
+    // deny rule instead of just "requirements" so we can send the rule in the telemetry.
+    TELEMETRY_INCR("inject.skip", "reason:workload_selection_denied");
   }
   return res;
 }

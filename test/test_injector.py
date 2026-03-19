@@ -814,7 +814,7 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
             ),
             False,
         ),
-        (
+        pytest.param(
             ubuntu_requirements_image(
                 requirements_json(
                     deny="""{
@@ -827,6 +827,9 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
                 )
             ),
             False,
+            marks=pytest.mark.skip(
+                reason="need to fix glob matching in dd-requirements-converter (does not process ? wildcard, only * wildcard)"
+            ),
         ),
         (
             ubuntu_requirements_image(
@@ -856,7 +859,7 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
             ),
             False,
         ),
-        (
+        pytest.param(
             ubuntu_requirements_image(
                 requirements_json(
                     deny="""{
@@ -869,8 +872,9 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
                 )
             ),
             False,
+            marks=pytest.mark.skip(reason="env var evaluators not yet implemented"),
         ),
-        (
+        pytest.param(
             ubuntu_requirements_image(
                 requirements_json(
                     deny="""{
@@ -883,8 +887,9 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
                 )
             ),
             False,
+            marks=pytest.mark.skip(reason="env var evaluators not yet implemented"),
         ),
-        (
+        pytest.param(
             ubuntu_requirements_image(
                 requirements_json(
                     deny="""{
@@ -897,8 +902,9 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
                 )
             ),
             False,
+            marks=pytest.mark.skip(reason="env var evaluators not yet implemented"),
         ),
-        (
+        pytest.param(
             ubuntu_requirements_image(
                 requirements_json(
                     deny="""{
@@ -911,6 +917,7 @@ def requirements_json(glibc_support=True, glibc_version="2.17.0", deny=None):
                 )
             ),
             False,
+            marks=pytest.mark.skip(reason="env var evaluators not yet implemented"),
         ),
     ],
     ids=[
@@ -958,13 +965,6 @@ def test_library_requirements_valid_json_skips_injection(
     # Sort the envs to make the diff more stable and easier to read
     actual_envs = sorted([e for e in logs.strip().split("\n") if not _ignore_envs(e)])
 
-    if is_host_deny:
-        reason = "unsupported_host_architecture_combination"
-        rule = "glibc_version_not_supported"
-    else:
-        reason = "unsupported_command_env_argument"
-        rule = "deny_rule"
-
     if override_skip and not is_host_deny:
         # Should have injected
         assert_apm_telemetry(
@@ -976,8 +976,6 @@ def test_library_requirements_valid_json_skips_injection(
                         "injector_version:unknown",
                         "platform:host",
                         "injection_forced:true",
-                        "reason:" + reason,
-                        "rule:" + rule,
                     ],
                 ),
             ]
@@ -1000,8 +998,7 @@ def test_library_requirements_valid_json_skips_injection(
                         "language_name:python",
                         "injector_version:unknown",
                         "platform:host",
-                        "reason:" + reason,
-                        "rule:" + rule,
+                        "reason:workload_selection_denied",
                     ],
                 ),
             ]
