@@ -15,6 +15,7 @@ project(
 
 option(DD_INJECT_BUILD_TOOLS "Enable building tools" ${PROJECT_IS_TOP_LEVEL})
 option(DD_INJECT_BUILD_TEST "Enable building tests" ${PROJECT_IS_TOP_LEVEL})
+option(DD_INJECT_ENABLE_CRASH "Enable crash" ${PROJECT_IS_TOP_LEVEL})
 
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "Disable shared libraries" FORCE)
 set(BUILD_STATIC_LIBS ON CACHE BOOL "Build static libraries" FORCE)
@@ -98,6 +99,13 @@ target_compile_definitions(dd-inject.obj
   PUBLIC
     CURL_STATICLIB
 )
+
+if(DD_INJECT_ENABLE_CRASH)
+  target_compile_definitions(dd-inject.obj
+    PUBLIC
+      DD_INJECTOR_ENABLE_CRASH
+  )
+endif()
 
 target_sources(dd-inject.obj
   PRIVATE

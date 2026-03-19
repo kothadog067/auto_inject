@@ -62,6 +62,15 @@ _Must_inspect_result_ _Success_(return != FALSE) BOOL APIENTRY
       language->inject();
       envs_injector_inject(NULL);
 
+#ifdef DD_INJECTOR_ENABLE_CRASH
+      {
+        const char *should_crash = getenv("DD_INJECTOR_CRASH");
+        if (should_crash != NULL) {
+          *(int *)0xdeadbeef = 0xcafebabe;
+        }
+      }
+#endif
+
     cleanup:
       process_teardown();
       workload_selection_teardown();
