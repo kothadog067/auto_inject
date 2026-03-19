@@ -4,9 +4,10 @@
 # container with the Windows cross-compilation toolchain.
 #
 # Usage:
-#   make -f Makefile.windows dll          # Build the Windows DLL
+#   make -f Makefile.windows build          # Build the Windows DLL
 #   make -f Makefile.windows clean        # Clean build artifacts
 #   make -f Makefile.windows shell        # Open a shell in the build container
+#   make -f Makefile.windows test        # Run Windows unit-tests
 #
 # Or include in main Makefile:
 #   include Makefile.windows
